@@ -180,6 +180,8 @@ else
     private readonly UiAudioPlayerSession _nativeAudio = new();
     private IUiAudioPlayer? audioPlayer => _nativeAudio.Player;
     private System.Threading.Timer? _playbackTimer;
+    private int _playbackTimerVersion;
+    private int _playbackTickFaultLogged;
 
     private IDisposable? _coachScreen;
 
@@ -519,28 +521,47 @@ else
     private void StartPlaybackTimer()
     {
         StopPlaybackTimer();
-        _playbackTimer = new System.Threading.Timer(async _ =>
+        var version = _playbackTimerVersion;
+        Volatile.Write(ref _playbackTickFaultLogged, 0);
+        _playbackTimer = new System.Threading.Timer(_ => _ = OnPlaybackTickAsync(version), null, 0, 100);
+    }
+
+    // A tick runs on a thread-pool thread, and stopping a timer does not wait for a tick that has
+    // already started. So the tick moves to the renderer's context, where stopping the audio and
+    // disposing the page also run, and gives up when its timer has been stopped since. Nothing it
+    // throws may leave it: an exception that escapes a timer callback ends the whole process.
+    private async Task OnPlaybackTickAsync(int version)
+    {
+        try
         {
-            try
+            await InvokeAsync(() =>
             {
-                if (audioPlayer is not null && isAudioPlaying)
+                if (_disposed || version != _playbackTimerVersion || !isAudioPlaying)
                 {
-                    var duration = audioPlayer.Duration;
+                    return;
+                }
+
+                // Read once: the player is the audio session's, and it is gone after a stop.
+                var player = audioPlayer;
+                if (player is not null)
+                {
+                    var duration = player.Duration;
                     if (duration > 0)
                     {
-                        playbackPosition = audioPlayer.CurrentPosition / duration;
+                        var position = player.CurrentPosition;
+                        playbackPosition = position / duration;
 
                         // Auto-stop when playback reaches the end
-                        if (audioPlayer.CurrentPosition >= duration - 0.05)
+                        if (position >= duration - 0.05)
                         {
                             isAudioPlaying = false;
                             playbackPosition = 1.0;
                             StopPlaybackTimer();
                         }
                     }
-                    await InvokeAsync(StateHasChanged);
+                    StateHasChanged();
                 }
-                else if (_useJsAudio && isAudioPlaying)
+                else if (_useJsAudio)
                 {
                     // For JS audio, estimate position based on elapsed time at the playback rate
                     if (audioDuration.TotalSeconds > 0)
@@ -552,19 +573,29 @@ else
                             isAudioPlaying = false;
                             StopPlaybackTimer();
                         }
-                        await InvokeAsync(StateHasChanged);
+                        StateHasChanged();
                     }
                 }
-            }
-            catch (ObjectDisposedException)
+            });
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page or its player was disposed while the tick waited for its turn.
+        }
+        catch (Exception ex)
+        {
+            // Ten ticks a second: one warning for a timer's life is enough to find the cause.
+            if (Interlocked.Exchange(ref _playbackTickFaultLogged, 1) == 0)
             {
-                // Component disposed during timer callback — ignore
+                Logger.LogWarning(ex, "Shadowing playback progress could not be read; later ticks keep trying");
             }
-        }, null, 0, 100);
+        }
     }
 
     private void StopPlaybackTimer()
     {
+        // Counted, so a tick already on its way knows its timer was stopped.
+        _playbackTimerVersion++;
         _playbackTimer?.Dispose();
         _playbackTimer = null;
     }
