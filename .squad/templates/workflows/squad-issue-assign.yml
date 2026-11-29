@@ -12,8 +12,12 @@ on:
         required: true
         type: string
 
+# An issue's assignments run one at a time. A push or a pull request only runs the policy
+# check, so each gets a group of its own: sharing one per branch let a third push in a minute
+# cancel the second one's run while it waited, which shows on the commit as a failed check
+# with no jobs.
 concurrency:
-  group: squad-issue-assign-${{ github.event.issue.number || inputs.issue_number || github.ref }}
+  group: squad-issue-assign-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
   cancel-in-progress: false
 
 permissions:
