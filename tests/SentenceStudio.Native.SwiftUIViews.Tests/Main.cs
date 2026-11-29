@@ -2513,10 +2513,14 @@ var cases = new (string Name, Action Test)[]
     // page is built and its rows drawn at the default and the largest app text size, in the
     // app's own English and Korean strings, and 330, 402 and 951 points wide (a small iPhone,
     // an iPhone and an iPad, as the issue 277 case), each with a page style of that width and
-    // text size. The vocabulary list is drawn 1000 points wide as well, where it has three
-    // columns (951 has two). One line is printed for each page in each combination, then how
-    // many rows were compared at each text size, language and width: none compared at one of
-    // them fails the case, since it would then say nothing about it.
+    // text size. The vocabulary list is drawn 1000 points wide as well, the width this case
+    // drew it at before; with its filter panel shown its grid has two columns there at the
+    // default text size and one at the largest, as at 951 (BrowserPage.CardColumns), and a
+    // row is drawn alone at the page's width whatever the columns. One line is printed for each
+    // page in each combination, then how many rows were compared in each combination of text
+    // size, language and width, and at each of the three: none compared in one combination
+    // fails the case, since it would then say nothing about it. The totals of the three apart
+    // would not show that, and the case first checks that its own count does.
     ("Rows: no row a page builds squeezes a child below its own width (issue 336)", () =>
     {
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
@@ -2593,7 +2597,7 @@ var cases = new (string Name, Action Test)[]
             ("Recent lookups", null, (look, words) => RecentLookupsView.Page(Ready(withDestinations, withoutDestinations), look, words, actions)),
             ("Vocabulary list", null, (look, words) => VocabularyListView.Page(ListState(), look, words, ListActions())),
             ("Vocabulary list as a list", null, (look, words) => VocabularyListView.Page(ListState(listMode: true), look, words, ListActions())),
-            ("Vocabulary list, three columns", 1000, (look, words) => VocabularyListView.Page(ListState(), look, words, ListActions())),
+            ("Vocabulary list at 1000 points", 1000, (look, words) => VocabularyListView.Page(ListState(), look, words, ListActions())),
             ("Vocabulary editor", null, (look, words) => VocabularyWordEditView.Page(WordState(history: true), look, words, WordActions())),
             ("Vocabulary duplicates", null, (look, words) => VocabularyDuplicatesView.Page(DuplicatePanel(), look, words, duplicateActions)),
             ("Resources", null, (look, words) => LearningResourcesView.Page(Resources(), null, look, words, ResourceActions())),
@@ -2615,15 +2619,45 @@ var cases = new (string Name, Action Test)[]
         var widths = new[] { 330d, 402d, 951d };
         var squeezed = new List<string>();
         var (drawnInAll, comparedInAll, pagesInAll) = (0, 0, 0);
-        // The rows compared at each text size, language and width, in the order first met.
-        var comparedAt = new List<(string By, string What, int Compared)>();
-        void Count(string by, string what, int compared)
+        // The rows compared in each combination of text size, language and width a page is
+        // built at (a page with a width of its own makes combinations of its own), in the order
+        // first met. A combination with none compared says nothing about its rows, and the
+        // totals by text size, by language and by width can each be above zero while one is
+        // empty: every row at the largest text size in Korean at 330 points could be left out
+        // as wider than its room, and the rows compared elsewhere would hide it.
+        var comparedAt = new List<(double Scale, string Language, double Width, int Compared)>();
+        void Count(double scale, string language, double width, int compared)
         {
-            var at = comparedAt.FindIndex(entry => entry.By == by && entry.What == what);
+            var at = comparedAt.FindIndex(entry => entry.Scale == scale && entry.Language == language && entry.Width == width);
             if (at < 0)
-                comparedAt.Add((by, what, compared));
+                comparedAt.Add((scale, language, width, compared));
             else
-                comparedAt[at] = (by, what, comparedAt[at].Compared + compared);
+                comparedAt[at] = (scale, language, width, comparedAt[at].Compared + compared);
+        }
+        static string[] NothingComparedIn(IEnumerable<(double Scale, string Language, double Width, int Compared)> combinations) =>
+            combinations.Where(entry => entry.Compared == 0)
+                .Select(entry => $"{entry.Language} at text size {entry.Scale:0.##} and {entry.Width} points").ToArray();
+        static string Totals<TKey>(IEnumerable<(double Scale, string Language, double Width, int Compared)> combinations,
+            string by, Func<(double Scale, string Language, double Width, int Compared), TKey> what) =>
+            $"by {by}: {string.Join(", ", combinations.GroupBy(what).Select(group => $"{group.Key}: {group.Sum(entry => entry.Compared)}"))}";
+        // The count finds an empty combination: every combination this case draws with three
+        // rows compared, but for Korean at the largest text size and 330 points with none.
+        // Every text size, language and width then still has rows compared, and that one
+        // combination must be named.
+        {
+            var allWidths = widths.Concat(pages.Where(page => page.Only is not null).Select(page => page.Only!.Value)).Distinct().ToArray();
+            var full = (from scale in scales from language in languages from width in allWidths
+                select (Scale: scale, Language: language, Width: width, Compared: 3)).ToArray();
+            var oneEmpty = full.Select(entry => entry.Scale == AppearanceSelection.MaxFontScale && entry.Language == "ko" && entry.Width == 330
+                ? entry with { Compared = 0 } : entry).ToArray();
+            if (oneEmpty.GroupBy(entry => entry.Scale).Any(group => group.Sum(entry => entry.Compared) == 0)
+                || oneEmpty.GroupBy(entry => entry.Language).Any(group => group.Sum(entry => entry.Compared) == 0)
+                || oneEmpty.GroupBy(entry => entry.Width).Any(group => group.Sum(entry => entry.Compared) == 0))
+                throw new Exception("The check of the count is wrong: one empty combination left a text size, a language or a width with no row compared.");
+            if (NothingComparedIn(full) is { Length: > 0 } wrongly)
+                throw new Exception($"The count names combinations with no row compared where every one has three: {string.Join(", ", wrongly)}.");
+            if (!NothingComparedIn(oneEmpty).SequenceEqual(["ko at text size 1.5 and 330 points"]))
+                throw new Exception($"With no row compared in Korean at the largest text size and 330 points only, the count names \"{string.Join(", ", NothingComparedIn(oneEmpty))}\": it would let an empty combination pass.");
         }
         foreach (var scale in scales)
         foreach (var language in languages)
@@ -2660,22 +2694,22 @@ var cases = new (string Name, Action Test)[]
                 pagesInAll++;
                 drawnInAll += drawn;
                 comparedInAll += compared;
-                Count("text size", $"{scale:0.##}", compared);
-                Count("language", language, compared);
-                Count("width", $"{wide} points", compared);
+                Count(scale, language, wide, compared);
                 Console.WriteLine($"     {where}: {rows.Count} rows with no child that fills, {shapes.Length} shapes, {drawn} drawn; "
                     + $"{compared} compared, {counts.GetValueOrDefault("wide")} wider than their room or painted across it, "
                     + $"{counts.GetValueOrDefault("tall")} taller than the canvas, {counts.GetValueOrDefault("nothing")} paint nothing.");
             }
         }
         Console.WriteLine($"     In all {drawnInAll} rows drawn on {pages.Length} pages built {pagesInAll} times, {comparedInAll} compared, {squeezed.Count} squeezed.");
-        Console.WriteLine($"     Rows compared {string.Join("; ", comparedAt.GroupBy(entry => entry.By).Select(by =>
-            $"by {by.Key}: {string.Join(", ", by.Select(entry => $"{entry.What}: {entry.Compared}"))}"))}.");
+        Console.WriteLine($"     Rows compared in each combination: {string.Join(", ", comparedAt.Select(entry =>
+            $"{entry.Language} {entry.Scale:0.##} {entry.Width}: {entry.Compared}"))}.");
+        Console.WriteLine($"     Rows compared {Totals(comparedAt, "text size", entry => $"{entry.Scale:0.##}")}; "
+            + $"{Totals(comparedAt, "language", entry => entry.Language)}; {Totals(comparedAt, "width", entry => $"{entry.Width} points")}.");
         var faults = new List<string>();
         if (missesTheKnownSqueeze is not null)
             faults.Add(missesTheKnownSqueeze);
-        if (comparedAt.Where(entry => entry.Compared == 0).Select(entry => $"{entry.By} {entry.What}").ToArray() is { Length: > 0 } unseen)
-            faults.Add($"No row was compared at {string.Join(", ", unseen)}, so nothing was checked there.");
+        if (NothingComparedIn(comparedAt) is { Length: > 0 } unseen)
+            faults.Add($"No row was compared in {string.Join("; ", unseen)}, so nothing was checked there.");
         if (squeezed.Count > 0)
             faults.Add($"{squeezed.Count} of {comparedInAll} rows squeeze a child: {string.Join("; ", squeezed)}.");
         if (faults.Count > 0)
