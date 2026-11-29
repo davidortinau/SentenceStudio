@@ -28,13 +28,16 @@ internal static class QuizSentenceView
         var graded = !results.IsEmpty;
         var allGradingUnavailable = graded
             && results.All(result => result.GradeUnavailable);
-        var headerAction = allGradingUnavailable ? null
-            : graded
-                ? style.SecondaryButton(text("VocabQuiz_ContinueQuiz"), next)
-                : style.SecondaryButton(text("Common_Cancel"), cancel);
-        if (headerAction is not null)
-            headerAction.IsEnabled = !busy && !state.IsSentenceSubmitting
-                && (!graded || state.Phase == NativePhase.Ready);
+        // Issue 359: when no sentence could be graded, Cancel stays: it goes back to the
+        // question, which is still unanswered. Continue is for a submission that was graded;
+        // an ungraded one must not move the quiz on.
+        var headerAction = graded && !allGradingUnavailable
+            ? style.SecondaryButton(text("VocabQuiz_ContinueQuiz"), next)
+                .WithAccessibilityIdentifier("native.quiz.sentence.continue")
+            : style.SecondaryButton(text("Common_Cancel"), cancel)
+                .WithAccessibilityIdentifier("native.quiz.sentence.cancel");
+        headerAction.IsEnabled = !busy && !state.IsSentenceSubmitting
+            && (!graded || state.Phase == NativePhase.Ready);
         // The target word only: no translation while the learner writes with it
         // (Captain, 2026-11-06; the web/MAUI source matches since B70).
         var heading = Views.VStack(
@@ -45,9 +48,7 @@ internal static class QuizSentenceView
                     .WithAccessibilityIdentifier(
                         "native.quiz.sentence.target-term"))
             .WithFlexibleWidth();
-        var header = headerAction is null
-            ? Views.HStack(heading)
-            : Views.HStack(heading, headerAction);
+        var header = Views.HStack(heading, headerAction);
         header.WithAdaptiveStack(368);
         var instruction = string.Format(CultureInfo.CurrentCulture,
             text(sentence.InstructionKey), term);

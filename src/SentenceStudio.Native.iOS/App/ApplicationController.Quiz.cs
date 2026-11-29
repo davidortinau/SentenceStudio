@@ -445,9 +445,25 @@ internal sealed partial class ApplicationController
     private void CancelQuizSentence()
     {
         if (_quiz is null || _quizState.Sentence is null
-            || _quizState.IsSentenceSubmitting
-            || !_quizState.SentenceResults.IsDefaultOrEmpty)
+            || _quizState.IsSentenceSubmitting)
             return;
+        var results = _quizState.SentenceResults;
+        if (!results.IsDefaultOrEmpty)
+        {
+            // Issue 359: no sentence could be graded. Back to the question, saved, so
+            // Resume opens the question too. A graded submission has Continue instead.
+            if (!results.All(result => result.GradeUnavailable))
+                return;
+            Run(async () =>
+            {
+                _quizState = await _quiz.CancelUngradedSentenceAsync(_lifetime.Token);
+                if (_quizState.Sentence is not null)
+                    return;
+                _sentenceInput = string.Empty;
+                _sentenceDraftRestoredTurn = null;
+            });
+            return;
+        }
         _quizState = _quiz.CancelSentenceShortcut();
         _sentenceInput = string.Empty;
         _sentenceDraftRestoredTurn = null;
@@ -737,7 +753,16 @@ internal sealed partial class ApplicationController
             await ReturnFromQuizAsync();
         else if (_quizState.Sentence is not null
             && _quizState.ErrorKey == NativeText.SaveFailed)
+        {
             _quizState = await _quiz.RetryPendingSentenceAsync(_lifetime.Token);
+            // Issue 359: the write retried was the way back from an ungraded card. The
+            // question is back, so what was typed for the sentence goes, as after Cancel.
+            if (_quizState.Sentence is null)
+            {
+                _sentenceInput = string.Empty;
+                _sentenceDraftRestoredTurn = null;
+            }
+        }
         else if (_quizState.Prompt is not null
             && _quizState.ErrorKey == NativeText.SaveFailed)
         {
