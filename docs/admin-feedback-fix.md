@@ -508,7 +508,9 @@ a release or a package in anyone else's feed are, and stay his. The steps:
    `scripts/session-bridge.sh pack` builds the native framework, packs, verifies and puts the
    package where your builds find it (one to four minutes; the native framework takes longest
    after a change to the Swift side). Each step has a time limit and says so when it runs
-   out; run them in the foreground and give your own command at least ten minutes. `pack` packs what is committed and
+   out, with the stage it was in ("stopped in this stage: dotnet run --project ..."); the
+   step's log has a line for each stage as it started (`[stage 18:19:47] ...`) and, after
+   `[stopped ...]`, what was running. Run them in the foreground and give your own command at least ten minutes. `pack` packs what is committed and
    refuses a clone with uncommitted changes, so that what you prove is what is in your
    branch.
    - If `pack` stops at "NuGet dependency groups are missing or duplicate the net11.0-ios
