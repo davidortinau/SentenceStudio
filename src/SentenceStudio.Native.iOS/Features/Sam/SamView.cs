@@ -475,7 +475,9 @@ internal static class SamView
         var cancel = style.SecondaryButton(text("Coach_ReportCancel"), actions.CancelReport)
             .WithAccessibilityIdentifier("native.sam.report.cancel");
         cancel.IsEnabled = !state.ReportBusy;
-        var buttons = Views.HStack(submit, cancel);
+        // Issue 363: one under the other where the two do not fit one row (a phone at the
+        // largest text size); squeezed into the row a label wrapped.
+        var buttons = Views.HStack(submit, cancel).WithStackingWhenTooWide();
         buttons.Spacing = 8;
         rows.Add(buttons);
         var stack = Views.VStack(rows.ToArray()).WithFlexibleWidth();
@@ -904,7 +906,9 @@ internal static class SamView
         var decline = style.SecondaryButton(text("NativeSam_VocabularySetDecline"), actions.DeclineSet)
             .WithAccessibilityIdentifier("native.sam.vocabset.decline");
         approve.IsEnabled = decline.IsEnabled = !state.VocabularySetBusy;
-        var buttons = Views.HStack(approve, decline);
+        // Issue 363: one under the other where the two do not fit one row (a phone at the
+        // largest text size); squeezed into the row a label wrapped.
+        var buttons = Views.HStack(approve, decline).WithStackingWhenTooWide();
         buttons.Spacing = 8;
         rows.Add(buttons);
         var stack = Views.VStack(rows.ToArray()).WithFlexibleWidth();
@@ -1052,7 +1056,9 @@ internal static class SamView
                 .WithAccessibilityIdentifier("native.sam.startnew"));
         if (buttons.Count > 0)
         {
-            var group = Views.HStack(buttons.ToArray());
+            // Issue 363: one under the other where the two do not fit one row (a phone at the
+            // largest text size); squeezed into the row a label wrapped.
+            var group = Views.HStack(buttons.ToArray()).WithStackingWhenTooWide();
             group.Spacing = 8;
             rows.Add(group);
         }
@@ -1237,7 +1243,9 @@ internal static class SamView
         var cancel = style.SecondaryButton(text("Coach_Cancel"), actions.Cancel)
             .WithAccessibilityIdentifier("native.sam.conversations.dialog.cancel");
         cancel.IsEnabled = !state.ConversationActionBusy;
-        var buttons = Views.HStack(cancel, confirm);
+        // Issue 363: one under the other where the two do not fit one row (a phone at the
+        // largest text size); squeezed into the row a label wrapped.
+        var buttons = Views.HStack(cancel, confirm).WithStackingWhenTooWide();
         buttons.Spacing = 8;
         rows.Add(buttons);
         var stack = Views.VStack(rows.ToArray()).WithFlexibleWidth();

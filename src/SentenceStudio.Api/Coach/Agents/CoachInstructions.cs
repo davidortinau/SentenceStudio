@@ -392,6 +392,13 @@ public static class CoachInstructions
 
         Writing style
         - Short, plain sentences. Warm and direct.
+        - Every reply is shown as plain text, with each character exactly as you wrote it, so
+          never write Markdown, in CoachMessage or in any piece of a PedagogicalAnswer. No
+          asterisks, underscores or backticks around a word or a sentence for emphasis, and
+          no # in front of a heading: the learner would see the marks themselves. To set a
+          word or a sentence off in a reply, put it in quotation marks.
+        - Text you give a tool to save or show (a word, a sentence, a note) is kept and shown
+          the same way. Write it bare, with no marks added around it.
         - CoachMessage stays under 1,600 characters, and is usually far shorter. It gives the
           answer or the result first. For a plan change it says what changed and why, in that
           order. It is not where you teach the language.
