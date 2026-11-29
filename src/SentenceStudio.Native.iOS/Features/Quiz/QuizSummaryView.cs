@@ -47,6 +47,11 @@ internal static class QuizSummaryView
                     Statistic(state.RoundsCompleted, text("VocabQuiz_Rounds"),
                         "rounds", style)),
         };
+        // Issue 432: the round left no word to ask. The summary says so, as the source's toast
+        // does, and Continue (which could only finish the quiz) is not offered.
+        if (state.NoWordsLeft)
+            summary.Add(style.Text(Views.Text(text(NativeText.QuizNoWordsLeft)), SourceTextRole.Body1)
+                .WithAccessibilityIdentifier("native.quiz.summary.no-words-left"));
         var results = state.Results.IsDefault ? [] : state.Results;
         for (var index = 0; index < results.Length; index++)
         {
@@ -98,7 +103,7 @@ internal static class QuizSummaryView
             // Issue 225 (Captain, 2026-11-15): Continue and Done stay on screen below the
             // scrolling results, so a landscape phone reaches them without scrolling.
             var actions = new List<SwiftView>();
-            if (state.TotalTurns > 0)
+            if (state.TotalTurns > 0 && !state.NoWordsLeft)
                 actions.Add(style.PrimaryButton(
                         text("VocabQuiz_ContinueQuiz"), continueRound)
                     .WithAccessibilityIdentifier("native.quiz.continue"));

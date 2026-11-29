@@ -1364,6 +1364,52 @@ var cases = new (string Name, Action Test)[]
             Draw(stored, checkText: true);
         }
     }),
+    // Issue 432: a round can end with no word left to ask. Continue then only finished the
+    // quiz, and on the iPad it drew a page with no question. The summary of such a round says
+    // there is nothing left and offers Done alone; any other summary keeps Continue.
+    ("Quiz summary: a round that left no word says so and offers Done alone (issue 432)", () =>
+    {
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            (bool Continue, bool Done, string? Message) Draw(bool noWordsLeft)
+            {
+                var items = new List<SwiftView>();
+                using var footer = QuizSummaryView.Add(items,
+                    new NativeQuizState(NativePhase.Summary, NativeDestination.QuizSummary,
+                        TotalTurns: 2, CorrectCount: 2, RoundsCompleted: 1, WordsMastered: 2,
+                        Results: [new NativeQuizResult("w-0", "장마", "rainy season", WasCorrect: true, ReadyToRotateOut: true),
+                            new NativeQuizResult("w-1", "부엌", "kitchen", WasCorrect: true, ReadyToRotateOut: true)])
+                    { NoWordsLeft = noWordsLeft },
+                    false, quizStyle, QuizEnglish, () => { }, () => { }, () => { });
+                try
+                {
+                    if (footer is null)
+                        throw new Exception("The summary has no footer.");
+                    var card = items.Single(item => Find(item, NativeAccess.QuizSummary) is not null);
+                    var message = Find(card, "native.quiz.summary.no-words-left");
+                    return (Find(footer, "native.quiz.continue") is not null,
+                        Find(footer, "native.quiz.done") is not null,
+                        message is null ? null : AllText(message));
+                }
+                finally
+                {
+                    foreach (var item in items)
+                        item.Dispose();
+                }
+            }
+            var last = Draw(noWordsLeft: true);
+            if (last.Continue)
+                throw new Exception($"At {width} points the summary of a round that left no word still offers Continue.");
+            if (!last.Done)
+                throw new Exception($"At {width} points the summary of a round that left no word has no Done.");
+            if (last.Message != NativeText.QuizNoWordsLeft)
+                throw new Exception($"At {width} points the summary of a round that left no word does not say so.");
+            var more = Draw(noWordsLeft: false);
+            if (!more.Continue || !more.Done || more.Message is not null)
+                throw new Exception($"At {width} points a summary with words left shows Continue {more.Continue}, Done {more.Done}, the no-words message {more.Message is not null}.");
+        }
+    }),
     // Issue 328, the follow-up: "Use in a sentence" shows the target word as its heading and
     // inside its instruction. A line break stored after the word would put an empty line under
     // the heading and break the instruction in the middle. The card is built through the real

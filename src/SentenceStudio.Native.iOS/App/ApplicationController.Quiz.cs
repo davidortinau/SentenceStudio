@@ -260,7 +260,15 @@ internal sealed partial class ApplicationController
                 Run(async () =>
                 {
                     _quizState = await _quiz.ContinueRoundAsync(_lifetime.Token);
-                    _destination = NativeDestination.VocabularyQuiz;
+                    // Issue 432: with no word left the presenter finishes the quiz and
+                    // points at the plan. Drawing the quiz then showed a page with no
+                    // question; a summary that could not be saved stays the summary.
+                    if (_quizState is {
+                        Destination: NativeDestination.TodaysPlan,
+                        Phase: NativePhase.Ready })
+                        await ReturnToDashboardAsync();
+                    else if (_quizState.Destination != NativeDestination.QuizSummary)
+                        _destination = NativeDestination.VocabularyQuiz;
                 });
             },
             Done: () =>

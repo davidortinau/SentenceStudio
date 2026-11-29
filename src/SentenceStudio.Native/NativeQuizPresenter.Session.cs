@@ -461,7 +461,9 @@ public sealed partial class NativeQuizPresenter
             WordsMastered: _wordsMastered,
             Results: results)
         {
-            AllWordsKnown = _allMasteredAtLaunch && results.IsEmpty
+            AllWordsKnown = _allMasteredAtLaunch && results.IsEmpty,
+            NoWordsLeft = !_allMasteredAtLaunch
+                && _batch.All(item => item.ReadyToRotateOut)
         };
     }
 
