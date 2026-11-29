@@ -331,6 +331,25 @@ class BridgeReleaseTests(unittest.TestCase):
         self.run_script("due")
         self.assertIn("has changed the bridge's code since v0.1.0-preview.7 without a new version", self.read("bridge-release-note"))
 
+    def test_what_was_decided_for_a_commit_stands_until_main_moves_or_the_record_is_removed(self):
+        # A change to this script does not make it look again at a commit it has decided on
+        # (the review of pull request 383): what an older script said of it stays.
+        self.run_script("due")
+        note = self.out / "state" / "bridge-release-note"
+        note.write_text("nothing\nWhat an older script said of this commit.\n", encoding="utf-8")
+        self.run_script("due")
+        self.assertEqual(self.read("bridge-release-note"), "nothing\nWhat an older script said of this commit.")
+        # Removing the record has it decide again.
+        (self.out / "state" / "bridge-release-seen").unlink()
+        self.run_script("due")
+        self.assertTrue(self.read("bridge-release-note").startswith("nothing\nNothing to pack"),
+                        self.read("bridge-release-note"))
+        # So does a new commit on main.
+        note.write_text("nothing\nWhat an older script said of this commit.\n", encoding="utf-8")
+        head = self.commit("0.1.0-preview.7", "docs: a word")
+        self.run_script("due")
+        self.assertIn(f"Nothing to pack: the bridge's main ({head[:7]})", self.read("bridge-release-note"))
+
     def test_a_tag_that_is_not_on_main_is_said_and_not_packed(self):
         self.git("switch", "-q", "-c", "side")
         self.commit("0.1.0-preview.8", "feat: on a branch (0.1.0-preview.8)")
