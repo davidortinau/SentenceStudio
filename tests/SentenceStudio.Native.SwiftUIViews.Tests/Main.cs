@@ -4,10 +4,16 @@ using AppKit;
 using CoreGraphics;
 using CoreText;
 using Foundation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI;
+using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Data;
 using SentenceStudio.Native;
+using SentenceStudio.Native.Adapters;
 using SentenceStudio.Native.Features.Import;
 using SentenceStudio.Native.Features.Lookups;
 using SentenceStudio.Native.iOS.Features.Activities;
@@ -19,6 +25,8 @@ using SentenceStudio.Native.iOS.Features.Quiz;
 using SentenceStudio.Native.iOS.Features.Sam;
 using SentenceStudio.Native.iOS.Features.Vocabulary;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 using Views = Microsoft.SwiftUI.SwiftUI;
 
@@ -1364,6 +1372,115 @@ var cases = new (string Name, Action Test)[]
             Draw(stored, checkText: true);
         }
     }),
+    // Issue 356: the screens outside the quiz draw a state the shared native code makes from the
+    // stored word, and that state is now made without the white space a term was stored with.
+    // These cases do not hand the views clean words: the words are written to a scratch SQLite
+    // database as stored ("죽다\n", " to die\n", " 부엌"), read back through the real
+    // NativeResourceStore (ReadStoredVocabulary below), and the real views are drawn from what
+    // it returns, beside the same words stored clean.
+    ("Vocabulary list: a word stored with a line break or a space around it shows its words alone (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            void Draw(NativeVocabularyCatalog catalog)
+            {
+                var filters = new VocabularyFilterState("", _ => { });
+                var state = new VocabularyBrowserList(false, false, null, catalog,
+                    filters.Filter(catalog.Words, "added", true), filters, "added", true, false, null, false);
+                using var page = VocabularyListView.Page(state, look, key => key, ListActions());
+                if (catalog.Words.Count < 4)
+                    throw new Exception($"The list has {catalog.Words.Count} words, not the ones this case stores.");
+                foreach (var word in catalog.Words)
+                {
+                    var id = $"native.vocabulary.card.{word.Id}";
+                    var card = Find(page, id) ?? throw new Exception($"No {id} in the list.");
+                    var (target, native) = (AllText(Find(card, $"{id}.target")!), AllText(Find(card, $"{id}.native")!));
+                    if (target != target.Trim() || native != native.Trim() || target.Contains('\n') || native.Contains('\n'))
+                        throw new Exception($"The card {word.Id} shows {target.Length} and {native.Length} characters: the white space its terms were stored with is drawn.");
+                    var same = clean.Catalog.Words.Single(item => item.Id == word.Id);
+                    if (target != same.TargetTerm || native != same.NativeTerm)
+                        throw new Exception($"The card {word.Id} does not show the same texts as the same word stored clean.");
+                }
+            }
+            // The painted height is not compared here. A card inside the page cannot be hosted
+            // by itself (the bridge hosts a root only: "Detach a SwiftUI node before hosting it
+            // as a root"), and the whole list paints nothing but its canvas in this program's
+            // host (its rows are lazy). Each card's two texts are the same as the clean word's,
+            // so the card is built from the same texts either way.
+            Draw(stored.Catalog);
+            Draw(clean.Catalog);
+        }
+    }),
+    // The word page of a phrase: its own two terms in the form, and under them its parts, one
+    // line each ("죽다 · to die"). The page is drawn in a host tall enough for all of it and is
+    // as high as with the same phrase and parts stored clean; each part's line shows its words
+    // alone and no text anywhere on the page keeps a line break.
+    ("Word page: a phrase and its parts stored with a line break or a space around them are drawn without it (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            double Draw(NativeVocabularyDetail detail, bool checkText)
+            {
+                using var page = VocabularyWordEditView.Page(
+                    new VocabularyBrowserEdit(false, false, detail, detail.Draft, null, false, null),
+                    look, key => key, WordActions());
+                if (checkText && EveryText(page).FirstOrDefault(text => text.Contains('\n') || text.Contains('\r')) is { } broken)
+                    throw new Exception($"A text of {broken.Length} characters on the word page keeps a line break it was stored with.");
+                if (detail.Constituents.Count != 2)
+                    throw new Exception($"The phrase has {detail.Constituents.Count} parts, not its two.");
+                foreach (var part in detail.Constituents)
+                {
+                    var id = $"native.vocabulary.edit.constituent.{part.Id}";
+                    var line = Find(page, id) ?? throw new Exception($"No {id} on the word page.");
+                    var shown = AllText(line);
+                    if (checkText && shown != $"{part.TargetTerm.Trim()} · {part.NativeTerm.Trim()}")
+                        throw new Exception($"The part {part.Id} shows {shown.Length} characters where its words and the dot between them are {part.TargetTerm.Trim().Length + part.NativeTerm.Trim().Length + 3}: the white space they were stored with is drawn.");
+                }
+                return HeightOffCanvas(page, width, 3000);
+            }
+            if (stored.Phrase.Draft.TargetTerm != clean.Phrase.Draft.TargetTerm
+                || stored.Phrase.Draft.NativeTerm != clean.Phrase.Draft.NativeTerm)
+                throw new Exception("The edit form opens on the phrase's terms with the white space they were stored with.");
+            var (asStored, asClean) = (Draw(stored.Phrase, checkText: true), Draw(clean.Phrase, checkText: false));
+            if (Math.Abs(asStored - asClean) > 1)
+                throw new Exception($"At {width} points the word page is {asStored:0.#} points high with the phrase and its parts as stored and {asClean:0.#} with the same stored clean.");
+        }
+    }),
+    // The duplicate cleanup: two copies of one word, each stored with the line break. The page
+    // is a grouped Form, so its height is everything that is not its canvas (HeightOffCanvas),
+    // and it is the same as with the copies stored clean.
+    ("Duplicate page: copies stored with a line break or a space around them are drawn like clean ones (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            double Draw(NativeVocabularyDuplicateScan scan, bool checkText)
+            {
+                if (scan.Groups.Count != 1 || scan.Groups[0].Words.Count != 2)
+                    throw new Exception($"The scan found {scan.Groups.Count} groups, not the one group of two copies this case stores.");
+                var panel = new VocabularyDuplicatePanel(false, "Duplicates", "Found", null, null, null,
+                    scan.Groups, scan.TotalGroupCount, scan.ExtraRecordCount, [],
+                    SafeGroupCount: scan.SafeGroupCount, SafeCopyCount: scan.SafeCopyCount,
+                    ReviewGroupCount: scan.ReviewGroupCount, BlockedGroupCount: scan.BlockedGroupCount);
+                using var page = VocabularyDuplicatesView.Page(panel, look, key => key,
+                    new VocabularyDuplicateActions(() => { }, () => { }, _ => { }, _ => { }));
+                // A term drawn as stored begins or ends with white space. (A row's detail text
+                // has line breaks of its own between its facts, so a line break inside a text
+                // is not the sign.)
+                if (checkText && EveryText(page).FirstOrDefault(text => text != text.Trim()) is { } padded)
+                    throw new Exception($"A text of {padded.Length} characters on the duplicate page keeps the white space it was stored with.");
+                return HeightOffCanvas(page, width, 900);
+            }
+            var (asStored, asClean) = (Draw(stored.Duplicates, checkText: true), Draw(clean.Duplicates, checkText: false));
+            if (Math.Abs(asStored - asClean) > 1)
+                throw new Exception($"At {width} points the duplicate page is {asStored:0.#} points high with the copies as stored and {asClean:0.#} with the same copies stored clean.");
+        }
+    }),
     // Issue 328, the follow-up: "Use in a sentence" shows the target word as its heading and
     // inside its instruction. A line break stored after the word would put an empty line under
     // the heading and break the instruction in the middle. The card is built through the real
@@ -2405,6 +2522,107 @@ static VocabularyDuplicatePanel DuplicatePanel()
         ReviewGroupCount: 1, BlockedGroupCount: 1);
 }
 
+// Every text a view and the views in it show, one entry per view that has one.
+static IEnumerable<string> EveryText(SwiftView node) =>
+    (string.IsNullOrEmpty(node.Text) ? [] : new[] { node.Text! })
+        .Concat(node.Children.SelectMany(EveryText));
+
+// Issue 356: vocabulary as the app reads it. Four words, a second copy of the first and a
+// phrase made of the first two are written to a scratch SQLite database, with the white space
+// a term can be stored with (padded) or without it, and read back through the real
+// NativeResourceStore: the list, the phrase's page and the duplicate scan. Nothing here trims:
+// what comes back without white space was trimmed by the store.
+static (NativeVocabularyCatalog Catalog, NativeVocabularyDetail Phrase, NativeVocabularyDuplicateScan Duplicates)
+    ReadStoredVocabulary(bool padded)
+{
+    const string owner = "view-test-owner";
+    (string Target, string Native)[] terms =
+        [("죽다\n", " to die\n"), (" 부엌", " kitchen"), ("장마", "rainy season"), ("많이\r\n", "many\r\n")];
+    var copy = (Target: "죽다\n", Native: "to pass away\n");
+    var phrase = (Target: " 부엌에서 죽다\n", Native: " to die in the kitchen\n");
+    string Stored(string term) => padded ? term : term.Trim();
+    var directory = Path.Combine(Path.GetTempPath(), "sentencestudio-view-tests", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    var preferences = new ScratchViewPreferences();
+    var userScope = new DeviceUserScopeProvider();
+    var services = new ServiceCollection();
+    services.AddLogging();
+    services.AddDbContext<ApplicationDbContext>(options => options
+        .UseSqlite($"Data Source={Path.Combine(directory, "words.sqlite")};Pooling=False")
+        .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning)));
+    services.AddSingleton<IPreferencesService>(preferences);
+    services.AddSingleton<IFileSystemService>(new ScratchViewFiles(directory));
+    services.AddSingleton(userScope);
+    services.AddSingleton<IUserScopeProvider>(userScope);
+    services.AddSingleton<LearningResourceRepository>();
+    services.AddSingleton<VocabularyProgressRepository>();
+    services.AddSingleton<VocabularyLearningContextRepository>();
+    services.AddSingleton<VocabularyProgressService>();
+    services.AddSingleton<IVocabularyProgressService>(sp =>
+        sp.GetRequiredService<VocabularyProgressService>());
+    var provider = services.BuildServiceProvider();
+    try
+    {
+        var day = new DateTime(2026, 11, 1, 9, 0, 0, DateTimeKind.Utc);
+        using (var scope = provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Database.EnsureCreated();
+            db.UserProfiles.Add(new UserProfile
+            {
+                Id = owner, Name = owner, Email = "view-test@example.invalid",
+                NativeLanguage = "English", TargetLanguage = "Korean", CreatedAt = day
+            });
+            db.LearningResources.Add(new LearningResource
+            {
+                Id = "view-test-resource", UserProfileId = owner, Language = "Korean",
+                MediaType = "Vocabulary List", Title = "Story", CreatedAt = day
+            });
+            void Add(string id, (string Target, string Native) term, LexicalUnitType type)
+            {
+                db.VocabularyWords.Add(new VocabularyWord
+                {
+                    Id = id, UserProfileId = owner, Language = "Korean", LexicalUnitType = type,
+                    TargetLanguageTerm = Stored(term.Target), NativeLanguageTerm = Stored(term.Native),
+                    CreatedAt = day, UpdatedAt = day
+                });
+                db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
+                {
+                    Id = $"map-{id}", ResourceId = "view-test-resource", VocabularyWordId = id
+                });
+            }
+            for (var index = 0; index < terms.Length; index++)
+                Add($"w-{index}", terms[index], LexicalUnitType.Word);
+            Add("w-copy", copy, LexicalUnitType.Word);
+            Add("w-phrase", phrase, LexicalUnitType.Phrase);
+            db.PhraseConstituents.Add(new PhraseConstituent { Id = "part-0", PhraseWordId = "w-phrase", ConstituentWordId = "w-0" });
+            db.PhraseConstituents.Add(new PhraseConstituent { Id = "part-1", PhraseWordId = "w-phrase", ConstituentWordId = "w-1" });
+            db.SaveChanges();
+        }
+        preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+        userScope.SetActiveUser(owner);
+        var store = new NativeResourceStore(provider.GetRequiredService<IServiceScopeFactory>(),
+            userScope, preferences, new NativePendingWrites(),
+            provider.GetRequiredService<ILogger<NativeResourceStore>>());
+        // Off the main thread: this program's cases run on it, and a read must not wait on it.
+        return Task.Run(async () =>
+        {
+            var catalog = await store.ListOwnedVocabularyAsync(owner, default);
+            var detail = await store.GetOwnedVocabularyAsync(owner, "w-phrase", default)
+                ?? throw new Exception("The store did not return the phrase to its owner.");
+            var duplicates = await store.FindOwnedVocabularyDuplicatesAsync(owner, null, 0, 20, default);
+            if (!catalog.OwnerValid || !duplicates.OwnerValid)
+                throw new Exception("The store refused the scratch owner, so nothing was read.");
+            return (catalog, detail, duplicates);
+        }).GetAwaiter().GetResult();
+    }
+    finally
+    {
+        provider.Dispose();
+        Directory.Delete(directory, recursive: true);
+    }
+}
+
 static SwiftView? SectionTitled(SwiftView node, string title)
 {
     if (node.Kind == "section" && node.Text == title)
@@ -2817,3 +3035,22 @@ static string QuizEnglish(string key) => key switch
     "NativeVocabQuiz_IncorrectFeedback" => "The answer is: {0}",
     _ => key
 };
+
+// Issue 356, ReadStoredVocabulary: the preferences and files the store's repositories ask for,
+// held in memory and in the scratch directory.
+sealed class ScratchViewPreferences : IPreferencesService
+{
+    private readonly Dictionary<string, object> _values = [];
+    public T Get<T>(string key, T defaultValue) =>
+        _values.TryGetValue(key, out var value) && value is T typed ? typed : defaultValue;
+    public void Set<T>(string key, T value) => _values[key] = value!;
+    public void Remove(string key) => _values.Remove(key);
+    public void Clear() => _values.Clear();
+}
+
+sealed class ScratchViewFiles(string directory) : IFileSystemService
+{
+    public string AppDataDirectory => directory;
+    public Task<Stream> OpenAppPackageFileAsync(string filename) =>
+        throw new FileNotFoundException("The view tests have no app package.", filename);
+}
