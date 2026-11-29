@@ -858,7 +858,7 @@ public class CoachEmptyAnnouncementRetryTests
     }
 
     [Fact]
-    public async Task A_turn_asked_for_twice_whose_cancel_check_throws_is_still_counted_once()
+    public async Task A_turn_asked_for_twice_is_counted_once_when_its_cancel_check_throws()
     {
         // The caller goes away during the second call, with no cancel requested and no lease
         // lost. The runner answers Cancelled for that call, so it ended failed and the first
@@ -898,7 +898,7 @@ public class CoachEmptyAnnouncementRetryTests
     }
 
     [Fact]
-    public async Task A_turn_asked_for_twice_that_fails_while_it_is_reduced_is_still_counted_once()
+    public async Task A_turn_asked_for_twice_is_counted_once_when_it_fails_while_it_is_reduced()
     {
         // No cancel was requested, so the probe says no; the caller goes away as it answers, and
         // the reducer's first write with the turn's token throws.
