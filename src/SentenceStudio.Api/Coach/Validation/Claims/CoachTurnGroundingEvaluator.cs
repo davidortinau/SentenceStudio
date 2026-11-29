@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Api.Coach.Application;
 using SentenceStudio.Api.Coach.Capabilities;
 using SentenceStudio.Api.Coach.Persistence.History;
 using SentenceStudio.Api.Coach.Tools.Observation;
@@ -209,11 +210,7 @@ public sealed class CoachTurnGroundingEvaluator
             return false;
         }
 
-        var tag = answer.DisplayLanguageTag;
-
-        return string.IsNullOrWhiteSpace(tag)
-            || !tag.StartsWith("en", StringComparison.OrdinalIgnoreCase)
-            || (tag.Length > 2 && tag[2] is not ('-' or '_'));
+        return !CoachLanguageProfile.IsLanguage(answer.DisplayLanguageTag, "en");
     }
 }
 

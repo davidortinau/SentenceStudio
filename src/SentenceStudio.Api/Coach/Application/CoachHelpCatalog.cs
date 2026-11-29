@@ -280,6 +280,5 @@ public static class CoachHelpCatalog
         return char.ToUpperInvariant(sentence[0]) + sentence[1..] + ".";
     }
 
-    private static bool IsKorean(string? tag) =>
-        tag is not null && tag.StartsWith("ko", StringComparison.OrdinalIgnoreCase);
+    private static bool IsKorean(string? tag) => CoachLanguageProfile.IsLanguage(tag, "ko");
 }

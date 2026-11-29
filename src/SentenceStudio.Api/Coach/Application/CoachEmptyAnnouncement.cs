@@ -352,21 +352,12 @@ public static class CoachEmptyAnnouncement
     /// <summary>The announcing phrases of one display language, or of both when it is neither.</summary>
     private static string[] PhrasesFor(string? displayLanguageTag)
     {
-        if (IsLanguage(displayLanguageTag, "en"))
+        if (CoachLanguageProfile.IsLanguage(displayLanguageTag, "en"))
         {
             return EnglishAnnouncingPhrases;
         }
 
-        return IsLanguage(displayLanguageTag, "ko") ? KoreanAnnouncingPhrases : AnnouncingPhrases;
-    }
-
-    /// <summary>True when the tag's language is <paramref name="language"/>: "ko" and "ko-KR", not "kok-IN".</summary>
-    private static bool IsLanguage(string? tag, string language)
-    {
-        var trimmed = tag?.Trim();
-        return trimmed is not null
-            && trimmed.StartsWith(language, StringComparison.OrdinalIgnoreCase)
-            && (trimmed.Length == language.Length || trimmed[language.Length] is '-' or '_');
+        return CoachLanguageProfile.IsLanguage(displayLanguageTag, "ko") ? KoreanAnnouncingPhrases : AnnouncingPhrases;
     }
 
     private static bool IsLatinLetter(char letter) => letter < '\u0250' && char.IsLetter(letter);
