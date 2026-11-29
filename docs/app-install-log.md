@@ -12,12 +12,21 @@ Each line gives:
   code that build ran, and `git merge-base --is-ancestor <fix> <commit>` says whether it had a
   fix. The script keeps the commit it built in the checkout's git directory, so the usual
   second run (`--yes --no-build`, after the Captain approves) names it even when the checkout
-  has moved since the build. An app the script did not build itself (built another way, or
-  built again since) is recorded as that checkout's `HEAD`, which the script cannot check
-  against the app, and it prints a note to correct the line if that is not what was built;
-- the phone, in brackets, and `built with uncommitted changes` when the build took in tracked
-  changes that no commit holds: that app is the commit plus something this log cannot name,
-  so do not conclude from the commit alone that it had or lacked a fix.
+  has moved since the build;
+- the phone, in brackets;
+- `commit not checked`, when the script did not build the app it installed (it was built
+  another way, or built again since, or the script's own build of a later commit failed and
+  left an earlier app in place). The commit on such a line is only that checkout's `HEAD` at
+  the install, which the script cannot check against the app: the line says that an install
+  happened and when, and nothing about what the build had. Do not conclude from its commit
+  that the phone had or lacked a fix. The script also prints a note: whoever knows the commit
+  the app was built from corrects the line and takes the words out before committing it;
+- `built with uncommitted changes`, when the build took in what no commit holds: a tracked
+  change, or an untracked file under `src` that git does not ignore (the rule of
+  `scripts/prod-deploy.sh check`). That app is the commit plus something this log cannot
+  name, so do not conclude from the commit alone that it had or lacked a fix. On a line that
+  is also marked `commit not checked`, it is the state of the checkout at the install, since
+  the script did not see the build.
 
 A phone runs a line's commit from its time until that phone's next line.
 

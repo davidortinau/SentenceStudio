@@ -1155,10 +1155,15 @@ push at the latest, because the sessions read the file on `main`.
   directory (`sstudio-phone-built`, never in the working tree), so the rerun with
   `--yes --no-build` names it even after a pull or a switch of branch.
 - An app the script did not build itself (`scripts/ios-build.sh device` or `dotnet build` by
-  hand, then `--no-build`) is recorded as that checkout's `HEAD`, with
-  `note: this script did not build the app it installed`: the script cannot check that commit
-  against the app, so correct the line before committing it if the app was built from another.
-- A build that took in uncommitted tracked changes is marked `built with uncommitted changes`.
+  hand, then `--no-build`; or a build by the script that failed and left an earlier app in
+  place) is recorded as that checkout's `HEAD` with `commit not checked` on its line, and the
+  script prints `note: this script did not build the app it installed`: it cannot check that
+  commit against the app, and the fix sessions draw no conclusion from such a line. If you
+  know the commit the app was built from, correct the line and take `commit not checked` out
+  before committing it.
+- A build that took in what no commit holds (a tracked change, or an untracked file under
+  `src` that git does not ignore, as `scripts/prod-deploy.sh check` counts them) is marked
+  `built with uncommitted changes`.
 - If the line cannot be written, the script says `FAIL: could not write to
   docs/app-install-log.md`, leaves the file as it was, prints the line and exits non-zero
   after opening the app: the app is installed, only its record is missing. Add the printed

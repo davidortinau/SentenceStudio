@@ -14,7 +14,8 @@
 # its subject, the phone) and does not commit it: commit and push it, because a reader finds
 # it on main. The line's commit is the one this script built: the build keeps it in this
 # checkout's git directory, so the rerun with --no-build names it even after a pull. An app
-# built another way is recorded as this checkout's HEAD, and a note says so.
+# built another way is recorded as this checkout's HEAD, and both the line ("commit not
+# checked") and a note say so.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,10 +39,15 @@ for arg in "$@"; do
   esac
 done
 
-# Whether the build takes in tracked changes that no commit holds. The two logs the scripts
-# write do not count: they are not in the app.
+# Whether the build takes in what no commit holds: a tracked change anywhere, or an untracked
+# file under src that git does not ignore (a new .cs file is compiled without being named
+# anywhere). It is the rule of scripts/prod-deploy.sh check. The two logs the scripts write do
+# not count: they are not in the app. A git that cannot answer counts as changed.
 tree_state() {
-  if git -C "$ROOT" diff --quiet HEAD -- . ':(exclude)docs/app-install-log.md' ':(exclude)docs/deploy-log.md' 2>/dev/null; then
+  local untracked
+  if git -C "$ROOT" diff --quiet HEAD -- . ':(exclude)docs/app-install-log.md' ':(exclude)docs/deploy-log.md' 2>/dev/null \
+     && untracked=$(git -C "$ROOT" ls-files --others --exclude-standard -- src 2>/dev/null) \
+     && [ -z "$untracked" ]; then
     echo clean
   else
     echo changed
@@ -100,8 +106,9 @@ echo "ok:   installed on $PHONE"
 #
 # The commit is the one this script built when no file of the app is newer than the mark the
 # build left. Otherwise (an app built another way, or built again since) it is this
-# checkout's HEAD, which nothing here can check against the app: the line is written and a
-# note says so.
+# checkout's HEAD, which nothing here can check against the app: the line is written with
+# "commit not checked" in its brackets, so that a reader of the log sees it, and a note says
+# so here.
 #
 # It is called on the left of ||, where bash does not apply set -e inside the function: every
 # step that can fail returns its failure by hand, and "recorded" is printed only once the
@@ -122,6 +129,7 @@ record_install() {
   when=$(date -u '+%Y-%m-%d %H:%M UTC') && [ -n "$when" ] \
     || { echo "FAIL: date gave no time; this install is not recorded in $LOG"; return 1; }
   line="- $when \`$commit\` $subject (phone \`$PHONE\`"
+  [ -n "$known" ] || line="$line; commit not checked"
   [ "$state" = clean ] || line="$line; built with uncommitted changes"
   line="$line)"
   # The new log is written beside the old one and moved into its place only when it ends with
@@ -138,7 +146,8 @@ record_install() {
       if [ -z "$known" ]; then
         echo "note: this script did not build the app it installed (it was built another way, or built"
         echo "      again since), so the line's commit is this checkout's HEAD, which nothing here can"
-        echo "      check. If the app was built from another commit, correct the line before committing it."
+        echo "      check, and the line says 'commit not checked'. If you know the commit the app was built"
+        echo "      from, correct the line and take those words out before committing it."
       fi
       return 0
     fi

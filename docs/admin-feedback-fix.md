@@ -100,7 +100,11 @@ result and stop; the Captain will read them.
    the same way. It records only that script's installs on those phones: an install made
    another way has no line, a line marked `built with uncommitted changes` is its commit plus
    something the log cannot name, and a report from before the log's first line, or from any
-   other device or app, is not dated by it. Say which of these you are assuming. A fault that
+   other device or app, is not dated by it. A line marked `commit not checked` says that an
+   install happened then and nothing about what was installed (the script did not build that
+   app, and its commit is only where the checkout stood): never conclude from such a line
+   that the phone had or lacked a fix, and say that the build is unknown from that line until
+   the phone's next one. Say which of these you are assuming. A fault that
    may lie on either side (the screen shows what the API sent) is dated against both logs.
 3. **Fix the cause**, with a regression test that fails before the fix and passes after it.
    Keep the change as small as the cause allows; "How wide to go" says what else belongs in

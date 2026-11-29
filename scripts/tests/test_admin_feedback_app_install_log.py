@@ -93,7 +93,8 @@ class AppInstallLogTests(unittest.TestCase):
         path.chmod(path.stat().st_mode | stat.S_IXUSR)
 
     def git(self, *args):
-        done = run(["git", "-c", "user.name=test", "-c", "user.email=test@localhost", *args], self.tree)
+        # git wants an identity to commit with; this one is not an address.
+        done = run(["git", "-c", "user.name=test", "-c", "user.email=fixture", *args], self.tree)
         self.assertEqual(done.returncode, 0, done.stdout)
         return done.stdout.strip()
 
@@ -226,9 +227,11 @@ class AppInstallLogTests(unittest.TestCase):
         head = self.git("rev-parse", "HEAD")
         done = self.phone("Duotopia", "--yes", "--no-build")
         self.assertEqual(done.returncode, 0, done.stdout)
-        self.assertIn("`%s` %s (phone `Duotopia`)" % (head, SUBJECT), self.added()[0])
+        # The line itself says the commit is unchecked: the note is gone once the terminal is.
+        self.assertTrue(self.added()[0].endswith(
+            "`%s` %s (phone `Duotopia`; commit not checked)" % (head, SUBJECT)), self.added())
         self.assertIn("note: this script did not build the app it installed", done.stdout)
-        self.assertIn("correct the line before committing it", done.stdout)
+        self.assertIn("correct the line and take those words out before committing it", done.stdout)
 
     def test_an_app_built_again_another_way_is_not_given_the_earlier_build_s_commit(self):
         self.phone("Duotopia")
@@ -237,7 +240,9 @@ class AppInstallLogTests(unittest.TestCase):
         os.utime(self.tree / APP / "SentenceStudio.Native.iOS.dll", (later, later))
         done = self.phone("Duotopia", "--yes", "--no-build")
         self.assertEqual(done.returncode, 0, done.stdout)
-        self.assertIn("`%s` feat: built by hand after the script's build (phone `Duotopia`)" % head, self.added()[0])
+        self.assertTrue(self.added()[0].endswith(
+            "`%s` feat: built by hand after the script's build (phone `Duotopia`; commit not checked)" % head),
+            self.added())
         self.assertIn("note: this script did not build the app it installed", done.stdout)
 
     def test_a_build_that_failed_does_not_give_its_commit_to_the_app_left_from_before(self):
@@ -247,8 +252,19 @@ class AppInstallLogTests(unittest.TestCase):
         self.assertEqual(self.phone("Duotopia").returncode, 1)
         done = self.phone("Duotopia", "--yes", "--no-build")
         self.assertEqual(done.returncode, 0, done.stdout)
-        self.assertIn("`%s` feat: does not build (phone `Duotopia`)" % head, self.added()[0])
+        # The app on the phone is the earlier build; the line must not read as a checked install
+        # of the commit whose build failed.
+        self.assertTrue(self.added()[0].endswith(
+            "`%s` feat: does not build (phone `Duotopia`; commit not checked)" % head), self.added())
         self.assertIn("note: this script did not build the app it installed", done.stdout)
+
+    def test_an_unchecked_commit_with_uncommitted_changes_says_both_on_its_line(self):
+        run(["bash", "scripts/ios-build.sh", "device"], self.tree, self.env)
+        (self.tree / "src" / "app.txt").write_text("changed, not committed\n")
+        done = self.phone("Duotopia", "--yes", "--no-build")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertTrue(self.added()[0].endswith(
+            "(phone `Duotopia`; commit not checked; built with uncommitted changes)"), self.added())
 
     def test_a_build_with_uncommitted_changes_says_so_on_its_line(self):
         head = self.git("rev-parse", "HEAD")
@@ -259,6 +275,31 @@ class AppInstallLogTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertTrue(self.added()[0].endswith(
             "`%s` %s (phone `Duotopia`; built with uncommitted changes)" % (head, SUBJECT)), self.added())
+
+    def test_a_build_with_an_untracked_source_file_says_so_on_its_line(self):
+        # A new .cs file under the project is compiled without being named anywhere, and
+        # git diff does not see it: the app holds source that the line's commit does not.
+        head = self.git("rev-parse", "HEAD")
+        new = self.tree / "src" / "SentenceStudio.Native.iOS" / "Features" / "New.cs"
+        new.parent.mkdir(parents=True, exist_ok=True)
+        new.write_text("// not in any commit\n")
+        self.assertEqual(self.git("diff", "HEAD", "--stat"), "")
+        self.phone("Duotopia")
+        new.unlink()
+        done = self.phone("Duotopia", "--yes", "--no-build")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertTrue(self.added()[0].endswith(
+            "`%s` %s (phone `Duotopia`; built with uncommitted changes)" % (head, SUBJECT)), self.added())
+
+    def test_an_untracked_file_that_is_ignored_or_outside_src_does_not_mark_the_line(self):
+        # What the build leaves (bin/) and a note kept beside the code are not in the app.
+        ignored = self.tree / "src" / "SentenceStudio.Native.iOS" / "bin" / "Generated.cs"
+        ignored.parent.mkdir(parents=True, exist_ok=True)
+        ignored.write_text("// build output\n")
+        (self.tree / "docs" / "a-note.md").write_text("a note\n")
+        done = self.phone("Duotopia", "--yes")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertTrue(self.added()[0].endswith("(phone `Duotopia`)"), self.added())
 
     def test_an_uncommitted_line_from_the_last_install_is_not_an_uncommitted_change(self):
         self.phone("Duotopia", "--yes")
@@ -328,6 +369,18 @@ class AppInstallLogTests(unittest.TestCase):
     def test_the_fix_session_s_instructions_and_the_runbook_name_the_log(self):
         for document in ("admin-feedback-fix.md", "deploy-runbook.md"):
             self.assertTrue(LOG in (REPO / "docs" / document).read_text(), document + " does not name " + LOG)
+
+    def test_the_documents_say_what_an_unchecked_commit_s_line_is_worth(self):
+        # The words the script writes on the line are the words a reader is told about.
+        self.assertIn("; commit not checked", (REPO / "scripts" / "ios-phone.sh").read_text())
+        for document in ("app-install-log.md", "admin-feedback-fix.md", "deploy-runbook.md"):
+            self.assertIn("`commit not checked`", (REPO / "docs" / document).read_text(), document)
+        instructions = " ".join((REPO / "docs" / "admin-feedback-fix.md").read_text().split())
+        self.assertIn("never conclude from such a line that the phone had or lacked a fix", instructions)
+
+    def test_the_test_s_own_source_holds_no_address(self):
+        # The repository is public and its tests hold no email address, a made-up one included.
+        self.assertIsNone(re.search(r"[\w.+-]+@[\w-]+", Path(__file__).read_text()))
 
 
 if __name__ == "__main__":
