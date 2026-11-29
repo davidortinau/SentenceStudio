@@ -1945,6 +1945,72 @@ var cases = new (string Name, Action Test)[]
                 throw new Exception($"At {width} points Submit and I was correct take {apart:0.#} points at their own widths with the gap, but {string.Join("; ", wrong)}.");
         }
     }),
+    // Issue 389: the same squeeze under the other frame that sets nothing in width. A view that
+    // fills the height and not the width (WithFlexibleHeight without WithFlexibleWidth) was
+    // wrapped in SwiftUI's frame(maxHeight: .infinity), which also places a row in the row's own
+    // measured width; since bridge 0.1.0-preview.72 it is a layout that places the row in the
+    // width it was offered. Three rows are drawn filling the height and not: two padded texts,
+    // which is the row the frame squeezes (with preview.71 painted 238 points wide filling the
+    // height and 257 without, at 402), and the quiz's Submit and "I was correct" as
+    // in the case above, in the quiz's row and in a plain HStack, which preview.71 did not
+    // squeeze (312 both ways at 402; whether a row is squeezed depends on which child the
+    // HStack takes for its least flexible) and which must stay as they are. No view in the app
+    // fills the height without the width today.
+    ("Fill height: a row is painted as wide filling the height as without (issue 389)", () =>
+    {
+        foreach (var width in new[] { 402d, 330d })
+        {
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            SwiftView Pair(bool plainRow, bool fillsHeight)
+            {
+                var items = new List<SwiftView>();
+                QuizQuestionView.Add(items, QuizCorrection(), "", false, false, quizStyle, QuizEnglish,
+                    _ => { }, _ => { }, false, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null,
+                    QuizFeedbackView.Override(quizStyle, QuizEnglish, () => { }));
+                var row = items.Single(item => Find(item, "native.quiz.correction") is not null);
+                if (row.Kind != "hstack" || row.Children.Count != 2)
+                    throw new Exception("The quiz no longer puts Submit and I was correct in one row of two: draw the row it puts them in now.");
+                if (row.FillsHeight)
+                    throw new Exception("The quiz's row of Submit and I was correct fills its height now: this case compares a row that does not with the same row filling it.");
+                if (plainRow)
+                    row.WithStackingWhenTooWide(false);
+                return fillsHeight ? row.WithFlexibleHeight() : row;
+            }
+            SwiftView Texts(bool fillsHeight)
+            {
+                var row = Views.HStack(
+                    Views.Text("Submit").WithPadding(0, 48, 0, 48).WithBackgroundColor("#3366CC"),
+                    Views.Text("I was correct").WithPadding(0, 16, 0, 16).WithBackgroundColor("#3366CC"));
+                row.Spacing = SourceUiLayout.ItemGap;
+                return fillsHeight ? row.WithFlexibleHeight() : row;
+            }
+            double PaintedWidth(SwiftView view)
+            {
+                var rows = PaintedRows(view, width, 300);
+                if (rows.Count != 1)
+                    throw new Exception($"Expected one painted row, found {rows.Count}.");
+                return rows[0].Right - rows[0].Left;
+            }
+            var wrong = new List<string>();
+            foreach (var (row, build) in new (string, Func<bool, SwiftView>)[]
+            {
+                ("a plain row of the quiz's buttons", fills => Pair(true, fills)),
+                ("the quiz's row", fills => Pair(false, fills)),
+                ("a row of two padded texts", Texts),
+            })
+            {
+                using var free = build(false);
+                using var filling = build(true);
+                var (without, with) = (PaintedWidth(free), PaintedWidth(filling));
+                Console.WriteLine($"     At {width} points in {row}: {with:0.#} points wide filling the height, {without:0.#} without.");
+                if (Math.Abs(with - without) > 1)
+                    wrong.Add($"{row} is painted {with:0.#} points wide filling the height and {without:0.#} without");
+            }
+            if (wrong.Count > 0)
+                throw new Exception($"At {width} points, {string.Join("; ", wrong)}.");
+        }
+    }),
     // Issue 334, the review of pull request 367: the shadowing waveform is the one row in the
     // app that sets a minimum height (ShadowingScreen.Waveform), and its bars are empty stacks
     // that are only as high as their own minimum height. The screen needs generated sentences
