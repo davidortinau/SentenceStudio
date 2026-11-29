@@ -455,6 +455,33 @@ public sealed class NativeWritingPresenterTests
             [fixture.ResourceId(owner)], null, [], false, fixture.ResourceId(owner),
             PlanActivityType.Writing);
 
+    [Fact]
+    public async Task Blocks_ATermStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356: a term stored with a line break after it was drawn a line taller
+        // (issue 328 showed it in the quiz), and tapping its block put the break in the draft.
+        using var fixture = new NativeSliceFixture();
+        await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 4);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            foreach (var word in await db.VocabularyWords
+                         .Where(item => item.UserProfileId == NativeSliceFixture.UserA).ToListAsync())
+                word.TargetLanguageTerm = $" {word.TargetLanguageTerm}\n";
+            await db.SaveChangesAsync();
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var writing = Presenter(fixture, new FakeWritingAi());
+
+        var state = await writing.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
+
+        Assert.Equal(4, state.Blocks.Length);
+        Assert.All(state.Blocks, block => Assert.Equal(block.Text.Trim(), block.Text));
+        state = await writing.UseBlockAsync(0);
+        state = await writing.UseBlockAsync(1);
+        Assert.Equal($"{state.Blocks[0].Text} {state.Blocks[1].Text}", state.Draft);
+    }
+
     /// <summary>Seeds words as LexicalUnitType.Word (Writing filters everything else) plus optional phrases.</summary>
     private static async Task SeedWordsAsync(NativeSliceFixture fixture, string owner,
         int words, int phrases = 0)

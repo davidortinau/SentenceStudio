@@ -18,8 +18,8 @@ public sealed partial class NativeResourceStore
                 query, language, resourceId, owner, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         return matches.Select(word => new NativeResourceVocabularyRow(
-            word.Id, word.TargetLanguageTerm ?? string.Empty,
-            word.NativeLanguageTerm ?? string.Empty, word.LexicalUnitType,
+            word.Id, NativeShownTerm.Of(word.TargetLanguageTerm),
+            NativeShownTerm.Of(word.NativeLanguageTerm), word.LexicalUnitType,
             word.Tags, word.Language, word.Lemma, word.PartOfSpeech)
         {
             IsExisting = true

@@ -108,6 +108,13 @@ public sealed partial class NativeResourceStore(
                     word.NativeLanguageTerm ?? string.Empty, word.LexicalUnitType,
                     word.Tags, word.Language, word.Lemma, word.PartOfSpeech))
             .ToListAsync(cancellationToken);
+        // Issue 356: shown without the white space a term was stored with. Trimmed here
+        // and not in the query: SQLite's trim() takes off spaces only.
+        words = words.Select(word => word with
+        {
+            TargetTerm = NativeShownTerm.Of(word.TargetTerm),
+            NativeTerm = NativeShownTerm.Of(word.NativeTerm)
+        }).ToList();
         return detail with {
             Vocabulary = words.ToImmutableArray(),
             VocabularyCount = words.Count,

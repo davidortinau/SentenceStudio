@@ -129,6 +129,12 @@ public sealed partial class NativeResourceStore
                     candidate.Id, candidate.TargetLanguageTerm ?? string.Empty,
                     candidate.NativeLanguageTerm ?? string.Empty))
             .ToListAsync(cancellationToken);
+        // Trimmed here and not in the query: SQLite's trim() takes off spaces only.
+        constituents = constituents.Select(part => part with
+        {
+            TargetTerm = NativeShownTerm.Of(part.TargetTerm),
+            NativeTerm = NativeShownTerm.Of(part.NativeTerm)
+        }).ToList();
         List<NativeVocabularyHistory> history = ownProgress is null
             ? new List<NativeVocabularyHistory>()
             : await db.VocabularyLearningContexts.AsNoTracking()
@@ -154,8 +160,8 @@ public sealed partial class NativeResourceStore
             ownProgress, exampleCount, mode);
         var draft = new NativeVocabularyEditDraft(
             word.Id, word.UpdatedAt,
-            word.TargetLanguageTerm ?? string.Empty,
-            word.NativeLanguageTerm ?? string.Empty,
+            NativeShownTerm.Of(word.TargetLanguageTerm),
+            NativeShownTerm.Of(word.NativeLanguageTerm),
             word.Lemma, word.Language, word.Tags,
             word.MnemonicText, word.MnemonicImageUri,
             word.LexicalUnitType, associated);
@@ -509,9 +515,12 @@ public sealed partial class NativeResourceStore
         VocabularyProgress? progress, int exampleCount, LearningMode mode)
     {
         var (_, encodingLabel) = EncodingScoreHelper.CalculateWithLabel(word, exampleCount);
+        // Issue 356: a term can be stored with white space around it, and SwiftUI draws
+        // it (issue 328). What the screens show is made without it; the word is found by
+        // its id, never by this text.
         return new NativeVocabularyEntry(
-            word.Id, word.TargetLanguageTerm ?? string.Empty,
-            word.NativeLanguageTerm ?? string.Empty, word.LexicalUnitType,
+            word.Id, NativeShownTerm.Of(word.TargetLanguageTerm),
+            NativeShownTerm.Of(word.NativeLanguageTerm), word.LexicalUnitType,
             word.Tags, word.Lemma, word.Language,
             word.CreatedAt, word.UpdatedAt, encodingLabel,
             VocabularyKnownRule.Status(progress, mode),

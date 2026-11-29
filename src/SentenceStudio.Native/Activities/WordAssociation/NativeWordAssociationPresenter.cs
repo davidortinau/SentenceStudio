@@ -529,8 +529,9 @@ public sealed class NativeWordAssociationPresenter(
         return Publish(new(NativePhase.Ready,
             Index: _index,
             WordCount: _words.Count,
-            TargetTerm: word.TargetLanguageTerm ?? string.Empty,
-            NativeTerm: string.IsNullOrEmpty(word.NativeLanguageTerm) ? null : word.NativeLanguageTerm,
+            TargetTerm: NativeShownTerm.Of(word.TargetLanguageTerm),
+            NativeTerm: string.IsNullOrWhiteSpace(word.NativeLanguageTerm)
+                ? null : NativeShownTerm.Of(word.NativeLanguageTerm),
             Clues: Current.Select((clue, index) => clue.Snapshot(index)).ToImmutableArray(),
             Draft: _draft,
             IsGrading: _grading,

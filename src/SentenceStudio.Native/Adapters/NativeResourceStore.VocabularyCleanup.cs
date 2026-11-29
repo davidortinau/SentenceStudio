@@ -269,8 +269,8 @@ public sealed partial class NativeResourceStore
     {
         var word = info.Word;
         return new NativeVocabularyDuplicateWord(
-            word.Id, word.TargetLanguageTerm ?? string.Empty,
-            word.NativeLanguageTerm ?? string.Empty,
+            word.Id, NativeShownTerm.Of(word.TargetLanguageTerm),
+            NativeShownTerm.Of(word.NativeLanguageTerm),
             word.Language, word.LexicalUnitType, info.ResourceCount,
             info.EncodingScore, EncodingScoreHelper.GetLabel(info.EncodingScore),
             string.IsNullOrWhiteSpace(word.MnemonicText) ? null : word.MnemonicText,

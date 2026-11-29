@@ -10,6 +10,51 @@ namespace SentenceStudio.Native.Tests;
 public sealed class NativeVocabularyStoreTests
 {
     [Fact]
+    public async Task OwnedBrowse_ATermStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356: SwiftUI draws the white space a term was stored with (issue 328: a line
+        // break after "to die" made its quiz answer a line taller). The vocabulary list, the
+        // word page, its edit form and a resource's word rows show the term without it; the
+        // stored word is not changed by being read.
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        var wordId = fixture.WordId(NativeSliceFixture.UserA, 0);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var word = await db.VocabularyWords.SingleAsync(item => item.Id == wordId);
+            word.TargetLanguageTerm = "죽다\n";
+            word.NativeLanguageTerm = " to die\n";
+            await db.SaveChangesAsync();
+        }
+        fixture.Activate(NativeSliceFixture.UserA);
+        var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
+
+        var catalog = await store.ListOwnedVocabularyAsync(NativeSliceFixture.UserA, default);
+        var row = Assert.Single(catalog.Words, item => item.Id == wordId);
+        Assert.Equal("죽다", row.TargetTerm);
+        Assert.Equal("to die", row.NativeTerm);
+
+        var detail = (await store.GetOwnedVocabularyAsync(NativeSliceFixture.UserA, wordId, default))!;
+        Assert.Equal("죽다", detail.Word.TargetTerm);
+        Assert.Equal("to die", detail.Word.NativeTerm);
+        Assert.Equal("죽다", detail.Draft.TargetTerm);
+        Assert.Equal("to die", detail.Draft.NativeTerm);
+
+        var resource = (await store.GetAsync(NativeSliceFixture.UserA,
+            fixture.ResourceId(NativeSliceFixture.UserA), default))!;
+        var resourceRow = Assert.Single(resource.Vocabulary, item => item.Id == wordId);
+        Assert.Equal("죽다", resourceRow.TargetTerm);
+        Assert.Equal("to die", resourceRow.NativeTerm);
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().SingleAsync(item => item.Id == wordId);
+        Assert.Equal("죽다\n", stored.TargetLanguageTerm);
+        Assert.Equal(" to die\n", stored.NativeLanguageTerm);
+    }
+
+    [Fact]
     public async Task OwnedBrowse_UnionsMappedAndProgressOnlyWordsWithoutReadCreatingProgress()
     {
         using var fixture = new NativeSliceFixture();
