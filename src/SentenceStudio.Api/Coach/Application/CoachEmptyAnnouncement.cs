@@ -25,7 +25,7 @@ public static class CoachEmptyAnnouncement
 {
     /// <summary>
     /// Phrases that say content follows. Matched in the last sentence only, case-insensitively.
-    /// One list for each of the two display languages, English and Korean.
+    /// One list for each of the two display languages that have one, English and Korean.
     /// </summary>
     private static readonly string[] EnglishAnnouncingPhrases =
     [
@@ -57,7 +57,11 @@ public static class CoachEmptyAnnouncement
     /// <param name="displayLanguageTag">
     /// The language the reply is written in, as <see cref="Announces"/> reads it.
     /// </param>
-    public static bool IsOne(CoachTurnIntent intent, string? displayLanguageTag = null)
+    /// <param name="targetLanguageTag">
+    /// The language the learner studies, as <see cref="Announces"/> reads it.
+    /// </param>
+    public static bool IsOne(
+        CoachTurnIntent intent, string? displayLanguageTag = null, string? targetLanguageTag = null)
     {
         ArgumentNullException.ThrowIfNull(intent);
 
@@ -82,7 +86,7 @@ public static class CoachEmptyAnnouncement
         var parts = PartsWithText(intent.PedagogicalAnswer);
         if (parts.Count == 0)
         {
-            return Announces(intent.CoachMessage, displayLanguageTag);
+            return Announces(intent.CoachMessage, displayLanguageTag, targetLanguageTag);
         }
 
         // Answer parts are what a message announces, with one exception (issue 305): an answer
@@ -110,7 +114,8 @@ public static class CoachEmptyAnnouncement
         }
 
         // Joined as the answer's plain text joins them.
-        return Announces(string.Join(' ', pieces.Select(span => span.Text.Trim())), displayLanguageTag);
+        return Announces(
+            string.Join(' ', pieces.Select(span => span.Text.Trim())), displayLanguageTag, targetLanguageTag);
     }
 
     /// <summary>
@@ -141,9 +146,19 @@ public static class CoachEmptyAnnouncement
     /// phrases are read (issue 330): for a learner who reads English and studies Korean,
     /// "You can say it like this. 다음은 제 차례예요." ends with the sentence asked for, and 다음은
     /// announces nothing. With no tag, or one that is neither English nor Korean, both lists are
-    /// read. A closing colon announces in any language.
+    /// read, less the one <paramref name="targetLanguageTag"/> takes out. A closing colon
+    /// announces in any language.
     /// </param>
-    public static bool Announces(string? message, string? displayLanguageTag = null)
+    /// <param name="targetLanguageTag">
+    /// The language the learner studies. It is read only when the display language is neither
+    /// English nor Korean (issue 360): a learner who reads Spanish and studies Korean is given
+    /// "Puedes decirlo así. 다음은 제 차례예요.", and that Korean sentence is the one asked for.
+    /// The reply is not written in the language studied, so that language's list is left out and
+    /// the other is kept, for a reply that fell back to it. With no tag, or one that is neither
+    /// English nor Korean, both lists are kept.
+    /// </param>
+    public static bool Announces(
+        string? message, string? displayLanguageTag = null, string? targetLanguageTag = null)
     {
         var text = (message ?? string.Empty).Trim().TrimEnd(Closers).TrimEnd();
         if (text.Length == 0)
@@ -166,7 +181,7 @@ public static class CoachEmptyAnnouncement
         var sentenceStart = body.LastIndexOfAny(SentenceEnds) + 1;
         var lineStart = body.LastIndexOf('\n') + 1;
 
-        foreach (var phrase in PhrasesFor(displayLanguageTag))
+        foreach (var phrase in PhrasesFor(displayLanguageTag, targetLanguageTag))
         {
             // Every place the phrase stands in the last sentence, last first: one that does not
             // count must not hide an earlier one that does.
@@ -349,15 +364,29 @@ public static class CoachEmptyAnnouncement
             || Array.IndexOf(ClauseEnds, inner[^1]) >= 0;
     }
 
-    /// <summary>The announcing phrases of one display language, or of both when it is neither.</summary>
-    private static string[] PhrasesFor(string? displayLanguageTag)
+    /// <summary>
+    /// The announcing phrases of one display language. When it is neither English nor Korean,
+    /// the phrases of both, less those of the language studied when that is one of the two: a
+    /// sentence in it is what the learner asked for.
+    /// </summary>
+    private static string[] PhrasesFor(string? displayLanguageTag, string? targetLanguageTag)
     {
         if (IsLanguage(displayLanguageTag, "en"))
         {
             return EnglishAnnouncingPhrases;
         }
 
-        return IsLanguage(displayLanguageTag, "ko") ? KoreanAnnouncingPhrases : AnnouncingPhrases;
+        if (IsLanguage(displayLanguageTag, "ko"))
+        {
+            return KoreanAnnouncingPhrases;
+        }
+
+        if (IsLanguage(targetLanguageTag, "en"))
+        {
+            return KoreanAnnouncingPhrases;
+        }
+
+        return IsLanguage(targetLanguageTag, "ko") ? EnglishAnnouncingPhrases : AnnouncingPhrases;
     }
 
     /// <summary>True when the tag's language is <paramref name="language"/>: "ko" and "ko-KR", not "kok-IN".</summary>
