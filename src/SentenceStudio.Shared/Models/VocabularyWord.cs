@@ -116,8 +116,10 @@ public partial class VocabularyWord : ObservableObject
             {
                 vocabWords.Add(new VocabularyWord
                 {
-                    TargetLanguageTerm  = parts[0].Replace("\"", ""), 
-                    NativeLanguageTerm = parts[1].Replace("\"", "")
+                    // Trimmed: a line of a Windows file ends in a carriage return, and "a, b"
+                    // has a space before b. Stored, either is drawn by the native heads (issue 357).
+                    TargetLanguageTerm = parts[0].Replace("\"", "").Trim(),
+                    NativeLanguageTerm = parts[1].Replace("\"", "").Trim()
                 });
             }
         }
