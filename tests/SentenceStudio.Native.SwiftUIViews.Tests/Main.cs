@@ -1256,6 +1256,97 @@ var cases = new (string Name, Action Test)[]
         if (sideBySide == 0 || stacked == 0)
             throw new Exception($"{sideBySide} side by side and {stacked} stacked: both were to be drawn.");
     }),
+    // Issue 392: where the row's two parts are painted, which the heights above cannot say.
+    // After a report the caption "Reported for review" takes the report link's place beside
+    // Copy, and that row had never been drawn. Both rows are drawn here through SamView.Stream,
+    // at a phone's widths, in English and Korean, at text sizes 1 and 1.5, and the bubble's ink
+    // is read (InkRows): where Copy and the second part fit one row they are one line of ink
+    // from the reply's leading edge, each at its own width, 12 apart; where they do not, the
+    // second part is a line of its own under Copy and both start at the leading edge. A row
+    // that stacks (the bridge's FittingStackLayout) offers each child the whole width and
+    // centres it. Drawn, a link takes that width and keeps its glyph and title at its leading
+    // edge; the caption is only as wide as its words unless it is given a leading flexible
+    // width, which SamView.MessageActions gives it. Without that it is painted in the middle
+    // of the bubble (in English at text size 1.5 on a 402-point screen, from 118 to 286
+    // instead of from 29 to 197), and this case fails.
+    ("Sam reply: Reported for review, like Report this response, is beside Copy where the two fit and under it where they do not, both at the leading edge, in English and Korean (issue 392)", () =>
+    {
+        // A glyph's ink starts up to 4 points inside its own box at the largest text (the flag's
+        // does), and a part that is centred is tens of points off: 6 points tells them apart.
+        const double gap = 12, lead = 16 + 12, slack = 6;
+        var wrong = new List<string>();
+        var arrangements = new Dictionary<(bool Reported, bool Stacked), int>();
+        foreach (var reported in new[] { true, false })
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 402d, 375d, 330d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var (copyTitle, secondTitle) = (Words("Coach_Copy"), Words(reported ? "Coach_ReportDone" : "Coach_ReportResponse"));
+            if (copyTitle == "Coach_Copy" || secondTitle is "Coach_ReportDone" or "Coach_ReportResponse"
+                || (language == "ko") != secondTitle.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: the row holds \"{copyTitle}\" and \"{secondTitle}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                new AppearanceSelection(AppearanceSelection.Default.ThemeId, AppearanceSelection.Default.Mode, scale)), screen);
+            // What each part paints by itself with room: its own width, on one line.
+            double Own(SwiftView part)
+            {
+                using var alone = part;
+                var rows = PaintedRows(alone, 1200, 400);
+                if (rows.Count != 1)
+                    throw new Exception($"\"{copyTitle}\" or \"{secondTitle}\" alone, with room, is not one line of paint but {rows.Count}.");
+                return rows[0].Right - rows[0].Left;
+            }
+            var copyWidth = Own(look.TextLinkButton(copyTitle, "doc.on.doc", () => { }, "link", fillsWidth: false));
+            var secondWidth = Own(reported
+                ? look.Text(Views.Text(secondTitle), SourceTextRole.Caption1, SourceTextTone.Secondary)
+                : look.TextLinkButton(secondTitle, "flag", () => { }, "link", fillsWidth: false));
+            List<(double Left, double Right)> ink;
+            using (var stream = SamView.Stream(look, new NativeSamState(PersonaCulture: language,
+                       Entries: [SamReply()], ReportingAvailable: true,
+                       Reported: reported ? System.Collections.Immutable.ImmutableHashSet.Create("m-1") : null),
+                       Words, NoSamActions()))
+            {
+                if (Find(stream, "native.sam.copy.0") is null
+                    || (Find(stream, "native.sam.reported.0") is not null) != reported
+                    || (Find(stream, "native.sam.report.0") is not null) == reported)
+                    throw new Exception($"The reply's row is not the one asked for (reported {reported}).");
+                ink = InkRows(stream, screen, 800);
+            }
+            var at = $"{(reported ? "reported" : "not reported")}, {language}, text size {scale:0.##}, {screen} points";
+            var drawn = $"\"{copyTitle}\" is {copyWidth:0.#} wide and \"{secondTitle}\" {secondWidth:0.#}; the bubble's lines of ink are at {string.Join(", ", ink.Select(row => $"{row.Left:0.#}-{row.Right:0.#}"))}";
+            if (Environment.GetEnvironmentVariable("ISSUE_392_DRAWN") is not null)
+                Console.WriteLine($"     {at}: {drawn}");
+            // The first two lines are who spoke and the reply, both at the leading edge.
+            if (ink.Count < 3 || ink.Take(2).Any(row => Math.Abs(row.Left - lead) > slack))
+                throw new Exception($"{at}: the bubble's first two lines are not at the leading edge ({lead}), so its row cannot be judged ({drawn}).");
+            var row = ink.Skip(2).ToList();
+            var (needed, room) = (copyWidth + gap + secondWidth, screen - 2 * lead);
+            bool Is((double Left, double Right) line, double width) =>
+                Math.Abs(line.Left - lead) <= slack && Math.Abs(line.Right - line.Left - width) <= slack;
+            var oneRow = row.Count == 1 && Is(row[0], needed);
+            var twoRows = row.Count == 2 && Is(row[0], copyWidth) && Is(row[1], secondWidth);
+            if (!oneRow && !twoRows)
+            {
+                wrong.Add($"{at}: the row is neither the two side by side from the leading edge ({lead}), {needed:0.#} wide, nor one under the other, each from the leading edge at its own width ({drawn})");
+                continue;
+            }
+            arrangements[(reported, twoRows)] = arrangements.GetValueOrDefault((reported, twoRows)) + 1;
+            // Within two points of the room either is right: the paint is not the measure.
+            if (needed <= room - 2 && !oneRow)
+                wrong.Add($"{at}: the two need {needed:0.#} of {room:0.#} points and are not side by side ({drawn})");
+            if (needed >= room + 2 && !twoRows)
+                wrong.Add($"{at}: the two need {needed:0.#} of {room:0.#} points and are not stacked ({drawn})");
+        }
+        if (wrong.Count > 0)
+            throw new Exception(string.Join("; ", wrong) + ".");
+        // Both rows must have been met in both arrangements, or the widths no longer cover them.
+        foreach (var reported in new[] { true, false })
+        foreach (var stacked in new[] { true, false })
+            if (arrangements.GetValueOrDefault((reported, stacked)) == 0)
+                throw new Exception($"The row {(reported ? "after a report" : "before a report")} was never drawn {(stacked ? "stacked" : "side by side")}.");
+    }),
     ("Quiz correction: at the largest text size Submit and I was correct stack on a phone when they do not fit one row, in English and Korean (issue 279)", () =>
     {
         const double room = 1200;
@@ -3507,6 +3598,73 @@ static double PaintedHeight(SwiftView root, double width, double height)
         if (top < 0)
             throw new Exception("The host painted nothing: this is the drawing, not the layout.");
         return (bottom + 1 - top) / (high / height);
+    }
+    finally
+    {
+        SwiftUIHost.DetachView(root, host);
+    }
+}
+
+// Draws a view that paints its own surface (a reply's bubble) in a real SwiftUI host and
+// returns, for each line of ink on that surface, the ink's left and right edge in points. The
+// surface is everything painted; its color is read 8 points in from its left and 4 down from
+// its top, inside a bubble's padding (12 and 10), and ink is a pixel that differs from it. The
+// surface's outer 4 points are not read: its edge and corners are neither. Pixel rows of ink
+// less than 3 points apart are one line (an underline under its title).
+static List<(double Left, double Right)> InkRows(SwiftView root, double width, double height)
+{
+    var host = SwiftUIHost.CreateView(root);
+    try
+    {
+        host.Frame = new CGRect(0, 0, width, height);
+        host.LayoutSubtreeIfNeeded();
+        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+            ?? throw new Exception("The host has no bitmap to draw in.");
+        host.CacheDisplay(host.Bounds, bitmap);
+        if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
+            throw new Exception("The host's bitmap is not 8-bit meshed pixels with alpha, so ink cannot be told from its surface.");
+        var (data, stride, wide, high) = (bitmap.BitmapData, (int)bitmap.BytesPerRow, (int)bitmap.PixelsWide, (int)bitmap.PixelsHigh);
+        var scale = wide / width;
+        var samples = (int)bitmap.BitsPerPixel / 8;
+        var alpha = bitmap.BitmapFormat.HasFlag(NSBitmapFormat.AlphaFirst) ? 0 : (int)bitmap.SamplesPerPixel - 1;
+        int top = -1, bottom = -1, left = int.MaxValue, right = -1;
+        for (var y = 0; y < high; y++)
+            for (var x = 0; x < wide; x++)
+                if (Marshal.ReadByte(data, y * stride + x * samples + alpha) != 0)
+                {
+                    top = top < 0 ? y : top;
+                    bottom = y;
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                }
+        if (top < 0)
+            throw new Exception("The host painted nothing: this is the drawing, not the layout.");
+        if (bottom == high - 1)
+            throw new Exception($"The surface is taller than the {height} points it was drawn in, so its last lines are not known.");
+        var edge = (int)(4 * scale);
+        var surface = (top + edge) * stride + (left + 2 * edge) * samples;
+        bool Ink(int x, int y)
+        {
+            for (var sample = 0; sample < samples; sample++)
+                if (Math.Abs(Marshal.ReadByte(data, y * stride + x * samples + sample) - Marshal.ReadByte(data, surface + sample)) > 24)
+                    return true;
+            return false;
+        }
+        var lines = new List<(int Top, int Bottom, int Left, int Right)>();
+        for (var y = top + edge; y <= bottom - edge; y++)
+        {
+            (int Left, int Right)? inked = null;
+            for (var x = left + edge; x <= right - edge; x++)
+                if (Ink(x, y))
+                    inked = (inked?.Left ?? x, x);
+            if (inked is not { } found)
+                continue;
+            if (lines.Count > 0 && y - lines[^1].Bottom < 3 * scale)
+                lines[^1] = (lines[^1].Top, y, Math.Min(lines[^1].Left, found.Left), Math.Max(lines[^1].Right, found.Right));
+            else
+                lines.Add((y, y, found.Left, found.Right));
+        }
+        return lines.Select(line => (line.Left / scale, (line.Right + 1) / scale)).ToList();
     }
     finally
     {
