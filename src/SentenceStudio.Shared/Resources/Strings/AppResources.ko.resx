@@ -2809,6 +2809,10 @@
     <value>참고:</value>
     <comment>Grammar notes prefix</comment>
   </data>
+  <data name="Writing_NoMoreVocab" xml:space="preserve">
+    <value>이 활동에서 쓸 수 있는 어휘는 이것이 전부입니다.</value>
+    <comment>Shown when the shuffle button is tapped and the activity has no word beyond the ones showing</comment>
+  </data>
   <data name="Writing_NoVocab" xml:space="preserve">
     <value>사용 가능한 어휘가 없습니다. 먼저 어휘가 포함된 리소스를 선택하세요.</value>
     <comment>Empty state</comment>

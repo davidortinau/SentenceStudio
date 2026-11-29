@@ -117,7 +117,7 @@ else if (vocabBlocks.Any())
                     @w.TargetLanguageTerm
                 </button>
             }
-            <button class="btn btn-sm btn-ss-secondary" @onclick="ShuffleVocab"
+            <button class="btn btn-sm btn-ss-secondary" @onclick="ShuffleTapped"
                     title='@Localize["Writing_Shuffle"]' aria-label='@Localize["Writing_Shuffle"]'>
                 <i class="bi bi-shuffle"></i>
             </button>
@@ -325,14 +325,15 @@ else
     private static List<VocabularyWord> FilterToWordsOnly(IEnumerable<VocabularyWord> source) =>
         WritingActivityVocabularyFilter.FilterToWordsOnly(source);
 
-    private void ShuffleVocab()
+    private void ShuffleVocab() =>
+        vocabBlocks = WritingActivityVocabularyFilter.NextBlocks(allVocabulary, vocabBlocks, usingFocusVocabularyIds);
+
+    // Issue 433: with no word beyond the ones showing, the tap says so instead of doing nothing.
+    private void ShuffleTapped()
     {
-        vocabBlocks = usingFocusVocabularyIds
-            ? allVocabulary.Take(4).ToList()
-            : allVocabulary
-                .OrderBy(_ => Random.Shared.Next())
-                .Take(4)
-                .ToList();
+        ShuffleVocab();
+        if (!WritingActivityVocabularyFilter.CanOfferNewBlocks(allVocabulary))
+            Toast.ShowInfo(Localize["Writing_NoMoreVocab"]);
     }
 
     private void UseVocab(string word)

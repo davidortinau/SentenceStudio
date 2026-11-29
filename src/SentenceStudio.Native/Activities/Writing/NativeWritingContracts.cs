@@ -59,6 +59,7 @@ public static class NativeWritingText
     public const string GoBack = "Common_GoBack";
     public const string Translate = "Writing_Translate";
     public const string Shuffle = "Writing_Shuffle";
+    public const string NoMoreVocabulary = "Writing_NoMoreVocab";
     public const string Dismiss = "Writing_DismissNotices";
     // Source toasts (Writing.razor), localized instead of hard-coded English.
     public const string SelectResource = "Writing_SelectResource";

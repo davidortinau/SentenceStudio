@@ -278,8 +278,12 @@ public sealed class NativeWritingPresenterTests
         Assert.Equal("first sentence", Assert.Single(ai.Graded).Sentence);
     }
 
+    /// <summary>
+    /// Issue 433: in plan mode the shuffle returned the same first four words, so the button
+    /// did nothing. It walks the plan's focus words in order instead, and wraps.
+    /// </summary>
     [Fact]
-    public async Task FocusVocabulary_KeepsTheFirstFourBlocksOnShuffle()
+    public async Task FocusVocabulary_ShuffleBringsTheNextFocusWords()
     {
         using var fixture = new NativeSliceFixture();
         await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 6);
@@ -294,8 +298,74 @@ public sealed class NativeWritingPresenterTests
 
         var state = await writing.OpenAsync(launch);
         Assert.Equal(focus.Take(4), state.Blocks.Select(block => block.WordId));
+
         state = await writing.ShuffleAsync();
-        Assert.Equal(focus.Take(4), state.Blocks.Select(block => block.WordId));
+        Assert.Equal(new[] { focus[4], focus[5], focus[0], focus[1] },
+            state.Blocks.Select(block => block.WordId));
+        Assert.True(state.Notices.IsDefaultOrEmpty);
+
+        state = await writing.ShuffleAsync();
+        Assert.Equal(focus.Skip(2), state.Blocks.Select(block => block.WordId));
+    }
+
+    /// <summary>Issue 433: outside plan mode a shuffle always brings a word that was not showing.</summary>
+    [Fact]
+    public async Task Shuffle_AlwaysBringsAWordThatWasNotShowing()
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 5);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var writing = Presenter(fixture, new FakeWritingAi());
+
+        var state = await writing.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
+        for (var i = 0; i < 20; i++)
+        {
+            var before = state.Blocks.Select(block => block.WordId).ToHashSet();
+            state = await writing.ShuffleAsync();
+            Assert.Equal(4, state.Blocks.Select(block => block.WordId).Distinct().Count());
+            Assert.Contains(state.Blocks, block => !before.Contains(block.WordId));
+        }
+    }
+
+    /// <summary>Issue 433: with no word beyond the ones showing, the tap says so instead of doing nothing.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Shuffle_WithNoOtherWordSaysSo(bool focusMode)
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 4);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var writing = Presenter(fixture, new FakeWritingAi());
+        var launch = ChooseOwnLaunch(fixture, NativeSliceFixture.UserA);
+        if (focusMode)
+            launch = launch with
+            {
+                ResourceIds = [],
+                FocusVocabularyIds = [.. Enumerable.Range(0, 4)
+                    .Select(i => fixture.WordId(NativeSliceFixture.UserA, i))]
+            };
+
+        var state = await writing.OpenAsync(launch);
+        Assert.True(state.Notices.IsDefaultOrEmpty);
+        var before = state.Blocks.Select(block => block.WordId).Order().ToArray();
+
+        state = await writing.ShuffleAsync();
+
+        Assert.Equal(before, state.Blocks.Select(block => block.WordId).Order());
+        var notice = Assert.Single(state.Notices);
+        Assert.Equal(NativeMessageKind.Info, notice.Kind);
+        Assert.Equal("Writing_NoMoreVocab", notice.Key);
+        var english = new System.Resources.ResourceManager(
+            "SentenceStudio.Resources.Strings.AppResources", typeof(SentenceStudio.Shared.Models.VocabularyWord).Assembly);
+        Assert.Equal("These are all the words for this activity.",
+            english.GetString(notice.Key!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.False(string.IsNullOrWhiteSpace(
+            english.GetString(notice.Key!, System.Globalization.CultureInfo.GetCultureInfo("ko"))));
+
+        // The next action clears it, like every other message.
+        state = await writing.UseBlockAsync(0);
+        Assert.True(state.Notices.IsDefaultOrEmpty);
     }
 
     [Fact]
