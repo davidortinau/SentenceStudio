@@ -26,6 +26,8 @@ public class CoachEmptyAnnouncementRetryTests
 
     private const string English = "en-US";
     private const string Korean = "ko-KR";
+    private const string Spanish = "es-ES";
+    private const string Japanese = "ja-JP";
 
     // The harness's own learner: the display language is English and Korean is studied.
     private static Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnAsync(
@@ -35,12 +37,20 @@ public class CoachEmptyAnnouncementRetryTests
     /// A turn for a learner with this display language. One who reads Korean studies English, and
     /// any other learner studies Korean.
     /// </summary>
-    private static async Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnAsync(
-        string displayLanguageTag, params CoachAgentTurnResult[] script)
+    private static Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnAsync(
+        string displayLanguageTag, params CoachAgentTurnResult[] script) =>
+        TurnForAsync(displayLanguageTag, displayLanguageTag == Korean ? English : Korean, script);
+
+    /// <summary>
+    /// A turn for a learner with this display language who studies this language (issue 360).
+    /// With no display language set the first language is the display language, so both are it.
+    /// </summary>
+    private static async Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnForAsync(
+        string displayLanguageTag, string studiedLanguageTag, params CoachAgentTurnResult[] script)
     {
         var harness = new CoachConversationHarness();
         harness.App.Languages.Profile = new SentenceStudio.Api.Coach.Application.CoachLanguageProfile(
-            TargetLanguageTag: displayLanguageTag == Korean ? English : Korean,
+            TargetLanguageTag: studiedLanguageTag,
             DisplayLanguageTag: displayLanguageTag,
             NativeLanguageTag: displayLanguageTag);
         var conversationId = await harness.CreateConversationAsync();
@@ -113,12 +123,22 @@ public class CoachEmptyAnnouncementRetryTests
     [InlineData("아래는 예문 세 개입니다.", Korean)]
     [InlineData("차다를 쓴 예문 세 개입니다：", Korean)]
     [InlineData("Here are three example sentences that use it.", "en")]
-    [InlineData("Here are three example sentences that use it.", "ja-JP")]
-    [InlineData("다음은 예문 세 개입니다.", "ja-JP")]
+    [InlineData("Here are three example sentences that use it.", Japanese)]
+    // Issue 360: such a display language keeps both lists only when the language studied is
+    // neither English nor Korean too. When it is one of them, the other's list is kept, for a
+    // reply that fell back to it, and a colon still ends an announcement in any language.
+    [InlineData("다음은 예문 세 개입니다.", Japanese, Spanish)]
+    [InlineData("Here are three example sentences that use it.", Japanese, Spanish)]
+    [InlineData("Here are three example sentences that use it.", Spanish, Korean)]
+    [InlineData("다음은 예문 세 개입니다.", Spanish, English)]
+    [InlineData("Aquí tienes tres frases de ejemplo:", Spanish, Korean)]
+    [InlineData("Aquí tienes tres frases de ejemplo:", Spanish, English)]
     public async Task An_announcement_with_nothing_after_it_is_asked_for_once_more_and_the_answer_is_shown(
-        string announcement, string displayLanguageTag = English)
+        string announcement, string displayLanguageTag = English, string? studiedLanguageTag = null)
     {
-        var (harness, shown) = await TurnAsync(displayLanguageTag, Reply(announcement), Reply(Answer));
+        var (harness, shown) = studiedLanguageTag is null
+            ? await TurnAsync(displayLanguageTag, Reply(announcement), Reply(Answer))
+            : await TurnForAsync(displayLanguageTag, studiedLanguageTag, Reply(announcement), Reply(Answer));
         using var _ = harness;
 
         shown.Should().Equal(Answer);
@@ -202,6 +222,45 @@ public class CoachEmptyAnnouncementRetryTests
     {
         var (harness, shown) = await TurnAsync(
             displayLanguageTag, Reply(reply), Reply("This second reply must never be asked for."));
+        using var _ = harness;
+
+        shown.Should().Equal(reply);
+        harness.Coach.RunCount.Should().Be(1);
+    }
+
+    // Issue 360: the same sentence for a learner whose display language is neither English nor
+    // Korean, which is every learner whose first language is neither and who set no display
+    // language. The reply is written in that language, not in the one studied, so the phrases of
+    // the language studied are not read.
+    [Theory]
+    [InlineData(Spanish, Korean, "Puedes decirlo así. 다음은 제 차례예요.")]
+    [InlineData(Spanish, Korean, "Debajo del título escribirías 아래는 제 이름입니다.")]
+    [InlineData(Spanish, English, "En inglés se dice así. Here is your coffee.")]
+    [InlineData(Spanish, English, "Al dar el café se dice here's your coffee.")]
+    [InlineData(Japanese, Korean, "こう言えます。다음은 제 차례예요.")]
+    [InlineData(Japanese, English, "英語ではこう言います。Here is your coffee.")]
+    public async Task A_sentence_in_the_language_studied_is_shown_unchanged_when_the_display_language_has_no_phrases_of_its_own(
+        string displayLanguageTag, string studiedLanguageTag, string reply)
+    {
+        var (harness, shown) = await TurnForAsync(
+            displayLanguageTag, studiedLanguageTag, Reply(reply), Reply("This second reply must never be asked for."));
+        using var _ = harness;
+
+        shown.Should().Equal(reply);
+        harness.Coach.RunCount.Should().Be(1);
+    }
+
+    // Issue 360, the cost of it: for such a learner an announcement written in the language
+    // studied is no longer read, as for the two display languages since issue 330. The first row
+    // was asked for twice until then.
+    [Theory]
+    [InlineData(Japanese, Korean, "다음은 예문 세 개입니다.")]
+    [InlineData(Spanish, English, "Here are three example sentences that use it.")]
+    public async Task An_announcement_in_the_language_studied_is_shown_as_written_when_the_display_language_has_no_phrases_of_its_own(
+        string displayLanguageTag, string studiedLanguageTag, string reply)
+    {
+        var (harness, shown) = await TurnForAsync(
+            displayLanguageTag, studiedLanguageTag, Reply(reply), Reply("This second reply must never be asked for."));
         using var _ = harness;
 
         shown.Should().Equal(reply);
@@ -767,5 +826,132 @@ public class CoachEmptyAnnouncementRetryTests
         var row = (await ledger.RowsAsync()).Should().ContainSingle().Subject;
         ((int)row.Kind).Should().Be(EmptyAnnouncementRetriedKind);
         row.CapabilityCode.Should().Be("empty_announcement_second_reply_held_content");
+    }
+
+    // ------------------------------------------------------------------ issue 369: a turn that throws
+    //
+    // Both calls are charged as soon as the second one returns, and the ledger was told of it
+    // only where a turn ends in a result: at the end of a completed turn and on the cancel
+    // branch. A turn that threw between the charge and those two places was counted nowhere.
+
+    /// <summary>
+    /// A turn asked for twice, run straight through the session service as the conversation
+    /// layer runs it, with its cancel probe scripted. Returns the call, not its result: these
+    /// turns end in an exception.
+    /// </summary>
+    private static async Task<Func<Task>> TurnAskedForTwiceAsync(
+        CoachConversationHarness harness,
+        CancellationTokenSource caller,
+        CoachAgentTurnResult second,
+        Func<CancellationToken, ValueTask<bool>> cancelProbe)
+    {
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(Reply("Here are three example sentences:", inputTokens: 100, outputTokens: 10));
+        harness.Coach.Script.Enqueue(second);
+
+        return () => harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = Ask },
+            new CoachTurnExecutionContext { BypassProcessIdempotency = true, IsCancelRequested = cancelProbe },
+            caller.Token);
+    }
+
+    [Fact]
+    public async Task A_turn_asked_for_twice_is_counted_once_when_its_cancel_check_throws()
+    {
+        // The caller goes away during the second call, with no cancel requested and no lease
+        // lost. The runner answers Cancelled for that call, so it ended failed and the first
+        // call is charged; the conversation layer's probe then reads the operation with the
+        // cancelled token, and that read throws out of the turn.
+        var recorder = new RecordingCoachOpportunityRecorder();
+        using var harness = new CoachConversationHarness(opportunities: recorder);
+        using var caller = new CancellationTokenSource();
+        var turn = await TurnAskedForTwiceAsync(
+            harness,
+            caller,
+            new CoachAgentTurnResult { Outcome = CoachAgentOutcome.Cancelled },
+            token =>
+            {
+                token.ThrowIfCancellationRequested();
+                return new ValueTask<bool>(false);
+            });
+        recorder.Signals.Should().BeEmpty("the turn that set the conversation up was asked for once");
+        var callsBefore = harness.Coach.RunCount;
+        harness.Coach.OnRun = _ =>
+        {
+            if (harness.Coach.RunCount == callsBefore + 2)
+            {
+                caller.Cancel();
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await turn.Should().ThrowAsync<OperationCanceledException>();
+
+        harness.Coach.RunCount.Should().Be(callsBefore + 2);
+        var signal = recorder.Signals.Should().ContainSingle().Subject;
+        ((int)signal.Kind).Should().Be(EmptyAnnouncementRetriedKind);
+        signal.CapabilityCode.Should().Be("empty_announcement_second_call_failed");
+        signal.Disposition.Should().Be(CoachOpportunityDisposition.AggregateOnly);
+    }
+
+    [Fact]
+    public async Task A_turn_asked_for_twice_is_counted_once_when_it_fails_while_it_is_reduced()
+    {
+        // No cancel was requested, so the probe says no; the caller goes away as it answers, and
+        // the reducer's first write with the turn's token throws.
+        var recorder = new RecordingCoachOpportunityRecorder();
+        using var harness = new CoachConversationHarness(opportunities: recorder);
+        using var caller = new CancellationTokenSource();
+        var turn = await TurnAskedForTwiceAsync(
+            harness,
+            caller,
+            Reply(Answer, inputTokens: 120, outputTokens: 40),
+            _ =>
+            {
+                caller.Cancel();
+                return new ValueTask<bool>(false);
+            });
+        recorder.Signals.Should().BeEmpty("the turn that set the conversation up was asked for once");
+        var callsBefore = harness.Coach.RunCount;
+
+        await turn.Should().ThrowAsync<OperationCanceledException>();
+
+        harness.Coach.RunCount.Should().Be(callsBefore + 2);
+        var signal = recorder.Signals.Should().ContainSingle().Subject;
+        ((int)signal.Kind).Should().Be(EmptyAnnouncementRetriedKind);
+        signal.CapabilityCode.Should().Be("empty_announcement_second_reply_held_content");
+        signal.Disposition.Should().Be(CoachOpportunityDisposition.AggregateOnly);
+    }
+
+    [Fact]
+    public async Task A_ledger_that_cannot_be_written_does_not_stop_the_charge_for_both_calls()
+    {
+        // The row is offered to the ledger before the two calls are charged, so a recorder that
+        // breaks its contract, with a fault or with a cancellation, must cost the charge nothing.
+        var throwing = new ThrowingCoachOpportunityRecorder();
+        var cancelling = new CancellingCoachOpportunityRecorder();
+        foreach (var recorder in new ICoachOpportunityRecorder[] { throwing, cancelling })
+        {
+            using var harness = new CoachConversationHarness(opportunities: recorder);
+            var conversationId = await harness.CreateConversationAsync();
+            harness.Coach.Script.Enqueue(Reply("Here are three example sentences:", inputTokens: 100, outputTokens: 10));
+            harness.Coach.Script.Enqueue(Reply(Answer, inputTokens: 120, outputTokens: 40));
+
+            var turn = await harness.TurnAsync(conversationId, Ask);
+
+            turn.IsOk.Should().BeTrue(turn.Detail);
+            turn.Value!.Result!.Messages.Select(message => message.Text).Should().Equal(Answer);
+            var totals = await harness.App.Usage.GetDailyTotalsAsync(
+                CoachConversationHarness.OwnerUserId, harness.App.DateContext.UserLocalDate);
+            totals.RunCount.Should().Be(1);
+            totals.InputTokens.Should().Be(220);
+            totals.OutputTokens.Should().Be(50);
+        }
+
+        throwing.Calls.Should().Be(1);
+        cancelling.Calls.Should().Be(1);
     }
 }

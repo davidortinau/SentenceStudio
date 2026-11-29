@@ -194,8 +194,15 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
             ? Views.HStack(Views.Image(symbol), Views.Text(title))
             : Views.HStack(Views.Text(title), Views.Image(symbol));
         label.Spacing = 4;
-        return SourceButton(label, action, SourceButtonRole.Primary,
-            horizontalPadding: 48);
+        // Source gives the label 48 points on each side. Issue 365: at the system's
+        // accessibility text sizes that padding alone can make the button wider than a phone,
+        // and then its label wraps (Submit broke inside the word) while 96 points beside it
+        // stay empty. There the button keeps what an ordinary button keeps (SourceButton's
+        // own padding), so the label has the room.
+        return DynamicType >= SwiftDynamicTypeSize.Accessibility1
+            ? SourceButton(label, action, SourceButtonRole.Primary)
+            : SourceButton(label, action, SourceButtonRole.Primary,
+                horizontalPadding: 48);
     }
 
     internal SwiftView QuizPromptIconButton(

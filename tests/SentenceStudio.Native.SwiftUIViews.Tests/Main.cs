@@ -1325,6 +1325,102 @@ var cases = new (string Name, Action Test)[]
         if (stacked == 0 || sideBySide == 0)
             throw new Exception($"The case must draw both: {stacked} drawings stacked and {sideBySide} side by side.");
     }),
+    // Issue 365: the same row at the system's accessibility text sizes (the case above draws
+    // the app's own largest size only). The style is told the size, as the scene tells it on
+    // a phone (ApplicationScene.ViewportChanged), and the drawing is made at that size
+    // (WithDynamicTypeSize: on this macOS host the bridge multiplies the text by Apple's Body
+    // size over 17, which is what the app's fonts get on iOS). At these sizes a button can be
+    // wider than the phone by itself. Submit's label has 48 points beside it at the ordinary
+    // sizes (SourceUiStyle.QuizPrimaryButton): its width less that padding, drawn through a
+    // style that is not told the size, is what the label itself needs. Held here: Submit's
+    // label stays on one line wherever it fits the width with the 16 points an ordinary
+    // button keeps on a phone, the two buttons are stacked at the heights each has by itself
+    // at that width, and each is centered. Where a label does not fit even so it wraps, and
+    // the drawing says so (ISSUE_365_DRAWN prints every drawing).
+    ("Quiz correction: at the system's accessibility text sizes Submit keeps its label on one line on a phone wherever it fits with an ordinary button's padding, in English and Korean (issue 365)", () =>
+    {
+        const double room = 1600, ordinaryPadding = 16, ownPadding = 48;
+        var wrong = new List<string>();
+        var (savedByPadding, wrapsAnyway, stacked) = (0, 0, 0);
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var size in new[] { SwiftDynamicTypeSize.Accessibility1, SwiftDynamicTypeSize.Accessibility3, SwiftDynamicTypeSize.Accessibility5 })
+        // The row's width: 330 and 402 points, and the row of a 375-point and of a 402-point
+        // phone, which is the screen less the 16 points the quiz page keeps each side.
+        foreach (var (page, width) in new[] { (330d, 330d), (402d, 402d), (375d, 343d), (402d, 370d) })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var title = Words(NativeText.QuizOverride);
+            if (title == NativeText.QuizOverride || (language == "ko") != title.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: the button beside Submit is \"{title}\".");
+            SourceUiStyle Look(bool toldTheSize) => new(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), page)
+                { DynamicType = toldTheSize ? size : SwiftDynamicTypeSize.Large };
+            SwiftView SubmitRow(SourceUiStyle look, SwiftView? besideSubmit)
+            {
+                var items = new List<SwiftView>();
+                QuizQuestionView.Add(items, QuizCorrection(), "", false, false, look, Words,
+                    _ => { }, _ => { }, false, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null, besideSubmit);
+                return items.Single(item => Find(item, "native.quiz.correction") is not null)
+                    .WithDynamicTypeSize(size);
+            }
+            SwiftView Beside(SourceUiStyle look) =>
+                QuizFeedbackView.Override(look, Words, () => { }).WithDynamicTypeSize(size);
+            // A view is drawn once: each measure takes a copy of its own.
+            double OwnWidth(Func<SwiftView> make)
+            {
+                using var view = make();
+                var blocks = PaintedRows(view, room, 600);
+                if (blocks.Count != 1)
+                    throw new Exception($"A button drawn by itself with room is painted in {blocks.Count} blocks.");
+                return blocks[0].Right - blocks[0].Left;
+            }
+            double Height(Func<SwiftView> make, double offered)
+            {
+                using var view = make();
+                return PaintedHeight(view, offered, 1400);
+            }
+            var (plain, look) = (Look(false), Look(true));
+            var submitLabel = OwnWidth(() => SubmitRow(plain, null)) - 2 * ownPadding;
+            var submitOneLine = Height(() => SubmitRow(look, null), room);
+            var submitHere = Height(() => SubmitRow(look, null), width);
+            var besideOwn = OwnWidth(() => Beside(look));
+            var besideOneLine = Height(() => Beside(look), room);
+            var besideHere = Height(() => Beside(look), width);
+            using var pair = SubmitRow(look, Beside(look));
+            var rows = PaintedRows(pair, width, 1400);
+            var high = Height(() => SubmitRow(look, Beside(look)), width);
+            var at = $"{language}, text size {scale:0.##}, {size}, {width} points{(page == width ? "" : $" on a {page}-point screen")}";
+            var drawn = $"painted {string.Join(" and ", rows.Select(row => $"{row.Right - row.Left:0.#} wide"))}, {high:0.#} high; Submit's label needs {submitLabel:0.#} and Submit is {submitHere:0.#} high here, {submitOneLine:0.#} on one line; \"{title}\" needs {besideOwn:0.#} and is {besideHere:0.#} high here, {besideOneLine:0.#} on one line";
+            var submitFits = submitLabel + 2 * ordinaryPadding <= width;
+            var submitWraps = submitHere - submitOneLine > 2;
+            if (Environment.GetEnvironmentVariable("ISSUE_365_DRAWN") is not null)
+                Console.WriteLine($"{at}: Submit {(submitWraps ? "wraps" : "on one line")}, \"{title}\" {(besideHere - besideOneLine > 2 ? "wraps" : "on one line")}; {drawn}");
+            if (submitFits && submitWraps)
+                wrong.Add($"{at}: Submit's label fits the width with {ordinaryPadding} points each side and is wrapped ({drawn})");
+            if (submitFits && submitLabel + 2 * ownPadding > width)
+                savedByPadding++;
+            if (!submitFits)
+                wrapsAnyway++;
+            if (besideOwn <= width && besideHere - besideOneLine > 2)
+                wrong.Add($"{at}: \"{title}\" fits the width and is wrapped ({drawn})");
+            if (rows.Count == 1)
+                continue;
+            stacked++;
+            if (rows.Count != 2 || Math.Abs(high - (submitHere + SourceUiLayout.ItemGap + besideHere)) > 2)
+                wrong.Add($"{at}: the two are not one under the other at the heights each has by itself at this width ({drawn})");
+            else if (rows.Any(row => Math.Abs((row.Left + row.Right) / 2 - width / 2) > 2))
+                wrong.Add($"{at}: a stacked button is off the center ({drawn})");
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
+        // The widths and sizes above must meet what the case is for: a Submit that fits only
+        // with the smaller padding, and the two stacked.
+        if (savedByPadding == 0 || stacked == 0)
+            throw new Exception($"The case must draw both: {savedByPadding} drawings where Submit fits only with the smaller padding and {stacked} stacked ({wrapsAnyway} where its label fits with neither).");
+    }),
     // Issue 328 (Captain, 2026-11-27): one answer of four was a text line taller than the
     // others, and another began a space to the right. SwiftUI draws the white space a term
     // was stored with (a line break after it is an empty second line), where the web page
@@ -1847,6 +1943,72 @@ var cases = new (string Name, Action Test)[]
             }
             if (wrong.Count > 0)
                 throw new Exception($"At {width} points Submit and I was correct take {apart:0.#} points at their own widths with the gap, but {string.Join("; ", wrong)}.");
+        }
+    }),
+    // Issue 389: the same squeeze under the other frame that sets nothing in width. A view that
+    // fills the height and not the width (WithFlexibleHeight without WithFlexibleWidth) was
+    // wrapped in SwiftUI's frame(maxHeight: .infinity), which also places a row in the row's own
+    // measured width; since bridge 0.1.0-preview.72 it is a layout that places the row in the
+    // width it was offered. Three rows are drawn filling the height and not: two padded texts,
+    // which is the row the frame squeezes (with preview.71 painted 238 points wide filling the
+    // height and 257 without, at 402), and the quiz's Submit and "I was correct" as
+    // in the case above, in the quiz's row and in a plain HStack, which preview.71 did not
+    // squeeze (312 both ways at 402; whether a row is squeezed depends on which child the
+    // HStack takes for its least flexible) and which must stay as they are. No view in the app
+    // fills the height without the width today.
+    ("Fill height: a row is painted as wide filling the height as without (issue 389)", () =>
+    {
+        foreach (var width in new[] { 402d, 330d })
+        {
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            SwiftView Pair(bool plainRow, bool fillsHeight)
+            {
+                var items = new List<SwiftView>();
+                QuizQuestionView.Add(items, QuizCorrection(), "", false, false, quizStyle, QuizEnglish,
+                    _ => { }, _ => { }, false, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null,
+                    QuizFeedbackView.Override(quizStyle, QuizEnglish, () => { }));
+                var row = items.Single(item => Find(item, "native.quiz.correction") is not null);
+                if (row.Kind != "hstack" || row.Children.Count != 2)
+                    throw new Exception("The quiz no longer puts Submit and I was correct in one row of two: draw the row it puts them in now.");
+                if (row.FillsHeight)
+                    throw new Exception("The quiz's row of Submit and I was correct fills its height now: this case compares a row that does not with the same row filling it.");
+                if (plainRow)
+                    row.WithStackingWhenTooWide(false);
+                return fillsHeight ? row.WithFlexibleHeight() : row;
+            }
+            SwiftView Texts(bool fillsHeight)
+            {
+                var row = Views.HStack(
+                    Views.Text("Submit").WithPadding(0, 48, 0, 48).WithBackgroundColor("#3366CC"),
+                    Views.Text("I was correct").WithPadding(0, 16, 0, 16).WithBackgroundColor("#3366CC"));
+                row.Spacing = SourceUiLayout.ItemGap;
+                return fillsHeight ? row.WithFlexibleHeight() : row;
+            }
+            double PaintedWidth(SwiftView view)
+            {
+                var rows = PaintedRows(view, width, 300);
+                if (rows.Count != 1)
+                    throw new Exception($"Expected one painted row, found {rows.Count}.");
+                return rows[0].Right - rows[0].Left;
+            }
+            var wrong = new List<string>();
+            foreach (var (row, build) in new (string, Func<bool, SwiftView>)[]
+            {
+                ("a plain row of the quiz's buttons", fills => Pair(true, fills)),
+                ("the quiz's row", fills => Pair(false, fills)),
+                ("a row of two padded texts", Texts),
+            })
+            {
+                using var free = build(false);
+                using var filling = build(true);
+                var (without, with) = (PaintedWidth(free), PaintedWidth(filling));
+                Console.WriteLine($"     At {width} points in {row}: {with:0.#} points wide filling the height, {without:0.#} without.");
+                if (Math.Abs(with - without) > 1)
+                    wrong.Add($"{row} is painted {with:0.#} points wide filling the height and {without:0.#} without");
+            }
+            if (wrong.Count > 0)
+                throw new Exception($"At {width} points, {string.Join("; ", wrong)}.");
         }
     }),
     // Issue 334, the review of pull request 367: the shadowing waveform is the one row in the
@@ -2625,6 +2787,119 @@ var cases = new (string Name, Action Test)[]
         if (squeezed.Count > 0)
             throw new Exception($"{squeezed.Count} of {comparedInAll} rows squeeze a child: {string.Join("; ", squeezed)}.");
     }),
+    // Issue 363 (from issue 279): the quiz's Submit row was given a row that is measured and
+    // stacks; the other rows of buttons were not looked at. Of the rows this program can
+    // build, five do not fit one row on a phone, four of Sam's at the largest text size (the
+    // report panel's Report response and Cancel, a vocabulary set's Approve and Decline, Reload plan and
+    // Keep chatting, a conversation's Cancel and Close conversation) and the empty Resources page's two
+    // buttons at every text size. SwiftUI squeezed each into the row and wrapped a label (83
+    // points high where a button is 52). Each row is taken from the page the app builds and
+    // drawn alone at the width it has there, which is read from its built ancestors (RoomInPage:
+    // the screen less every ancestor's side padding; a changed plan's alert has 16 on each
+    // side, the empty Resources page the browser's 12-point gutter), not from numbers written
+    // here. Where the buttons fit, each at its own width, they are in one row; where they do
+    // not, one is under the other, each as wide and as high as it is by itself. No button may
+    // be wider than the room by itself: its label would wrap where it stands, as both of the
+    // empty Resources page's did on a 330-point phone at the largest text size while that page
+    // kept 48 points of its own on each side. That page is also drawn whole (the scroll's
+    // content, at the screen's width), and its two buttons must be painted there at the size
+    // each has by itself.
+    ("Button rows: at the largest text size Sam's report, vocabulary set, plan and conversation buttons and the empty Resources page's two go one under another where they do not fit one row, in English and Korean (issue 363)", () =>
+    {
+        var wrong = new List<string>();
+        var (sideBySide, stacked) = (0, 0);
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 330d, 402d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var keep = Words("Coach_KeepChatting");
+            if (keep == "Coach_KeepChatting" || (language == "ko") != keep.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Keep chatting is \"{keep}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), screen);
+            var sam = new NativeSamState(PersonaCulture: language, Entries: [SamReply()], ReportingAvailable: true);
+            var rows = new (string Name, string Button, Func<SwiftView> Page)[]
+            {
+                ("Sam's report panel, Report response and Cancel", "native.sam.report.submit",
+                    () => SamView.Stream(look, sam with { ReportingMessageId = "m-1" }, Words, NoSamActions())),
+                ("Sam's vocabulary set, Approve and Decline", "native.sam.vocabset.approve",
+                    () => SamView.Stream(look, sam with
+                    {
+                        VocabularySet = new SentenceStudio.Contracts.Coach.CoachVocabularySetProposal
+                        {
+                            ProposalId = "p-1", Topic = "Travel", Title = "Travel", TargetLanguageTag = "ko"
+                        }
+                    }, Words, NoSamActions())),
+                ("Sam's changed plan, Reload plan and Keep chatting", "native.sam.reloadplan",
+                    () => SamView.Stream(look, sam with { Status = NativeSamStatus.PlanChangedElsewhere }, Words, NoSamActions())),
+                ("Sam's conversation, Cancel and Close conversation", "native.sam.conversations.dialog.cancel",
+                    () => SamView.Conversations(look, sam with
+                    {
+                        ConversationDialog = new NativeSamConversationDialog(NativeSamConversationDialogKind.Close, "c-1", "Travel")
+                    }, Words, NoSamActions())),
+                ("The empty Resources page, Add and Create a starter", "native.resources.empty.add",
+                    () => LearningResourcesView.Page(new NativeResourceListState(NativeResourceListPhase.Empty,
+                        Sync: NativeResourceSyncPhase.Confirmed), null, look, Words, ResourceActions())),
+            };
+            foreach (var (name, button, build) in rows)
+            {
+                using var page = build();
+                var row = Parent(page, button)
+                    ?? throw new Exception($"{name}: the page has no button {button}.");
+                if (row.Kind != "hstack" || row.Children.Count != 2)
+                    throw new Exception($"{name}: {button} is no longer in a row of two; draw the row it is in now.");
+                var (room, insets) = RoomInPage(page, row, screen);
+                var fit = ButtonRowFit(row, room);
+                var at = $"{name} ({language}, text size {scale:0.##}, {screen} points)";
+                var detail = $"{fit.Detail}; the room is the screen less {insets}";
+                // The empty Resources page whole: what its scroll's content paints at the
+                // screen's width ends with the two buttons, each at the size it has by itself
+                // (one under the other), or with the one row of them.
+                if (button == "native.resources.empty.add")
+                {
+                    var content = Find(page, "native.resources.scroll.content")
+                        ?? throw new Exception($"{name}: the page has no native.resources.scroll.content; draw the page another way.");
+                    var blocks = PaintedBlocks(PaintedAlone(content, screen, 900), 900);
+                    var own = row.Children.Select(child => PaintedBlocks(PaintedAlone(child, 1200, 400), 400)).ToArray();
+                    if (own.Any(painted => painted.Count != 1))
+                        throw new Exception($"{name}: a button by itself is not painted as one block.");
+                    var last = blocks.Skip(Math.Max(0, blocks.Count - 2)).ToArray();
+                    var inPage = string.Join(" and ", last.Select(block => $"{block.Width:0.#} by {block.Height:0.#}"));
+                    detail += $"; in the page drawn whole at {screen} points its last blocks are {inPage}";
+                    bool Same((double Width, double Height) block, (double Width, double Height) alone) =>
+                        Math.Abs(block.Width - alone.Width) <= 2 && Math.Abs(block.Height - alone.Height) <= 2;
+                    var eachAlone = last.Length == 2
+                        && Same((last[0].Width, last[0].Height), (own[0][0].Width, own[0][0].Height))
+                        && Same((last[1].Width, last[1].Height), (own[1][0].Width, own[1][0].Height));
+                    var oneRowThere = last.Length > 0 && Math.Abs(last[^1].Width - fit.Needed) <= 2
+                        && Math.Abs(last[^1].Height - own.Max(painted => painted[0].Height)) <= 2;
+                    if (fit.Stacked && !eachAlone)
+                        wrong.Add($"{at}: in the page drawn whole the two buttons are not each at the size it has by itself ({detail})");
+                    else if (fit.OneRow && !oneRowThere)
+                        wrong.Add($"{at}: in the page drawn whole the two buttons are not the one row they are in its room ({detail})");
+                }
+                if (Environment.GetEnvironmentVariable("ISSUE_363_DRAWN") is not null)
+                    Console.WriteLine($"     {at}: {(fit.OneRow ? "one row" : fit.Stacked ? "stacked" : "neither")}; {detail}");
+                // Within two points of the room either is right: the paint is not the measure.
+                if (fit.Widest > room)
+                    wrong.Add($"{at}: a button by itself is wider than the room, so its label wraps where it stands ({detail})");
+                else if (fit.Needed <= room - 2 && !fit.OneRow)
+                    wrong.Add($"{at}: the two fit one row and are not in it ({detail})");
+                else if (fit.Needed >= room + 2 && !fit.Stacked)
+                    wrong.Add($"{at}: the two do not fit one row and are not one under the other, each at its own size ({detail})");
+                else if (!fit.OneRow && !fit.Stacked)
+                    wrong.Add($"{at}: the two are neither in one row nor one under the other ({detail})");
+                sideBySide += fit.OneRow ? 1 : 0;
+                stacked += fit.Stacked ? 1 : 0;
+            }
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
+        if (stacked == 0 || sideBySide == 0)
+            throw new Exception($"The case must draw both: {stacked} drawings stacked and {sideBySide} side by side.");
+    }),
 };
 
 var failures = 0;
@@ -3015,6 +3290,139 @@ static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width)
                 row.Children[index].WithFixedSize(kept[index].Item1, kept[index].Item2);
         parentField.SetValue(row, parent);
     }
+}
+
+// Issue 363: how a row of buttons is drawn in the room it has. Each child is drawn by itself
+// with room (its own width and height; the parent is put aside as RowSqueeze does), then the
+// row as built at the room's width. Needed is the children's own widths and the row's spacing,
+// Widest the widest child by itself. OneRow: one block of paint, as high as the tallest child
+// and as wide as Needed. Stacked: one block a child, each at its own size: as high as the
+// children and the spacing, as wide as the widest. (Until the review of the first pass a row
+// with a child wider than the room counted as stacked whatever its size; such a row is now
+// neither, and the case fails it by Widest.)
+static (double Needed, double Widest, bool OneRow, bool Stacked, string Detail) ButtonRowFit(SwiftView row, double room)
+{
+    static (double Width, double Height, int Blocks) Box(SwiftView view, double width, double height)
+    {
+        var blocks = PaintedBlocks(PaintedAlone(view, width, height), height);
+        return (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
+            blocks[^1].Bottom - blocks[0].Top, blocks.Count);
+    }
+    var own = row.Children.Select(child => Box(child, 1200, 400)).ToArray();
+    var drawn = Box(row, room, 900);
+    var gaps = row.Spacing * (own.Length - 1);
+    var needed = own.Sum(button => button.Width) + gaps;
+    var detail = $"painted {drawn.Width:0.#} wide and {drawn.Height:0.#} high in {drawn.Blocks} block(s) in {room:0.#} points; its buttons are {string.Join(" and ", own.Select(button => $"{button.Width:0.#} by {button.Height:0.#}"))} by themselves, one row {needed:0.#}";
+    var oneRow = drawn.Blocks == 1 && Math.Abs(drawn.Height - own.Max(button => button.Height)) <= 2
+        && Math.Abs(drawn.Width - needed) <= 2;
+    var stacked = drawn.Blocks == own.Length
+        && Math.Abs(drawn.Height - (own.Sum(button => button.Height) + gaps)) <= 2
+        && Math.Abs(drawn.Width - own.Max(button => button.Width)) <= 2;
+    return (needed, own.Max(button => button.Width), oneRow, stacked, detail);
+}
+
+// What a view of a built page paints by itself in a host of the given size. The view stays in
+// its page: a host takes only a view without a parent, so the parent is put aside while it is
+// drawn, as RowSqueeze does.
+static bool[][] PaintedAlone(SwiftView view, double width, double height)
+{
+    var parentField = typeof(SwiftView).GetField("_parent",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the view out of its page another way.");
+    var parent = parentField.GetValue(view);
+    parentField.SetValue(view, null);
+    try
+    {
+        return PaintedMask(view, width, height);
+    }
+    finally
+    {
+        parentField.SetValue(view, parent);
+    }
+}
+
+// The blocks of painted lines in a mask, top to bottom, each with its box in points: lines
+// with paint that follow one another are one block (a button, a line of text, a row).
+static List<(double Left, double Top, double Right, double Bottom, double Width, double Height)> PaintedBlocks(
+    bool[][] mask, double height)
+{
+    var scale = mask.Length / height;
+    var blocks = new List<(double Left, double Top, double Right, double Bottom, double Width, double Height)>();
+    int top = -1, left = int.MaxValue, right = -1;
+    for (var y = 0; y <= mask.Length; y++)
+    {
+        var painted = false;
+        if (y < mask.Length)
+            for (var x = 0; x < mask[y].Length; x++)
+                if (mask[y][x])
+                {
+                    painted = true;
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                }
+        if (painted && top < 0)
+            top = y;
+        if (!painted && top >= 0)
+        {
+            blocks.Add((left / scale, top / scale, (right + 1) / scale, y / scale,
+                (right + 1 - left) / scale, (y - top) / scale));
+            (top, left, right) = (-1, int.MaxValue, -1);
+        }
+    }
+    return blocks;
+}
+
+// Issue 363 (the review of its first pass): the width a view has in the page that builds it,
+// read from its built ancestors and not from numbers a case writes down: the screen's width,
+// no more than an ancestor's maximum width, less every ancestor's side padding (the view's own
+// too). Insets names each ancestor that took some, with the points on each side. It throws
+// where an ancestor gives its width out in a way this cannot read: a fixed width, a row
+// shared with a sibling that is not a spacer, a List or Form (their row insets are the
+// system's).
+static (double Room, string Insets) RoomInPage(SwiftView page, SwiftView view, double screen)
+{
+    var path = new List<SwiftView>();
+    bool Walk(SwiftView node)
+    {
+        path.Add(node);
+        if (ReferenceEquals(node, view) || node.Children.Any(Walk))
+            return true;
+        path.RemoveAt(path.Count - 1);
+        return false;
+    }
+    if (!Walk(page))
+        throw new Exception("The view is not in the page it was taken from.");
+    var room = screen;
+    var insets = new List<string>();
+    for (var index = 0; index < path.Count; index++)
+    {
+        var ancestor = path[index];
+        var name = string.IsNullOrEmpty(ancestor.AccessibilityIdentifier) ? ancestor.Kind : ancestor.AccessibilityIdentifier;
+        if (index + 1 < path.Count)
+        {
+            if (ancestor.Kind is "list" or "form")
+                throw new Exception($"{name} is a {ancestor.Kind}: the system sets its rows' insets, so the room in it cannot be read from the page.");
+            if (ancestor.Kind == "hstack" && ancestor.Children.Any(child =>
+                    !ReferenceEquals(child, path[index + 1]) && child.Kind != "spacer"))
+                throw new Exception($"{name} is a row that shares its width between children, so the room in it cannot be read from the page.");
+        }
+        if ((double)NativeValue(ancestor, "FixedWidth") > 0)
+            throw new Exception($"{name} has a fixed width, so the room in it is not the screen's.");
+        var most = (double)NativeValue(ancestor, "MaxWidth");
+        if (most > 0 && most < room)
+        {
+            room = most;
+            insets.Add($"{name} (at most {most:0.#} wide)");
+        }
+        var sides = 2 * (double)NativeValue(ancestor, "PaddingPoints")
+            + (double)NativeValue(ancestor, "PaddingLeft") + (double)NativeValue(ancestor, "PaddingRight");
+        if (sides > 0)
+        {
+            room -= sides;
+            insets.Add($"{name} {sides / 2:0.#}");
+        }
+    }
+    return (room, insets.Count == 0 ? "nothing" : string.Join(", ", insets));
 }
 
 // The width and height in points of everything a view paints in a real SwiftUI host of the
