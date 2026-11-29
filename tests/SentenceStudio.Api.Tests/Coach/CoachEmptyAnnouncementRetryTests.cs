@@ -26,6 +26,8 @@ public class CoachEmptyAnnouncementRetryTests
 
     private const string English = "en-US";
     private const string Korean = "ko-KR";
+    private const string Spanish = "es-ES";
+    private const string Japanese = "ja-JP";
 
     // The harness's own learner: the display language is English and Korean is studied.
     private static Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnAsync(
@@ -35,12 +37,20 @@ public class CoachEmptyAnnouncementRetryTests
     /// A turn for a learner with this display language. One who reads Korean studies English, and
     /// any other learner studies Korean.
     /// </summary>
-    private static async Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnAsync(
-        string displayLanguageTag, params CoachAgentTurnResult[] script)
+    private static Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnAsync(
+        string displayLanguageTag, params CoachAgentTurnResult[] script) =>
+        TurnForAsync(displayLanguageTag, displayLanguageTag == Korean ? English : Korean, script);
+
+    /// <summary>
+    /// A turn for a learner with this display language who studies this language (issue 360).
+    /// With no display language set the first language is the display language, so both are it.
+    /// </summary>
+    private static async Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnForAsync(
+        string displayLanguageTag, string studiedLanguageTag, params CoachAgentTurnResult[] script)
     {
         var harness = new CoachConversationHarness();
         harness.App.Languages.Profile = new SentenceStudio.Api.Coach.Application.CoachLanguageProfile(
-            TargetLanguageTag: displayLanguageTag == Korean ? English : Korean,
+            TargetLanguageTag: studiedLanguageTag,
             DisplayLanguageTag: displayLanguageTag,
             NativeLanguageTag: displayLanguageTag);
         var conversationId = await harness.CreateConversationAsync();
@@ -113,12 +123,22 @@ public class CoachEmptyAnnouncementRetryTests
     [InlineData("아래는 예문 세 개입니다.", Korean)]
     [InlineData("차다를 쓴 예문 세 개입니다：", Korean)]
     [InlineData("Here are three example sentences that use it.", "en")]
-    [InlineData("Here are three example sentences that use it.", "ja-JP")]
-    [InlineData("다음은 예문 세 개입니다.", "ja-JP")]
+    [InlineData("Here are three example sentences that use it.", Japanese)]
+    // Issue 360: such a display language keeps both lists only when the language studied is
+    // neither English nor Korean too. When it is one of them, the other's list is kept, for a
+    // reply that fell back to it, and a colon still ends an announcement in any language.
+    [InlineData("다음은 예문 세 개입니다.", Japanese, Spanish)]
+    [InlineData("Here are three example sentences that use it.", Japanese, Spanish)]
+    [InlineData("Here are three example sentences that use it.", Spanish, Korean)]
+    [InlineData("다음은 예문 세 개입니다.", Spanish, English)]
+    [InlineData("Aquí tienes tres frases de ejemplo:", Spanish, Korean)]
+    [InlineData("Aquí tienes tres frases de ejemplo:", Spanish, English)]
     public async Task An_announcement_with_nothing_after_it_is_asked_for_once_more_and_the_answer_is_shown(
-        string announcement, string displayLanguageTag = English)
+        string announcement, string displayLanguageTag = English, string? studiedLanguageTag = null)
     {
-        var (harness, shown) = await TurnAsync(displayLanguageTag, Reply(announcement), Reply(Answer));
+        var (harness, shown) = studiedLanguageTag is null
+            ? await TurnAsync(displayLanguageTag, Reply(announcement), Reply(Answer))
+            : await TurnForAsync(displayLanguageTag, studiedLanguageTag, Reply(announcement), Reply(Answer));
         using var _ = harness;
 
         shown.Should().Equal(Answer);
@@ -202,6 +222,45 @@ public class CoachEmptyAnnouncementRetryTests
     {
         var (harness, shown) = await TurnAsync(
             displayLanguageTag, Reply(reply), Reply("This second reply must never be asked for."));
+        using var _ = harness;
+
+        shown.Should().Equal(reply);
+        harness.Coach.RunCount.Should().Be(1);
+    }
+
+    // Issue 360: the same sentence for a learner whose display language is neither English nor
+    // Korean, which is every learner whose first language is neither and who set no display
+    // language. The reply is written in that language, not in the one studied, so the phrases of
+    // the language studied are not read.
+    [Theory]
+    [InlineData(Spanish, Korean, "Puedes decirlo así. 다음은 제 차례예요.")]
+    [InlineData(Spanish, Korean, "Debajo del título escribirías 아래는 제 이름입니다.")]
+    [InlineData(Spanish, English, "En inglés se dice así. Here is your coffee.")]
+    [InlineData(Spanish, English, "Al dar el café se dice here's your coffee.")]
+    [InlineData(Japanese, Korean, "こう言えます。다음은 제 차례예요.")]
+    [InlineData(Japanese, English, "英語ではこう言います。Here is your coffee.")]
+    public async Task A_sentence_in_the_language_studied_is_shown_unchanged_when_the_display_language_has_no_phrases_of_its_own(
+        string displayLanguageTag, string studiedLanguageTag, string reply)
+    {
+        var (harness, shown) = await TurnForAsync(
+            displayLanguageTag, studiedLanguageTag, Reply(reply), Reply("This second reply must never be asked for."));
+        using var _ = harness;
+
+        shown.Should().Equal(reply);
+        harness.Coach.RunCount.Should().Be(1);
+    }
+
+    // Issue 360, the cost of it: for such a learner an announcement written in the language
+    // studied is no longer read, as for the two display languages since issue 330. The first row
+    // was asked for twice until then.
+    [Theory]
+    [InlineData(Japanese, Korean, "다음은 예문 세 개입니다.")]
+    [InlineData(Spanish, English, "Here are three example sentences that use it.")]
+    public async Task An_announcement_in_the_language_studied_is_shown_as_written_when_the_display_language_has_no_phrases_of_its_own(
+        string displayLanguageTag, string studiedLanguageTag, string reply)
+    {
+        var (harness, shown) = await TurnForAsync(
+            displayLanguageTag, studiedLanguageTag, Reply(reply), Reply("This second reply must never be asked for."));
         using var _ = harness;
 
         shown.Should().Equal(reply);

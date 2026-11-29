@@ -1879,9 +1879,11 @@ public sealed class CoachSessionService : ICoachSessionService
 
     /// <summary>
     /// <see cref="CoachEmptyAnnouncement.IsOne"/> for this learner: an announcement is written in
-    /// their display language, so only that language's phrases are read (issue 330). The phrases
-    /// of every language are read first, because a reply none of them finds is not one in any
-    /// language, and that is nearly every reply: it then costs no read of the learner's languages.
+    /// their display language, so only that language's phrases are read (issue 330), and never
+    /// in the language they study, so for a display language with no phrases of its own that
+    /// language's are left out (issue 360). The phrases of every language are read first, because
+    /// a reply none of them finds is not one in any language, and that is nearly every reply: it
+    /// then costs no read of the learner's languages.
     /// </summary>
     private async Task<bool> IsAnEmptyAnnouncementAsync(CoachTurnIntent intent, CancellationToken cancellationToken)
     {
@@ -1891,7 +1893,7 @@ public sealed class CoachSessionService : ICoachSessionService
         }
 
         var languages = await _languages.ResolveAsync(cancellationToken).ConfigureAwait(false);
-        return CoachEmptyAnnouncement.IsOne(intent, languages.DisplayLanguageTag);
+        return CoachEmptyAnnouncement.IsOne(intent, languages.DisplayLanguageTag, languages.TargetLanguageTag);
     }
 
     /// <summary>
