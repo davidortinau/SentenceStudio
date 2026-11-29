@@ -629,7 +629,13 @@ A review agent on GitHub reads each pull request and recommends what to do with 
         and is not a failed pass. To have it look again sooner, remove
         `~/sstudio-feedback-check/state/bridge-release-seen`.
       - `main` changed in `src` or `native` under a version that already has its tag is said
-        and not packed: a change reaches the app only under the next version.
+        and not packed: a change reaches the app only under the next version. The Swift
+        side's tests (`native/MicrosoftSwiftUIShim/Tests`) are in no package and do not
+        count as such a change.
+      - What it decided for a commit of `main` stands until `main` moves. A change to this
+        script does not make it look at the same commit again, so a note the older script
+        wrote stays in the status issue; remove
+        `~/sstudio-feedback-check/state/bridge-release-seen` to have it decide again.
       - What it last decided is the section "SwiftUI bridge" of the status issue
         (`state/bridge-release-note`); a pass that packed says so in its summary (a line
         that begins `BRIDGE:`) and in a notification; the log of the last release is

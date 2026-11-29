@@ -516,7 +516,19 @@ a release or a package in anyone else's feed are, and stay his. The steps:
 4. `scripts/session-bridge.sh test` runs the bridge's own tests: it builds the native
    framework, runs the managed test program and then the Swift side's tests (`swift test` in
    `native/MicrosoftSwiftUIShim`), says each count ("Managed tests: 82/82 passed", "Swift
-   tests: 91/91 passed") with the failures, and stops when a test of either fails. Allow five
+   tests: 91/91 passed") with the failures, and stops when a test of either fails. When
+   SwiftUI complained while a Swift test ran, it says "Swift test warnings: N" and the first
+   one: they fail nothing. Whether one is your change's depends on where your branch started.
+   The bridge's `main` has printed none since davidortinau/Microsoft.SwiftUI#10 (issue 349;
+   the tag v0.1.0-preview.71 is the first that has it), which also added
+   `native/MicrosoftSwiftUIShim/Tests/MicrosoftSwiftUIShimTests/HostedBody.swift`. A branch
+   that has that file started clean, so a warning there is new: before you call it yours, see
+   that the commit you started from does not print it too (the line names its test; run that
+   test's suite there). A branch without the file is from before that change: it prints 54
+   "Accessing Environment" lines that are not yours, and has no helper until it merges the
+   bridge's `main`. (Where the helper is, a test that only needs a body built calls
+   `buildHosted(node)`, never `SwiftUINodeView(node:).body`: outside a hosted view SwiftUI
+   warns and reads the environment's defaults.) Allow five
    minutes: the native framework takes most of it, the Swift tests half a minute to a minute.
    To run one Swift suite alone while you work on it:
    `swift test --package-path ~/sstudio/bridge/native/MicrosoftSwiftUIShim --filter <its class>`.
