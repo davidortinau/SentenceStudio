@@ -2628,8 +2628,8 @@ var cases = new (string Name, Action Test)[]
     // Issue 363 (from issue 279): the quiz's Submit row was given a row that is measured and
     // stacks; the other rows of buttons were not looked at. Of the rows this program can
     // build, five do not fit one row on a phone, four of Sam's at the largest text size (the
-    // report panel's Submit and Cancel, a vocabulary set's Save and Not now, Reload plan and
-    // Keep chatting, a conversation's Cancel and Close) and the empty Resources page's two
+    // report panel's Report response and Cancel, a vocabulary set's Approve and Decline, Reload plan and
+    // Keep chatting, a conversation's Cancel and Close conversation) and the empty Resources page's two
     // buttons at every text size. SwiftUI squeezed each into the row and wrapped a label (83
     // points high where a button is 52). Each row is taken from the page the app builds and
     // drawn alone at the width it has there: the screen less the stream's 16 points and a
@@ -2654,9 +2654,9 @@ var cases = new (string Name, Action Test)[]
             var sam = new NativeSamState(PersonaCulture: language, Entries: [SamReply()], ReportingAvailable: true);
             var rows = new (string Name, double Room, string Button, Func<SwiftView> Page)[]
             {
-                ("Sam's report panel, Submit and Cancel", screen - 2 * (16 + 12 + 10), "native.sam.report.submit",
+                ("Sam's report panel, Report response and Cancel", screen - 2 * (16 + 12 + 10), "native.sam.report.submit",
                     () => SamView.Stream(look, sam with { ReportingMessageId = "m-1" }, Words, NoSamActions())),
-                ("Sam's vocabulary set, Save and Not now", screen - 2 * (16 + 12), "native.sam.vocabset.approve",
+                ("Sam's vocabulary set, Approve and Decline", screen - 2 * (16 + 12), "native.sam.vocabset.approve",
                     () => SamView.Stream(look, sam with
                     {
                         VocabularySet = new SentenceStudio.Contracts.Coach.CoachVocabularySetProposal
@@ -2666,7 +2666,7 @@ var cases = new (string Name, Action Test)[]
                     }, Words, NoSamActions())),
                 ("Sam's changed plan, Reload plan and Keep chatting", screen - 2 * (16 + 12), "native.sam.reloadplan",
                     () => SamView.Stream(look, sam with { Status = NativeSamStatus.PlanChangedElsewhere }, Words, NoSamActions())),
-                ("Sam's conversation, Cancel and Close", screen - 2 * (16 + 12), "native.sam.conversations.dialog.cancel",
+                ("Sam's conversation, Cancel and Close conversation", screen - 2 * (16 + 12), "native.sam.conversations.dialog.cancel",
                     () => SamView.Conversations(look, sam with
                     {
                         ConversationDialog = new NativeSamConversationDialog(NativeSamConversationDialogKind.Close, "c-1", "Travel")
