@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Abstractions;
@@ -76,17 +78,20 @@ internal sealed class CoachObservedWriteHandler : ICoachWriteHandler
     private readonly CoachWriteExecutionRecorder _recorder;
     private readonly bool _externalEffect;
     private readonly TimeSpan _executionDelay;
+    private readonly CoachHandlerHold? _executionHold;
 
     public CoachObservedWriteHandler(
         ICoachWriteHandler inner,
         CoachWriteExecutionRecorder recorder,
         bool externalEffect = false,
-        TimeSpan executionDelay = default)
+        TimeSpan executionDelay = default,
+        CoachHandlerHold? executionHold = null)
     {
         _inner = inner;
         _recorder = recorder;
         _externalEffect = externalEffect;
         _executionDelay = executionDelay;
+        _executionHold = executionHold;
     }
 
     public string ToolName => _inner.ToolName;
@@ -118,6 +123,14 @@ internal sealed class CoachObservedWriteHandler : ICoachWriteHandler
             await Task.Delay(_executionDelay, cancellationToken).ConfigureAwait(false);
         }
 
+        if (_executionHold is not null)
+        {
+            // Keeps the caller that won the claim inside the handler, with the row still
+            // Executing, until the test lets go. Not a delay: the test releases it on an event,
+            // and a hold nobody releases fails the run instead of quietly letting it through.
+            await _executionHold.HoldAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return await _inner.ExecuteAsync(userProfileId, argumentsJson, cancellationToken)
             .ConfigureAwait(false);
     }
@@ -139,6 +152,127 @@ internal sealed class CoachObservedWriteHandler : ICoachWriteHandler
             .UndoAsync(userProfileId, argumentsJson, priorStateJson, cancellationToken)
             .ConfigureAwait(false);
     }
+}
+
+/// <summary>
+/// Holds the caller that reached the handler inside it, and says when it got there.
+/// </summary>
+/// <remarks>
+/// Winning the claim and entering the handler are two moments, with a read of the row between
+/// them. A test that needs the other caller to act while the handler is running has to wait for
+/// the second moment, not assume it from the first: <see cref="Entered"/> completes, and
+/// <c>onEntered</c> runs, only once a caller is inside and waiting here.
+/// </remarks>
+internal sealed class CoachHandlerHold
+{
+    private readonly TaskCompletionSource _entered =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private readonly TaskCompletionSource _released =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private readonly Action? _onEntered;
+
+    public CoachHandlerHold(Action? onEntered = null) => _onEntered = onEntered;
+
+    /// <summary>Completes when a caller is inside the handler, held.</summary>
+    public Task Entered => _entered.Task;
+
+    /// <summary>Lets the held caller go on to the real handler.</summary>
+    public void Release() => _released.TrySetResult();
+
+    public async Task HoldAsync(CancellationToken cancellationToken)
+    {
+        if (_entered.TrySetResult())
+        {
+            _onEntered?.Invoke();
+        }
+
+        await _released.Task.WaitAsync(CoachLostClaimHold.Limit, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// Holds a caller that has just lost a claim on an operation row, before it reads the row again.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A caller that loses the claim reads the row a second time and answers from what the winner
+/// left there: a refusal while the winner is still in the handler, the winner's receipt once it
+/// has settled. Which of the two it meets is decided in the gap between its claim and that second
+/// read, and that gap is inside one request, where no test can reach from outside. This sits on
+/// the loser's own connection, sees the claim come back with no rows, and waits there until the
+/// test says the winner has settled.
+/// </para>
+/// <para>
+/// Which caller loses is not known in advance, so every caller's context is given the same
+/// instance and it acts only on a claim that changed nothing. A claim is one of the ledger's
+/// conditional <c>ExecuteUpdateAsync</c> calls on the operation row, which EF sends as a
+/// non-query; what the ledger writes through <c>SaveChanges</c> arrives as a reader and is never
+/// mistaken for one. An approval makes one such call, the execution claim. The undo window's
+/// claim and the release of an idempotency key are the same kind of statement on the same table,
+/// so a test that gives this to an undo holds the loser of that claim instead.
+/// </para>
+/// <para>
+/// The wait has a limit, and running into it throws. A loser that is never released means the
+/// winner never answered, and a run that carried on regardless would be reporting on a race that
+/// did not go the way the test says it did.
+/// </para>
+/// <para>
+/// <see cref="WonClaimDelay"/> is the one timer here, and nothing waits on it for an answer. It
+/// keeps the caller whose claim went through from going on for a while, the way a busy machine
+/// can, so that a test whose order depends on how fast the winner reaches the handler shows it.
+/// </para>
+/// </remarks>
+internal sealed class CoachLostClaimHold : DbCommandInterceptor
+{
+    /// <summary>How long any hold in these tests waits to be released before it fails the run.</summary>
+    public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    private readonly TaskCompletionSource _released =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private int _held;
+
+    /// <summary>How many lost claims were held. A test that expects a held loser asserts on this.</summary>
+    public int Held => Volatile.Read(ref _held);
+
+    /// <summary>
+    /// How long a caller that won a claim is kept, with the claim committed, before it reads the
+    /// row again and goes on to the handler. Zero, the default, keeps nobody.
+    /// </summary>
+    public TimeSpan WonClaimDelay { get; init; }
+
+    /// <summary>Lets every held caller go on to its second read.</summary>
+    public void Release() => _released.TrySetResult();
+
+    public override async ValueTask<int> NonQueryExecutedAsync(
+        DbCommand command,
+        CommandExecutedEventData eventData,
+        int result,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsOperationUpdate(command))
+        {
+            return result;
+        }
+
+        if (result == 0)
+        {
+            Interlocked.Increment(ref _held);
+            await _released.Task.WaitAsync(Limit, cancellationToken).ConfigureAwait(false);
+        }
+        else if (WonClaimDelay > TimeSpan.Zero)
+        {
+            await Task.Delay(WonClaimDelay, cancellationToken).ConfigureAwait(false);
+        }
+
+        return result;
+    }
+
+    private static bool IsOperationUpdate(DbCommand command) =>
+        command.CommandText.TrimStart().StartsWith(
+            "UPDATE \"CoachWriteOperation\"", StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -223,13 +357,11 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
 
         await AssertSettledExactlyOnceAsync(operationId);
 
-        // A loser on the soft route re-reads and finds a finished operation, so its honest answer
-        // is the winner's receipt rather than a refusal. What matters is that it is the same
-        // receipt: two different ones would mean two different writes.
-        var receipts = outcomes.OfType<CoachWriteReceipt>().ToArray();
-        receipts.Should().NotBeEmpty();
-        receipts.Select(r => r.OperationId).Distinct().Should().ContainSingle();
-        receipts.Should().AllSatisfy(r => r.Status.Should().Be(CoachWriteOperationStatus.Executed));
+        // A loser on the soft route answers from what the winner left behind: a refusal while the
+        // winner is in the handler, the winner's receipt once it has settled. What matters is
+        // that a second receipt is the same receipt and one the audit recorded as a replay: two
+        // different ones, or one with no replay behind it, would mean two different writes.
+        await AssertLoserWasRefusedOrReplayedAsync(outcomes, operationId);
     }
 
     /// <summary>
@@ -253,13 +385,17 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
             (ledger, _) => ledger.AcceptAsync(Conversation, operationId));
 
         recorder.Executions.Should().Be(1);
-        outcomes.Should().HaveCount(4);
 
         await using var check = NewAppContext();
         (await check.SkillProfiles.CountAsync(s => s.UserProfileId == Owner && s.Title == "Race wide"))
             .Should().Be(1);
 
         await AssertSettledExactlyOnceAsync(operationId);
+
+        // Three losers, and each may meet the winner at a different moment, so the answers can
+        // be any mix of refusals and replays. Every receipt beyond the winner's has to be a
+        // replay the audit recorded.
+        await AssertLoserWasRefusedOrReplayedAsync(outcomes, operationId, callers: 4);
     }
 
     /// <summary>
@@ -276,8 +412,12 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         var recorder = new CoachWriteExecutionRecorder();
         var operationId = await ProposeSkillAsync("Race orphan");
 
-        await RaceAsync(2, recorder, HandlerDwell, (ledger, _) => ledger.AcceptAsync(Conversation, operationId));
+        var outcomes = await RaceAsync(
+            2, recorder, HandlerDwell, (ledger, _) => ledger.AcceptAsync(Conversation, operationId));
         recorder.Executions.Should().Be(1);
+
+        // Checked here, before the later acceptance adds a replay of its own to the audit.
+        await AssertLoserWasRefusedOrReplayedAsync(outcomes, operationId);
 
         await using var db = _harness.NewContext();
         await using var appDb = NewAppContext();
@@ -348,7 +488,7 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         var skillId = await SeedSkillAsync("Race external");
         var (operationId, secret) = await ProposeAndChallengeArchiveAsync(skillId);
 
-        await RaceAsync(
+        var outcomes = await RaceAsync(
             3,
             recorder,
             HandlerDwell,
@@ -361,6 +501,7 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         recorder.ExternalEffectTargets.Should().ContainSingle();
 
         await AssertSettledExactlyOnceAsync(operationId);
+        await AssertLoserWasRefusedOrReplayedAsync(outcomes, operationId, callers: 3);
     }
 
     /// <summary>
@@ -647,8 +788,11 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         (await check.SkillProfiles.CountAsync(s => s.UserProfileId == Owner && s.Title == "Race contended"))
             .Should().Be(1);
 
-        outcomes.Should().HaveCount(2);
         await AssertSettledExactlyOnceAsync(operationId);
+
+        // The handler does not dwell here, so the caller that lost the claim may re-read the row
+        // before or after the winner settled it: refused, or handed the winner's receipt again.
+        await AssertLoserWasRefusedOrReplayedAsync(outcomes, operationId);
     }
 
     /// <summary>
@@ -683,6 +827,163 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         await using var check = NewAppContext();
         (await check.SkillProfiles.AsNoTracking().SingleAsync(s => s.Id == skillId))
             .IsArchived.Should().BeTrue();
+
+        await AssertSettledExactlyOnceAsync(operationId);
+    }
+
+    /// <summary>
+    /// A confirmation that loses the claim and reads again after the winner has settled is
+    /// answered with the winner's receipt, and the audit records it as a replay.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The test above reaches this answer only when the loser happens to be slow, and accepts a
+    /// refusal in its place. Here it is the only answer possible: the loser is held on its own
+    /// connection between its lost claim and its second read, and let go when the winner has
+    /// returned, so the row it reads is settled on every run.
+    /// </para>
+    /// <para>
+    /// It pins what a learner is told. Two taps on Confirm that race this way both carry the
+    /// secret, the first spends it, and the second must hear that the change happened rather than
+    /// that it failed.
+    /// </para>
+    /// </remarks>
+    [PostgresFact]
+    public async Task A_confirmation_that_loses_the_claim_and_reads_again_after_the_winner_settled_replays_its_receipt()
+    {
+        var recorder = new CoachWriteExecutionRecorder();
+        var skillId = await SeedSkillAsync("Race replayed after settle");
+        var (operationId, secret) = await ProposeAndChallengeArchiveAsync(skillId);
+        var hold = new CoachLostClaimHold();
+
+        var outcomes = await RaceUnderRowLockAsync(
+            2,
+            recorder,
+            operationId,
+            ledger => ledger.ConfirmAsync(Conversation, operationId, secret),
+            externalEffect: true,
+            interceptor: hold,
+            afterFirstOutcome: hold.Release);
+
+        hold.Held.Should().Be(
+            1, "one caller lost the claim and was held there; otherwise this run proved nothing");
+
+        recorder.ExternalEffects.Should().Be(1, "the replay answers from the ledger, never the handler");
+        recorder.Executions.Should().Be(1);
+
+        outcomes.OfType<CoachToolException>().Should().BeEmpty(
+            "the winner had settled before the loser read again, so there was a receipt to replay");
+        outcomes.OfType<CoachWriteReceipt>().Should().HaveCount(2);
+        await AssertLoserWasRefusedOrReplayedAsync(outcomes, operationId);
+
+        await using var ledgerCheck = _harness.NewContext();
+        var audits = await ledgerCheck.CoachWriteAudits.AsNoTracking()
+            .Where(a => a.OperationId == operationId)
+            .Select(a => new { a.Event, a.FailureCode })
+            .ToListAsync();
+
+        audits.Count(a => a.Event == CoachWriteAuditEvent.Replayed).Should().Be(1);
+        audits.Should().NotContain(
+            a => a.Event == CoachWriteAuditEvent.Denied,
+            "the loser was answered, not refused, so nothing was denied");
+
+        await using var check = NewAppContext();
+        (await check.SkillProfiles.AsNoTracking().SingleAsync(s => s.Id == skillId))
+            .IsArchived.Should().BeTrue();
+
+        await AssertSettledExactlyOnceAsync(operationId);
+    }
+
+    /// <summary>
+    /// A confirmation that loses the claim and reads again while the winner is still in the
+    /// handler is refused, and the audit records the refusal against the operation.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The other answer of the same second read, pinned the same way. Both callers are held, each
+    /// on an event. The loser waits between its lost claim and its second read until the winner
+    /// is inside the handler; the winner waits inside the handler, with the row still
+    /// <c>Executing</c>, until the loser has been answered. Winning the claim is not being in the
+    /// handler: the winner reads the row once more in between, and a loser let through on the
+    /// claim alone can be refused and gone before the handler has been entered. The second case
+    /// delays the winner at exactly that point, so a test that assumed the order would fail there.
+    /// </para>
+    /// <para>
+    /// <see cref="The_loser_of_a_confirmation_race_is_refused_without_reaching_the_handler"/>
+    /// also ends in a refusal, but its loser starts late and is turned away by its first read; it
+    /// never reaches the claim.
+    /// </para>
+    /// </remarks>
+    [PostgresTheory]
+    [InlineData(0)]
+    [InlineData(400)]
+    public async Task A_confirmation_that_loses_the_claim_and_reads_again_while_the_winner_is_executing_is_refused(
+        int winnerDelayAfterClaimMilliseconds)
+    {
+        var recorder = new CoachWriteExecutionRecorder();
+        var skillId = await SeedSkillAsync("Race refused before settle");
+        var (operationId, secret) = await ProposeAndChallengeArchiveAsync(skillId);
+
+        var lostClaims = new CoachLostClaimHold
+        {
+            WonClaimDelay = TimeSpan.FromMilliseconds(winnerDelayAfterClaimMilliseconds)
+        };
+
+        // Entering the handler is what lets the loser read again, and nothing else does.
+        var winnerInHandler = new CoachHandlerHold(onEntered: lostClaims.Release);
+        var executionsWhenLoserAnswered = -1;
+        var winnerWasInHandlerWhenLoserAnswered = false;
+
+        var outcomes = await RaceUnderRowLockAsync(
+            2,
+            recorder,
+            operationId,
+            ledger => ledger.ConfirmAsync(Conversation, operationId, secret),
+            externalEffect: true,
+            interceptor: lostClaims,
+            handlerHold: winnerInHandler,
+            afterFirstOutcome: () =>
+            {
+                executionsWhenLoserAnswered = recorder.Executions;
+                winnerWasInHandlerWhenLoserAnswered = winnerInHandler.Entered.IsCompleted;
+                winnerInHandler.Release();
+
+                // Only matters when the race failed before the handler was reached: the loser
+                // must not be left waiting on a connection that is about to be disposed.
+                lostClaims.Release();
+            });
+
+        lostClaims.Held.Should().Be(
+            1, "one caller reached the claim and lost it; otherwise the refusal came from its first read");
+        winnerWasInHandlerWhenLoserAnswered.Should().BeTrue(
+            "the loser is let go to read again only once the winner is inside the handler");
+        executionsWhenLoserAnswered.Should().Be(
+            1, "the loser was answered while the winner was still inside the handler");
+
+        recorder.ExternalEffects.Should().Be(1);
+        recorder.Executions.Should().Be(1);
+
+        outcomes.OfType<CoachWriteReceipt>().Should().ContainSingle();
+        var refusal = outcomes.OfType<CoachToolException>().Should().ContainSingle().Subject;
+        refusal.Reason.Should().Contain("already being carried out");
+        await AssertLoserWasRefusedOrReplayedAsync(outcomes, operationId);
+
+        await using var ledgerCheck = _harness.NewContext();
+        var audits = await ledgerCheck.CoachWriteAudits.AsNoTracking()
+            .Where(a => a.OperationId == operationId)
+            .Select(a => new { a.Event, a.FailureCode })
+            .ToListAsync();
+
+        audits.Where(a => a.Event == CoachWriteAuditEvent.Denied)
+            .Should().ContainSingle()
+            .Which.FailureCode.Should().Be(
+                CoachWriteFailureCodes.ExecutionInDoubt,
+                "the second read found the claim held, which is not the same as running out of reads");
+        audits.Should().NotContain(a => a.Event == CoachWriteAuditEvent.Replayed);
+
+        await using var check = NewAppContext();
+        (await check.SkillProfiles.AsNoTracking().SingleAsync(s => s.Id == skillId))
+            .IsArchived.Should().BeTrue("the refusal of the loser does not disturb the winner's write");
 
         await AssertSettledExactlyOnceAsync(operationId);
     }
@@ -793,15 +1094,25 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// timer would silently degrade into the uncontended case on a slow machine and the test would
     /// go on passing while proving nothing.
     /// </remarks>
+    /// <param name="interceptor">Given to every caller's coach context, when a test has to act between two of a caller's statements.</param>
+    /// <param name="handlerHold">Keeps whichever caller reaches the handler inside it until the test releases it.</param>
+    /// <param name="afterFirstOutcome">
+    /// Runs once the first caller has been answered, and also if the race fails before that, so a
+    /// test that holds one caller back can let it go when the other is done.
+    /// </param>
     private async Task<IReadOnlyList<object>> RaceUnderRowLockAsync(
         int callers,
         CoachWriteExecutionRecorder recorder,
         string operationId,
         Func<CoachWriteOperationService, Task<CoachWriteReceipt>> approve,
-        bool externalEffect = false)
+        bool externalEffect = false,
+        IInterceptor? interceptor = null,
+        CoachHandlerHold? handlerHold = null,
+        Action? afterFirstOutcome = null)
     {
         using var gate = new Barrier(callers);
         var contexts = new List<IAsyncDisposable>();
+        var firstOutcomeSeen = false;
 
         await using var locker = new Npgsql.NpgsqlConnection(_harness.ConnectionString);
         await locker.OpenAsync().ConfigureAwait(false);
@@ -822,7 +1133,8 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
             var ledgers = new List<CoachWriteOperationService>();
             for (var i = 0; i < callers; i++)
             {
-                ledgers.Add(await NewWarmLedgerAsync(contexts, recorder, TimeSpan.Zero, externalEffect)
+                ledgers.Add(await NewWarmLedgerAsync(
+                        contexts, recorder, TimeSpan.Zero, externalEffect, interceptor, handlerHold)
                     .ConfigureAwait(false));
             }
 
@@ -831,10 +1143,24 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
             await WaitForBlockedBackendsAsync(locker.ProcessID, callers).ConfigureAwait(false);
             await lockTransaction.CommitAsync().ConfigureAwait(false);
 
+            if (afterFirstOutcome is not null)
+            {
+                await Task.WhenAny(running).ConfigureAwait(false);
+                firstOutcomeSeen = true;
+                afterFirstOutcome();
+            }
+
             return await Task.WhenAll(running).ConfigureAwait(false);
         }
         finally
         {
+            // A race that failed before any caller answered still lets a held caller go: its
+            // context is disposed below, and it must not be left waiting on that connection.
+            if (!firstOutcomeSeen)
+            {
+                afterFirstOutcome?.Invoke();
+            }
+
             foreach (var context in contexts)
             {
                 await context.DisposeAsync().ConfigureAwait(false);
@@ -887,9 +1213,11 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         List<IAsyncDisposable> contexts,
         CoachWriteExecutionRecorder recorder,
         TimeSpan handlerDwell,
-        bool externalEffect)
+        bool externalEffect,
+        IInterceptor? interceptor = null,
+        CoachHandlerHold? handlerHold = null)
     {
-        var db = _harness.NewContext();
+        var db = interceptor is null ? _harness.NewContext() : _harness.NewContext(interceptor);
         var appDb = NewAppContext();
         contexts.Add(db);
         contexts.Add(appDb);
@@ -900,7 +1228,7 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         await db.CoachWriteOperations.AsNoTracking().Take(1).ToListAsync().ConfigureAwait(false);
         await appDb.SkillProfiles.AsNoTracking().Take(1).ToListAsync().ConfigureAwait(false);
 
-        return NewLedger(db, appDb, Owner, recorder, handlerDwell, externalEffect);
+        return NewLedger(db, appDb, Owner, recorder, handlerDwell, externalEffect, handlerHold);
     }
 
     private static List<Task<object>> StartAll(
@@ -925,17 +1253,25 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
             TaskScheduler.Default).Unwrap()).ToList();
 
     /// <summary>
-    /// Asserts that of two confirmations one executed, and the other was either refused or
-    /// answered with the winner's own receipt.
+    /// Asserts that of <paramref name="callers"/> approvals of one operation, by either route,
+    /// one executed and every other was either refused or answered with the winner's own receipt.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// A confirmation that loses the claim re-reads the row and answers from what the winner left
-    /// behind. While the winner is still in the handler that is a refusal. Once the winner has
+    /// An approval that does not get the claim answers from what the winner left behind, whether
+    /// it lost the conditional update and re-read the row or read a row that had already moved.
+    /// While the winner is still in the handler that is a refusal. Once the winner has
     /// settled it is the stored receipt, replayed: the ledger does this on purpose, whatever
     /// secret the request carries, so that a retried confirmation is told the change happened
     /// (<c>CoachWriteLedgerPostgresTests</c> pins the same answer for a spent confirmation).
-    /// Which of the two the loser meets is a matter of milliseconds, so neither may be assumed.
+    /// Which of the two a loser meets is a matter of milliseconds, so neither may be assumed, and
+    /// with more than two callers the losers need not all meet the same one.
+    /// </para>
+    /// <para>
+    /// A soft acceptance has no other answer here than a confirmation has. Both go through
+    /// <c>ApproveAsync</c>, and with a handler that succeeds and a proposal that has not expired a
+    /// loser reaches only the replay, the refusal for a row still <c>Executing</c>, or the same
+    /// refusal after losing the claim on its last attempt.
     /// </para>
     /// <para>
     /// A replayed receipt is told from a second write by the audit, not by counting receipts: the
@@ -945,15 +1281,16 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// </para>
     /// </remarks>
     private async Task AssertLoserWasRefusedOrReplayedAsync(
-        IReadOnlyList<object> outcomes, string operationId)
+        IReadOnlyList<object> outcomes, string operationId, int callers = 2)
     {
-        outcomes.Should().HaveCount(2);
+        outcomes.Should().HaveCount(callers);
 
         var receipts = outcomes.OfType<CoachWriteReceipt>().ToArray();
         var refusals = outcomes.OfType<CoachToolException>().ToArray();
 
         receipts.Should().NotBeEmpty("the caller that executed is answered with its receipt");
-        (receipts.Length + refusals.Length).Should().Be(2, "every caller gets a receipt or a refusal");
+        (receipts.Length + refusals.Length).Should().Be(
+            callers, "every caller gets a receipt or a refusal");
 
         receipts.Should().AllSatisfy(r =>
         {
@@ -1014,7 +1351,8 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         string owner,
         CoachWriteExecutionRecorder recorder,
         TimeSpan handlerDwell = default,
-        bool externalEffect = false)
+        bool externalEffect = false,
+        CoachHandlerHold? handlerHold = null)
     {
         var ownership = new CoachWriteOwnership(appDb);
         var skills = new SkillProfileRepository(_appServices, NullLogger<SkillProfileRepository>.Instance);
@@ -1022,9 +1360,9 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         var handlers = new ICoachWriteHandler[]
         {
             new CoachObservedWriteHandler(
-                new CoachSkillEntryHandler(skills, ownership), recorder, false, handlerDwell),
+                new CoachSkillEntryHandler(skills, ownership), recorder, false, handlerDwell, handlerHold),
             new CoachObservedWriteHandler(
-                new CoachSkillArchiveHandler(skills, ownership), recorder, externalEffect, handlerDwell)
+                new CoachSkillArchiveHandler(skills, ownership), recorder, externalEffect, handlerDwell, handlerHold)
         };
 
         return CoachWriteTestScope.NewLedger(

@@ -117,6 +117,66 @@ public sealed class ShadowingPageTests
         harness.Audio.Players.Should().ContainSingle().Which.IsPlaying.Should().BeTrue();
     }
 
+    // The progress timer's tick runs on a thread-pool thread, and nothing waits for a tick that
+    // has started. One that found its player gone threw from the timer's callback, which ends the
+    // process: in CI the whole UI test run was aborted ("Test host process crashed",
+    // NullReferenceException in StartPlaybackTimer), and a server would have gone down the same way.
+    [Fact]
+    public async Task AClipStoppedWhileItsProgressIsRead_DoesNotThrowFromTheTimer()
+    {
+        await using var harness = await OpenAsync(browser: false);
+        await harness.DispatchAsync("TogglePlayback");
+        harness.Get<bool>("isAudioPlaying").Should().BeTrue();
+        var player = harness.Audio.Players.Last();
+        var session = harness.Get<UiAudioPlayerSession>("_nativeAudio");
+
+        // The stop lands between the tick's two reads of the player, as it did in CI. Ticks that
+        // ran before this was set have read the position already, so the count is taken at the stop.
+        var readsAtTheStop = -1;
+        player.OnDurationRead = () =>
+        {
+            if (Volatile.Read(ref readsAtTheStop) >= 0) return;
+            session.Stop();
+            Volatile.Write(ref readsAtTheStop, player.PositionReads);
+        };
+
+        await harness.WaitUntilAsync(() =>
+            Volatile.Read(ref readsAtTheStop) is var at and >= 0 && player.PositionReads > at);
+
+        session.Player.Should().BeNull("the clip was stopped under the tick");
+        Faults(harness).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APlayerThatFailsWhileItsProgressIsRead_IsLoggedOnce_AndLaterTicksStillRun()
+    {
+        await using var harness = await OpenAsync(browser: false);
+        await harness.DispatchAsync("TogglePlayback");
+        var player = harness.Audio.Players.Last();
+        var fault = new InvalidOperationException("the player was torn down");
+
+        player.PositionFault = fault;
+        await harness.WaitUntilAsync(() => Faults(harness).Contains(fault));
+
+        // Ten ticks a second fail while the fault lasts; it is said once.
+        var failedReads = player.PositionReads;
+        await harness.WaitUntilAsync(() => player.PositionReads >= failedReads + 3);
+        player.PositionFault = null;
+        var reads = player.PositionReads;
+        await harness.WaitUntilAsync(() => player.PositionReads > reads);
+
+        Faults(harness).Should().ContainSingle().Which.Should().BeSameAs(fault);
+        harness.Get<bool>("isAudioPlaying").Should().BeTrue();
+    }
+
+    private static List<Exception> Faults(ActivityPageHarness harness)
+    {
+        lock (harness.Logs.Entries)
+        {
+            return harness.Logs.Entries.Where(e => e.Error is not null).Select(e => e.Error!).ToList();
+        }
+    }
+
     private static async Task<ActivityPageHarness> OpenAsync(bool browser)
     {
         var harness = await ActivityPageHarness.CreateAsync(services =>

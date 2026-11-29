@@ -409,8 +409,36 @@ public sealed class ActivityPageHarness : IAsyncDisposable
         public event EventHandler? PlaybackEnded { add { } remove { } }
         public byte[] Audio { get; } = audio;
         public bool IsPlaying { get; private set; }
-        public double CurrentPosition { get; private set; }
-        public double Duration => 2.0;
+        private double _position;
+        private int _positionReads;
+
+        /// <summary>Runs when the page reads <see cref="Duration"/>, before it gets the value.</summary>
+        public Action? OnDurationRead { get; set; }
+
+        /// <summary>Thrown when the page reads <see cref="CurrentPosition"/>, while it is set.</summary>
+        public Exception? PositionFault { get; set; }
+
+        public int PositionReads => Volatile.Read(ref _positionReads);
+
+        public double CurrentPosition
+        {
+            get
+            {
+                Interlocked.Increment(ref _positionReads);
+                if (PositionFault is { } fault) throw fault;
+                return _position;
+            }
+            private set => _position = value;
+        }
+
+        public double Duration
+        {
+            get
+            {
+                OnDurationRead?.Invoke();
+                return 2.0;
+            }
+        }
         public double? Rate { get; private set; }
         public List<string> Events { get; } = new();
 
