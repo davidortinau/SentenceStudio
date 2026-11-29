@@ -887,6 +887,11 @@ public sealed class CoachSessionService : ICoachSessionService
 
         stopwatch.Stop();
 
+        // The second call is counted here, once, before anything else can end the turn: the
+        // charge just below, the cancel check, the reduction and the turn's own observation can
+        // each throw, and a row written after any of them was lost with it (issue 369).
+        await ObserveSecondCallAsync(announcementRetry).ConfigureAwait(false);
+
         await runLease.RecordUsageAsync(agentResult.Usage, CancellationToken.None).ConfigureAwait(false);
         if (agentResult.Usage.InputTokens > 0 || agentResult.Usage.OutputTokens > 0)
         {
@@ -905,17 +910,11 @@ public sealed class CoachSessionService : ICoachSessionService
         if (context.IsCancelRequested is { } cancelProbe
             && await cancelProbe(cancellationToken).ConfigureAwait(false))
         {
-            var cancelled = CoachOperationResult<CoachTurnResponse>.Problem(
+            // A second call was counted above, beside the charge (issues 333 and 369).
+            return CoachOperationResult<CoachTurnResponse>.Problem(
                 CoachOperationStatus.RunCancelled,
                 CoachProblemTypes.RunCancelled,
                 "That turn was cancelled.");
-
-            // This return is before ObserveTurnOutcomeAsync, the one place the second call is
-            // counted, and both calls were charged just above (issue 333). The result is already
-            // built, so the observation cannot change how the cancelled turn ends.
-            await ObserveSecondCallOfACancelledTurnAsync(announcementRetry).ConfigureAwait(false);
-
-            return cancelled;
         }
 
         var modelIntentWasReplaced = false;
@@ -976,25 +975,20 @@ public sealed class CoachSessionService : ICoachSessionService
         // and stored; this observes it and cannot change it. The recorder never throws by
         // contract, and the awaited call is deliberately not guarded by a branch on its outcome
         // — there is no outcome to branch on.
-        await ObserveTurnOutcomeAsync(
-                userProfileId, session, request, agentResult, result, announcementRetry, cancellationToken)
+        await ObserveTurnOutcomeAsync(userProfileId, session, request, agentResult, result, cancellationToken)
             .ConfigureAwait(false);
 
         return result;
     }
 
     /// <summary>
-    /// Records at most one ledger row describing what this turn could not do for the learner,
-    /// and one counted row when the turn was asked for a second time (issue 306).
+    /// Records at most one ledger row describing what this turn could not do for the learner.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>The second-call row is its own observation.</b> A reply that announced content and held
-    /// none was asked for once more before this turn's outcome existed, so that fact is recorded
-    /// whatever the outcome turned out to be, and first, so that nothing the detector below does
-    /// can lose it. It is aggregate-only: a count per learner per day, with no conversation and
-    /// no turn on it. A turn cancelled after its second call never reaches this method, and
-    /// <see cref="ObserveSecondCallOfACancelledTurnAsync"/> records the same row for it.
+    /// <b>Not the second-call row.</b> A turn that was asked for a second time is counted by
+    /// <see cref="ObserveSecondCallAsync"/> as soon as that call returns, because this method is
+    /// reached only by a turn that was reduced without throwing and was not cancelled.
     /// </para>
     /// <para>
     /// <b>Response-neutral by construction.</b> Called after <c>_idempotency.Store</c>, so the
@@ -1014,19 +1008,10 @@ public sealed class CoachSessionService : ICoachSessionService
         CoachTurnRequest request,
         CoachAgentTurnResult agentResult,
         CoachOperationResult<CoachTurnResponse> result,
-        Opportunities.Mapping.CoachEmptyAnnouncementRetryOutcome? announcementRetry,
         CancellationToken cancellationToken)
     {
         try
         {
-            if (announcementRetry is { } retryOutcome)
-            {
-                await _opportunities.RecordAsync(
-                        Opportunities.Mapping.CoachTurnOutcomeOpportunityMapper.MapEmptyAnnouncementRetry(retryOutcome),
-                        cancellationToken)
-                    .ConfigureAwait(false);
-            }
-
             var response = result.Value;
             var stopReason = response?.StopReason ?? CoachStopReason.Failed;
 
@@ -1124,23 +1109,31 @@ public sealed class CoachSessionService : ICoachSessionService
     }
 
     /// <summary>
-    /// Records the one counted row of a turn that was asked for a second time and then cancelled
-    /// before its reply was used (issue 333), and nothing when the turn was asked for once.
+    /// Records the one counted row of a turn that was asked for a second time (issue 306), and
+    /// nothing when the turn was asked for once.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The same row <see cref="ObserveTurnOutcomeAsync"/> writes first for a turn that was not
-    /// cancelled, under the same three codes: the code says how the second call ended, and on
-    /// this path no reply was shown. Nothing else is observed here. A cancelled turn has no
-    /// outcome for the detector or the mapper to read.
+    /// <b>The one place, and before the turn can end.</b> A reply that announced content and held
+    /// none was asked for once more before this turn's outcome existed, so the fact is recorded
+    /// as soon as the second call returns, whatever happens to the turn afterwards: it completes,
+    /// it is cancelled (issue 333), or the charge, the cancel check or the reduction throws
+    /// (issue 369). The code says how the second call ended, not what the learner was shown. The
+    /// row is aggregate-only: a count per learner per day, with no conversation and no turn on
+    /// it.
     /// </para>
     /// <para>
-    /// <b>No token.</b> The cancel check also returns when the worker has lost its lease, and
-    /// the turn's token is cancelled by then. The usage of both calls is recorded without a
-    /// token for that reason, and the count goes with the charge.
+    /// <b>No token.</b> The turn's token may be cancelled by now: the caller went away during
+    /// the second call, or the worker lost its lease. The usage of both calls is recorded
+    /// without a token for that reason, and the count goes with the charge.
+    /// </para>
+    /// <para>
+    /// <b>Response-neutral.</b> It returns nothing and reads nothing of the turn, the recorder
+    /// writes on a scope and context of its own, and a failure here is logged and goes no
+    /// further, so the turn is charged and reduced exactly as if no row had been offered.
     /// </para>
     /// </remarks>
-    private async Task ObserveSecondCallOfACancelledTurnAsync(
+    private async Task ObserveSecondCallAsync(
         Opportunities.Mapping.CoachEmptyAnnouncementRetryOutcome? announcementRetry)
     {
         if (announcementRetry is not { } retryOutcome)
@@ -1157,11 +1150,12 @@ public sealed class CoachSessionService : ICoachSessionService
         }
         catch (Exception ex)
         {
-            // Including OperationCanceledException, as in ObserveRunDeniedAsync: the cancelled
-            // result is already decided and is about to be returned.
+            // Including OperationCanceledException, as in ObserveRunDeniedAsync: the recorder
+            // swallows its own failures by contract, and one that does not must not stop the
+            // charge or change how the turn ends.
             var facts = CoachExceptionSanitizer.Describe(ex);
             _logger.LogWarning(
-                "[Coach] The second call of a cancelled turn could not be observed; the response is " +
+                "[Coach] The second call of a turn could not be observed; the turn is " +
                 "unaffected. Category={FailureCategory} InnerDepth={InnerDepth}",
                 facts.Category,
                 facts.InnerDepth);
@@ -1879,9 +1873,11 @@ public sealed class CoachSessionService : ICoachSessionService
 
     /// <summary>
     /// <see cref="CoachEmptyAnnouncement.IsOne"/> for this learner: an announcement is written in
-    /// their display language, so only that language's phrases are read (issue 330). The phrases
-    /// of every language are read first, because a reply none of them finds is not one in any
-    /// language, and that is nearly every reply: it then costs no read of the learner's languages.
+    /// their display language, so only that language's phrases are read (issue 330), and never
+    /// in the language they study, so for a display language with no phrases of its own that
+    /// language's are left out (issue 360). The phrases of every language are read first, because
+    /// a reply none of them finds is not one in any language, and that is nearly every reply: it
+    /// then costs no read of the learner's languages.
     /// </summary>
     private async Task<bool> IsAnEmptyAnnouncementAsync(CoachTurnIntent intent, CancellationToken cancellationToken)
     {
@@ -1891,7 +1887,7 @@ public sealed class CoachSessionService : ICoachSessionService
         }
 
         var languages = await _languages.ResolveAsync(cancellationToken).ConfigureAwait(false);
-        return CoachEmptyAnnouncement.IsOne(intent, languages.DisplayLanguageTag);
+        return CoachEmptyAnnouncement.IsOne(intent, languages.DisplayLanguageTag, languages.TargetLanguageTag);
     }
 
     /// <summary>

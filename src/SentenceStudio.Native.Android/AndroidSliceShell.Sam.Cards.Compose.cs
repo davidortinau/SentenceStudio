@@ -104,20 +104,21 @@ internal sealed partial class AndroidSliceShell
 
     // ------------------------------------------------------------ Copy and report
 
-    /// <summary>Copy and the report flag share one row; the report panel opens below it.</summary>
+    /// <summary>
+    /// Copy and the report flag share one line where both fit; where they do not, the report flag
+    /// goes under Copy, so neither title wraps (issue 393). The report panel opens below them.
+    /// </summary>
     private IEnumerable<ComposableNode> SamMessageActions(NativeSamState state, NativeSamEntry entry, int index,
         AndroidVisualPalette palette)
     {
         var id = entry.Id;
-        var row = new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth(),
-            SamLink(Localize(AndroidSamCards.CopyLabelKey(state, id)), $"native.sam.copy.{index}",
-                () => CopySamMessage(id)),
-        };
+        // Not a Row: a Row gives its last child only what the first left, and its title wrapped.
+        var row = new FlowRow { Modifier.FillMaxWidth() };
+        row.Add(SamLink(Localize(AndroidSamCards.CopyLabelKey(state, id)), $"native.sam.copy.{index}",
+            () => CopySamMessage(id)));
         var reportable = AndroidSamCards.IsReportable(state, entry);
         if (reportable && state.IsReported(id))
-            row.Add(Caption(Localize("Coach_ReportDone"), palette, $"native.sam.reported.{index}"));
+            row.Add(SamReportedCaption(Localize("Coach_ReportDone"), $"native.sam.reported.{index}", palette));
         else if (reportable && state.ReportingMessageId != id)
             row.Add(SamLink(Localize("Coach_ReportResponse"), $"native.sam.report.{index}",
                 () => OpenSamReport(id), !state.Busy && !state.ReportBusy));
@@ -128,6 +129,18 @@ internal sealed partial class AndroidSliceShell
         if (reportable && state.ReportingMessageId == id)
             yield return SamReportPanel(state, index, palette);
     }
+
+    /// <summary>
+    /// The caption that takes the report link's place. A FlowRow puts its children at the top of a
+    /// line, so the caption is as high as a link and inset like a link's title: beside Copy it is on
+    /// Copy's line, and under Copy it starts where Copy's title does.
+    /// </summary>
+    private static ComposableNode SamReportedCaption(string text, string tag, AndroidVisualPalette palette) =>
+        new Row(Arrangement.SpacedBy(0), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.Padding(horizontal: 12).HeightIn(min: AndroidVisualTheme.ControlHeight),
+            Caption(text, palette, tag),
+        };
 
     /// <summary>Source CoachReportControl: five closed reasons, no free text, Report and Cancel.</summary>
     private ComposableNode SamReportPanel(NativeSamState state, int index, AndroidVisualPalette palette)

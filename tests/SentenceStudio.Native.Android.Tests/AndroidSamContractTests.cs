@@ -73,6 +73,21 @@ public sealed class AndroidSamContractTests
         Assert.Contains("NewTextFieldValue(string.Empty)", clear);
     }
 
+    /// <summary>
+    /// Issue 393: Copy and the report link are in a row that wraps (a FlowRow), so the report link
+    /// goes under Copy where the two do not fit. In a Row the second child got only what the first
+    /// left, and its title wrapped. This reads the source; it does not draw the row.
+    /// </summary>
+    [Fact]
+    public void CopyAndReportShareARowThatWrapsInsteadOfSqueezingTheSecondTitle()
+    {
+        var actions = Between(Code("AndroidSliceShell.Sam.Cards.Compose.cs"),
+            "private IEnumerable<ComposableNode> SamMessageActions(", "\n    }");
+        Assert.Contains("var row = new FlowRow { Modifier.FillMaxWidth() };", actions);
+        Assert.DoesNotContain("new Row(", actions);
+        Assert.Contains("row.Add(SamReportedCaption(", actions);
+    }
+
     private static string Between(string text, string start, string end)
     {
         var from = text.IndexOf(start, StringComparison.Ordinal);
