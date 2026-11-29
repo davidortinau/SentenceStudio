@@ -50,8 +50,8 @@ var withoutDestinations = Row("lk:2", []);
 RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     new(RecentLookupsPhase.Ready, rows, null, null);
 
-var cases = new (string Name, Action Test)[]
-{
+(string Name, Action Test)[] cases =
+[
     // Seen on the simulator 2026-11-04: a heading Text among the menu actions made the facade
     // throw "A menu needs one or more Button actions" and the page stayed on Loading.
     ("Recent lookups: a row with destinations builds, its menu holds only resource Buttons", () =>
@@ -2429,7 +2429,19 @@ var cases = new (string Name, Action Test)[]
         if (squeezed.Count > 0)
             throw new Exception($"{squeezed.Count} of {comparedInAll} rows squeeze a child: {string.Join("; ", squeezed)}.");
     }),
-};
+    // Issue 356, the activity screens: each real screen is opened on its real presenter over a
+    // scratch database (Issue356Scratch.cs) with words stored with white space and with the
+    // same words stored clean, and what it renders is compared in text and painted height.
+    .. Issue356FlashcardCases.Cases(PaintedHeight),
+    .. Issue356WritingCases.Cases(PaintedHeight),
+    .. Issue356WordAssociationCases.Cases(PaintedHeight),
+    .. Issue356ReadingCases.Cases(PaintedHeight),
+    .. Issue356TranslationCases.Cases(PaintedHeight),
+    .. Issue356MinimalPairsCases.Cases(PaintedHeight),
+    // Issue 356, the word page's speaker: the real NativeQuizMedia finds and plays a clip kept
+    // under the term as stored (Issue356AudioCases.cs).
+    .. Issue356AudioCases.Cases(),
+];
 
 var failures = 0;
 foreach (var (name, test) in cases)
