@@ -186,6 +186,67 @@ var cases = new (string Name, Action Test)[]
         Assert(items[answerIndex - 1].AccessibilityIdentifier == "native.quiz.prompt.actions");
         Assert(Find(page, "native.quiz.submit") is not null);
     }),
+    ("Quiz typed answer: an update that draws the same page keeps the field the learner is in (issue 431)", () =>
+    {
+        var question = new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,
+            Prompt: new NativeQuizPrompt("w-1", "Prompt", "Korean", null, null,
+                IsTargetLanguagePrompt: true, ShowWrittenPrompt: true,
+                CanPlayPromptAudio: true, ShowPhoto: false, TargetLanguageEngaged: true),
+            Mode: "Text", CanSubmit: true, TurnId: "t-1") { AutoPlayPending = true };
+        // The page as the turn opened: nothing typed, the field not asked to focus, the footer on.
+        var opened = new QuizViewInputs(string.Empty, CorrectionCompleted: false, Busy: false,
+            CanRetry: false, AnswerShouldFocus: false, SentenceInput: string.Empty);
+        QuizPageSource Source(NativeQuizState state, QuizViewInputs inputs) =>
+            new(style, style.ViewportWidth, style.DynamicType, "en-US", state, inputs);
+        using var page = QuizView.Page(style, question, opened, Text, QuizActionsThatDoNothing());
+        var field = Find(page, NativeAccess.QuizAnswer)!;
+        var mounted = Source(question, opened);
+        // What the controller has once the learner tapped the field and typed.
+        var typing = opened with { Answer = "four", AnswerShouldFocus = true, KeyboardVisible = true };
+
+        // Nobody is in the field: every update draws the page again, as before.
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, opened), field));
+
+        // The learner tapped it and typed; the bridge writes both back to the mounted field.
+        field.FocusRequested = true;
+        field.Text = "four";
+        // A publish from elsewhere, then the prompt's autoplay ending: the same page.
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
+        // (Every state the presenter sets carries a later elapsed time; the page does not draw it.)
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(question with {
+            AutoPlayPending = false, Elapsed = TimeSpan.FromSeconds(3) }, typing), field));
+
+        // Each of these draws something else, so the page is drawn again.
+        Assert(!QuizPageSource.KeepsMounted(null, Source(question, typing), field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question with { TurnId = "t-2" }, typing), field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question with { ErrorKey = NativeText.ConnectionError }, typing), field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing with { Busy = true }), field));
+        // The controller cleared the answer (a correction is asked for): the field must show it.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing with { Answer = string.Empty }), field));
+        // Sam took the keyboard (issue 262): the next page's field must not hold it.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing with { AnswerShouldFocus = false }), field));
+        // A turn of the device, a text size, a theme (a new style) or a language.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing) with { ViewportWidth = 874 }, field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing) with { DynamicType = SwiftDynamicTypeSize.Accessibility5 }, field));
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, typing) with {
+            Style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402) },
+            field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing) with { Culture = "ko-KR" }, field));
+        // An autoplay that is newly asked for needs the new page's appearance to start it.
+        Assert(!QuizPageSource.KeepsMounted(Source(question with { AutoPlayPending = false }, opened),
+            Source(question, typing), field));
+        // The field lost its focus (the learner put the keyboard away).
+        field.FocusRequested = false;
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
+    }),
     ("Quiz footer: its rows leave while the keyboard is up and return after (issue 254)", () =>
     {
         var footer = Views.VStack(Views.Divider(), Views.Text("1 / 10"));
@@ -2663,6 +2724,18 @@ static SwiftView? SectionOf(SwiftView node, string id, SwiftView? section = null
 
 static string AllText(SwiftView node) =>
     (node.Text ?? string.Empty) + string.Concat(node.Children.Select(AllText));
+
+// Every quiz action, doing nothing: for a case that builds the whole page and presses nothing.
+static QuizActions QuizActionsThatDoNothing() => new(
+    AnswerChanged: _ => { }, AnswerFocusChanged: _ => { }, SelectChoice: _ => { },
+    PlayPrompt: () => { }, PlayChoiceAudio: _ => { }, SubmitText: () => { },
+    SubmitCorrection: () => { }, OverrideAsCorrect: () => { }, Next: () => { },
+    Resume: () => { }, StartFresh: () => { }, ContinueRound: () => { }, Done: () => { },
+    Retry: () => { }, OpenDetails: () => { }, ToggleSentenceHints: () => { },
+    PhotoRendered: _ => { }, PhotoFailed: (_, _) => { }, OpenPhoto: () => { },
+    TogglePhotoVisible: () => { }, SentenceChanged: _ => { }, SubmitSentence: () => { },
+    CancelSentence: () => { }, ContinueAfterSentence: () => { }, PromptAppeared: _ => { },
+    KeyboardVisibleChanged: _ => { });
 
 static SwiftView? Find(SwiftView node, string id)
 {

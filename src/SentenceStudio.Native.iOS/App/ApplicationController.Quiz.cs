@@ -142,10 +142,21 @@ internal sealed partial class ApplicationController
     /// </summary>
     internal void YieldInputFocusToSam() => _quizInputFocused = false;
 
-    internal SwiftView RenderQuiz(SourceUiStyle style)
+    /// <summary>
+    /// What the quiz page is drawn from now. The scene compares it with the mounted page's
+    /// (<see cref="QuizPageSource.KeepsMounted"/>, issue 431) before it draws another.
+    /// </summary>
+    internal QuizPageSource QuizPageSourceFor(SourceUiStyle style) =>
+        new(style, style.ViewportWidth, style.DynamicType,
+            System.Globalization.CultureInfo.CurrentUICulture.Name,
+            QuizViewState, QuizInputs());
+
+    /// <summary>
+    /// The page's inputs, after a new turn has cleared the typed answer and a sentence turn
+    /// has restored its draft. Both happen once per turn, so asking twice gives the same.
+    /// </summary>
+    private QuizViewInputs QuizInputs()
     {
-        if (_quiz is null)
-            return Views.Text(Text(NativeText.QuizUnavailable));
         ClearQuizAnswerForNewTurn();
         if (_quizState.Sentence is not null
             && _sentenceDraftRestoredTurn != _quizState.TurnId)
@@ -168,9 +179,16 @@ internal sealed partial class ApplicationController
                 || (_quizState.CurrentTurn == 0
                     && _quizState.ErrorKey == NativeText.ConnectionError
                     && _quizLaunch is not null));
-        return QuizView.Page(style, QuizViewState,
-            new QuizViewInputs(_answer, _quizCorrectionCompleted, _busy,
-                canRetry, QuizAnswerShouldFocus, _sentenceInput, _quizKeyboardVisible),
+        return new QuizViewInputs(_answer, _quizCorrectionCompleted, _busy,
+            canRetry, QuizAnswerShouldFocus, _sentenceInput, _quizKeyboardVisible);
+    }
+
+    internal SwiftView RenderQuiz(SourceUiStyle style)
+    {
+        if (_quiz is null)
+            return Views.Text(Text(NativeText.QuizUnavailable));
+        var inputs = QuizInputs();
+        return QuizView.Page(style, QuizViewState, inputs,
             Text, new QuizActions(
             AnswerChanged: value => _answer = value,
             AnswerFocusChanged: focused => _quizInputFocused = focused,

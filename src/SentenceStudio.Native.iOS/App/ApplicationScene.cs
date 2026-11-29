@@ -33,6 +33,8 @@ internal sealed partial class ApplicationScene : IDisposable
     private SwiftView? _selectorSearch;
     private SwiftView? _selectorSheet;
     private SwiftView? _quizSlot;
+    // What the mounted quiz page was drawn from (issue 431).
+    private QuizPageSource? _quizPageSource;
     private SwiftView? _quizDetailsSlot;
     private SwiftView? _quizSheet;
     private SwiftView? _quizPhotoCover;
@@ -513,6 +515,7 @@ internal sealed partial class ApplicationScene : IDisposable
             StopQuizProgress();
             if (_dashboardStack.NavigationPath.Count == 0)
             {
+                _quizPageSource = _app.QuizPageSourceFor(_style);
                 _quizSlot = Views.VStack(
                         _app.RenderQuizContent(_style, out _quizPhotoCover))
                     .WithNavigationTitle(_app.Localize(NativeText.Quiz))
@@ -526,8 +529,19 @@ internal sealed partial class ApplicationScene : IDisposable
                 _dashboardStack.Push("quiz", WithSamToolbar(_dashboardStack, "quiz", _quizSheet));
             }
             else if (_quizSlot is not null)
-                Replace(_quizSlot,
-                    _app.RenderQuizContent(_style, out _quizPhotoCover));
+            {
+                // Issue 431: a new page is a new answer field, and mounting one under the
+                // learner's typing closes the keyboard and opens it again. The mounted page
+                // stays when the next one would draw the same.
+                var source = _app.QuizPageSourceFor(_style);
+                if (!QuizPageSource.KeepsMounted(_quizPageSource, source,
+                        Find(_quizSlot, NativeAccess.QuizAnswer)))
+                {
+                    Replace(_quizSlot,
+                        _app.RenderQuizContent(_style, out _quizPhotoCover));
+                    _quizPageSource = source;
+                }
+            }
             if (_quizSheet is not null)
             {
                 if (_app.IsQuizDetailsPresented)
