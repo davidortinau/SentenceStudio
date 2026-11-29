@@ -355,7 +355,9 @@ public sealed class NativeWritingPresenter(
             }
             else
             {
-                _notices = [new(NativeMessageKind.Info, null, translation)];
+                // An owned word's term is shown without the white space it was stored with
+                // (issue 356); the lookup history below trims what it records for itself.
+                _notices = [new(NativeMessageKind.Info, null, NativeShownTerm.Of(translation))];
                 shown = PublishSession();
             }
         }

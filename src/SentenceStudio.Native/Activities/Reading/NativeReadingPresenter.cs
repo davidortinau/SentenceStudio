@@ -542,8 +542,11 @@ public sealed class NativeReadingPresenter(
         {
             show = lookup == _lookup && !_exited && !_exit.HasBegun && owner.IsActive(userId)
                 && _panel is not null;
+            // An owned word found by its term gives its meaning as stored: it is shown
+            // without the white space it was stored with (issue 356). The lookup history
+            // below trims what it records for itself (VocabularyLookupRepository.RecordAsync).
             if (show)
-                _panel = _panel! with { Definition = definition, IsTranslating = false };
+                _panel = _panel! with { Definition = NativeShownTerm.Of(definition), IsTranslating = false };
         }
         if (show)
             Publish();

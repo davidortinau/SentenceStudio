@@ -483,6 +483,64 @@ public sealed class NativeWritingPresenterTests
     }
 
     /// <summary>Seeds words as LexicalUnitType.Word (Writing filters everything else) plus optional phrases.</summary>
+    [Fact]
+    public async Task Translate_AnOwnedWordStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356, the review of pull request #418: Translate looks the sentence up among
+        // the learner's own words, by target term and then by meaning, and the message showed
+        // what was found as stored.
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedWordsAsync(fixture, owner, 4);
+        await fixture.SeedAsync(NativeSliceFixture.UserB, wordCount: 0);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.VocabularyWords.AddRange(
+                new VocabularyWord
+                {
+                    Id = "shown-by-target", TargetLanguageTerm = "죽다",
+                    NativeLanguageTerm = "  to die\n ", Language = "Korean", UserProfileId = owner
+                },
+                new VocabularyWord
+                {
+                    Id = "shown-by-meaning", TargetLanguageTerm = " 부엌\n",
+                    NativeLanguageTerm = "kitchen", Language = "Korean", UserProfileId = owner
+                },
+                // Another learner's words with the same terms are never the ones shown.
+                new VocabularyWord
+                {
+                    Id = "other-by-target", TargetLanguageTerm = "죽다",
+                    NativeLanguageTerm = " theirs\n", Language = "Korean",
+                    UserProfileId = NativeSliceFixture.UserB
+                },
+                new VocabularyWord
+                {
+                    Id = "other-by-meaning", TargetLanguageTerm = " theirs\n",
+                    NativeLanguageTerm = "kitchen", Language = "Korean",
+                    UserProfileId = NativeSliceFixture.UserB
+                });
+            await db.SaveChangesAsync();
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new FakeWritingAi();
+        using var writing = Presenter(fixture, ai);
+        await writing.OpenAsync(ChooseOwnLaunch(fixture, owner));
+
+        writing.SetDraft("죽다");
+        Assert.Equal("to die", Assert.Single((await writing.TranslateAsync()).Notices).Argument);
+        writing.SetDraft("kitchen");
+        Assert.Equal("부엌", Assert.Single((await writing.TranslateAsync()).Notices).Argument);
+        Assert.Empty(ai.Translated);
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().Where(word => word.UserProfileId == owner)
+            .ToDictionaryAsync(word => word.Id);
+        Assert.Equal("  to die\n ", stored["shown-by-target"].NativeLanguageTerm);
+        Assert.Equal(" 부엌\n", stored["shown-by-meaning"].TargetLanguageTerm);
+    }
+
     private static async Task SeedWordsAsync(NativeSliceFixture fixture, string owner,
         int words, int phrases = 0)
     {

@@ -174,7 +174,8 @@ public sealed partial class NativeResourceStore
         return new(entry, draft, available, progressSnapshot, history,
             examples, constituents, hasConstituentLinks, deleteBlock)
         {
-            Mode = mode, KnownSource = VocabularyKnownRule.Source(ownProgress, mode)
+            Mode = mode, KnownSource = VocabularyKnownRule.Source(ownProgress, mode),
+            StoredTargetTerm = word.TargetLanguageTerm
         };
     }
 
