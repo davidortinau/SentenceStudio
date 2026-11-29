@@ -42,9 +42,18 @@ public sealed class NativeHeadContractTests
         Assert.Contains(project.Descendants("PackageReference"),
             reference => reference.Attribute("Include")?.Value == "Microsoft.Maui.Essentials");
         Assert.Equal("true", project.Descendants("UseMauiEssentials").Single().Value);
-        Assert.Equal("0.1.0-preview.70", project.Descendants("PackageVersion")
-            .Single(item => item.Attribute("Include")?.Value == "Microsoft.SwiftUI")
-            .Attribute("Version")?.Value);
+        // The head and the view tests draw through one bridge, so the two projects pin one
+        // exact version. The number is not repeated here: a test that named it fell behind the
+        // project whenever a bridge change edited the two project files and not this one
+        // (issue 358).
+        var bridge = BridgeVersion(project);
+        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$", bridge);
+        var viewTests = BridgeVersion(XDocument.Load(Path.Combine(
+            ViewTestsPath, "SentenceStudio.Native.SwiftUIViews.Tests.csproj")));
+        Assert.True(bridge == viewTests,
+            $"SentenceStudio.Native.iOS.csproj pins Microsoft.SwiftUI {bridge} and "
+            + $"SentenceStudio.Native.SwiftUIViews.Tests.csproj pins {viewTests}: the view tests "
+            + "must draw through the bridge the app ships.");
         Assert.DoesNotContain(project.Descendants("PackageReference"), reference =>
         {
             var packageId = reference.Attribute("Include")?.Value ?? string.Empty;
@@ -517,6 +526,14 @@ public sealed class NativeHeadContractTests
 
     private static string HeadPath => Path.GetFullPath(
         Path.Combine(Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS"));
+
+    private static string ViewTestsPath => Path.GetFullPath(
+        Path.Combine(Path.GetDirectoryName(CurrentFile())!, "../SentenceStudio.Native.SwiftUIViews.Tests"));
+
+    private static string BridgeVersion(XDocument project) =>
+        project.Descendants("PackageVersion")
+            .Single(item => item.Attribute("Include")?.Value == "Microsoft.SwiftUI")
+            .Attribute("Version")?.Value ?? string.Empty;
 
     private static string CurrentFile([CallerFilePath] string file = "") => file;
 }
