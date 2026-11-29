@@ -1325,6 +1325,102 @@ var cases = new (string Name, Action Test)[]
         if (stacked == 0 || sideBySide == 0)
             throw new Exception($"The case must draw both: {stacked} drawings stacked and {sideBySide} side by side.");
     }),
+    // Issue 365: the same row at the system's accessibility text sizes (the case above draws
+    // the app's own largest size only). The style is told the size, as the scene tells it on
+    // a phone (ApplicationScene.ViewportChanged), and the drawing is made at that size
+    // (WithDynamicTypeSize: on this macOS host the bridge multiplies the text by Apple's Body
+    // size over 17, which is what the app's fonts get on iOS). At these sizes a button can be
+    // wider than the phone by itself. Submit's label has 48 points beside it at the ordinary
+    // sizes (SourceUiStyle.QuizPrimaryButton): its width less that padding, drawn through a
+    // style that is not told the size, is what the label itself needs. Held here: Submit's
+    // label stays on one line wherever it fits the width with the 16 points an ordinary
+    // button keeps on a phone, the two buttons are stacked at the heights each has by itself
+    // at that width, and each is centered. Where a label does not fit even so it wraps, and
+    // the drawing says so (ISSUE_365_DRAWN prints every drawing).
+    ("Quiz correction: at the system's accessibility text sizes Submit keeps its label on one line on a phone wherever it fits with an ordinary button's padding, in English and Korean (issue 365)", () =>
+    {
+        const double room = 1600, ordinaryPadding = 16, ownPadding = 48;
+        var wrong = new List<string>();
+        var (savedByPadding, wrapsAnyway, stacked) = (0, 0, 0);
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var size in new[] { SwiftDynamicTypeSize.Accessibility1, SwiftDynamicTypeSize.Accessibility3, SwiftDynamicTypeSize.Accessibility5 })
+        // The row's width: 330 and 402 points, and the row of a 375-point and of a 402-point
+        // phone, which is the screen less the 16 points the quiz page keeps each side.
+        foreach (var (page, width) in new[] { (330d, 330d), (402d, 402d), (375d, 343d), (402d, 370d) })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var title = Words(NativeText.QuizOverride);
+            if (title == NativeText.QuizOverride || (language == "ko") != title.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: the button beside Submit is \"{title}\".");
+            SourceUiStyle Look(bool toldTheSize) => new(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), page)
+                { DynamicType = toldTheSize ? size : SwiftDynamicTypeSize.Large };
+            SwiftView SubmitRow(SourceUiStyle look, SwiftView? besideSubmit)
+            {
+                var items = new List<SwiftView>();
+                QuizQuestionView.Add(items, QuizCorrection(), "", false, false, look, Words,
+                    _ => { }, _ => { }, false, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null, besideSubmit);
+                return items.Single(item => Find(item, "native.quiz.correction") is not null)
+                    .WithDynamicTypeSize(size);
+            }
+            SwiftView Beside(SourceUiStyle look) =>
+                QuizFeedbackView.Override(look, Words, () => { }).WithDynamicTypeSize(size);
+            // A view is drawn once: each measure takes a copy of its own.
+            double OwnWidth(Func<SwiftView> make)
+            {
+                using var view = make();
+                var blocks = PaintedRows(view, room, 600);
+                if (blocks.Count != 1)
+                    throw new Exception($"A button drawn by itself with room is painted in {blocks.Count} blocks.");
+                return blocks[0].Right - blocks[0].Left;
+            }
+            double Height(Func<SwiftView> make, double offered)
+            {
+                using var view = make();
+                return PaintedHeight(view, offered, 1400);
+            }
+            var (plain, look) = (Look(false), Look(true));
+            var submitLabel = OwnWidth(() => SubmitRow(plain, null)) - 2 * ownPadding;
+            var submitOneLine = Height(() => SubmitRow(look, null), room);
+            var submitHere = Height(() => SubmitRow(look, null), width);
+            var besideOwn = OwnWidth(() => Beside(look));
+            var besideOneLine = Height(() => Beside(look), room);
+            var besideHere = Height(() => Beside(look), width);
+            using var pair = SubmitRow(look, Beside(look));
+            var rows = PaintedRows(pair, width, 1400);
+            var high = Height(() => SubmitRow(look, Beside(look)), width);
+            var at = $"{language}, text size {scale:0.##}, {size}, {width} points{(page == width ? "" : $" on a {page}-point screen")}";
+            var drawn = $"painted {string.Join(" and ", rows.Select(row => $"{row.Right - row.Left:0.#} wide"))}, {high:0.#} high; Submit's label needs {submitLabel:0.#} and Submit is {submitHere:0.#} high here, {submitOneLine:0.#} on one line; \"{title}\" needs {besideOwn:0.#} and is {besideHere:0.#} high here, {besideOneLine:0.#} on one line";
+            var submitFits = submitLabel + 2 * ordinaryPadding <= width;
+            var submitWraps = submitHere - submitOneLine > 2;
+            if (Environment.GetEnvironmentVariable("ISSUE_365_DRAWN") is not null)
+                Console.WriteLine($"{at}: Submit {(submitWraps ? "wraps" : "on one line")}, \"{title}\" {(besideHere - besideOneLine > 2 ? "wraps" : "on one line")}; {drawn}");
+            if (submitFits && submitWraps)
+                wrong.Add($"{at}: Submit's label fits the width with {ordinaryPadding} points each side and is wrapped ({drawn})");
+            if (submitFits && submitLabel + 2 * ownPadding > width)
+                savedByPadding++;
+            if (!submitFits)
+                wrapsAnyway++;
+            if (besideOwn <= width && besideHere - besideOneLine > 2)
+                wrong.Add($"{at}: \"{title}\" fits the width and is wrapped ({drawn})");
+            if (rows.Count == 1)
+                continue;
+            stacked++;
+            if (rows.Count != 2 || Math.Abs(high - (submitHere + SourceUiLayout.ItemGap + besideHere)) > 2)
+                wrong.Add($"{at}: the two are not one under the other at the heights each has by itself at this width ({drawn})");
+            else if (rows.Any(row => Math.Abs((row.Left + row.Right) / 2 - width / 2) > 2))
+                wrong.Add($"{at}: a stacked button is off the center ({drawn})");
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
+        // The widths and sizes above must meet what the case is for: a Submit that fits only
+        // with the smaller padding, and the two stacked.
+        if (savedByPadding == 0 || stacked == 0)
+            throw new Exception($"The case must draw both: {savedByPadding} drawings where Submit fits only with the smaller padding and {stacked} stacked ({wrapsAnyway} where its label fits with neither).");
+    }),
     // Issue 328 (Captain, 2026-11-27): one answer of four was a text line taller than the
     // others, and another began a space to the right. SwiftUI draws the white space a term
     // was stored with (a line break after it is an empty second line), where the web page
