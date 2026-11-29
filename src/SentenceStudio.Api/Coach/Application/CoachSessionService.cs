@@ -915,6 +915,20 @@ public sealed class CoachSessionService : ICoachSessionService
             // built, so the observation cannot change how the cancelled turn ends.
             await ObserveSecondCallOfACancelledTurnAsync(announcementRetry).ConfigureAwait(false);
 
+            // The run metric goes with the charge too (issue 370): the model was called and its
+            // tokens were charged just above, so the run is counted, under the pair a cancel
+            // inside the model call already produces (IncompleteAsync). Synchronous and
+            // content-free, so it cannot change how the cancelled turn ends either.
+            _telemetry.RecordRunCompleted(
+                activity: null,
+                _coach.Implementation,
+                CoachTurnStatus.Incomplete,
+                CoachStopReason.Cancelled,
+                stopwatch.Elapsed,
+                modelIterations: modelCalls,
+                toolCalls: 0,
+                agentResult.Usage);
+
             return cancelled;
         }
 

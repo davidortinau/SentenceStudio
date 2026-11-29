@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using SentenceStudio.Api.Coach.Agents;
 using SentenceStudio.Api.Coach.Runtime;
 using SentenceStudio.Api.Coach.Telemetry;
+using SentenceStudio.Api.Tests.Coach.History;
 using SentenceStudio.Contracts.Coach;
 using SentenceStudio.Contracts.Coach.Intent;
 
@@ -273,6 +275,151 @@ public class CoachTelemetryTests
         CoachTelemetry.MeterName.Should().Be("SentenceStudio.Coach");
     }
 
+    // ------------------------------------------------- a cancelled turn's run (issue 370)
+
+    [Fact]
+    public async Task A_turn_cancelled_while_the_model_runs_is_recorded_once_with_the_cancelled_stop_reason_and_its_tokens()
+    {
+        using var harness = new CoachConversationHarness();
+        using var capture = new TelemetryCapture();
+
+        var turn = await CancelledTurnAsync(
+            harness,
+            cancelDuringCall: 1,
+            Reply("Nothing to change.", inputTokens: 1_200, outputTokens: 340, estimatedCostUsd: 0.0125m));
+
+        turn.IsOk.Should().BeTrue(turn.Detail);
+        turn.Value!.State.Should().Be(CoachTurnOperationState.Cancelled);
+        harness.Coach.RunCount.Should().Be(1);
+
+        // The model answered and its tokens were charged to the learner, so the run is counted:
+        // once, as a run that was stopped, and with what it spent.
+        var run = capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle().Subject;
+        run.Value.Should().Be(1);
+        run.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+        run.Tags[CoachTelemetryTags.Outcome].Should().Be(nameof(CoachTurnStatus.Incomplete));
+        run.Tags[CoachTelemetryTags.Implementation].Should().Be(nameof(CoachImplementation.Baseline));
+
+        capture.Measurements.Where(m => m.Instrument == "coach.run.duration").Should().ContainSingle()
+            .Which.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+
+        var input = capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle().Subject;
+        input.Value.Should().Be(1_200);
+        input.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+
+        var output = capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle().Subject;
+        output.Value.Should().Be(340);
+        output.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+
+        var cost = capture.Measurements.Where(m => m.Instrument == "coach.cost.estimated").Should().ContainSingle().Subject;
+        cost.Value.Should().Be(0.0125);
+        cost.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+
+        capture.MetricTagNames.Should().BeSubsetOf(CoachTelemetryTags.AllowedMetricTags);
+    }
+
+    [Fact]
+    public async Task A_turn_asked_for_twice_and_then_cancelled_is_recorded_as_one_run_with_the_tokens_of_both_calls()
+    {
+        using var harness = new CoachConversationHarness();
+        using var capture = new TelemetryCapture();
+
+        // A reply that says content is coming and holds none is asked for once more (issue 289);
+        // both calls are charged to the turn's one run, and the cancel lands during the second.
+        var turn = await CancelledTurnAsync(
+            harness,
+            cancelDuringCall: 2,
+            Reply("Here are three example sentences:", inputTokens: 900, outputTokens: 40, estimatedCostUsd: 0.25m),
+            Reply(
+                "1. 공을 차요. 2. 문을 발로 찼어요. 3. 축구공을 세게 찼어요.",
+                inputTokens: 1_000,
+                outputTokens: 300,
+                estimatedCostUsd: 0.5m));
+
+        turn.Value!.State.Should().Be(CoachTurnOperationState.Cancelled);
+        harness.Coach.RunCount.Should().Be(2);
+
+        var run = capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle().Subject;
+        run.Value.Should().Be(1);
+        run.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle()
+            .Which.Value.Should().Be(1_900);
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle()
+            .Which.Value.Should().Be(340);
+        capture.Measurements.Where(m => m.Instrument == "coach.cost.estimated").Should().ContainSingle()
+            .Which.Value.Should().Be(0.75);
+    }
+
+    [Fact]
+    public async Task A_turn_whose_lease_was_lost_after_the_model_answered_is_recorded_though_its_token_is_cancelled()
+    {
+        // The conversation layer's probe also says yes when the worker has lost its lease, and
+        // the turn's token is the lease's, so it is cancelled by then. The tokens are charged
+        // without a token; the run metric goes with the charge.
+        using var harness = new CoachConversationHarness();
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(Reply("Nothing to change.", inputTokens: 700, outputTokens: 90, estimatedCostUsd: 0m));
+        using var lease = new CancellationTokenSource();
+        using var capture = new TelemetryCapture();
+
+        var turn = await harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = "Is there anything to change?" },
+            new SentenceStudio.Api.Coach.Application.CoachTurnExecutionContext
+            {
+                BypassProcessIdempotency = true,
+                IsCancelRequested = _ =>
+                {
+                    lease.Cancel();
+                    return new ValueTask<bool>(true);
+                }
+            },
+            lease.Token);
+
+        turn.Status.Should().Be(SentenceStudio.Api.Coach.Application.CoachOperationStatus.RunCancelled);
+        capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle()
+            .Which.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle()
+            .Which.Value.Should().Be(700);
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle()
+            .Which.Value.Should().Be(90);
+    }
+
+    private static CoachAgentTurnResult Reply(
+        string text, long inputTokens, long outputTokens, decimal estimatedCostUsd) =>
+        CoachDurableTurnTests.Reply(text) with
+        {
+            Usage = new CoachRunUsage(inputTokens, outputTokens, estimatedCostUsd)
+        };
+
+    /// <summary>
+    /// One turn in a new conversation, cancelled by the learner while the model is in the call
+    /// with this number: the request goes to the database, and the running turn notices it there
+    /// once the model has answered.
+    /// </summary>
+    private static async Task<SentenceStudio.Api.Coach.Application.CoachOperationResult<CoachTurnOperationDto>> CancelledTurnAsync(
+        CoachConversationHarness harness, int cancelDuringCall, params CoachAgentTurnResult[] script)
+    {
+        var conversationId = await harness.CreateConversationAsync();
+        foreach (var result in script)
+        {
+            harness.Coach.Script.Enqueue(result);
+        }
+
+        harness.Coach.OnRun = async _ =>
+        {
+            if (harness.Coach.RunCount == cancelDuringCall)
+            {
+                var operationId = await harness.LatestOperationIdAsync(conversationId);
+                await harness.Operations.RequestCancelAsync(harness.Owner, conversationId, operationId!);
+            }
+        };
+
+        return await harness.TurnAsync(conversationId, "give me three Korean only sentences for this word");
+    }
+
     private static bool IsLowCardinalityValue(object? value) => value switch
     {
         bool or int or long or double => true,
@@ -323,8 +470,10 @@ public class CoachTelemetryTests
                     listener.EnableMeasurementEvents(instrument);
                 }
             };
-            _meterListener.SetMeasurementEventCallback<long>((_, _, tags, _) => OnMeasurement(tags));
-            _meterListener.SetMeasurementEventCallback<double>((_, _, tags, _) => OnMeasurement(tags));
+            _meterListener.SetMeasurementEventCallback<long>(
+                (instrument, value, tags, _) => OnMeasurement(instrument, value, tags));
+            _meterListener.SetMeasurementEventCallback<double>(
+                (instrument, value, tags, _) => OnMeasurement(instrument, value, tags));
             _meterListener.Start();
         }
 
@@ -332,6 +481,9 @@ public class CoachTelemetryTests
         public HashSet<string> ActivityTagNames { get; } = new(StringComparer.Ordinal);
         public HashSet<string> MetricTagNames { get; } = new(StringComparer.Ordinal);
         public List<object?> TagValues { get; } = new();
+
+        /// <summary>Every measurement, in order: the instrument's name, the value and its tags.</summary>
+        public List<(string Instrument, double Value, Dictionary<string, object?> Tags)> Measurements { get; } = new();
 
         private void OnActivityStopped(Activity activity)
         {
@@ -346,15 +498,20 @@ public class CoachTelemetryTests
             }
         }
 
-        private void OnMeasurement(ReadOnlySpan<KeyValuePair<string, object?>> tags)
+        private void OnMeasurement(
+            Instrument instrument, double value, ReadOnlySpan<KeyValuePair<string, object?>> tags)
         {
             lock (_gate)
             {
+                var copy = new Dictionary<string, object?>(StringComparer.Ordinal);
                 foreach (var tag in tags)
                 {
                     MetricTagNames.Add(tag.Key);
                     TagValues.Add(tag.Value);
+                    copy[tag.Key] = tag.Value;
                 }
+
+                Measurements.Add((instrument.Name, value, copy));
             }
         }
 
