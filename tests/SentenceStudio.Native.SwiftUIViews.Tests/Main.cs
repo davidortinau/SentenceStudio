@@ -2509,39 +2509,59 @@ var cases = new (string Name, Action Test)[]
     // and no narrower; if not, a child was given less than it measured. The case first shows
     // that this finds the known squeeze: the quiz's two buttons with a minimum height on
     // their row.
+    // Issue 395: a frame that squeezes a row shows most when the row is nearly full, so every
+    // page is built and its rows drawn at the default and the largest app text size, in the
+    // app's own English and Korean strings, and 330, 402 and 951 points wide (a small iPhone,
+    // an iPhone and an iPad, as the issue 277 case), each with a page style of that width and
+    // text size. The vocabulary list is drawn 1000 points wide as well, where it has three
+    // columns (951 has two). One line is printed for each page in each combination, then how
+    // many rows were compared at each text size, language and width: none compared at one of
+    // them fails the case, since it would then say nothing about it.
     ("Rows: no row a page builds squeezes a child below its own width (issue 336)", () =>
     {
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
-        SwiftView Quiz()
+        SwiftView Quiz(SourceUiStyle look, Func<string, string> words)
         {
             var items = new List<SwiftView>();
-            QuizQuestionView.Add(items, QuizCorrection(), "", false, false, style, QuizEnglish,
+            QuizQuestionView.Add(items, QuizCorrection(), "", false, false, look, words,
                 _ => { }, _ => { }, false, _ => { }, () => { }, _ => { }, () => { }, () => { },
                 () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null,
-                QuizFeedbackView.Override(style, QuizEnglish, () => { }));
+                QuizFeedbackView.Override(look, words, () => { }));
             return Views.VStack(items.ToArray());
         }
         // The comparison finds a squeeze: the row of Submit and "I was correct" as the quiz
         // builds it is not squeezed, and is as a plain row with a minimum height put on it (294
         // points painted instead of 312 at 402: pull request 284). Plain, because since issue
         // 279 the quiz's row is measured (WithStackingWhenTooWide) and no frame squeezes it.
-        using (var quiz = Quiz())
+        // (Issue 395: when this check of the comparison fails, the pages' rows are still drawn and
+        // their lines printed, and the case fails at its end with what the check said: a
+        // comparison that misses the known squeeze proves nothing, but what it measured is
+        // there to read.)
+        string? missesTheKnownSqueeze = null;
+        try
         {
-            var pair = RowsNoChildFills(quiz).SingleOrDefault(row =>
-                    Find(row, "native.quiz.correction") is not null && Find(row, "native.quiz.override") is not null)
-                ?? throw new Exception("The quiz no longer has one row that holds Submit and I was correct and has no child that fills.");
-            var asBuilt = RowSqueeze(pair, 402);
-            if (asBuilt.Verdict != "kept")
-                throw new Exception($"The quiz's two buttons as built: {asBuilt.Verdict} ({asBuilt.Detail}).");
-            pair.WithMinimumHeight(60);
-            var measured = RowSqueeze(pair, 402);
-            if (measured.Verdict != "kept")
-                throw new Exception($"The quiz's two buttons in their measured row with a minimum height: {measured.Verdict} ({measured.Detail}).");
-            pair.WithStackingWhenTooWide(false);
-            var framed = RowSqueeze(pair, 402);
-            if (framed.Verdict != "squeezed")
-                throw new Exception($"The quiz's two buttons in a plain row with a minimum height should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
-            Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a plain row with a minimum height are {framed.Detail}.");
+            using (var quiz = Quiz(style, QuizEnglish))
+            {
+                var pair = RowsNoChildFills(quiz).SingleOrDefault(row =>
+                        Find(row, "native.quiz.correction") is not null && Find(row, "native.quiz.override") is not null)
+                    ?? throw new Exception("The quiz no longer has one row that holds Submit and I was correct and has no child that fills.");
+                var asBuilt = RowSqueeze(pair, 402);
+                if (asBuilt.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons as built: {asBuilt.Verdict} ({asBuilt.Detail}).");
+                pair.WithMinimumHeight(60);
+                var measured = RowSqueeze(pair, 402);
+                if (measured.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons in their measured row with a minimum height: {measured.Verdict} ({measured.Detail}).");
+                pair.WithStackingWhenTooWide(false);
+                var framed = RowSqueeze(pair, 402);
+                if (framed.Verdict != "squeezed")
+                    throw new Exception($"The quiz's two buttons in a plain row with a minimum height should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
+                Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a plain row with a minimum height are {framed.Detail}.");
+            }
+        }
+        catch (Exception missed)
+        {
+            missesTheKnownSqueeze = missed.Message;
         }
         var created = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
         using var import = new YouTubeImportCoordinator(null!, null!,
@@ -2565,65 +2585,101 @@ var cases = new (string Name, Action Test)[]
                 new("c", "Vlog three", "https://youtu.be/c", VideoImportStatus.CleaningTranscript),
                 new("d", "Vlog four", "https://youtu.be/d", null),
             ], System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null, false, null, []);
-        string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key,
-            System.Globalization.CultureInfo.GetCultureInfo("en"));
         var duplicateActions = new VocabularyDuplicateActions(() => { }, () => { }, _ => { }, _ => { });
-        var pages = new (string Name, double Width, Func<SwiftView> Build)[]
+        // Each page is built for the combination's page style and strings. A page with a width
+        // of its own is drawn at that width only, once for each text size and language.
+        var pages = new (string Name, double? Only, Func<SourceUiStyle, Func<string, string>, SwiftView> Build)[]
         {
-            ("Recent lookups", 402, () => RecentLookupsView.Page(Ready(withDestinations, withoutDestinations), style, Text, actions)),
-            ("Vocabulary list", 402, () => VocabularyListView.Page(ListState(), style, Counts, ListActions())),
-            ("Vocabulary list as a list", 402, () => VocabularyListView.Page(ListState(listMode: true), style, Counts, ListActions())),
-            ("Vocabulary list, wide", 1000, () => VocabularyListView.Page(ListState(), wideStyle, Counts, ListActions())),
-            ("Vocabulary editor", 402, () => VocabularyWordEditView.Page(WordState(history: true), style, key => key, WordActions())),
-            ("Vocabulary duplicates", 402, () => VocabularyDuplicatesView.Page(DuplicatePanel(), style, key => key, duplicateActions)),
-            ("Resources", 402, () => LearningResourcesView.Page(Resources(), null, style, key => key, ResourceActions())),
-            ("Resources as a list", 402, () => LearningResourcesView.Page(Resources() with { ViewMode = NativeResourceViewMode.List },
-                null, style, key => key, ResourceActions())),
-            ("Quiz correction", 402, Quiz),
-            // In English: the two counts sit in a card 320 points wide, and their keys are wider.
-            ("Matching complete", 402, () => VocabularyMatchingCompleteView.Render(
-                new NativeMatchingState(NativePhase.Summary, MatchedPairs: 6, TotalPairs: 6), style,
-                key => key switch { NativeMatchingText.Matched => "Matched", NativeMatchingText.Misses => "Misses", _ => key },
-                () => { })),
-            ("YouTube import history", 402, () => NativeForm.Page(style,
+            ("Recent lookups", null, (look, words) => RecentLookupsView.Page(Ready(withDestinations, withoutDestinations), look, words, actions)),
+            ("Vocabulary list", null, (look, words) => VocabularyListView.Page(ListState(), look, words, ListActions())),
+            ("Vocabulary list as a list", null, (look, words) => VocabularyListView.Page(ListState(listMode: true), look, words, ListActions())),
+            ("Vocabulary list, three columns", 1000, (look, words) => VocabularyListView.Page(ListState(), look, words, ListActions())),
+            ("Vocabulary editor", null, (look, words) => VocabularyWordEditView.Page(WordState(history: true), look, words, WordActions())),
+            ("Vocabulary duplicates", null, (look, words) => VocabularyDuplicatesView.Page(DuplicatePanel(), look, words, duplicateActions)),
+            ("Resources", null, (look, words) => LearningResourcesView.Page(Resources(), null, look, words, ResourceActions())),
+            ("Resources as a list", null, (look, words) => LearningResourcesView.Page(Resources() with { ViewMode = NativeResourceViewMode.List },
+                null, look, words, ResourceActions())),
+            ("Quiz correction", null, Quiz),
+            ("Matching complete", null, (look, words) => VocabularyMatchingCompleteView.Render(
+                new NativeMatchingState(NativePhase.Summary, MatchedPairs: 6, TotalPairs: 6), look, words, () => { })),
+            ("YouTube import history", null, (look, words) => NativeForm.Page(look,
                 (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod("History", flags)!
-                    .Invoke(null, [import, history, style, (Func<string, string>)Words, opens])!, "form", "page")),
-            ("YouTube channel videos", 402, () => NativeForm.Page(style,
+                    .Invoke(null, [import, history, look, words, opens])!, "form", "page")),
+            ("YouTube channel videos", null, (look, words) => NativeForm.Page(look,
                 [(SwiftView)typeof(YouTubeChannelView).GetMethod("Discovery", flags)!
-                    .Invoke(null, [channel, videos, style, (Func<string, string>)Words])!], "form", "page")),
+                    .Invoke(null, [channel, videos, look, words])!], "form", "page")),
         };
         const int most = 8;
+        var scales = new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale };
+        var languages = new[] { "en", "ko" };
+        var widths = new[] { 330d, 402d, 951d };
         var squeezed = new List<string>();
-        var (drawnInAll, comparedInAll) = (0, 0);
-        foreach (var (name, width, build) in pages)
+        var (drawnInAll, comparedInAll, pagesInAll) = (0, 0, 0);
+        // The rows compared at each text size, language and width, in the order first met.
+        var comparedAt = new List<(string By, string What, int Compared)>();
+        void Count(string by, string what, int compared)
         {
-            using var page = build();
-            var rows = RowsNoChildFills(page);
-            var shapes = rows.GroupBy(Shape).Select(shape => shape.First()).ToArray();
-            var counts = new Dictionary<string, int>();
-            foreach (var row in shapes.Take(most))
-            {
-                var (verdict, detail) = RowSqueeze(row, width);
-                counts[verdict] = counts.GetValueOrDefault(verdict) + 1;
-                var label = AllText(row) is { Length: > 40 } text ? text[..40] : AllText(row);
-                if (verdict == "squeezed")
-                    squeezed.Add($"{name}, the row \"{label}\" ({Shape(row)}) at {width} points is {detail}");
-                if (Environment.GetEnvironmentVariable("ISSUE_336_ROWS") is not null)
-                    Console.WriteLine($"     {name}: \"{label}\" {Shape(row)}: {verdict} {detail}");
-            }
-            var drawn = Math.Min(shapes.Length, most);
-            var compared = counts.GetValueOrDefault("kept") + counts.GetValueOrDefault("squeezed");
-            drawnInAll += drawn;
-            comparedInAll += compared;
-            Console.WriteLine($"     {name} ({width} points): {rows.Count} rows with no child that fills, {shapes.Length} shapes, {drawn} drawn; "
-                + $"{compared} compared, {counts.GetValueOrDefault("wide")} wider than their room or painted across it, "
-                + $"{counts.GetValueOrDefault("tall")} taller than the canvas, {counts.GetValueOrDefault("nothing")} paint nothing.");
+            var at = comparedAt.FindIndex(entry => entry.By == by && entry.What == what);
+            if (at < 0)
+                comparedAt.Add((by, what, compared));
+            else
+                comparedAt[at] = (by, what, comparedAt[at].Compared + compared);
         }
-        Console.WriteLine($"     In all {drawnInAll} rows drawn on {pages.Length} pages, {comparedInAll} compared, {squeezed.Count} squeezed.");
-        if (comparedInAll == 0)
-            throw new Exception("No row was compared, so nothing was checked.");
+        foreach (var scale in scales)
+        foreach (var language in languages)
+        foreach (var width in widths)
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
+            foreach (var (name, only, build) in pages)
+            {
+                if (only is not null && width != widths[^1])
+                    continue;
+                var wide = only ?? width;
+                var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                    AppearanceSelection.Default.WithFontScale(scale)), wide);
+                var where = $"{name} ({language}, text size {scale:0.##}, {wide} points)";
+                using var page = build(look, Words);
+                var rows = RowsNoChildFills(page);
+                var shapes = rows.GroupBy(Shape).Select(shape => shape.First()).ToArray();
+                var counts = new Dictionary<string, int>();
+                foreach (var row in shapes.Take(most))
+                {
+                    var (verdict, detail) = RowSqueeze(row, wide);
+                    counts[verdict] = counts.GetValueOrDefault(verdict) + 1;
+                    var label = AllText(row) is { Length: > 40 } text ? text[..40] : AllText(row);
+                    if (verdict == "squeezed")
+                        squeezed.Add($"{where}, the row \"{label}\" ({Shape(row)}) is {detail}");
+                    if (Environment.GetEnvironmentVariable("ISSUE_336_ROWS") is not null)
+                        Console.WriteLine($"     {where}: \"{label}\" {Shape(row)}: {verdict} {detail}");
+                }
+                var drawn = Math.Min(shapes.Length, most);
+                var compared = counts.GetValueOrDefault("kept") + counts.GetValueOrDefault("squeezed");
+                pagesInAll++;
+                drawnInAll += drawn;
+                comparedInAll += compared;
+                Count("text size", $"{scale:0.##}", compared);
+                Count("language", language, compared);
+                Count("width", $"{wide} points", compared);
+                Console.WriteLine($"     {where}: {rows.Count} rows with no child that fills, {shapes.Length} shapes, {drawn} drawn; "
+                    + $"{compared} compared, {counts.GetValueOrDefault("wide")} wider than their room or painted across it, "
+                    + $"{counts.GetValueOrDefault("tall")} taller than the canvas, {counts.GetValueOrDefault("nothing")} paint nothing.");
+            }
+        }
+        Console.WriteLine($"     In all {drawnInAll} rows drawn on {pages.Length} pages built {pagesInAll} times, {comparedInAll} compared, {squeezed.Count} squeezed.");
+        Console.WriteLine($"     Rows compared {string.Join("; ", comparedAt.GroupBy(entry => entry.By).Select(by =>
+            $"by {by.Key}: {string.Join(", ", by.Select(entry => $"{entry.What}: {entry.Compared}"))}"))}.");
+        var faults = new List<string>();
+        if (missesTheKnownSqueeze is not null)
+            faults.Add(missesTheKnownSqueeze);
+        if (comparedAt.Where(entry => entry.Compared == 0).Select(entry => $"{entry.By} {entry.What}").ToArray() is { Length: > 0 } unseen)
+            faults.Add($"No row was compared at {string.Join(", ", unseen)}, so nothing was checked there.");
         if (squeezed.Count > 0)
-            throw new Exception($"{squeezed.Count} of {comparedInAll} rows squeeze a child: {string.Join("; ", squeezed)}.");
+            faults.Add($"{squeezed.Count} of {comparedInAll} rows squeeze a child: {string.Join("; ", squeezed)}.");
+        if (faults.Count > 0)
+            throw new Exception(string.Join(" ", faults));
     }),
 };
 
