@@ -2568,6 +2568,49 @@ var cases = new (string Name, Action Test)[]
         string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key,
             System.Globalization.CultureInfo.GetCultureInfo("en"));
         var duplicateActions = new VocabularyDuplicateActions(() => { }, () => { }, _ => { }, _ => { });
+        // Issue 396: the whole pages the test project compiles and can build from state. The
+        // quiz's own page for each thing it shows, in the app's English strings, so a row is
+        // as wide as a learner's.
+        var quizPrompt = new NativeQuizPrompt("w-1", "맑아요", "Korean", null, null,
+            IsTargetLanguagePrompt: true, ShowWrittenPrompt: true, CanPlayPromptAudio: true,
+            ShowPhoto: false, TargetLanguageEngaged: true);
+        var quizInputs = new QuizViewInputs(string.Empty, CorrectionCompleted: false, Busy: false,
+            CanRetry: true, AnswerShouldFocus: false, SentenceInput: "맑아요 sentence");
+        SwiftView QuizPage(NativeQuizState state) =>
+            QuizView.Page(style, state, quizInputs, Words, QuizActionsThatDoNothing());
+        var quizSummary = new NativeQuizState(NativePhase.Summary, NativeDestination.VocabularyQuiz,
+            TotalTurns: 3, CorrectCount: 2, RoundsCompleted: 1,
+            Results:
+            [
+                new NativeQuizResult("w-1", "맑아요", "it is clear", WasCorrect: true),
+                new NativeQuizResult("w-2", "부엌", "kitchen", WasCorrect: false),
+                new NativeQuizResult("w-3", "장마", "rainy season", WasCorrect: true),
+            ]);
+        var learningDetails = new NativeQuizLearningDetails(LearningStatus.Learning, 8, 6, 0.75f,
+            3, 1, 2.5f, 0.4f, created.AddDays(3), 4, 2.5f, true, "Text", false,
+            "NativeVocabQuiz_ModeFocusRecognition", 2);
+        // The sections of the two YouTube pages that a coordinator fills from what it loaded,
+        // built as the History and Discovery sections above are: the page's own private
+        // builder, given a state. The whole pages come from the coordinators as they are
+        // before they open.
+        var importChannels = history with
+        {
+            Tab = YouTubeImportTab.Channels,
+            Channels =
+            [
+                new("c-1", "Korean vlogs", "@koreanvlogs", "Korean", created, true),
+                new("c-2", null, "@handleonly", "Korean", null, false),
+            ],
+        };
+        var importVideo = history with
+        {
+            Tab = YouTubeImportTab.SingleVideo, VideoUrl = "https://youtu.be/a",
+            Tracks = [new(0, "ko", "Korean", false), new(1, "en", "English", true)],
+            SelectedTrack = 0, TranscriptText = "오늘은 날씨가 맑아요.",
+        };
+        SwiftView ImportSections(string builder, YouTubeImportState state) => NativeForm.Page(style,
+            (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod(builder, flags)!
+                .Invoke(null, [import, state, style, (Func<string, string>)Words, opens])!, "form", "page");
         var pages = new (string Name, double Width, Func<SwiftView> Build)[]
         {
             ("Recent lookups", 402, () => RecentLookupsView.Page(Ready(withDestinations, withoutDestinations), style, Text, actions)),
@@ -2591,6 +2634,51 @@ var cases = new (string Name, Action Test)[]
             ("YouTube channel videos", 402, () => NativeForm.Page(style,
                 [(SwiftView)typeof(YouTubeChannelView).GetMethod("Discovery", flags)!
                     .Invoke(null, [channel, videos, style, (Func<string, string>)Words])!], "form", "page")),
+            // Issue 396.
+            ("Quiz page, a typed question", 402, () => QuizPage(new NativeQuizState(NativePhase.Ready,
+                NativeDestination.VocabularyQuiz, Prompt: quizPrompt, Mode: "Text", CanSubmit: true,
+                CurrentTurn: 3, TurnsInRound: 10, TotalTurns: 10, TurnId: "t-1"))),
+            ("Quiz page, four choices", 402, () => QuizPage(new NativeQuizState(NativePhase.Ready,
+                NativeDestination.VocabularyQuiz, Prompt: quizPrompt,
+                Choices: [new("it is clear"), new("kitchen"), new("rainy season"), new("many")],
+                Mode: "MultipleChoice", CanSubmit: true, CurrentTurn: 3, TurnsInRound: 10,
+                TotalTurns: 10, TurnId: "t-1"))),
+            ("Quiz page, the correction", 402, () => QuizPage(QuizCorrection())),
+            ("Quiz page, a sentence that was not graded", 402, () => QuizPage(new NativeQuizState(NativePhase.Error,
+                NativeDestination.VocabularyQuiz, Prompt: quizPrompt, Mode: "Sentence",
+                ErrorKey: NativeText.SaveFailed, CurrentTurn: 1, TurnsInRound: 10,
+                Sentence: new NativeQuizSentencePrompt("w-1", "맑아요", "Korean"), TurnId: "t-1")
+            {
+                SentenceResults = [new SentenceStudio.Shared.Models.VocabQuizSentenceGrade(
+                    "맑아요 sentence", false, "", null, null, "", "", "", "", GradeUnavailable: true)]
+            })),
+            ("Quiz page, the summary", 402, () => QuizPage(quizSummary)),
+            ("Quiz summary", 402, () =>
+            {
+                var items = new List<SwiftView>();
+                if (QuizSummaryView.Add(items, quizSummary, true, style, Words, () => { }, () => { }, () => { }) is { } footer)
+                    items.Add(footer);
+                return Views.VStack(items.ToArray());
+            }),
+            ("Quiz learning details", 402, () => QuizLearningDetailsView.Page(learningDetails, style, Words, () => { })),
+            ("Resources filter sheet", 402, () => LearningResourcesView.FilterSheet(
+                Resources() with { Sheet = new NativeResourceFilterDraft("Video", null, NativeResourceSort.Added, false) },
+                style, Words, new LearningResourceFilterActions(_ => { }, _ => { }, _ => { }, () => { }, () => { }, () => { }))),
+            ("Vocabulary filter sheet", 402, () => VocabularyListView.PhoneFilterSheet(
+                ListState() with { SheetSortField = "updated", SheetSortDescending = false }, style, Words,
+                new VocabularyFilterActions((_, _) => { }, _ => { }, () => { }, () => { }, () => { }))),
+            ("Resources, wide", 1000, () => LearningResourcesView.Page(Resources(), null, wideStyle, Words, ResourceActions())),
+            ("Vocabulary editor, wide", 1000, () => VocabularyWordEditView.Page(WordState(history: true), wideStyle, Words, WordActions())),
+            ("YouTube import as it opens", 402, () => YouTubeImportView.Page(import, style, Words, opens)),
+            ("YouTube import channels", 402, () => ImportSections("Channels", importChannels)),
+            ("YouTube import single video", 402, () => ImportSections("SingleVideo", importVideo)),
+            ("YouTube channel as it opens", 402, () => YouTubeChannelView.Page(channel, style, Words)),
+            ("YouTube channel form", 402, () => NativeForm.Page(style,
+                [(SwiftView)typeof(YouTubeChannelView).GetMethod("ChannelForm", flags)!
+                    .Invoke(null, [channel, videos, style, (Func<string, string>)Words, (Func<SwiftView?>)(() => null)])!], "form", "page")),
+            // Sam's stream: SamView.cs is compiled in since issue 335.
+            ("Sam, a reply", 402, () => SamView.Stream(style, new NativeSamState(PersonaCulture: "en",
+                Entries: [SamReply()], ReportingAvailable: true), Words, NoSamActions())),
         };
         const int most = 8;
         var squeezed = new List<string>();
