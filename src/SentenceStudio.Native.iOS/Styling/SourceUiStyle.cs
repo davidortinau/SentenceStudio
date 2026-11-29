@@ -237,8 +237,12 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
         var sourceClass = appearance.Selection.ThemeId is "brite" or "sketchy";
         var metrics = SourceUiTypography.For(SourceTextRole.Button,
             ViewportWidth, appearance.Selection.FontScale, appearance.Selection.ThemeId);
+        // The glyph is drawn at the title's font size, not in the large image scale an image
+        // takes from the label's font: there a tall glyph (doc.on.doc) outgrew the title's
+        // line at the largest text size, and that link was 6 points higher than the others
+        // (issue 394).
         var label = Views.HStack(
-                Views.Image(symbol),
+                Views.Image(symbol).WithFixedSymbolSize(metrics.Size),
                 Views.Text(title).WithUnderline(
                     appearance.Selection.ThemeId != "sketchy"))
             .WithTypography(metrics.Size, metrics.Weight, metrics.LineHeight,

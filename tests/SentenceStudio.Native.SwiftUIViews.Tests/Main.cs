@@ -1200,7 +1200,7 @@ var cases = new (string Name, Action Test)[]
             }
             var (both, copyAlone, noRow) = (Bubble(true, true), Bubble(true, false), Bubble(false, false));
             // One link's own height, with room: what it adds to a card under a line of text.
-            // The two differ at the largest text, where Copy's glyph is the taller.
+            // (Until issue 394 the two differed at the largest text: Copy's glyph was the taller.)
             double InCard(params SwiftView[] parts)
             {
                 var stack = Views.VStack(parts).WithFlexibleWidth();
@@ -1255,6 +1255,45 @@ var cases = new (string Name, Action Test)[]
         // Both arrangements must have been met, or the widths above no longer cover the fix.
         if (sideBySide == 0 || stacked == 0)
             throw new Exception($"{sideBySide} side by side and {stacked} stacked: both were to be drawn.");
+    }),
+    // Issue 394: a link's glyph was drawn at the title's font size in the large image scale,
+    // and a tall glyph (doc.on.doc, Sam's Copy link) was then higher than the title's line:
+    // at text size 1.5 that link was 50 points high and the flag link 44, so a row of the two
+    // was 6 points higher than its text needs. A link is as high as its title's line and
+    // padding, whatever its glyph: every glyph the app gives a link is drawn here, under a
+    // line of text in a card, and the card's growth is the link's height.
+    ("Link button: a link is as high with one glyph as with another, at text sizes 1 and 1.5, in the default theme, brite and sketchy (issue 394)", () =>
+    {
+        var glyphs = new[] { "flag", "doc.on.doc", "checkmark", "chevron.up", "chevron.down" };
+        var wrong = new List<string>();
+        foreach (var theme in new[] { AppearanceSelection.Default.ThemeId, "brite", "sketchy" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var fills in new[] { true, false })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                new AppearanceSelection(theme, AppearanceSelection.Default.Mode, scale)), 402);
+            double InCard(params SwiftView[] parts)
+            {
+                var stack = Views.VStack(parts).WithFlexibleWidth();
+                stack.Spacing = 0;
+                using var card = look.Card(stack, radius: 12);
+                return PaintedHeight(card, 1200, 400);
+            }
+            var alone = InCard(look.Text(Views.Text("A reply."), SourceTextRole.Body1));
+            var heights = glyphs.Select(glyph => InCard(
+                look.Text(Views.Text("A reply."), SourceTextRole.Body1),
+                look.TextLinkButton("Copy message", glyph, () => { }, "link", fills)) - alone).ToArray();
+            var drawn = string.Join(", ", glyphs.Zip(heights, (glyph, height) => $"{glyph} {height:0.#}"));
+            var at = $"{theme}, text size {scale:0.##}, {(fills ? "filling its row" : "at its own width")}";
+            if (Environment.GetEnvironmentVariable("ISSUE_394_DRAWN") is not null)
+                Console.WriteLine($"{at}: {drawn}");
+            if (heights.Min() < SourceUiLayout.MinimumTouchHeight - 0.5)
+                wrong.Add($"{at}: a link is lower than the touch height ({drawn})");
+            else if (heights.Max() - heights.Min() > 0.5)
+                wrong.Add($"{at}: the links are not one height ({drawn})");
+        }
+        if (wrong.Count > 0)
+            throw new Exception(string.Join("; ", wrong) + ".");
     }),
     // Issue 392: where the row's two parts are painted, which the heights above cannot say.
     // After a report the caption "Reported for review" takes the report link's place beside
