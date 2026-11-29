@@ -75,6 +75,57 @@ public sealed class NativeMinimalPairsPresenterTests
     }
 
     [Fact]
+    public async Task PairListWordOptionsAndTiles_ATermStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356: the pair list, the words offered for a new pair and a trial's two tiles
+        // show a word stored with a space before and a line break after by its words alone.
+        using var fixture = await SignedInAsync(seedB: true);
+        using var audio = new ScratchAudioCache(fixture);
+        var wordId = fixture.WordId(UserA, 0);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var word = await db.VocabularyWords.SingleAsync(item => item.Id == wordId);
+            word.TargetLanguageTerm = " 죽다\n";
+            word.NativeLanguageTerm = "  to die\n";
+            await db.SaveChangesAsync();
+        }
+        var pairId = await InsertPairAsync(fixture, UserA, 0, 1);
+        // Another learner's pair is not listed.
+        await InsertPairAsync(fixture, UserB, 0, 1);
+
+        var creating = Create(fixture);
+        await using (creating)
+        {
+            var list = await creating.Presenter.OpenAsync(Launch());
+            var pair = Assert.Single(list.List!.Pairs);
+            Assert.Equal(pairId, pair.Id);
+            Assert.Equal("죽다", pair.WordA);
+
+            var create = await creating.Presenter.OpenCreateAsync();
+            Assert.Equal(4, create.Create!.Words.Length);
+            var option = Assert.Single(create.Create.Words, item => item.Id == wordId);
+            Assert.Equal("죽다", option.Target);
+            Assert.Equal("to die", option.Native);
+        }
+
+        var test = Create(fixture);
+        await using var _ = test;
+        await test.Presenter.OpenAsync(Launch());
+        await test.Presenter.SelectPairAsync(pairId);
+        await test.Presenter.StartSessionAsync();
+        var trial = (await WaitAsync(test.Presenter, state => state.Session is { HasTrial: true })).Session!;
+        var tile = Assert.Single(new[] { trial.Left!, trial.Right! }, item => item.WordId == wordId);
+        Assert.Equal("죽다", tile.Term);
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().SingleAsync(item => item.Id == wordId);
+        Assert.Equal(" 죽다\n", stored.TargetLanguageTerm);
+        Assert.Equal("  to die\n", stored.NativeLanguageTerm);
+    }
+
+    [Fact]
     public async Task Modes_FocusNeedsASelection_MixedHighlightsAllAndClearsTheSelection()
     {
         using var fixture = await SignedInAsync();

@@ -62,6 +62,40 @@
              Link="Features/LearningResources/LearningResourceRowView.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeResourceDateFormatter.cs"
              Link="Platform/NativeResourceDateFormatter.cs" />
+    <!-- A resource's word rows and the words its add sheet finds (issue 356). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceVocabularyView.cs"
+             Link="Features/LearningResources/LearningResourceVocabularyView.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceQuickAddView.cs"
+             Link="Features/LearningResources/LearningResourceQuickAddView.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceFieldsView.cs"
+             Link="Features/LearningResources/LearningResourceFieldsView.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceViewState.cs"
+             Link="Features/LearningResources/LearningResourceViewState.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceActions.cs"
+             Link="Features/LearningResources/LearningResourceActions.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceInputs.cs"
+             Link="Features/LearningResources/LearningResourceInputs.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceInputSelection.cs"
+             Link="Features/LearningResources/LearningResourceInputSelection.cs" />
+    <!-- The six activity screens outside the quiz that draw a stored word (issue 356), and the
+         host record a screen is given. -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/ActivityScreenHost.cs"
+             Link="Features/Activities/ActivityScreenHost.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/FlashcardScreen.cs"
+             Link="Features/Activities/FlashcardScreen.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/WritingScreen.cs"
+             Link="Features/Activities/WritingScreen.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/WordAssociationScreen.cs"
+             Link="Features/Activities/WordAssociationScreen.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/ReadingScreen.cs"
+             Link="Features/Activities/ReadingScreen.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/TranslationScreen.cs"
+             Link="Features/Activities/TranslationScreen.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/MinimalPairsScreen.cs"
+             Link="Features/Activities/MinimalPairsScreen.cs" />
+    <!-- The adapter that finds and plays a word's clip (issue 356: the word page's speaker). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeQuizMedia.cs"
+             Link="Platform/NativeQuizMedia.cs" />
     <!-- The fonts the flatly, vapor and sketchy themes name
          (SourceUiAppearance.FontPostScriptName). The iOS app bundles the same files and lists
          them in its Info.plist; this program registers them when it starts (Main.cs), so a

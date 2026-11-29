@@ -498,7 +498,7 @@ public sealed class NativeTranslationPresenter(
                     content.Sentences.SelectMany(sentence => sentence.Vocabulary ?? []),
                     MaxIntroVocabulary)
                 .Select(word => new NativeTranslationIntroWord(
-                    word.TargetLanguageTerm ?? string.Empty, word.NativeLanguageTerm ?? string.Empty))
+                    NativeShownTerm.Of(word.TargetLanguageTerm), NativeShownTerm.Of(word.NativeLanguageTerm)))
                 .ToImmutableArray();
             content.IntroGrammar = ParseGrammarBullets(skill?.Description);
             content.ResourceTitle = resource?.Title ?? string.Empty;

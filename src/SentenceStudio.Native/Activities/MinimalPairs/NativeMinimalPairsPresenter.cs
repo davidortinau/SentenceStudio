@@ -224,7 +224,7 @@ public sealed class NativeMinimalPairsPresenter(
             {
                 var rows = await store.ListWordsAsync(_launch!.UserId, cancellationToken);
                 words = [.. rows.Select(word => new NativeMinimalPairWordOption(word.Id,
-                    word.TargetLanguageTerm ?? string.Empty, word.NativeLanguageTerm ?? string.Empty))];
+                    NativeShownTerm.Of(word.TargetLanguageTerm), NativeShownTerm.Of(word.NativeLanguageTerm)))];
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -689,7 +689,7 @@ public sealed class NativeMinimalPairsPresenter(
     }
 
     private static NativeMinimalPairTile Tile(VocabularyWord word) =>
-        new(word.Id, word.TargetLanguageTerm ?? string.Empty);
+        new(word.Id, NativeShownTerm.Of(word.TargetLanguageTerm));
 
     /// <summary>Source summary state; the duration is frozen when the last trial ends.</summary>
     private void EndSessionCore()
@@ -873,8 +873,8 @@ public sealed class NativeMinimalPairsPresenter(
         {
             var rows = await store.ListPairsAsync(_launch!.UserId, cancellationToken);
             var pairs = rows.Select(pair => new NativeMinimalPairItem(pair.Id,
-                pair.VocabularyWordA?.TargetLanguageTerm ?? string.Empty,
-                pair.VocabularyWordB?.TargetLanguageTerm ?? string.Empty,
+                NativeShownTerm.Of(pair.VocabularyWordA?.TargetLanguageTerm),
+                NativeShownTerm.Of(pair.VocabularyWordB?.TargetLanguageTerm),
                 string.IsNullOrEmpty(pair.ContrastLabel) ? null : pair.ContrastLabel)).ToImmutableArray();
             var selected = _list.SelectedPairId is { } id && pairs.Any(pair => pair.Id == id) ? _list.SelectedPairId : null;
             _list = _list with { IsLoading = false, Pairs = pairs, SelectedPairId = selected };

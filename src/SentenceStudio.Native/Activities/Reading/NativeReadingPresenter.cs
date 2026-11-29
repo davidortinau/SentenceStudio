@@ -487,8 +487,8 @@ public sealed class NativeReadingPresenter(
                     && _vocabulary.FirstOrDefault(word => word.Id == wordId) is { } vocabularyWord)
                 {
                     _lookup++;
-                    _panel = new(vocabularyWord.TargetLanguageTerm ?? string.Empty,
-                        vocabularyWord.NativeLanguageTerm ?? string.Empty,
+                    _panel = new(NativeShownTerm.Of(vocabularyWord.TargetLanguageTerm),
+                        NativeShownTerm.Of(vocabularyWord.NativeLanguageTerm),
                         IsTranslating: false, IsInVocabulary: true, IsSaving: false);
                     return PublishState();
                 }
@@ -498,7 +498,7 @@ public sealed class NativeReadingPresenter(
                 lookup = ++_lookup;
                 if (local is not null && !string.IsNullOrEmpty(local.NativeLanguageTerm))
                 {
-                    _panel = new(cleanWord, local.NativeLanguageTerm, false, true, false);
+                    _panel = new(cleanWord, NativeShownTerm.Of(local.NativeLanguageTerm), false, true, false);
                     return PublishState();
                 }
                 // Source context: the current sentence, when one is selected.
@@ -542,8 +542,11 @@ public sealed class NativeReadingPresenter(
         {
             show = lookup == _lookup && !_exited && !_exit.HasBegun && owner.IsActive(userId)
                 && _panel is not null;
+            // An owned word found by its term gives its meaning as stored: it is shown
+            // without the white space it was stored with (issue 356). The lookup history
+            // below trims what it records for itself (VocabularyLookupRepository.RecordAsync).
             if (show)
-                _panel = _panel! with { Definition = definition, IsTranslating = false };
+                _panel = _panel! with { Definition = NativeShownTerm.Of(definition), IsTranslating = false };
         }
         if (show)
             Publish();

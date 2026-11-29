@@ -361,6 +361,105 @@ public sealed class NativeReadingPresenterTests
 
     private static string ReadingWordId(string owner) => $"reading-word-{owner}";
 
+    [Fact]
+    public async Task WordTap_AnOwnedWordOutsideTheResourceStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356, the review of pull request #418: a tapped word that is not in the resource
+        // is looked up among the learner's own words, by its target term and then by its
+        // meaning, and the panel showed what was found as stored.
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedReadingAsync(fixture, owner);
+        await fixture.SeedAsync(NativeSliceFixture.UserB, wordCount: 0);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.VocabularyWords.AddRange(
+                new VocabularyWord
+                {
+                    Id = "shown-by-target", TargetLanguageTerm = "공원에",
+                    NativeLanguageTerm = "  park\n ", Language = "Korean", UserProfileId = owner
+                },
+                new VocabularyWord
+                {
+                    Id = "shown-by-meaning", TargetLanguageTerm = " 벗\n",
+                    NativeLanguageTerm = "친구를", Language = "Korean", UserProfileId = owner
+                },
+                // Another learner's words with the same terms are never the ones shown.
+                new VocabularyWord
+                {
+                    Id = "other-by-target", TargetLanguageTerm = "공원에",
+                    NativeLanguageTerm = " theirs\n", Language = "Korean",
+                    UserProfileId = NativeSliceFixture.UserB
+                },
+                new VocabularyWord
+                {
+                    Id = "other-by-meaning", TargetLanguageTerm = " theirs\n",
+                    NativeLanguageTerm = "친구를", Language = "Korean",
+                    UserProfileId = NativeSliceFixture.UserB
+                });
+            await db.SaveChangesAsync();
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslator("from the translator");
+        using var reading = Presenter(fixture, new ScratchAudioSource(), new ScratchPlayerFactory(), ai);
+        var state = await reading.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await reading.AudioTask;
+        var tokens = state.Sentences.SelectMany(sentence => sentence.Tokens).ToList();
+
+        state = await reading.TapWordAsync(tokens.Single(token => token.Text == "공원에").Id);
+        Assert.Equal("park", state.WordPanel!.Definition);
+        state = await reading.TapWordAsync(tokens.Single(token => token.Text == "친구를").Id);
+        Assert.Equal("벗", state.WordPanel!.Definition);
+        Assert.Equal(0, ai.Calls);
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().Where(word => word.UserProfileId == owner)
+            .ToDictionaryAsync(word => word.Id);
+        Assert.Equal("  park\n ", stored["shown-by-target"].NativeLanguageTerm);
+        Assert.Equal(" 벗\n", stored["shown-by-meaning"].TargetLanguageTerm);
+    }
+
+    [Fact]
+    public async Task WordPanel_AResourceWordStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356, the review of pull request #418: a word of the resource itself, tapped in
+        // the passage, opens the panel from the stored word, and the panel showed its meaning
+        // with the white space it was stored with. (Its term is stored clean here: a passage
+        // word is matched to a resource word by the exact stored term, so one stored with
+        // white space is not a resource word's token at all.)
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedReadingAsync(fixture, owner);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var word = await db.VocabularyWords.SingleAsync(item => item.Id == ReadingWordId(owner));
+            word.NativeLanguageTerm = " weather\n";
+            await db.SaveChangesAsync();
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslator("from the translator");
+        using var reading = Presenter(fixture, new ScratchAudioSource(), new ScratchPlayerFactory(), ai);
+        var state = await reading.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await reading.AudioTask;
+        var token = state.Sentences.SelectMany(sentence => sentence.Tokens)
+            .Single(item => item.IsVocabulary);
+        Assert.Equal(ReadingWordId(owner), token.VocabularyWordId);
+
+        state = await reading.TapWordAsync(token.Id);
+
+        Assert.Equal(new NativeReadingWordPanel("날씨가", "weather", false, true, false), state.WordPanel);
+        Assert.Equal(0, ai.Calls);
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().SingleAsync(word => word.Id == ReadingWordId(owner));
+        Assert.Equal("날씨가", stored.TargetLanguageTerm);
+        Assert.Equal(" weather\n", stored.NativeLanguageTerm);
+    }
+
     private static async Task SeedReadingAsync(NativeSliceFixture fixture, string owner)
     {
         await fixture.SeedAsync(owner, wordCount: 0);

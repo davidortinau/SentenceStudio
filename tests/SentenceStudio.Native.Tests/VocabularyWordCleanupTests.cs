@@ -1012,6 +1012,45 @@ public sealed class VocabularyWordCleanupTests
     }
 
     [Fact]
+    public async Task DuplicateWords_ATermStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356: the duplicate cleanup lists each copy by its words alone; the copy stored
+        // with a space before and a line break after is still the word as stored.
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(UserA);
+        await fixture.SeedAsync(UserB);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            AddWord(db, fixture, UserA, "pad-a-1", "죽다", "to die", 1);
+            AddWord(db, fixture, UserA, "pad-a-2", " 죽다\n", "  to die\n", 2);
+            // Another learner's copies are not the owner's to see.
+            AddWord(db, fixture, UserB, "pad-b-1", "죽다", "to die", 1);
+            AddWord(db, fixture, UserB, "pad-b-2", " 죽다\n", "  to die\n", 2);
+            await db.SaveChangesAsync();
+        }
+        fixture.Activate(UserA);
+        var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
+
+        var scan = await store.FindOwnedVocabularyDuplicatesAsync(UserA, null, 0, 20, default);
+
+        Assert.True(scan.OwnerValid);
+        var group = Assert.Single(scan.Groups);
+        Assert.Equal(new[] { "pad-a-1", "pad-a-2" }, group.Words.Select(word => word.Id).Order());
+        Assert.All(group.Words, word =>
+        {
+            Assert.Equal("죽다", word.TargetTerm);
+            Assert.Equal("to die", word.NativeTerm);
+        });
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().SingleAsync(item => item.Id == "pad-a-2");
+        Assert.Equal(" 죽다\n", stored.TargetLanguageTerm);
+        Assert.Equal("  to die\n", stored.NativeLanguageTerm);
+    }
+
+    [Fact]
     public async Task DuplicateStore_IsOwnerScoped()
     {
         using var fixture = new NativeSliceFixture();

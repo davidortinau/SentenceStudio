@@ -877,8 +877,14 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
             }
             var language = string.IsNullOrWhiteSpace(draft.Language)
                 ? "Korean" : draft.Language;
-            if (!await _media.PlayPromptAsync(
-                draft.TargetTerm, language, _lifetimeToken))
+            // A clip is kept under the exact phrase it was made for, and the quiz makes this
+            // word's under the term as stored. The draft shows that term without the white
+            // space around it (issue 356), so a term the learner has not changed is spoken
+            // as stored and finds that clip, offline too; a changed one is spoken as typed.
+            var spoken = !_creating && _detail is { StoredTargetTerm: { } stored } loaded
+                && string.Equals(draft.TargetTerm, loaded.Draft.TargetTerm, StringComparison.Ordinal)
+                    ? stored : draft.TargetTerm;
+            if (!await _media.PlayPromptAsync(spoken, language, _lifetimeToken))
                 _editErrorKey = "NativeVocabulary_AudioUnavailable";
         }
         catch (OperationCanceledException) when (_disposed)
