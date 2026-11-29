@@ -52,6 +52,30 @@ public sealed class NativeQuizAutoPlayTests
         Assert.Null(heard.ErrorKey);
     }
 
+    /// <summary>
+    /// Issue 431: the iOS head keeps the mounted quiz page (and the answer field the learner
+    /// is typing in, with its keyboard) when an update would draw the same page. A prompt that
+    /// was heard changes nothing on the page, so the state after it must equal the state
+    /// before it apart from the two things that head sets aside (the autoplay no longer being
+    /// asked for, and the elapsed time every state carries anew); a field compared by
+    /// reference here (a list built anew for the same content) would bring the keyboard's
+    /// close-and-reopen back.
+    /// </summary>
+    [Fact]
+    public async Task AHeardAutoplay_LeavesTheQuestionEqualToTheOneOnScreen()
+    {
+        var (fixture, quiz, question) = await OpenAsync();
+        using var _ = fixture;
+        using var __ = quiz;
+
+        var heard = await quiz.PlayAutoPromptAsync(question.TurnId!);
+
+        Assert.Single(fixture.Media.Played);
+        Assert.NotSame(question, heard);
+        Assert.NotEqual(question.Elapsed, heard.Elapsed);
+        Assert.Equal(question with { AutoPlayPending = false, Elapsed = heard.Elapsed }, heard);
+    }
+
     [Fact]
     public async Task AutoplayRunsOncePerTurn_AndNeverForAStaleTurn()
     {
