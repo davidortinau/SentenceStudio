@@ -2625,6 +2625,83 @@ var cases = new (string Name, Action Test)[]
         if (squeezed.Count > 0)
             throw new Exception($"{squeezed.Count} of {comparedInAll} rows squeeze a child: {string.Join("; ", squeezed)}.");
     }),
+    // Issue 363 (from issue 279): the quiz's Submit row was given a row that is measured and
+    // stacks; the other rows of buttons were not looked at. Of the rows this program can
+    // build, five do not fit one row on a phone, four of Sam's at the largest text size (the
+    // report panel's Submit and Cancel, a vocabulary set's Save and Not now, Reload plan and
+    // Keep chatting, a conversation's Cancel and Close) and the empty Resources page's two
+    // buttons at every text size. SwiftUI squeezed each into the row and wrapped a label (83
+    // points high where a button is 52). Each row is taken from the page the app builds and
+    // drawn alone at the width it has there: the screen less the stream's 16 points and a
+    // card's 12 on each side (and the report panel's 10 inside a reply's bubble), or the empty
+    // page's 48. Where the buttons fit, each at its own width, they are in one row; where they
+    // do not, one is under the other, each as wide and as high as it is by itself.
+    ("Button rows: at the largest text size Sam's report, vocabulary set, plan and conversation buttons and the empty Resources page's two go one under another where they do not fit one row, in English and Korean (issue 363)", () =>
+    {
+        var wrong = new List<string>();
+        var (sideBySide, stacked) = (0, 0);
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 330d, 402d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var keep = Words("Coach_KeepChatting");
+            if (keep == "Coach_KeepChatting" || (language == "ko") != keep.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Keep chatting is \"{keep}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), screen);
+            var sam = new NativeSamState(PersonaCulture: language, Entries: [SamReply()], ReportingAvailable: true);
+            var rows = new (string Name, double Room, string Button, Func<SwiftView> Page)[]
+            {
+                ("Sam's report panel, Submit and Cancel", screen - 2 * (16 + 12 + 10), "native.sam.report.submit",
+                    () => SamView.Stream(look, sam with { ReportingMessageId = "m-1" }, Words, NoSamActions())),
+                ("Sam's vocabulary set, Save and Not now", screen - 2 * (16 + 12), "native.sam.vocabset.approve",
+                    () => SamView.Stream(look, sam with
+                    {
+                        VocabularySet = new SentenceStudio.Contracts.Coach.CoachVocabularySetProposal
+                        {
+                            ProposalId = "p-1", Topic = "Travel", Title = "Travel", TargetLanguageTag = "ko"
+                        }
+                    }, Words, NoSamActions())),
+                ("Sam's changed plan, Reload plan and Keep chatting", screen - 2 * (16 + 12), "native.sam.reloadplan",
+                    () => SamView.Stream(look, sam with { Status = NativeSamStatus.PlanChangedElsewhere }, Words, NoSamActions())),
+                ("Sam's conversation, Cancel and Close", screen - 2 * (16 + 12), "native.sam.conversations.dialog.cancel",
+                    () => SamView.Conversations(look, sam with
+                    {
+                        ConversationDialog = new NativeSamConversationDialog(NativeSamConversationDialogKind.Close, "c-1", "Travel")
+                    }, Words, NoSamActions())),
+                ("The empty Resources page, Add and Create a starter", screen - 2 * 48, "native.resources.empty.add",
+                    () => LearningResourcesView.Page(new NativeResourceListState(NativeResourceListPhase.Empty,
+                        Sync: NativeResourceSyncPhase.Confirmed), null, look, Words, ResourceActions())),
+            };
+            foreach (var (name, room, button, build) in rows)
+            {
+                using var page = build();
+                var row = Parent(page, button)
+                    ?? throw new Exception($"{name}: the page has no button {button}.");
+                if (row.Kind != "hstack" || row.Children.Count != 2)
+                    throw new Exception($"{name}: {button} is no longer in a row of two; draw the row it is in now.");
+                var fit = ButtonRowFit(row, room);
+                var at = $"{name} ({language}, text size {scale:0.##}, {screen} points)";
+                if (Environment.GetEnvironmentVariable("ISSUE_363_DRAWN") is not null)
+                    Console.WriteLine($"     {at}: {(fit.OneRow ? "one row" : fit.Stacked ? "stacked" : "neither")}; {fit.Detail}");
+                // Within two points of the room either is right: the paint is not the measure.
+                if (fit.Needed <= room - 2 && !fit.OneRow)
+                    wrong.Add($"{at}: the two fit one row and are not in it ({fit.Detail})");
+                else if (fit.Needed >= room + 2 && !fit.Stacked)
+                    wrong.Add($"{at}: the two do not fit one row and are not one under the other, each at its own size ({fit.Detail})");
+                else if (!fit.OneRow && !fit.Stacked)
+                    wrong.Add($"{at}: the two are neither in one row nor one under the other ({fit.Detail})");
+                sideBySide += fit.OneRow ? 1 : 0;
+                stacked += fit.Stacked ? 1 : 0;
+            }
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
+        if (stacked == 0 || sideBySide == 0)
+            throw new Exception($"The case must draw both: {stacked} drawings stacked and {sideBySide} side by side.");
+    }),
 };
 
 var failures = 0;
@@ -3015,6 +3092,71 @@ static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width)
                 row.Children[index].WithFixedSize(kept[index].Item1, kept[index].Item2);
         parentField.SetValue(row, parent);
     }
+}
+
+// Issue 363: how a row of buttons is drawn in the room it has. Each child is drawn by itself
+// with room (its own width and height; the parent is put aside as RowSqueeze does), then the
+// row as built at the room's width. Needed is the children's own widths and the row's spacing.
+// OneRow: one block of paint, as high as the tallest child and as wide as Needed. Stacked: one
+// block a child, and, unless a child alone is wider than the room (its label then wraps where
+// it stands), each at its own size: as high as the children and the spacing, as wide as the
+// widest.
+static (double Needed, bool OneRow, bool Stacked, string Detail) ButtonRowFit(SwiftView row, double room)
+{
+    var parentField = typeof(SwiftView).GetField("_parent",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the row out of its page another way.");
+    bool[][] Alone(SwiftView view, double width, double height)
+    {
+        var parent = parentField.GetValue(view);
+        parentField.SetValue(view, null);
+        try
+        {
+            return PaintedMask(view, width, height);
+        }
+        finally
+        {
+            parentField.SetValue(view, parent);
+        }
+    }
+    // The painted box in points, and the number of blocks of painted lines.
+    static (double Width, double Height, int Blocks) Box(bool[][] mask, double height)
+    {
+        int top = -1, bottom = -1, left = int.MaxValue, right = -1, blocks = 0;
+        var above = false;
+        for (var y = 0; y < mask.Length; y++)
+        {
+            var painted = false;
+            for (var x = 0; x < mask[y].Length; x++)
+                if (mask[y][x])
+                {
+                    painted = true;
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                }
+            if (painted)
+            {
+                top = top < 0 ? y : top;
+                bottom = y;
+                blocks += above ? 0 : 1;
+            }
+            above = painted;
+        }
+        var scale = mask.Length / height;
+        return ((right + 1 - left) / scale, (bottom + 1 - top) / scale, blocks);
+    }
+    var own = row.Children.Select(child => Box(Alone(child, 1200, 400), 400)).ToArray();
+    var drawn = Box(Alone(row, room, 900), 900);
+    var gaps = row.Spacing * (own.Length - 1);
+    var needed = own.Sum(button => button.Width) + gaps;
+    var detail = $"painted {drawn.Width:0.#} wide and {drawn.Height:0.#} high in {drawn.Blocks} block(s) in {room:0.#} points; its buttons are {string.Join(" and ", own.Select(button => $"{button.Width:0.#} by {button.Height:0.#}"))} by themselves, one row {needed:0.#}";
+    var oneRow = drawn.Blocks == 1 && Math.Abs(drawn.Height - own.Max(button => button.Height)) <= 2
+        && Math.Abs(drawn.Width - needed) <= 2;
+    var stacked = drawn.Blocks == own.Length
+        && (own.Any(button => button.Width > room)
+            || (Math.Abs(drawn.Height - (own.Sum(button => button.Height) + gaps)) <= 2
+                && Math.Abs(drawn.Width - own.Max(button => button.Width)) <= 2));
+    return (needed, oneRow, stacked, detail);
 }
 
 // The width and height in points of everything a view paints in a real SwiftUI host of the

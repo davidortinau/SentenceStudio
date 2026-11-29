@@ -345,6 +345,10 @@ internal static class LearningResourcesView
                 style.PrimaryButton(text("Resources_AddFirstResource"), actions.Add)
                     .WithAccessibilityIdentifier("native.resources.empty.add"),
                 starter)
+            // Issue 363: the two do not fit one row on a phone (395 points at the default
+            // text size in English, of the 234 the page leaves at 330), so one goes under the
+            // other there; squeezed into the row both labels wrapped.
+            .WithStackingWhenTooWide()
             .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center)
             .WithAccessibilityIdentifier("native.resources.empty.actions");
         emptyActions.Spacing = SourceUiLayout.ItemGap;
