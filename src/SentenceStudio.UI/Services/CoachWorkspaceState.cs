@@ -34,8 +34,10 @@ public sealed partial class CoachWorkspaceState : IDisposable
 
     private readonly ICoachApiClient _client;
     private readonly CoachConversationDirectory? _directory;
-    private readonly List<CoachMessageDto> _messages = new();
-    private readonly List<CoachTimelineEntry> _timeline = new();
+    // Written on whichever thread a turn's answer came back on, read by the page on its own:
+    // see SnapshotList. The same holds for the receipts, evidence and revisions below.
+    private readonly SnapshotList<CoachMessageDto> _messages = new();
+    private readonly SnapshotList<CoachTimelineEntry> _timeline = new();
 
     // Composer sends queue rather than drop. The busy guard in ExecuteAsync exists to stop a
     // control being double-fired, but applying it to typed turns silently discarded a question
@@ -43,9 +45,9 @@ public sealed partial class CoachWorkspaceState : IDisposable
     private readonly SemaphoreSlim _sendGate = new(1, 1);
     private long _turnSequence;
     private long _artifactSequence;
-    private readonly List<CoachChangeReceiptDto> _receipts = new();
-    private readonly List<CoachEvidenceDto> _evidence = new();
-    private readonly List<CoachRevisionDto> _revisions = new();
+    private readonly SnapshotList<CoachChangeReceiptDto> _receipts = new();
+    private readonly SnapshotList<CoachEvidenceDto> _evidence = new();
+    private readonly SnapshotList<CoachRevisionDto> _revisions = new();
     private readonly Dictionary<string, ConversationVocabularyState> _vocabularyStateByConversationId =
         new(StringComparer.Ordinal);
 
@@ -577,7 +579,7 @@ public sealed partial class CoachWorkspaceState : IDisposable
     public bool HasResumableSession => SessionId is not null && !CoachStateMachine.IsTerminal(State);
 
     /// <summary>Latest applied receipt, the only one that may expose Undo. There is no redo in v1.</summary>
-    public CoachChangeReceiptDto? LatestReceipt => _receipts.Count > 0 ? _receipts[^1] : null;
+    public CoachChangeReceiptDto? LatestReceipt => _receipts.LastOrDefault();
 
     // ---------------------------------------------------------------- composer
 

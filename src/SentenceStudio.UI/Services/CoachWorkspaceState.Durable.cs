@@ -1257,27 +1257,36 @@ public sealed partial class CoachWorkspaceState
     /// </remarks>
     private void ReindexDurable()
     {
-        var ordered = _timeline
-            .Where(e => e.ServerSequence is not null)
-            .OrderBy(e => e.ServerSequence!.Value)
-            .Concat(_timeline.Where(e => e.ServerSequence is null))
-            .ToList();
-
-        _timeline.Clear();
-        _timelineIndexByMessageId.Clear();
-
         long ordinal = 0;
 
-        foreach (var entry in ordered)
+        // One step: the page, reading on its own thread, sees the transcript as it was or
+        // renumbered, never the empty list a clear-then-refill would show it between, and a
+        // question appended on another thread meanwhile is renumbered with the rest, not erased.
+        _timeline.Update(current =>
         {
-            var renumbered = entry.Renumbered(++ordinal);
-            _timeline.Add(renumbered);
+            var ordered = current
+                .Where(e => e.ServerSequence is not null)
+                .OrderBy(e => e.ServerSequence!.Value)
+                .Concat(current.Where(e => e.ServerSequence is null))
+                .ToList();
 
-            if (renumbered.MessageId is { } id)
+            var renumberedEntries = new List<CoachTimelineEntry>(ordered.Count);
+            _timelineIndexByMessageId.Clear();
+            ordinal = 0;
+
+            foreach (var entry in ordered)
             {
-                _timelineIndexByMessageId[id] = _timeline.Count - 1;
+                var renumbered = entry.Renumbered(++ordinal);
+                renumberedEntries.Add(renumbered);
+
+                if (renumbered.MessageId is { } id)
+                {
+                    _timelineIndexByMessageId[id] = renumberedEntries.Count - 1;
+                }
             }
-        }
+
+            return renumberedEntries;
+        });
 
         _turnSequence = Math.Max(_turnSequence, ordinal);
         _artifactSequence = Math.Max(_artifactSequence, ordinal);

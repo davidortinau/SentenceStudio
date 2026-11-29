@@ -156,6 +156,96 @@ public class CoachTimelineTests
             "a queued turn is still sent, and in the order it was asked");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheConversationCanBeReadWhileTurnsAreStillArriving(bool durableHistory)
+    {
+        // The page reads the conversation on its own thread while a turn is applied on whichever
+        // thread its request came back on. A reader that copied the timeline while it grew threw
+        // ArgumentException ("Destination array was not long enough"), which is how
+        // ASecondSendWhileBusyIsQueuedNotDropped failed in CI, and how a page loses its render.
+        // With durable history every turn also rebuilds the timeline, which a reader must never
+        // find emptied half way. Those turns are few: each one waits most of a second for a
+        // vocabulary proposal this client never makes.
+        var turns = durableHistory ? 4 : 300;
+        var client = new FakeCoachApiClient { DurableHistoryAvailable = durableHistory };
+        var state = durableHistory
+            ? new CoachWorkspaceState(client, new CoachConversationDirectory(client))
+            : new CoachWorkspaceState(client);
+        var count = 0;
+        client.OnSubmitTurn = _ =>
+        {
+            var index = Interlocked.Increment(ref count);
+            return CoachStateMachineTests.Turn(messages: [Reply($"m-{index}", $"Reply {index}.")]);
+        };
+        client.OnSubmitConversationTurn = (conversationId, request) =>
+        {
+            var learner = client.Seed(conversationId, CoachMessageRole.Learner, request.Turn.Text ?? string.Empty);
+            var reply = client.Seed(conversationId, CoachMessageRole.Coach, "Sam replies.");
+            return new CoachTurnOperationDto
+            {
+                OperationId = request.OperationId,
+                ConversationId = conversationId,
+                State = CoachTurnOperationState.Completed,
+                Result = CoachStateMachineTests.Turn(),
+                Messages = new[] { learner, reply },
+                FirstResponseSequence = learner.Sequence,
+                LastResponseSequence = reply.Sequence,
+                CreatedAtUtc = DateTime.UtcNow,
+                UpdatedAtUtc = DateTime.UtcNow
+            };
+        };
+        await state.OpenAsync(CoachPresentation.Overlay);
+
+        // A thread of its own: a reader that spins must not hold one of the pool's threads from
+        // the turns it is reading, or from the tests running beside this one.
+        using var stop = new CancellationTokenSource();
+        using var reading = new ManualResetEventSlim();
+        var reader = Task.Factory.StartNew(() =>
+        {
+            var reads = 0L;
+            var seenEntries = false;
+            while (!stop.IsCancellationRequested)
+            {
+                reading.Set();
+                var entries = state.Timeline.Count;
+                if (seenEntries && entries == 0)
+                {
+                    throw new InvalidOperationException("the timeline was read empty in the middle of a conversation");
+                }
+
+                seenEntries |= entries > 0;
+                GC.KeepAlive(state.HasLearnerTurn);
+                GC.KeepAlive(state.Messages.Count(m => m.Role == CoachMessageRole.Learner));
+                GC.KeepAlive(state.Receipts.ToList());
+                GC.KeepAlive(state.Evidence.ToList());
+                GC.KeepAlive(state.Revisions.ToList());
+                reads++;
+            }
+
+            return reads;
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        try
+        {
+            // Not before the reader is under way: on a busy machine every turn could be over first.
+            reading.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue("the reader's thread starts");
+            for (var i = 0; i < turns; i++)
+            {
+                state.Draft = $"question {i}";
+                await Task.Run(() => state.SendDraftAsync());
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+        }
+
+        (await reader).Should().BeGreaterThan(0, "the reader was not thrown out of its loop");
+        state.Timeline.Count(e => e.Kind == CoachTimelineKind.LearnerMessage).Should().Be(turns);
+    }
+
     [Fact]
     public async Task ALateResponseLandsBesideItsOwnQuestion()
     {
