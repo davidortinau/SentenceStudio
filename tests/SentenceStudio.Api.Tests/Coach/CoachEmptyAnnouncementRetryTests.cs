@@ -827,4 +827,131 @@ public class CoachEmptyAnnouncementRetryTests
         ((int)row.Kind).Should().Be(EmptyAnnouncementRetriedKind);
         row.CapabilityCode.Should().Be("empty_announcement_second_reply_held_content");
     }
+
+    // ------------------------------------------------------------------ issue 369: a turn that throws
+    //
+    // Both calls are charged as soon as the second one returns, and the ledger was told of it
+    // only where a turn ends in a result: at the end of a completed turn and on the cancel
+    // branch. A turn that threw between the charge and those two places was counted nowhere.
+
+    /// <summary>
+    /// A turn asked for twice, run straight through the session service as the conversation
+    /// layer runs it, with its cancel probe scripted. Returns the call, not its result: these
+    /// turns end in an exception.
+    /// </summary>
+    private static async Task<Func<Task>> TurnAskedForTwiceAsync(
+        CoachConversationHarness harness,
+        CancellationTokenSource caller,
+        CoachAgentTurnResult second,
+        Func<CancellationToken, ValueTask<bool>> cancelProbe)
+    {
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(Reply("Here are three example sentences:", inputTokens: 100, outputTokens: 10));
+        harness.Coach.Script.Enqueue(second);
+
+        return () => harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = Ask },
+            new CoachTurnExecutionContext { BypassProcessIdempotency = true, IsCancelRequested = cancelProbe },
+            caller.Token);
+    }
+
+    [Fact]
+    public async Task A_turn_asked_for_twice_whose_cancel_check_throws_is_still_counted_once()
+    {
+        // The caller goes away during the second call, with no cancel requested and no lease
+        // lost. The runner answers Cancelled for that call, so it ended failed and the first
+        // call is charged; the conversation layer's probe then reads the operation with the
+        // cancelled token, and that read throws out of the turn.
+        var recorder = new RecordingCoachOpportunityRecorder();
+        using var harness = new CoachConversationHarness(opportunities: recorder);
+        using var caller = new CancellationTokenSource();
+        var turn = await TurnAskedForTwiceAsync(
+            harness,
+            caller,
+            new CoachAgentTurnResult { Outcome = CoachAgentOutcome.Cancelled },
+            token =>
+            {
+                token.ThrowIfCancellationRequested();
+                return new ValueTask<bool>(false);
+            });
+        recorder.Signals.Should().BeEmpty("the turn that set the conversation up was asked for once");
+        var callsBefore = harness.Coach.RunCount;
+        harness.Coach.OnRun = _ =>
+        {
+            if (harness.Coach.RunCount == callsBefore + 2)
+            {
+                caller.Cancel();
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await turn.Should().ThrowAsync<OperationCanceledException>();
+
+        harness.Coach.RunCount.Should().Be(callsBefore + 2);
+        var signal = recorder.Signals.Should().ContainSingle().Subject;
+        ((int)signal.Kind).Should().Be(EmptyAnnouncementRetriedKind);
+        signal.CapabilityCode.Should().Be("empty_announcement_second_call_failed");
+        signal.Disposition.Should().Be(CoachOpportunityDisposition.AggregateOnly);
+    }
+
+    [Fact]
+    public async Task A_turn_asked_for_twice_that_fails_while_it_is_reduced_is_still_counted_once()
+    {
+        // No cancel was requested, so the probe says no; the caller goes away as it answers, and
+        // the reducer's first write with the turn's token throws.
+        var recorder = new RecordingCoachOpportunityRecorder();
+        using var harness = new CoachConversationHarness(opportunities: recorder);
+        using var caller = new CancellationTokenSource();
+        var turn = await TurnAskedForTwiceAsync(
+            harness,
+            caller,
+            Reply(Answer, inputTokens: 120, outputTokens: 40),
+            _ =>
+            {
+                caller.Cancel();
+                return new ValueTask<bool>(false);
+            });
+        recorder.Signals.Should().BeEmpty("the turn that set the conversation up was asked for once");
+        var callsBefore = harness.Coach.RunCount;
+
+        await turn.Should().ThrowAsync<OperationCanceledException>();
+
+        harness.Coach.RunCount.Should().Be(callsBefore + 2);
+        var signal = recorder.Signals.Should().ContainSingle().Subject;
+        ((int)signal.Kind).Should().Be(EmptyAnnouncementRetriedKind);
+        signal.CapabilityCode.Should().Be("empty_announcement_second_reply_held_content");
+        signal.Disposition.Should().Be(CoachOpportunityDisposition.AggregateOnly);
+    }
+
+    [Fact]
+    public async Task A_ledger_that_cannot_be_written_does_not_stop_the_charge_for_both_calls()
+    {
+        // The row is offered to the ledger before the two calls are charged, so a recorder that
+        // breaks its contract, with a fault or with a cancellation, must cost the charge nothing.
+        var throwing = new ThrowingCoachOpportunityRecorder();
+        var cancelling = new CancellingCoachOpportunityRecorder();
+        foreach (var recorder in new ICoachOpportunityRecorder[] { throwing, cancelling })
+        {
+            using var harness = new CoachConversationHarness(opportunities: recorder);
+            var conversationId = await harness.CreateConversationAsync();
+            harness.Coach.Script.Enqueue(Reply("Here are three example sentences:", inputTokens: 100, outputTokens: 10));
+            harness.Coach.Script.Enqueue(Reply(Answer, inputTokens: 120, outputTokens: 40));
+
+            var turn = await harness.TurnAsync(conversationId, Ask);
+
+            turn.IsOk.Should().BeTrue(turn.Detail);
+            turn.Value!.Result!.Messages.Select(message => message.Text).Should().Equal(Answer);
+            var totals = await harness.App.Usage.GetDailyTotalsAsync(
+                CoachConversationHarness.OwnerUserId, harness.App.DateContext.UserLocalDate);
+            totals.RunCount.Should().Be(1);
+            totals.InputTokens.Should().Be(220);
+            totals.OutputTokens.Should().Be(50);
+        }
+
+        throwing.Calls.Should().Be(1);
+        cancelling.Calls.Should().Be(1);
+    }
 }
