@@ -123,6 +123,35 @@ public class CoachReplyReadsAsConversationTests
         manner.Should().Contain("Write it fresh each");
     }
 
+    /// <summary>
+    /// Issue 368: no client draws Markdown (the web chat escapes the text, the native screens
+    /// hand it to a plain text view), so a reply such as "you say **Here is your coffee.**"
+    /// would reach the learner with its asterisks. Sam is told that the reply is plain text.
+    /// </summary>
+    [Fact]
+    public void TheInstructions_SayAReplyIsPlainText_SoNoMarkdownMarks()
+    {
+        var instructions = CoachInstructions.Instructions;
+        var start = instructions.IndexOf("Writing style", StringComparison.Ordinal);
+        start.Should().BeGreaterThan(0);
+        // The section is the last one, so the rule stands for every kind of reply.
+        var style = OnOneLine(instructions[start..]);
+
+        style.Should().Contain("Every reply is shown as plain text");
+        style.Should().Contain("never write Markdown, in CoachMessage or in any piece of a PedagogicalAnswer");
+        style.Should().Contain("No asterisks, underscores or backticks around a word or a sentence");
+        style.Should().Contain("To set a word or a sentence off in a reply, put it in quotation marks");
+        // What a tool saves (a word, an example sentence, a note) is drawn as plain text too.
+        style.Should().Contain("Text you give a tool to save or show");
+        style.Should().Contain("Write it bare, with no marks added around it");
+
+        // The instructions' own examples are what the model copies: none is set off with the
+        // marks the rule forbids.
+        instructions.Should().NotContain("**");
+        instructions.Should().NotContain("__");
+        instructions.Should().NotContain("`");
+    }
+
     /// <summary>The instructions wrap at a fixed width; a phrase is looked for across the breaks.</summary>
     private static string OnOneLine(string text) =>
         string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
