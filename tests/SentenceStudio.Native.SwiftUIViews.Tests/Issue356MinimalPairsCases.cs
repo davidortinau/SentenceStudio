@@ -18,9 +18,10 @@ using SentenceStudio.Shared.Models;
 //
 // Covered: the pair list (each pair's row: its texts, and the row's painted height, the row
 // taken out of the list and hosted by itself) and a listening trial's two tiles (their texts
-// and the painted height of the row of tiles, taken out of the session page). Not covered: the
-// create form's word options (they are drawn only while its search field has text, which the
-// screen takes from the field itself).
+// and the painted height of the row of tiles, taken out of the session page), and the create
+// form: its two search fields are typed into (the screen takes a search from the field's own
+// text handler, so the case calls that handler where the bridge keeps it), the word found is
+// pressed, and the found row and the chosen word are compared in text and painted height.
 static class Issue356MinimalPairsCases
 {
     private const string WordA = "w-0";
@@ -48,7 +49,127 @@ static class Issue356MinimalPairsCases
                     throw new Exception($"At {width} points the row of tiles is {stored.Height:0.#} points high with the words as stored and {clean.Height:0.#} with the same words stored clean.");
             }
         }),
+        ("Minimal Pairs: the create form finds, lists and shows as chosen a word stored with white space as the same word stored clean (issue 356)", () =>
+        {
+            foreach (var width in new[] { 402d, 951d })
+            {
+                var (stored, clean) = (CreateForm(padded: true, width, paintedHeight), CreateForm(padded: false, width, paintedHeight));
+                CheckTexts("create form", stored.Texts, clean.Texts);
+                for (var index = 0; index < stored.Heights.Length; index++)
+                    if (Math.Abs(stored.Heights[index] - clean.Heights[index]) > 1)
+                        throw new Exception($"At {width} points the create form's {CreateParts[index]} is {stored.Heights[index]:0.#} points high with the word as stored and {clean.Heights[index]:0.#} with the same word stored clean.");
+            }
+        }),
     ];
+
+    private static readonly string[] CreateParts =
+        ["first word's found row", "first word as chosen", "second word's found row", "second word as chosen"];
+
+    // The create page, opened by the screen's own Create Pair. For each word in turn: its search
+    // field is typed into (one syllable the stored term starts with once its white space is
+    // gone), the row found for it is read and pressed, and the page drawn after the choice shows
+    // the chosen word. Texts and heights are in the order of CreateParts; each height is of the
+    // piece taken out of the page and hosted by itself.
+    private static (string[] Texts, double[] Heights) CreateForm(bool padded, double width,
+        Func<SwiftView, double, double, double> paintedHeight)
+    {
+        using var scratch = Issue356Scratch.Open(padded, Register);
+        var screen = new MinimalPairsScreen(scratch.Host());
+        try
+        {
+            Issue356Scratch.Wait(() => screen.OpenAsync(Launch(), CancellationToken.None));
+            var presenter = scratch.Services.GetRequiredService<NativeMinimalPairsPresenter>();
+            var style = Style(width);
+            screen.OpenCreate();
+            var texts = new List<string>();
+            var heights = new List<double>();
+            foreach (var (slot, wordId, typed) in new[] { ('A', WordA, "죽"), ('B', WordB, "부") })
+            {
+                var searchId = slot == 'A' ? NativeMinimalPairsAccess.SearchA : NativeMinimalPairsAccess.SearchB;
+                var chosenId = slot == 'A' ? NativeMinimalPairsAccess.SelectedA : NativeMinimalPairsAccess.SelectedB;
+                var optionId = NativeMinimalPairsAccess.WordOption(slot, wordId);
+                using (var form = DrawChild(screen, presenter, style, page => Find(page, searchId) is not null,
+                           $"the create form with the search field of word {slot}"))
+                {
+                    Type(Find(form, searchId)!, typed);
+                    var option = Find(form, optionId)
+                        ?? throw new Exception($"Typing {typed.Length} character in the search of word {slot} did not find {wordId}: the form lists {presenter.State.Create?.Filter(typed).Length} words for it.");
+                    texts.Add(string.Join("|", EveryText(option)));
+                    option.InvokeAction();
+                    Detach(form, option);
+                    using (option)
+                        heights.Add(paintedHeight(option, width, 600));
+                }
+                using var chosenPage = DrawChild(screen, presenter, style, page => Find(page, chosenId) is not null,
+                    $"the create form with word {slot} chosen");
+                if ((slot == 'A' ? presenter.State.Create?.WordAId : presenter.State.Create?.WordBId) != wordId)
+                    throw new Exception($"Pressing the row found for word {slot} did not choose {wordId}.");
+                var chosen = Find(chosenPage, chosenId)!;
+                texts.Add(string.Join("|", EveryText(chosen)));
+                // The chosen word's line (its checkmark and the word) is what holds the word.
+                var (section, index) = ParentOf(chosenPage, ParentOf(chosenPage, chosen).Parent);
+                var line = section.Children[index];
+                section.RemoveAt(index);
+                using (line)
+                    heights.Add(paintedHeight(line, width, 600));
+            }
+            if (presenter.State.Create is not { CanCreate: true })
+                throw new Exception("With both words chosen the form's Create is not enabled.");
+            return (texts.ToArray(), heights.ToArray());
+        }
+        finally
+        {
+            screen.Dispose();
+        }
+    }
+
+    // The screen takes the presenter's states on the main queue, which this thread is: let it
+    // run until the child page the screen draws is the one asked for.
+    private static SwiftView DrawChild(MinimalPairsScreen screen, NativeMinimalPairsPresenter presenter,
+        SourceUiStyle style, Func<SwiftView, bool> ready, string what)
+    {
+        for (var attempt = 0; attempt < 400; attempt++)
+        {
+            if (screen.HasChildPage)
+            {
+                var drawn = screen.RenderChild(style);
+                if (ready(drawn))
+                    return drawn;
+                drawn.Dispose();
+            }
+            NSRunLoop.Main.RunUntil(NSDate.FromTimeIntervalSinceNow(0.025));
+        }
+        throw new Exception($"The screen never drew {what} (page {presenter.State.Page}, phase {presenter.State.Phase}).");
+    }
+
+    // Typing: the bridge gives a field's text to the handler the screen set on it, and has no
+    // public way to do that from a test, so the handler is taken from where the bridge keeps it.
+    private static void Type(SwiftView field, string text)
+    {
+        var handler = typeof(SwiftView).GetField("_textChangedHandler",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(field) as Action<string>
+            ?? throw new Exception("The search field has no text handler where the bridge kept it (_textChangedHandler): type into it the way the bridge has now.");
+        handler(text);
+    }
+
+    // The node that holds this one, and where in it.
+    private static (SwiftView Parent, int Index) ParentOf(SwiftView root, SwiftView node) =>
+        FindParent(root, node) ?? throw new Exception("The node is not in the view.");
+
+    private static (SwiftView Parent, int Index)? FindParent(SwiftView root, SwiftView node)
+    {
+        for (var index = 0; index < root.Children.Count; index++)
+        {
+            if (ReferenceEquals(root.Children[index], node))
+                return (root, index);
+        }
+        foreach (var child in root.Children)
+        {
+            if (FindParent(child, node) is { } found)
+                return found;
+        }
+        return null;
+    }
 
     // The pair's row as the list page draws it: its texts in order, and its painted height once
     // it is taken out of the list (a node inside a page cannot be hosted as a root).
@@ -156,24 +277,7 @@ static class Issue356MinimalPairsCases
             throw new Exception($"The {what} shows {string.Join("+", stored.Select(text => text.Length))} characters with the words as stored and {string.Join("+", clean.Select(text => text.Length))} with the same words stored clean.");
     }
 
-    private static Issue356Scratch Open(bool padded) => Issue356Scratch.Open(padded,
-        services =>
-        {
-            services.AddSingleton<NativeActivityOwner>();
-            services.AddSingleton<NativeMinimalPairStore>();
-            services.AddSingleton<UserProfileRepository>();
-            services.AddSingleton(provider => new NativeMinimalPairsPresenter(
-                provider.GetRequiredService<NativeActivityOwner>(),
-                provider.GetRequiredService<NativeMinimalPairStore>(),
-                provider.GetRequiredService<UserProfileRepository>(),
-                new MinimalPairsNoSpeech(), new MinimalPairsNoPlayer(),
-                provider.GetRequiredService<ILogger<NativeMinimalPairsPresenter>>())
-            {
-                FirstPromptDelay = TimeSpan.FromMilliseconds(5),
-                AdvanceDelay = TimeSpan.FromMilliseconds(5),
-                Random = new Random(7),
-            });
-        },
+    private static Issue356Scratch Open(bool padded) => Issue356Scratch.Open(padded, Register,
         (db, _) =>
         {
             var day = new DateTime(2026, 11, 1, 9, 0, 0, DateTimeKind.Utc);
@@ -187,6 +291,24 @@ static class Issue356MinimalPairsCases
                 UpdatedAt = day,
             });
         });
+
+    private static void Register(IServiceCollection services)
+    {
+        services.AddSingleton<NativeActivityOwner>();
+        services.AddSingleton<NativeMinimalPairStore>();
+        services.AddSingleton<UserProfileRepository>();
+        services.AddSingleton(provider => new NativeMinimalPairsPresenter(
+            provider.GetRequiredService<NativeActivityOwner>(),
+            provider.GetRequiredService<NativeMinimalPairStore>(),
+            provider.GetRequiredService<UserProfileRepository>(),
+            new MinimalPairsNoSpeech(), new MinimalPairsNoPlayer(),
+            provider.GetRequiredService<ILogger<NativeMinimalPairsPresenter>>())
+        {
+            FirstPromptDelay = TimeSpan.FromMilliseconds(5),
+            AdvanceDelay = TimeSpan.FromMilliseconds(5),
+            Random = new Random(7),
+        });
+    }
 
     private static NativeActivityLaunch Launch() =>
         new(NativeActivityCatalog.MinimalPairs, Issue356Scratch.Owner, new DateOnly(2026, 11, 1),
