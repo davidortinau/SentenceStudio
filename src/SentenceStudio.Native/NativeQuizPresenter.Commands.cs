@@ -724,6 +724,54 @@ public sealed partial class NativeQuizPresenter
         return SetState(QuestionState(graded: false));
     }
 
+    /// <summary>
+    /// Issue 359: the way back to the question when no sentence of the submission could be
+    /// graded (no network, the grading service down). Nothing was credited, so the turn is
+    /// still unanswered. The saved snapshot holds the submission, so it is saved again without
+    /// it: otherwise Resume would open the same card. A submission with any graded sentence
+    /// is refused: it goes on through <see cref="ContinueSentenceShortcutAsync"/>.
+    /// </summary>
+    public async Task<NativeQuizState> CancelUngradedSentenceAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_launch is null || !HasOwner(_launch.UserId)
+                || State.Sentence is null || State.IsSentenceSubmitting
+                || State.Phase != NativePhase.Ready
+                || _pending is not null || _turnIndex >= _round.Count
+                || !_sentenceCreditApplied || _sentenceResults.IsDefaultOrEmpty
+                || !_sentenceResults.All(result => result.GradeUnavailable))
+                return RefuseInvalidAction();
+
+            var previousSubmission = _sentenceSubmissionId;
+            var previousInput = _sentenceInput;
+            var previousResults = _sentenceResults;
+            ResetSentenceSubmission();
+            try
+            {
+                await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
+                return SetState(QuestionState(graded: false)
+                    with { HasPendingSync = _pendingSync });
+            }
+            catch (DbUpdateException ex)
+            {
+                _sentenceSubmissionId = previousSubmission;
+                _sentenceInput = previousInput;
+                _sentenceResults = previousResults;
+                _sentenceCreditApplied = true;
+                logger.LogWarning(ex, "Leaving an ungraded sentence was not saved.");
+                return SetState(State with {
+                    Phase = NativePhase.Error, ErrorKey = NativeText.SaveFailed });
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<NativeQuizState> SubmitCorrectionAsync(
         string answer, CancellationToken cancellationToken = default)
     {

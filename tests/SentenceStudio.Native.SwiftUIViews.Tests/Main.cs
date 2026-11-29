@@ -1400,6 +1400,64 @@ var cases = new (string Name, Action Test)[]
             }
         }
     }),
+    // Issue 359: when no sentence could be graded (no network, the grading service down) the
+    // card's header had no button, so the only way off the card left the quiz. The card is built
+    // through the real facade from a state whose one result is ungraded, in English and Korean
+    // words, at phone and iPad widths: its header has Cancel, enabled, and no Continue, and the
+    // grade button says Retry. A card with a graded sentence still has Continue and no Cancel.
+    ("Quiz sentence: a card whose sentences could not be graded keeps Cancel in its header (issue 359)", () =>
+    {
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            if (Words("Common_Cancel") == "Common_Cancel")
+                throw new Exception("The app's strings were not read.");
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            List<SwiftView> Card(bool gradeUnavailable)
+            {
+                var items = new List<SwiftView>();
+                QuizSentenceView.Add(items,
+                    new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,
+                        Sentence: new NativeQuizSentencePrompt("w-1", "죽다", "Korean"))
+                    {
+                        SentenceResults = [new SentenceStudio.Shared.Models.VocabQuizSentenceGrade(
+                            "죽다 sentence", !gradeUnavailable, "", null, null, "", "", "", "",
+                            GradeUnavailable: gradeUnavailable)],
+                        SentenceSuccessCount = gradeUnavailable ? 0 : 1
+                    },
+                    "죽다 sentence", false, quizStyle, Words, _ => { }, () => { }, () => { }, () => { });
+                return items;
+            }
+            var ungraded = Card(gradeUnavailable: true);
+            var gradedCard = Card(gradeUnavailable: false);
+            try
+            {
+                var card = ungraded.Single(item => Find(item, "native.quiz.sentence.screen") is not null);
+                var cancel = Find(card, "native.quiz.sentence.cancel")
+                    ?? throw new Exception($"At {width} points in {language} the ungraded card has no Cancel: the only way off it leaves the quiz.");
+                if (!cancel.IsEnabled)
+                    throw new Exception($"At {width} points in {language} the ungraded card's Cancel is disabled.");
+                if (AllText(cancel) != Words("Common_Cancel"))
+                    throw new Exception($"At {width} points in {language} the ungraded card's Cancel reads {AllText(cancel).Length} characters, not the app's Cancel.");
+                if (Find(card, "native.quiz.sentence.continue") is not null || AllText(card).Contains(Words("VocabQuiz_ContinueQuiz"), StringComparison.Ordinal))
+                    throw new Exception($"At {width} points in {language} the ungraded card offers Continue: an ungraded sentence must not move the quiz on.");
+                var grade = Find(card, "native.quiz.sentence.grade") ?? throw new Exception("No grade button in the sentence card.");
+                if (AllText(grade) != Words(NativeText.Retry))
+                    throw new Exception($"At {width} points in {language} the ungraded card's grade button does not say Retry.");
+                PaintedHeight(card, width, 700);
+                var other = gradedCard.Single(item => Find(item, "native.quiz.sentence.screen") is not null);
+                if (Find(other, "native.quiz.sentence.continue") is null || Find(other, "native.quiz.sentence.cancel") is not null)
+                    throw new Exception($"At {width} points in {language} a card with a graded sentence does not show Continue alone.");
+            }
+            finally
+            {
+                foreach (var item in ungraded.Concat(gradedCard))
+                    item.Dispose();
+            }
+        }
+    }),
     // Issue 260, the Captain's follow-up: the YouTube pages' badges, Retry and Select All New
     // keep one line beside a title that truncates. The rows are the pages' own (issue 345):
     // YouTubeImportView.ImportRow and YouTubeChannelView.VideoRow, called as the issue 277 case

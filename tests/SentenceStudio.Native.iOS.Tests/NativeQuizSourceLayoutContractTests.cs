@@ -283,7 +283,7 @@ public sealed class NativeQuizSourceLayoutContractTests
     }
 
     [Fact]
-    public void AllGradeUnavailableSentenceResults_OfferRetryWithoutProductiveContinue()
+    public void AllGradeUnavailableSentenceResults_OfferRetryAndCancelWithoutProductiveContinue()
     {
         var sentence = Read("Features/Quiz/QuizSentenceView.cs");
         var app = Read("App/ApplicationController.Quiz.cs");
@@ -291,8 +291,14 @@ public sealed class NativeQuizSourceLayoutContractTests
         Assert.Contains("var graded = !results.IsEmpty;", sentence);
         Assert.Contains("var allGradingUnavailable = graded", sentence);
         Assert.Contains("results.All(result => result.GradeUnavailable)", sentence);
-        Assert.Contains("var headerAction = allGradingUnavailable ? null", sentence);
+        // Issue 359: the header had no button at all in this state, so the only way off the
+        // card left the quiz. Cancel stays (back to the unanswered question); Continue is
+        // still only for a submission with a graded sentence.
+        Assert.DoesNotContain("allGradingUnavailable ? null", sentence);
+        Assert.Contains("var headerAction = graded && !allGradingUnavailable", sentence);
         Assert.Contains("text(\"VocabQuiz_ContinueQuiz\"), next", sentence);
+        Assert.Contains("text(\"Common_Cancel\"), cancel", sentence);
+        Assert.Contains("_quiz.CancelUngradedSentenceAsync(", app);
         Assert.Contains("? NativeText.Retry : \"VocabQuiz_GradeSentences\"", sentence);
         Assert.Contains("text(result.GradeUnavailable", sentence);
         Assert.Contains("if (!result.GradeUnavailable)", sentence);
@@ -301,8 +307,8 @@ public sealed class NativeQuizSourceLayoutContractTests
         Assert.Contains("string.Join(\"\\n\", results.Select(result => result.Sentence))",
             app);
         Assert.Contains("_quiz.SubmitSentenceAsync(", app);
-        Assert.Contains("|| !_quizState.SentenceResults.IsDefaultOrEmpty)",
-            app);
+        // The handler refuses a card with a graded sentence, as it refused every result before.
+        Assert.Contains("if (!results.All(result => result.GradeUnavailable))", app);
     }
 
     [Fact]

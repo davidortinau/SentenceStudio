@@ -231,6 +231,56 @@ public sealed class NativeQuizSentenceSourceTests
             NativeSliceFixture.UserA, question.Prompt.WordId));
     }
 
+    // Issue 359: a sentence card whose every sentence came back ungraded offered only Retry.
+    // The learner can go back to the question, which is still unanswered, and the saved
+    // session opens that question too.
+    [Fact]
+    public async Task UngradedSentence_CancelReturnsToTheSameUnansweredQuestionAndResumeDoesToo()
+    {
+        using var fixture = new NativeSliceFixture(sentenceGradingEnabled: true);
+        await SeedSyntheticEnglishAsync(fixture);
+        var itemId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
+        using var quiz = fixture.Quiz;
+        var launch = (await fixture.Dashboard.SelectAssignedQuizAsync(itemId))!;
+        var question = await quiz.OpenAsync(launch);
+        var target = quiz.OpenSentenceShortcut().Sentence!.TargetLanguageTerm;
+        fixture.SentenceGateway.Offline = true;
+        var unavailable = await quiz.SubmitSentenceAsync($"{target} goes home.");
+        Assert.True(Assert.Single(unavailable.SentenceResults).GradeUnavailable);
+        // The cancel from before grading still refuses a card that holds a submission.
+        Assert.NotNull(quiz.CancelSentenceShortcut().Sentence);
+
+        var back = await quiz.CancelUngradedSentenceAsync();
+
+        Assert.Equal(NativePhase.Ready, back.Phase);
+        Assert.Null(back.Sentence);
+        Assert.Null(back.ErrorKey);
+        Assert.True(back.SentenceResults.IsDefaultOrEmpty);
+        Assert.Equal(question.TurnId, back.TurnId);
+        Assert.Equal(question.Prompt!.WordId, back.Prompt!.WordId);
+        Assert.Equal(0, back.CorrectCount);
+        Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+        var stored = VocabQuizSavedState.Deserialize(
+            (await fixture.RowsAsync(NativeSliceFixture.UserA, itemId))
+                .Session!.StateJson);
+        Assert.Null(stored.SentenceSubmissionId);
+        Assert.Null(stored.SentenceSourceInput);
+        Assert.Empty(stored.SentenceResults);
+        Assert.False(stored.SentenceCreditApplied);
+        Assert.Equal(question.TurnId, stored.TurnId);
+
+        // The card can be opened again for the same word, and graded once the service is back.
+        Assert.NotNull(quiz.OpenSentenceShortcut().Sentence);
+        fixture.SentenceGateway.Offline = false;
+        var graded = await quiz.SubmitSentenceAsync($"{target} goes home.");
+        Assert.Equal(1, graded.SentenceSuccessCount);
+        // A graded submission goes on with Continue; the way back is not for it.
+        var refused = await quiz.CancelUngradedSentenceAsync();
+        Assert.NotNull(refused.Sentence);
+        Assert.Equal(1, await fixture.TotalAttemptsAsync(
+            NativeSliceFixture.UserA, question.Prompt.WordId));
+    }
+
     [Fact]
     public async Task KoreanGradeUnavailable_UsesLocalizedFeedbackAndDoesNotCredit()
     {
