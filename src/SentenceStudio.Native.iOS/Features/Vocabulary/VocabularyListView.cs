@@ -778,7 +778,8 @@ internal static class VocabularyListView
             state.Filters.FilterValue(type, useDraft), style,
             value => changed(type, value), valueLabel);
 
-    private static SwiftView Card(
+    // Internal for the view tests, which draw one card by itself (issue 356).
+    internal static SwiftView Card(
         NativeVocabularyEntry word, SourceUiStyle style,
         Func<string, string> text, Action<string> open)
     {

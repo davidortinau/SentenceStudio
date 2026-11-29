@@ -5,7 +5,6 @@ using CoreGraphics;
 using CoreText;
 using Foundation;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI;
@@ -1413,6 +1412,86 @@ var cases = new (string Name, Action Test)[]
             Draw(clean.Catalog);
         }
     }),
+    // The list's card, drawn by itself for each word the store returned: as high with the word
+    // stored with white space as with the same word stored clean. (The case above reads the
+    // cards' texts inside the page; a card inside a page cannot be hosted, so each is built
+    // again here as a root, by the same builder the page uses.)
+    ("Vocabulary list: a card is as high for a word stored with white space as for the same word stored clean (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            double Draw(NativeVocabularyEntry word)
+            {
+                using var card = VocabularyListView.Card(word, look, key => key, _ => { });
+                return PaintedHeight(card, Math.Min(width, 402), 600);
+            }
+            if (stored.Catalog.Words.Count < 4)
+                throw new Exception($"The list has {stored.Catalog.Words.Count} words, not the ones this case stores.");
+            foreach (var word in stored.Catalog.Words)
+            {
+                var same = clean.Catalog.Words.Single(item => item.Id == word.Id);
+                var (asStored, asClean) = (Draw(word), Draw(same));
+                if (Math.Abs(asStored - asClean) > 1)
+                    throw new Exception($"At {width} points the card {word.Id} is {asStored:0.#} points high with the word as stored and {asClean:0.#} with the same word stored clean.");
+            }
+        }
+    }),
+    // A resource's own page: each of its words is a Form row, the term and its meaning side by
+    // side, and the sheet that adds a word lists what the search found, the term over its
+    // meaning. Both come from the store (GetAsync, SearchVocabularyAsync) and are mapped to the
+    // form's word as LearningResourcesCoordinator.AsFormWord does, field for field, nothing
+    // trimmed here. Each row is as high and shows the same texts as with the word stored clean.
+    ("Resource words: a word row and a found word are drawn for a word stored with white space as for a clean one (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        static LearningResourceWord FormWord(NativeResourceVocabularyRow word) =>
+            new(word.Id, word.TargetTerm, word.NativeTerm, word.Tags, word.LexicalUnitType);
+        if (stored.ResourceWords.Count != 6 || stored.Found.Count != 1 || clean.Found.Count != 1)
+            throw new Exception($"The resource has {stored.ResourceWords.Count} words and the search found {stored.Found.Count} ({clean.Found.Count} stored clean), not the six and the one this case stores.");
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            (double Height, string Text) Row(NativeResourceVocabularyRow word)
+            {
+                // Busy: the row without its swipe action, which is the row's content itself.
+                using var row = LearningResourceVocabularyView.EditVocabularyRow(
+                    FormWord(word), isSmartResource: false, busy: true, _ => { }, look, key => key);
+                return (PaintedHeight(row, width, 600), string.Join("|", EveryText(row)));
+            }
+            (double Height, string Text)[] FoundRows(IReadOnlyList<NativeResourceVocabularyRow> found)
+            {
+                var state = new LearningResourceViewState
+                {
+                    QuickAddResults = found.Select(FormWord).ToArray(), QuickAddResultsAvailable = true
+                };
+                return LearningResourceQuickAddView.SheetRows(state, "죽", busy: false, createExpanded: false,
+                        string.Empty, _ => { }, _ => { }, () => { }, () => { }, look, key => key)
+                    .Select(row =>
+                    {
+                        using (row)
+                            return (PaintedHeight(row, width, 600), string.Join("|", EveryText(row)));
+                    }).ToArray();
+            }
+            foreach (var word in stored.ResourceWords)
+            {
+                var (asStored, asClean) = (Row(word), Row(clean.ResourceWords.Single(item => item.Id == word.Id)));
+                if (asStored.Text != asClean.Text)
+                    throw new Exception($"The row of {word.Id} shows {asStored.Text.Length} characters where the same word stored clean shows {asClean.Text.Length}: the white space it was stored with is drawn.");
+                if (Math.Abs(asStored.Height - asClean.Height) > 1)
+                    throw new Exception($"At {width} points the row of {word.Id} is {asStored.Height:0.#} points high with the word as stored and {asClean.Height:0.#} with the same word stored clean.");
+            }
+            var (foundStored, foundClean) = (FoundRows(stored.Found), FoundRows(clean.Found));
+            for (var index = 0; index < foundStored.Length; index++)
+            {
+                if (foundStored[index].Text != foundClean[index].Text)
+                    throw new Exception($"Found word {index} shows {foundStored[index].Text.Length} characters where the same word stored clean shows {foundClean[index].Text.Length}: the white space it was stored with is drawn.");
+                if (Math.Abs(foundStored[index].Height - foundClean[index].Height) > 1)
+                    throw new Exception($"At {width} points found word {index} is {foundStored[index].Height:0.#} points high with the word as stored and {foundClean[index].Height:0.#} with the same word stored clean.");
+            }
+        }
+    }),
     // The word page of a phrase: its own two terms in the form, and under them its parts, one
     // line each ("죽다 · to die"). The page is drawn in a host tall enough for all of it and is
     // as high as with the same phrase and parts stored clean; each part's line shows its words
@@ -2530,9 +2609,11 @@ static IEnumerable<string> EveryText(SwiftView node) =>
 // Issue 356: vocabulary as the app reads it. Four words, a second copy of the first and a
 // phrase made of the first two are written to a scratch SQLite database, with the white space
 // a term can be stored with (padded) or without it, and read back through the real
-// NativeResourceStore: the list, the phrase's page and the duplicate scan. Nothing here trims:
-// what comes back without white space was trimmed by the store.
-static (NativeVocabularyCatalog Catalog, NativeVocabularyDetail Phrase, NativeVocabularyDuplicateScan Duplicates)
+// NativeResourceStore: the list, the phrase's page, the duplicate scan, the words of the
+// resource they belong to and what that resource's search for a word to add finds.
+// Nothing here trims: what comes back without white space was trimmed by the store.
+static (NativeVocabularyCatalog Catalog, NativeVocabularyDetail Phrase, NativeVocabularyDuplicateScan Duplicates,
+    IReadOnlyList<NativeResourceVocabularyRow> ResourceWords, IReadOnlyList<NativeResourceVocabularyRow> Found)
     ReadStoredVocabulary(bool padded)
 {
     const string owner = "view-test-owner";
@@ -2548,8 +2629,7 @@ static (NativeVocabularyCatalog Catalog, NativeVocabularyDetail Phrase, NativeVo
     var services = new ServiceCollection();
     services.AddLogging();
     services.AddDbContext<ApplicationDbContext>(options => options
-        .UseSqlite($"Data Source={Path.Combine(directory, "words.sqlite")};Pooling=False")
-        .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning)));
+        .UseSqlite($"Data Source={Path.Combine(directory, "words.sqlite")};Pooling=False"));
     services.AddSingleton<IPreferencesService>(preferences);
     services.AddSingleton<IFileSystemService>(new ScratchViewFiles(directory));
     services.AddSingleton(userScope);
@@ -2595,6 +2675,14 @@ static (NativeVocabularyCatalog Catalog, NativeVocabularyDetail Phrase, NativeVo
                 Add($"w-{index}", terms[index], LexicalUnitType.Word);
             Add("w-copy", copy, LexicalUnitType.Word);
             Add("w-phrase", phrase, LexicalUnitType.Phrase);
+            // A word of the owner's that is in no resource: what the resource's search for a
+            // word to add finds.
+            db.VocabularyWords.Add(new VocabularyWord
+            {
+                Id = "w-loose", UserProfileId = owner, Language = "Korean", LexicalUnitType = LexicalUnitType.Word,
+                TargetLanguageTerm = Stored("죽음\n"), NativeLanguageTerm = Stored(" death\n"),
+                CreatedAt = day, UpdatedAt = day
+            });
             db.PhraseConstituents.Add(new PhraseConstituent { Id = "part-0", PhraseWordId = "w-phrase", ConstituentWordId = "w-0" });
             db.PhraseConstituents.Add(new PhraseConstituent { Id = "part-1", PhraseWordId = "w-phrase", ConstituentWordId = "w-1" });
             db.SaveChanges();
@@ -2613,7 +2701,11 @@ static (NativeVocabularyCatalog Catalog, NativeVocabularyDetail Phrase, NativeVo
             var duplicates = await store.FindOwnedVocabularyDuplicatesAsync(owner, null, 0, 20, default);
             if (!catalog.OwnerValid || !duplicates.OwnerValid)
                 throw new Exception("The store refused the scratch owner, so nothing was read.");
-            return (catalog, detail, duplicates);
+            var resource = await store.GetAsync(owner, "view-test-resource", default)
+                ?? throw new Exception("The store did not return the resource to its owner.");
+            var found = await store.SearchVocabularyAsync(owner, "view-test-resource", "Korean", "죽", default);
+            return (catalog, detail, duplicates,
+                (IReadOnlyList<NativeResourceVocabularyRow>)resource.Vocabulary, found);
         }).GetAwaiter().GetResult();
     }
     finally

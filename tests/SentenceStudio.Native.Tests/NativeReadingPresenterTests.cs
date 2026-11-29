@@ -421,6 +421,45 @@ public sealed class NativeReadingPresenterTests
         Assert.Equal(" 벗\n", stored["shown-by-meaning"].TargetLanguageTerm);
     }
 
+    [Fact]
+    public async Task WordPanel_AResourceWordStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356, the review of pull request #418: a word of the resource itself, tapped in
+        // the passage, opens the panel from the stored word, and the panel showed its meaning
+        // with the white space it was stored with. (Its term is stored clean here: a passage
+        // word is matched to a resource word by the exact stored term, so one stored with
+        // white space is not a resource word's token at all.)
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedReadingAsync(fixture, owner);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var word = await db.VocabularyWords.SingleAsync(item => item.Id == ReadingWordId(owner));
+            word.NativeLanguageTerm = " weather\n";
+            await db.SaveChangesAsync();
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslator("from the translator");
+        using var reading = Presenter(fixture, new ScratchAudioSource(), new ScratchPlayerFactory(), ai);
+        var state = await reading.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await reading.AudioTask;
+        var token = state.Sentences.SelectMany(sentence => sentence.Tokens)
+            .Single(item => item.IsVocabulary);
+        Assert.Equal(ReadingWordId(owner), token.VocabularyWordId);
+
+        state = await reading.TapWordAsync(token.Id);
+
+        Assert.Equal(new NativeReadingWordPanel("날씨가", "weather", false, true, false), state.WordPanel);
+        Assert.Equal(0, ai.Calls);
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().SingleAsync(word => word.Id == ReadingWordId(owner));
+        Assert.Equal("날씨가", stored.TargetLanguageTerm);
+        Assert.Equal(" weather\n", stored.NativeLanguageTerm);
+    }
+
     private static async Task SeedReadingAsync(NativeSliceFixture fixture, string owner)
     {
         await fixture.SeedAsync(owner, wordCount: 0);
