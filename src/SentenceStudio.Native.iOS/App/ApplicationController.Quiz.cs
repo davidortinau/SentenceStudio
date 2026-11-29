@@ -753,7 +753,16 @@ internal sealed partial class ApplicationController
             await ReturnFromQuizAsync();
         else if (_quizState.Sentence is not null
             && _quizState.ErrorKey == NativeText.SaveFailed)
+        {
             _quizState = await _quiz.RetryPendingSentenceAsync(_lifetime.Token);
+            // Issue 359: the write retried was the way back from an ungraded card. The
+            // question is back, so what was typed for the sentence goes, as after Cancel.
+            if (_quizState.Sentence is null)
+            {
+                _sentenceInput = string.Empty;
+                _sentenceDraftRestoredTurn = null;
+            }
+        }
         else if (_quizState.Prompt is not null
             && _quizState.ErrorKey == NativeText.SaveFailed)
         {

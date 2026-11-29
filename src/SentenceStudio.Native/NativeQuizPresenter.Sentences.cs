@@ -14,6 +14,9 @@ public sealed partial class NativeQuizPresenter
     private string? _sentenceInput;
     private ImmutableArray<VocabQuizSentenceGrade> _sentenceResults = [];
     private bool _sentenceCreditApplied;
+    // Issue 359: the write that failed was the way back from an ungraded card. Retry repeats
+    // that one, not the submission's.
+    private bool _sentenceCancelFailed;
 
     public async Task<NativeQuizState> SubmitSentenceAsync(
         string input, CancellationToken cancellationToken = default)
@@ -38,6 +41,8 @@ public sealed partial class NativeQuizPresenter
             if (_sentenceInput is null || State.Sentence is null
                 || State.Phase != NativePhase.Error)
                 return RefuseInvalidAction();
+            if (_sentenceCancelFailed)
+                return await CancelUngradedSentenceCoreAsync(cancellationToken);
             return await SubmitSentenceCoreAsync(_sentenceInput, cancellationToken);
         }
         finally
@@ -59,6 +64,8 @@ public sealed partial class NativeQuizPresenter
         if (entries.Count == 0)
             return SetState(State with { ErrorKey = NativeText.AnswerRequired });
 
+        // Grading again from a card whose Cancel was not saved: the learner stays on the card.
+        _sentenceCancelFailed = false;
         if (_sentenceCreditApplied
             && string.Equals(_sentenceInput, input, StringComparison.Ordinal))
         {
@@ -217,7 +224,9 @@ public sealed partial class NativeQuizPresenter
         item.SessionTextCorrect += receipt.SuccessCount;
         if (receipt.SuccessCount > 0)
             item.WasCorrectThisSession = true;
-        _totalTurns += receipt.Results.Length;
+        // A sentence that could not be graded is not a turn: nothing was scored, and sent
+        // again once grading is back it would be counted twice (review of issue 359).
+        _totalTurns += receipt.Results.Count(result => !result.GradeUnavailable);
         _correctCount += receipt.SuccessCount;
         _sentenceCreditApplied = true;
         pendingWrites.MarkPending(_launch.UserId);
@@ -328,5 +337,6 @@ public sealed partial class NativeQuizPresenter
         _sentenceInput = null;
         _sentenceResults = [];
         _sentenceCreditApplied = false;
+        _sentenceCancelFailed = false;
     }
 }

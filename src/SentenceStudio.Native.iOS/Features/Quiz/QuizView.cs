@@ -119,6 +119,17 @@ internal static class QuizView
                 if (state.Phase == NativePhase.Feedback && besideSubmit is null)
                     QuizFeedbackView.Add(items, state, style, text, overrideAsCorrect, next);
                 break;
+            // Before the question's own save error: a sentence card keeps its question
+            // (Prompt) in the state, so the case below would draw the question, with no
+            // answer controls in Sentence mode, in place of the card (review of issue 359).
+            case NativePhase.Error when state.Sentence is not null:
+                QuizSentenceView.Add(items, state, sentenceInput, busy, style, text,
+                    sentenceChanged, submitSentence, cancelSentence,
+                    continueAfterSentence);
+                if (canRetry)
+                    items.Add(style.PrimaryButton(text(NativeText.Retry), retry)
+                        .WithAccessibilityIdentifier("native.quiz.sentence.retry"));
+                break;
             case NativePhase.Error when state.Prompt is not null
                 && state.ErrorKey == NativeText.SaveFailed
                 && state.Destination != NativeDestination.QuizSummary:
@@ -132,14 +143,6 @@ internal static class QuizView
                 if (canRetry)
                     items.Add(style.PrimaryButton(text(NativeText.Retry), retry)
                         .WithAccessibilityIdentifier("native.quiz.retry"));
-                break;
-            case NativePhase.Error when state.Sentence is not null:
-                QuizSentenceView.Add(items, state, sentenceInput, busy, style, text,
-                    sentenceChanged, submitSentence, cancelSentence,
-                    continueAfterSentence);
-                if (canRetry)
-                    items.Add(style.PrimaryButton(text(NativeText.Retry), retry)
-                        .WithAccessibilityIdentifier("native.quiz.sentence.retry"));
                 break;
             case NativePhase.Summary:
             case NativePhase.Error when state.Destination == NativeDestination.QuizSummary:

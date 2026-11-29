@@ -730,6 +730,9 @@ public sealed partial class NativeQuizPresenter
     /// still unanswered. The saved snapshot holds the submission, so it is saved again without
     /// it: otherwise Resume would open the same card. A submission with any graded sentence
     /// is refused: it goes on through <see cref="ContinueSentenceShortcutAsync"/>.
+    /// When that save fails the card stays, with its results and the save error, and the
+    /// saved snapshot still holds the submission; <see cref="RetryPendingSentenceAsync"/>
+    /// then repeats this command, not the submission.
     /// </summary>
     public async Task<NativeQuizState> CancelUngradedSentenceAsync(
         CancellationToken cancellationToken = default)
@@ -737,38 +740,46 @@ public sealed partial class NativeQuizPresenter
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            if (_launch is null || !HasOwner(_launch.UserId)
-                || State.Sentence is null || State.IsSentenceSubmitting
-                || State.Phase != NativePhase.Ready
-                || _pending is not null || _turnIndex >= _round.Count
-                || !_sentenceCreditApplied || _sentenceResults.IsDefaultOrEmpty
-                || !_sentenceResults.All(result => result.GradeUnavailable))
-                return RefuseInvalidAction();
-
-            var previousSubmission = _sentenceSubmissionId;
-            var previousInput = _sentenceInput;
-            var previousResults = _sentenceResults;
-            ResetSentenceSubmission();
-            try
-            {
-                await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
-                return SetState(QuestionState(graded: false)
-                    with { HasPendingSync = _pendingSync });
-            }
-            catch (DbUpdateException ex)
-            {
-                _sentenceSubmissionId = previousSubmission;
-                _sentenceInput = previousInput;
-                _sentenceResults = previousResults;
-                _sentenceCreditApplied = true;
-                logger.LogWarning(ex, "Leaving an ungraded sentence was not saved.");
-                return SetState(State with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.SaveFailed });
-            }
+            return await CancelUngradedSentenceCoreAsync(cancellationToken);
         }
         finally
         {
             _gate.Release();
+        }
+    }
+
+    private async Task<NativeQuizState> CancelUngradedSentenceCoreAsync(
+        CancellationToken cancellationToken)
+    {
+        if (_launch is null || !HasOwner(_launch.UserId)
+            || State.Sentence is null || State.IsSentenceSubmitting
+            || !(State.Phase == NativePhase.Ready
+                || State.Phase == NativePhase.Error && _sentenceCancelFailed)
+            || _pending is not null || _turnIndex >= _round.Count
+            || !_sentenceCreditApplied || _sentenceResults.IsDefaultOrEmpty
+            || !_sentenceResults.All(result => result.GradeUnavailable))
+            return RefuseInvalidAction();
+
+        var previousSubmission = _sentenceSubmissionId;
+        var previousInput = _sentenceInput;
+        var previousResults = _sentenceResults;
+        ResetSentenceSubmission();
+        try
+        {
+            await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
+            return SetState(QuestionState(graded: false)
+                with { HasPendingSync = _pendingSync });
+        }
+        catch (DbUpdateException ex)
+        {
+            _sentenceSubmissionId = previousSubmission;
+            _sentenceInput = previousInput;
+            _sentenceResults = previousResults;
+            _sentenceCreditApplied = true;
+            _sentenceCancelFailed = true;
+            logger.LogWarning(ex, "Leaving an ungraded sentence was not saved.");
+            return SetState(State with {
+                Phase = NativePhase.Error, ErrorKey = NativeText.SaveFailed });
         }
     }
 

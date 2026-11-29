@@ -309,6 +309,18 @@ public sealed class NativeQuizSourceLayoutContractTests
         Assert.Contains("_quiz.SubmitSentenceAsync(", app);
         // The handler refuses a card with a graded sentence, as it refused every result before.
         Assert.Contains("if (!results.All(result => result.GradeUnavailable))", app);
+        // Review of issue 359: a sentence card's state keeps its question, so the page draws
+        // the card's save error before the question's; and when Retry was the way back, what
+        // was typed for the sentence is cleared as after Cancel.
+        var page = Read("Features/Quiz/QuizView.cs");
+        var sentenceError = page.IndexOf(
+            "case NativePhase.Error when state.Sentence is not null:", StringComparison.Ordinal);
+        var questionError = page.IndexOf(
+            "case NativePhase.Error when state.Prompt is not null", StringComparison.Ordinal);
+        Assert.True(sentenceError >= 0 && sentenceError < questionError);
+        var retry = app[app.IndexOf("private async Task RetryQuizAsync()", StringComparison.Ordinal)..];
+        Assert.Contains("_quizState = await _quiz.RetryPendingSentenceAsync(_lifetime.Token);", retry);
+        Assert.Contains("if (_quizState.Sentence is null)", retry);
     }
 
     [Fact]

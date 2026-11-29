@@ -1458,6 +1458,60 @@ var cases = new (string Name, Action Test)[]
             }
         }
     }),
+    // Review of issue 359: when the way back from an ungraded card cannot be saved, the
+    // presenter's state is an error that holds both the card and its question (pinned by
+    // UngradedSentence_CancelThatCannotBeSavedKeepsTheCardAndRetryGoesBack in Native.Tests).
+    // The page drew the question from it, with no answer controls, the card gone. Built here
+    // through the page's own dispatcher, QuizView.Page: the card, its result, the save error
+    // and the card's Retry are there, and Retry is the page's retry action.
+    ("Quiz page: a sentence card whose save failed stays, with its result and Retry (issue 359)", () =>
+    {
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            if (Words(NativeText.SaveFailed) == NativeText.SaveFailed)
+                throw new Exception("The app's strings were not read.");
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            var retried = 0;
+            using var page = QuizView.Page(quizStyle,
+                new NativeQuizState(NativePhase.Error, NativeDestination.VocabularyQuiz,
+                    Prompt: new NativeQuizPrompt("w-1", "죽다", "Korean", null, null,
+                        IsTargetLanguagePrompt: true, ShowWrittenPrompt: true, CanPlayPromptAudio: false,
+                        ShowPhoto: false, TargetLanguageEngaged: true),
+                    Mode: "Sentence", ErrorKey: NativeText.SaveFailed, CurrentTurn: 1, TurnsInRound: 10,
+                    Sentence: new NativeQuizSentencePrompt("w-1", "죽다", "Korean"), TurnId: "t-1")
+                {
+                    SentenceResults = [new SentenceStudio.Shared.Models.VocabQuizSentenceGrade(
+                        "죽다 sentence", false, "", null, null, "", "", "", "", GradeUnavailable: true)]
+                },
+                new QuizViewInputs("", false, false, CanRetry: true, false, "죽다 sentence"),
+                Words,
+                new QuizActions(_ => { }, _ => { }, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, () => { }, () => { }, () => { }, () => { },
+                    Retry: () => retried++, () => { }, () => { }, _ => { }, (_, _) => { }, () => { },
+                    () => { }, _ => { }, () => { }, () => { }, () => { }, _ => { }, _ => { }));
+            var where = $"At {width} points in {language}";
+            if (Find(page, "native.quiz.sentence.screen") is null)
+                throw new Exception($"{where} the sentence card is gone after its save failed: the question is drawn in its place.");
+            if (Find(page, "native.quiz.sentence.result.0") is null)
+                throw new Exception($"{where} the card whose save failed lost its result.");
+            if (Find(page, "native.quiz.sentence.input") is null || Find(page, "native.quiz.sentence.cancel") is null)
+                throw new Exception($"{where} the card whose save failed lost its editor or its header button.");
+            if (!AllText(page).Contains(Words(NativeText.SaveFailed), StringComparison.Ordinal))
+                throw new Exception($"{where} the page does not say the save failed.");
+            if (Find(page, "native.quiz.retry") is not null || Find(page, "native.quiz.footer") is not null)
+                throw new Exception($"{where} the question's own Retry or footer is drawn with the sentence card.");
+            var retry = Find(page, "native.quiz.sentence.retry")
+                ?? throw new Exception($"{where} the card whose save failed has no Retry.");
+            if (!retry.IsEnabled || AllText(retry) != Words(NativeText.Retry))
+                throw new Exception($"{where} the card's Retry is disabled or does not read as the app's Retry.");
+            retry.InvokeAction();
+            if (retried != 1)
+                throw new Exception($"{where} the card's Retry did not call the page's retry action.");
+        }
+    }),
     // Issue 260, the Captain's follow-up: the YouTube pages' badges, Retry and Select All New
     // keep one line beside a title that truncates. The rows are the pages' own (issue 345):
     // YouTubeImportView.ImportRow and YouTubeChannelView.VideoRow, called as the issue 277 case
