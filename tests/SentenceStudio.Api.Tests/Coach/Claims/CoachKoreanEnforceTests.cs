@@ -232,6 +232,9 @@ public sealed class CoachKoreanEnforceTests
     [InlineData("en-US", false)]
     [InlineData("en", false)]
     [InlineData("en-GB", false)]
+    [InlineData("en_US", false)]
+    [InlineData("enm-GB", true)]
+    [InlineData("eng", true)]
     public void The_language_predicate_is_unchanged(string tag, bool expectedSuppression)
     {
         CoachTurnGroundingEvaluator

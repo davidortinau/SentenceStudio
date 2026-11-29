@@ -302,7 +302,7 @@ public static class CoachDeterministicCopy
     internal const string HintOrAnswerQuestionKorean = "\uD78C\uD2B8\uB97C \uB4DC\uB9B4\uAE4C\uC694, \uC815\uB2F5\uC744 \uC54C\uB824 \uB4DC\uB9B4\uAE4C\uC694?";
 
     internal static string HintOrAnswerQuestion(string? displayLanguageTag) =>
-        displayLanguageTag is not null && displayLanguageTag.StartsWith("ko", StringComparison.OrdinalIgnoreCase)
+        CoachLanguageProfile.IsLanguage(displayLanguageTag, "ko")
             ? HintOrAnswerQuestionKorean
             : HintOrAnswerQuestionEnglish;
 
@@ -397,7 +397,7 @@ public static class CoachDeterministicCopy
     internal static string ComposeLatestStudyAnswer(
         DateOnly? lastDate, int? daysSince, bool isCorrection, string displayLanguageTag)
     {
-        var isKo = displayLanguageTag.StartsWith("ko", StringComparison.OrdinalIgnoreCase);
+        var isKo = CoachLanguageProfile.IsLanguage(displayLanguageTag, "ko");
         var preamble = isCorrection
             ? (isKo ? LatestStudyCorrectionPreambleKo : LatestStudyCorrectionPreambleEn)
             : string.Empty;
