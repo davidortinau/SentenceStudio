@@ -31,7 +31,8 @@ import re
 import shlex
 import sys
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 ADMIN_SCRIPTS = ("admin-api.sh", "admin-feedback-issue.sh")
 SHELL_KEYWORDS = ("for", "while", "until", "if", "then", "else", "elif", "do", "done", "fi", "case", "esac", "in", "time", "!")
@@ -270,6 +271,22 @@ def markdown(record):
     return "\n".join(lines)
 
 
+def his_time(at):
+    """A record's time (UTC, 2026-11-30T01:41:07Z) as the Captain reads it in the report: his
+    own zone's clock (FEEDBACK_TZ, America/Chicago by default), "2026-11-29 7:41 PM CST". A time
+    that cannot be read is shown as it is."""
+    try:
+        moment = datetime.strptime(at or "", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return (at or "")[:16]
+    try:
+        zone = ZoneInfo(os.environ.get("FEEDBACK_TZ") or "America/Chicago")
+    except (KeyError, ValueError, OSError):
+        zone = ZoneInfo("America/Chicago")
+    moment = moment.astimezone(zone)
+    return f"{moment:%Y-%m-%d} {moment.hour % 12 or 12}:{moment:%M %p %Z}"
+
+
 def report(path, last):
     if not os.path.exists(path):
         print(f"No usage recorded yet ({path}).")
@@ -277,14 +294,14 @@ def report(path, last):
     records = [r for r in read_events(open(path, encoding="utf-8"))]
     if last:
         records = records[-last:]
-    print(f"{'when (UTC)':<17} {'stage':<7} {'issue':>5} {'model':<18} {'time':>10} {'turns':>5} {'in':>9} {'out':>8} {'cache rd':>11} {'cost':>7} {'tools':>5}  result")
+    print(f"{'when':<23} {'stage':<7} {'issue':>5} {'model':<18} {'time':>10} {'turns':>5} {'in':>9} {'out':>8} {'cache rd':>11} {'cost':>7} {'tools':>5}  result")
     totals = {}
     for r in records:
         tokens = r.get("tokens") or {}
         model = (list((r.get("models") or {}).keys()) or [r.get("model_requested") or "?"])[0].replace("claude-", "")
         cost = r.get("cost_usd")
         wall = r.get("wall_seconds", r.get("session_seconds"))
-        print(f"{(r.get('at') or '')[:16]:<17} {(r.get('stage') or ''):<7} {str(r.get('issue') or ''):>5} {model:<18} "
+        print(f"{his_time(r.get('at')):<23} {(r.get('stage') or ''):<7} {str(r.get('issue') or ''):>5} {model:<18} "
               f"{duration(wall):>10} {str(r.get('turns') or ''):>5} {tokens.get('input', 0):>9,} {tokens.get('output', 0):>8,} "
               f"{tokens.get('cache_read', 0):>11,} {('$%.2f' % cost) if isinstance(cost, (int, float)) else 'n/a':>7} "
               f"{r.get('tool_calls', 0):>5}  {(r.get('result_line') or '')[:60]}")

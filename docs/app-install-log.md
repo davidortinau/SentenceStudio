@@ -7,7 +7,9 @@ answers is dated against the deploy log, a fault in a native screen against this
 
 Each line gives:
 
-- the time the install finished, in UTC, by this Mac's clock;
+- the time the install finished, in UTC, by this Mac's clock. Lines written from 2026-11-29
+  on have the same moment on the Captain's own clock in brackets after it, as in
+  `(7:41 PM CST Nov 29)`: that is for him to read. A report is dated against the UTC time;
 - the commit the app was built from, and its subject. `git show <commit>:<path>` reads the
   code that build ran, and `git merge-base --is-ancestor <fix> <commit>` says whether it had a
   fix. The script keeps the commit it built in the checkout's git directory, so the usual

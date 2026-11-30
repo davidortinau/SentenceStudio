@@ -29,9 +29,9 @@ from the app or directly on GitHub). One per pass, the oldest open issue that is
   user, below).
 - **Filed from the app** by the feedback button (author `app/sentence-studio-feedback`), whenever
   it was filed.
-- **Filed by the Captain on GitHub** at or after 2026-11-19 02:00 UTC (the evening of
-  2026-11-18 in the US). His issues from before then are the planning backlog and are not swept
-  in; to have one worked, run `scripts/admin-feedback-check.sh --fix-only <number>`.
+- **Filed by the Captain on GitHub** at or after 8:00 PM Central on 2026-11-18 (2026-11-19
+  02:00 UTC, which is how the script holds it). His issues from before then are the planning
+  backlog and are not swept in; to have one worked, run `scripts/admin-feedback-check.sh --fix-only <number>`.
 
 An issue anyone else opened is never taken: the repository is public. An issue labelled
 `go:no`, `go:needs-research`, `type:spike`, `type:epic` or any `squad` label is not taken
@@ -363,9 +363,21 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     about a minute, or as soon as the session before it ends.
   - The loop stops after two failed passes in a row and then waits an hour
     (`state/loop-paused-until`; delete it to start again sooner), and after 40 passes.
-  - At most 36 fix sessions start in a UTC day (`FEEDBACK_DAILY_CAP`; 12 until 2026-11-25,
+  - At most 36 fix sessions start in a day (`FEEDBACK_DAILY_CAP`; 12 until 2026-11-25,
     raised by the Captain when follow-ups began to be filed by themselves), counted in
-    `usage.jsonl`, so a queue cannot use up the week's limit. Triage still runs when it is due.
+    `usage.jsonl`, so a queue cannot use up the week's limit. The day is the UTC day: for the
+    Captain it runs from 6:00 PM to 6:00 PM in winter (CST) and from 7:00 PM in summer (CDT),
+    and the status issue says when the count starts again. Triage still runs when it is due.
+  - **Every time the Captain reads is on his own clock.** He is in St. Louis, and asked on
+    2026-11-29 that no time be shown to him in UTC. The status issue, the runner's comments on
+    issues and pull requests, the bridge's note, a follow-up pass's heading in a session's log
+    and `scripts/admin-feedback-usage.py report` show Central time, as in "7:41 PM CST" (the
+    zone is `FEEDBACK_TZ`, `America/Chicago` by default). The sessions write theirs the same
+    way (`docs/admin-feedback-fix.md`, "The activity log"; "The summary" below). What the
+    scripts themselves read keeps UTC: the names of the runs' files, `history.log`,
+    `usage.jsonl`, the files under `state/`. `docs/deploy-log.md` and
+    `docs/app-install-log.md` keep the UTC time a report is dated against, and each new line
+    has his own time after it in brackets.
   - An issue is still worked once: one that ended diagnosed, stuck or failed waits for the
     Captain (remove `feedback-attempted` to have it worked again).
   - When a session starts, the app says so on the issue (or, for a follow-up pass, on the pull
@@ -836,6 +848,13 @@ or `RESULT: failed`. Then, short and plain, to the Captain:
 - **Token expiry.** When `expiresAtUtc` is 7 days away or less, say so first: "The agent token
   expires on <date>. Create a new one in the portal and replace the Key Vault secret."
 - When there was nothing new, say "No new reports" under the first line rather than nothing.
+
+A time you write in the summary is on the Captain's own clock, not in UTC: he is in St. Louis
+(Central time), so "the newest was filed at 7:41 PM CST on 2026-11-29". The reports' own
+fields are in UTC and you cannot run `date`, so convert them before you write them: Central
+is 6 hours behind UTC from the first Sunday of November to the second Sunday of March (CST),
+and 5 hours behind for the rest of the year (CDT). An evening in St. Louis is the next day in
+UTC, so mind the date.
 
 ## Failures
 

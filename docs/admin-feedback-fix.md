@@ -81,7 +81,8 @@ result and stop; the Captain will read them.
    The reports' codes give the time of each flag, and a flag can only follow its turn.
    `docs/deploy-log.md` says what production ran then: one line per deploy, with its time in
    UTC and the commit deployed, and production runs a line's commit until the next line's
-   time. Read it on `origin/main` (`git fetch origin main`, then
+   time. Date a flag against the UTC time, which is what the reports' codes are in; the time
+   in brackets after it on newer lines is the same moment on the Captain's clock, for him. Read it on `origin/main` (`git fetch origin main`, then
    `git show origin/main:docs/deploy-log.md`): the Captain commits a deploy's line after the
    deploy, so your branch may not have the newest. `git merge-base --is-ancestor <fix> <commit>`
    says whether that build had a fix. A flag older than the log's first line is dated against
@@ -95,8 +96,9 @@ result and stop; the Captain will read them.
    **A fault in a native screen** (a layout, a control, a flow in the native iOS app) is shown
    by the build installed on the phone, not by the server's. `docs/app-install-log.md` says
    what each of the Captain's phones ran: one line per install made by `scripts/ios-phone.sh`,
-   with its time in UTC, the commit built and the phone, and a phone runs a line's commit
-   until that phone's next line. Read it on `origin/main` too, and date the report against it
+   with its time in UTC (and, on newer lines, the Captain's own time in brackets after it),
+   the commit built and the phone, and a phone runs a line's commit until that phone's next
+   line. Read it on `origin/main` too, and date the report against it
    the same way. It records only that script's installs on those phones: an install made
    another way has no line, a line marked `built with uncommitted changes` is its commit plus
    something the log cannot name, and a report from before the log's first line, or from any
@@ -180,7 +182,12 @@ in the pull request why each such change belongs to the fix.
 ## The activity log
 
 Keep it as you go, not at the end: one short entry per step, with the time read from the
-clock (`date`), never estimated, what you ran or read, what you found and what you decided.
+clock, never estimated, what you ran or read, what you found and what you decided. Write the
+time on the Captain's own clock, not in UTC: he is in St. Louis and reads these logs.
+`TZ=America/Chicago date '+%-I:%M %p %Z'` prints it ("7:41 PM CST"); give the date too in
+the first entry and when the day changes. The same holds for every time you write for him, in
+the log, the pull request and a comment: when you quote one from a report, a GitHub page or a
+log that is in UTC, convert it and say it in his.
 Include dead ends. It is the history of your process, so write what happened, including what
 went wrong.
 

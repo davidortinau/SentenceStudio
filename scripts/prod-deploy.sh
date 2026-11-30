@@ -161,8 +161,10 @@ wait_healthy() {
 }
 
 # One line in docs/deploy-log.md for the deploy that made the API revision $1: when that
-# revision was created (Azure's time, in UTC), the commit deployed and its subject, and
-# the revision's name. A revision already in the log is not written twice, so after can be
+# revision was created (Azure's time, in UTC, and after it in brackets the same moment on the
+# Captain's own clock, FEEDBACK_TZ or America/Chicago, for him to read), the commit deployed
+# and its subject, and the revision's name. A revision already in the log is not written
+# twice, so after can be
 # rerun. Nothing is committed.
 #
 # The commit is the one deploy shipped when this checkout made the revision (after kept it
@@ -183,12 +185,16 @@ record_deploy() {
     --query properties.createdTime -o tsv)
   read -r epoch when < <(python3 -I -c 'import re, sys
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 try:
     t = datetime.fromisoformat(re.sub(r"\.\d+", "", sys.argv[1].strip()).replace("Z", "+00:00"))
     if t.tzinfo is None: t = t.replace(tzinfo=timezone.utc)
-    print(int(t.timestamp()), t.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+    try: his = t.astimezone(ZoneInfo(sys.argv[2] or "America/Chicago"))
+    except (KeyError, ValueError, OSError): his = t.astimezone(ZoneInfo("America/Chicago"))
+    print(int(t.timestamp()), t.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+          "(%d:%s %d)" % (his.hour % 12 or 12, his.strftime("%M %p %Z %b"), his.day))
 except ValueError:
-    print()' "$created") || true
+    print()' "$created" "${FEEDBACK_TZ:-}") || true
   mark=$(git rev-parse --git-path "$DEPLOYED" 2>/dev/null) || mark=
   if [ -n "$mark" ] && [ -f "$mark" ] && read -r mark_revision mark_commit < "$mark" \
      && [ "$mark_revision" = "$revision" ] && git cat-file -e "$mark_commit^{commit}" 2>/dev/null; then
