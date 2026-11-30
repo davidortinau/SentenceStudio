@@ -606,6 +606,90 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         using var all = VocabularyWordEditView.Page(open, style, key => key, WordActions());
         Assert(Find(all, "native.vocabulary.edit.resources.add") is null);
     }),
+    // Issue 495: Check Translation on a vocabulary entry.
+    ("Word editor: Check Translation follows Find Duplicates, with its result and the suggestion to use", () =>
+    {
+        var open = WordState(history: false);
+        var used = 0;
+        var checkedNow = 0;
+        SwiftView? registered = null;
+        var actions = WordActions() with
+        {
+            CheckTranslation = () => checkedNow++, UseSuggestedTranslation = () => used++,
+            RegisterCheckTranslation = view => registered = view
+        };
+        using (var idle = VocabularyWordEditView.Page(open, style, key => key, actions))
+        {
+            var terms = Parent(idle, "native.vocabulary.edit.duplicates")
+                ?? throw new Exception("Find Duplicates is missing.");
+            var ids = terms.Children.Select(row => row.AccessibilityIdentifier).ToArray();
+            Assert(ids[^2] == "native.vocabulary.edit.duplicates"
+                && ids[^1] == "native.vocabulary.edit.translation.check");
+            var check = terms.Children[^1];
+            Assert(check.IsEnabled && ReferenceEquals(check, registered));
+            Assert(EveryText(check).Contains("VocabWordEdit_CheckTranslation"));
+            Assert(Find(idle, "native.vocabulary.edit.translation.result") is null);
+            Assert(Find(idle, "native.vocabulary.edit.translation.use") is null);
+        }
+        var suggestion = new VocabularyTranslationCheckState(false,
+            VocabularyTranslationCheckOutcome.Suggestion, "따라 말하다", "do",
+            "to repeat (after someone)", "It means saying something after another person.",
+            VocabularyTranslationCheckState.LanguageOf(open.Draft!));
+        string Words(string key) => key == "VocabWordEdit_TranslationSuggestion"
+            ? "{0} is not {1}: {2}" : key;
+        // The editor shows the term that was checked.
+        var checkedWord = open with
+        {
+            Draft = open.Draft! with { TargetTerm = "따라 말하다" }, TranslationCheck = suggestion
+        };
+        using (var suggested = VocabularyWordEditView.Page(checkedWord, style, Words, actions))
+        {
+            var result = Find(suggested, "native.vocabulary.edit.translation.result")
+                ?? throw new Exception("The check's result is missing.");
+            // The result names what it checked and the suggestion, in words.
+            Assert(EveryText(result).Contains("do is not 따라 말하다: to repeat (after someone)"));
+            var reason = Find(suggested, "native.vocabulary.edit.translation.explanation")
+                ?? throw new Exception("The check's reason is missing.");
+            Assert(EveryText(reason).Contains("It means saying something after another person."));
+            var use = Find(suggested, "native.vocabulary.edit.translation.use")
+                ?? throw new Exception("Use Suggested Translation is missing.");
+            Assert(use.IsEnabled && EveryText(use).Contains("VocabWordEdit_UseSuggestedTranslation"));
+            var terms = Parent(suggested, "native.vocabulary.edit.translation.use")!;
+            Assert(terms.Kind == "section" && terms.Text == "VocabWordEdit_VocabularyTerms");
+        }
+        // Another target term in the field: the result stays to read, and Use waits.
+        using (var other = VocabularyWordEditView.Page(
+                   checkedWord with { Draft = checkedWord.Draft! with { TargetTerm = "물" } },
+                   style, Words, actions))
+        {
+            Assert(Find(other, "native.vocabulary.edit.translation.result") is not null);
+            Assert(!Find(other, "native.vocabulary.edit.translation.use")!.IsEnabled);
+        }
+        // Checking: the button waits and says so; a right translation offers nothing to use.
+        using (var checking = VocabularyWordEditView.Page(open with
+               {
+                   TranslationCheck = VocabularyTranslationCheckState.Empty with { Checking = true }
+               }, style, key => key, actions))
+        {
+            var check = Find(checking, "native.vocabulary.edit.translation.check")!;
+            Assert(!check.IsEnabled && EveryText(check).Contains("VocabWordEdit_CheckingTranslation"));
+        }
+        using (var right = VocabularyWordEditView.Page(open with
+               {
+                   TranslationCheck = suggestion with
+                   {
+                       Outcome = VocabularyTranslationCheckOutcome.Accurate, Suggestion = null
+                   }
+               }, style, key => key, actions))
+        {
+            Assert(Find(right, "native.vocabulary.edit.translation.result") is not null);
+            Assert(Find(right, "native.vocabulary.edit.translation.use") is null);
+        }
+        // A new word has no Find Duplicates and no check (source add mode).
+        using var creating = VocabularyWordEditView.Page(open with { Creating = true }, style, key => key, actions);
+        Assert(Find(creating, "native.vocabulary.edit.translation.check") is null);
+        Assert(used == 0 && checkedNow == 0);
+    }),
     // Captain 2026-11-10: the source's Reference Sentences were missing from the editor.
     ("Word editor: Reference Sentences have Generate, the add row, suggestions and sentences core first", () =>
     {
@@ -629,7 +713,9 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         // keeps its place.
         Assert(sections.Keys.OrderBy(key => key).SequenceEqual(
             [VocabularyEditSection.Examples, VocabularyEditSection.Resources,
-                VocabularyEditSection.EncodingLabel, VocabularyEditSection.Progress]));
+                VocabularyEditSection.EncodingLabel, VocabularyEditSection.Progress,
+                // Issue 495: the terms card shows the translation check, so it refills too.
+                VocabularyEditSection.Terms]));
         Assert(Parent(page, "native.vocabulary.edit.examples.generate")?.Text == "RefSentences_Title");
         Assert(Find(page, "native.vocabulary.edit.examples.generate")?.IsEnabled == true);
         // Add needs a sentence (source); the empty text is not shown beside sentences.

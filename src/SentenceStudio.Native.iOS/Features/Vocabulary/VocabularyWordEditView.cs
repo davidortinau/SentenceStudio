@@ -18,7 +18,11 @@ internal sealed record VocabularyEditActions(
     VocabularyExampleActions Examples,
     Action<VocabularyEditSection, SwiftView>? RegisterSection = null,
     Action<VocabularyLearnerAction>? Mark = null,
-    Action? Discard = null);
+    Action? Discard = null,
+    Action? CheckTranslation = null,
+    Action? UseSuggestedTranslation = null,
+    Action<SwiftView>? RegisterCheckTranslation = null,
+    Action<SwiftView?>? RegisterUseSuggestedTranslation = null);
 
 /// <summary>Source ReferenceSentencesSection's actions (a sentence by its ID, a suggestion by its key).</summary>
 internal sealed record VocabularyExampleActions(
@@ -33,10 +37,11 @@ internal sealed record VocabularyExampleActions(
 
 /// <summary>
 /// The parts of the editor the coordinator changes in place: the Reference Sentences and
-/// Resource Associations cards (each in its own slot, so the page keeps its scroll) and the
-/// encoding label, which counts the sentences.
+/// Resource Associations cards (each in its own slot, so the page keeps its scroll), the
+/// encoding label, which counts the sentences, and the Vocabulary Terms card, which shows the
+/// translation check.
 /// </summary>
-internal enum VocabularyEditSection { Examples, Resources, EncodingLabel, Progress }
+internal enum VocabularyEditSection { Examples, Resources, EncodingLabel, Progress, Terms }
 
 internal static partial class VocabularyWordEditView
 {
@@ -103,23 +108,8 @@ internal static partial class VocabularyWordEditView
         if (notices.Count > 0)
             fields.Add(Views.Section(string.Empty, notices.ToArray()));
 
-        // Source: the Vocabulary Terms header carries Find Duplicates for an existing word;
-        // in the Form it is the Section's last row, after the terms it checks.
-        SwiftView? findDuplicates = null;
-        if (!creating)
-        {
-            findDuplicates = NativeForm.Action(style, Views.Button(Views.Label(
-                        text("VocabWordEdit_FindDuplicates"), "doc.on.doc"), actions.FindDuplicates)
-                .WithAccessibilityIdentifier("native.vocabulary.edit.duplicates"));
-            findDuplicates.IsEnabled = state.CanFindDuplicates;
-        }
-        fields.Add(CardWithHeaderAction(style, "VocabWordEdit_VocabularyTerms", text,
-            findDuplicates,
-            TargetField(state, style, text, actions),
-            TextField("VocabWordEdit_NativeLanguageTerm",
-                "VocabWordEdit_NativePlaceholder", "native.vocabulary.edit.native",
-                draft.NativeTerm, nameof(draft.NativeTerm), state, style, text,
-                actions)));
+        fields.Add(Section(VocabularyEditSection.Terms,
+            TermsCard(state, style, text, actions), actions));
         fields.AddRange(EncodingCard(detail, state, style, text, actions));
         // Source: Reference Sentences for an existing word.
         if (!creating)
@@ -182,6 +172,87 @@ internal static partial class VocabularyWordEditView
         // Save last: the trailing place of a confirming action.
         return Views.Toolbar(PageContent(fields, style), delete, save)
             .WithAccessibilityIdentifier("native.vocabulary.edit.page");
+    }
+
+    /// <summary>
+    /// The Vocabulary Terms card: the two terms, then for an existing word Find Duplicates
+    /// (source: in the card's header; in the Form a row after the terms it checks) and Check
+    /// Translation (issue 495) with its result and the suggestion to use.
+    /// </summary>
+    internal static SwiftView TermsCard(
+        VocabularyBrowserEdit state, SourceUiStyle style, Func<string, string> text,
+        VocabularyEditActions actions)
+    {
+        var draft = state.Draft!;
+        var rows = new List<SwiftView>
+        {
+            TargetField(state, style, text, actions),
+            TextField("VocabWordEdit_NativeLanguageTerm",
+                "VocabWordEdit_NativePlaceholder", "native.vocabulary.edit.native",
+                draft.NativeTerm, nameof(draft.NativeTerm), state, style, text, actions)
+        };
+        if (!state.Creating)
+        {
+            var findDuplicates = NativeForm.Action(style, Views.Button(Views.Label(
+                        text("VocabWordEdit_FindDuplicates"), "doc.on.doc"), actions.FindDuplicates)
+                .WithAccessibilityIdentifier("native.vocabulary.edit.duplicates"));
+            findDuplicates.IsEnabled = state.CanFindDuplicates;
+            rows.Add(findDuplicates);
+            if (actions.CheckTranslation is { } check)
+                rows.AddRange(TranslationCheckRows(state, style, text, check, actions));
+        }
+        return Views.Section(text("VocabWordEdit_VocabularyTerms"), rows.ToArray());
+    }
+
+    /// <summary>
+    /// Check Translation, its result in words (the terms it checked, the verdict, the
+    /// suggestion), the AI's reason, and Use Suggested Translation, which fills the field.
+    /// </summary>
+    private static IEnumerable<SwiftView> TranslationCheckRows(
+        VocabularyBrowserEdit state, SourceUiStyle style, Func<string, string> text,
+        Action check, VocabularyEditActions actions)
+    {
+        var useSuggestion = actions.UseSuggestedTranslation;
+        var result = state.TranslationCheck ?? VocabularyTranslationCheckState.Empty;
+        var nameKey = result.Checking
+            ? "VocabWordEdit_CheckingTranslation" : "VocabWordEdit_CheckTranslation";
+        var label = result.Checking
+            ? Views.HStack(Views.IndeterminateProgress(text(nameKey)), Views.Text(text(nameKey)))
+            : Views.Label(text(nameKey), "checkmark.seal");
+        if (result.Checking)
+            label.Spacing = SourceUiLayout.ItemGap;
+        // One accessible name: the spinner and the text would otherwise both be read.
+        var button = NativeForm.Action(style, Views.Button(label, check)
+            .WithAccessibilityLabel(text(nameKey))
+            .WithAccessibilityIdentifier("native.vocabulary.edit.translation.check"));
+        button.IsEnabled = state.CanCheckTranslation;
+        // It needs both terms: VocabularyCoordinator follows typing (as it does for Save).
+        actions.RegisterCheckTranslation?.Invoke(button);
+        yield return button;
+        var offersSuggestion = result.Outcome == VocabularyTranslationCheckOutcome.Suggestion
+            && useSuggestion is not null;
+        // No Use row drawn: the coordinator forgets the last one.
+        if (!offersSuggestion)
+            actions.RegisterUseSuggestedTranslation?.Invoke(null);
+        if (result.Message(text) is not { } message)
+            yield break;
+        yield return NativeForm.Notice(style, message,
+                "native.vocabulary.edit.translation.result", result.IsError)
+            .WithAccessibilityAnnouncement(message);
+        if (result.Explanation is { } explanation)
+            yield return style.Text(Views.Text(explanation),
+                    SourceTextRole.Body2, SourceTextTone.Secondary)
+                .WithAccessibilityIdentifier("native.vocabulary.edit.translation.explanation");
+        if (offersSuggestion)
+        {
+            var use = NativeForm.Action(style, text("VocabWordEdit_UseSuggestedTranslation"),
+                "arrow.down.doc", useSuggestion!, "native.vocabulary.edit.translation.use");
+            // Only for the target term and language that were checked: VocabularyCoordinator
+            // follows typing, so a suggestion for another term cannot be put on this one.
+            use.IsEnabled = state.CanUseSuggestedTranslation;
+            actions.RegisterUseSuggestedTranslation?.Invoke(use);
+            yield return use;
+        }
     }
 
     /// <summary>A card's Section, which the coordinator refills in place when only it changed.</summary>

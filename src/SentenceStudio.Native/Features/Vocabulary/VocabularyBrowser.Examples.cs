@@ -421,5 +421,7 @@ internal partial class VocabularyBrowser
         _writingExample = false;
         _exampleMessage = null;
         _exampleMessageIsError = false;
+        // The same moments end the word's translation check.
+        ResetTranslationCheck();
     }
 }

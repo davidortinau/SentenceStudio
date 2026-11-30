@@ -10284,4 +10284,22 @@
     <value>이 활동을 열 수 없어요. 자료나 기술이 없어졌을 수 있어요.</value>
     <comment>Sam: the prepared activity could not open</comment>
   </data>
+  <data name="VocabWordEdit_CheckTranslation" xml:space="preserve">
+    <value>번역 확인</value>
+  </data>
+  <data name="VocabWordEdit_CheckingTranslation" xml:space="preserve">
+    <value>번역 확인 중…</value>
+  </data>
+  <data name="VocabWordEdit_TranslationLooksRight" xml:space="preserve">
+    <value>"{0}"은(는) "{1}"의 알맞은 번역입니다.</value>
+  </data>
+  <data name="VocabWordEdit_TranslationSuggestion" xml:space="preserve">
+    <value>"{0}"은(는) "{1}"의 올바른 번역이 아닐 수 있습니다. 제안: "{2}".</value>
+  </data>
+  <data name="VocabWordEdit_UseSuggestedTranslation" xml:space="preserve">
+    <value>제안된 번역 사용</value>
+  </data>
+  <data name="VocabWordEdit_CheckTranslationFailed" xml:space="preserve">
+    <value>번역을 확인하지 못했습니다. 다시 시도하세요.</value>
+  </data>
 </root>

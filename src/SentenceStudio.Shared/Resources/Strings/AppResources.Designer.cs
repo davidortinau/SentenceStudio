@@ -23027,6 +23027,33 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Checking translation….
+        /// </summary>
+        internal static string VocabWordEdit_CheckingTranslation {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_CheckingTranslation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check Translation.
+        /// </summary>
+        internal static string VocabWordEdit_CheckTranslation {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_CheckTranslation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The translation could not be checked. Try again..
+        /// </summary>
+        internal static string VocabWordEdit_CheckTranslationFailed {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_CheckTranslationFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Confirm Delete.
         /// </summary>
         internal static string VocabWordEdit_ConfirmDelete {
@@ -23882,6 +23909,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a good translation of &quot;{1}&quot;..
+        /// </summary>
+        internal static string VocabWordEdit_TranslationLooksRight {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_TranslationLooksRight", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; may not be the right translation of &quot;{1}&quot;. Suggested: &quot;{2}&quot;..
+        /// </summary>
+        internal static string VocabWordEdit_TranslationSuggestion {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_TranslationSuggestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Unknown.
         /// </summary>
         internal static string VocabWordEdit_Unknown {
@@ -23905,6 +23950,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabWordEdit_UpdatedSuccess {
             get {
                 return ResourceManager.GetString("VocabWordEdit_UpdatedSuccess", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use Suggested Translation.
+        /// </summary>
+        internal static string VocabWordEdit_UseSuggestedTranslation {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_UseSuggestedTranslation", resourceCulture);
             }
         }
 
