@@ -55,7 +55,85 @@ public class GeneratedResourceCompileItemTests
                 "a second copy of the generated class anywhere else would define AppResources twice");
     }
 
-    private static List<string> CompileItemsAfterResourceGeneration(string project)
+    /// <summary>
+    /// The dependency guard (<c>scripts/validate-platform-neutral-dependencies.py</c>) builds a
+    /// copy of the sources that leaves the tracked designer out, and its
+    /// <c>scripts/platform-neutral-guard/Observe.targets</c> sends the generator's output to the
+    /// intermediate folder. That build has one designer, the generated one. Naming the
+    /// source-tree file to the compiler there stops it with CS2001 ("could not be found"), which
+    /// is what the first fix for issue 410 did.
+    /// </summary>
+    [Fact]
+    public void AppResourcesDesigner_ReachesTheCompilerOnceAndExists_WhenTheSourcesOmitItAndGenerationIsRedirected()
+    {
+        var repoRoot = FindRepoRoot();
+        var sharedDirectory = Path.Combine(repoRoot, "src", "SentenceStudio.Shared");
+        var snapshot = Path.Combine(Path.GetTempPath(), $"designer-snapshot-{Guid.NewGuid():N}");
+        var snapshotShared = Path.Combine(snapshot, "src", "SentenceStudio.Shared");
+        var snapshotStrings = Path.Combine(snapshotShared, "Resources", "Strings");
+
+        try
+        {
+            // The project file and its resources, without the designer, as the guard's copy has
+            // them. Nothing else of the project is needed to generate the resources.
+            Directory.CreateDirectory(snapshotStrings);
+            File.Copy(
+                Path.Combine(repoRoot, "Directory.Packages.props"),
+                Path.Combine(snapshot, "Directory.Packages.props"));
+            var project = Path.Combine(snapshotShared, "SentenceStudio.Shared.csproj");
+            File.Copy(Path.Combine(sharedDirectory, "SentenceStudio.Shared.csproj"), project);
+            foreach (var resx in Directory.GetFiles(
+                         Path.Combine(sharedDirectory, "Resources", "Strings"), "*.resx"))
+            {
+                File.Copy(resx, Path.Combine(snapshotStrings, Path.GetFileName(resx)));
+            }
+
+            // The same redirect Observe.targets makes, without its recording task.
+            var redirect = Path.Combine(snapshot, "redirect.targets");
+            File.WriteAllText(
+                redirect,
+                """
+                <Project>
+                  <ItemGroup>
+                    <EmbeddedResource Update="Resources/Strings/AppResources.resx">
+                      <StronglyTypedFileName>$(IntermediateOutputPath)AppResources.Designer.cs</StronglyTypedFileName>
+                    </EmbeddedResource>
+                  </ItemGroup>
+                </Project>
+                """);
+
+            // The copy is not restored: it reads the restore of the real project, which this test
+            // run's own build made. It writes only under the copy.
+            var compileItems = CompileItemsAfterResourceGeneration(
+                project,
+                $"-p:CustomAfterMicrosoftCommonTargets={redirect}",
+                $"-p:MSBuildProjectExtensionsPath={Path.Combine(sharedDirectory, "obj")}{Path.DirectorySeparatorChar}");
+
+            var designerItems = compileItems
+                .Where(fullPath => Path.GetFileName(fullPath) == DesignerFile)
+                .ToList();
+
+            designerItems.Should().ContainSingle(
+                "the generated designer is the only one this build has, and the compiler must be "
+                + "given it once");
+            File.Exists(designerItems[0]).Should().BeTrue(
+                "the compiler stops with CS2001 when it is given {0}, which is not there",
+                designerItems[0]);
+            Path.GetFullPath(designerItems[0]).Should().StartWith(
+                Path.GetFullPath(Path.Combine(snapshotShared, "obj")),
+                "the redirected generator output is the designer this build compiles");
+        }
+        finally
+        {
+            if (Directory.Exists(snapshot))
+            {
+                Directory.Delete(snapshot, recursive: true);
+            }
+        }
+    }
+
+    private static List<string> CompileItemsAfterResourceGeneration(
+        string project, params string[] extraArguments)
     {
         var resultFile = Path.Combine(Path.GetTempPath(), $"compile-items-{Guid.NewGuid():N}.json");
         var startInfo = new ProcessStartInfo
@@ -84,6 +162,11 @@ public class GeneratedResourceCompileItemTests
                      "-getItem:Compile",
                      $"-getResultOutputFile:{resultFile}",
                  })
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        foreach (var argument in extraArguments)
         {
             startInfo.ArgumentList.Add(argument);
         }
