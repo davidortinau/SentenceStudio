@@ -17,12 +17,13 @@ internal static class QuizSummaryView
 
     /// <summary>
     /// Adds the summary to <paramref name="items"/> and returns the footer that holds
-    /// Continue and Done, or null when there is none.
+    /// Continue and Done, or null when there is none. On the summary of a round that left no
+    /// word the footer holds <paramref name="freshWords"/> (when given) and Done.
     /// </summary>
     internal static SwiftView? Add(
         List<SwiftView> items, NativeQuizState state, bool canRetry,
         SourceUiStyle style, Func<string, string> text,
-        Action continueRound, Action done, Action retry)
+        Action continueRound, Action done, Action retry, Action? freshWords = null)
     {
         items.Add(Views.HStack(
                 Views.Image("book.closed"),
@@ -47,6 +48,13 @@ internal static class QuizSummaryView
                     Statistic(state.RoundsCompleted, text("VocabQuiz_Rounds"),
                         "rounds", style)),
         };
+        // Issue 432: the round left no word to ask. The summary says so, and Continue (which
+        // could only finish the quiz) is not offered. Nothing is saved as complete until Done
+        // or the fresh-words action, so the words do not say that it is (and still hold when
+        // that save fails and this summary returns with the error).
+        if (state.NoWordsLeft)
+            summary.Add(style.Text(Views.Text(text(NativeText.QuizNoWordsLeft)), SourceTextRole.Body1)
+                .WithAccessibilityIdentifier("native.quiz.summary.no-words-left"));
         var results = state.Results.IsDefault ? [] : state.Results;
         for (var index = 0; index < results.Length; index++)
         {
@@ -98,10 +106,15 @@ internal static class QuizSummaryView
             // Issue 225 (Captain, 2026-11-15): Continue and Done stay on screen below the
             // scrolling results, so a landscape phone reaches them without scrolling.
             var actions = new List<SwiftView>();
-            if (state.TotalTurns > 0)
+            if (state.TotalTurns > 0 && !state.NoWordsLeft)
                 actions.Add(style.PrimaryButton(
                         text("VocabQuiz_ContinueQuiz"), continueRound)
                     .WithAccessibilityIdentifier("native.quiz.continue"));
+            // Issue 432 (Captain): with no word left, the offer is fresh words or the way out.
+            if (state.NoWordsLeft && freshWords is not null)
+                actions.Add(style.PrimaryButton(
+                        text(NativeText.QuizFreshWords), freshWords)
+                    .WithAccessibilityIdentifier("native.quiz.fresh-words"));
             actions.Add(style.SecondaryButton(
                     text(NativeText.Done), done)
                 .WithAccessibilityIdentifier("native.quiz.done"));

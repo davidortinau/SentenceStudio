@@ -56,15 +56,8 @@ internal static class DashboardView
                 fillAvailableWidth: true)
             .WithFlexibleWidth();
         items.Add(switcher);
-        // Local plan/progress is shown, but the last sync did not confirm it with the
-        // server (offline or the server did not answer). Same text as the PendingSync phase.
-        if (state.Phase is (NativePhase.Ready or NativePhase.Empty))
-        {
-            if (state.HasPendingSync)
-                items.Add(style.Text(Views.Text(text("Native_SyncPending")),
-                        SourceTextRole.Caption1, SourceTextTone.Secondary)
-                    .WithAccessibilityIdentifier("native.dashboard.sync.caption"));
-        }
+        // No sync caption here (Captain, 2026-11-30): unconfirmed changes are retried in the
+        // background by NativeSyncMonitor, and a sync that keeps failing is a notice in Sam.
         if (state.Mode == NativeDashboardMode.ChooseOwn
             && NativeDashboardPresenter.ShowsChooseOwn(state))
             ChooseOwnView.Add(items, state, style, text, actions.OpenResourceSelector,

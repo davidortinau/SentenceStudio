@@ -11533,6 +11533,132 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Notifications, {0} new.
+        /// </summary>
+        internal static string NativeNotice_BellLabelUnread {
+            get {
+                return ResourceManager.GetString("NativeNotice_BellLabelUnread", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Earlier.
+        /// </summary>
+        internal static string NativeNotice_Earlier {
+            get {
+                return ResourceManager.GetString("NativeNotice_Earlier", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No notifications..
+        /// </summary>
+        internal static string NativeNotice_Empty {
+            get {
+                return ResourceManager.GetString("NativeNotice_Empty", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Needs attention.
+        /// </summary>
+        internal static string NativeNotice_NeedsAttention {
+            get {
+                return ResourceManager.GetString("NativeNotice_NeedsAttention", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Everything on this device reached the server..
+        /// </summary>
+        internal static string NativeNotice_SyncedBody {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncedBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Synced.
+        /// </summary>
+        internal static string NativeNotice_SyncedTitle {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncedTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Could not sync: this device is offline..
+        /// </summary>
+        internal static string NativeNotice_SyncFailedOffline {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncFailedOffline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Could not sync: the server is not answering..
+        /// </summary>
+        internal static string NativeNotice_SyncFailedServer {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncFailedServer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Syncing.
+        /// </summary>
+        internal static string NativeNotice_Syncing {
+            get {
+                return ResourceManager.GetString("NativeNotice_Syncing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sync now.
+        /// </summary>
+        internal static string NativeNotice_SyncNow {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This device is offline. What you did is saved here and will upload by itself when it can..
+        /// </summary>
+        internal static string NativeNotice_SyncWaitingOffline {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncWaitingOffline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The server is not answering. What you did is saved on this device and will upload by itself when it can..
+        /// </summary>
+        internal static string NativeNotice_SyncWaitingServer {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncWaitingServer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Changes waiting to sync.
+        /// </summary>
+        internal static string NativeNotice_SyncWaitingTitle {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncWaitingTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Notifications.
+        /// </summary>
+        internal static string NativeNotice_Title {
+            get {
+                return ResourceManager.GetString("NativeNotice_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Complete your name, languages, and learning preferences first..
         /// </summary>
         internal static string NativeOnboarding_Incomplete {
@@ -19975,6 +20101,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Get fresh words.
+        /// </summary>
+        internal static string VocabQuiz_FreshWords {
+            get {
+                return ResourceManager.GetString("VocabQuiz_FreshWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Full screen photo viewer.
         /// </summary>
         internal static string VocabQuiz_FullscreenPhoto {
@@ -20128,11 +20263,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No other words are ready to practice right now..
+        /// </summary>
+        internal static string VocabQuiz_NoFreshWords {
+            get {
+                return ResourceManager.GetString("VocabQuiz_NoFreshWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No vocabulary loaded..
         /// </summary>
         internal static string VocabQuiz_NoVocab {
             get {
                 return ResourceManager.GetString("VocabQuiz_NoVocab", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No words are left to practice in this quiz..
+        /// </summary>
+        internal static string VocabQuiz_NoWordsLeft {
+            get {
+                return ResourceManager.GetString("VocabQuiz_NoWordsLeft", resourceCulture);
             }
         }
 
@@ -23027,6 +23180,33 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Checking translation….
+        /// </summary>
+        internal static string VocabWordEdit_CheckingTranslation {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_CheckingTranslation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check Translation.
+        /// </summary>
+        internal static string VocabWordEdit_CheckTranslation {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_CheckTranslation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The translation could not be checked. Try again..
+        /// </summary>
+        internal static string VocabWordEdit_CheckTranslationFailed {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_CheckTranslationFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Confirm Delete.
         /// </summary>
         internal static string VocabWordEdit_ConfirmDelete {
@@ -23882,6 +24062,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a good translation of &quot;{1}&quot;..
+        /// </summary>
+        internal static string VocabWordEdit_TranslationLooksRight {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_TranslationLooksRight", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; may not be the right translation of &quot;{1}&quot;. Suggested: &quot;{2}&quot;..
+        /// </summary>
+        internal static string VocabWordEdit_TranslationSuggestion {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_TranslationSuggestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Unknown.
         /// </summary>
         internal static string VocabWordEdit_Unknown {
@@ -23905,6 +24103,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabWordEdit_UpdatedSuccess {
             get {
                 return ResourceManager.GetString("VocabWordEdit_UpdatedSuccess", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use Suggested Translation.
+        /// </summary>
+        internal static string VocabWordEdit_UseSuggestedTranslation {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_UseSuggestedTranslation", resourceCulture);
             }
         }
 

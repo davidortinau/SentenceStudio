@@ -19,6 +19,10 @@ namespace SentenceStudio.Native.iOS.Features.Vocabulary;
 internal sealed class VocabularyCoordinator : VocabularyBrowser
 {
     private readonly List<SwiftView> _saveButtons = [];
+    /// <summary>Check Translation as last drawn (the terms card draws it again with each result).</summary>
+    private SwiftView? _checkTranslationButton;
+    /// <summary>Use Suggested Translation as last drawn; null when the card shows none.</summary>
+    private SwiftView? _useSuggestedTranslationButton;
     /// <summary>The drawn editor's cards and label that change in place (VocabularyWordEditView.Section).</summary>
     private readonly Dictionary<VocabularyEditSection, SwiftView> _sections = [];
     /// <summary>The drawn Reference Sentences buttons whose availability follows typing.</summary>
@@ -408,6 +412,8 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
     internal SwiftView RenderForm(SourceUiStyle style)
     {
         _saveButtons.Clear();
+        _checkTranslationButton = null;
+        _useSuggestedTranslationButton = null;
         _sections.Clear();
         _exampleButtons.Clear();
         _formStyle = style;
@@ -440,7 +446,11 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
                 RegisterButton: (key, view) => _exampleButtons[key] = view),
             RegisterSection: (section, view) => _sections[section] = view,
             Mark: action => Run(() => MarkOpenWordAsync(action)),
-            Discard: DiscardEdits);
+            Discard: DiscardEdits,
+            CheckTranslation: () => Run(CheckTranslationAsync),
+            UseSuggestedTranslation: UseSuggestedTranslation,
+            RegisterCheckTranslation: view => _checkTranslationButton = view,
+            RegisterUseSuggestedTranslation: view => _useSuggestedTranslationButton = view);
         var form = VocabularyWordEditView.Page(EditState, style, Text, _formActions);
         UpdateSaveButtons();
         return form;
@@ -472,6 +482,8 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
                 UpdateExampleButtons();
             if ((changes & VocabularyChanges.Progress) != 0)
                 ScheduleRefill(VocabularyEditSection.Progress);
+            if ((changes & VocabularyChanges.TranslationCheck) != 0)
+                ScheduleRefill(VocabularyEditSection.Terms);
         }
         var list = (changes & VocabularyChanges.List) != 0;
         var sheet = (changes & VocabularyChanges.Sheet) != 0;
@@ -529,6 +541,8 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
         }
         else if (section == VocabularyEditSection.Progress)
             card = VocabularyWordEditView.ProgressCard(detail, state, style, Text, actions);
+        else if (section == VocabularyEditSection.Terms)
+            card = VocabularyWordEditView.TermsCard(state, style, Text, actions);
         else
             card = VocabularyWordEditView.ResourceCard(detail, state, style, Text, actions);
         // The card is a Section: its rows and header move into the mounted Section, which
@@ -617,7 +631,11 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
         }
     }
 
-    /// <summary>The toolbar's plain Save follows the one Save rule as the learner types.</summary>
+    /// <summary>
+    /// The toolbar's plain Save follows the one Save rule as the learner types, Check
+    /// Translation its own (both terms), and Use Suggested Translation its own (the target term
+    /// and language that were checked).
+    /// </summary>
     private void UpdateSaveButtons()
     {
         if (IsDisposed)
@@ -625,6 +643,10 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
         var enabled = CanSaveOpenWord;
         foreach (var button in _saveButtons)
             button.IsEnabled = enabled;
+        if (_checkTranslationButton is { } check)
+            check.IsEnabled = EditState.CanCheckTranslation;
+        if (_useSuggestedTranslationButton is { } use)
+            use.IsEnabled = EditState.CanUseSuggestedTranslation;
     }
 
     /// <summary>Add, an edit's Save and each Keep need a sentence (source), checked as the learner types.</summary>

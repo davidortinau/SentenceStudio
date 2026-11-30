@@ -303,6 +303,18 @@ public interface INativeResourceStore
         CancellationToken cancellationToken) =>
         throw new NotSupportedException("Example suggestions are not available from this store.");
 
+    /// <summary>
+    /// Check Translation (issue 495): asks the AI, as the owner, whether
+    /// <paramref name="nativeTerm"/> translates <paramref name="targetTerm"/> (the terms as the
+    /// editor shows them; nothing is saved), with the native language of the owner's profile
+    /// (English when it has none). Null when the AI gave no usable reply; throws when it could
+    /// not be asked.
+    /// </summary>
+    Task<SentenceStudio.Services.VocabularyTranslationCheckResult?> CheckOwnedTranslationAsync(
+        string owner, string targetTerm, string nativeTerm, string targetLanguage,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Translation checks are not available from this store.");
+
     Task<NativeVocabularyDuplicateScan> FindOwnedVocabularyDuplicatesAsync(
         string owner, string? focusTerm, int skip, int take,
         CancellationToken cancellationToken) =>
@@ -353,6 +365,15 @@ public interface INativeResourceStore
     Task<NativeVocabularyMergeResult> KeepOwnedVocabularyDuplicatesApartAsync(
         string owner, IReadOnlyCollection<string> wordIds, CancellationToken cancellationToken) =>
         throw new NotSupportedException("Keeping duplicates apart is not available from this store.");
+
+    /// <summary>
+    /// Brings the owner's existing smart lists up to date with their progress on this device
+    /// (issue 490). Throws when it could not: the stored lists stay as they were and are still
+    /// read by <see cref="ListAsync"/>, and the caller says that they may be out of date. A
+    /// store with no smart lists to refresh does nothing.
+    /// </summary>
+    Task BringSmartListsUpToDateAsync(string owner, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 
     Task<IReadOnlyList<NativeResourceItem>> ListAsync(
         string owner, CancellationToken cancellationToken);

@@ -722,10 +722,22 @@ public sealed class NativeQuizAttemptCommitterAdapter(
             || stored.Snapshot.PlanItemId != launch.PlanItemId
             || savedHere && stored.PlanItemRowId != planItemRowId
             || !stored.SummaryVisible || stored.PendingAttempt is not null
-            || stored.Snapshot.TotalTurns <= 0
+            || stored.Snapshot.TotalTurns < 0
             || stored.Snapshot.RoundWordOrder is null
             || stored.Snapshot.RoundWordOrder.Count == 0
             || stored.Snapshot.CurrentTurnInRound != stored.Snapshot.RoundWordOrder.Count)
+            return false;
+
+        // Issue 432: Mark Known ends a turn without an answer, so a round can reach its
+        // summary with no turn counted, or with no receipt for its last turn. The learner's
+        // own marks are the evidence then: rows of this owner, on this round's words, marked
+        // Known since the run started. A summary with neither an answer nor a mark completes
+        // nothing.
+        var markedKnown = await CountMarkedKnownSinceAsync(
+            db, launch.UserId, stored.Snapshot.RoundWordOrder, session.StartedAt, cancellationToken);
+        if (stored.Snapshot.TotalTurns == 0
+            && markedKnown != stored.Snapshot.RoundWordOrder
+                .Distinct(StringComparer.Ordinal).Count())
             return false;
 
         // A saved summary must follow a real committed turn, not an edited
@@ -737,13 +749,14 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         var finalTurn = await ReadReceiptAsync(
             db, launch.UserId, launchContextKey, stored.TurnId, cancellationToken);
         if (finalTurn is null
-                ? savedHere && !stored.TurnScoredElsewhere
+                ? savedHere && !stored.TurnScoredElsewhere && markedKnown == 0
                 : finalTurn.State.SourceSessionId != session.Id
                     || finalTurn.State.PlanItemRowId != card.Id)
             return false;
         // With no receipt here, the round's answers must still have been scored somewhere: the
         // scoring client's learning records sync with the run. A summary alone completes nothing.
-        if (finalTurn is null && !await QuizRoundScoring.WasScoredSinceAsync(
+        // (A round the learner ended by marking its words Known has those marks instead.)
+        if (finalTurn is null && markedKnown == 0 && !await QuizRoundScoring.WasScoredSinceAsync(
                 db, launch.UserId, stored.Snapshot.RoundWordOrder, session.StartedAt, cancellationToken))
             return false;
 
@@ -764,6 +777,33 @@ public sealed class NativeQuizAttemptCommitterAdapter(
             launch.UserId, userScope, preferences, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>
+    /// How many of <paramref name="roundWordIds"/> <paramref name="userId"/> has marked Known
+    /// since <paramref name="runStartedAt"/> (less the clock drift between clients). Owner-scoped;
+    /// no user or no words means none.
+    /// </summary>
+    private static Task<int> CountMarkedKnownSinceAsync(
+        ApplicationDbContext db, string userId, IEnumerable<string> roundWordIds,
+        DateTime runStartedAt, CancellationToken cancellationToken)
+    {
+        var words = roundWordIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (string.IsNullOrWhiteSpace(userId) || words.Length == 0)
+            return Task.FromResult(0);
+        var since = (runStartedAt.Kind == DateTimeKind.Local
+                ? runStartedAt.ToUniversalTime()
+                : DateTime.SpecifyKind(runStartedAt, DateTimeKind.Utc))
+            - QuizRoundScoring.ClientClockDrift;
+        return db.VocabularyProgresses.AsNoTracking()
+            .CountAsync(progress => progress.UserId == userId
+                && words.Contains(progress.VocabularyWordId)
+                && progress.IsUserDeclared
+                && progress.VerificationState == VerificationStatus.Confirmed
+                && progress.UserDeclaredAt >= since, cancellationToken);
     }
 
     public async Task<bool> CompleteAllMasteredAsync(
