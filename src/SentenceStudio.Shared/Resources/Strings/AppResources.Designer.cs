@@ -3073,6 +3073,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Take a copy first.
+        /// </summary>
+        internal static string Coach_Limitation_ExportSurfaceHeading {
+            get {
+                return ResourceManager.GetString("Coach_Limitation_ExportSurfaceHeading", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to If you really want to start over.
         /// </summary>
         internal static string Coach_Limitation_FullScopeSurfaceHeading {

@@ -8296,6 +8296,10 @@ For example: {0} ...</value>
     <value>Nudges you can ask for</value>
     <comment>Coach limitation: heading above the hint ladder. Must not suggest the answer is available.</comment>
   </data>
+  <data name="Coach_Limitation_ExportSurfaceHeading" xml:space="preserve">
+    <value>Take a copy first</value>
+    <comment>Coach limitation: heading above the export screen, offered before anything is removed.</comment>
+  </data>
   <data name="Coach_Limitation_FullScopeSurfaceHeading" xml:space="preserve">
     <value>If you really want to start over</value>
     <comment>Coach limitation: heading above the whole-data surface, shown alongside the safer recommended screen.</comment>

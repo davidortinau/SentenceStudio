@@ -13,7 +13,7 @@ namespace SentenceStudio.UnitTests.Resources;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Issue 408 removed the 233 such keys that had neither. Most were left by pages that are gone
+/// Issue 408 removed the 232 such keys that had neither. Most were left by pages that are gone
 /// (the export entry points, the old word editor's labels).
 /// </para>
 /// <para>
@@ -58,6 +58,9 @@ public class ResourcePrefixedUnreadKeyTests
         "NativeDashboard_ActivityNotAvailable",
         // tests/SentenceStudio.Native.iOS.Tests/NativeActivityLogTests.cs
         "NativeActivityLog_FilterEmpty",
+        // tests/SentenceStudio.UI.Tests/Coach/CoachLimitationWiringContractTests.cs, by its value:
+        // the acceptance cases and docs/w7-learning-value-gate.md quote it as shipped copy.
+        "Coach_Limitation_ExportSurfaceHeading",
     };
 
     [Fact]
