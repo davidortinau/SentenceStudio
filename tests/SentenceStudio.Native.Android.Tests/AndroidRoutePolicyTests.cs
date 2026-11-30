@@ -74,8 +74,7 @@ public sealed class AndroidRoutePolicyTests
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!;
         var source = File.ReadAllText(Path.Combine(root, "AndroidSliceShell.cs"));
-        var handle = SourceSlice.Between(source,
-            "public bool HandleBack()", "public void SignIn()");
+        var handle = HandleBackSlice(source);
         Assert.Contains("BackFromQuiz();", handle);
         var quiz = File.ReadAllText(Path.Combine(root, "AndroidSliceShell.Quiz.cs"));
         var back = SourceSlice.Between(quiz,
@@ -89,4 +88,27 @@ public sealed class AndroidRoutePolicyTests
             AndroidRoutePolicy.AfterQuiz(new(
                 NativePhase.Ready, NativeDestination.TodaysPlan)));
     }
+
+    // Issue 415. The slice the test above reads the shell's back handler through, run here on
+    // text made for the test with one marker renamed. It must fail by naming that marker; the
+    // slice it replaced, source[source.IndexOf(start)..source.IndexOf(end)], threw an
+    // ArgumentOutOfRangeException that named neither the marker nor the source.
+    [Theory]
+    [InlineData(
+        "public bool HandleBackRenamed() { BackFromQuiz(); } public void SignIn() { }",
+        "start", "public bool HandleBack()")]
+    [InlineData(
+        "public bool HandleBack() { BackFromQuiz(); } public void SignInRenamed() { }",
+        "end", "public void SignIn()")]
+    public void TheBackHandlerSliceFailsByNamingAMarkerThatMoved(
+        string renamed, string role, string marker)
+    {
+        var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => HandleBackSlice(renamed));
+
+        Assert.Contains(
+            $"The {role} marker \"{marker}\" was not found in 'source'", failure.Message);
+    }
+
+    private static string HandleBackSlice(string source) =>
+        SourceSlice.Between(source, "public bool HandleBack()", "public void SignIn()");
 }
