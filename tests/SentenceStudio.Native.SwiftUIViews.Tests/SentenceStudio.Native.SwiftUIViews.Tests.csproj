@@ -105,5 +105,11 @@
          themed text is drawn and measured in its own font and not in a fallback (issue 337). -->
     <BundleResource Include="../../src/SentenceStudio.Native.iOS/Resources/Fonts/*.ttf"
                     Link="Fonts/%(Filename)%(Extension)" />
+    <!-- The iOS app's own Info.plist, under another name (this program has a manifest of its
+         own). Main.cs reads its UIAppFonts and registers those files and no other, as iOS
+         does for the app: a font file that is in the folder and not in the list is not there
+         to draw with here either, and the fonts case fails (issue 400). -->
+    <BundleResource Include="../../src/SentenceStudio.Native.iOS/Info.plist"
+                    Link="AppInfo.plist" />
   </ItemGroup>
 </Project>

@@ -32,10 +32,12 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 // Real Microsoft.SwiftUI facade nodes need the native bridge and the main thread.
 NSApplication.Init();
 
-// The app's own fonts, as its Info.plist's UIAppFonts gives them to the iOS app. Without them
-// every flatly, vapor and sketchy text here was drawn in a fallback font, and SwiftUI logged
-// "Unable to update Font Descriptor's weight" for each draw (issue 337).
-RegisterAppFonts();
+// The app's own fonts: the files its Info.plist lists under UIAppFonts, and no other, because
+// that list is all the iOS app gets (issue 400). Without them every flatly, vapor and sketchy
+// text here was drawn in a fallback font, and SwiftUI logged "Unable to update Font
+// Descriptor's weight" for each draw (issue 337). What is wrong with the list is said by the
+// fonts case below, so that the other cases still run.
+var (appFontFaults, unlistedFontFiles) = RegisterAppFonts();
 
 var style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402);
 var wideStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 1000);
@@ -2185,11 +2187,16 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         foreach (var expected in new[] { "Neucha", "Lato-Regular", "Lato-Bold", "CabinSketch-Regular", "CabinSketch-Bold" })
             if (!named.Contains(expected))
                 throw new Exception($"No theme names {expected} any more: bring this list up to date.");
+        // The list the app is given its fonts by names only files that are there (issue 400).
+        if (appFontFaults.Count > 0)
+            throw new Exception(string.Join(" ", appFontFaults));
         foreach (var name in named)
         {
             using var font = NSFont.FromFontName(name, 14);
             if (font is null || font.FontName != name)
-                throw new Exception($"The font {name} is not there to draw with (found {font?.FontName ?? "none"}): bundle and register its file as the app does.");
+                throw new Exception($"The font {name} is not there to draw with (found {font?.FontName ?? "none"}): the app is given only the files its Info.plist lists under UIAppFonts, and this program registers the same ones."
+                    + (unlistedFontFiles.Count == 0 ? " Every bundled font file is listed, so no file has this face: add it to Resources/Fonts and to UIAppFonts."
+                        : $" Bundled and not listed there: {string.Join(", ", unlistedFontFiles)}."));
         }
         // The draws that logged it, and one text in each face, drawn while this program's
         // output is held: SwiftUI writes the warning there.
@@ -3570,20 +3577,52 @@ foreach (var (name, test) in cases)
 Console.WriteLine($"{cases.Length - failures} passed, {failures} failed.");
 return failures == 0 ? 0 : 1;
 
-// Registers every font file in the bundle's Fonts folder for this process, as UIAppFonts does
-// for the iOS app (the project file bundles the app's own files).
-static void RegisterAppFonts()
+// Registers for this process the font files the iOS app's Info.plist lists under UIAppFonts,
+// and only those. The app is given a font only when its file is listed there: a file that is
+// in Resources/Fonts and not in the list is bundled and never registered, so a text that names
+// its face is drawn in a fallback font, and when this program registered every file it found
+// no case could see that (issue 400). The project file bundles the app's Info.plist as
+// AppInfo.plist and the app's font files under Fonts, as the app's own project does.
+// Faults: what is wrong with the list (a file it names is not bundled, or does not register).
+// Unlisted: the bundled font files the list does not name, which are not registered here.
+static (IReadOnlyList<string> Faults, IReadOnlyList<string> Unlisted) RegisterAppFonts()
 {
-    var folder = Path.Combine(NSBundle.MainBundle.ResourcePath, "Fonts");
-    var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.ttf") : [];
-    if (files.Length == 0)
-        throw new Exception($"No font file is bundled under {folder}.");
-    foreach (var file in files)
+    var resources = NSBundle.MainBundle.ResourcePath
+        ?? throw new Exception("This program's bundle has no resources folder.");
+    var manifest = Path.Combine(resources, "AppInfo.plist");
+    if (!File.Exists(manifest))
+        throw new Exception($"The iOS app's Info.plist is not bundled as {manifest}: this program reads UIAppFonts from it.");
+    using var info = NSDictionary.FromUrl(NSUrl.FromFilename(manifest), out var unread);
+    if (info is null)
+        throw new Exception($"{manifest} was not read as a property list: {unread?.LocalizedDescription}");
+    // By the names as they are written: the phone's file system tells Neucha.ttf from
+    // neucha.ttf, and this Mac's does not.
+    var bundled = Directory.EnumerateFiles(resources, "*", SearchOption.AllDirectories)
+        .Select(file => Path.GetRelativePath(resources, file).Replace(Path.DirectorySeparatorChar, '/'))
+        .ToHashSet(StringComparer.Ordinal);
+    string[] listed = info[(NSString)"UIAppFonts"] is NSArray array
+        ? [.. (NSArray.FromArray<NSObject>(array) ?? []).Select(entry => entry.ToString() ?? "")]
+        : [];
+    var faults = new List<string>();
+    if (listed.Length == 0)
+        faults.Add("The app's Info.plist lists no file under UIAppFonts, so the app has none of its own fonts.");
+    foreach (var path in listed)
     {
-        var error = CTFontManager.RegisterFontsForUrl(NSUrl.FromFilename(file), CTFontManagerScope.Process);
+        if (!bundled.Contains(path))
+        {
+            faults.Add($"The app's Info.plist lists {path} under UIAppFonts and no such file is bundled: the app would not have that font.");
+            continue;
+        }
+        var error = CTFontManager.RegisterFontsForUrl(
+            NSUrl.FromFilename(Path.Combine(resources, path)), CTFontManagerScope.Process);
         if (error is not null)
-            throw new Exception($"{Path.GetFileName(file)} was not registered: {error.LocalizedDescription}");
+            faults.Add($"{path}, which the app's Info.plist lists under UIAppFonts, was not registered: {error.LocalizedDescription}");
     }
+    string[] fontFiles = [".ttf", ".otf", ".ttc"];
+    var unlisted = bundled
+        .Where(path => fontFiles.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+        .Except(listed, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+    return (faults, unlisted);
 }
 
 // What the process writes to its standard output and error while the action runs, the native
