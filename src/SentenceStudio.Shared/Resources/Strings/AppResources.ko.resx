@@ -1829,10 +1829,6 @@
     <value>기술</value>
     <comment>Sidebar nav: Skills</comment>
   </data>
-  <data name="Nav_Import" xml:space="preserve">
-    <value>가져오기</value>
-    <comment>Sidebar nav: Import</comment>
-  </data>
   <data name="Nav_MediaImport" xml:space="preserve">
     <value>미디어 가져오기</value>
     <comment>Sidebar nav: Media Import (YouTube videos)</comment>
@@ -1961,10 +1957,6 @@
     <value>새 비밀번호가 일치하지 않습니다.</value>
     <comment>Profile: Password mismatch error</comment>
   </data>
-  <data name="Profile_PasswordTooShort" xml:space="preserve">
-    <value>새 비밀번호는 8자 이상이어야 합니다.</value>
-    <comment>Profile: Password length error</comment>
-  </data>
   <data name="Profile_PasswordChanged" xml:space="preserve">
     <value>비밀번호가 변경되었습니다.</value>
     <comment>Profile: Password changed toast</comment>
@@ -1976,26 +1968,6 @@
   <data name="Profile_PasswordChangeError" xml:space="preserve">
     <value>비밀번호 변경 실패: {0}</value>
     <comment>Profile: Password change error toast</comment>
-  </data>
-  <data name="Profile_DataExport" xml:space="preserve">
-    <value>데이터 내보내기</value>
-    <comment>Profile: Data export section</comment>
-  </data>
-  <data name="Profile_ExportAllData" xml:space="preserve">
-    <value>모든 데이터 내보내기</value>
-    <comment>Profile: Export all data button</comment>
-  </data>
-  <data name="Profile_Exporting" xml:space="preserve">
-    <value>내보내는 중...</value>
-    <comment>Profile: Exporting progress</comment>
-  </data>
-  <data name="Profile_ExportSuccess" xml:space="preserve">
-    <value>데이터를 성공적으로 내보냈습니다</value>
-    <comment>Profile: Export success toast</comment>
-  </data>
-  <data name="Profile_ExportFailed" xml:space="preserve">
-    <value>내보내기 실패: {0}</value>
-    <comment>Profile: Export failure toast</comment>
   </data>
   <data name="Profile_DangerZone" xml:space="preserve">
     <value>위험 구역</value>
@@ -2097,10 +2069,6 @@
     <value>다음</value>
     <comment>Common: next button</comment>
   </data>
-  <data name="Common_Prev" xml:space="preserve">
-    <value>이전</value>
-    <comment>Common: previous button (short)</comment>
-  </data>
   <data name="Common_Previous" xml:space="preserve">
     <value>이전</value>
     <comment>Common: previous button</comment>
@@ -2133,17 +2101,9 @@
     <value>삭제</value>
     <comment>Common: delete button</comment>
   </data>
-  <data name="Common_ConfirmDelete" xml:space="preserve">
-    <value>삭제 확인</value>
-    <comment>Common: confirm delete title</comment>
-  </data>
   <data name="Common_Add" xml:space="preserve">
     <value>추가</value>
     <comment>Common: add button</comment>
-  </data>
-  <data name="Common_Edit" xml:space="preserve">
-    <value>편집</value>
-    <comment>Common: edit button</comment>
   </data>
   <data name="Common_Submit" xml:space="preserve">
     <value>제출</value>
@@ -2152,10 +2112,6 @@
   <data name="Common_Retry" xml:space="preserve">
     <value>다시 시도</value>
     <comment>Common: retry button</comment>
-  </data>
-  <data name="Common_Continue" xml:space="preserve">
-    <value>계속</value>
-    <comment>Common: continue button</comment>
   </data>
   <data name="Common_OKButton" xml:space="preserve">
     <value>확인</value>
@@ -2185,17 +2141,9 @@
     <value>네트워크 오류. 연결을 확인해 주세요.</value>
     <comment>Common: network error</comment>
   </data>
-  <data name="Common_TryAgain" xml:space="preserve">
-    <value>다시 시도해 주세요.</value>
-    <comment>Common: try again suffix</comment>
-  </data>
   <data name="Common_MinutesShort" xml:space="preserve">
     <value>분</value>
     <comment>Common: minutes abbreviation</comment>
-  </data>
-  <data name="Common_Words" xml:space="preserve">
-    <value>단어</value>
-    <comment>Common: words label</comment>
   </data>
   <data name="Dashboard_Title" xml:space="preserve">
     <value>대시보드</value>
@@ -2405,10 +2353,6 @@
     <value>학습 중</value>
     <comment>Dashboard: vocab status Learning</comment>
   </data>
-  <data name="Dashboard_VocabFamiliar" xml:space="preserve">
-    <value>익숙함</value>
-    <comment>Dashboard: vocab status Familiar</comment>
-  </data>
   <data name="Dashboard_VocabReview" xml:space="preserve">
     <value>복습</value>
     <comment>Dashboard: vocab status Review</comment>
@@ -2496,9 +2440,6 @@
   </data>
   <data name="Diary_WordCount" xml:space="preserve">
     <value>{0}단어</value>
-  </data>
-  <data name="Diary_Progress" xml:space="preserve">
-    <value>{0} / {1}단어</value>
   </data>
   <data name="Diary_Stars" xml:space="preserve">
     <value>{0}단어</value>
@@ -3058,10 +2999,6 @@
     <value>목표 단어 피드백:</value>
     <comment>Feedback label</comment>
   </data>
-  <data name="VocabQuiz_TypeTranslation" xml:space="preserve">
-    <value>번역을 입력하세요</value>
-    <comment>Input label</comment>
-  </data>
   <data name="VocabQuiz_TypeAnswer" xml:space="preserve">
     <value>답을 입력하세요</value>
     <comment>Input placeholder</comment>
@@ -3089,10 +3026,6 @@
   <data name="VocabQuiz_LearningDetails" xml:space="preserve">
     <value>학습 세부 정보</value>
     <comment>Info panel header</comment>
-  </data>
-  <data name="VocabQuiz_IsKnown" xml:space="preserve">
-    <value>숙지 여부</value>
-    <comment>Status field label</comment>
   </data>
   <data name="VocabQuiz_Yes" xml:space="preserve">
     <value>예</value>
@@ -3652,26 +3585,17 @@
   <data name="NativeResources_Sync" xml:space="preserve">
     <value>동기화</value>
   </data>
-  <data name="NativeResources_Edit" xml:space="preserve">
-    <value>편집</value>
-  </data>
   <data name="NativeResources_TypeFilter" xml:space="preserve">
     <value>유형</value>
   </data>
   <data name="NativeResources_LanguageFilter" xml:space="preserve">
     <value>언어</value>
   </data>
-  <data name="NativeResources_Preview" xml:space="preserve">
-    <value>미리 보기</value>
-  </data>
   <data name="NativeResources_Unavailable" xml:space="preserve">
     <value>없음</value>
   </data>
   <data name="NativeResources_Untitled" xml:space="preserve">
     <value>제목 없는 리소스</value>
-  </data>
-  <data name="NativeResources_NextField" xml:space="preserve">
-    <value>다음 입력란</value>
   </data>
   <data name="Resources_AddFirstResource" xml:space="preserve">
     <value>첫 번째 리소스 추가</value>
@@ -4133,22 +4057,6 @@
     <value>어휘를 생성할 대본이 없습니다.</value>
     <comment>Toast error</comment>
   </data>
-  <data name="ResourceEdit_NoVocabGenerated" xml:space="preserve">
-    <value>AI가 어휘를 생성하지 못했습니다. 다시 시도하세요.</value>
-    <comment>Toast error</comment>
-  </data>
-  <data name="ResourceEdit_GeneratedSuccess" xml:space="preserve">
-    <value>{0}개 단어 생성: {1}개 신규, {2}개 연결됨</value>
-    <comment>Toast success (with skipped)</comment>
-  </data>
-  <data name="ResourceEdit_GeneratedWithSkipped" xml:space="preserve">
-    <value>{0}개 단어 생성: {1}개 신규, {2}개 연결됨, {3}개 건너뜀 (이미 리소스에 있음)</value>
-    <comment>Toast success</comment>
-  </data>
-  <data name="ResourceEdit_VocabGenFailed" xml:space="preserve">
-    <value>어휘 생성 실패: {0}</value>
-    <comment>Toast error</comment>
-  </data>
   <data name="VocabWordEdit_EditTitle" xml:space="preserve">
     <value>어휘 편집</value>
     <comment>Page title (edit mode)</comment>
@@ -4156,10 +4064,6 @@
   <data name="VocabWordEdit_AddTitle" xml:space="preserve">
     <value>어휘 추가</value>
     <comment>Page title (add mode)</comment>
-  </data>
-  <data name="VocabWordEdit_AddButton" xml:space="preserve">
-    <value>추가</value>
-    <comment>Primary action button (add mode)</comment>
   </data>
   <data name="VocabWordEdit_FindDuplicates" xml:space="preserve">
     <value>중복 찾기</value>
@@ -4189,33 +4093,17 @@
     <value>모국어 입력</value>
     <comment>Input placeholder</comment>
   </data>
-  <data name="VocabWordEdit_EncodingMemory" xml:space="preserve">
-    <value>인코딩 및 기억 보조 도구</value>
-    <comment>Section heading</comment>
-  </data>
   <data name="VocabWordEdit_EncodingStrength" xml:space="preserve">
     <value>인코딩 강도:</value>
     <comment>Label</comment>
-  </data>
-  <data name="VocabWordEdit_LemmaLabel" xml:space="preserve">
-    <value>표제어 (사전 형태)</value>
-    <comment>Form label</comment>
   </data>
   <data name="VocabWordEdit_LemmaPlaceholder" xml:space="preserve">
     <value>예: 갔다, 가요 등의 기본형 가다</value>
     <comment>Input placeholder</comment>
   </data>
-  <data name="VocabWordEdit_LanguageLabel" xml:space="preserve">
-    <value>언어</value>
-    <comment>Form label</comment>
-  </data>
   <data name="VocabWordEdit_NotSet" xml:space="preserve">
     <value>— 설정 안 됨 —</value>
     <comment>Dropdown option</comment>
-  </data>
-  <data name="VocabWordEdit_TagsLabel" xml:space="preserve">
-    <value>태그 (쉼표로 구분)</value>
-    <comment>Form label</comment>
   </data>
   <data name="VocabWordEdit_TagsPlaceholder" xml:space="preserve">
     <value>예: 자연, 계절, 시각</value>
@@ -4223,14 +4111,6 @@
   </data>
   <data name="VocabWordEdit_MnemonicStory" xml:space="preserve">
     <value>연상 이야기</value>
-    <comment>Form label</comment>
-  </data>
-  <data name="VocabWordEdit_MnemonicStoryPlaceholder" xml:space="preserve">
-    <value>이 단어를 기억하는 데 도움이 되는 재미있는 이야기나 기억 고리...</value>
-    <comment>Textarea placeholder</comment>
-  </data>
-  <data name="VocabWordEdit_MnemonicImage" xml:space="preserve">
-    <value>연상 이미지 URL</value>
     <comment>Form label</comment>
   </data>
   <data name="VocabWordEdit_MnemonicAlt" xml:space="preserve">
@@ -4285,10 +4165,6 @@
     <value>알고 있음</value>
     <comment>Status badge</comment>
   </data>
-  <data name="VocabWordEdit_KnownEarned" xml:space="preserve">
-    <value>(연습을 통해 획득)</value>
-    <comment>Known status note</comment>
-  </data>
   <data name="VocabWordEdit_Unknown" xml:space="preserve">
     <value>모름</value>
     <comment>Status option</comment>
@@ -4333,22 +4209,6 @@
     <value>리소스 연결</value>
     <comment>Section heading</comment>
   </data>
-  <data name="VocabWordEdit_ResourcesSelected" xml:space="preserve">
-    <value>{0}개 선택됨</value>
-    <comment>Selection count</comment>
-  </data>
-  <data name="VocabWordEdit_SelectResourcesNote" xml:space="preserve">
-    <value>이 단어와 연결할 리소스를 선택하세요.</value>
-    <comment>Section note</comment>
-  </data>
-  <data name="VocabWordEdit_NoResourcesAvailable" xml:space="preserve">
-    <value>사용 가능한 리소스가 없습니다.</value>
-    <comment>Empty state</comment>
-  </data>
-  <data name="VocabWordEdit_UnknownResource" xml:space="preserve">
-    <value>알 수 없는 리소스</value>
-    <comment>Fallback resource title</comment>
-  </data>
   <data name="VocabWordEdit_ConfirmDelete" xml:space="preserve">
     <value>삭제 확인</value>
     <comment>Modal title</comment>
@@ -4361,14 +4221,6 @@
     <value>어휘를 찾을 수 없습니다.</value>
     <comment>Toast error</comment>
   </data>
-  <data name="VocabWordEdit_LoadFailed" xml:space="preserve">
-    <value>로드 실패: {0}</value>
-    <comment>Toast error</comment>
-  </data>
-  <data name="VocabWordEdit_BothTermsRequired" xml:space="preserve">
-    <value>대상어와 모국어를 모두 입력해야 합니다.</value>
-    <comment>Validation error</comment>
-  </data>
   <data name="VocabWordEdit_DuplicateExists" xml:space="preserve">
     <value>이 용어를 가진 어휘가 이미 존재합니다.</value>
     <comment>Validation error</comment>
@@ -4377,45 +4229,17 @@
     <value>어휘 저장에 실패했습니다. 다시 시도하세요.</value>
     <comment>Toast error</comment>
   </data>
-  <data name="VocabWordEdit_SaveFailedWith" xml:space="preserve">
-    <value>저장 실패: {0}</value>
-    <comment>Toast error</comment>
-  </data>
   <data name="VocabWordEdit_WordAdded" xml:space="preserve">
     <value>어휘가 추가되었습니다!</value>
     <comment>Toast success</comment>
-  </data>
-  <data name="VocabWordEdit_WordUpdated" xml:space="preserve">
-    <value>어휘가 업데이트되었습니다!</value>
-    <comment>Toast success</comment>
-  </data>
-  <data name="VocabWordEdit_WordDeleted" xml:space="preserve">
-    <value>어휘가 삭제되었습니다!</value>
-    <comment>Toast success</comment>
-  </data>
-  <data name="VocabWordEdit_DeleteFailed" xml:space="preserve">
-    <value>삭제 실패: {0}</value>
-    <comment>Toast error</comment>
   </data>
   <data name="VocabWordEdit_StatusUpdateFailed" xml:space="preserve">
     <value>상태 업데이트 실패: {0}</value>
     <comment>Toast error</comment>
   </data>
-  <data name="VocabWordEdit_FamiliarNote" xml:space="preserve">
-    <value>알겠습니다 — 이번엔 믿겠습니다. 가끔씩 확인해서 기억을 새롭게 유지하겠습니다.</value>
-    <comment>Toast info for Familiar status</comment>
-  </data>
-  <data name="VocabWordEdit_AudioUnavailable" xml:space="preserve">
-    <value>오프라인에서는 오디오를 사용할 수 없습니다.</value>
-    <comment>Toast warning</comment>
-  </data>
   <data name="Vocabulary_Title" xml:space="preserve">
     <value>어휘</value>
     <comment>Page title</comment>
-  </data>
-  <data name="Vocabulary_AddWord" xml:space="preserve">
-    <value>단어 추가</value>
-    <comment>Button text (legacy key — use Vocabulary_Add instead)</comment>
   </data>
   <data name="Vocabulary_Add" xml:space="preserve">
     <value>추가</value>
@@ -4437,14 +4261,6 @@
     <value>문장</value>
     <comment>Type filter option</comment>
   </data>
-  <data name="Vocabulary_ToggleViewGrid" xml:space="preserve">
-    <value>목록 보기</value>
-    <comment>View toggle when in grid</comment>
-  </data>
-  <data name="Vocabulary_ToggleViewList" xml:space="preserve">
-    <value>그리드 보기</value>
-    <comment>View toggle when in list</comment>
-  </data>
   <data name="Vocabulary_FindDuplicates" xml:space="preserve">
     <value>중복 찾기</value>
     <comment>Menu item</comment>
@@ -4461,20 +4277,12 @@
     <value>고아 단어 할당</value>
     <comment>Menu item</comment>
   </data>
-  <data name="Vocabulary_BulkEditStatus" xml:space="preserve">
-    <value>일괄 상태 편집</value>
-    <comment>Menu item</comment>
-  </data>
   <data name="Vocabulary_Unknown" xml:space="preserve">
     <value>모름</value>
     <comment>Status badge</comment>
   </data>
   <data name="Vocabulary_Learning" xml:space="preserve">
     <value>학습 중</value>
-    <comment>Status badge</comment>
-  </data>
-  <data name="Vocabulary_Familiar" xml:space="preserve">
-    <value>익숙함</value>
     <comment>Status badge</comment>
   </data>
   <data name="Vocabulary_Known" xml:space="preserve">
@@ -4508,10 +4316,6 @@
   <data name="Vocabulary_SortUpdatedTooltip" xml:space="preserve">
     <value>수정일순 정렬 (최신/오래된순)</value>
     <comment>Vocabulary list: sort by last updated toggle tooltip</comment>
-  </data>
-  <data name="Vocabulary_SelectedCount" xml:space="preserve">
-    <value>{0}개 선택됨</value>
-    <comment>Bulk edit selection count</comment>
   </data>
   <data name="Vocabulary_SetStatus" xml:space="preserve">
     <value>상태 설정...</value>
@@ -4617,10 +4421,6 @@
     <value>모든 필터 지우기</value>
     <comment>Mobile button text</comment>
   </data>
-  <data name="Vocabulary_Close" xml:space="preserve">
-    <value>닫기</value>
-    <comment>Mobile offcanvas close button aria-label</comment>
-  </data>
   <data name="Vocabulary_OrphanedBadge" xml:space="preserve">
     <value>고아 단어</value>
     <comment>Card badge</comment>
@@ -4721,173 +4521,25 @@
     <value>일괄 삭제에 실패했습니다. 다시 시도하세요.</value>
     <comment>Toast error</comment>
   </data>
-  <data name="Vocabulary_DuplicatesTitle" xml:space="preserve">
-    <value>중복 찾기</value>
-    <comment>Cleanup panel title</comment>
-  </data>
   <data name="Vocabulary_DuplicatesFor" xml:space="preserve">
     <value>"{0}" 중복 찾기</value>
     <comment>Cleanup panel title (focused)</comment>
-  </data>
-  <data name="Vocabulary_ScanningDuplicates" xml:space="preserve">
-    <value>중복 검색 중...</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_ScanningDuplicatesFor" xml:space="preserve">
-    <value>"{0}"와 일치하는 중복 검색 중...</value>
-    <comment>Cleanup status (focused)</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesFound" xml:space="preserve">
-    <value>{0}개 중복 그룹을 찾았습니다 ({1}개의 추가 레코드).</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_NoDuplicates" xml:space="preserve">
-    <value>중복을 찾지 못했습니다.</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_NoDuplicatesFor" xml:space="preserve">
-    <value>'{0}'에 대한 중복을 찾지 못했습니다.</value>
-    <comment>Cleanup status (focused)</comment>
-  </data>
-  <data name="Vocabulary_AutoMergeAll" xml:space="preserve">
-    <value>모두 자동 병합</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_Focused" xml:space="preserve">
-    <value>집중됨</value>
-    <comment>Duplicate group badge</comment>
-  </data>
-  <data name="Vocabulary_FocusedNote" xml:space="preserve">
-    <value>&lt;strong&gt;{0}&lt;/strong&gt;에 집중하여 이 단어의 사본을 더 빠르게 관리할 수 있습니다.</value>
-    <comment>Cleanup note</comment>
-  </data>
-  <data name="Vocabulary_CopiesLabel" xml:space="preserve">
-    <value>{0}개 사본</value>
-    <comment>Duplicate group badge</comment>
-  </data>
-  <data name="Vocabulary_ResourcesLabel" xml:space="preserve">
-    <value>{0}개 리소스</value>
-    <comment>Duplicate word badge</comment>
-  </data>
-  <data name="Vocabulary_RecommendedKeeper" xml:space="preserve">
-    <value>권장 유지</value>
-    <comment>Duplicate word badge</comment>
-  </data>
-  <data name="Vocabulary_MergeGroup" xml:space="preserve">
-    <value>그룹 병합</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_NoMatchingScan" xml:space="preserve">
-    <value>이 검색과 일치하는 중복 레코드가 없습니다.</value>
-    <comment>Empty cleanup state</comment>
-  </data>
-  <data name="Vocabulary_PopulateLemmasTitle" xml:space="preserve">
-    <value>표제어 채우기</value>
-    <comment>Cleanup panel title</comment>
-  </data>
-  <data name="Vocabulary_ProcessingLemmas" xml:space="preserve">
-    <value>표제어가 없는 {0}개 단어 처리 중...</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_AllHaveLemmas" xml:space="preserve">
-    <value>모든 단어에 이미 표제어가 있습니다.</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_ProcessingBatch" xml:space="preserve">
-    <value>배치 {0}/{1} 처리 중...</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_LemmaComplete" xml:space="preserve">
-    <value>표제어 채우기 완료: {1}개 중 {0}개 단어 업데이트</value>
-    <comment>Cleanup result</comment>
   </data>
   <data name="Vocabulary_FixSwappedTitle" xml:space="preserve">
     <value>교환된 언어 수정</value>
     <comment>Cleanup panel title</comment>
   </data>
-  <data name="Vocabulary_ScanningSwapped" xml:space="preserve">
-    <value>교환된 언어 항목 검색 중...</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_FixingEntries" xml:space="preserve">
-    <value>{0}개 항목 수정 중...</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_SwappedComplete" xml:space="preserve">
-    <value>{0}개 단어 교환, {1}개 중복 병합</value>
-    <comment>Cleanup result</comment>
-  </data>
-  <data name="Vocabulary_AssignOrphanedTitle" xml:space="preserve">
-    <value>고아 단어 할당</value>
-    <comment>Cleanup panel title</comment>
-  </data>
-  <data name="Vocabulary_FindingOrphaned" xml:space="preserve">
-    <value>고아 단어 검색 중...</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_NoOrphaned" xml:space="preserve">
-    <value>고아 단어를 찾지 못했습니다.</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_AssigningOrphaned" xml:space="preserve">
-    <value>{0}개 고아 단어 할당 중...</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_AssignedToGeneral" xml:space="preserve">
-    <value>{0}개 고아 단어를 '일반 어휘'에 할당했습니다</value>
-    <comment>Cleanup result</comment>
-  </data>
   <data name="Vocabulary_CleanupError" xml:space="preserve">
     <value>오류: {0}</value>
-    <comment>Cleanup error</comment>
-  </data>
-  <data name="Vocabulary_BatchError" xml:space="preserve">
-    <value>배치 오류: {0}</value>
     <comment>Cleanup error</comment>
   </data>
   <data name="Vocabulary_MergingGroup" xml:space="preserve">
     <value>그룹 병합 중: {0}...</value>
     <comment>Cleanup status</comment>
   </data>
-  <data name="Vocabulary_MergedGroup" xml:space="preserve">
-    <value>'{0}' 병합됨: 1개 유지, {1}개 제거</value>
-    <comment>Cleanup result</comment>
-  </data>
-  <data name="Vocabulary_NoMergeNeeded" xml:space="preserve">
-    <value>'{0}'은(는) 병합이 필요하지 않았습니다.</value>
-    <comment>Toast info</comment>
-  </data>
-  <data name="Vocabulary_MergedSuccess" xml:space="preserve">
-    <value>'{1}'의 중복 레코드 {0}개를 병합했습니다.</value>
-    <comment>Toast success</comment>
-  </data>
-  <data name="Vocabulary_ErrorMerging" xml:space="preserve">
-    <value>'{0}' 병합 오류: {1}</value>
-    <comment>Cleanup error</comment>
-  </data>
-  <data name="Vocabulary_AutoMergingAll" xml:space="preserve">
-    <value>모든 중복 자동 병합 중...</value>
-    <comment>Cleanup status</comment>
-  </data>
-  <data name="Vocabulary_AutoMergeComplete" xml:space="preserve">
-    <value>자동 병합 완료: {0}개 중복 제거</value>
-    <comment>Cleanup result</comment>
-  </data>
-  <data name="Vocabulary_AutoMergeCompleteWithErrors" xml:space="preserve">
-    <value>자동 병합 완료: {0}개 중복 제거, {1}개 오류</value>
-    <comment>Cleanup result (with errors)</comment>
-  </data>
-  <data name="Vocabulary_AutoMergeSuccess" xml:space="preserve">
-    <value>자동 병합 완료: {0}개 중복 제거</value>
-    <comment>Toast success</comment>
-  </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>설정</value>
     <comment>Page title</comment>
-  </data>
-  <data name="Settings_Appearance" xml:space="preserve">
-    <value>모양</value>
-    <comment>Section heading</comment>
   </data>
   <data name="Settings_ThemeLabel" xml:space="preserve">
     <value>테마</value>
@@ -4897,21 +4549,9 @@
     <value>모드</value>
     <comment>Form label</comment>
   </data>
-  <data name="Settings_Light" xml:space="preserve">
-    <value>밝은</value>
-    <comment>Mode option</comment>
-  </data>
-  <data name="Settings_Dark" xml:space="preserve">
-    <value>어두운</value>
-    <comment>Mode option</comment>
-  </data>
   <data name="Settings_TextSizeLabel" xml:space="preserve">
     <value>텍스트 크기: {0}%</value>
     <comment>Form label with value</comment>
-  </data>
-  <data name="Settings_VoiceQuiz" xml:space="preserve">
-    <value>음성 및 퀴즈</value>
-    <comment>Section heading</comment>
   </data>
   <data name="Settings_LanguageLabel" xml:space="preserve">
     <value>언어</value>
@@ -4925,22 +4565,6 @@
     <value>프롬프트 언어</value>
     <comment>Form label</comment>
   </data>
-  <data name="Settings_TargetLanguageOption" xml:space="preserve">
-    <value>대상어</value>
-    <comment>Radio option</comment>
-  </data>
-  <data name="Settings_NativeLanguageOption" xml:space="preserve">
-    <value>모국어</value>
-    <comment>Radio option</comment>
-  </data>
-  <data name="Settings_MixedOption" xml:space="preserve">
-    <value>혼합</value>
-    <comment>Radio option</comment>
-  </data>
-  <data name="Settings_PromptSideNote" xml:space="preserve">
-    <value>어휘 카드의 어느 쪽을 프롬프트로 표시할지 선택하세요.</value>
-    <comment>Form helper text</comment>
-  </data>
   <data name="Settings_AutoplayAudio" xml:space="preserve">
     <value>오디오 자동 재생</value>
     <comment>Switch label</comment>
@@ -4949,65 +4573,13 @@
     <value>연상 표시</value>
     <comment>Switch label</comment>
   </data>
-  <data name="Settings_PromptModalities" xml:space="preserve">
-    <value>프롬프트 유형</value>
-    <comment>Form label</comment>
-  </data>
-  <data name="Settings_Text" xml:space="preserve">
-    <value>텍스트</value>
-    <comment>Switch label</comment>
-  </data>
-  <data name="Settings_Audio" xml:space="preserve">
-    <value>오디오</value>
-    <comment>Switch label</comment>
-  </data>
-  <data name="Settings_Photo" xml:space="preserve">
-    <value>사진</value>
-    <comment>Switch label</comment>
-  </data>
-  <data name="Settings_ModalitiesNote" xml:space="preserve">
-    <value>프롬프트에 표시할 단서를 선택하세요. 사진이 없으면 퀴즈가 텍스트로 대체됩니다.</value>
-    <comment>Form helper text</comment>
-  </data>
-  <data name="Settings_AutoAdvanceDuration" xml:space="preserve">
-    <value>자동 진행 시간: {0}초</value>
-    <comment>Form label with value</comment>
-  </data>
   <data name="Settings_SavePreferences" xml:space="preserve">
     <value>환경설정 저장</value>
     <comment>Button text</comment>
   </data>
-  <data name="Settings_OneModalityRequired" xml:space="preserve">
-    <value>최소 하나의 질문 유형이 필요합니다. 텍스트로 대체합니다.</value>
-    <comment>Toast info</comment>
-  </data>
   <data name="Settings_PreferencesSaved" xml:space="preserve">
     <value>환경설정이 저장되었습니다</value>
     <comment>Toast success</comment>
-  </data>
-  <data name="Settings_DataManagement" xml:space="preserve">
-    <value>데이터 관리</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="Settings_ExportData" xml:space="preserve">
-    <value>데이터 내보내기</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Settings_ExportedSuccess" xml:space="preserve">
-    <value>데이터를 성공적으로 내보냈습니다</value>
-    <comment>Toast success</comment>
-  </data>
-  <data name="Settings_ExportFailed" xml:space="preserve">
-    <value>내보내기 실패: {0}</value>
-    <comment>Toast error</comment>
-  </data>
-  <data name="Settings_DatabaseMigrations" xml:space="preserve">
-    <value>데이터베이스 마이그레이션</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="Settings_About" xml:space="preserve">
-    <value>정보</value>
-    <comment>Section heading</comment>
   </data>
   <data name="Settings_WhatsNew" xml:space="preserve">
     <value>새로운 기능</value>
@@ -5019,42 +4591,6 @@
   </data>
   <data name="Settings_ReleaseNotesFailed" xml:space="preserve">
     <value>릴리스 노트 로드 실패: {0}</value>
-    <comment>Toast error</comment>
-  </data>
-  <data name="ResourceEdit_TranscriptSection" xml:space="preserve">
-    <value>대본</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="ResourceEdit_TranslationSection" xml:space="preserve">
-    <value>번역</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="ResourceEdit_ImportButton" xml:space="preserve">
-    <value>가져오기</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="ResourceEdit_ConfirmDeleteTitle" xml:space="preserve">
-    <value>삭제 확인</value>
-    <comment>Modal title</comment>
-  </data>
-  <data name="ResourceEdit_FileImportedCount" xml:space="preserve">
-    <value>파일에서 {0}개의 어휘를 가져왔습니다.</value>
-    <comment>Toast success</comment>
-  </data>
-  <data name="ResourceEdit_NoTranscriptForVocab" xml:space="preserve">
-    <value>어휘를 생성할 대본이 없습니다.</value>
-    <comment>Toast error</comment>
-  </data>
-  <data name="ResourceEdit_VocabGenSuccess" xml:space="preserve">
-    <value>{0}개의 단어 생성: {1}개 신규, {2}개 연결됨</value>
-    <comment>Toast success (param order: total, new, linked)</comment>
-  </data>
-  <data name="ResourceEdit_VocabGenSuccessWithDuplicates" xml:space="preserve">
-    <value>{0}개의 단어 생성: {1}개 신규, {2}개 연결됨, {3}개 건너뜀 (이미 리소스에 있음)</value>
-    <comment>Toast success</comment>
-  </data>
-  <data name="ResourceEdit_VocabGenError" xml:space="preserve">
-    <value>어휘 생성 실패: {0}</value>
     <comment>Toast error</comment>
   </data>
   <data name="Settings_AppearanceSection" xml:space="preserve">
@@ -5149,10 +4685,6 @@
     <value>적어도 하나의 질문 방식이 필요합니다. 텍스트로 대체됩니다.</value>
     <comment>Toast info</comment>
   </data>
-  <data name="Settings_ExportSuccess" xml:space="preserve">
-    <value>데이터가 성공적으로 내보내졌습니다</value>
-    <comment>Toast success</comment>
-  </data>
   <data name="Settings_HarvestSentences" xml:space="preserve">
     <value>내 자료에서 예문 수집하기</value>
     <comment>Button text</comment>
@@ -5169,57 +4701,9 @@
     <value>예문 수집 실패: {0}</value>
     <comment>Toast error</comment>
   </data>
-  <data name="VocabWordEdit_VocabTermsSection" xml:space="preserve">
-    <value>어휘 용어</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="VocabWordEdit_TargetTermLabel" xml:space="preserve">
-    <value>대상 언어 용어</value>
-    <comment>Form label</comment>
-  </data>
-  <data name="VocabWordEdit_TargetTermPlaceholder" xml:space="preserve">
-    <value>대상 언어 용어 입력</value>
-    <comment>Input placeholder</comment>
-  </data>
-  <data name="VocabWordEdit_PlayAudioTitle" xml:space="preserve">
-    <value>오디오 재생</value>
-    <comment>Button title</comment>
-  </data>
-  <data name="VocabWordEdit_NativeTermLabel" xml:space="preserve">
-    <value>모국어 용어</value>
-    <comment>Form label</comment>
-  </data>
-  <data name="VocabWordEdit_NativeTermPlaceholder" xml:space="preserve">
-    <value>모국어 용어 입력</value>
-    <comment>Input placeholder</comment>
-  </data>
-  <data name="VocabWordEdit_EncodingSection" xml:space="preserve">
-    <value>인코딩 및 기억 보조</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="VocabWordEdit_MnemonicStoryLabel" xml:space="preserve">
-    <value>니모닉 이야기</value>
-    <comment>Form label</comment>
-  </data>
-  <data name="VocabWordEdit_MnemonicImageLabel" xml:space="preserve">
-    <value>니모닉 이미지 URL</value>
-    <comment>Form label</comment>
-  </data>
-  <data name="VocabWordEdit_ProgressSection" xml:space="preserve">
-    <value>학습 진행 상황</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="VocabWordEdit_StatusLabel" xml:space="preserve">
-    <value>상태</value>
-    <comment>Detail label</comment>
-  </data>
   <data name="VocabWordEdit_StatusKnown" xml:space="preserve">
     <value>알고 있음</value>
     <comment>Badge text</comment>
-  </data>
-  <data name="VocabWordEdit_StatusKnownNote" xml:space="preserve">
-    <value>(연습을 통해 획득)</value>
-    <comment>Note text</comment>
   </data>
   <data name="VocabWordEdit_StatusUnknown" xml:space="preserve">
     <value>모름</value>
@@ -5229,37 +4713,9 @@
     <value>학습 중</value>
     <comment>Select option</comment>
   </data>
-  <data name="VocabWordEdit_StatusFamiliar" xml:space="preserve">
-    <value>익숙함</value>
-    <comment>Select option</comment>
-  </data>
-  <data name="VocabWordEdit_DetailsLabel" xml:space="preserve">
-    <value>세부정보</value>
-    <comment>Detail label</comment>
-  </data>
   <data name="VocabWordEdit_NextReviewLabel" xml:space="preserve">
     <value>다음 복습</value>
     <comment>Detail label</comment>
-  </data>
-  <data name="VocabWordEdit_AssociationsSection" xml:space="preserve">
-    <value>리소스 연결</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="VocabWordEdit_AssociationsSelected" xml:space="preserve">
-    <value>{0}개 선택됨</value>
-    <comment>Count label</comment>
-  </data>
-  <data name="VocabWordEdit_AssociationsHelp" xml:space="preserve">
-    <value>이 단어와 연결할 리소스를 선택하세요.</value>
-    <comment>Help text</comment>
-  </data>
-  <data name="VocabWordEdit_ConfirmDeleteTitle" xml:space="preserve">
-    <value>삭제 확인</value>
-    <comment>Modal title</comment>
-  </data>
-  <data name="VocabWordEdit_TermsRequired" xml:space="preserve">
-    <value>대상 언어와 모국어 용어가 모두 필요합니다.</value>
-    <comment>Error message</comment>
   </data>
   <data name="VocabWordEdit_AddedSuccess" xml:space="preserve">
     <value>어휘 단어가 추가되었습니다!</value>
@@ -5269,29 +4725,9 @@
     <value>어휘 단어가 업데이트되었습니다!</value>
     <comment>Toast success</comment>
   </data>
-  <data name="VocabWordEdit_SaveErrorMessage" xml:space="preserve">
-    <value>저장 실패: {0}</value>
-    <comment>Error message</comment>
-  </data>
   <data name="VocabWordEdit_DeletedSuccess" xml:space="preserve">
     <value>어휘 단어가 삭제되었습니다!</value>
     <comment>Toast success</comment>
-  </data>
-  <data name="VocabWordEdit_FamiliarTrust" xml:space="preserve">
-    <value>알겠습니다 -- 이 건에 대해서는 믿습니다. 때때로 확인하여 신선하게 유지하겠습니다.</value>
-    <comment>Toast info</comment>
-  </data>
-  <data name="VocabWordEdit_AudioUnavailableOffline" xml:space="preserve">
-    <value>오프라인에서 오디오를 사용할 수 없습니다.</value>
-    <comment>Toast warning</comment>
-  </data>
-  <data name="VocabWordEdit_ProgressStartPracticing" xml:space="preserve">
-    <value>진행 상황을 추적하려면 연습을 시작하세요.</value>
-    <comment>Progress detail placeholder</comment>
-  </data>
-  <data name="Vocabulary_StatsOfTotal" xml:space="preserve">
-    <value>{1}개 중 {0}개</value>
-    <comment>Stats badge</comment>
   </data>
   <data name="Vocabulary_StatsUnknown" xml:space="preserve">
     <value>모름: {0}개</value>
@@ -5301,133 +4737,9 @@
     <value>학습 중: {0}개</value>
     <comment>Stats badge</comment>
   </data>
-  <data name="Vocabulary_StatsFamiliar" xml:space="preserve">
-    <value>익숙함: {0}개</value>
-    <comment>Stats badge</comment>
-  </data>
   <data name="Vocabulary_StatsKnown" xml:space="preserve">
     <value>알고 있음: {0}개</value>
     <comment>Stats badge</comment>
-  </data>
-  <data name="Vocabulary_ToggleViewMode" xml:space="preserve">
-    <value>목록 보기</value>
-    <comment>Menu item (grid→list)</comment>
-  </data>
-  <data name="Vocabulary_ToggleViewModeAlt" xml:space="preserve">
-    <value>그리드 보기</value>
-    <comment>Menu item (list→grid)</comment>
-  </data>
-  <data name="Vocabulary_BulkEditSelected" xml:space="preserve">
-    <value>{0}개 선택됨</value>
-    <comment>Bulk edit label</comment>
-  </data>
-  <data name="Vocabulary_BulkEditSetStatus" xml:space="preserve">
-    <value>상태 설정...</value>
-    <comment>Select placeholder</comment>
-  </data>
-  <data name="Vocabulary_BulkEditSave" xml:space="preserve">
-    <value>저장</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_BulkEditCancel" xml:space="preserve">
-    <value>취소</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_BulkEditSelectAll" xml:space="preserve">
-    <value>모두 선택</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_BulkEditSelectNone" xml:space="preserve">
-    <value>선택 안 함</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_FilterAllWords" xml:space="preserve">
-    <value>모든 단어</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterAssociated" xml:space="preserve">
-    <value>연결됨</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterOrphaned" xml:space="preserve">
-    <value>고아</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterAllStatus" xml:space="preserve">
-    <value>모든 상태</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterAllResources" xml:space="preserve">
-    <value>모든 리소스</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterAllTags" xml:space="preserve">
-    <value>모든 태그</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterAllLemmas" xml:space="preserve">
-    <value>모든 Lemma</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterAllLanguages" xml:space="preserve">
-    <value>모든 언어</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterAllEncoding" xml:space="preserve">
-    <value>모든 인코딩</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterEncodingStrong" xml:space="preserve">
-    <value>강함</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterEncodingGood" xml:space="preserve">
-    <value>좋음</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FilterEncodingBasic" xml:space="preserve">
-    <value>기본</value>
-    <comment>Filter dropdown</comment>
-  </data>
-  <data name="Vocabulary_FiltersTitle" xml:space="preserve">
-    <value>필터</value>
-    <comment>Offcanvas title</comment>
-  </data>
-  <data name="Vocabulary_FilterLabelAssociation" xml:space="preserve">
-    <value>연결</value>
-    <comment>Filter label</comment>
-  </data>
-  <data name="Vocabulary_FilterLabelStatus" xml:space="preserve">
-    <value>상태</value>
-    <comment>Filter label</comment>
-  </data>
-  <data name="Vocabulary_FilterLabelResource" xml:space="preserve">
-    <value>리소스</value>
-    <comment>Filter label</comment>
-  </data>
-  <data name="Vocabulary_FilterLabelTag" xml:space="preserve">
-    <value>태그</value>
-    <comment>Filter label</comment>
-  </data>
-  <data name="Vocabulary_FilterLabelLemma" xml:space="preserve">
-    <value>기본형</value>
-    <comment>Filter label</comment>
-  </data>
-  <data name="Vocabulary_FilterLabelLanguage" xml:space="preserve">
-    <value>언어</value>
-    <comment>Filter label</comment>
-  </data>
-  <data name="Vocabulary_FilterLabelEncoding" xml:space="preserve">
-    <value>인코딩 강도</value>
-    <comment>Filter label</comment>
-  </data>
-  <data name="Vocabulary_CleanupPanelClose" xml:space="preserve">
-    <value>닫기</value>
-    <comment>Button title</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesTitleForTerm" xml:space="preserve">
-    <value>"{0}"에 대한 중복 찾기</value>
-    <comment>Cleanup panel title</comment>
   </data>
   <data name="Vocabulary_DuplicatesScanning" xml:space="preserve">
     <value>중복 검색 중...</value>
@@ -5441,28 +4753,8 @@
     <value>이 단어의 복사본을 더 빨리 관리할 수 있도록 &lt;strong&gt;{0}&lt;/strong&gt;에 초점을 맞췄습니다.</value>
     <comment>Status text</comment>
   </data>
-  <data name="Vocabulary_DuplicatesAutoMergeAll" xml:space="preserve">
-    <value>모두 자동 병합</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesNoRecords" xml:space="preserve">
-    <value>이 검색과 일치하는 중복 레코드가 없습니다.</value>
-    <comment>Alert text</comment>
-  </data>
   <data name="Vocabulary_DuplicatesCopies" xml:space="preserve">
     <value>{0}개 복사본</value>
-    <comment>Badge text</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesFocusedBadge" xml:space="preserve">
-    <value>초점</value>
-    <comment>Badge text</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesResourceCount" xml:space="preserve">
-    <value>{0}개 리소스</value>
-    <comment>Badge text</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesRecommendedKeeper" xml:space="preserve">
-    <value>권장 보존 대상</value>
     <comment>Badge text</comment>
   </data>
   <data name="Vocabulary_DuplicatesCurrentWord" xml:space="preserve">
@@ -5471,10 +4763,6 @@
   </data>
   <data name="Vocabulary_DuplicatesEdit" xml:space="preserve">
     <value>편집</value>
-    <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesMergeKeepBest" xml:space="preserve">
-    <value>병합 (최선 유지)</value>
     <comment>Button text</comment>
   </data>
   <data name="Vocabulary_DuplicatesShowMore" xml:space="preserve">
@@ -5501,44 +4789,8 @@
     <value>'{1}'에 대한 {0}개의 중복 레코드를 병합했습니다.</value>
     <comment>Toast success</comment>
   </data>
-  <data name="Vocabulary_DuplicatesNoMergeNeeded" xml:space="preserve">
-    <value>'{0}'에 대한 병합이 필요하지 않습니다.</value>
-    <comment>Toast info</comment>
-  </data>
   <data name="Vocabulary_DuplicatesMergeError" xml:space="preserve">
     <value>'{0}' 병합 오류: {1}</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesAutoMergeComplete" xml:space="preserve">
-    <value>자동 병합 완료: {0}개의 중복 제거됨</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_DuplicatesAutoMergeWithErrors" xml:space="preserve">
-    <value>자동 병합 완료: {0}개의 중복 제거됨, {1}개 오류</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_PopulateLemmasProcessing" xml:space="preserve">
-    <value>Lemma가 없는 {0}개의 단어 처리 중...</value>
-    <comment>Status text</comment>
-  </data>
-  <data name="Vocabulary_PopulateLemmasAllDone" xml:space="preserve">
-    <value>모든 단어에 이미 Lemma가 있습니다.</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_PopulateLemmasBatchProgress" xml:space="preserve">
-    <value>{1}개 중 {0}번째 배치 처리 중...</value>
-    <comment>Status text</comment>
-  </data>
-  <data name="Vocabulary_PopulateLemmasComplete" xml:space="preserve">
-    <value>Lemma 채우기 완료: {1}개 단어 중 {0}개 업데이트됨</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_PopulateLemmasBatchError" xml:space="preserve">
-    <value>배치 오류: {0}</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_PopulateLemmasError" xml:space="preserve">
-    <value>오류: {0}</value>
     <comment>Result text</comment>
   </data>
   <data name="Vocabulary_FixSwappedScanning" xml:space="preserve">
@@ -5557,30 +4809,6 @@
     <value>오류: {0}</value>
     <comment>Result text</comment>
   </data>
-  <data name="Vocabulary_AssignOrphanedFinding" xml:space="preserve">
-    <value>고아 단어 찾는 중...</value>
-    <comment>Status text</comment>
-  </data>
-  <data name="Vocabulary_AssignOrphanedNone" xml:space="preserve">
-    <value>고아 단어를 찾을 수 없습니다.</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_AssignOrphanedAssigning" xml:space="preserve">
-    <value>{0}개의 고아 단어 할당 중...</value>
-    <comment>Status text</comment>
-  </data>
-  <data name="Vocabulary_AssignOrphanedComplete" xml:space="preserve">
-    <value>{0}개의 고아 단어를 '일반 어휘'에 할당함</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_AssignOrphanedError" xml:space="preserve">
-    <value>오류: {0}</value>
-    <comment>Result text</comment>
-  </data>
-  <data name="Vocabulary_NoWordsMatch" xml:space="preserve">
-    <value>현재 필터와 일치하는 단어가 없습니다.</value>
-    <comment>Empty state</comment>
-  </data>
   <data name="Vocabulary_NoWordsYet" xml:space="preserve">
     <value>아직 어휘 단어가 없습니다.</value>
     <comment>Empty state</comment>
@@ -5588,38 +4816,6 @@
   <data name="Vocabulary_AddFirstWord" xml:space="preserve">
     <value>첫 번째 단어 추가</value>
     <comment>Button text</comment>
-  </data>
-  <data name="Vocabulary_CardOrphaned" xml:space="preserve">
-    <value>고아</value>
-    <comment>Card badge</comment>
-  </data>
-  <data name="Vocabulary_CardResourcesCount" xml:space="preserve">
-    <value>{0}개 리소스</value>
-    <comment>Card text</comment>
-  </data>
-  <data name="Vocabulary_CardKnown" xml:space="preserve">
-    <value>알고 있음</value>
-    <comment>Badge text</comment>
-  </data>
-  <data name="Vocabulary_CardKnownTooltip" xml:space="preserve">
-    <value>연습을 통해 숙달되고 검증됨</value>
-    <comment>Badge title</comment>
-  </data>
-  <data name="Vocabulary_CardFamiliarTooltip" xml:space="preserve">
-    <value>익숙함으로 표시됨 — 확인 대기 중</value>
-    <comment>Badge title</comment>
-  </data>
-  <data name="Vocabulary_CardLearningTooltip" xml:space="preserve">
-    <value>현재 학습 중</value>
-    <comment>Badge title</comment>
-  </data>
-  <data name="Vocabulary_CardUnknownTooltip" xml:space="preserve">
-    <value>아직 학습하지 않음</value>
-    <comment>Badge title</comment>
-  </data>
-  <data name="Vocabulary_BulkUpdateNoProfile" xml:space="preserve">
-    <value>활성 사용자 프로필이 없습니다. 먼저 프로필을 선택하세요.</value>
-    <comment>Toast error</comment>
   </data>
   <data name="Auth_Welcome" xml:space="preserve">
     <value>환영합니다</value>
@@ -5664,10 +4860,6 @@
   <data name="Auth_Delete" xml:space="preserve">
     <value>삭제</value>
     <comment>Delete button</comment>
-  </data>
-  <data name="Auth_DeleteConfirmMessage" xml:space="preserve">
-    <value>프로필 "{0}"을(를) 삭제하시겠습니까? 사용자와 관련된 모든 데이터가 제거됩니다. 이 작업은 취소할 수 없습니다.</value>
-    <comment>Delete confirmation message with profile name</comment>
   </data>
   <data name="Auth_ServerAuthRequired" xml:space="preserve">
     <value>서버 인증이 필요합니다. 먼저 로그인하세요.</value>
@@ -6666,10 +5858,6 @@
     <value>오프라인 상태에서는 오디오를 사용할 수 없습니다.</value>
     <comment>VocabWordEdit: Audio-playback offline warning</comment>
   </data>
-  <data name="VocabWordEdit_FamiliarMessage" xml:space="preserve">
-    <value>익숙함으로 표시했습니다. 계속 복습하여 '알고 있음'으로 승급하세요.</value>
-    <comment>VocabWordEdit: Info toast when learning status set to Familiar</comment>
-  </data>
   <data name="Nav_ImportContent" xml:space="preserve">
     <value>콘텐츠 가져오기</value>
     <comment>Navigation menu item for import content page</comment>
@@ -6915,25 +6103,9 @@
     <value>전체</value>
     <comment>Filter pill showing all import result rows</comment>
   </data>
-  <data name="Import_ColLemma" xml:space="preserve">
-    <value>표제어</value>
-    <comment>Column header for the target language term in result table</comment>
-  </data>
-  <data name="Import_ColNative" xml:space="preserve">
-    <value>번역</value>
-    <comment>Column header for the native language translation in result table</comment>
-  </data>
   <data name="Import_ColType" xml:space="preserve">
     <value>유형</value>
     <comment>Column header for lexical unit type in result table</comment>
-  </data>
-  <data name="Import_ColStatus" xml:space="preserve">
-    <value>상태</value>
-    <comment>Column header for import outcome status in result table</comment>
-  </data>
-  <data name="Import_ColReason" xml:space="preserve">
-    <value>사유</value>
-    <comment>Column header for failure/skip reason in result table</comment>
   </data>
   <data name="Import_PreviewDuplicateHeader" xml:space="preserve">
     <value>중복</value>
@@ -6950,10 +6122,6 @@
   <data name="Import_PreviewDuplicate_DuplicateWithinBatch" xml:space="preserve">
     <value>이번 가져오기에서 중복됨</value>
     <comment>Tooltip for duplicate row that appears more than once in the current import</comment>
-  </data>
-  <data name="Import_ViewVocab" xml:space="preserve">
-    <value>보기</value>
-    <comment>Short link text to view vocabulary detail from import result</comment>
   </data>
   <data name="Import_NewResourceTitleRequired" xml:space="preserve">
     <value>새 리소스의 제목을 입력해주세요</value>
@@ -7271,9 +6439,6 @@
   <data name="RefSentences_Flagged" xml:space="preserve">
     <value>표시됨</value>
   </data>
-  <data name="RefSentences_Suggested" xml:space="preserve">
-    <value>추천</value>
-  </data>
   <data name="RefSentences_GenerateFailed" xml:space="preserve">
     <value>문장을 생성하지 못했습니다. 다시 시도해 주세요.</value>
   </data>
@@ -7483,9 +6648,6 @@
   </data>
   <data name="Coach_TryAgain" xml:space="preserve">
     <value>다시 시도</value>
-  </data>
-  <data name="Coach_KeepPlan" xml:space="preserve">
-    <value>오늘의 계획 유지</value>
   </data>
   <data name="Coach_Incomplete" xml:space="preserve">
     <value>쌤이 완료하기 전에 중단되었습니다. 변경된 내용은 없습니다.</value>
@@ -7952,9 +7114,6 @@
   <data name="Coach_ConversationActions" xml:space="preserve">
     <value>대화 작업</value>
   </data>
-  <data name="Coach_ConversationOpen" xml:space="preserve">
-    <value>열기</value>
-  </data>
   <data name="Coach_ConversationRename" xml:space="preserve">
     <value>이름 변경</value>
   </data>
@@ -8002,9 +7161,6 @@
   </data>
   <data name="Coach_ConversationDeleted" xml:space="preserve">
     <value>대화를 삭제했습니다</value>
-  </data>
-  <data name="Coach_ConversationExport" xml:space="preserve">
-    <value>대화 내려받기</value>
   </data>
   <data name="Coach_ConversationExportJson" xml:space="preserve">
     <value>JSON으로 내려받기</value>
@@ -8057,9 +7213,6 @@
   </data>
   <data name="Coach_TurnRecover" xml:space="preserve">
     <value>답변 확인하기</value>
-  </data>
-  <data name="Coach_TurnRecovering" xml:space="preserve">
-    <value>답변을 확인하는 중</value>
   </data>
   <data name="Coach_TurnStillRunning" xml:space="preserve">
     <value>쌤이 아직 작업 중입니다. 조금 더 기다리거나 다시 확인할 수 있습니다.</value>
@@ -8541,9 +7694,6 @@
   <data name="Coach_Limitation_HintLadderHeading" xml:space="preserve">
     <value>요청할 수 있는 힌트</value>
   </data>
-  <data name="Coach_Limitation_ExportSurfaceHeading" xml:space="preserve">
-    <value>먼저 사본을 받아 두세요</value>
-  </data>
   <data name="Coach_Limitation_FullScopeSurfaceHeading" xml:space="preserve">
     <value>정말 처음부터 다시 시작하고 싶다면</value>
   </data>
@@ -8751,9 +7901,6 @@
   <data name="NativeVocabQuiz_ChooseChoice" xml:space="preserve">
     <value>옵션 {0} 선택</value>
   </data>
-  <data name="NativeVocabQuiz_ListenToChoose" xml:space="preserve">
-    <value>옵션 {0}을 듣고 선택하세요</value>
-  </data>
   <data name="NativeVocabQuiz_FuzzyFeedback" xml:space="preserve">
     <value>정답입니다! 전체 형태: {0}</value>
   </data>
@@ -8832,15 +7979,6 @@
   <data name="NativeVocabQuiz_Details_RecognitionDemonstrations" xml:space="preserve">
     <value>인식 확인 횟수</value>
   </data>
-  <data name="NativeResources_SyncPending" xml:space="preserve">
-    <value>동기화가 대기 중입니다. 연결 상태를 확인하고 새로고침하세요.</value>
-  </data>
-  <data name="NativeResources_VocabularyPartial" xml:space="preserve">
-    <value>자료 정보는 저장되었지만 일부 어휘 연결을 저장하지 못했습니다. 입력 중인 내용은 유지됩니다. 자료를 다시 열어 재시도하세요.</value>
-  </data>
-  <data name="NativeResources_StagedWord" xml:space="preserve">
-    <value>언어가 변경된 임시 입력에 있는 단어입니다. 자료를 저장하면 연결됩니다.</value>
-  </data>
   <data name="NativeVocabQuiz_SentenceGradeUnavailable" xml:space="preserve">
     <value>지금은 이 문장을 채점할 수 없습니다. 다시 시도해 주세요.</value>
   </data>
@@ -8858,30 +7996,6 @@
   </data>
   <data name="NativeVocabulary_WordLoadFailed" xml:space="preserve">
     <value>이 단어를 불러오지 못했습니다. 다시 시도해 주세요.</value>
-  </data>
-  <data name="NativeVocabulary_DuplicatesCombinedNote" xml:space="preserve">
-    <value>학습 진행 상황과 리소스 연결은 자동으로 합쳐집니다. 보존할 단어는 인코딩 강도와 기억 보조 자료로 선택됩니다.</value>
-  </data>
-  <data name="NativeVocabulary_DuplicatesEditBeforeMerge" xml:space="preserve">
-    <value>병합 전 편집 필요</value>
-  </data>
-  <data name="NativeVocabulary_DuplicatesKeeperNote" xml:space="preserve">
-    <value>인코딩 강도와 기억 보조 자료를 기준으로 보존하기에 가장 좋은 버전입니다.</value>
-  </data>
-  <data name="NativeVocabulary_DuplicatesEditRecord" xml:space="preserve">
-    <value>레코드 편집</value>
-  </data>
-  <data name="NativeVocabulary_DuplicatesMergeUnavailable" xml:space="preserve">
-    <value>아직 병합할 수 없습니다.</value>
-  </data>
-  <data name="NativeVocabulary_DuplicatesMergeUnavailableHelp" xml:space="preserve">
-    <value>위의 레코드 편집으로 필드를 맞춘 다음 중복 찾기를 다시 실행하세요.</value>
-  </data>
-  <data name="NativeVocabulary_DuplicatesBlockedFallback" xml:space="preserve">
-    <value>병합하기 전에 언어와 어휘 유형이 일치하도록 이 레코드를 편집하세요.</value>
-  </data>
-  <data name="NativeVocabulary_DuplicatesMergeKeepRecommended" xml:space="preserve">
-    <value>권장 항목을 유지하고 중복 병합</value>
   </data>
   <data name="NativeVocabulary_DuplicatesMemoryAid" xml:space="preserve">
     <value>기억 보조 자료: {0}</value>
@@ -8916,9 +8030,6 @@
   <data name="Vocabulary_FixSwappedKept" xml:space="preserve">
     <value>항목 {0}개는 그대로 두었습니다. 더 이상 내 항목이 아니거나 안전하게 병합할 수 없었습니다.</value>
   </data>
-  <data name="NativeVocabulary_DuplicatesShowing" xml:space="preserve">
-    <value>{0}개 표시 중.</value>
-  </data>
   <data name="NativeVocabulary_Conflict" xml:space="preserve">
     <value>이 단어가 다른 곳에서 변경되었습니다. 수정 내용은 저장되지 않았습니다. 뒤로 가서 다시 열어 최신 내용을 확인해 주세요.</value>
   </data>
@@ -8930,9 +8041,6 @@
   </data>
   <data name="NativeVocabulary_NoConstituents" xml:space="preserve">
     <value>아직 구성 단어가 없습니다.</value>
-  </data>
-  <data name="NativeVocabulary_ReferenceSentences" xml:space="preserve">
-    <value>참고 문장</value>
   </data>
   <data name="NativeVocabulary_AudioUnavailable" xml:space="preserve">
     <value>지금은 오디오를 재생할 수 없습니다. 다시 시도해 주세요.</value>
@@ -8994,12 +8102,6 @@
   </data>
   <data name="NativeCloze_Blank" xml:space="preserve">
     <value>빈칸</value>
-  </data>
-  <data name="NativeCloze_FamiliarConfirmed" xml:space="preserve">
-    <value>확인했어요! 이 단어는 확실히 알고 있어요.</value>
-  </data>
-  <data name="NativeCloze_FamiliarTricky" xml:space="preserve">
-    <value>문맥 속에서는 까다로운 단어예요. 몇 번 더 연습하면 도움이 될 거예요.</value>
   </data>
   <data name="NativeCloze_GenerationFailed" xml:space="preserve">
     <value>빈칸 채우기 문장을 만들지 못했습니다. 기록된 내용은 없습니다. 돌아가서 다시 시도하세요.</value>
@@ -10161,9 +9263,6 @@
   <data name="Vocabulary_StartOver" xml:space="preserve">
     <value>처음부터 다시</value>
   </data>
-  <data name="Vocabulary_MarkedKnown" xml:space="preserve">
-    <value>아는 단어로 표시함: {0}</value>
-  </data>
   <data name="VocabWordEdit_KnownMarked" xml:space="preserve">
     <value>직접 아는 단어로 표시함</value>
   </data>
@@ -10199,9 +9298,6 @@
   </data>
   <data name="NativeVocabulary_Select" xml:space="preserve">
     <value>선택</value>
-  </data>
-  <data name="NativeVocabulary_SetStatus" xml:space="preserve">
-    <value>상태 설정</value>
   </data>
   <data name="VocabQuiz_MarkKnownDone" xml:space="preserve">
     <value>아는 단어로 표시했습니다. 다시 연습을 선택하기 전까지는 나오지 않습니다.</value>
