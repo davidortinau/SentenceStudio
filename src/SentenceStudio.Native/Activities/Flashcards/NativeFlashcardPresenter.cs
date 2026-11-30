@@ -208,7 +208,8 @@ public sealed class NativeFlashcardPresenter(
             .Where(word => !string.IsNullOrWhiteSpace(word.TargetTerm)
                 && !string.IsNullOrWhiteSpace(word.NativeTerm))
             .Select((word, index) => new NativeFlashcard(
-                index, word.WordId, word.TargetTerm, word.NativeTerm))
+                index, word.WordId, NativeShownTerm.Of(word.TargetTerm),
+                NativeShownTerm.Of(word.NativeTerm)))
             .ToImmutableArray();
     }
 

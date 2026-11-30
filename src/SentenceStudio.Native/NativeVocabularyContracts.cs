@@ -108,6 +108,13 @@ public sealed record NativeVocabularyDetail(
     /// <summary>The owner's Learning mode (docs/known-words-plan.md).</summary>
     public LearningMode Mode { get; init; } = LearningMode.LearnerLed;
 
+    /// <summary>
+    /// The word's target term as it is stored, which the draft shows without the white space
+    /// around it (issue 356). The word's pronunciation is kept under the stored term, so an
+    /// unchanged term is spoken by this value. Null for a word that is not stored yet.
+    /// </summary>
+    public string? StoredTargetTerm { get; init; }
+
     /// <summary>Who decided a Known word is Known, for the status row's words.</summary>
     public SentenceStudio.Services.VocabularyKnownSource KnownSource { get; init; }
 

@@ -91,6 +91,21 @@ result and stop; the Captain will read them.
    were, and `main` already had the fix. Read the code as it was in the build that answered
    (`git show <commit>:<path>`), then as it is now, and find the cause. Prefer a failing
    test that reproduces it. Say plainly what you know and what you are guessing.
+
+   **A fault in a native screen** (a layout, a control, a flow in the native iOS app) is shown
+   by the build installed on the phone, not by the server's. `docs/app-install-log.md` says
+   what each of the Captain's phones ran: one line per install made by `scripts/ios-phone.sh`,
+   with its time in UTC, the commit built and the phone, and a phone runs a line's commit
+   until that phone's next line. Read it on `origin/main` too, and date the report against it
+   the same way. It records only that script's installs on those phones: an install made
+   another way has no line, a line marked `built with uncommitted changes` is its commit plus
+   something the log cannot name, and a report from before the log's first line, or from any
+   other device or app, is not dated by it. A line marked `commit not checked` says that an
+   install happened then and nothing about what was installed (the script did not build that
+   app, and its commit is only where the checkout stood): never conclude from such a line
+   that the phone had or lacked a fix, and say that the build is unknown from that line until
+   the phone's next one. Say which of these you are assuming. A fault that
+   may lie on either side (the screen shows what the API sent) is dated against both logs.
 3. **Fix the cause**, with a regression test that fails before the fix and passes after it.
    Keep the change as small as the cause allows; "How wide to go" says what else belongs in
    it and what becomes a task for later. Match the surrounding code.
@@ -501,7 +516,19 @@ a release or a package in anyone else's feed are, and stay his. The steps:
 4. `scripts/session-bridge.sh test` runs the bridge's own tests: it builds the native
    framework, runs the managed test program and then the Swift side's tests (`swift test` in
    `native/MicrosoftSwiftUIShim`), says each count ("Managed tests: 82/82 passed", "Swift
-   tests: 91/91 passed") with the failures, and stops when a test of either fails. Allow five
+   tests: 91/91 passed") with the failures, and stops when a test of either fails. When
+   SwiftUI complained while a Swift test ran, it says "Swift test warnings: N" and the first
+   one: they fail nothing. Whether one is your change's depends on where your branch started.
+   The bridge's `main` has printed none since davidortinau/Microsoft.SwiftUI#10 (issue 349;
+   the tag v0.1.0-preview.71 is the first that has it), which also added
+   `native/MicrosoftSwiftUIShim/Tests/MicrosoftSwiftUIShimTests/HostedBody.swift`. A branch
+   that has that file started clean, so a warning there is new: before you call it yours, see
+   that the commit you started from does not print it too (the line names its test; run that
+   test's suite there). A branch without the file is from before that change: it prints 54
+   "Accessing Environment" lines that are not yours, and has no helper until it merges the
+   bridge's `main`. (Where the helper is, a test that only needs a body built calls
+   `buildHosted(node)`, never `SwiftUINodeView(node:).body`: outside a hosted view SwiftUI
+   warns and reads the environment's defaults.) Allow five
    minutes: the native framework takes most of it, the Swift tests half a minute to a minute.
    To run one Swift suite alone while you work on it:
    `swift test --package-path ~/sstudio/bridge/native/MicrosoftSwiftUIShim --filter <its class>`.

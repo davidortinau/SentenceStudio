@@ -4,10 +4,15 @@ using AppKit;
 using CoreGraphics;
 using CoreText;
 using Foundation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI;
+using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Data;
 using SentenceStudio.Native;
+using SentenceStudio.Native.Adapters;
 using SentenceStudio.Native.Features.Import;
 using SentenceStudio.Native.Features.Lookups;
 using SentenceStudio.Native.iOS.Features.Activities;
@@ -19,6 +24,8 @@ using SentenceStudio.Native.iOS.Features.Quiz;
 using SentenceStudio.Native.iOS.Features.Sam;
 using SentenceStudio.Native.iOS.Features.Vocabulary;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 using Views = Microsoft.SwiftUI.SwiftUI;
 
@@ -43,8 +50,8 @@ var withoutDestinations = Row("lk:2", []);
 RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     new(RecentLookupsPhase.Ready, rows, null, null);
 
-var cases = new (string Name, Action Test)[]
-{
+(string Name, Action Test)[] cases =
+[
     // Seen on the simulator 2026-11-04: a heading Text among the menu actions made the facade
     // throw "A menu needs one or more Button actions" and the page stayed on Loading.
     ("Recent lookups: a row with destinations builds, its menu holds only resource Buttons", () =>
@@ -185,6 +192,67 @@ var cases = new (string Name, Action Test)[]
         // What sits right above the field is the prompt's controls, not a line of text.
         Assert(items[answerIndex - 1].AccessibilityIdentifier == "native.quiz.prompt.actions");
         Assert(Find(page, "native.quiz.submit") is not null);
+    }),
+    ("Quiz typed answer: an update that draws the same page keeps the field the learner is in (issue 431)", () =>
+    {
+        var question = new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,
+            Prompt: new NativeQuizPrompt("w-1", "Prompt", "Korean", null, null,
+                IsTargetLanguagePrompt: true, ShowWrittenPrompt: true,
+                CanPlayPromptAudio: true, ShowPhoto: false, TargetLanguageEngaged: true),
+            Mode: "Text", CanSubmit: true, TurnId: "t-1") { AutoPlayPending = true };
+        // The page as the turn opened: nothing typed, the field not asked to focus, the footer on.
+        var opened = new QuizViewInputs(string.Empty, CorrectionCompleted: false, Busy: false,
+            CanRetry: false, AnswerShouldFocus: false, SentenceInput: string.Empty);
+        QuizPageSource Source(NativeQuizState state, QuizViewInputs inputs) =>
+            new(style, style.ViewportWidth, style.DynamicType, "en-US", state, inputs);
+        using var page = QuizView.Page(style, question, opened, Text, QuizActionsThatDoNothing());
+        var field = Find(page, NativeAccess.QuizAnswer)!;
+        var mounted = Source(question, opened);
+        // What the controller has once the learner tapped the field and typed.
+        var typing = opened with { Answer = "four", AnswerShouldFocus = true, KeyboardVisible = true };
+
+        // Nobody is in the field: every update draws the page again, as before.
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, opened), field));
+
+        // The learner tapped it and typed; the bridge writes both back to the mounted field.
+        field.FocusRequested = true;
+        field.Text = "four";
+        // A publish from elsewhere, then the prompt's autoplay ending: the same page.
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
+        // (Every state the presenter sets carries a later elapsed time; the page does not draw it.)
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(question with {
+            AutoPlayPending = false, Elapsed = TimeSpan.FromSeconds(3) }, typing), field));
+
+        // Each of these draws something else, so the page is drawn again.
+        Assert(!QuizPageSource.KeepsMounted(null, Source(question, typing), field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question with { TurnId = "t-2" }, typing), field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question with { ErrorKey = NativeText.ConnectionError }, typing), field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing with { Busy = true }), field));
+        // The controller cleared the answer (a correction is asked for): the field must show it.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing with { Answer = string.Empty }), field));
+        // Sam took the keyboard (issue 262): the next page's field must not hold it.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing with { AnswerShouldFocus = false }), field));
+        // A turn of the device, a text size, a theme (a new style) or a language.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing) with { ViewportWidth = 874 }, field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing) with { DynamicType = SwiftDynamicTypeSize.Accessibility5 }, field));
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, typing) with {
+            Style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402) },
+            field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing) with { Culture = "ko-KR" }, field));
+        // An autoplay that is newly asked for needs the new page's appearance to start it.
+        Assert(!QuizPageSource.KeepsMounted(Source(question with { AutoPlayPending = false }, opened),
+            Source(question, typing), field));
+        // The field lost its focus (the learner put the keyboard away).
+        field.FocusRequested = false;
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
     }),
     ("Quiz footer: its rows leave while the keyboard is up and return after (issue 254)", () =>
     {
@@ -1139,7 +1207,7 @@ var cases = new (string Name, Action Test)[]
             }
             var (both, copyAlone, noRow) = (Bubble(true, true), Bubble(true, false), Bubble(false, false));
             // One link's own height, with room: what it adds to a card under a line of text.
-            // The two differ at the largest text, where Copy's glyph is the taller.
+            // (Until issue 394 the two differed at the largest text: Copy's glyph was the taller.)
             double InCard(params SwiftView[] parts)
             {
                 var stack = Views.VStack(parts).WithFlexibleWidth();
@@ -1194,6 +1262,136 @@ var cases = new (string Name, Action Test)[]
         // Both arrangements must have been met, or the widths above no longer cover the fix.
         if (sideBySide == 0 || stacked == 0)
             throw new Exception($"{sideBySide} side by side and {stacked} stacked: both were to be drawn.");
+    }),
+    // Issue 394: a link's glyph was drawn at the title's font size in the large image scale,
+    // and a tall glyph (doc.on.doc, Sam's Copy link) was then higher than the title's line:
+    // at text size 1.5 that link was 50 points high and the flag link 44, so a row of the two
+    // was 6 points higher than its text needs. A link is as high as its title's line and
+    // padding, whatever its glyph: every glyph the app gives a link is drawn here, under a
+    // line of text in a card, and the card's growth is the link's height.
+    ("Link button: a link is as high with one glyph as with another, at text sizes 1 and 1.5, in the default theme, brite and sketchy (issue 394)", () =>
+    {
+        var glyphs = new[] { "flag", "doc.on.doc", "checkmark", "chevron.up", "chevron.down" };
+        var wrong = new List<string>();
+        foreach (var theme in new[] { AppearanceSelection.Default.ThemeId, "brite", "sketchy" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var fills in new[] { true, false })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                new AppearanceSelection(theme, AppearanceSelection.Default.Mode, scale)), 402);
+            double InCard(params SwiftView[] parts)
+            {
+                var stack = Views.VStack(parts).WithFlexibleWidth();
+                stack.Spacing = 0;
+                using var card = look.Card(stack, radius: 12);
+                return PaintedHeight(card, 1200, 400);
+            }
+            var alone = InCard(look.Text(Views.Text("A reply."), SourceTextRole.Body1));
+            var heights = glyphs.Select(glyph => InCard(
+                look.Text(Views.Text("A reply."), SourceTextRole.Body1),
+                look.TextLinkButton("Copy message", glyph, () => { }, "link", fills)) - alone).ToArray();
+            var drawn = string.Join(", ", glyphs.Zip(heights, (glyph, height) => $"{glyph} {height:0.#}"));
+            var at = $"{theme}, text size {scale:0.##}, {(fills ? "filling its row" : "at its own width")}";
+            if (Environment.GetEnvironmentVariable("ISSUE_394_DRAWN") is not null)
+                Console.WriteLine($"{at}: {drawn}");
+            if (heights.Min() < SourceUiLayout.MinimumTouchHeight - 0.5)
+                wrong.Add($"{at}: a link is lower than the touch height ({drawn})");
+            else if (heights.Max() - heights.Min() > 0.5)
+                wrong.Add($"{at}: the links are not one height ({drawn})");
+        }
+        if (wrong.Count > 0)
+            throw new Exception(string.Join("; ", wrong) + ".");
+    }),
+    // Issue 392: where the row's two parts are painted, which the heights above cannot say.
+    // After a report the caption "Reported for review" takes the report link's place beside
+    // Copy, and that row had never been drawn. Both rows are drawn here through SamView.Stream,
+    // at a phone's widths, in English and Korean, at text sizes 1 and 1.5, and the bubble's ink
+    // is read (InkRows): where Copy and the second part fit one row they are one line of ink
+    // from the reply's leading edge, each at its own width, 12 apart; where they do not, the
+    // second part is a line of its own under Copy and both start at the leading edge. A row
+    // that stacks (the bridge's FittingStackLayout) offers each child the whole width and
+    // centres it. Drawn, a link takes that width and keeps its glyph and title at its leading
+    // edge; the caption is only as wide as its words unless it is given a leading flexible
+    // width, which SamView.MessageActions gives it. Without that it is painted in the middle
+    // of the bubble (in English at text size 1.5 on a 402-point screen, from 118 to 286
+    // instead of from 29 to 197), and this case fails.
+    ("Sam reply: Reported for review, like Report this response, is beside Copy where the two fit and under it where they do not, both at the leading edge, in English and Korean (issue 392)", () =>
+    {
+        // A glyph's ink starts up to 4 points inside its own box at the largest text (the flag's
+        // does), and a part that is centred is tens of points off: 6 points tells them apart.
+        const double gap = 12, lead = 16 + 12, slack = 6;
+        var wrong = new List<string>();
+        var arrangements = new Dictionary<(bool Reported, bool Stacked), int>();
+        foreach (var reported in new[] { true, false })
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 402d, 375d, 330d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var (copyTitle, secondTitle) = (Words("Coach_Copy"), Words(reported ? "Coach_ReportDone" : "Coach_ReportResponse"));
+            if (copyTitle == "Coach_Copy" || secondTitle is "Coach_ReportDone" or "Coach_ReportResponse"
+                || (language == "ko") != secondTitle.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: the row holds \"{copyTitle}\" and \"{secondTitle}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                new AppearanceSelection(AppearanceSelection.Default.ThemeId, AppearanceSelection.Default.Mode, scale)), screen);
+            // What each part paints by itself with room: its own width, on one line.
+            double Own(SwiftView part)
+            {
+                using var alone = part;
+                var rows = PaintedRows(alone, 1200, 400);
+                if (rows.Count != 1)
+                    throw new Exception($"\"{copyTitle}\" or \"{secondTitle}\" alone, with room, is not one line of paint but {rows.Count}.");
+                return rows[0].Right - rows[0].Left;
+            }
+            var copyWidth = Own(look.TextLinkButton(copyTitle, "doc.on.doc", () => { }, "link", fillsWidth: false));
+            var secondWidth = Own(reported
+                ? look.Text(Views.Text(secondTitle), SourceTextRole.Caption1, SourceTextTone.Secondary)
+                : look.TextLinkButton(secondTitle, "flag", () => { }, "link", fillsWidth: false));
+            List<(double Left, double Right)> ink;
+            using (var stream = SamView.Stream(look, new NativeSamState(PersonaCulture: language,
+                       Entries: [SamReply()], ReportingAvailable: true,
+                       Reported: reported ? System.Collections.Immutable.ImmutableHashSet.Create("m-1") : null),
+                       Words, NoSamActions()))
+            {
+                if (Find(stream, "native.sam.copy.0") is null
+                    || (Find(stream, "native.sam.reported.0") is not null) != reported
+                    || (Find(stream, "native.sam.report.0") is not null) == reported)
+                    throw new Exception($"The reply's row is not the one asked for (reported {reported}).");
+                ink = InkRows(stream, screen, 800);
+            }
+            var at = $"{(reported ? "reported" : "not reported")}, {language}, text size {scale:0.##}, {screen} points";
+            var drawn = $"\"{copyTitle}\" is {copyWidth:0.#} wide and \"{secondTitle}\" {secondWidth:0.#}; the bubble's lines of ink are at {string.Join(", ", ink.Select(row => $"{row.Left:0.#}-{row.Right:0.#}"))}";
+            if (Environment.GetEnvironmentVariable("ISSUE_392_DRAWN") is not null)
+                Console.WriteLine($"     {at}: {drawn}");
+            // The first two lines are who spoke and the reply, both at the leading edge.
+            if (ink.Count < 3 || ink.Take(2).Any(row => Math.Abs(row.Left - lead) > slack))
+                throw new Exception($"{at}: the bubble's first two lines are not at the leading edge ({lead}), so its row cannot be judged ({drawn}).");
+            var row = ink.Skip(2).ToList();
+            var (needed, room) = (copyWidth + gap + secondWidth, screen - 2 * lead);
+            bool Is((double Left, double Right) line, double width) =>
+                Math.Abs(line.Left - lead) <= slack && Math.Abs(line.Right - line.Left - width) <= slack;
+            var oneRow = row.Count == 1 && Is(row[0], needed);
+            var twoRows = row.Count == 2 && Is(row[0], copyWidth) && Is(row[1], secondWidth);
+            if (!oneRow && !twoRows)
+            {
+                wrong.Add($"{at}: the row is neither the two side by side from the leading edge ({lead}), {needed:0.#} wide, nor one under the other, each from the leading edge at its own width ({drawn})");
+                continue;
+            }
+            arrangements[(reported, twoRows)] = arrangements.GetValueOrDefault((reported, twoRows)) + 1;
+            // Within two points of the room either is right: the paint is not the measure.
+            if (needed <= room - 2 && !oneRow)
+                wrong.Add($"{at}: the two need {needed:0.#} of {room:0.#} points and are not side by side ({drawn})");
+            if (needed >= room + 2 && !twoRows)
+                wrong.Add($"{at}: the two need {needed:0.#} of {room:0.#} points and are not stacked ({drawn})");
+        }
+        if (wrong.Count > 0)
+            throw new Exception(string.Join("; ", wrong) + ".");
+        // Both rows must have been met in both arrangements, or the widths no longer cover them.
+        foreach (var reported in new[] { true, false })
+        foreach (var stacked in new[] { true, false })
+            if (arrangements.GetValueOrDefault((reported, stacked)) == 0)
+                throw new Exception($"The row {(reported ? "after a report" : "before a report")} was never drawn {(stacked ? "stacked" : "side by side")}.");
     }),
     ("Quiz correction: at the largest text size Submit and I was correct stack on a phone when they do not fit one row, in English and Korean (issue 279)", () =>
     {
@@ -1263,6 +1461,102 @@ var cases = new (string Name, Action Test)[]
             throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
         if (stacked == 0 || sideBySide == 0)
             throw new Exception($"The case must draw both: {stacked} drawings stacked and {sideBySide} side by side.");
+    }),
+    // Issue 365: the same row at the system's accessibility text sizes (the case above draws
+    // the app's own largest size only). The style is told the size, as the scene tells it on
+    // a phone (ApplicationScene.ViewportChanged), and the drawing is made at that size
+    // (WithDynamicTypeSize: on this macOS host the bridge multiplies the text by Apple's Body
+    // size over 17, which is what the app's fonts get on iOS). At these sizes a button can be
+    // wider than the phone by itself. Submit's label has 48 points beside it at the ordinary
+    // sizes (SourceUiStyle.QuizPrimaryButton): its width less that padding, drawn through a
+    // style that is not told the size, is what the label itself needs. Held here: Submit's
+    // label stays on one line wherever it fits the width with the 16 points an ordinary
+    // button keeps on a phone, the two buttons are stacked at the heights each has by itself
+    // at that width, and each is centered. Where a label does not fit even so it wraps, and
+    // the drawing says so (ISSUE_365_DRAWN prints every drawing).
+    ("Quiz correction: at the system's accessibility text sizes Submit keeps its label on one line on a phone wherever it fits with an ordinary button's padding, in English and Korean (issue 365)", () =>
+    {
+        const double room = 1600, ordinaryPadding = 16, ownPadding = 48;
+        var wrong = new List<string>();
+        var (savedByPadding, wrapsAnyway, stacked) = (0, 0, 0);
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var size in new[] { SwiftDynamicTypeSize.Accessibility1, SwiftDynamicTypeSize.Accessibility3, SwiftDynamicTypeSize.Accessibility5 })
+        // The row's width: 330 and 402 points, and the row of a 375-point and of a 402-point
+        // phone, which is the screen less the 16 points the quiz page keeps each side.
+        foreach (var (page, width) in new[] { (330d, 330d), (402d, 402d), (375d, 343d), (402d, 370d) })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var title = Words(NativeText.QuizOverride);
+            if (title == NativeText.QuizOverride || (language == "ko") != title.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: the button beside Submit is \"{title}\".");
+            SourceUiStyle Look(bool toldTheSize) => new(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), page)
+                { DynamicType = toldTheSize ? size : SwiftDynamicTypeSize.Large };
+            SwiftView SubmitRow(SourceUiStyle look, SwiftView? besideSubmit)
+            {
+                var items = new List<SwiftView>();
+                QuizQuestionView.Add(items, QuizCorrection(), "", false, false, look, Words,
+                    _ => { }, _ => { }, false, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null, besideSubmit);
+                return items.Single(item => Find(item, "native.quiz.correction") is not null)
+                    .WithDynamicTypeSize(size);
+            }
+            SwiftView Beside(SourceUiStyle look) =>
+                QuizFeedbackView.Override(look, Words, () => { }).WithDynamicTypeSize(size);
+            // A view is drawn once: each measure takes a copy of its own.
+            double OwnWidth(Func<SwiftView> make)
+            {
+                using var view = make();
+                var blocks = PaintedRows(view, room, 600);
+                if (blocks.Count != 1)
+                    throw new Exception($"A button drawn by itself with room is painted in {blocks.Count} blocks.");
+                return blocks[0].Right - blocks[0].Left;
+            }
+            double Height(Func<SwiftView> make, double offered)
+            {
+                using var view = make();
+                return PaintedHeight(view, offered, 1400);
+            }
+            var (plain, look) = (Look(false), Look(true));
+            var submitLabel = OwnWidth(() => SubmitRow(plain, null)) - 2 * ownPadding;
+            var submitOneLine = Height(() => SubmitRow(look, null), room);
+            var submitHere = Height(() => SubmitRow(look, null), width);
+            var besideOwn = OwnWidth(() => Beside(look));
+            var besideOneLine = Height(() => Beside(look), room);
+            var besideHere = Height(() => Beside(look), width);
+            using var pair = SubmitRow(look, Beside(look));
+            var rows = PaintedRows(pair, width, 1400);
+            var high = Height(() => SubmitRow(look, Beside(look)), width);
+            var at = $"{language}, text size {scale:0.##}, {size}, {width} points{(page == width ? "" : $" on a {page}-point screen")}";
+            var drawn = $"painted {string.Join(" and ", rows.Select(row => $"{row.Right - row.Left:0.#} wide"))}, {high:0.#} high; Submit's label needs {submitLabel:0.#} and Submit is {submitHere:0.#} high here, {submitOneLine:0.#} on one line; \"{title}\" needs {besideOwn:0.#} and is {besideHere:0.#} high here, {besideOneLine:0.#} on one line";
+            var submitFits = submitLabel + 2 * ordinaryPadding <= width;
+            var submitWraps = submitHere - submitOneLine > 2;
+            if (Environment.GetEnvironmentVariable("ISSUE_365_DRAWN") is not null)
+                Console.WriteLine($"{at}: Submit {(submitWraps ? "wraps" : "on one line")}, \"{title}\" {(besideHere - besideOneLine > 2 ? "wraps" : "on one line")}; {drawn}");
+            if (submitFits && submitWraps)
+                wrong.Add($"{at}: Submit's label fits the width with {ordinaryPadding} points each side and is wrapped ({drawn})");
+            if (submitFits && submitLabel + 2 * ownPadding > width)
+                savedByPadding++;
+            if (!submitFits)
+                wrapsAnyway++;
+            if (besideOwn <= width && besideHere - besideOneLine > 2)
+                wrong.Add($"{at}: \"{title}\" fits the width and is wrapped ({drawn})");
+            if (rows.Count == 1)
+                continue;
+            stacked++;
+            if (rows.Count != 2 || Math.Abs(high - (submitHere + SourceUiLayout.ItemGap + besideHere)) > 2)
+                wrong.Add($"{at}: the two are not one under the other at the heights each has by itself at this width ({drawn})");
+            else if (rows.Any(row => Math.Abs((row.Left + row.Right) / 2 - width / 2) > 2))
+                wrong.Add($"{at}: a stacked button is off the center ({drawn})");
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
+        // The widths and sizes above must meet what the case is for: a Submit that fits only
+        // with the smaller padding, and the two stacked.
+        if (savedByPadding == 0 || stacked == 0)
+            throw new Exception($"The case must draw both: {savedByPadding} drawings where Submit fits only with the smaller padding and {stacked} stacked ({wrapsAnyway} where its label fits with neither).");
     }),
     // Issue 328 (Captain, 2026-11-27): one answer of four was a text line taller than the
     // others, and another began a space to the right. SwiftUI draws the white space a term
@@ -1475,6 +1769,195 @@ var cases = new (string Name, Action Test)[]
             var height = PaintedHeight(page, width, 300);
             if (height < 10)
                 throw new Exception($"{where} the notice is not painted: the page is {height:0.#} points high.");
+        }
+    }),
+    // Issue 356: the screens outside the quiz draw a state the shared native code makes from the
+    // stored word, and that state is now made without the white space a term was stored with.
+    // These cases do not hand the views clean words: the words are written to a scratch SQLite
+    // database as stored ("죽다\n", " to die\n", " 부엌"), read back through the real
+    // NativeResourceStore (ReadStoredVocabulary below), and the real views are drawn from what
+    // it returns, beside the same words stored clean.
+    ("Vocabulary list: a word stored with a line break or a space around it shows its words alone (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            void Draw(NativeVocabularyCatalog catalog)
+            {
+                var filters = new VocabularyFilterState("", _ => { });
+                var state = new VocabularyBrowserList(false, false, null, catalog,
+                    filters.Filter(catalog.Words, "added", true), filters, "added", true, false, null, false);
+                using var page = VocabularyListView.Page(state, look, key => key, ListActions());
+                if (catalog.Words.Count < 4)
+                    throw new Exception($"The list has {catalog.Words.Count} words, not the ones this case stores.");
+                foreach (var word in catalog.Words)
+                {
+                    var id = $"native.vocabulary.card.{word.Id}";
+                    var card = Find(page, id) ?? throw new Exception($"No {id} in the list.");
+                    var (target, native) = (AllText(Find(card, $"{id}.target")!), AllText(Find(card, $"{id}.native")!));
+                    if (target != target.Trim() || native != native.Trim() || target.Contains('\n') || native.Contains('\n'))
+                        throw new Exception($"The card {word.Id} shows {target.Length} and {native.Length} characters: the white space its terms were stored with is drawn.");
+                    var same = clean.Catalog.Words.Single(item => item.Id == word.Id);
+                    if (target != same.TargetTerm || native != same.NativeTerm)
+                        throw new Exception($"The card {word.Id} does not show the same texts as the same word stored clean.");
+                }
+            }
+            // The painted height is not compared here. A card inside the page cannot be hosted
+            // by itself (the bridge hosts a root only: "Detach a SwiftUI node before hosting it
+            // as a root"), and the whole list paints nothing but its canvas in this program's
+            // host (its rows are lazy). Each card's two texts are the same as the clean word's,
+            // so the card is built from the same texts either way.
+            Draw(stored.Catalog);
+            Draw(clean.Catalog);
+        }
+    }),
+    // The list's card, drawn by itself for each word the store returned: as high with the word
+    // stored with white space as with the same word stored clean. (The case above reads the
+    // cards' texts inside the page; a card inside a page cannot be hosted, so each is built
+    // again here as a root, by the same builder the page uses.)
+    ("Vocabulary list: a card is as high for a word stored with white space as for the same word stored clean (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            double Draw(NativeVocabularyEntry word)
+            {
+                using var card = VocabularyListView.Card(word, look, key => key, _ => { });
+                return PaintedHeight(card, Math.Min(width, 402), 600);
+            }
+            if (stored.Catalog.Words.Count < 4)
+                throw new Exception($"The list has {stored.Catalog.Words.Count} words, not the ones this case stores.");
+            foreach (var word in stored.Catalog.Words)
+            {
+                var same = clean.Catalog.Words.Single(item => item.Id == word.Id);
+                var (asStored, asClean) = (Draw(word), Draw(same));
+                if (Math.Abs(asStored - asClean) > 1)
+                    throw new Exception($"At {width} points the card {word.Id} is {asStored:0.#} points high with the word as stored and {asClean:0.#} with the same word stored clean.");
+            }
+        }
+    }),
+    // A resource's own page: each of its words is a Form row, the term and its meaning side by
+    // side, and the sheet that adds a word lists what the search found, the term over its
+    // meaning. Both come from the store (GetAsync, SearchVocabularyAsync) and are mapped to the
+    // form's word as LearningResourcesCoordinator.AsFormWord does, field for field, nothing
+    // trimmed here. Each row is as high and shows the same texts as with the word stored clean.
+    ("Resource words: a word row and a found word are drawn for a word stored with white space as for a clean one (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        static LearningResourceWord FormWord(NativeResourceVocabularyRow word) =>
+            new(word.Id, word.TargetTerm, word.NativeTerm, word.Tags, word.LexicalUnitType);
+        if (stored.ResourceWords.Count != 6 || stored.Found.Count != 1 || clean.Found.Count != 1)
+            throw new Exception($"The resource has {stored.ResourceWords.Count} words and the search found {stored.Found.Count} ({clean.Found.Count} stored clean), not the six and the one this case stores.");
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            (double Height, string Text) Row(NativeResourceVocabularyRow word)
+            {
+                // Busy: the row without its swipe action, which is the row's content itself.
+                using var row = LearningResourceVocabularyView.EditVocabularyRow(
+                    FormWord(word), isSmartResource: false, busy: true, _ => { }, look, key => key);
+                return (PaintedHeight(row, width, 600), string.Join("|", EveryText(row)));
+            }
+            (double Height, string Text)[] FoundRows(IReadOnlyList<NativeResourceVocabularyRow> found)
+            {
+                var state = new LearningResourceViewState
+                {
+                    QuickAddResults = found.Select(FormWord).ToArray(), QuickAddResultsAvailable = true
+                };
+                return LearningResourceQuickAddView.SheetRows(state, "죽", busy: false, createExpanded: false,
+                        string.Empty, _ => { }, _ => { }, () => { }, () => { }, look, key => key)
+                    .Select(row =>
+                    {
+                        using (row)
+                            return (PaintedHeight(row, width, 600), string.Join("|", EveryText(row)));
+                    }).ToArray();
+            }
+            foreach (var word in stored.ResourceWords)
+            {
+                var (asStored, asClean) = (Row(word), Row(clean.ResourceWords.Single(item => item.Id == word.Id)));
+                if (asStored.Text != asClean.Text)
+                    throw new Exception($"The row of {word.Id} shows {asStored.Text.Length} characters where the same word stored clean shows {asClean.Text.Length}: the white space it was stored with is drawn.");
+                if (Math.Abs(asStored.Height - asClean.Height) > 1)
+                    throw new Exception($"At {width} points the row of {word.Id} is {asStored.Height:0.#} points high with the word as stored and {asClean.Height:0.#} with the same word stored clean.");
+            }
+            var (foundStored, foundClean) = (FoundRows(stored.Found), FoundRows(clean.Found));
+            for (var index = 0; index < foundStored.Length; index++)
+            {
+                if (foundStored[index].Text != foundClean[index].Text)
+                    throw new Exception($"Found word {index} shows {foundStored[index].Text.Length} characters where the same word stored clean shows {foundClean[index].Text.Length}: the white space it was stored with is drawn.");
+                if (Math.Abs(foundStored[index].Height - foundClean[index].Height) > 1)
+                    throw new Exception($"At {width} points found word {index} is {foundStored[index].Height:0.#} points high with the word as stored and {foundClean[index].Height:0.#} with the same word stored clean.");
+            }
+        }
+    }),
+    // The word page of a phrase: its own two terms in the form, and under them its parts, one
+    // line each ("죽다 · to die"). The page is drawn in a host tall enough for all of it and is
+    // as high as with the same phrase and parts stored clean; each part's line shows its words
+    // alone and no text anywhere on the page keeps a line break.
+    ("Word page: a phrase and its parts stored with a line break or a space around them are drawn without it (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            double Draw(NativeVocabularyDetail detail, bool checkText)
+            {
+                using var page = VocabularyWordEditView.Page(
+                    new VocabularyBrowserEdit(false, false, detail, detail.Draft, null, false, null),
+                    look, key => key, WordActions());
+                if (checkText && EveryText(page).FirstOrDefault(text => text.Contains('\n') || text.Contains('\r')) is { } broken)
+                    throw new Exception($"A text of {broken.Length} characters on the word page keeps a line break it was stored with.");
+                if (detail.Constituents.Count != 2)
+                    throw new Exception($"The phrase has {detail.Constituents.Count} parts, not its two.");
+                foreach (var part in detail.Constituents)
+                {
+                    var id = $"native.vocabulary.edit.constituent.{part.Id}";
+                    var line = Find(page, id) ?? throw new Exception($"No {id} on the word page.");
+                    var shown = AllText(line);
+                    if (checkText && shown != $"{part.TargetTerm.Trim()} · {part.NativeTerm.Trim()}")
+                        throw new Exception($"The part {part.Id} shows {shown.Length} characters where its words and the dot between them are {part.TargetTerm.Trim().Length + part.NativeTerm.Trim().Length + 3}: the white space they were stored with is drawn.");
+                }
+                return HeightOffCanvas(page, width, 3000);
+            }
+            if (stored.Phrase.Draft.TargetTerm != clean.Phrase.Draft.TargetTerm
+                || stored.Phrase.Draft.NativeTerm != clean.Phrase.Draft.NativeTerm)
+                throw new Exception("The edit form opens on the phrase's terms with the white space they were stored with.");
+            var (asStored, asClean) = (Draw(stored.Phrase, checkText: true), Draw(clean.Phrase, checkText: false));
+            if (Math.Abs(asStored - asClean) > 1)
+                throw new Exception($"At {width} points the word page is {asStored:0.#} points high with the phrase and its parts as stored and {asClean:0.#} with the same stored clean.");
+        }
+    }),
+    // The duplicate cleanup: two copies of one word, each stored with the line break. The page
+    // is a grouped Form, so its height is everything that is not its canvas (HeightOffCanvas),
+    // and it is the same as with the copies stored clean.
+    ("Duplicate page: copies stored with a line break or a space around them are drawn like clean ones (issue 356)", () =>
+    {
+        var (stored, clean) = (ReadStoredVocabulary(padded: true), ReadStoredVocabulary(padded: false));
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            double Draw(NativeVocabularyDuplicateScan scan, bool checkText)
+            {
+                if (scan.Groups.Count != 1 || scan.Groups[0].Words.Count != 2)
+                    throw new Exception($"The scan found {scan.Groups.Count} groups, not the one group of two copies this case stores.");
+                var panel = new VocabularyDuplicatePanel(false, "Duplicates", "Found", null, null, null,
+                    scan.Groups, scan.TotalGroupCount, scan.ExtraRecordCount, [],
+                    SafeGroupCount: scan.SafeGroupCount, SafeCopyCount: scan.SafeCopyCount,
+                    ReviewGroupCount: scan.ReviewGroupCount, BlockedGroupCount: scan.BlockedGroupCount);
+                using var page = VocabularyDuplicatesView.Page(panel, look, key => key,
+                    new VocabularyDuplicateActions(() => { }, () => { }, _ => { }, _ => { }));
+                // A term drawn as stored begins or ends with white space. (A row's detail text
+                // has line breaks of its own between its facts, so a line break inside a text
+                // is not the sign.)
+                if (checkText && EveryText(page).FirstOrDefault(text => text != text.Trim()) is { } padded)
+                    throw new Exception($"A text of {padded.Length} characters on the duplicate page keeps the white space it was stored with.");
+                return HeightOffCanvas(page, width, 900);
+            }
+            var (asStored, asClean) = (Draw(stored.Duplicates, checkText: true), Draw(clean.Duplicates, checkText: false));
+            if (Math.Abs(asStored - asClean) > 1)
+                throw new Exception($"At {width} points the duplicate page is {asStored:0.#} points high with the copies as stored and {asClean:0.#} with the same copies stored clean.");
         }
     }),
     // Issue 328, the follow-up: "Use in a sentence" shows the target word as its heading and
@@ -1899,6 +2382,72 @@ var cases = new (string Name, Action Test)[]
             }
             if (wrong.Count > 0)
                 throw new Exception($"At {width} points Submit and I was correct take {apart:0.#} points at their own widths with the gap, but {string.Join("; ", wrong)}.");
+        }
+    }),
+    // Issue 389: the same squeeze under the other frame that sets nothing in width. A view that
+    // fills the height and not the width (WithFlexibleHeight without WithFlexibleWidth) was
+    // wrapped in SwiftUI's frame(maxHeight: .infinity), which also places a row in the row's own
+    // measured width; since bridge 0.1.0-preview.72 it is a layout that places the row in the
+    // width it was offered. Three rows are drawn filling the height and not: two padded texts,
+    // which is the row the frame squeezes (with preview.71 painted 238 points wide filling the
+    // height and 257 without, at 402), and the quiz's Submit and "I was correct" as
+    // in the case above, in the quiz's row and in a plain HStack, which preview.71 did not
+    // squeeze (312 both ways at 402; whether a row is squeezed depends on which child the
+    // HStack takes for its least flexible) and which must stay as they are. No view in the app
+    // fills the height without the width today.
+    ("Fill height: a row is painted as wide filling the height as without (issue 389)", () =>
+    {
+        foreach (var width in new[] { 402d, 330d })
+        {
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            SwiftView Pair(bool plainRow, bool fillsHeight)
+            {
+                var items = new List<SwiftView>();
+                QuizQuestionView.Add(items, QuizCorrection(), "", false, false, quizStyle, QuizEnglish,
+                    _ => { }, _ => { }, false, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null,
+                    QuizFeedbackView.Override(quizStyle, QuizEnglish, () => { }));
+                var row = items.Single(item => Find(item, "native.quiz.correction") is not null);
+                if (row.Kind != "hstack" || row.Children.Count != 2)
+                    throw new Exception("The quiz no longer puts Submit and I was correct in one row of two: draw the row it puts them in now.");
+                if (row.FillsHeight)
+                    throw new Exception("The quiz's row of Submit and I was correct fills its height now: this case compares a row that does not with the same row filling it.");
+                if (plainRow)
+                    row.WithStackingWhenTooWide(false);
+                return fillsHeight ? row.WithFlexibleHeight() : row;
+            }
+            SwiftView Texts(bool fillsHeight)
+            {
+                var row = Views.HStack(
+                    Views.Text("Submit").WithPadding(0, 48, 0, 48).WithBackgroundColor("#3366CC"),
+                    Views.Text("I was correct").WithPadding(0, 16, 0, 16).WithBackgroundColor("#3366CC"));
+                row.Spacing = SourceUiLayout.ItemGap;
+                return fillsHeight ? row.WithFlexibleHeight() : row;
+            }
+            double PaintedWidth(SwiftView view)
+            {
+                var rows = PaintedRows(view, width, 300);
+                if (rows.Count != 1)
+                    throw new Exception($"Expected one painted row, found {rows.Count}.");
+                return rows[0].Right - rows[0].Left;
+            }
+            var wrong = new List<string>();
+            foreach (var (row, build) in new (string, Func<bool, SwiftView>)[]
+            {
+                ("a plain row of the quiz's buttons", fills => Pair(true, fills)),
+                ("the quiz's row", fills => Pair(false, fills)),
+                ("a row of two padded texts", Texts),
+            })
+            {
+                using var free = build(false);
+                using var filling = build(true);
+                var (without, with) = (PaintedWidth(free), PaintedWidth(filling));
+                Console.WriteLine($"     At {width} points in {row}: {with:0.#} points wide filling the height, {without:0.#} without.");
+                if (Math.Abs(with - without) > 1)
+                    wrong.Add($"{row} is painted {with:0.#} points wide filling the height and {without:0.#} without");
+            }
+            if (wrong.Count > 0)
+                throw new Exception($"At {width} points, {string.Join("; ", wrong)}.");
         }
     }),
     // Issue 334, the review of pull request 367: the shadowing waveform is the one row in the
@@ -2561,39 +3110,63 @@ var cases = new (string Name, Action Test)[]
     // and no narrower; if not, a child was given less than it measured. The case first shows
     // that this finds the known squeeze: the quiz's two buttons with a minimum height on
     // their row.
+    // Issue 395: a frame that squeezes a row shows most when the row is nearly full, so every
+    // page is built and its rows drawn at the default and the largest app text size, in the
+    // app's own English and Korean strings, and 330, 402 and 951 points wide (a small iPhone,
+    // an iPhone and an iPad, as the issue 277 case), each with a page style of that width and
+    // text size. The vocabulary list is drawn 1000 points wide as well, the width this case
+    // drew it at before; with its filter panel shown its grid has two columns there at the
+    // default text size and one at the largest, as at 951 (BrowserPage.CardColumns), and a
+    // row is drawn alone at the page's width whatever the columns. One line is printed for each
+    // page in each combination, then how many rows were compared in each combination of text
+    // size, language and width, and at each of the three: none compared in one combination
+    // fails the case, since it would then say nothing about it. The totals of the three apart
+    // would not show that, and the case first checks that its own count does.
     ("Rows: no row a page builds squeezes a child below its own width (issue 336)", () =>
     {
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
-        SwiftView Quiz()
+        SwiftView Quiz(SourceUiStyle look, Func<string, string> words)
         {
             var items = new List<SwiftView>();
-            QuizQuestionView.Add(items, QuizCorrection(), "", false, false, style, QuizEnglish,
+            QuizQuestionView.Add(items, QuizCorrection(), "", false, false, look, words,
                 _ => { }, _ => { }, false, _ => { }, () => { }, _ => { }, () => { }, () => { },
                 () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null,
-                QuizFeedbackView.Override(style, QuizEnglish, () => { }));
+                QuizFeedbackView.Override(look, words, () => { }));
             return Views.VStack(items.ToArray());
         }
         // The comparison finds a squeeze: the row of Submit and "I was correct" as the quiz
         // builds it is not squeezed, and is as a plain row with a minimum height put on it (294
         // points painted instead of 312 at 402: pull request 284). Plain, because since issue
         // 279 the quiz's row is measured (WithStackingWhenTooWide) and no frame squeezes it.
-        using (var quiz = Quiz())
+        // (Issue 395: when this check of the comparison fails, the pages' rows are still drawn and
+        // their lines printed, and the case fails at its end with what the check said: a
+        // comparison that misses the known squeeze proves nothing, but what it measured is
+        // there to read.)
+        string? missesTheKnownSqueeze = null;
+        try
         {
-            var pair = RowsNoChildFills(quiz).SingleOrDefault(row =>
-                    Find(row, "native.quiz.correction") is not null && Find(row, "native.quiz.override") is not null)
-                ?? throw new Exception("The quiz no longer has one row that holds Submit and I was correct and has no child that fills.");
-            var asBuilt = RowSqueeze(pair, 402);
-            if (asBuilt.Verdict != "kept")
-                throw new Exception($"The quiz's two buttons as built: {asBuilt.Verdict} ({asBuilt.Detail}).");
-            pair.WithMinimumHeight(60);
-            var measured = RowSqueeze(pair, 402);
-            if (measured.Verdict != "kept")
-                throw new Exception($"The quiz's two buttons in their measured row with a minimum height: {measured.Verdict} ({measured.Detail}).");
-            pair.WithStackingWhenTooWide(false);
-            var framed = RowSqueeze(pair, 402);
-            if (framed.Verdict != "squeezed")
-                throw new Exception($"The quiz's two buttons in a plain row with a minimum height should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
-            Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a plain row with a minimum height are {framed.Detail}.");
+            using (var quiz = Quiz(style, QuizEnglish))
+            {
+                var pair = RowsNoChildFills(quiz).SingleOrDefault(row =>
+                        Find(row, "native.quiz.correction") is not null && Find(row, "native.quiz.override") is not null)
+                    ?? throw new Exception("The quiz no longer has one row that holds Submit and I was correct and has no child that fills.");
+                var asBuilt = RowSqueeze(pair, 402);
+                if (asBuilt.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons as built: {asBuilt.Verdict} ({asBuilt.Detail}).");
+                pair.WithMinimumHeight(60);
+                var measured = RowSqueeze(pair, 402);
+                if (measured.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons in their measured row with a minimum height: {measured.Verdict} ({measured.Detail}).");
+                pair.WithStackingWhenTooWide(false);
+                var framed = RowSqueeze(pair, 402);
+                if (framed.Verdict != "squeezed")
+                    throw new Exception($"The quiz's two buttons in a plain row with a minimum height should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
+                Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a plain row with a minimum height are {framed.Detail}.");
+            }
+        }
+        catch (Exception missed)
+        {
+            missesTheKnownSqueeze = missed.Message;
         }
         var created = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
         using var import = new YouTubeImportCoordinator(null!, null!,
@@ -2617,67 +3190,344 @@ var cases = new (string Name, Action Test)[]
                 new("c", "Vlog three", "https://youtu.be/c", VideoImportStatus.CleaningTranscript),
                 new("d", "Vlog four", "https://youtu.be/d", null),
             ], System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null, false, null, []);
-        string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key,
-            System.Globalization.CultureInfo.GetCultureInfo("en"));
         var duplicateActions = new VocabularyDuplicateActions(() => { }, () => { }, _ => { }, _ => { });
-        var pages = new (string Name, double Width, Func<SwiftView> Build)[]
+        // Issue 396: the whole pages the test project compiles and can build from state.
+        var quizPrompt = new NativeQuizPrompt("w-1", "맑아요", "Korean", null, null,
+            IsTargetLanguagePrompt: true, ShowWrittenPrompt: true, CanPlayPromptAudio: true,
+            ShowPhoto: false, TargetLanguageEngaged: true);
+        var quizInputs = new QuizViewInputs(string.Empty, CorrectionCompleted: false, Busy: false,
+            CanRetry: true, AnswerShouldFocus: false, SentenceInput: "맑아요 sentence");
+        SwiftView QuizPage(NativeQuizState state, SourceUiStyle look, Func<string, string> words) =>
+            QuizView.Page(look, state, quizInputs, words, QuizActionsThatDoNothing());
+        var quizSummary = new NativeQuizState(NativePhase.Summary, NativeDestination.VocabularyQuiz,
+            TotalTurns: 3, CorrectCount: 2, RoundsCompleted: 1,
+            Results:
+            [
+                new NativeQuizResult("w-1", "맑아요", "it is clear", WasCorrect: true),
+                new NativeQuizResult("w-2", "부엌", "kitchen", WasCorrect: false),
+                new NativeQuizResult("w-3", "장마", "rainy season", WasCorrect: true),
+            ]);
+        var learningDetails = new NativeQuizLearningDetails(LearningStatus.Learning, 8, 6, 0.75f,
+            3, 1, 2.5f, 0.4f, created.AddDays(3), 4, 2.5f, true, "Text", false,
+            "NativeVocabQuiz_ModeFocusRecognition", 2);
+        // The sections of the two YouTube pages that a coordinator fills from what it loaded,
+        // built as the History and Discovery sections above are: the page's own private
+        // builder, given a state. The whole pages come from the coordinators as they are
+        // before they open.
+        var importChannels = history with
         {
-            ("Recent lookups", 402, () => RecentLookupsView.Page(Ready(withDestinations, withoutDestinations), style, Text, actions)),
-            ("Vocabulary list", 402, () => VocabularyListView.Page(ListState(), style, Counts, ListActions())),
-            ("Vocabulary list as a list", 402, () => VocabularyListView.Page(ListState(listMode: true), style, Counts, ListActions())),
-            ("Vocabulary list, wide", 1000, () => VocabularyListView.Page(ListState(), wideStyle, Counts, ListActions())),
-            ("Vocabulary editor", 402, () => VocabularyWordEditView.Page(WordState(history: true), style, key => key, WordActions())),
-            ("Vocabulary duplicates", 402, () => VocabularyDuplicatesView.Page(DuplicatePanel(), style, key => key, duplicateActions)),
-            ("Resources", 402, () => LearningResourcesView.Page(Resources(), null, style, key => key, ResourceActions())),
-            ("Resources as a list", 402, () => LearningResourcesView.Page(Resources() with { ViewMode = NativeResourceViewMode.List },
-                null, style, key => key, ResourceActions())),
-            ("Quiz correction", 402, Quiz),
-            // In English: the two counts sit in a card 320 points wide, and their keys are wider.
-            ("Matching complete", 402, () => VocabularyMatchingCompleteView.Render(
-                new NativeMatchingState(NativePhase.Summary, MatchedPairs: 6, TotalPairs: 6), style,
-                key => key switch { NativeMatchingText.Matched => "Matched", NativeMatchingText.Misses => "Misses", _ => key },
-                () => { })),
-            ("YouTube import history", 402, () => NativeForm.Page(style,
+            Tab = YouTubeImportTab.Channels,
+            Channels =
+            [
+                new("c-1", "Korean vlogs", "@koreanvlogs", "Korean", created, true),
+                new("c-2", null, "@handleonly", "Korean", null, false),
+            ],
+        };
+        var importVideo = history with
+        {
+            Tab = YouTubeImportTab.SingleVideo, VideoUrl = "https://youtu.be/a",
+            Tracks = [new(0, "ko", "Korean", false), new(1, "en", "English", true)],
+            SelectedTrack = 0, TranscriptText = "오늘은 날씨가 맑아요.",
+        };
+        SwiftView ImportSections(string builder, YouTubeImportState state, SourceUiStyle look, Func<string, string> words) => NativeForm.Page(look,
+            (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod(builder, flags)!
+                .Invoke(null, [import, state, look, words, opens])!, "form", "page");
+        // Each page is built for the combination's page style and strings. A page with a width
+        // of its own is drawn at that width only, once for each text size and language.
+        var pages = new (string Name, double? Only, Func<SourceUiStyle, Func<string, string>, SwiftView> Build)[]
+        {
+            ("Recent lookups", null, (look, words) => RecentLookupsView.Page(Ready(withDestinations, withoutDestinations), look, words, actions)),
+            ("Vocabulary list", null, (look, words) => VocabularyListView.Page(ListState(), look, words, ListActions())),
+            ("Vocabulary list as a list", null, (look, words) => VocabularyListView.Page(ListState(listMode: true), look, words, ListActions())),
+            ("Vocabulary list at 1000 points", 1000, (look, words) => VocabularyListView.Page(ListState(), look, words, ListActions())),
+            ("Vocabulary editor", null, (look, words) => VocabularyWordEditView.Page(WordState(history: true), look, words, WordActions())),
+            ("Vocabulary duplicates", null, (look, words) => VocabularyDuplicatesView.Page(DuplicatePanel(), look, words, duplicateActions)),
+            ("Resources", null, (look, words) => LearningResourcesView.Page(Resources(), null, look, words, ResourceActions())),
+            ("Resources as a list", null, (look, words) => LearningResourcesView.Page(Resources() with { ViewMode = NativeResourceViewMode.List },
+                null, look, words, ResourceActions())),
+            ("Quiz correction", null, Quiz),
+            ("Matching complete", null, (look, words) => VocabularyMatchingCompleteView.Render(
+                new NativeMatchingState(NativePhase.Summary, MatchedPairs: 6, TotalPairs: 6), look, words, () => { })),
+            ("YouTube import history", null, (look, words) => NativeForm.Page(look,
                 (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod("History", flags)!
-                    .Invoke(null, [import, history, style, (Func<string, string>)Words, opens])!, "form", "page")),
-            ("YouTube channel videos", 402, () => NativeForm.Page(style,
+                    .Invoke(null, [import, history, look, words, opens])!, "form", "page")),
+            ("YouTube channel videos", null, (look, words) => NativeForm.Page(look,
                 [(SwiftView)typeof(YouTubeChannelView).GetMethod("Discovery", flags)!
-                    .Invoke(null, [channel, videos, style, (Func<string, string>)Words])!], "form", "page")),
+                    .Invoke(null, [channel, videos, look, words])!], "form", "page")),
+            // Issue 396.
+            ("Quiz page, a typed question", null, (look, words) => QuizPage(new NativeQuizState(NativePhase.Ready,
+                NativeDestination.VocabularyQuiz, Prompt: quizPrompt, Mode: "Text", CanSubmit: true,
+                CurrentTurn: 3, TurnsInRound: 10, TotalTurns: 10, TurnId: "t-1"), look, words)),
+            ("Quiz page, four choices", null, (look, words) => QuizPage(new NativeQuizState(NativePhase.Ready,
+                NativeDestination.VocabularyQuiz, Prompt: quizPrompt,
+                Choices: [new("it is clear"), new("kitchen"), new("rainy season"), new("many")],
+                Mode: "MultipleChoice", CanSubmit: true, CurrentTurn: 3, TurnsInRound: 10,
+                TotalTurns: 10, TurnId: "t-1"), look, words)),
+            ("Quiz page, the correction", null, (look, words) => QuizPage(QuizCorrection(), look, words)),
+            ("Quiz page, a sentence that was not graded", null, (look, words) => QuizPage(new NativeQuizState(NativePhase.Error,
+                NativeDestination.VocabularyQuiz, Prompt: quizPrompt, Mode: "Sentence",
+                ErrorKey: NativeText.SaveFailed, CurrentTurn: 1, TurnsInRound: 10,
+                Sentence: new NativeQuizSentencePrompt("w-1", "맑아요", "Korean"), TurnId: "t-1")
+            {
+                SentenceResults = [new SentenceStudio.Shared.Models.VocabQuizSentenceGrade(
+                    "맑아요 sentence", false, "", null, null, "", "", "", "", GradeUnavailable: true)]
+            }, look, words)),
+            ("Quiz page, the summary", null, (look, words) => QuizPage(quizSummary, look, words)),
+            ("Quiz summary", null, (look, words) =>
+            {
+                var items = new List<SwiftView>();
+                if (QuizSummaryView.Add(items, quizSummary, true, look, words, () => { }, () => { }, () => { }) is { } footer)
+                    items.Add(footer);
+                return Views.VStack(items.ToArray());
+            }),
+            ("Quiz learning details", null, (look, words) => QuizLearningDetailsView.Page(learningDetails, look, words, () => { })),
+            ("Resources filter sheet", null, (look, words) => LearningResourcesView.FilterSheet(
+                Resources() with { Sheet = new NativeResourceFilterDraft("Video", null, NativeResourceSort.Added, false) },
+                look, words, new LearningResourceFilterActions(_ => { }, _ => { }, _ => { }, () => { }, () => { }, () => { }))),
+            ("Vocabulary filter sheet", null, (look, words) => VocabularyListView.PhoneFilterSheet(
+                ListState() with { SheetSortField = "updated", SheetSortDescending = false }, look, words,
+                new VocabularyFilterActions((_, _) => { }, _ => { }, () => { }, () => { }, () => { }))),
+            ("Resources, wide", 1000, (look, words) => LearningResourcesView.Page(Resources(), null, look, words, ResourceActions())),
+            ("Vocabulary editor, wide", 1000, (look, words) => VocabularyWordEditView.Page(WordState(history: true), look, words, WordActions())),
+            ("YouTube import as it opens", null, (look, words) => YouTubeImportView.Page(import, look, words, opens)),
+            ("YouTube import channels", null, (look, words) => ImportSections("Channels", importChannels, look, words)),
+            ("YouTube import single video", null, (look, words) => ImportSections("SingleVideo", importVideo, look, words)),
+            ("YouTube channel as it opens", null, (look, words) => YouTubeChannelView.Page(channel, look, words)),
+            ("YouTube channel form", null, (look, words) => NativeForm.Page(look,
+                [(SwiftView)typeof(YouTubeChannelView).GetMethod("ChannelForm", flags)!
+                    .Invoke(null, [channel, videos, look, words, (Func<SwiftView?>)(() => null)])!], "form", "page")),
+            // Sam's stream: SamView.cs is compiled in since issue 335.
+            ("Sam, a reply", null, (look, words) => SamView.Stream(look, new NativeSamState(PersonaCulture: "en",
+                Entries: [SamReply()], ReportingAvailable: true), words, NoSamActions())),
         };
         const int most = 8;
+        var scales = new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale };
+        var languages = new[] { "en", "ko" };
+        var widths = new[] { 330d, 402d, 951d };
         var squeezed = new List<string>();
-        var (drawnInAll, comparedInAll) = (0, 0);
-        foreach (var (name, width, build) in pages)
+        var (drawnInAll, comparedInAll, pagesInAll) = (0, 0, 0);
+        // The rows compared in each combination of text size, language and width a page is
+        // built at (a page with a width of its own makes combinations of its own), in the order
+        // first met. A combination with none compared says nothing about its rows, and the
+        // totals by text size, by language and by width can each be above zero while one is
+        // empty: every row at the largest text size in Korean at 330 points could be left out
+        // as wider than its room, and the rows compared elsewhere would hide it.
+        var comparedAt = new List<(double Scale, string Language, double Width, int Compared)>();
+        void Count(double scale, string language, double width, int compared)
         {
-            using var page = build();
-            var rows = RowsNoChildFills(page);
-            var shapes = rows.GroupBy(Shape).Select(shape => shape.First()).ToArray();
-            var counts = new Dictionary<string, int>();
-            foreach (var row in shapes.Take(most))
-            {
-                var (verdict, detail) = RowSqueeze(row, width);
-                counts[verdict] = counts.GetValueOrDefault(verdict) + 1;
-                var label = AllText(row) is { Length: > 40 } text ? text[..40] : AllText(row);
-                if (verdict == "squeezed")
-                    squeezed.Add($"{name}, the row \"{label}\" ({Shape(row)}) at {width} points is {detail}");
-                if (Environment.GetEnvironmentVariable("ISSUE_336_ROWS") is not null)
-                    Console.WriteLine($"     {name}: \"{label}\" {Shape(row)}: {verdict} {detail}");
-            }
-            var drawn = Math.Min(shapes.Length, most);
-            var compared = counts.GetValueOrDefault("kept") + counts.GetValueOrDefault("squeezed");
-            drawnInAll += drawn;
-            comparedInAll += compared;
-            Console.WriteLine($"     {name} ({width} points): {rows.Count} rows with no child that fills, {shapes.Length} shapes, {drawn} drawn; "
-                + $"{compared} compared, {counts.GetValueOrDefault("wide")} wider than their room or painted across it, "
-                + $"{counts.GetValueOrDefault("tall")} taller than the canvas, {counts.GetValueOrDefault("nothing")} paint nothing.");
+            var at = comparedAt.FindIndex(entry => entry.Scale == scale && entry.Language == language && entry.Width == width);
+            if (at < 0)
+                comparedAt.Add((scale, language, width, compared));
+            else
+                comparedAt[at] = (scale, language, width, comparedAt[at].Compared + compared);
         }
-        Console.WriteLine($"     In all {drawnInAll} rows drawn on {pages.Length} pages, {comparedInAll} compared, {squeezed.Count} squeezed.");
-        if (comparedInAll == 0)
-            throw new Exception("No row was compared, so nothing was checked.");
+        static string[] NothingComparedIn(IEnumerable<(double Scale, string Language, double Width, int Compared)> combinations) =>
+            combinations.Where(entry => entry.Compared == 0)
+                .Select(entry => $"{entry.Language} at text size {entry.Scale:0.##} and {entry.Width} points").ToArray();
+        static string Totals<TKey>(IEnumerable<(double Scale, string Language, double Width, int Compared)> combinations,
+            string by, Func<(double Scale, string Language, double Width, int Compared), TKey> what) =>
+            $"by {by}: {string.Join(", ", combinations.GroupBy(what).Select(group => $"{group.Key}: {group.Sum(entry => entry.Compared)}"))}";
+        // The count finds an empty combination: every combination this case draws with three
+        // rows compared, but for Korean at the largest text size and 330 points with none.
+        // Every text size, language and width then still has rows compared, and that one
+        // combination must be named.
+        {
+            var allWidths = widths.Concat(pages.Where(page => page.Only is not null).Select(page => page.Only!.Value)).Distinct().ToArray();
+            var full = (from scale in scales from language in languages from width in allWidths
+                select (Scale: scale, Language: language, Width: width, Compared: 3)).ToArray();
+            var oneEmpty = full.Select(entry => entry.Scale == AppearanceSelection.MaxFontScale && entry.Language == "ko" && entry.Width == 330
+                ? entry with { Compared = 0 } : entry).ToArray();
+            if (oneEmpty.GroupBy(entry => entry.Scale).Any(group => group.Sum(entry => entry.Compared) == 0)
+                || oneEmpty.GroupBy(entry => entry.Language).Any(group => group.Sum(entry => entry.Compared) == 0)
+                || oneEmpty.GroupBy(entry => entry.Width).Any(group => group.Sum(entry => entry.Compared) == 0))
+                throw new Exception("The check of the count is wrong: one empty combination left a text size, a language or a width with no row compared.");
+            if (NothingComparedIn(full) is { Length: > 0 } wrongly)
+                throw new Exception($"The count names combinations with no row compared where every one has three: {string.Join(", ", wrongly)}.");
+            if (!NothingComparedIn(oneEmpty).SequenceEqual(["ko at text size 1.5 and 330 points"]))
+                throw new Exception($"With no row compared in Korean at the largest text size and 330 points only, the count names \"{string.Join(", ", NothingComparedIn(oneEmpty))}\": it would let an empty combination pass.");
+        }
+        foreach (var scale in scales)
+        foreach (var language in languages)
+        foreach (var width in widths)
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
+            foreach (var (name, only, build) in pages)
+            {
+                if (only is not null && width != widths[^1])
+                    continue;
+                var wide = only ?? width;
+                var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                    AppearanceSelection.Default.WithFontScale(scale)), wide);
+                var where = $"{name} ({language}, text size {scale:0.##}, {wide} points)";
+                using var page = build(look, Words);
+                var rows = RowsNoChildFills(page);
+                var shapes = rows.GroupBy(Shape).Select(shape => shape.First()).ToArray();
+                var counts = new Dictionary<string, int>();
+                foreach (var row in shapes.Take(most))
+                {
+                    var (verdict, detail) = RowSqueeze(row, wide);
+                    counts[verdict] = counts.GetValueOrDefault(verdict) + 1;
+                    var label = AllText(row) is { Length: > 40 } text ? text[..40] : AllText(row);
+                    if (verdict == "squeezed")
+                        squeezed.Add($"{where}, the row \"{label}\" ({Shape(row)}) is {detail}");
+                    if (Environment.GetEnvironmentVariable("ISSUE_336_ROWS") is not null)
+                        Console.WriteLine($"     {where}: \"{label}\" {Shape(row)}: {verdict} {detail}");
+                }
+                var drawn = Math.Min(shapes.Length, most);
+                var compared = counts.GetValueOrDefault("kept") + counts.GetValueOrDefault("squeezed");
+                pagesInAll++;
+                drawnInAll += drawn;
+                comparedInAll += compared;
+                Count(scale, language, wide, compared);
+                Console.WriteLine($"     {where}: {rows.Count} rows with no child that fills, {shapes.Length} shapes, {drawn} drawn; "
+                    + $"{compared} compared, {counts.GetValueOrDefault("wide")} wider than their room or painted across it, "
+                    + $"{counts.GetValueOrDefault("tall")} taller than the canvas, {counts.GetValueOrDefault("nothing")} paint nothing.");
+            }
+        }
+        Console.WriteLine($"     In all {drawnInAll} rows drawn on {pages.Length} pages built {pagesInAll} times, {comparedInAll} compared, {squeezed.Count} squeezed.");
+        Console.WriteLine($"     Rows compared in each combination: {string.Join(", ", comparedAt.Select(entry =>
+            $"{entry.Language} {entry.Scale:0.##} {entry.Width}: {entry.Compared}"))}.");
+        Console.WriteLine($"     Rows compared {Totals(comparedAt, "text size", entry => $"{entry.Scale:0.##}")}; "
+            + $"{Totals(comparedAt, "language", entry => entry.Language)}; {Totals(comparedAt, "width", entry => $"{entry.Width} points")}.");
+        var faults = new List<string>();
+        if (missesTheKnownSqueeze is not null)
+            faults.Add(missesTheKnownSqueeze);
+        if (NothingComparedIn(comparedAt) is { Length: > 0 } unseen)
+            faults.Add($"No row was compared in {string.Join("; ", unseen)}, so nothing was checked there.");
         if (squeezed.Count > 0)
-            throw new Exception($"{squeezed.Count} of {comparedInAll} rows squeeze a child: {string.Join("; ", squeezed)}.");
+            faults.Add($"{squeezed.Count} of {comparedInAll} rows squeeze a child: {string.Join("; ", squeezed)}.");
+        if (faults.Count > 0)
+            throw new Exception(string.Join(" ", faults));
     }),
-};
+    // Issue 363 (from issue 279): the quiz's Submit row was given a row that is measured and
+    // stacks; the other rows of buttons were not looked at. Of the rows this program can
+    // build, five do not fit one row on a phone, four of Sam's at the largest text size (the
+    // report panel's Report response and Cancel, a vocabulary set's Approve and Decline, Reload plan and
+    // Keep chatting, a conversation's Cancel and Close conversation) and the empty Resources page's two
+    // buttons at every text size. SwiftUI squeezed each into the row and wrapped a label (83
+    // points high where a button is 52). Each row is taken from the page the app builds and
+    // drawn alone at the width it has there, which is read from its built ancestors (RoomInPage:
+    // the screen less every ancestor's side padding; a changed plan's alert has 16 on each
+    // side, the empty Resources page the browser's 12-point gutter), not from numbers written
+    // here. Where the buttons fit, each at its own width, they are in one row; where they do
+    // not, one is under the other, each as wide and as high as it is by itself. No button may
+    // be wider than the room by itself: its label would wrap where it stands, as both of the
+    // empty Resources page's did on a 330-point phone at the largest text size while that page
+    // kept 48 points of its own on each side. That page is also drawn whole (the scroll's
+    // content, at the screen's width), and its two buttons must be painted there at the size
+    // each has by itself.
+    ("Button rows: at the largest text size Sam's report, vocabulary set, plan and conversation buttons and the empty Resources page's two go one under another where they do not fit one row, in English and Korean (issue 363)", () =>
+    {
+        var wrong = new List<string>();
+        var (sideBySide, stacked) = (0, 0);
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 330d, 402d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var keep = Words("Coach_KeepChatting");
+            if (keep == "Coach_KeepChatting" || (language == "ko") != keep.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Keep chatting is \"{keep}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), screen);
+            var sam = new NativeSamState(PersonaCulture: language, Entries: [SamReply()], ReportingAvailable: true);
+            var rows = new (string Name, string Button, Func<SwiftView> Page)[]
+            {
+                ("Sam's report panel, Report response and Cancel", "native.sam.report.submit",
+                    () => SamView.Stream(look, sam with { ReportingMessageId = "m-1" }, Words, NoSamActions())),
+                ("Sam's vocabulary set, Approve and Decline", "native.sam.vocabset.approve",
+                    () => SamView.Stream(look, sam with
+                    {
+                        VocabularySet = new SentenceStudio.Contracts.Coach.CoachVocabularySetProposal
+                        {
+                            ProposalId = "p-1", Topic = "Travel", Title = "Travel", TargetLanguageTag = "ko"
+                        }
+                    }, Words, NoSamActions())),
+                ("Sam's changed plan, Reload plan and Keep chatting", "native.sam.reloadplan",
+                    () => SamView.Stream(look, sam with { Status = NativeSamStatus.PlanChangedElsewhere }, Words, NoSamActions())),
+                ("Sam's conversation, Cancel and Close conversation", "native.sam.conversations.dialog.cancel",
+                    () => SamView.Conversations(look, sam with
+                    {
+                        ConversationDialog = new NativeSamConversationDialog(NativeSamConversationDialogKind.Close, "c-1", "Travel")
+                    }, Words, NoSamActions())),
+                ("The empty Resources page, Add and Create a starter", "native.resources.empty.add",
+                    () => LearningResourcesView.Page(new NativeResourceListState(NativeResourceListPhase.Empty,
+                        Sync: NativeResourceSyncPhase.Confirmed), null, look, Words, ResourceActions())),
+            };
+            foreach (var (name, button, build) in rows)
+            {
+                using var page = build();
+                var row = Parent(page, button)
+                    ?? throw new Exception($"{name}: the page has no button {button}.");
+                if (row.Kind != "hstack" || row.Children.Count != 2)
+                    throw new Exception($"{name}: {button} is no longer in a row of two; draw the row it is in now.");
+                var (room, insets) = RoomInPage(page, row, screen);
+                var fit = ButtonRowFit(row, room);
+                var at = $"{name} ({language}, text size {scale:0.##}, {screen} points)";
+                var detail = $"{fit.Detail}; the room is the screen less {insets}";
+                // The empty Resources page whole: what its scroll's content paints at the
+                // screen's width ends with the two buttons, each at the size it has by itself
+                // (one under the other), or with the one row of them.
+                if (button == "native.resources.empty.add")
+                {
+                    var content = Find(page, "native.resources.scroll.content")
+                        ?? throw new Exception($"{name}: the page has no native.resources.scroll.content; draw the page another way.");
+                    var blocks = PaintedBlocks(PaintedAlone(content, screen, 900), 900);
+                    var own = row.Children.Select(child => PaintedBlocks(PaintedAlone(child, 1200, 400), 400)).ToArray();
+                    if (own.Any(painted => painted.Count != 1))
+                        throw new Exception($"{name}: a button by itself is not painted as one block.");
+                    var last = blocks.Skip(Math.Max(0, blocks.Count - 2)).ToArray();
+                    var inPage = string.Join(" and ", last.Select(block => $"{block.Width:0.#} by {block.Height:0.#}"));
+                    detail += $"; in the page drawn whole at {screen} points its last blocks are {inPage}";
+                    bool Same((double Width, double Height) block, (double Width, double Height) alone) =>
+                        Math.Abs(block.Width - alone.Width) <= 2 && Math.Abs(block.Height - alone.Height) <= 2;
+                    var eachAlone = last.Length == 2
+                        && Same((last[0].Width, last[0].Height), (own[0][0].Width, own[0][0].Height))
+                        && Same((last[1].Width, last[1].Height), (own[1][0].Width, own[1][0].Height));
+                    var oneRowThere = last.Length > 0 && Math.Abs(last[^1].Width - fit.Needed) <= 2
+                        && Math.Abs(last[^1].Height - own.Max(painted => painted[0].Height)) <= 2;
+                    if (fit.Stacked && !eachAlone)
+                        wrong.Add($"{at}: in the page drawn whole the two buttons are not each at the size it has by itself ({detail})");
+                    else if (fit.OneRow && !oneRowThere)
+                        wrong.Add($"{at}: in the page drawn whole the two buttons are not the one row they are in its room ({detail})");
+                }
+                if (Environment.GetEnvironmentVariable("ISSUE_363_DRAWN") is not null)
+                    Console.WriteLine($"     {at}: {(fit.OneRow ? "one row" : fit.Stacked ? "stacked" : "neither")}; {detail}");
+                // Within two points of the room either is right: the paint is not the measure.
+                if (fit.Widest > room)
+                    wrong.Add($"{at}: a button by itself is wider than the room, so its label wraps where it stands ({detail})");
+                else if (fit.Needed <= room - 2 && !fit.OneRow)
+                    wrong.Add($"{at}: the two fit one row and are not in it ({detail})");
+                else if (fit.Needed >= room + 2 && !fit.Stacked)
+                    wrong.Add($"{at}: the two do not fit one row and are not one under the other, each at its own size ({detail})");
+                else if (!fit.OneRow && !fit.Stacked)
+                    wrong.Add($"{at}: the two are neither in one row nor one under the other ({detail})");
+                sideBySide += fit.OneRow ? 1 : 0;
+                stacked += fit.Stacked ? 1 : 0;
+            }
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
+        if (stacked == 0 || sideBySide == 0)
+            throw new Exception($"The case must draw both: {stacked} drawings stacked and {sideBySide} side by side.");
+    }),
+    // Issue 356, the activity screens: each real screen is opened on its real presenter over a
+    // scratch database (Issue356Scratch.cs) with words stored with white space and with the
+    // same words stored clean, and what it renders is compared in text and painted height.
+    .. Issue356FlashcardCases.Cases(PaintedHeight),
+    .. Issue356WritingCases.Cases(PaintedHeight),
+    .. Issue356WordAssociationCases.Cases(PaintedHeight),
+    .. Issue356ReadingCases.Cases(PaintedHeight),
+    .. Issue356TranslationCases.Cases(PaintedHeight),
+    .. Issue356MinimalPairsCases.Cases(PaintedHeight),
+    // Issue 356, the word page's speaker: the real NativeQuizMedia finds and plays a clip kept
+    // under the term as stored (Issue356AudioCases.cs).
+    .. Issue356AudioCases.Cases(),
+];
 
 var failures = 0;
 foreach (var (name, test) in cases)
@@ -2849,6 +3699,120 @@ static VocabularyDuplicatePanel DuplicatePanel()
         ReviewGroupCount: 1, BlockedGroupCount: 1);
 }
 
+// Every text a view and the views in it show, one entry per view that has one.
+static IEnumerable<string> EveryText(SwiftView node) =>
+    (string.IsNullOrEmpty(node.Text) ? [] : new[] { node.Text! })
+        .Concat(node.Children.SelectMany(EveryText));
+
+// Issue 356: vocabulary as the app reads it. Four words, a second copy of the first and a
+// phrase made of the first two are written to a scratch SQLite database, with the white space
+// a term can be stored with (padded) or without it, and read back through the real
+// NativeResourceStore: the list, the phrase's page, the duplicate scan, the words of the
+// resource they belong to and what that resource's search for a word to add finds.
+// Nothing here trims: what comes back without white space was trimmed by the store.
+static (NativeVocabularyCatalog Catalog, NativeVocabularyDetail Phrase, NativeVocabularyDuplicateScan Duplicates,
+    IReadOnlyList<NativeResourceVocabularyRow> ResourceWords, IReadOnlyList<NativeResourceVocabularyRow> Found)
+    ReadStoredVocabulary(bool padded)
+{
+    const string owner = "view-test-owner";
+    (string Target, string Native)[] terms =
+        [("죽다\n", " to die\n"), (" 부엌", " kitchen"), ("장마", "rainy season"), ("많이\r\n", "many\r\n")];
+    var copy = (Target: "죽다\n", Native: "to pass away\n");
+    var phrase = (Target: " 부엌에서 죽다\n", Native: " to die in the kitchen\n");
+    string Stored(string term) => padded ? term : term.Trim();
+    var directory = Path.Combine(Path.GetTempPath(), "sentencestudio-view-tests", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    var preferences = new ScratchViewPreferences();
+    var userScope = new DeviceUserScopeProvider();
+    var services = new ServiceCollection();
+    services.AddLogging();
+    services.AddDbContext<ApplicationDbContext>(options => options
+        .UseSqlite($"Data Source={Path.Combine(directory, "words.sqlite")};Pooling=False"));
+    services.AddSingleton<IPreferencesService>(preferences);
+    services.AddSingleton<IFileSystemService>(new ScratchViewFiles(directory));
+    services.AddSingleton(userScope);
+    services.AddSingleton<IUserScopeProvider>(userScope);
+    services.AddSingleton<LearningResourceRepository>();
+    services.AddSingleton<VocabularyProgressRepository>();
+    services.AddSingleton<VocabularyLearningContextRepository>();
+    services.AddSingleton<VocabularyProgressService>();
+    services.AddSingleton<IVocabularyProgressService>(sp =>
+        sp.GetRequiredService<VocabularyProgressService>());
+    var provider = services.BuildServiceProvider();
+    try
+    {
+        var day = new DateTime(2026, 11, 1, 9, 0, 0, DateTimeKind.Utc);
+        using (var scope = provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Database.EnsureCreated();
+            db.UserProfiles.Add(new UserProfile
+            {
+                Id = owner, Name = owner, Email = "view-test@example.invalid",
+                NativeLanguage = "English", TargetLanguage = "Korean", CreatedAt = day
+            });
+            db.LearningResources.Add(new LearningResource
+            {
+                Id = "view-test-resource", UserProfileId = owner, Language = "Korean",
+                MediaType = "Vocabulary List", Title = "Story", CreatedAt = day
+            });
+            void Add(string id, (string Target, string Native) term, LexicalUnitType type)
+            {
+                db.VocabularyWords.Add(new VocabularyWord
+                {
+                    Id = id, UserProfileId = owner, Language = "Korean", LexicalUnitType = type,
+                    TargetLanguageTerm = Stored(term.Target), NativeLanguageTerm = Stored(term.Native),
+                    CreatedAt = day, UpdatedAt = day
+                });
+                db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
+                {
+                    Id = $"map-{id}", ResourceId = "view-test-resource", VocabularyWordId = id
+                });
+            }
+            for (var index = 0; index < terms.Length; index++)
+                Add($"w-{index}", terms[index], LexicalUnitType.Word);
+            Add("w-copy", copy, LexicalUnitType.Word);
+            Add("w-phrase", phrase, LexicalUnitType.Phrase);
+            // A word of the owner's that is in no resource: what the resource's search for a
+            // word to add finds.
+            db.VocabularyWords.Add(new VocabularyWord
+            {
+                Id = "w-loose", UserProfileId = owner, Language = "Korean", LexicalUnitType = LexicalUnitType.Word,
+                TargetLanguageTerm = Stored("죽음\n"), NativeLanguageTerm = Stored(" death\n"),
+                CreatedAt = day, UpdatedAt = day
+            });
+            db.PhraseConstituents.Add(new PhraseConstituent { Id = "part-0", PhraseWordId = "w-phrase", ConstituentWordId = "w-0" });
+            db.PhraseConstituents.Add(new PhraseConstituent { Id = "part-1", PhraseWordId = "w-phrase", ConstituentWordId = "w-1" });
+            db.SaveChanges();
+        }
+        preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+        userScope.SetActiveUser(owner);
+        var store = new NativeResourceStore(provider.GetRequiredService<IServiceScopeFactory>(),
+            userScope, preferences, new NativePendingWrites(),
+            provider.GetRequiredService<ILogger<NativeResourceStore>>());
+        // Off the main thread: this program's cases run on it, and a read must not wait on it.
+        return Task.Run(async () =>
+        {
+            var catalog = await store.ListOwnedVocabularyAsync(owner, default);
+            var detail = await store.GetOwnedVocabularyAsync(owner, "w-phrase", default)
+                ?? throw new Exception("The store did not return the phrase to its owner.");
+            var duplicates = await store.FindOwnedVocabularyDuplicatesAsync(owner, null, 0, 20, default);
+            if (!catalog.OwnerValid || !duplicates.OwnerValid)
+                throw new Exception("The store refused the scratch owner, so nothing was read.");
+            var resource = await store.GetAsync(owner, "view-test-resource", default)
+                ?? throw new Exception("The store did not return the resource to its owner.");
+            var found = await store.SearchVocabularyAsync(owner, "view-test-resource", "Korean", "죽", default);
+            return (catalog, detail, duplicates,
+                (IReadOnlyList<NativeResourceVocabularyRow>)resource.Vocabulary, found);
+        }).GetAwaiter().GetResult();
+    }
+    finally
+    {
+        provider.Dispose();
+        Directory.Delete(directory, recursive: true);
+    }
+}
+
 static SwiftView? SectionTitled(SwiftView node, string title)
 {
     if (node.Kind == "section" && node.Text == title)
@@ -2888,6 +3852,18 @@ static SwiftView? SectionOf(SwiftView node, string id, SwiftView? section = null
 
 static string AllText(SwiftView node) =>
     (node.Text ?? string.Empty) + string.Concat(node.Children.Select(AllText));
+
+// Every quiz action, doing nothing: for a case that builds the whole page and presses nothing.
+static QuizActions QuizActionsThatDoNothing() => new(
+    AnswerChanged: _ => { }, AnswerFocusChanged: _ => { }, SelectChoice: _ => { },
+    PlayPrompt: () => { }, PlayChoiceAudio: _ => { }, SubmitText: () => { },
+    SubmitCorrection: () => { }, OverrideAsCorrect: () => { }, Next: () => { },
+    Resume: () => { }, StartFresh: () => { }, ContinueRound: () => { }, Done: () => { },
+    Retry: () => { }, OpenDetails: () => { }, ToggleSentenceHints: () => { },
+    PhotoRendered: _ => { }, PhotoFailed: (_, _) => { }, OpenPhoto: () => { },
+    TogglePhotoVisible: () => { }, SentenceChanged: _ => { }, SubmitSentence: () => { },
+    CancelSentence: () => { }, ContinueAfterSentence: () => { }, PromptAppeared: _ => { },
+    KeyboardVisibleChanged: _ => { });
 
 static SwiftView? Find(SwiftView node, string id)
 {
@@ -3057,6 +4033,139 @@ static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width)
     }
 }
 
+// Issue 363: how a row of buttons is drawn in the room it has. Each child is drawn by itself
+// with room (its own width and height; the parent is put aside as RowSqueeze does), then the
+// row as built at the room's width. Needed is the children's own widths and the row's spacing,
+// Widest the widest child by itself. OneRow: one block of paint, as high as the tallest child
+// and as wide as Needed. Stacked: one block a child, each at its own size: as high as the
+// children and the spacing, as wide as the widest. (Until the review of the first pass a row
+// with a child wider than the room counted as stacked whatever its size; such a row is now
+// neither, and the case fails it by Widest.)
+static (double Needed, double Widest, bool OneRow, bool Stacked, string Detail) ButtonRowFit(SwiftView row, double room)
+{
+    static (double Width, double Height, int Blocks) Box(SwiftView view, double width, double height)
+    {
+        var blocks = PaintedBlocks(PaintedAlone(view, width, height), height);
+        return (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
+            blocks[^1].Bottom - blocks[0].Top, blocks.Count);
+    }
+    var own = row.Children.Select(child => Box(child, 1200, 400)).ToArray();
+    var drawn = Box(row, room, 900);
+    var gaps = row.Spacing * (own.Length - 1);
+    var needed = own.Sum(button => button.Width) + gaps;
+    var detail = $"painted {drawn.Width:0.#} wide and {drawn.Height:0.#} high in {drawn.Blocks} block(s) in {room:0.#} points; its buttons are {string.Join(" and ", own.Select(button => $"{button.Width:0.#} by {button.Height:0.#}"))} by themselves, one row {needed:0.#}";
+    var oneRow = drawn.Blocks == 1 && Math.Abs(drawn.Height - own.Max(button => button.Height)) <= 2
+        && Math.Abs(drawn.Width - needed) <= 2;
+    var stacked = drawn.Blocks == own.Length
+        && Math.Abs(drawn.Height - (own.Sum(button => button.Height) + gaps)) <= 2
+        && Math.Abs(drawn.Width - own.Max(button => button.Width)) <= 2;
+    return (needed, own.Max(button => button.Width), oneRow, stacked, detail);
+}
+
+// What a view of a built page paints by itself in a host of the given size. The view stays in
+// its page: a host takes only a view without a parent, so the parent is put aside while it is
+// drawn, as RowSqueeze does.
+static bool[][] PaintedAlone(SwiftView view, double width, double height)
+{
+    var parentField = typeof(SwiftView).GetField("_parent",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the view out of its page another way.");
+    var parent = parentField.GetValue(view);
+    parentField.SetValue(view, null);
+    try
+    {
+        return PaintedMask(view, width, height);
+    }
+    finally
+    {
+        parentField.SetValue(view, parent);
+    }
+}
+
+// The blocks of painted lines in a mask, top to bottom, each with its box in points: lines
+// with paint that follow one another are one block (a button, a line of text, a row).
+static List<(double Left, double Top, double Right, double Bottom, double Width, double Height)> PaintedBlocks(
+    bool[][] mask, double height)
+{
+    var scale = mask.Length / height;
+    var blocks = new List<(double Left, double Top, double Right, double Bottom, double Width, double Height)>();
+    int top = -1, left = int.MaxValue, right = -1;
+    for (var y = 0; y <= mask.Length; y++)
+    {
+        var painted = false;
+        if (y < mask.Length)
+            for (var x = 0; x < mask[y].Length; x++)
+                if (mask[y][x])
+                {
+                    painted = true;
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                }
+        if (painted && top < 0)
+            top = y;
+        if (!painted && top >= 0)
+        {
+            blocks.Add((left / scale, top / scale, (right + 1) / scale, y / scale,
+                (right + 1 - left) / scale, (y - top) / scale));
+            (top, left, right) = (-1, int.MaxValue, -1);
+        }
+    }
+    return blocks;
+}
+
+// Issue 363 (the review of its first pass): the width a view has in the page that builds it,
+// read from its built ancestors and not from numbers a case writes down: the screen's width,
+// no more than an ancestor's maximum width, less every ancestor's side padding (the view's own
+// too). Insets names each ancestor that took some, with the points on each side. It throws
+// where an ancestor gives its width out in a way this cannot read: a fixed width, a row
+// shared with a sibling that is not a spacer, a List or Form (their row insets are the
+// system's).
+static (double Room, string Insets) RoomInPage(SwiftView page, SwiftView view, double screen)
+{
+    var path = new List<SwiftView>();
+    bool Walk(SwiftView node)
+    {
+        path.Add(node);
+        if (ReferenceEquals(node, view) || node.Children.Any(Walk))
+            return true;
+        path.RemoveAt(path.Count - 1);
+        return false;
+    }
+    if (!Walk(page))
+        throw new Exception("The view is not in the page it was taken from.");
+    var room = screen;
+    var insets = new List<string>();
+    for (var index = 0; index < path.Count; index++)
+    {
+        var ancestor = path[index];
+        var name = string.IsNullOrEmpty(ancestor.AccessibilityIdentifier) ? ancestor.Kind : ancestor.AccessibilityIdentifier;
+        if (index + 1 < path.Count)
+        {
+            if (ancestor.Kind is "list" or "form")
+                throw new Exception($"{name} is a {ancestor.Kind}: the system sets its rows' insets, so the room in it cannot be read from the page.");
+            if (ancestor.Kind == "hstack" && ancestor.Children.Any(child =>
+                    !ReferenceEquals(child, path[index + 1]) && child.Kind != "spacer"))
+                throw new Exception($"{name} is a row that shares its width between children, so the room in it cannot be read from the page.");
+        }
+        if ((double)NativeValue(ancestor, "FixedWidth") > 0)
+            throw new Exception($"{name} has a fixed width, so the room in it is not the screen's.");
+        var most = (double)NativeValue(ancestor, "MaxWidth");
+        if (most > 0 && most < room)
+        {
+            room = most;
+            insets.Add($"{name} (at most {most:0.#} wide)");
+        }
+        var sides = 2 * (double)NativeValue(ancestor, "PaddingPoints")
+            + (double)NativeValue(ancestor, "PaddingLeft") + (double)NativeValue(ancestor, "PaddingRight");
+        if (sides > 0)
+        {
+            room -= sides;
+            insets.Add($"{name} {sides / 2:0.#}");
+        }
+    }
+    return (room, insets.Count == 0 ? "nothing" : string.Join(", ", insets));
+}
+
 // The width and height in points of everything a view paints in a real SwiftUI host of the
 // given size, or null when it paints nothing.
 static (double Width, double Height)? PaintedBox(SwiftView root, double width, double height)
@@ -3139,6 +4248,73 @@ static double PaintedHeight(SwiftView root, double width, double height)
         if (top < 0)
             throw new Exception("The host painted nothing: this is the drawing, not the layout.");
         return (bottom + 1 - top) / (high / height);
+    }
+    finally
+    {
+        SwiftUIHost.DetachView(root, host);
+    }
+}
+
+// Draws a view that paints its own surface (a reply's bubble) in a real SwiftUI host and
+// returns, for each line of ink on that surface, the ink's left and right edge in points. The
+// surface is everything painted; its color is read 8 points in from its left and 4 down from
+// its top, inside a bubble's padding (12 and 10), and ink is a pixel that differs from it. The
+// surface's outer 4 points are not read: its edge and corners are neither. Pixel rows of ink
+// less than 3 points apart are one line (an underline under its title).
+static List<(double Left, double Right)> InkRows(SwiftView root, double width, double height)
+{
+    var host = SwiftUIHost.CreateView(root);
+    try
+    {
+        host.Frame = new CGRect(0, 0, width, height);
+        host.LayoutSubtreeIfNeeded();
+        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+            ?? throw new Exception("The host has no bitmap to draw in.");
+        host.CacheDisplay(host.Bounds, bitmap);
+        if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
+            throw new Exception("The host's bitmap is not 8-bit meshed pixels with alpha, so ink cannot be told from its surface.");
+        var (data, stride, wide, high) = (bitmap.BitmapData, (int)bitmap.BytesPerRow, (int)bitmap.PixelsWide, (int)bitmap.PixelsHigh);
+        var scale = wide / width;
+        var samples = (int)bitmap.BitsPerPixel / 8;
+        var alpha = bitmap.BitmapFormat.HasFlag(NSBitmapFormat.AlphaFirst) ? 0 : (int)bitmap.SamplesPerPixel - 1;
+        int top = -1, bottom = -1, left = int.MaxValue, right = -1;
+        for (var y = 0; y < high; y++)
+            for (var x = 0; x < wide; x++)
+                if (Marshal.ReadByte(data, y * stride + x * samples + alpha) != 0)
+                {
+                    top = top < 0 ? y : top;
+                    bottom = y;
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                }
+        if (top < 0)
+            throw new Exception("The host painted nothing: this is the drawing, not the layout.");
+        if (bottom == high - 1)
+            throw new Exception($"The surface is taller than the {height} points it was drawn in, so its last lines are not known.");
+        var edge = (int)(4 * scale);
+        var surface = (top + edge) * stride + (left + 2 * edge) * samples;
+        bool Ink(int x, int y)
+        {
+            for (var sample = 0; sample < samples; sample++)
+                if (Math.Abs(Marshal.ReadByte(data, y * stride + x * samples + sample) - Marshal.ReadByte(data, surface + sample)) > 24)
+                    return true;
+            return false;
+        }
+        var lines = new List<(int Top, int Bottom, int Left, int Right)>();
+        for (var y = top + edge; y <= bottom - edge; y++)
+        {
+            (int Left, int Right)? inked = null;
+            for (var x = left + edge; x <= right - edge; x++)
+                if (Ink(x, y))
+                    inked = (inked?.Left ?? x, x);
+            if (inked is not { } found)
+                continue;
+            if (lines.Count > 0 && y - lines[^1].Bottom < 3 * scale)
+                lines[^1] = (lines[^1].Top, y, Math.Min(lines[^1].Left, found.Left), Math.Max(lines[^1].Right, found.Right));
+            else
+                lines.Add((y, y, found.Left, found.Right));
+        }
+        return lines.Select(line => (line.Left / scale, (line.Right + 1) / scale)).ToList();
     }
     finally
     {
@@ -3261,3 +4437,22 @@ static string QuizEnglish(string key) => key switch
     "NativeVocabQuiz_IncorrectFeedback" => "The answer is: {0}",
     _ => key
 };
+
+// Issue 356, ReadStoredVocabulary: the preferences and files the store's repositories ask for,
+// held in memory and in the scratch directory.
+sealed class ScratchViewPreferences : IPreferencesService
+{
+    private readonly Dictionary<string, object> _values = [];
+    public T Get<T>(string key, T defaultValue) =>
+        _values.TryGetValue(key, out var value) && value is T typed ? typed : defaultValue;
+    public void Set<T>(string key, T value) => _values[key] = value!;
+    public void Remove(string key) => _values.Remove(key);
+    public void Clear() => _values.Clear();
+}
+
+sealed class ScratchViewFiles(string directory) : IFileSystemService
+{
+    public string AppDataDirectory => directory;
+    public Task<Stream> OpenAppPackageFileAsync(string filename) =>
+        throw new FileNotFoundException("The view tests have no app package.", filename);
+}

@@ -308,7 +308,7 @@ internal static class LearningResourcesView
                     .WithAccessibilityIdentifier("native.resources.retry"));
         }
         if (state.Phase is NativeResourceListPhase.Empty or NativeResourceListPhase.NoMatches)
-            children.Add(Empty(state, style, text, actions));
+            children.Add(Empty(state, style, text, actions, width));
         else if (state.Phase == NativeResourceListPhase.Populated)
         {
             var resources = Items(state);
@@ -330,7 +330,7 @@ internal static class LearningResourcesView
     /// <summary>Source: No resources found, Add your first resource and Create a starter resource.</summary>
     private static SwiftView Empty(
         NativeResourceListState state, SourceUiStyle style,
-        Func<string, string> text, LearningResourcesActions actions)
+        Func<string, string> text, LearningResourcesActions actions, double width)
     {
         var message = style.Text(Views.Text(text("Resources_NoResourcesFound")),
                 SourceTextRole.Body1, SourceTextTone.Secondary)
@@ -345,11 +345,20 @@ internal static class LearningResourcesView
                 style.PrimaryButton(text("Resources_AddFirstResource"), actions.Add)
                     .WithAccessibilityIdentifier("native.resources.empty.add"),
                 starter)
+            // Issue 363: the two do not fit one row on a phone (395 points at the default
+            // text size in English, of the 306 the page leaves at 330), so one goes under the
+            // other there; squeezed into the row both labels wrapped.
+            .WithStackingWhenTooWide()
             .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center)
             .WithAccessibilityIdentifier("native.resources.empty.actions");
         emptyActions.Spacing = SourceUiLayout.ItemGap;
+        // Issue 363: on a phone the page's own gutter is the side margin. With the source's 48
+        // points more on each side the buttons had 210 points on a 330-point phone, and at the
+        // largest text size each is wider than that by itself (267 in English), so its label
+        // wrapped where it stood. The 48 stays above and below, and on every side of a wide page.
+        var side = BrowserPage.IsWide(width) ? 48 : 0;
         var empty = Views.VStack(message, emptyActions)
-            .WithPadding(48)
+            .WithPadding(48, side, 48, side)
             .WithFlexibleWidth()
             .WithAccessibilityIdentifier("native.resources.empty");
         empty.Spacing = SourceUiLayout.LargeCardInset;

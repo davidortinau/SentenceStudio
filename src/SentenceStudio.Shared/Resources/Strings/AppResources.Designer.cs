@@ -24602,6 +24602,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to These are all the words for this activity..
+        /// </summary>
+        internal static string Writing_NoMoreVocab {
+            get {
+                return ResourceManager.GetString("Writing_NoMoreVocab", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No vocabulary found in the selected resource..
         /// </summary>
         internal static string Writing_NoResourceVocab {

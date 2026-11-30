@@ -177,6 +177,47 @@ public sealed class NativeTranslationPresenterTests
     }
 
     [Fact]
+    public async Task IntroVocabulary_ATermStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356: the intro lists the focus words first; one stored with a space before and
+        // a line break after is listed by its words alone, and stays as stored.
+        using var fixture = new NativeSliceFixture();
+        var ai = new ScratchTranslationAi(NativeSliceFixture.UserA);
+        var (card, _) = await PlanCardAsync(fixture, NativeSliceFixture.UserA);
+        var launch = await fixture.Provider.GetRequiredService<NativeActivityLaunchService>()
+            .FromPlanCardAsync(card.Id);
+        Assert.NotNull(launch);
+        var wordId = launch.FocusVocabularyIds[0];
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var word = await db.VocabularyWords.SingleAsync(item => item.Id == wordId);
+            Assert.Equal(NativeSliceFixture.UserA, word.UserProfileId);
+            word.TargetLanguageTerm = " 죽다\n";
+            word.NativeLanguageTerm = "  to die\n";
+            await db.SaveChangesAsync();
+        }
+        using var translation = Presenter(fixture, ai);
+
+        var state = await translation.OpenAsync(launch);
+
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.True(state.ShowIntro);
+        Assert.Equal(new NativeTranslationIntroWord("죽다", "to die"), state.IntroVocabulary[0]);
+        Assert.All(state.IntroVocabulary, word =>
+        {
+            Assert.Equal(word.Target.Trim(), word.Target);
+            Assert.Equal(word.Native.Trim(), word.Native);
+        });
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().SingleAsync(item => item.Id == wordId);
+        Assert.Equal(" 죽다\n", stored.TargetLanguageTerm);
+        Assert.Equal("  to die\n", stored.NativeLanguageTerm);
+    }
+
+    [Fact]
     public async Task PlanCard_BlocksAreTheSentenceWords_NotThePlanFocusWords()
     {
         // Issue 233: a plan launch showed the plan's focus words as the blocks, and no word of

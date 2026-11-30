@@ -278,8 +278,12 @@ public sealed class NativeWritingPresenterTests
         Assert.Equal("first sentence", Assert.Single(ai.Graded).Sentence);
     }
 
+    /// <summary>
+    /// Issue 433: in plan mode the shuffle returned the same first four words, so the button
+    /// did nothing. It walks the plan's focus words in order instead, and wraps.
+    /// </summary>
     [Fact]
-    public async Task FocusVocabulary_KeepsTheFirstFourBlocksOnShuffle()
+    public async Task FocusVocabulary_ShuffleBringsTheNextFocusWords()
     {
         using var fixture = new NativeSliceFixture();
         await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 6);
@@ -294,8 +298,116 @@ public sealed class NativeWritingPresenterTests
 
         var state = await writing.OpenAsync(launch);
         Assert.Equal(focus.Take(4), state.Blocks.Select(block => block.WordId));
+
         state = await writing.ShuffleAsync();
+        Assert.Equal(new[] { focus[4], focus[5], focus[0], focus[1] },
+            state.Blocks.Select(block => block.WordId));
+        Assert.True(state.Notices.IsDefaultOrEmpty);
+
+        state = await writing.ShuffleAsync();
+        Assert.Equal(focus.Skip(2), state.Blocks.Select(block => block.WordId));
+    }
+
+    /// <summary>
+    /// Issue 433, the Captain's decision on pull request 441: in a plan a grade moves on to the
+    /// next plan words, never to a word outside the plan, and Continue practice starts again at
+    /// the plan's first words (the web page's rule too).
+    /// </summary>
+    [Fact]
+    public async Task FocusVocabulary_GradeBringsTheNextFocusWords_AndContinueStartsAgain()
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 8);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var focus = Enumerable.Range(0, 6).Select(i => fixture.WordId(NativeSliceFixture.UserA, i))
+            .ToArray();
+        using var writing = Presenter(fixture, new FakeWritingAi());
+        // A plan launch names its resource too: the two words outside the plan are in it.
+        var launch = ChooseOwnLaunch(fixture, NativeSliceFixture.UserA) with
+        {
+            FocusVocabularyIds = [.. focus]
+        };
+        var state = await writing.OpenAsync(launch);
         Assert.Equal(focus.Take(4), state.Blocks.Select(block => block.WordId));
+
+        for (var i = 0; i < 3; i++)
+        {
+            writing.SetDraft($"sentence {i}");
+            state = await writing.GradeAsync();
+            Assert.All(state.Blocks, block => Assert.Contains(block.WordId, focus));
+            if (i == 0)
+                Assert.Equal(new[] { focus[4], focus[5], focus[0], focus[1] },
+                    state.Blocks.Select(block => block.WordId));
+        }
+        state = await writing.ShuffleAsync();
+        Assert.Equal(new[] { focus[4], focus[5], focus[0], focus[1] },
+            state.Blocks.Select(block => block.WordId));
+
+        Assert.Equal(NativePhase.Summary, (await writing.EndSessionAsync()).Phase);
+        state = await writing.ContinueAsync();
+
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.Equal(focus.Take(4), state.Blocks.Select(block => block.WordId));
+    }
+
+    /// <summary>Issue 433: outside plan mode a shuffle always brings a word that was not showing.</summary>
+    [Fact]
+    public async Task Shuffle_AlwaysBringsAWordThatWasNotShowing()
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 5);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var writing = Presenter(fixture, new FakeWritingAi());
+
+        var state = await writing.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
+        for (var i = 0; i < 20; i++)
+        {
+            var before = state.Blocks.Select(block => block.WordId).ToHashSet();
+            state = await writing.ShuffleAsync();
+            Assert.Equal(4, state.Blocks.Select(block => block.WordId).Distinct().Count());
+            Assert.Contains(state.Blocks, block => !before.Contains(block.WordId));
+        }
+    }
+
+    /// <summary>Issue 433: with no word beyond the ones showing, the tap says so instead of doing nothing.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Shuffle_WithNoOtherWordSaysSo(bool focusMode)
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 4);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var writing = Presenter(fixture, new FakeWritingAi());
+        var launch = ChooseOwnLaunch(fixture, NativeSliceFixture.UserA);
+        if (focusMode)
+            launch = launch with
+            {
+                ResourceIds = [],
+                FocusVocabularyIds = [.. Enumerable.Range(0, 4)
+                    .Select(i => fixture.WordId(NativeSliceFixture.UserA, i))]
+            };
+
+        var state = await writing.OpenAsync(launch);
+        Assert.True(state.Notices.IsDefaultOrEmpty);
+        var before = state.Blocks.Select(block => block.WordId).Order().ToArray();
+
+        state = await writing.ShuffleAsync();
+
+        Assert.Equal(before, state.Blocks.Select(block => block.WordId).Order());
+        var notice = Assert.Single(state.Notices);
+        Assert.Equal(NativeMessageKind.Info, notice.Kind);
+        Assert.Equal("Writing_NoMoreVocab", notice.Key);
+        var english = new System.Resources.ResourceManager(
+            "SentenceStudio.Resources.Strings.AppResources", typeof(SentenceStudio.Shared.Models.VocabularyWord).Assembly);
+        Assert.Equal("These are all the words for this activity.",
+            english.GetString(notice.Key!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.False(string.IsNullOrWhiteSpace(
+            english.GetString(notice.Key!, System.Globalization.CultureInfo.GetCultureInfo("ko"))));
+
+        // The next action clears it, like every other message.
+        state = await writing.UseBlockAsync(0);
+        Assert.True(state.Notices.IsDefaultOrEmpty);
     }
 
     [Fact]
@@ -455,7 +567,92 @@ public sealed class NativeWritingPresenterTests
             [fixture.ResourceId(owner)], null, [], false, fixture.ResourceId(owner),
             PlanActivityType.Writing);
 
+    [Fact]
+    public async Task Blocks_ATermStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356: a term stored with a line break after it was drawn a line taller
+        // (issue 328 showed it in the quiz), and tapping its block put the break in the draft.
+        using var fixture = new NativeSliceFixture();
+        await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 4);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            foreach (var word in await db.VocabularyWords
+                         .Where(item => item.UserProfileId == NativeSliceFixture.UserA).ToListAsync())
+                word.TargetLanguageTerm = $" {word.TargetLanguageTerm}\n";
+            await db.SaveChangesAsync();
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var writing = Presenter(fixture, new FakeWritingAi());
+
+        var state = await writing.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
+
+        Assert.Equal(4, state.Blocks.Length);
+        Assert.All(state.Blocks, block => Assert.Equal(block.Text.Trim(), block.Text));
+        state = await writing.UseBlockAsync(0);
+        state = await writing.UseBlockAsync(1);
+        Assert.Equal($"{state.Blocks[0].Text} {state.Blocks[1].Text}", state.Draft);
+    }
+
     /// <summary>Seeds words as LexicalUnitType.Word (Writing filters everything else) plus optional phrases.</summary>
+    [Fact]
+    public async Task Translate_AnOwnedWordStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356, the review of pull request #418: Translate looks the sentence up among
+        // the learner's own words, by target term and then by meaning, and the message showed
+        // what was found as stored.
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedWordsAsync(fixture, owner, 4);
+        await fixture.SeedAsync(NativeSliceFixture.UserB, wordCount: 0);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.VocabularyWords.AddRange(
+                new VocabularyWord
+                {
+                    Id = "shown-by-target", TargetLanguageTerm = "죽다",
+                    NativeLanguageTerm = "  to die\n ", Language = "Korean", UserProfileId = owner
+                },
+                new VocabularyWord
+                {
+                    Id = "shown-by-meaning", TargetLanguageTerm = " 부엌\n",
+                    NativeLanguageTerm = "kitchen", Language = "Korean", UserProfileId = owner
+                },
+                // Another learner's words with the same terms are never the ones shown.
+                new VocabularyWord
+                {
+                    Id = "other-by-target", TargetLanguageTerm = "죽다",
+                    NativeLanguageTerm = " theirs\n", Language = "Korean",
+                    UserProfileId = NativeSliceFixture.UserB
+                },
+                new VocabularyWord
+                {
+                    Id = "other-by-meaning", TargetLanguageTerm = " theirs\n",
+                    NativeLanguageTerm = "kitchen", Language = "Korean",
+                    UserProfileId = NativeSliceFixture.UserB
+                });
+            await db.SaveChangesAsync();
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new FakeWritingAi();
+        using var writing = Presenter(fixture, ai);
+        await writing.OpenAsync(ChooseOwnLaunch(fixture, owner));
+
+        writing.SetDraft("죽다");
+        Assert.Equal("to die", Assert.Single((await writing.TranslateAsync()).Notices).Argument);
+        writing.SetDraft("kitchen");
+        Assert.Equal("부엌", Assert.Single((await writing.TranslateAsync()).Notices).Argument);
+        Assert.Empty(ai.Translated);
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().Where(word => word.UserProfileId == owner)
+            .ToDictionaryAsync(word => word.Id);
+        Assert.Equal("  to die\n ", stored["shown-by-target"].NativeLanguageTerm);
+        Assert.Equal(" 부엌\n", stored["shown-by-meaning"].TargetLanguageTerm);
+    }
+
     private static async Task SeedWordsAsync(NativeSliceFixture fixture, string owner,
         int words, int phrases = 0)
     {

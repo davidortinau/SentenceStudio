@@ -3057,6 +3057,10 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Notes:</value>
     <comment>Grammar notes prefix</comment>
   </data>
+  <data name="Writing_NoMoreVocab" xml:space="preserve">
+    <value>These are all the words for this activity.</value>
+    <comment>Shown when the shuffle button is tapped and the activity has no word beyond the ones showing</comment>
+  </data>
   <data name="Writing_NoVocab" xml:space="preserve">
     <value>No vocabulary available. Select a resource with vocabulary first.</value>
     <comment>Empty state</comment>

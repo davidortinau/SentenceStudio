@@ -18,6 +18,26 @@ public sealed record CoachLanguageProfile(string TargetLanguageTag, string Displ
 
     /// <summary>The fallback used when a learner has no usable profile row.</summary>
     public static CoachLanguageProfile Default { get; } = new("en", "en", "en");
+
+    /// <summary>
+    /// True when the tag's language is <paramref name="language"/>: "ko" and "ko-KR" are Korean,
+    /// "kok-IN" (Konkani) is not.
+    /// </summary>
+    /// <remarks>
+    /// The one reading of "which language is this tag" for Sam's own copy. <see
+    /// cref="CoachLanguageResolver.ToTag"/> keeps any stored value shaped like a tag, and the
+    /// primary part may be three letters, so the first two letters alone do not say (issue 361).
+    /// A missing or blank tag is no language.
+    /// </remarks>
+    /// <param name="tag">A BCP-47 tag, or null.</param>
+    /// <param name="language">The primary language part to look for, such as "ko".</param>
+    public static bool IsLanguage(string? tag, string language)
+    {
+        var trimmed = tag?.Trim();
+        return trimmed is not null
+            && trimmed.StartsWith(language, StringComparison.OrdinalIgnoreCase)
+            && (trimmed.Length == language.Length || trimmed[language.Length] is '-' or '_');
+    }
 }
 
 /// <summary>Resolves the learner's language tags for an answer.</summary>

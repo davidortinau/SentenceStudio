@@ -443,6 +443,34 @@ public sealed class NativeWordAssociationPresenterTests
         return state;
     }
 
+    [Fact]
+    public async Task Round_ATermStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356: SwiftUI draws the white space a term was stored with (issue 328).
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            foreach (var word in await db.VocabularyWords
+                         .Where(item => item.UserProfileId == NativeSliceFixture.UserA).ToListAsync())
+            {
+                word.TargetLanguageTerm = $" {word.TargetLanguageTerm}\n";
+                word.NativeLanguageTerm = $"{word.NativeLanguageTerm}\n";
+            }
+            await db.SaveChangesAsync();
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var round = Presenter(fixture, new FakeAi());
+
+        var state = await round.OpenAsync(Launch(fixture, NativeSliceFixture.UserA));
+
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.False(string.IsNullOrEmpty(state.TargetTerm));
+        Assert.Equal(state.TargetTerm.Trim(), state.TargetTerm);
+        Assert.Equal(state.NativeTerm?.Trim(), state.NativeTerm);
+    }
+
     private static NativeWordAssociationPresenter Presenter(NativeSliceFixture fixture, INativeWordAssociationAi ai) =>
         ActivatorUtilities.CreateInstance<NativeWordAssociationPresenter>(fixture.Provider, ai);
 

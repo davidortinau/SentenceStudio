@@ -30,4 +30,53 @@ public static class WritingActivityVocabularyFilter
     /// </summary>
     public static bool IsWordEntry(VocabularyWord word) =>
         word is not null && word.LexicalUnitType == LexicalUnitType.Word;
+
+    /// <summary>How many vocabulary blocks Writing offers at a time.</summary>
+    public const int BlockCount = 4;
+
+    /// <summary>
+    /// True when <paramref name="pool"/> holds more words than fit on screen, so a shuffle can
+    /// bring a word that is not showing. With no more than that, the caller says so.
+    /// </summary>
+    public static bool CanOfferNewBlocks(IReadOnlyCollection<VocabularyWord> pool) =>
+        pool is not null && pool.Count > BlockCount;
+
+    /// <summary>
+    /// The blocks a shuffle shows next (issue 433: a shuffle that returned the blocks already
+    /// showing looked like a button that does nothing). Whenever the pool holds more than
+    /// <see cref="BlockCount"/> words the result differs from <paramref name="shown"/>.
+    /// The plan's focus words (<paramref name="inPlanOrder"/>) are walked in the plan's order,
+    /// starting after the last block showing and wrapping, so every focus word comes up before
+    /// any repeats. Other pools draw at random from the words not showing first.
+    /// </summary>
+    public static List<VocabularyWord> NextBlocks(
+        IReadOnlyList<VocabularyWord> pool, IReadOnlyList<VocabularyWord> shown, bool inPlanOrder)
+    {
+        ArgumentNullException.ThrowIfNull(pool);
+        ArgumentNullException.ThrowIfNull(shown);
+        if (inPlanOrder)
+        {
+            var take = Math.Min(BlockCount, pool.Count);
+            if (take == 0)
+                return [];
+            var last = shown.Count == 0 ? -1 : IndexOf(pool, shown[^1].Id);
+            return Enumerable.Range(last + 1, take).Select(i => pool[i % pool.Count]).ToList();
+        }
+
+        var showing = shown.Select(word => word.Id).ToHashSet();
+        return pool
+            .OrderBy(word => showing.Contains(word.Id) ? 1 : 0)
+            .ThenBy(_ => Random.Shared.Next())
+            .Take(BlockCount)
+            .OrderBy(_ => Random.Shared.Next())
+            .ToList();
+    }
+
+    private static int IndexOf(IReadOnlyList<VocabularyWord> pool, string id)
+    {
+        for (var i = 0; i < pool.Count; i++)
+            if (pool[i].Id == id)
+                return i;
+        return -1;
+    }
 }

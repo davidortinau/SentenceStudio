@@ -218,6 +218,24 @@ public sealed class NativeFlashcardPresenterTests
         return presenter;
     }
 
+    [Fact]
+    public async Task PreviewWords_ATermStoredWithWhiteSpace_IsShownWithoutIt()
+    {
+        // Issue 356: the plan keeps the term as the word had it, and SwiftUI draws the
+        // white space around it (issue 328).
+        using var fixture = new NativeSliceFixture();
+        await SignInWithPreviewAsync(fixture, NativeSliceFixture.UserA);
+        await WritePreviewAsync(fixture, NativeSliceFixture.UserA, ("죽다\n", " to die\n"));
+        var dashboard = await fixture.Dashboard.LoadAsync();
+        using var flashcards = Presenter(fixture);
+
+        var state = await flashcards.OpenAsync(Launch(fixture, dashboard));
+
+        var card = Assert.Single(state.Cards);
+        Assert.Equal("죽다", card.TargetTerm);
+        Assert.Equal("to die", card.NativeTerm);
+    }
+
     private static NativeActivityLaunch Launch(NativeSliceFixture fixture, NativeDashboardState dashboard) =>
         fixture.Provider.GetRequiredService<NativeActivityLaunchService>()
             .FromPlanPreview(dashboard.PlanDate!.Value)!;
