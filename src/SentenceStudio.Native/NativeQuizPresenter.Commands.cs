@@ -1277,6 +1277,11 @@ public sealed partial class NativeQuizPresenter
         {
             if (State.Overlay != NativeQuizOverlay.None)
                 return DismissOverlay();
+            // Issue 432: a quiz already finished (Done, or Continue with no word left) has
+            // nothing to suspend. Back leaves it finished, as Done does when asked twice.
+            if (State.Phase == NativePhase.Ready
+                && State.Destination == NativeDestination.TodaysPlan)
+                return State;
             if (State.Destination == NativeDestination.QuizSummary
                 && State.Phase is NativePhase.Summary or NativePhase.Error)
                 return await CompleteAsync(cancellationToken);

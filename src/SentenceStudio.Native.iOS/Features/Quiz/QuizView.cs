@@ -66,9 +66,16 @@ internal static class QuizView
             return QuizPage(items, style);
         }
         if (state.ErrorKey is not null)
-            items.Add(style.Text(Views.Text(text(state.ErrorKey)),
-                    SourceTextRole.Body1, SourceTextTone.Danger)
-                .WithAccessibilityIdentifier("native.quiz.error"));
+        {
+            // Issue 432: after Get fresh words with no other word to ask, the line is a notice
+            // and not a fault, so it is not drawn as one.
+            var notice = state.Phase == NativePhase.Empty
+                && state.ErrorKey == NativeText.QuizNoFreshWords;
+            items.Add(style.Text(Views.Text(text(state.ErrorKey)), SourceTextRole.Body1,
+                    notice ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                .WithAccessibilityIdentifier(
+                    notice ? "native.quiz.no-fresh-words" : "native.quiz.error"));
+        }
 
         switch (state.Phase)
         {
@@ -147,7 +154,7 @@ internal static class QuizView
             case NativePhase.Summary:
             case NativePhase.Error when state.Destination == NativeDestination.QuizSummary:
                 footer = QuizSummaryView.Add(items, state, canRetry, style, text,
-                    continueRound, done, retry);
+                    continueRound, done, retry, actions.FreshWords);
                 break;
             case NativePhase.Empty:
             case NativePhase.Error:

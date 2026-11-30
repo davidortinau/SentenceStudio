@@ -484,6 +484,8 @@ internal sealed partial class ApplicationController
     {
         if (IsSamAvailable)
         {
+            // His tab carries the unread count, so with something unread he opens on it.
+            WantNoticesWhenSamOpens(always: false);
             OpenSamPanelFromTab();
             return;
         }
@@ -566,13 +568,21 @@ internal sealed partial class ApplicationController
             if (IsSamAvailable)
             {
                 _samSlotPhase = SamSlotPhase.Idle;
+                WantNoticesWhenSamOpens(always: false);
                 OpenSamPanelFromTab();
             }
             else
             {
-                _samSlotAnswerText = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
+                var reason = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
                     ?? NativeSamAvailabilityText.Unreachable);
-                _samSlotPhase = SamSlotPhase.Answered;
+                // With notifications to show, Sam's panel opens on them alone and carries the
+                // reason (Captain, 2026-11-30); with none, the answer is the alert as before.
+                _samSlotPhase = SamSlotPhase.Idle;
+                if (!TryOpenNoticesAlone(reason))
+                {
+                    _samSlotAnswerText = reason;
+                    _samSlotPhase = SamSlotPhase.Answered;
+                }
             }
             Publish();
         }

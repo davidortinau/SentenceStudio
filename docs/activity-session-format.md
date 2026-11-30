@@ -129,6 +129,14 @@ client refuses a version it does not know.
    nothing. .NET clients call `QuizRoundScoring.WasScoredSinceAsync`
    (`src/SentenceStudio.Shared/Data/QuizRoundScoring.cs`); another client (such as
    the Flutter port) applies the same query.
+   A round the learner ended with Mark Known has those marks as its proof (issue
+   432): Mark Known ends a turn with no answer, so such a round can reach its
+   summary with no turn counted, or with no receipt for its last turn. The proof
+   is the learner's own `VocabularyProgress` rows on the round's words
+   (`IsUserDeclared`, `VerificationState` `Confirmed`, `UserDeclaredAt` since the
+   run started, with the same 5 minutes). A summary with no turn counted needs
+   every word of the round so marked; a last turn with no receipt needs one. The
+   native adapter applies it (`NativeQuizAttemptCommitterAdapter.CompleteQuizAsync`).
 
 ## Known limits
 

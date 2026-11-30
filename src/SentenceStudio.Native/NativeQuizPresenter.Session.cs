@@ -45,8 +45,16 @@ public sealed partial class NativeQuizPresenter
                 item.CaptureKnownWordShortcutBaseline();
             return item;
         }).ToList();
+        var noFreshWords = false;
         if (_launch.FocusVocabularyIds.IsDefaultOrEmpty)
         {
+            // Fresh words (issue 432) are other words: the quizzes just finished are left out
+            // before the selection, so a word that left one on its session answers but is not
+            // Known yet is not asked again at once.
+            var everyWord = candidates;
+            if (_freshExclusions.Count > 0)
+                candidates = everyWord.Where(item =>
+                    !_freshExclusions.Contains(item.Word.Id)).ToList();
             var selected = await eligibility.SelectAsync(
                 _launch.UserId, _launch.DueOnly, candidates, cancellationToken);
             if (!HasOwner(_launch.UserId))
@@ -68,6 +76,13 @@ public sealed partial class NativeQuizPresenter
 
             _batch = selected.Batch.ToList();
             _allMasteredAtLaunch = selected.AllMastered;
+            if (_batch.Count == 0 && candidates.Count != everyWord.Count)
+            {
+                // Nothing but the words just finished is left. "Every word Known" is said only
+                // when it is true of them too; mastery is never raised to make it so.
+                noFreshWords = everyWord.Any(item => !item.IsKnown);
+                _allMasteredAtLaunch = !noFreshWords;
+            }
         }
         else
         {
@@ -78,6 +93,7 @@ public sealed partial class NativeQuizPresenter
             _allMasteredAtLaunch = false;
         }
 
+        _sessionWordIds = _batch.Select(item => item.Word.Id).ToHashSet(StringComparer.Ordinal);
         _round = [];
         _roundArchive = [];
         _clock.Stop();
@@ -105,7 +121,7 @@ public sealed partial class NativeQuizPresenter
                 return SetState(SummaryState());
             }
             return SetState(new(NativePhase.Empty, NativeDestination.VocabularyQuiz,
-                ErrorKey: NativeText.QuizEmpty));
+                ErrorKey: noFreshWords ? NativeText.QuizNoFreshWords : NativeText.QuizEmpty));
         }
 
         await LoadSentenceHintsAsync(cancellationToken);
@@ -461,7 +477,9 @@ public sealed partial class NativeQuizPresenter
             WordsMastered: _wordsMastered,
             Results: results)
         {
-            AllWordsKnown = _allMasteredAtLaunch && results.IsEmpty
+            AllWordsKnown = _allMasteredAtLaunch && results.IsEmpty,
+            NoWordsLeft = !_allMasteredAtLaunch
+                && _batch.All(item => item.ReadyToRotateOut)
         };
     }
 

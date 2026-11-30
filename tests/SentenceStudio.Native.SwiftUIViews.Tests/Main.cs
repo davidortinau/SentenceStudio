@@ -32,10 +32,25 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 // Real Microsoft.SwiftUI facade nodes need the native bridge and the main thread.
 NSApplication.Init();
 
-// The app's own fonts, as its Info.plist's UIAppFonts gives them to the iOS app. Without them
-// every flatly, vapor and sketchy text here was drawn in a fallback font, and SwiftUI logged
-// "Unable to update Font Descriptor's weight" for each draw (issue 337).
-RegisterAppFonts();
+// The app's own fonts: the files its Info.plist lists under UIAppFonts, and no other, because
+// that list is all the iOS app gets (issue 400). Without them every flatly, vapor and sketchy
+// text here was drawn in a fallback font, and SwiftUI logged "Unable to update Font
+// Descriptor's weight" for each draw (issue 337). What is wrong with the list is said by the
+// fonts case below, so that the other cases still run.
+// The fonts case can be run by itself against another folder, which is how the case after it
+// leaves a file out of the list without touching the app's Info.plist: FontsFromVariable names
+// a folder laid out as this program's resources (AppInfo.plist and Fonts), and
+// OutsideFontVariable a font file registered before the list is read, as a font installed on
+// the Mac is there whatever the list says.
+const string FontsCase = "Fonts: a themed text is drawn in the font its theme names, without SwiftUI's weight warning (issue 337)";
+const string FontsFromVariable = "VIEW_TESTS_FONTS_FROM";
+const string OutsideFontVariable = "VIEW_TESTS_OUTSIDE_FONT";
+var fontsFrom = Environment.GetEnvironmentVariable(FontsFromVariable) is { Length: > 0 } folder ? folder : null;
+if (Environment.GetEnvironmentVariable(OutsideFontVariable) is { Length: > 0 } outsideFont
+    && CTFontManager.RegisterFontsForUrl(NSUrl.FromFilename(outsideFont), CTFontManagerScope.Process) is { } notRegistered)
+    throw new Exception($"{outsideFont} was not registered: {notRegistered.LocalizedDescription}");
+var (appFontFaults, unlistedFontFiles, listedFontFaces) = RegisterAppFonts(fontsFrom
+    ?? NSBundle.MainBundle.ResourcePath ?? throw new Exception("This program's bundle has no resources folder."));
 
 var style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402);
 var wideStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 1000);
@@ -1744,6 +1759,119 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             Draw(stored, checkText: true);
         }
     }),
+    // Issue 432: a round can end with no word left to ask. Continue then only finished the
+    // quiz, and on the iPad it drew a page with no question. The summary of such a round says
+    // there is nothing left (in words that claim no saved completion, before Done and when the
+    // save failed) and offers fresh words or Done; any other summary keeps Continue. The nodes
+    // are built through the real facade and read; the card is then painted in a host with the
+    // notice and without it, in English and in Korean, and the notice must take height.
+    ("Quiz summary: a round that left no word says so and offers fresh words or Done (issue 432)", () =>
+    {
+        static string NoticeEnglish(string key) =>
+            key == NativeText.QuizNoWordsLeft ? "No words are left to practice in this quiz." : QuizEnglish(key);
+        static string NoticeKorean(string key) =>
+            key == NativeText.QuizNoWordsLeft ? "이 퀴즈에서 연습할 단어가 더 없어요." : QuizEnglish(key);
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            (bool Continue, bool Done, bool FreshWords, string? Message, double Height) Build(
+                bool noWordsLeft, NativePhase phase = NativePhase.Summary, bool offerFreshWords = true,
+                Func<string, string>? text = null)
+            {
+                var items = new List<SwiftView>();
+                using var footer = QuizSummaryView.Add(items,
+                    new NativeQuizState(phase, NativeDestination.QuizSummary,
+                        TotalTurns: 2, CorrectCount: 2, RoundsCompleted: 1, WordsMastered: 2,
+                        ErrorKey: phase == NativePhase.Error ? NativeText.SaveFailed : null,
+                        Results: [new NativeQuizResult("w-0", "장마", "rainy season", WasCorrect: true, ReadyToRotateOut: true),
+                            new NativeQuizResult("w-1", "부엌", "kitchen", WasCorrect: true, ReadyToRotateOut: true)])
+                    { NoWordsLeft = noWordsLeft },
+                    false, quizStyle, text ?? QuizEnglish, () => { }, () => { }, () => { },
+                    offerFreshWords ? () => { } : null);
+                try
+                {
+                    if (footer is null && phase == NativePhase.Summary)
+                        throw new Exception("The summary has no footer.");
+                    var card = items.Single(item => Find(item, NativeAccess.QuizSummary) is not null);
+                    var message = Find(card, "native.quiz.summary.no-words-left");
+                    return (footer is not null && Find(footer, "native.quiz.continue") is not null,
+                        footer is not null && Find(footer, "native.quiz.done") is not null,
+                        footer is not null && Find(footer, "native.quiz.fresh-words") is not null,
+                        message is null ? null : AllText(message),
+                        PaintedHeight(card, width, 600));
+                }
+                finally
+                {
+                    foreach (var item in items)
+                        item.Dispose();
+                }
+            }
+            var last = Build(noWordsLeft: true);
+            if (last.Continue)
+                throw new Exception($"At {width} points the summary of a round that left no word still offers Continue.");
+            if (!last.Done)
+                throw new Exception($"At {width} points the summary of a round that left no word has no Done.");
+            if (!last.FreshWords)
+                throw new Exception($"At {width} points the summary of a round that left no word does not offer fresh words.");
+            if (last.Message != NativeText.QuizNoWordsLeft)
+                throw new Exception($"At {width} points the summary of a round that left no word does not say so.");
+            var failed = Build(noWordsLeft: true, phase: NativePhase.Error);
+            if (failed.Message != NativeText.QuizNoWordsLeft)
+                throw new Exception($"At {width} points the summary returned after a save that failed shows '{failed.Message}' where it must still say only that no word is left.");
+            if (Build(noWordsLeft: true, offerFreshWords: false).FreshWords)
+                throw new Exception($"At {width} points a summary given no fresh-words action shows the button.");
+            var more = Build(noWordsLeft: false);
+            if (!more.Continue || !more.Done || more.FreshWords || more.Message is not null)
+                throw new Exception($"At {width} points a summary with words left shows Continue {more.Continue}, Done {more.Done}, fresh words {more.FreshWords}, the no-words message {more.Message is not null}.");
+            foreach (var (language, text) in new (string, Func<string, string>)[] { ("English", NoticeEnglish), ("Korean", NoticeKorean) })
+            {
+                var with = Build(noWordsLeft: true, text: text).Height;
+                var without = Build(noWordsLeft: false, text: text).Height;
+                if (with < without + 10)
+                    throw new Exception($"At {width} points the {language} notice is not painted: the card is {with:0.#} points high with it and {without:0.#} without.");
+            }
+        }
+    }),
+    // Issue 432, the second review: Get fresh words with no other word to ask opens the quiz
+    // page with one line that says so, in the app's own English and Korean, drawn as a notice
+    // (not under the error's id) and painted. The key is written out so that this builds
+    // without the fix.
+    ("Quiz page: fresh words with no other word to ask says so (issue 432)", () =>
+    {
+        const string key = "VocabQuiz_NoFreshWords";
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string name) => SentenceStudio.LocalizationManager.Instance.GetString(name, culture);
+            var where = $"At {width} points in {language}";
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            using var page = QuizView.Page(quizStyle,
+                new NativeQuizState(NativePhase.Empty, NativeDestination.VocabularyQuiz, ErrorKey: key),
+                new QuizViewInputs("", false, false, CanRetry: false, false, ""),
+                Words,
+                new QuizActions(_ => { }, _ => { }, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, () => { }, () => { }, () => { }, () => { },
+                    Retry: () => { }, () => { }, () => { }, _ => { }, (_, _) => { }, () => { },
+                    () => { }, _ => { }, () => { }, () => { }, () => { }, _ => { }, _ => { }));
+            var notice = Find(page, "native.quiz.no-fresh-words")
+                ?? throw new Exception($"{where} the page does not draw the no-fresh-words notice.");
+            var said = AllText(notice);
+            if (said == key || string.IsNullOrWhiteSpace(said) || said != Words(key))
+                throw new Exception($"{where} the notice reads '{said}'.");
+            if (language == "ko" && said == SentenceStudio.LocalizationManager.Instance.GetString(
+                    key, System.Globalization.CultureInfo.GetCultureInfo("en")))
+                throw new Exception($"{where} the notice is not translated.");
+            if (Find(page, "native.quiz.error") is not null)
+                throw new Exception($"{where} the notice is drawn as an error.");
+            if (Find(page, "native.quiz.retry") is not null)
+                throw new Exception($"{where} the notice offers Retry.");
+            // The page holds nothing else in this state, so what is painted is the notice.
+            var height = PaintedHeight(page, width, 300);
+            if (height < 10)
+                throw new Exception($"{where} the notice is not painted: the page is {height:0.#} points high.");
+        }
+    }),
     // Issue 356: the screens outside the quiz draw a state the shared native code makes from the
     // stored word, and that state is now made without the white space a term was stored with.
     // These cases do not hand the views clean words: the words are written to a scratch SQLite
@@ -2169,7 +2297,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // weight" for a descriptor that named Neucha, on every draw of the sketchy link button. The
     // font was not registered in this program (the app registers it), so the name found no
     // font, the text was drawn in a fallback and the weight had nothing to change.
-    ("Fonts: a themed text is drawn in the font its theme names, without SwiftUI's weight warning (issue 337)", () =>
+    (FontsCase, () =>
     {
         const double width = 330;
         SourceUiAppearance Themed(string theme) => SourceUiAppearance.FromSelection(
@@ -2185,11 +2313,22 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         foreach (var expected in new[] { "Neucha", "Lato-Regular", "Lato-Bold", "CabinSketch-Regular", "CabinSketch-Bold" })
             if (!named.Contains(expected))
                 throw new Exception($"No theme names {expected} any more: bring this list up to date.");
+        // The list the app is given its fonts by names only files that are there (issue 400).
+        if (appFontFaults.Count > 0)
+            throw new Exception(string.Join(" ", appFontFaults));
         foreach (var name in named)
         {
             using var font = NSFont.FromFontName(name, 14);
-            if (font is null || font.FontName != name)
-                throw new Exception($"The font {name} is not there to draw with (found {font?.FontName ?? "none"}): bundle and register its file as the app does.");
+            var found = font is not null && font.FontName == name;
+            // Asked of the listed files themselves, not of macOS by name: a font installed on
+            // this Mac is found by name whatever the list says, and the app does not have it.
+            if (!listedFontFaces.Contains(name))
+                throw new Exception($"The font {name} is in no file the app's Info.plist lists under UIAppFonts, so the app does not have it and draws a fallback font: the app is given only the files that list names, and this program registers the same ones."
+                    + (found ? $" This Mac has the face from outside that list ({FontFile(name) ?? "its file is not known"}), and the app does not." : "")
+                    + (unlistedFontFiles.Count == 0 ? " Every bundled font file is listed, so no bundled file has this face: add it to Resources/Fonts and to UIAppFonts."
+                        : $" Bundled and not listed there: {string.Join(", ", unlistedFontFiles)}."));
+            if (!found)
+                throw new Exception($"The font {name} is in a file the app's Info.plist lists under UIAppFonts and is not there to draw with (found {font?.FontName ?? "none"}).");
         }
         // The draws that logged it, and one text in each face, drawn while this program's
         // output is held: SwiftUI writes the warning there.
@@ -2220,7 +2359,129 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         var (sketchy, system) = (Painted("sketchy"), Painted("brite"));
         if (sketchy > system - 5)
             throw new Exception($"A sketchy text is painted {sketchy:0.#} points wide and the system font's {system:0.#}: it is not drawn in Neucha.");
-        Console.WriteLine($"     {named.Count} faces found by name; a sketchy text is {sketchy:0.#} points wide, the system font's {system:0.#}.");
+        Console.WriteLine($"     {named.Count} faces found in the listed files and by name; a sketchy text is {sketchy:0.#} points wide, the system font's {system:0.#}.");
+    }),
+    // Issue 400, the omission itself: the fonts case is run by itself, in a process of its
+    // own, against folders laid out as this program's resources. Each holds every bundled font
+    // file; what differs is the list. With Fonts/Neucha.ttf left out of UIAppFonts the case
+    // must fail, and also when a copy of Neucha.ttf from outside the bundle is registered
+    // first, as a font installed on the Mac would be: macOS then finds the face by name, and
+    // the app still does not have it. A program that registers every font file it finds, as
+    // this one did, passes all three and fails here. The app's own Info.plist is only read.
+    ("Fonts: a face whose file UIAppFonts leaves out fails the fonts case, with a copy of it elsewhere on this Mac too (issue 400)", () =>
+    {
+        const string left = "Fonts/Neucha.ttf";
+        var resources = NSBundle.MainBundle.ResourcePath
+            ?? throw new Exception("This program's bundle has no resources folder.");
+        var listed = ListedFontPaths(Path.Combine(resources, "AppInfo.plist"));
+        if (!listed.Contains(left))
+            throw new Exception($"The app's Info.plist no longer lists {left}: leave out another file whose face a theme names.");
+        var scratch = Directory.CreateTempSubdirectory("view-tests-fonts-").FullName;
+        try
+        {
+            string Resources(string name, IEnumerable<string> paths)
+            {
+                var folder = Path.Combine(scratch, name);
+                Directory.CreateDirectory(Path.Combine(folder, "Fonts"));
+                foreach (var file in Directory.GetFiles(Path.Combine(resources, "Fonts")))
+                    File.Copy(file, Path.Combine(folder, "Fonts", Path.GetFileName(file)));
+                File.WriteAllText(Path.Combine(folder, "AppInfo.plist"),
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                    + "<plist version=\"1.0\"><dict><key>UIAppFonts</key><array>"
+                    + string.Concat(paths.Select(path => $"<string>{System.Security.SecurityElement.Escape(path)}</string>"))
+                    + "</array></dict></plist>\n");
+                return folder;
+            }
+            (int Exit, string Output) FontsCaseAlone(string from, string? outside)
+            {
+                var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath
+                    ?? throw new Exception("This program's own path is not known."))
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                start.Environment[FontsFromVariable] = from;
+                start.Environment[OutsideFontVariable] = outside ?? "";
+                using var process = System.Diagnostics.Process.Start(start)
+                    ?? throw new Exception("The fonts case did not start in a process of its own.");
+                var errors = process.StandardError.ReadToEndAsync();
+                var output = process.StandardOutput.ReadToEnd();
+                if (!process.WaitForExit(120_000))
+                {
+                    process.Kill();
+                    throw new Exception("The fonts case run by itself did not end in two minutes.");
+                }
+                return (process.ExitCode, output + errors.Result);
+            }
+            var complete = Resources("complete", listed);
+            var without = Resources("without", listed.Where(path => path != left));
+            var elsewhere = Path.Combine(scratch, "elsewhere", Path.GetFileName(left));
+            Directory.CreateDirectory(Path.GetDirectoryName(elsewhere)!);
+            File.Copy(Path.Combine(resources, left), elsewhere);
+
+            var (exit, output) = FontsCaseAlone(complete, null);
+            if (exit != 0 || !output.Contains($"PASS {FontsCase}"))
+                throw new Exception($"With every file listed the fonts case does not pass (exit {exit}): {output}");
+            (exit, output) = FontsCaseAlone(without, null);
+            if (exit == 0 || !output.Contains($"FAIL {FontsCase}")
+                || !output.Contains("The font Neucha is in no file") || !output.Contains($"not listed there: {left}"))
+                throw new Exception($"With {left} left out of UIAppFonts the fonts case does not fail for Neucha (exit {exit}): {output}");
+            (exit, output) = FontsCaseAlone(without, elsewhere);
+            if (exit == 0 || !output.Contains($"FAIL {FontsCase}")
+                || !output.Contains("The font Neucha is in no file") || !output.Contains($"not listed there: {left}")
+                || !output.Contains("This Mac has the face from outside that list") || !output.Contains("elsewhere/Neucha.ttf"))
+                throw new Exception($"With {left} left out of UIAppFonts and a copy of it registered from outside the bundle, the fonts case does not fail for Neucha and name the outside file (exit {exit}): {output}");
+        }
+        finally
+        {
+            Directory.Delete(scratch, recursive: true);
+        }
+    }),
+    // Issue 399: the app names the face and also passes the role's weight, and the bridge puts
+    // that weight on top of the named font. Lato-Regular with weight 500 (Title1, the login
+    // heading) came out in Lato-Bold, where the web app draws the regular face: its stylesheet
+    // loads Lato 400 and 700 only, and CSS gives 400 for a 500 that is not there. The count of
+    // painted pixels tells the two faces apart; the references are each face under its own
+    // weight, which no weight on top can change. Seen before the fix, at 24 points: a flatly
+    // Title1 painted 10922 pixels, Lato-Regular 9419 and Lato-Bold 10882.
+    ("Fonts: a flatly, vapor or sketchy heading at weight 500 is painted in the regular face its name picks, not in bold (issue 399)", () =>
+    {
+        const double width = 600;
+        const string words = "Report this response";
+        int Painted(SwiftView view)
+        {
+            using (view)
+                return PaintedMask(view, width, 200).Sum(line => line.Count(pixel => pixel));
+        }
+        // The sketchy theme names Cabin Sketch for a source heading only, and its weight on top
+        // did the same there.
+        foreach (var (theme, family, sourceHeading) in new[] { ("flatly", "Lato", false), ("vapor", "Lato", false), ("sketchy", "CabinSketch", true) })
+        {
+            var appearance = SourceUiAppearance.FromSelection(
+                new AppearanceSelection(theme, AppearanceSelection.Default.Mode, 1));
+            var themed = new SourceUiStyle(appearance, width);
+            foreach (var role in new[] { SourceTextRole.Title1, SourceTextRole.LoginHeading })
+            {
+                var metrics = SourceUiTypography.For(role, width, 1, theme);
+                var named = appearance.FontPostScriptName(metrics.Weight, sourceHeading);
+                if (metrics.Weight != 500 || named != $"{family}-Regular")
+                    throw new Exception($"A {theme} {role} is no longer weight 500 in {family}-Regular ({metrics.Weight}, {named ?? "no name"}): bring this case up to date.");
+                // In the heading's own colour: the count of painted pixels moves with it.
+                var colour = appearance.Text;
+                var regular = Painted(Views.Text(words).WithTypography(metrics.Size, 400, metrics.LineHeight, $"{family}-Regular")
+                    .WithForegroundColor(colour.Light, colour.Dark));
+                var bold = Painted(Views.Text(words).WithTypography(metrics.Size, 700, metrics.LineHeight, $"{family}-Bold")
+                    .WithForegroundColor(colour.Light, colour.Dark));
+                if (bold < regular * 1.05)
+                    throw new Exception($"{family}-Bold paints {bold} pixels and {family}-Regular {regular} at {metrics.Size:0.#} points: the count does not tell the faces apart.");
+                var heading = Painted(themed.Text(Views.Text(words), role, sourceHeading: sourceHeading));
+                if (heading != regular)
+                    throw new Exception($"A {theme} {role} (weight 500, named {named}) paints {heading} pixels at {metrics.Size:0.#} points; {family}-Regular paints {regular} and {family}-Bold {bold}: it is not drawn in the regular face.");
+                Console.WriteLine($"     {theme} {role}: {heading} pixels, {family}-Regular {regular}, {family}-Bold {bold}.");
+            }
+        }
     }),
     ("Minimum height: a link button and an image-and-title button are painted as wide with it as without (issue 278)", () =>
     {
@@ -3553,6 +3814,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     .. Issue489ShadowingCases.Cases(),
 ];
 
+// Run by the case above against another folder: the fonts case and no other.
+if (fontsFrom is not null)
+    cases = [.. cases.Where(one => one.Name == FontsCase)];
+
 var failures = 0;
 foreach (var (name, test) in cases)
 {
@@ -3570,20 +3835,74 @@ foreach (var (name, test) in cases)
 Console.WriteLine($"{cases.Length - failures} passed, {failures} failed.");
 return failures == 0 ? 0 : 1;
 
-// Registers every font file in the bundle's Fonts folder for this process, as UIAppFonts does
-// for the iOS app (the project file bundles the app's own files).
-static void RegisterAppFonts()
+// Registers for this process the font files the iOS app's Info.plist lists under UIAppFonts,
+// and only those. The app is given a font only when its file is listed there: a file that is
+// in Resources/Fonts and not in the list is bundled and never registered, so a text that names
+// its face is drawn in a fallback font, and when this program registered every file it found
+// no case could see that (issue 400). The project file bundles the app's Info.plist as
+// AppInfo.plist and the app's font files under Fonts, as the app's own project does; resources
+// is that folder, or one laid out like it.
+// Faults: what is wrong with the list (a file it names is not bundled, or does not register).
+// Unlisted: the bundled font files the list does not name, which are not registered here.
+// Faces: the faces in the listed files that registered, by PostScript name, read from the
+// files themselves. A face macOS finds by name and that is not among these comes from outside
+// the list (a font installed on this Mac), and the app does not have it.
+static (IReadOnlyList<string> Faults, IReadOnlyList<string> Unlisted, IReadOnlySet<string> Faces) RegisterAppFonts(string resources)
 {
-    var folder = Path.Combine(NSBundle.MainBundle.ResourcePath, "Fonts");
-    var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.ttf") : [];
-    if (files.Length == 0)
-        throw new Exception($"No font file is bundled under {folder}.");
-    foreach (var file in files)
+    var listed = ListedFontPaths(Path.Combine(resources, "AppInfo.plist"));
+    // By the names as they are written: the phone's file system tells Neucha.ttf from
+    // neucha.ttf, and this Mac's does not.
+    var bundled = Directory.EnumerateFiles(resources, "*", SearchOption.AllDirectories)
+        .Select(file => Path.GetRelativePath(resources, file).Replace(Path.DirectorySeparatorChar, '/'))
+        .ToHashSet(StringComparer.Ordinal);
+    string[] fontFiles = [".ttf", ".otf", ".ttc"];
+    var faults = new List<string>();
+    var faces = new HashSet<string>(StringComparer.Ordinal);
+    if (listed.Length == 0)
+        faults.Add("The app's Info.plist lists no file under UIAppFonts, so the app has none of its own fonts.");
+    foreach (var path in listed)
     {
-        var error = CTFontManager.RegisterFontsForUrl(NSUrl.FromFilename(file), CTFontManagerScope.Process);
+        if (!bundled.Contains(path))
+        {
+            faults.Add($"The app's Info.plist lists {path} under UIAppFonts and no such file is bundled: the app would not have that font.");
+            continue;
+        }
+        var file = NSUrl.FromFilename(Path.Combine(resources, path));
+        var error = CTFontManager.RegisterFontsForUrl(file, CTFontManagerScope.Process);
         if (error is not null)
-            throw new Exception($"{Path.GetFileName(file)} was not registered: {error.LocalizedDescription}");
+        {
+            faults.Add($"{path}, which the app's Info.plist lists under UIAppFonts, was not registered: {error.LocalizedDescription}");
+            continue;
+        }
+        foreach (var descriptor in CTFontManager.GetFonts(file) ?? [])
+            if (descriptor.GetAttributes()?.Name is { Length: > 0 } face)
+                faces.Add(face);
     }
+    var unlisted = bundled
+        .Where(path => fontFiles.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+        .Except(listed, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+    return (faults, unlisted, faces);
+}
+
+// The paths a property list names under UIAppFonts, as they are written there.
+static string[] ListedFontPaths(string manifest)
+{
+    if (!File.Exists(manifest))
+        throw new Exception($"The iOS app's Info.plist is not bundled as {manifest}: this program reads UIAppFonts from it.");
+    using var info = NSDictionary.FromUrl(NSUrl.FromFilename(manifest), out var unread);
+    if (info is null)
+        throw new Exception($"{manifest} was not read as a property list: {unread?.LocalizedDescription}");
+    return info[(NSString)"UIAppFonts"] is NSArray array
+        ? [.. (NSArray.FromArray<NSObject>(array) ?? []).Select(entry => entry.ToString() ?? "")]
+        : [];
+}
+
+// The file macOS takes a face from when asked for it by name, if it says.
+static string? FontFile(string name)
+{
+    using var font = new CTFont(name, 14);
+    using var descriptor = font.GetFontDescriptor();
+    return (descriptor.GetAttribute(CTFontDescriptorAttributeKey.Url) as NSUrl)?.Path;
 }
 
 // What the process writes to its standard output and error while the action runs, the native

@@ -57,7 +57,9 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
         };
         TypedNodes.Remove(view);
         TypedNodes.Add(view, new TextRoleTag(role, sourceHeading, strongElement));
-        return view.WithTypography(metrics.Size, metrics.Weight, metrics.LineHeight,
+        return view.WithTypography(metrics.Size,
+                appearance.FontWeight(metrics.Weight, sourceHeading, strongElement),
+                metrics.LineHeight,
                 appearance.FontPostScriptName(metrics.Weight,
                     sourceHeading, strongElement))
             .WithForegroundColor(color.Light, color.Dark);
@@ -71,7 +73,9 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
             var metrics = SourceUiTypography.For(
                 tag.Role, viewportWidth, appearance.Selection.FontScale,
                 appearance.Selection.ThemeId);
-            view.WithTypography(metrics.Size, metrics.Weight, metrics.LineHeight,
+            view.WithTypography(metrics.Size,
+                appearance.FontWeight(metrics.Weight, tag.SourceHeading, tag.StrongElement),
+                metrics.LineHeight,
                 appearance.FontPostScriptName(metrics.Weight,
                     tag.SourceHeading, tag.StrongElement));
         }
@@ -245,8 +249,8 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
                 Views.Image(symbol).WithFixedSymbolSize(metrics.Size),
                 Views.Text(title).WithUnderline(
                     appearance.Selection.ThemeId != "sketchy"))
-            .WithTypography(metrics.Size, metrics.Weight, metrics.LineHeight,
-                appearance.FontPostScriptName(metrics.Weight))
+            .WithTypography(metrics.Size, appearance.FontWeight(metrics.Weight),
+                metrics.LineHeight, appearance.FontPostScriptName(metrics.Weight))
             .WithForegroundColor(appearance.TertiaryText.Light,
                 appearance.TertiaryText.Dark)
             .WithPadding(6, 16, 6, 16)
@@ -458,8 +462,8 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
             ViewportWidth, appearance.Selection.FontScale, appearance.Selection.ThemeId);
         var paddingX = horizontalPadding
             ?? SourceUiAppearance.BootstrapCustomButtonHorizontalPadding(ViewportWidth);
-        label.WithTypography(metrics.Size, metrics.Weight, metrics.LineHeight,
-                appearance.FontPostScriptName(metrics.Weight))
+        label.WithTypography(metrics.Size, appearance.FontWeight(metrics.Weight),
+                metrics.LineHeight, appearance.FontPostScriptName(metrics.Weight))
             .WithForegroundColor(foreground.Light, foreground.Dark)
             .WithPadding(verticalPadding, paddingX, verticalPadding, paddingX)
             .WithMinimumHeight(SourceUiLayout.MinimumTouchHeight);
@@ -499,8 +503,8 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
         TypedNodes.Remove(field);
         TypedNodes.Add(field, new TextRoleTag(SourceTextRole.Input,
             sourceHeading: false, strongElement: false));
-        return field.WithTypography(metrics.Size, metrics.Weight, metrics.LineHeight,
-                appearance.FontPostScriptName(metrics.Weight))
+        return field.WithTypography(metrics.Size, appearance.FontWeight(metrics.Weight),
+                metrics.LineHeight, appearance.FontPostScriptName(metrics.Weight))
             .WithForegroundColor(appearance.Text.Light, appearance.Text.Dark)
             .WithPadding(8, 12, 8, 12)
             .WithRoundedSurface(appearance.BodyBackground.Light,
@@ -529,8 +533,8 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
         TypedNodes.Add(field, new TextRoleTag(SourceTextRole.Input,
             sourceHeading: false, strongElement: false));
         return field.WithPlaceholderColor(appearance.TertiaryText.Light, appearance.TertiaryText.Dark)
-            .WithTypography(metrics.Size, metrics.Weight, metrics.LineHeight,
-                appearance.FontPostScriptName(metrics.Weight))
+            .WithTypography(metrics.Size, appearance.FontWeight(metrics.Weight),
+                metrics.LineHeight, appearance.FontPostScriptName(metrics.Weight))
             .WithForegroundColor(appearance.Text.Light, appearance.Text.Dark);
     }
 

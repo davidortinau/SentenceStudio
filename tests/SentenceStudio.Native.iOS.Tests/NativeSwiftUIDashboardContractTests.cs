@@ -156,12 +156,14 @@ public sealed class NativeSwiftUIDashboardContractTests
     }
 
     [Fact]
-    public void ReadyDashboardWithUnconfirmedSync_ShowsThePendingSyncText()
+    public void ReadyDashboard_CarriesNoSyncCaption()
     {
+        // Captain, 2026-11-30: "Sync is pending. Check your connection and refresh" does not
+        // belong on the Study page. Unconfirmed changes are retried by NativeSyncMonitor.
         var dashboard = Source("Features/Dashboard/DashboardView.cs");
-        var caption = SourceSlice.From(dashboard, "if (state.HasPendingSync)");
-        Assert.Contains("text(\"Native_SyncPending\")", caption);
-        Assert.Contains("native.dashboard.sync.caption", caption);
+        Assert.DoesNotContain("Native_SyncPending", dashboard);
+        Assert.DoesNotContain("native.dashboard.sync.caption", dashboard);
+        Assert.DoesNotContain("state.HasPendingSync", dashboard);
         Assert.DoesNotContain("DebugHealth_CoreSync", dashboard);
     }
 
