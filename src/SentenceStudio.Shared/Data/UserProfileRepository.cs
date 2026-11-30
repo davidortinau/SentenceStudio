@@ -10,6 +10,8 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     private ISyncService _syncService;
     private readonly ILogger<UserProfileRepository> _logger;
     private readonly SentenceStudio.Abstractions.IPreferencesService _preferences;
+    // The system clock unless the host registers another (a test of the refresh interval does).
+    private readonly TimeProvider _clock;
 
     /// <summary>Preference key storing the active profile's ID (set during login).</summary>
     public const string ActiveProfileIdKey = "active_profile_id";
@@ -20,6 +22,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         _logger = logger;
         _syncService = serviceProvider.GetService<ISyncService>();
         _preferences = serviceProvider.GetService<SentenceStudio.Abstractions.IPreferencesService>();
+        _clock = serviceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
     }
 
     public async Task<List<UserProfile>> ListAsync()
@@ -58,19 +61,23 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         _backfillDone = true;
     }
 
-    // Tracks which user profiles have had smart resources seeded this session.
-    // SmartResourceService.InitializeSmartResourcesAsync is per-type idempotent
-    // at the DB level, so this set is purely an in-process optimization to
-    // avoid re-running the HashSet check on every GetAsync call.
-    private static readonly HashSet<string> _smartResourcesEnsured = new(StringComparer.Ordinal);
+    // When each profile's smart resources were last ensured in this process. The ensure also
+    // brings the lists up to date with the learner's progress, so it runs again once this much
+    // time has passed: a server process lives for days, and "once per process" left Daily Review
+    // holding the words of the day the process started (issue 490). In between, a profile load
+    // costs one dictionary read.
+    internal static readonly TimeSpan SmartResourcesRefreshInterval = TimeSpan.FromMinutes(15);
+    private static readonly Dictionary<string, DateTime> _smartResourcesEnsured = new(StringComparer.Ordinal);
     private static readonly object _smartResourcesLock = new();
 
     /// <summary>
-    /// Ensures smart resources (Daily Review, New Words, Struggling Words, Phrases)
-    /// are seeded for the given profile. Safe to call repeatedly — the underlying
-    /// service performs per-type idempotency against existing DB rows, so upgraded
-    /// users receive newly-added smart resource types without duplicating existing
-    /// ones. Failures are swallowed with a warning so profile load is never blocked.
+    /// Ensures smart resources (Daily Review, New Words, Struggling Words, Phrases, Sentences)
+    /// are seeded for the given profile and hold what the learner's progress now says, at most
+    /// once per <see cref="SmartResourcesRefreshInterval"/> per profile in this process. Safe to
+    /// call repeatedly: the underlying service performs per-type idempotency against existing DB
+    /// rows, so upgraded users receive newly-added smart resource types without duplicating
+    /// existing ones, and a list that has not changed is not written. Failures are swallowed with
+    /// a warning so profile load is never blocked.
     /// </summary>
     public async Task EnsureSmartResourcesAsync(UserProfile profile)
     {
@@ -78,7 +85,11 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
 
         lock (_smartResourcesLock)
         {
-            if (_smartResourcesEnsured.Contains(profile.Id)) return;
+            if (_smartResourcesEnsured.TryGetValue(profile.Id, out var ensuredAt)
+                && _clock.GetUtcNow().UtcDateTime - ensuredAt < SmartResourcesRefreshInterval)
+            {
+                return;
+            }
         }
 
         try
@@ -102,7 +113,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         {
             lock (_smartResourcesLock)
             {
-                _smartResourcesEnsured.Add(profile.Id);
+                _smartResourcesEnsured[profile.Id] = _clock.GetUtcNow().UtcDateTime;
             }
         }
     }

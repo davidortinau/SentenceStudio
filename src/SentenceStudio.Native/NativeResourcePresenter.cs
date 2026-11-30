@@ -132,6 +132,18 @@ public sealed partial class NativeResourcePresenter(
         }
         try
         {
+            // Issue 490: the smart lists follow the owner's progress before they are read. When
+            // that fails the stored rows are still the owner's and are still shown, but as a
+            // failed load with Retry, never as lists that are up to date.
+            Exception? smartListFailure = null;
+            try
+            {
+                await store.BringSmartListsUpToDateAsync(owner, cancellationToken);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                smartListFailure = ex;
+            }
             var rows = await store.ListAsync(owner, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             lock (_detailLoadGate)
@@ -142,6 +154,12 @@ public sealed partial class NativeResourcePresenter(
                 _all = rows;
                 ReconcileFilters();
                 ProjectList();
+                if (smartListFailure is not null)
+                {
+                    logger.LogError(smartListFailure,
+                        "Native smart lists could not be brought up to date; the stored lists are shown with the load error.");
+                    _list = _list with { ErrorKey = "NativeResources_LoadError" };
+                }
                 return true;
             }
         }
