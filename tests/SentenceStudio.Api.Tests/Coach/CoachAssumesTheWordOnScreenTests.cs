@@ -45,7 +45,7 @@ public class CoachAssumesTheWordOnScreenTests
     private static string Context(CoachAgentTurnRequest request)
     {
         var message = CoachInstructions.BuildTurnMessage(request);
-        return message[..message.IndexOf("Data blocks below are delimited", StringComparison.Ordinal)];
+        return SourceSlice.Until(message, "Data blocks below are delimited");
     }
 
     [Theory]

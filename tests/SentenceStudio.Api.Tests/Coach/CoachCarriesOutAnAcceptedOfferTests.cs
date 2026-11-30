@@ -49,7 +49,7 @@ public class CoachCarriesOutAnAcceptedOfferTests
     private static string Context(CoachAgentTurnRequest request) => ApplicationLines(CoachInstructions.BuildTurnMessage(request));
 
     private static string ApplicationLines(string message) =>
-        message[..message.IndexOf("Data blocks below are delimited", StringComparison.Ordinal)];
+        SourceSlice.Until(message, "Data blocks below are delimited");
 
     [Theory]
     [InlineData("yes")]
