@@ -26,9 +26,21 @@ internal sealed partial class ApplicationController
     private string? _noticesAloneReason;
     private bool _noticeSyncBusy;
     private string? _noticeSyncResultKey;
-    private bool _noticeSyncResultOk;
     private bool _samWasOpen;
     private long _noticesVersion;
+    private long _noticeBoundary;
+    private NoticesOnSamOpen _noticesOnSamOpen;
+    private long _noticesOnSamOpenAt;
+
+    /// <summary>
+    /// Whether Sam's next opening lands on the notifications. Only his tab (while something is
+    /// unread) and a notice's toast ask for it; an entry on a screen (the quiz, an activity)
+    /// opens the chat that was asked for, and the bell there carries the count.
+    /// </summary>
+    private enum NoticesOnSamOpen { No, IfUnread, Always }
+
+    /// <summary>An opening that never happened (Sam could not be reached) is forgotten after this.</summary>
+    private static readonly TimeSpan NoticesOnSamOpenWindow = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Creates the background sync confirmation and the notices before the session is
@@ -39,9 +51,22 @@ internal sealed partial class ApplicationController
         _syncMonitor = provider.GetRequiredService<NativeSyncMonitor>();
         _notices = provider.GetRequiredService<NativeNoticeCenter>();
         _syncNotices = provider.GetRequiredService<NativeSyncNotices>();
-        _notices.Changed += _ => TouchNotices(publish: true);
+        _notices.Changed += OnNoticesChanged;
         _notices.Announced += OnNoticeAnnounced;
     }
+
+    /// <summary>Run by Dispose: the notice center outlives this controller.</summary>
+    private void StopNotices()
+    {
+        if (_notices is { } notices)
+        {
+            notices.Changed -= OnNoticesChanged;
+            notices.Announced -= OnNoticeAnnounced;
+        }
+        _noticeToasts?.Dispose();
+    }
+
+    private void OnNoticesChanged(NativeNoticeState state) => TouchNotices(publish: true);
 
     /// <summary>The signed-in owner's notices; none outside the signed-in shell.</summary>
     internal NativeNoticeState NoticeState =>
@@ -64,24 +89,32 @@ internal sealed partial class ApplicationController
         _noticeActions ??= new NoticeActions(ToggleNotices, CloseNotices, RunNoticeSync);
 
     internal SwiftView RenderNotices(SourceUiStyle style) => NoticesView.Page(style,
-        new NoticesPageState(NoticeState, _noticeSyncBusy, _noticeSyncResultKey, _noticeSyncResultOk,
+        new NoticesPageState(NoticeState, _noticeSyncBusy, _noticeSyncResultKey,
             _noticesAlone ? _noticesAloneReason : null),
         Text, NoticeActions);
 
     /// <summary>
-    /// Run by the scene before it draws Sam. Sam opening while something is unread opens on
-    /// the notifications (from any entry); Sam closing takes the pushed page with him; and
-    /// the stand-alone page gives way once Sam himself is open or the shell is left.
+    /// Run by the scene before it draws Sam. Sam opening from his tab while something is
+    /// unread, or from a notice's toast, opens on the notifications; Sam closing takes the
+    /// pushed page with him; and the stand-alone page gives way once Sam himself is open or
+    /// the shell is left.
     /// </summary>
     internal void ReconcileNotices()
     {
         var samOpen = IsSamPresented;
-        if (samOpen && !_samWasOpen && !_noticesOpen && NoticeUnread > 0)
+        if (samOpen && !_samWasOpen)
         {
-            _noticesOpen = true;
-            _noticesAlone = false;
-            _noticeSyncResultKey = null;
-            MarkNoticesReadSoon();
+            var wanted = _noticesOnSamOpen;
+            var recent = System.Diagnostics.Stopwatch.GetElapsedTime(_noticesOnSamOpenAt)
+                <= NoticesOnSamOpenWindow;
+            _noticesOnSamOpen = NoticesOnSamOpen.No;
+            if (!_noticesOpen && recent && (wanted == NoticesOnSamOpen.Always
+                || wanted == NoticesOnSamOpen.IfUnread && NoticeUnread > 0))
+            {
+                _noticesOpen = true;
+                _noticesAlone = false;
+                _noticeSyncResultKey = null;
+            }
         }
         else if (_noticesOpen && !_noticesAlone && !samOpen)
             _noticesOpen = false;
@@ -120,6 +153,24 @@ internal sealed partial class ApplicationController
             Publish();
     }
 
+    /// <summary>Sam's tab was tapped and Sam can open: with something unread he opens on the notifications.</summary>
+    private void WantNoticesWhenSamOpens(bool always)
+    {
+        _noticesOnSamOpen = always ? NoticesOnSamOpen.Always : NoticesOnSamOpen.IfUnread;
+        _noticesOnSamOpenAt = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
+
+    /// <summary>
+    /// The scene put the notifications page in front of the learner (pushed or alone): now, and
+    /// not before, everything counts as read. Run while the scene draws, so the change that
+    /// marking publishes waits for the drawing to finish.
+    /// </summary>
+    internal void OnNoticesPageShown() => DispatchQueue.MainQueue.DispatchAsync(() =>
+    {
+        if (!_disposed && _noticesOpen)
+            _notices?.MarkAllRead();
+    });
+
     /// <summary>The toast was tapped: Sam opens on the notifications, or they open alone.</summary>
     internal void OpenNoticesFromToast()
     {
@@ -129,7 +180,11 @@ internal sealed partial class ApplicationController
             if (IsSamPresented)
                 OpenNoticesPushed();
             else
+            {
+                // Also when the notice has resolved meanwhile: the toast said notifications.
+                WantNoticesWhenSamOpens(always: true);
                 OpenSamPanelFromTab();
+            }
         }
         else
             TryOpenNoticesAlone(SamSlotText(
@@ -152,7 +207,6 @@ internal sealed partial class ApplicationController
         _noticesAloneReason = reason;
         _noticeSyncResultKey = null;
         TouchNotices(publish: false);
-        _notices?.MarkAllRead();
         return true;
     }
 
@@ -175,7 +229,6 @@ internal sealed partial class ApplicationController
         _noticesAlone = false;
         _noticeSyncResultKey = null;
         TouchNotices(publish: false);
-        _notices?.MarkAllRead();
     }
 
     /// <summary>Back from the page, the bell again, or the stand-alone page's Close.</summary>
@@ -196,20 +249,25 @@ internal sealed partial class ApplicationController
         _noticesAlone = false;
         _noticesAloneReason = null;
         _noticeSyncResultKey = null;
+        _noticeSyncBusy = false;
         _noticeAnnouncement = null;
-        _noticeToasts?.Dismiss();
+        _noticesOnSamOpen = NoticesOnSamOpen.No;
+        _noticeBoundary++;
+        _noticeToasts?.Dispose();
+        _noticeToasts = null;
         TouchNotices(publish: false);
     }
 
     /// <summary>
-    /// Sync now: one sync through the monitor (it joins one that is running), with the outcome
-    /// on the card. A confirmed sync resolves the notice, which moves to Earlier as "Synced",
-    /// and Study is read again so what came down is shown.
+    /// Sync now: one sync through the monitor (it joins one that is running). A failure is
+    /// said on the card; a confirmed sync resolves the notice, which moves to Earlier as
+    /// "Synced", and Study is refreshed so what came down is shown.
     /// </summary>
     private async void RunNoticeSync()
     {
         if (_noticeSyncBusy || _disposed || _syncMonitor is not { } monitor)
             return;
+        var boundary = _noticeBoundary;
         _noticeSyncBusy = true;
         _noticeSyncResultKey = null;
         TouchNotices(publish: true);
@@ -227,37 +285,37 @@ internal sealed partial class ApplicationController
             // Never the message: a provider's text can carry request details.
             _logger?.LogWarning("Sync now failed ({FailureType}).", ex.GetType().Name);
         }
-        if (_disposed)
+        // A sign-out or owner switch while it ran: the outcome is the last owner's, not shown.
+        if (_disposed || boundary != _noticeBoundary)
             return;
         _noticeSyncBusy = false;
-        _noticeSyncResultOk = outcome == NativeSyncOutcome.Confirmed;
         _noticeSyncResultKey = outcome switch
         {
-            NativeSyncOutcome.Confirmed => "NativeNotice_SyncedBody",
+            NativeSyncOutcome.Confirmed => null,
             NativeSyncOutcome.Offline => "NativeNotice_SyncFailedOffline",
             _ => "NativeNotice_SyncFailedServer"
         };
         TouchNotices(publish: true);
-        if (outcome != NativeSyncOutcome.Confirmed || _dashboard is null
-            || _destination != NativeDestination.Dashboard)
-            return;
-        try
-        {
-            _dashboardState = await _dashboard.LoadAsync(_lifetime.Token);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !_disposed)
-        {
-            _logger?.LogWarning("Study could not be read again after Sync now ({FailureType}).",
-                ex.GetType().Name);
-        }
-        Publish();
+        // The same refresh Study gets after Sam changes the plan.
+        if (outcome == NativeSyncOutcome.Confirmed)
+            OnSamPlanChanged();
     }
 
-    private void OnNoticeAnnounced(NativeNotice notice)
+    /// <summary>
+    /// Raised on whichever thread raised the notice. On the main thread, and only while the
+    /// notice is the signed-in owner's: an owner who left meanwhile gets no toast for it.
+    /// </summary>
+    private void OnNoticeAnnounced(NativeNotice notice) => DispatchQueue.MainQueue.DispatchAsync(() =>
     {
+        if (_disposed)
+            return;
+        var state = NoticeState;
+        if (!state.NeedsAttention.Any(shown => shown.Key == notice.Key)
+            && !state.Earlier.Any(shown => shown.Key == notice.Key))
+            return;
         _noticeAnnouncement = NativeMessage.Info(notice.TitleKey, notice.Argument);
         Publish();
-    }
+    });
 
     private NativeToastScheduler CreateNoticeToasts()
     {
@@ -265,16 +323,6 @@ internal sealed partial class ApplicationController
         toasts.Changed += Publish;
         return toasts;
     }
-
-    /// <summary>
-    /// The page opened while the scene was drawing: marking everything read publishes a change,
-    /// so it waits for the drawing to finish.
-    /// </summary>
-    private void MarkNoticesReadSoon() => DispatchQueue.MainQueue.DispatchAsync(() =>
-    {
-        if (!_disposed)
-            _notices?.MarkAllRead();
-    });
 
     private void TouchNotices(bool publish)
     {

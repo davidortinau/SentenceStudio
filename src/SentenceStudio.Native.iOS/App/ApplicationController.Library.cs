@@ -484,6 +484,8 @@ internal sealed partial class ApplicationController
     {
         if (IsSamAvailable)
         {
+            // His tab carries the unread count, so with something unread he opens on it.
+            WantNoticesWhenSamOpens(always: false);
             OpenSamPanelFromTab();
             return;
         }
@@ -566,6 +568,7 @@ internal sealed partial class ApplicationController
             if (IsSamAvailable)
             {
                 _samSlotPhase = SamSlotPhase.Idle;
+                WantNoticesWhenSamOpens(always: false);
                 OpenSamPanelFromTab();
             }
             else

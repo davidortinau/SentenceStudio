@@ -72,6 +72,7 @@ public sealed class NativeSyncMonitor : IDisposable
     private bool _pumpRunning;
     private bool _pumpSignalled;
     private bool _skipWait;
+    private string? _announcedIdleOwner;
     private CancellationTokenSource? _wait;
     private Task<NativeSyncOutcome>? _inflight;
     private string? _inflightOwner;
@@ -198,6 +199,7 @@ public sealed class NativeSyncMonitor : IDisposable
     {
         NativeSyncStatus? changed = null;
         var hasOwner = TryCurrentOwner(out var owner);
+        _announcedIdleOwner = null;
         lock (_gate)
         {
             if (!string.Equals(_statusOwner, hasOwner ? owner : null, StringComparison.Ordinal))
@@ -296,6 +298,21 @@ public sealed class NativeSyncMonitor : IDisposable
                     }
                     if (TryCurrentOwner(out var still) && NeedsAttempt(still))
                         continue;
+                }
+                else if (TryCurrentOwner(out var settled))
+                {
+                    // Nothing to do for the signed-in owner. Say so once: sign-in can publish
+                    // the owner before its profile pointer, so the owner's arrival may have
+                    // announced nothing, and a notice kept from an earlier run waits for this.
+                    NativeSyncStatus? changed;
+                    lock (_gate)
+                        changed = Store(settled, CurrentStatus(settled) with
+                        {
+                            HasPendingWrites = false,
+                            Syncing = false
+                        }) ?? (_announcedIdleOwner == settled ? null : _status);
+                    _announcedIdleOwner = settled;
+                    Raise(settled, changed);
                 }
                 lock (_gate)
                 {

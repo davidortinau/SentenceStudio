@@ -307,6 +307,10 @@ internal sealed partial class ApplicationScene
         {
             if (host.IsPresented)
                 host.IsPresented = false;
+            // The page pushed over the chat goes with the panel, so nothing stale is on the
+            // stack when it next opens (as the chat, or as the notifications alone).
+            if (_samNoticesPushed)
+                PopNoticesPage();
             return;
         }
         if (alone)
@@ -348,7 +352,8 @@ internal sealed partial class ApplicationScene
         UpdateSamBell();
         SamView.UpdateComposer(state, _samField!, _samSend!, _samCounter!, _app.Localize);
         // The composer cannot take text until the conversation is loaded; the request waits for it.
-        if (_samComposerFocusPending && !state.ConversationsOpen
+        // Nor under the notifications page: the keyboard would cover its cards.
+        if (_samComposerFocusPending && !state.ConversationsOpen && !_app.IsNoticesPushed
             && _samField is { IsEnabled: true } composer)
         {
             _samComposerFocusPending = false;
@@ -413,15 +418,10 @@ internal sealed partial class ApplicationScene
             _renderedNoticesStyle = _style;
             _samNoticesPushed = true;
             _samStack.Push("sam-notifications", _samNoticesSlot);
+            _app.OnNoticesPageShown();
         }
         else if (!open && _samNoticesPushed)
-        {
-            _samNoticesPushed = false;
-            _samNoticesSlot = null;
-            _renderedNoticesVersion = -1;
-            if (_samStack!.NavigationPath.Count > 0)
-                _samStack.Pop();
-        }
+            PopNoticesPage();
         else if (_samNoticesPushed && _samNoticesSlot is not null
             && (_renderedNoticesVersion != _app.NoticesVersion
                 || !ReferenceEquals(_renderedNoticesStyle, _style)))
@@ -432,6 +432,16 @@ internal sealed partial class ApplicationScene
         }
     }
 
+    /// <summary>Takes the pushed notifications page off Sam's stack (the flags first: the pop reports back).</summary>
+    private void PopNoticesPage()
+    {
+        _samNoticesPushed = false;
+        _samNoticesSlot = null;
+        _renderedNoticesVersion = -1;
+        if (_samStack!.NavigationPath.Count > 0)
+            _samStack.Pop();
+    }
+
     /// <summary>
     /// Sam cannot be reached and there are notifications: they are the panel's only page, with
     /// Close in its bar (Captain, 2026-11-30). The chat is not built behind it.
@@ -440,6 +450,12 @@ internal sealed partial class ApplicationScene
     {
         if (!_samAloneRendered || _samNoticesSlot is null)
         {
+            // A page left on the stack by Sam's last session (the conversation shelf) would
+            // cover this one. Forgotten first: the pop reports back.
+            _samConversationsSlot = null;
+            _renderedSamConversationsVersion = -1;
+            while (_samStack!.NavigationPath.Count > 0)
+                _samStack.Pop();
             _samNoticesSlot = Views.VStack(_app.RenderNotices(_style)).WithFlexibleWidth();
             var close = Views.Button(Views.Label(_app.Localize("Coach_PanelClose"), "xmark"),
                     _app.NoticeActions.Close)
@@ -457,6 +473,7 @@ internal sealed partial class ApplicationScene
             _samCounter = null;
             _samHeader = [];
             _samBell = null;
+            _app.OnNoticesPageShown();
         }
         else if (_renderedNoticesVersion != _app.NoticesVersion
             || !ReferenceEquals(_renderedNoticesStyle, _style))

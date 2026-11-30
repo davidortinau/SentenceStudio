@@ -37,10 +37,15 @@ public sealed class NativeSyncNotices : IDisposable
                     "NativeNotice_SyncWaitingTitle",
                     status.LastOutcome == NativeSyncOutcome.Offline
                         ? "NativeNotice_SyncWaitingOffline" : "NativeNotice_SyncWaitingServer",
-                    actions: [NativeNoticeAction.SyncNow, NativeNoticeAction.AskSam]);
+                    actions: [NativeNoticeAction.SyncNow]);
             return;
         }
-        if (status is { LastOutcome: NativeSyncOutcome.Confirmed, Syncing: false })
+        // Nothing is failing: a sync just confirmed, or nothing is pending at all. The second
+        // covers a notice kept from an earlier run of the app (or from before a sign-in whose
+        // own sync cleared the flag): the pending flag is cleared only by a confirmed sync,
+        // so the stored notice is over even though this run saw no outcome.
+        if (!status.Syncing
+            && (status.LastOutcome == NativeSyncOutcome.Confirmed || !status.HasPendingWrites))
             _center.Resolve(owner, WaitingKey, "NativeNotice_SyncedTitle", "NativeNotice_SyncedBody");
     }
 }

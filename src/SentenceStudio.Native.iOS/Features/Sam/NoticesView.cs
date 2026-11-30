@@ -18,7 +18,6 @@ internal sealed record NoticesPageState(
     NativeNoticeState Notices,
     bool SyncBusy,
     string? SyncResultKey,
-    bool SyncResultOk,
     string? SamUnavailableText);
 
 /// <summary>
@@ -104,12 +103,11 @@ internal static class NoticesView
         var id = "native.notice." + notice.Key;
         if (notice.Active && notice.Actions.Contains(NativeNoticeAction.SyncNow))
         {
+            // Only a failure is said here: a sync that worked resolves the notice, and the card
+            // itself moves to Earlier as "Synced".
             if (state.SyncResultKey is { } resultKey && !state.SyncBusy)
-                lines.Add((state.SyncResultOk
-                        ? style.Alert(style.Text(Views.Text(text(resultKey)), SourceTextRole.Body2),
-                            success: true, compact: true)
-                        : style.InfoAlert(style.Text(Views.Text(text(resultKey)), SourceTextRole.Body2),
-                            compact: true))
+                lines.Add(style.InfoAlert(style.Text(Views.Text(text(resultKey)), SourceTextRole.Body2),
+                        compact: true)
                     .WithAccessibilityIdentifier(id + ".sync.result"));
             var sync = state.SyncBusy
                 ? style.PrimaryButton(text("NativeNotice_Syncing"), () => { })
@@ -127,9 +125,6 @@ internal static class NoticesView
     private static string Symbol(NativeNotice notice) => notice.Kind switch
     {
         NativeNoticeKind.Sync => notice.Active ? "icloud.slash" : "checkmark.icloud",
-        NativeNoticeKind.Feedback => "text.bubble",
-        NativeNoticeKind.Update => "arrow.up.circle",
-        NativeNoticeKind.Session => "person.crop.circle.badge.exclamationmark",
         _ => "bell"
     };
 

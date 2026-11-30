@@ -7,19 +7,20 @@ using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Notices;
 
-public enum NativeNoticeKind { Sync, Feedback, Update, Job, Session }
+/// <summary>What a notice is about. Sync is the first; feedback and updates are planned.</summary>
+public enum NativeNoticeKind { Sync }
 
 public enum NativeNoticeSeverity { Info, Warning }
 
 /// <summary>What a notice's buttons can do. A closed set: a notice never carries free-form commands.</summary>
-public enum NativeNoticeAction { SyncNow, AskSam, OpenLink }
+public enum NativeNoticeAction { SyncNow }
 
 /// <summary>
 /// One system notice (Captain, 2026-11-30: system messages live in Sam, not on the screens).
-/// <see cref="Key"/> is stable per subject ("sync.waiting", "feedback.412"): raising the same key
-/// again updates the notice instead of adding one. <see cref="Active"/> marks a condition that
-/// is still true and needs attention; an event (feedback progress) and a resolved condition are
-/// not active. Title and body are resource keys; <see cref="Argument"/> fills their {0}.
+/// <see cref="Key"/> is stable per subject ("sync.waiting"): raising the same key again updates
+/// the notice instead of adding one. <see cref="Active"/> marks a condition that is still true
+/// and needs attention; a resolved one is history. Title and body are resource keys;
+/// <see cref="Argument"/> fills their {0}.
 /// </summary>
 public sealed record NativeNotice(
     string Key,
@@ -31,13 +32,12 @@ public sealed record NativeNotice(
     DateTimeOffset At,
     bool Active,
     bool Read,
-    ImmutableArray<NativeNoticeAction> Actions,
-    string? Link = null)
+    ImmutableArray<NativeNoticeAction> Actions)
 {
     public bool Equals(NativeNotice? other) =>
         other is not null && Key == other.Key && Kind == other.Kind && Severity == other.Severity
         && TitleKey == other.TitleKey && BodyKey == other.BodyKey && Argument == other.Argument
-        && At == other.At && Active == other.Active && Read == other.Read && Link == other.Link
+        && At == other.At && Active == other.Active && Read == other.Read
         && Actions.AsSpan().SequenceEqual(other.Actions.AsSpan());
 
     public override int GetHashCode() => HashCode.Combine(Key, Kind, TitleKey, At, Active, Read);
@@ -82,13 +82,14 @@ public sealed class NativeNoticeCenter(
     private readonly object _gate = new();
     private string? _loadedOwner;
     private ImmutableArray<NativeNotice> _notices = [];
+    private NativeNoticeState _projected = NativeNoticeState.Empty;
 
     /// <summary>Raised after the signed-in owner's notices changed.</summary>
     public event Action<NativeNoticeState>? Changed;
 
     /// <summary>
-    /// Raised when a notice is new to the learner: a condition that just began (or began
-    /// again), or an event that just arrived. The head shows it once as a toast.
+    /// Raised when a notice is new to the learner: a condition that just began, or began
+    /// again. The head shows it once as a toast.
     /// </summary>
     public event Action<NativeNotice>? Announced;
 
@@ -99,7 +100,10 @@ public sealed class NativeNoticeCenter(
             if (!TryCurrentOwner(out var owner))
                 return NativeNoticeState.Empty;
             lock (_gate)
-                return Project(Load(owner));
+            {
+                Load(owner);
+                return _projected;
+            }
         }
     }
 
@@ -110,7 +114,7 @@ public sealed class NativeNoticeCenter(
     /// </summary>
     public void Raise(string owner, string key, NativeNoticeKind kind, NativeNoticeSeverity severity,
         string titleKey, string? bodyKey, string? argument = null,
-        ImmutableArray<NativeNoticeAction> actions = default, string? link = null)
+        ImmutableArray<NativeNoticeAction> actions = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(titleKey);
@@ -123,12 +127,12 @@ public sealed class NativeNoticeCenter(
                 var updated = existing with
                 {
                     Kind = kind, Severity = severity, TitleKey = titleKey, BodyKey = bodyKey,
-                    Argument = argument, Actions = actions, Link = link
+                    Argument = argument, Actions = actions
                 };
                 return (notices.Replace(existing, updated), null);
             }
             var raised = new NativeNotice(key, kind, severity, titleKey, bodyKey, argument,
-                _time.GetUtcNow(), Active: true, Read: false, actions, link);
+                _time.GetUtcNow(), Active: true, Read: false, actions);
             return (Without(notices, key).Add(raised), raised);
         });
     }
@@ -158,25 +162,6 @@ public sealed class NativeNoticeCenter(
         });
     }
 
-    /// <summary>
-    /// Something happened that the learner should hear about once (a step in their feedback, an
-    /// update): unread, announced, and kept in the history. Posting the same key again replaces it.
-    /// </summary>
-    public void Post(string owner, string key, NativeNoticeKind kind, string titleKey,
-        string? bodyKey, string? argument = null,
-        ImmutableArray<NativeNoticeAction> actions = default, string? link = null)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        ArgumentException.ThrowIfNullOrWhiteSpace(titleKey);
-        actions = actions.IsDefault ? [] : actions;
-        Mutate(owner, notices =>
-        {
-            var posted = new NativeNotice(key, kind, NativeNoticeSeverity.Info, titleKey, bodyKey,
-                argument, _time.GetUtcNow(), Active: false, Read: false, actions, link);
-            return (Without(notices, key).Add(posted), posted);
-        });
-    }
-
     /// <summary>The learner opened the notifications: nothing is unread any more.</summary>
     public void MarkAllRead()
     {
@@ -186,36 +171,30 @@ public sealed class NativeNoticeCenter(
             [.. notices.Select(notice => notice.Read ? notice : notice with { Read = true })], null));
     }
 
-    /// <summary>Removes a notice from the history. A condition that is still active stays.</summary>
-    public void Dismiss(string key)
-    {
-        if (!TryCurrentOwner(out var owner))
-            return;
-        Mutate(owner, notices => (
-            [.. notices.Where(notice => notice.Key != key || notice.Active)], null));
-    }
-
     private void Mutate(string owner,
         Func<ImmutableArray<NativeNotice>, (ImmutableArray<NativeNotice> Notices, NativeNotice? Announce)> change)
     {
-        if (string.IsNullOrWhiteSpace(owner) || !TryCurrentOwner(out var current)
-            || !string.Equals(current, owner, StringComparison.Ordinal))
-        {
-            logger.LogDebug("A notice for an owner who is not signed in was dropped.");
-            return;
-        }
         NativeNoticeState? state = null;
         NativeNotice? announce;
         lock (_gate)
         {
+            // Checked under the lock, so a write for the owner who just left cannot land
+            // between the check and the store.
+            if (string.IsNullOrWhiteSpace(owner) || !TryCurrentOwner(out var current)
+                || !string.Equals(current, owner, StringComparison.Ordinal))
+            {
+                logger.LogDebug("A notice for an owner who is not signed in was dropped.");
+                return;
+            }
             var before = Load(owner);
             (var after, announce) = change(before);
             after = Trim(after);
             if (!after.SequenceEqual(before))
             {
                 _notices = after;
+                _projected = Project(after);
                 Save(owner, after);
-                state = Project(after);
+                state = _projected;
             }
             else
                 announce = null;
@@ -250,6 +229,7 @@ public sealed class NativeNoticeCenter(
             return _notices;
         _loadedOwner = owner;
         _notices = [];
+        _projected = NativeNoticeState.Empty;
         var stored = preferences.Get(StoreKeyPrefix + owner, string.Empty);
         if (string.IsNullOrWhiteSpace(stored))
             return _notices;
@@ -261,7 +241,8 @@ public sealed class NativeNoticeCenter(
                     && Enum.IsDefined(row.Kind) && Enum.IsDefined(row.Severity))
                 .Select(row => new NativeNotice(row.Key!, row.Kind, row.Severity, row.TitleKey!,
                     row.BodyKey, row.Argument, row.At, row.Active, row.Read,
-                    [.. (row.Actions ?? []).Where(Enum.IsDefined)], row.Link))]);
+                    [.. (row.Actions ?? []).Where(Enum.IsDefined)]))]);
+            _projected = Project(_notices);
         }
         catch (JsonException)
         {
@@ -278,7 +259,7 @@ public sealed class NativeNoticeCenter(
                 Key = notice.Key, Kind = notice.Kind, Severity = notice.Severity,
                 TitleKey = notice.TitleKey, BodyKey = notice.BodyKey, Argument = notice.Argument,
                 At = notice.At, Active = notice.Active, Read = notice.Read,
-                Actions = [.. notice.Actions], Link = notice.Link
+                Actions = [.. notice.Actions]
             }).ToArray(), JsonOptions));
 
     /// <summary>The same rule as the presenters: the published owner whose profile is active.</summary>
@@ -306,6 +287,5 @@ public sealed class NativeNoticeCenter(
         public bool Active { get; set; }
         public bool Read { get; set; }
         public NativeNoticeAction[]? Actions { get; set; }
-        public string? Link { get; set; }
     }
 }
