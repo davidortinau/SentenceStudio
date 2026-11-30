@@ -12,13 +12,14 @@ public sealed class NativeFileLogProviderTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(),
         "ss-file-log-" + Guid.NewGuid().ToString("N"));
-    private readonly TimeProvider _time = new FixedClock();
+    private readonly FixedClock _time = new();
 
-    /// <summary>12:58:04.250 PM at six hours behind UTC, whatever zone the tests run in.</summary>
+    /// <summary>12:58:04.250 PM at six hours behind UTC, whatever zone the tests run in; moved only by a test.</summary>
     private sealed class FixedClock : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() =>
-            new(2026, 11, 30, 18, 58, 4, 250, TimeSpan.Zero);
+        internal DateTimeOffset Now { get; set; } = new(2026, 11, 30, 18, 58, 4, 250, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
 
         public override TimeZoneInfo LocalTimeZone { get; } =
             TimeZoneInfo.CreateCustomTimeZone("test", TimeSpan.FromHours(-6), "test", "test");
@@ -123,22 +124,63 @@ public sealed class NativeFileLogProviderTests : IDisposable
     }
 
     [Fact]
-    public void AFolderThatCannotBeWrittenStopsTheFileWithoutFailingTheCaller()
+    public void AFileThatCannotBeWrittenNeverFailsTheCallerAndTheGapIsSaidWhenItWorksAgain()
     {
         // A file where the folder should be: the folder cannot be created.
         File.WriteAllText(_folder, "in the way");
-        try
-        {
-            using var provider = Provider();
-            var logger = provider.CreateLogger("SentenceStudio.Test");
-            logger.LogError("First.");
-            logger.LogError("Second.");
-            Assert.Equal("in the way", File.ReadAllText(_folder));
-        }
-        finally
-        {
-            File.Delete(_folder);
-        }
+        using var provider = Provider();
+        var logger = provider.CreateLogger("SentenceStudio.Test");
+        logger.LogError("First.");
+        logger.LogError("Second.");
+        Assert.Equal("in the way", File.ReadAllText(_folder));
+
+        // The obstacle goes, but the file is left alone until the interval has passed.
+        File.Delete(_folder);
+        logger.LogError("Third.");
+        Assert.False(Directory.Exists(_folder));
+
+        _time.Now += NativeFileLogProvider.RetryInterval;
+        logger.LogError("Fourth.");
+
+        var text = ReadShared(provider.CurrentPath);
+        Assert.Contains(
+            "[Warning] NativeFileLogProvider: The log could not be written from 2026-11-30T12:58:04.250-06:00 (IOException); 3 lines were lost.",
+            text);
+        Assert.Contains("Fourth.", text);
+        Assert.DoesNotContain("First.", text);
+        Assert.True(text.IndexOf("lines were lost", StringComparison.Ordinal)
+            < text.IndexOf("Fourth.", StringComparison.Ordinal));
+
+        // And it says so once.
+        logger.LogError("Fifth.");
+        Assert.Equal(1, ReadShared(provider.CurrentPath).Split("lines were lost").Length - 1);
+    }
+
+    [Fact]
+    public void ALineLargerThanTheLimitIsWrittenWholeAndTheNextOneStartsANewFile()
+    {
+        using var provider = Provider(maxBytes: 400);
+        var logger = provider.CreateLogger("SentenceStudio.Test");
+        logger.LogError("Big {Padding} end-of-big", new string('x', 2000));
+        logger.LogError("After.");
+
+        Assert.Contains("end-of-big", File.ReadAllText(provider.PreviousPath));
+        var current = ReadShared(provider.CurrentPath);
+        Assert.Contains("After.", current);
+        Assert.DoesNotContain("end-of-big", current);
+    }
+
+    [Fact]
+    public void AMessageOfSeveralLinesStaysOneEntry()
+    {
+        using var provider = Provider();
+        provider.CreateLogger("SentenceStudio.Test").LogWarning("Failed executing\r\nSELECT 1\nFROM t");
+
+        var lines = ReadShared(provider.CurrentPath).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(4, lines.Length);
+        Assert.EndsWith("SentenceStudio.Test: Failed executing", lines[1]);
+        Assert.Equal("    SELECT 1", lines[2]);
+        Assert.Equal("    FROM t", lines[3]);
     }
 
     [Fact]

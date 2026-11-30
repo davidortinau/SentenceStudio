@@ -1,8 +1,5 @@
-using System.Collections.Concurrent;
 using System.Reflection;
-using CoreFoundation;
 using Foundation;
-using SystemLog = CoreFoundation.OSLog;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Native.Diagnostics;
 
@@ -10,9 +7,15 @@ namespace SentenceStudio.Native.iOS.Platform;
 
 /// <summary>
 /// Where the iOS app's log goes besides the console, which a phone discards (Captain,
-/// 2026-11-30): a file in the app's own Library folder and the system log.
+/// 2026-11-30): a file in the app's own Library folder.
 /// </summary>
 /// <remarks>
+/// Not the system log: some lines carry the learner's own data (a sync conflict prints the
+/// row, the profile's email with it), which belongs in the app's container beside the
+/// database that holds the same rows, and not in a log the system can put in a diagnostic
+/// report. A line's time, to the millisecond with its offset, is enough to set it beside a
+/// system log collected from the phone.
+/// <para/>
 /// The file is read from a Mac with no cable:
 /// <c>xcrun devicectl device copy from --device &lt;udid&gt; --domain-type appDataContainer
 /// --domain-identifier &lt;bundle id&gt; --source Library/Logs/SentenceStudio --destination &lt;folder&gt;</c>
@@ -44,9 +47,32 @@ internal static class NativeAppLog
 
     internal static void AddTo(ILoggingBuilder logging)
     {
-        logging.AddProvider(new NativeFileLogProvider(Folder(), Header()));
-        logging.AddProvider(new SystemLogProvider(
-            NSBundle.MainBundle.BundleIdentifier ?? "SentenceStudio.Native.iOS"));
+        var folder = Folder();
+        KeepOutOfBackups(folder);
+        logging.AddProvider(new NativeFileLogProvider(folder, Header()));
+    }
+
+    /// <summary>
+    /// Everything under Library except Caches goes into a device backup (iCloud or a Mac)
+    /// unless it is marked. The log holds exception messages and some of the learner's
+    /// rows, and a backup is no place for it. Marked every launch: the mark belongs to the
+    /// folder and costs nothing to set again.
+    /// </summary>
+    private static void KeepOutOfBackups(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            using var url = NSUrl.FromFilename(folder);
+            if (!url.SetResource(NSUrl.IsExcludedFromBackupKey, NSNumber.FromBoolean(true), out var error))
+                Console.Error.WriteLine(
+                    $"The log folder could not be kept out of backups ({error?.LocalizedDescription}).");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The file provider meets the same folder next and reports in its own way.
+            Console.Error.WriteLine($"The log folder could not be prepared ({ex.GetType().Name}).");
+        }
     }
 
     /// <summary>
@@ -61,46 +87,5 @@ internal static class NativeAppLog
                 args.IsTerminating);
         TaskScheduler.UnobservedTaskException += (_, args) =>
             logger.LogError(args.Exception, "A background task failed and nothing observed it.");
-    }
-
-    /// <summary>
-    /// The same lines in the system log, so a log collected from the phone shows the app's own
-    /// messages between the system's (its network and lifecycle events). An exception is
-    /// only named here, by its types: the system log can leave the device in a diagnostic
-    /// report and cuts a long line short. Its message and stack are in the file.
-    /// </summary>
-    private sealed class SystemLogProvider(string subsystem) : ILoggerProvider
-    {
-        private readonly ConcurrentDictionary<string, SystemLog> _logs = new(StringComparer.Ordinal);
-
-        public ILogger CreateLogger(string categoryName) =>
-            new SystemLogger(_logs.GetOrAdd(categoryName, name => new SystemLog(subsystem, name)),
-                categoryName);
-
-        public void Dispose()
-        {
-            foreach (var log in _logs.Values)
-                log.Dispose();
-            _logs.Clear();
-        }
-    }
-
-    private sealed class SystemLogger(SystemLog log, string category) : ILogger
-    {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => NativeFileLogProvider.Accepts(category, logLevel);
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
-            Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            if (!IsEnabled(logLevel))
-                return;
-            var message = formatter(state, exception);
-            if (exception is not null)
-                message = $"{message} ({NativeConnectionFailure.Describe(exception)})";
-            // Default and Error are both kept on disk by the system; Info is not.
-            log.Log(logLevel >= LogLevel.Warning ? OSLogLevel.Error : OSLogLevel.Default, message);
-        }
     }
 }

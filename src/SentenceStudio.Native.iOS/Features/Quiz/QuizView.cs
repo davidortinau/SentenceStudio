@@ -71,7 +71,9 @@ internal static class QuizView
             // and not a fault, so it is not drawn as one.
             var notice = state.Phase == NativePhase.Empty
                 && state.ErrorKey == NativeText.QuizNoFreshWords;
-            items.Add(style.EmptyOrError(notice, text(state.ErrorKey), text)
+            // Compact: the line stands above a question and its answer field, which must
+            // stay clear of the keyboard (issue 254).
+            items.Add(style.EmptyOrError(notice, text(state.ErrorKey), text, compact: true)
                 .WithAccessibilityIdentifier(
                     notice ? "native.quiz.no-fresh-words" : "native.quiz.error"));
         }

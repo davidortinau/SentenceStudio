@@ -301,6 +301,8 @@ internal static class LearningResourcesView
         {
             children.Add(style.InlineMessage(NativeMessageKind.Error,
                     text(state.ErrorKey ?? "NativeResources_LoadError"), text)
+                // In list mode this is a row of the list (no effect in the grid).
+                .WithListRowBackgroundHidden()
                 .WithAccessibilityIdentifier("native.resources.status"));
             if (state.Phase != NativeResourceListPhase.Blocked)
                 children.Add(Views.Button(text(NativeText.Retry), actions.Reload)

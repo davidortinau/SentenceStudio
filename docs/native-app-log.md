@@ -8,21 +8,32 @@ mid-request) and none of the app's.
 
 ## Where the log goes
 
-`src/SentenceStudio.Native.iOS/Platform/NativeAppLog.cs` adds two destinations beside the
-console (which a simulator run still shows):
+`src/SentenceStudio.Native.iOS/Platform/NativeAppLog.cs` adds one destination beside the
+console (which a simulator run still shows): a file in the app's own container,
+`Library/Logs/SentenceStudio/app.log`.
 
-| Destination | What it holds | How long |
-| --- | --- | --- |
-| A file in the app's container, `Library/Logs/SentenceStudio/app.log` | The app's own lines from Information up, any library's from Warning up, and each exception in full (types, messages, stack) | Until the file reaches 512 KB; then it becomes `app.previous.log` (replacing the one before) and a new file starts. At most about 1 MB, two files |
-| The system log, subsystem = the bundle id, category = the logger's category | The same lines; an exception only by its types, never its message | As long as iOS keeps its log (days) |
+- **What it holds:** the app's own lines from Information up, any library's from Warning up,
+  and each exception in full (types, messages, stack).
+- **How long:** until the file reaches 2 MB; then it becomes `app.previous.log` (replacing the
+  one before) and a new file starts. Two files, 4 MB at most. An hour of study writes about
+  100 KB, so that is days of use.
+- **Other libraries' Information lines** (every SQL command, every HTTP request) are left out
+  on purpose: they would turn the file over in minutes.
 
 The file is `SentenceStudio.Native/Diagnostics/NativeFileLogProvider.cs` (shared, no platform
 types; `NativeFileLogProviderTests`). Every line is flushed as it is written, so what led up
-to a crash or a suspension is on disk. A file that cannot be written stops quietly and the
-app carries on. The file never leaves the phone by itself.
+to a crash or a suspension is on disk.
 
-Other libraries' Information lines (every SQL command, every HTTP request) are left out on
-purpose: they would turn the file over in minutes.
+**It stays on the phone.** Some lines carry the learner's own data: a sync conflict prints
+the row it skipped, the profile's email with it. That is why the log is a file in the app's
+container, beside the database that holds the same rows, and is not copied into the system
+log, which iOS can include in a diagnostic report. The folder is marked as excluded from
+device backups (iCloud or a Mac), which would otherwise take everything under `Library`.
+Nothing sends the file anywhere.
+
+If the file cannot be written (a full disk), the app carries on, the file is tried again a
+minute later, and the first line then says from when it could not be written and how many
+lines were lost.
 
 ## Reading it from the phone
 
@@ -40,9 +51,9 @@ xcrun devicectl device copy from \
 This only reads. On a simulator the same folder is under
 `xcrun simctl get_app_container <udid> <bundle id> data`.
 
-The system log is read as before (`sudo log collect --device-udid <udid> --last 90m`, which
-needs a cable) with `--predicate 'subsystem == "<bundle id>"'`. Use it when the app's lines
-are wanted between the system's network and lifecycle events.
+To set the app's lines beside the system's own (its network and lifecycle events), collect the
+system log as before (`sudo log collect --device-udid <udid> --last 90m`, which needs a cable)
+and match by time: each line of the file carries the phone's local time to the millisecond.
 
 ## What a failure looks like in it
 
@@ -63,4 +74,4 @@ Times are the phone's local time with its offset.
 
 - Android writes to logcat (`AndroidLogProvider`) and has no file yet.
 - The file is not attached to feedback sent from the app. That would send exception messages
-  off the device and needs its own decision.
+  and some of the learner's data off the device and needs its own decision.

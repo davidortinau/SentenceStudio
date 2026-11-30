@@ -12,13 +12,12 @@ public sealed class NativeInlineMessageContractTests
 {
     /// <summary>
     /// The only places that still draw red text, and why each is not a message block: a count
-    /// or a mark beside its number, the line under one form field, one row's own reason, and
-    /// Sam's cards (which have their own failure presentation, issue 249).
+    /// or a mark beside its number, the line under one password field, one row's own reason,
+    /// and Sam's cards (which have their own failure presentation, issue 249).
     /// </summary>
     private static readonly string[] RedTextAllowed =
     [
         "Styling/SourceUiStyle.cs",
-        "Styling/NativeForm.cs",
         "Features/Authentication/AccountViews.cs",
         "Features/Import/ImportContentView.cs",
         "Features/Sam/SamView.cs",
@@ -68,6 +67,15 @@ public sealed class NativeInlineMessageContractTests
     }
 
     [Fact]
+    public void AFormsErrorRowIsTheSameBlockWithNoRowSurfaceBehindIt()
+    {
+        var form = Source("Styling/NativeForm.cs");
+        Assert.Contains("? style.InlineMessage(NativeMessageKind.Error, message,", form);
+        Assert.Contains(".WithListRowBackgroundHidden()", form);
+        Assert.DoesNotContain("exclamationmark.triangle.fill", form);
+    }
+
+    [Fact]
     public void TheBlockNamesItsKindAndUsesTheThemesAlertForThatKind()
     {
         var messages = Source("Styling/SourceUiMessages.cs");
@@ -80,6 +88,22 @@ public sealed class NativeInlineMessageContractTests
         // An empty screen is not a failure and is not drawn as one.
         Assert.Contains("? style.Text(Views.Text(message), SourceTextRole.Body1, SourceTextTone.Secondary)",
             messages);
+        // A block that is a row of a native list has no row surface behind it.
+        foreach (var file in new[]
+                 {
+                     "Features/Activities/MinimalPairsScreen.cs",
+                     "Features/LearningResources/LearningResourcesView.cs",
+                     "Features/LearningResources/LearningResourceView.cs",
+                     "Features/LearningResources/LearningResourceStudyHistoryView.cs",
+                     "Features/LearningResources/LearningResourcesCoordinator.cs",
+                     "App/ApplicationScene.Library.cs",
+                 })
+        {
+            var source = Source(file);
+            var at = source.IndexOf("InlineMessage(NativeMessageKind.Error,", StringComparison.Ordinal);
+            Assert.True(at > 0, file);
+            Assert.Contains(".WithListRowBackgroundHidden()", source[at..Math.Min(source.Length, at + 420)]);
+        }
 
         var style = Source("Styling/SourceUiStyle.cs");
         foreach (var kind in new[] { "Success", "Info", "Warning" })
@@ -97,13 +121,16 @@ public sealed class NativeInlineMessageContractTests
         Assert.Contains("NativeAppLog.WatchUnhandled(", services);
 
         var log = Source("Platform/NativeAppLog.cs");
-        Assert.Contains("new NativeFileLogProvider(Folder(), Header())", log);
+        Assert.Contains("new NativeFileLogProvider(folder, Header())", log);
         Assert.Contains("NSSearchPathDirectory.LibraryDirectory", log);
+        // Library is backed up unless marked; the log is not for a backup.
+        Assert.Contains("url.SetResource(NSUrl.IsExcludedFromBackupKey, NSNumber.FromBoolean(true)", log);
         Assert.Contains("AppDomain.CurrentDomain.UnhandledException +=", log);
         Assert.Contains("TaskScheduler.UnobservedTaskException +=", log);
-        // The system log can leave the device in a diagnostic report: types only, no message.
-        Assert.Contains("message = $\"{message} ({NativeConnectionFailure.Describe(exception)})\";", log);
-        Assert.DoesNotContain("exception.Message", log);
+        // Some lines carry the learner's own data (a sync conflict prints the row): the log
+        // stays in the app's container and is not copied into the system log.
+        Assert.DoesNotContain("OSLog", log);
+        Assert.DoesNotContain("NSLog", log);
         Assert.DoesNotContain("UIKit", log);
 
         var controller = Source("App/ApplicationController.cs");

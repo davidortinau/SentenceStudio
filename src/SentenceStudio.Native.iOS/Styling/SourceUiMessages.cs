@@ -70,9 +70,9 @@ internal static class SourceUiMessages
     /// screen says so in plain secondary text (nothing is wrong), a failure is the error block.
     /// </summary>
     internal static SwiftView EmptyOrError(this SourceUiStyle style, bool empty, string message,
-        Func<string, string> text) => empty
+        Func<string, string> text, bool compact = false) => empty
         ? style.Text(Views.Text(message), SourceTextRole.Body1, SourceTextTone.Secondary)
-        : style.InlineMessage(NativeMessageKind.Error, message, text);
+        : style.InlineMessage(NativeMessageKind.Error, message, text, compact);
 
     /// <summary>One banner row, on the alert surface of its kind (an error or a warning).</summary>
     internal static SwiftView MessageBanner(this SourceUiStyle style, NativeMessage message,

@@ -234,6 +234,8 @@ internal sealed class MinimalPairsScreen : IActivityScreen
         {
             rows.Add(style.InlineMessage(NativeMessageKind.Error,
                     text(state.ErrorKey ?? NativeMinimalPairsText.Unavailable), text)
+                // A row of the list: the block is the row, with no row surface behind it.
+                .WithListRowBackgroundHidden()
                 .WithAccessibilityIdentifier(NativeMinimalPairsAccess.Error));
             rows.Add(style.SecondaryButton(text(NativeMinimalPairsText.GoBack), _host.Exit)
                 .WithAccessibilityIdentifier(NativeMinimalPairsAccess.GoBack));

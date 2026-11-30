@@ -64,7 +64,9 @@ public static class NativeConnectionFailure
 
     /// <summary>
     /// The failure's types from the outside in ("InvalidOperationException > IOException"), for
-    /// a log line or a kept notice. Never a message: a message can carry request details.
+    /// a kept notice or a line that says what was shown. Never a message: a message can carry
+    /// request details, and a notice is shown to the learner. (The exception itself, message
+    /// and stack, goes to the app's log through the logger's exception argument.)
     /// </summary>
     public static string Describe(Exception exception)
     {

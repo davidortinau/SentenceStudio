@@ -645,3 +645,33 @@ in the view test program only.
 - **Another line, not this one.** CoreText logged "Client requested name ".SFCompact", it will
   get TimesNewRomanPSMT" in the app's process twice, each time as a text field took focus and
   the keyboard came up. Nothing in the app or the bridge names that font. Who asks is not known.
+
+## App log file and message block (review 2026-11-30, branch `fix/study-interrupted-load`)
+
+Fixed from this review: the system log destination was removed (lines carry learner data), the
+log folder is excluded from backups, a failed write can no longer throw into its caller and is
+tried again a minute later with the gap written into the file, the two message blocks that are
+rows of a native list have no row surface behind them, and the quiz error is the compact block.
+
+Recorded, not done:
+
+- **Android has neither.** Failed loads and warning banners on Android keep the old look
+  (`StatusAlert`), and Android's log goes to logcat only (`AndroidLogProvider`, which appends
+  `exception.Message`). The shared pieces are ready for it: `NativeThemeColors.WarningAlert`
+  and `NativeFileLogProvider`.
+- **No drawn test of the block.** `NativeInlineMessageContractTests` matches source text. A
+  draw-and-measure case in `SentenceStudio.Native.SwiftUIViews.Tests` (like the quiz notice's)
+  would catch a block that renders wrongly.
+- **The red-text allow-list is by file.** New red failure text in a file that is on the list
+  (`FlashcardScreen`, `ClozeScreen`, `MinimalPairsScreen`, `ConversationScreen`, `SamView`)
+  passes, and so does text coloured with `WithForegroundColor(appearance.Danger...)`.
+- **Study can show three blocks at once** when one load fails (plan, vocabulary, numbers). One
+  block for the page would say it once.
+- **Ids on a container.** A converted id now names the block (icon and text), so a UI test
+  that asks for a static text with that id would not find the failed state. None does today.
+- **Sam's cards** keep their small red failure lines (`SamView`, issue 249's presentation).
+- **Ids in the log.** The app's own lines include the profile id and user id
+  (`IdentityAuthService`, `VocabularyProgressService`, `UserProfileRepository`,
+  `NumberSessionService`), the first 200 characters of an AI reply (`AiGatewayClient`) and the
+  term asked about in a voice session. Acceptable while the file stays on the device; a reason
+  not to attach it to feedback as it is.
