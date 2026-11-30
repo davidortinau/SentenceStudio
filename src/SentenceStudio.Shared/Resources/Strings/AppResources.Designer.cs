@@ -11110,6 +11110,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to That did not work. Please try again. The details are kept in Notifications..
+        /// </summary>
+        internal static string NativeCommon_ActionFailed {
+            get {
+                return ResourceManager.GetString("NativeCommon_ActionFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connection was interrupted before that finished. Please try again..
+        /// </summary>
+        internal static string NativeCommon_ActionInterrupted {
+            get {
+                return ResourceManager.GetString("NativeCommon_ActionInterrupted", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The connection was interrupted before this finished loading. Tap Retry to load it again..
         /// </summary>
         internal static string NativeCommon_ConnectionInterrupted {
@@ -11587,11 +11605,20 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The app did not expect this error: {0}. Retry on that screen loads it again. Nothing was sent anywhere..
+        ///   Looks up a localized string similar to The app did not expect this error: {0}. Trying again usually works. Nothing was sent anywhere..
         /// </summary>
         internal static string NativeNotice_ProblemBody {
             get {
                 return ResourceManager.GetString("NativeNotice_ProblemBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Something went wrong.
+        /// </summary>
+        internal static string NativeNotice_ProblemTitle {
+            get {
+                return ResourceManager.GetString("NativeNotice_ProblemTitle", resourceCulture);
             }
         }
 

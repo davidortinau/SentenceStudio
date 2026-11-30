@@ -346,6 +346,7 @@ internal sealed partial class ApplicationController
         finally
         {
             _dashboardRefreshing = false;
+            ReloadStudyIfDue();
             Publish();
         }
     }

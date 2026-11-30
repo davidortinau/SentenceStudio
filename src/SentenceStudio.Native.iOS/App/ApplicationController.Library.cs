@@ -60,6 +60,9 @@ internal sealed partial class ApplicationController
         }
         _selectedTab = index is NativeTabs.Library or NativeTabs.Settings
             ? index : NativeTabs.Study;
+        // A Study whose load the trip away broke is reloaded once the learner is looking at it.
+        if (_selectedTab == NativeTabs.Study)
+            ReloadStudyIfDue();
         if (_selectedTab == NativeTabs.Library)
         {
             // The owner's resources (the Resources row's count, and the Resources page when

@@ -1,3 +1,4 @@
+using CoreFoundation;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI;
 using SentenceStudio.Native.Notices;
@@ -5,25 +6,26 @@ using SentenceStudio.Native.Notices;
 namespace SentenceStudio.Native.iOS.App;
 
 /// <summary>
-/// What Study does about a failure the learner did not cause (Captain, 2026-11-30: "Unable to
+/// What the app does about a failure the learner did not cause (Captain, 2026-11-30: "Unable to
 /// load plan: An unexpected error occurred" sat on Study for eleven minutes after the phone
 /// suspended the app mid-request, and said nothing he could act on).
 /// </summary>
 /// <remarks>
 /// A request that was cut off is named as that, never as an unexpected plan error. An error no
-/// screen recognises says so plainly, keeps Retry, and is kept as a notice with its type, so
-/// the detail is not lost with the message. Coming back to the app reloads a Study that is
-/// showing a failure, once, without being asked.
+/// screen recognises says so plainly and is kept as a notice with its types, so the detail is
+/// not lost with the message. Coming back to the app reloads a Study whose load the trip away
+/// broke, without being asked: at once, and once more a few seconds later if the network was
+/// not up yet.
 /// </remarks>
 internal sealed partial class ApplicationController
 {
-    /// <summary>An error that lands this soon after coming back belongs to the trip away.</summary>
-    private static readonly TimeSpan ReturnRetryWindow = TimeSpan.FromSeconds(20);
+    /// <summary>The wait before the second automatic reload (the radio may not be up at the return).</summary>
+    private static readonly TimeSpan SecondReloadDelay = TimeSpan.FromSeconds(4);
 
     private SwiftUIScenePhase _scenePhase = SwiftUIScenePhase.Unknown;
     private bool _awayFromForeground;
-    private long _returnedAt;
-    private bool _returnRetryUsed = true;
+    private bool _studyReloadArmed;
+    private int _studyReloadsLeft;
 
     /// <summary>The scene's phase, from SwiftUI, on the main thread.</summary>
     internal void OnScenePhaseChanged(SwiftUIScenePhase phase)
@@ -39,48 +41,91 @@ internal sealed partial class ApplicationController
         if (phase != SwiftUIScenePhase.Active || !_awayFromForeground)
             return;
         _awayFromForeground = false;
-        _returnedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        _returnRetryUsed = false;
         // Whatever was left unconfirmed when the app was suspended is tried now.
         _syncMonitor?.Nudge();
-        RetryStudyAfterReturnIfDue();
+        // Armed only by what the trip away could have broken: a Study load that was running,
+        // or one that had already failed. A healthy Study is never reloaded behind the
+        // learner's back, and a failure they cause later is theirs to retry.
+        _studyReloadArmed = _dashboard is not null && _destination == NativeDestination.Dashboard
+            && (_busy || _dashboardRefreshing
+                || _dashboardState.Phase is NativePhase.Error or NativePhase.Loading);
+        _studyReloadsLeft = 2;
+        ReloadStudyIfDue();
     }
 
     /// <summary>
-    /// Study is showing a failed load and the app has just come back: load it again, once per
-    /// return. Also run when an action ends, because a request cut off by the suspension can
-    /// report its failure a moment after the app is active again.
+    /// Reloads a Study that is showing the failure the trip away left. Run on the return, each
+    /// time a load ends (the cut-off request may report only after the app is active again,
+    /// however long that takes), and when the Study tab is chosen: the reload waits for the
+    /// learner to be looking at Study, so it never holds up another screen.
     /// </summary>
-    private void RetryStudyAfterReturnIfDue()
+    private void ReloadStudyIfDue()
     {
-        if (_disposed || _busy || _returnRetryUsed || _dashboard is null
+        if (!_studyReloadArmed || _disposed || _dashboard is null
             || _scenePhase != SwiftUIScenePhase.Active
-            || _destination != NativeDestination.Dashboard
-            || _dashboardState.Phase != NativePhase.Error
-            || System.Diagnostics.Stopwatch.GetElapsedTime(_returnedAt) > ReturnRetryWindow)
+            || _destination != NativeDestination.Dashboard)
             return;
-        _returnRetryUsed = true;
-        _logger?.LogInformation("Study is loaded again after the app returned to the foreground.");
-        RefreshDashboard();
+        // The load in flight calls back here when it ends.
+        if (_busy || _dashboardRefreshing || _dashboardState.Phase == NativePhase.Loading)
+            return;
+        if (_dashboardState.Phase != NativePhase.Error)
+        {
+            // It loaded (or is blocked for the owner): nothing to recover.
+            _studyReloadArmed = false;
+            return;
+        }
+        if (_selectedTab != NativeTabs.Study)
+            return;
+        if (_studyReloadsLeft == 2)
+        {
+            _studyReloadsLeft = 1;
+            _logger?.LogInformation("Study is loaded again after the app returned to the foreground.");
+            RefreshDashboard();
+            return;
+        }
+        // The first reload failed too. One more, a little later, and then it is the learner's.
+        _studyReloadArmed = false;
+        if (_studyReloadsLeft != 1)
+            return;
+        _studyReloadsLeft = 0;
+        DispatchQueue.MainQueue.DispatchAfter(new DispatchTime(DispatchTime.Now, SecondReloadDelay), () =>
+        {
+            if (_disposed || _busy || _dashboard is null
+                || _scenePhase != SwiftUIScenePhase.Active
+                || _destination != NativeDestination.Dashboard
+                || _selectedTab != NativeTabs.Study
+                || _dashboardState.Phase != NativePhase.Error)
+                return;
+            _logger?.LogInformation("Study is loaded once more after the first reload failed.");
+            RefreshDashboard();
+        });
     }
 
     /// <summary>
-    /// An action on Study threw what nothing recognised. A cut-off request is said as that; any
-    /// other error is said plainly and kept as a notice with its type (never its message, which
-    /// can carry request details). Either way Retry is offered and no section is left loading.
+    /// An action in the tab shell threw what nothing recognised. On Study the page says what
+    /// happened and offers Retry, and the presenter's own state becomes the failure too, so no
+    /// section is left loading. On another tab Study is not blamed: the shell says the action
+    /// did not work. A cut-off request is said as that; any other error is kept as a notice
+    /// with its types (never its message, which can carry request details).
     /// </summary>
-    private void OnStudyActionFailed(Exception exception)
+    private void OnShellActionFailed(Exception exception)
     {
         var interrupted = NativeConnectionFailure.Is(exception, _lifetime.Token);
-        _dashboardState = _dashboardState with
+        var onStudy = _selectedTab == NativeTabs.Study;
+        if (onStudy)
         {
-            Phase = NativePhase.Error,
-            ErrorKey = interrupted ? NativeText.ConnectionInterrupted : NativeText.SomethingWentWrong,
-            StatisticsLoading = false
-        };
+            var key = interrupted ? NativeText.ConnectionInterrupted : NativeText.SomethingWentWrong;
+            _dashboardState = _dashboard?.ReportFailure(key) ?? _dashboardState with
+            {
+                Phase = NativePhase.Error, ErrorKey = key, StatisticsLoading = false
+            };
+        }
         if (!interrupted)
-            _notices?.Record("problem.study", NativeNoticeKind.Problem,
-                "NativeNotice_StudyProblemTitle", "NativeNotice_ProblemBody",
-                exception.GetType().Name);
+            _notices?.Record(onStudy ? "problem.study" : "problem.app", NativeNoticeKind.Problem,
+                onStudy ? "NativeNotice_StudyProblemTitle" : "NativeNotice_ProblemTitle",
+                "NativeNotice_ProblemBody", NativeConnectionFailure.Describe(exception));
+        if (!onStudy)
+            ShowShellNotice(Text(interrupted
+                ? "NativeCommon_ActionInterrupted" : "NativeCommon_ActionFailed"));
     }
 }

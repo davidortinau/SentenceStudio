@@ -20,9 +20,9 @@ public sealed class NativeInterruptedLoadTests
         new HttpRequestException("connection lost"),
         new IOException("Software caused connection abort"),
         new SocketException(53),
-        new TimeoutException(),
-        new TaskCanceledException(),
-        new OperationCanceledException(),
+        // A request's timeout arrives as a cancellation around the timeout.
+        new TaskCanceledException("The request was canceled", new TimeoutException()),
+        new OperationCanceledException("cut off", new IOException("abort")),
         new InvalidOperationException("wrapper", new IOException("abort")),
         new AggregateException(new ArgumentException("first"), new SocketException(53)),
         new Exception("outer", new Exception("middle", new HttpRequestException("inner"))),
@@ -36,6 +36,17 @@ public sealed class NativeInterruptedLoadTests
     public static TheoryData<Exception?> NotCutOff => new()
     {
         null,
+        // The server answered: the connection worked, whatever else is wrong.
+        new HttpRequestException("server error", null, System.Net.HttpStatusCode.InternalServerError),
+        new HttpRequestException("not allowed", null, System.Net.HttpStatusCode.Forbidden),
+        // A file or folder problem is an IOException, and is not the network.
+        new FileNotFoundException("no such clip"),
+        new DirectoryNotFoundException("no such folder"),
+        new InvalidOperationException("wrapper", new FileNotFoundException("no such clip")),
+        // A cancellation or a timeout nobody can explain is not called a connection problem.
+        new TaskCanceledException(),
+        new OperationCanceledException(),
+        new TimeoutException("a local lock"),
         new InvalidOperationException("a real bug"),
         new ArgumentNullException("value"),
         new NullReferenceException(),
@@ -55,14 +66,28 @@ public sealed class NativeInterruptedLoadTests
         cancelled.Cancel();
 
         Assert.False(NativeConnectionFailure.Is(new OperationCanceledException(), cancelled.Token));
-        Assert.False(NativeConnectionFailure.Is(new TaskCanceledException(), cancelled.Token));
+        Assert.False(NativeConnectionFailure.Is(
+            new TaskCanceledException("stopped", new TimeoutException()), cancelled.Token));
         // A dropped connection is still one, cancelled or not.
         Assert.True(NativeConnectionFailure.Is(new IOException("abort"), cancelled.Token));
     }
 
+    [Fact]
+    public void AFailureIsDescribedByItsTypesFromTheOutsideIn_AndNeverByItsMessage()
+    {
+        var failure = new InvalidOperationException("request to https://example.test/secret failed",
+            new HttpRequestException("token abc", new IOException("abort")));
+
+        var described = NativeConnectionFailure.Describe(failure);
+
+        Assert.Equal("InvalidOperationException > HttpRequestException > IOException", described);
+        Assert.DoesNotContain("secret", described);
+        Assert.DoesNotContain("abc", described);
+    }
+
     [Theory]
     [InlineData(typeof(IOException))]
-    [InlineData(typeof(TaskCanceledException))]
+    [InlineData(typeof(EndOfStreamException))]
     [InlineData(typeof(SocketException))]
     public async Task AStudyLoadCutOffMidRequest_SaysSo_OffersTheStatisticsItHas_AndLeavesNothingLoading(
         Type failure)
@@ -90,6 +115,37 @@ public sealed class NativeInterruptedLoadTests
         fixture.Sync.DuringSynchronization = null;
         var again = await dashboard.RefreshAsync();
         Assert.Equal(NativePhase.Ready, again.Phase);
+    }
+
+    [Fact]
+    public async Task AFailureTheHeadCaught_BecomesThePresentersOwnState_SoNoLaterReadBringsTheLoadBack()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.Activate(NativeSliceFixture.UserA);
+        var dashboard = fixture.Dashboard;
+        await dashboard.LoadAsync();
+        // An action throws something the presenter does not handle while its load is running:
+        // its own state is still "loading" when the head catches the failure.
+        fixture.Sync.DuringSynchronization = _ => throw new NullReferenceException();
+        await Assert.ThrowsAsync<NullReferenceException>(() => dashboard.RefreshAsync());
+        Assert.Equal(NativePhase.Loading, dashboard.State.Phase);
+        Assert.True(dashboard.State.StatisticsLoading);
+
+        var reported = dashboard.ReportFailure(NativeText.SomethingWentWrong);
+
+        Assert.Equal(NativePhase.Error, reported.Phase);
+        Assert.Equal(NativeText.SomethingWentWrong, reported.ErrorKey);
+        Assert.False(reported.StatisticsLoading);
+        Assert.NotNull(reported.VocabSummary);
+        // A later quiet read (coming back to the Study tab) keeps the failure, not a spinner.
+        var afterRead = await dashboard.RefreshVocabularyAsync();
+        Assert.Equal(NativePhase.Error, afterRead.Phase);
+        Assert.False(afterRead.StatisticsLoading);
+
+        // With nobody signed in the failure is the owner's block, as everywhere else.
+        fixture.LoseOwner();
+        Assert.Equal(NativePhase.Blocked, dashboard.ReportFailure(NativeText.SomethingWentWrong).Phase);
     }
 
     [Fact]

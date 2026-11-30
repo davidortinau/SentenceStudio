@@ -318,6 +318,8 @@ internal sealed partial class ApplicationController : IDisposable
                 {
                     _busy = wasBusy;
                 }
+                // The first load can be the one the phone cut off (the app opened, then left).
+                ReloadStudyIfDue();
                 // The owner and their profile pointer are both in place now. Whatever is still
                 // unconfirmed is tried at once; with nothing pending the monitor says so, which
                 // ends a sync notice kept from an earlier run of the app.
@@ -1319,7 +1321,7 @@ internal sealed partial class ApplicationController : IDisposable
             if (onFailure is not null)
                 onFailure();
             else if (_destination == NativeDestination.Dashboard)
-                OnStudyActionFailed(ex);
+                OnShellActionFailed(ex);
             else if (_destination is NativeDestination.VocabularyQuiz
                 or NativeDestination.QuizSummary)
                 _quizState = _quizState with {
@@ -1335,7 +1337,7 @@ internal sealed partial class ApplicationController : IDisposable
         finally
         {
             _busy = false;
-            RetryStudyAfterReturnIfDue();
+            ReloadStudyIfDue();
             var queuedNavigation = _quizNavigationAfterAudio;
             _quizNavigationAfterAudio = QuizAudioNavigation.None;
             try

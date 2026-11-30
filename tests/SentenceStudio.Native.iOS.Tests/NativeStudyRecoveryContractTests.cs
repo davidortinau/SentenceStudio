@@ -13,42 +13,61 @@ namespace SentenceStudio.Native.iOS.Tests;
 public sealed class NativeStudyRecoveryContractTests
 {
     [Fact]
-    public void TheAppHearsWhenItComesBack_AndReloadsAFailedStudyOncePerReturn()
+    public void TheAppHearsWhenItComesBack_AndReloadsWhatTheTripAwayBroke()
     {
         Assert.Contains("SwiftUIApplication.Run(scene.Root, controller.OnScenePhaseChanged);",
             Source("Program.cs"));
         var recovery = Source("App/ApplicationController.Recovery.cs");
         var phase = SourceSlice.Between(recovery, "internal void OnScenePhaseChanged(",
-            "private void RetryStudyAfterReturnIfDue()");
+            "private void ReloadStudyIfDue()");
         // Only a real trip to the background counts, and the background sync wakes with it.
         Assert.Contains("if (phase == SwiftUIScenePhase.Background)", phase);
         Assert.Contains("_syncMonitor?.Nudge();", phase);
-        Assert.Contains("RetryStudyAfterReturnIfDue();", phase);
-        var retry = SourceSlice.Between(recovery, "private void RetryStudyAfterReturnIfDue()",
-            "private void OnStudyActionFailed(");
-        Assert.Contains("_returnRetryUsed", retry);
-        Assert.Contains("_dashboardState.Phase != NativePhase.Error", retry);
-        Assert.Contains("RefreshDashboard();", retry);
-        // A failure reported just after the return is retried too.
-        Assert.Contains("RetryStudyAfterReturnIfDue();",
-            SourceSlice.From(Source("App/ApplicationController.cs"), "_busy = false;")[..200]);
+        // Armed only by a load that was running or had already failed: a healthy Study is
+        // never reloaded behind the learner's back.
+        Assert.Contains("_busy || _dashboardRefreshing", phase);
+        Assert.Contains("_dashboardState.Phase is NativePhase.Error or NativePhase.Loading", phase);
+        var reload = SourceSlice.Between(recovery, "private void ReloadStudyIfDue()",
+            "private void OnShellActionFailed(");
+        Assert.Contains("if (!_studyReloadArmed", reload);
+        // It waits for the learner to be on Study, and tries once more a little later.
+        Assert.Contains("if (_selectedTab != NativeTabs.Study)\n            return;", reload);
+        Assert.Contains("DispatchQueue.MainQueue.DispatchAfter(", reload);
+        Assert.Equal(2, Regex.Matches(reload, @"RefreshDashboard\(\);").Count);
     }
 
     [Fact]
-    public void AFailedActionOnStudy_IsNeverLabelledAsThePlan_AndLeavesNothingLoading()
+    public void EveryStudyLoadsEndAsksWhetherAReloadIsDue()
+    {
+        // An action through the shared runner, the first load after sign-in (which sets busy
+        // by hand), the refresh after Sam changes the plan, and choosing the Study tab.
+        Assert.Contains("ReloadStudyIfDue();",
+            SourceSlice.From(Source("App/ApplicationController.cs"), "_busy = false;")[..200]);
+        Assert.Contains("ReloadStudyIfDue();", SourceSlice.From(Source("App/ApplicationController.cs"),
+            "await _dashboard.LoadAfterSignInAsync(_lifetime.Token);")[..400]);
+        Assert.Contains("ReloadStudyIfDue();", SourceSlice.From(Source("App/ApplicationController.Sam.cs"),
+            "private async Task RefreshDashboardForSamAsync()")[..700]);
+        Assert.Contains("ReloadStudyIfDue();", SourceSlice.From(Source("App/ApplicationController.Library.cs"),
+            "_selectedTab = index is NativeTabs.Library or NativeTabs.Settings")[..400]);
+    }
+
+    [Fact]
+    public void AFailedActionInTheShell_IsNeverLabelledAsThePlan_AndStudyIsBlamedOnlyOnStudy()
     {
         var controller = Source("App/ApplicationController.cs");
         var handler = SourceSlice.From(controller, "private async Task RunSafelyAsync(")[..1600];
-        Assert.Contains("OnStudyActionFailed(ex);", handler);
+        Assert.Contains("OnShellActionFailed(ex);", handler);
         Assert.DoesNotContain("ErrorKey = NativeText.PlanError", handler);
         var failed = SourceSlice.From(Source("App/ApplicationController.Recovery.cs"),
-            "private void OnStudyActionFailed(");
+            "private void OnShellActionFailed(");
         Assert.Contains("NativeConnectionFailure.Is(exception, _lifetime.Token)", failed);
         Assert.Contains("NativeText.ConnectionInterrupted : NativeText.SomethingWentWrong", failed);
-        Assert.Contains("StatisticsLoading = false", failed);
-        // The detail is kept as a notice: the type only, never the message.
-        Assert.Contains("_notices?.Record(\"problem.study\", NativeNoticeKind.Problem,", failed);
-        Assert.Contains("exception.GetType().Name", failed);
+        // The presenter's own state becomes the failure, so nothing is left loading.
+        Assert.Contains("_dashboard?.ReportFailure(key)", failed);
+        Assert.Contains("var onStudy = _selectedTab == NativeTabs.Study;", failed);
+        Assert.Contains("if (!onStudy)\n            ShowShellNotice(", failed);
+        // The detail is kept as a notice: the types only, never the message.
+        Assert.Contains("NativeConnectionFailure.Describe(exception)", failed);
         Assert.DoesNotContain("exception.Message", failed);
     }
 
@@ -63,9 +82,9 @@ public sealed class NativeStudyRecoveryContractTests
             .ToHashSet(StringComparer.Ordinal);
         var source = Source("App/ApplicationController.Recovery.cs")
             + File.ReadAllText(Path.Combine(HeadPath, "../SentenceStudio.Native/NativeSliceContracts.cs"));
-        var keys = Regex.Matches(source, "\"(NativeCommon_(?:ConnectionInterrupted|SomethingWentWrong)|NativeNotice_[A-Za-z]+)\"")
+        var keys = Regex.Matches(source, "\"(NativeCommon_[A-Za-z]+|NativeNotice_[A-Za-z]+)\"")
             .Select(match => match.Groups[1].Value).Distinct().ToArray();
-        Assert.Equal(4, keys.Length);
+        Assert.True(keys.Length >= 7, $"Expected the recovery texts, found {keys.Length}.");
         Assert.All(keys, key => Assert.Contains(key, names));
     }
 
