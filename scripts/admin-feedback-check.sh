@@ -112,8 +112,8 @@ MIRROR_CONFIG="${FEEDBACK_NUGET_CONFIG:-$OUT/NuGet.config}"
 LOCAL_FEEDS="${FEEDBACK_LOCAL_FEEDS:-$HOME/work/LocalNuGets:$HOME/work/Microsoft.SwiftUI/artifacts}"
 # The Captain's builds of the Ailoha agent (what the Debug app links to be driven) and of its
 # command, published to $SHARED/ailoha for a session that runs the app (scripts/session-sim.sh).
-AILOHA_AGENT="${FEEDBACK_AILOHA_AGENT:-$HOME/work/ailoha-artifacts/swift-actions/AilohaAgent.xcframework}"
-AILOHA_CLI="${FEEDBACK_AILOHA_CLI:-$HOME/work/ailoha-artifacts/cli-actions}"
+AILOHA_AGENT="${FEEDBACK_AILOHA_AGENT:-$HOME/work/ailoha-artifacts/swift-touch/AilohaAgent.xcframework}"
+AILOHA_CLI="${FEEDBACK_AILOHA_CLI:-$HOME/work/ailoha-artifacts/cli-touch}"
 TRIAGE_MODEL=claude-sonnet-5-5
 TRIAGE_EFFORT=medium
 TRIAGE_LIMIT=1500

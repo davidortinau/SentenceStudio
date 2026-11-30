@@ -452,6 +452,27 @@ How:
    id is the bracketed form, and that is what `tap` and `fill` take
    (`tid:native.auth.submit`). The tree also lists tabs that are not showing: being in the
    tree is not being on screen, so check with a screenshot.
+   What else it does, each on a control's bracketed id or at a point:
+   - `ui scroll --direction down` (or `up`; `--amount <points>`) scrolls, and
+     `ui scroll --element <id>` brings one element into view. A list has rows only near what
+     is on screen: an id that is "not found" may be further down, so scroll and read the tree
+     again.
+   - `ui swipe <x1> <y1> <x2> <y2>` is a real finger drag, in the points the tree gives for
+     bounds. It scrolls, pulls to refresh, and opens a row's swipe actions (swipe left across
+     the row, then tap the action it shows). `ui invoke <id> <Action>` runs a row's action by
+     the name the tree lists (`actions=[Remove]`) without the swipe.
+   - `ui long-press <id>` opens a context menu. `ui tap <id> --touch` taps with a real touch:
+     use it when a tap says it worked and nothing on screen changed.
+   - A segmented picker's segments are buttons: `ui tap --type Button --text Mixed`.
+
+   **A failed action says why**, in `error`: the id is not in the tree, the control is
+   disabled, something covers it, the list is at its end. Act on the reason; repeating the
+   command changes nothing. An id you took from the source may not be in the tree under that
+   name (an outer identifier replaces an inner one), so take ids from the tree. A disabled
+   control is the app's answer, not the tool's: Start is disabled until a pair is chosen.
+   When an action fails for a reason you cannot act on, put the command and its `error` in
+   the pull request under "Left undone": that is a fault in the tool, and the Captain wants
+   it fixed.
    **Always give the port the script printed.** The Captain's own apps have agents on the
    neighbouring ports of this Mac, and you must never drive one of his. Your `ailoha` refuses
    to run without `AILOHA_AGENT_PORT`, or with a port that no app of yours listens on; do not
