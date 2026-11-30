@@ -15,7 +15,8 @@ public static class Program
 #endif
         try
         {
-            SwiftUIApplication.Run(scene.Root);
+            // The scene's phase: coming back to the app retries what was cut off when it left.
+            SwiftUIApplication.Run(scene.Root, controller.OnScenePhaseChanged);
         }
         finally
         {

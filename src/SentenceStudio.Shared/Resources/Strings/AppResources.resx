@@ -9397,6 +9397,18 @@ For example: {0} ...</value>
   <data name="NativeNotice_SyncFailedServer" xml:space="preserve">
     <value>Could not sync: the server is not answering.</value>
   </data>
+  <data name="NativeCommon_ConnectionInterrupted" xml:space="preserve">
+    <value>The connection was interrupted before this finished loading. Tap Retry to load it again.</value>
+  </data>
+  <data name="NativeCommon_SomethingWentWrong" xml:space="preserve">
+    <value>Something went wrong on this screen. Tap Retry to load it again. The details are kept in Notifications.</value>
+  </data>
+  <data name="NativeNotice_StudyProblemTitle" xml:space="preserve">
+    <value>Something went wrong on Study</value>
+  </data>
+  <data name="NativeNotice_ProblemBody" xml:space="preserve">
+    <value>The app did not expect this error: {0}. Retry on that screen loads it again. Nothing was sent anywhere.</value>
+  </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>Create a starter resource with common vocabulary for your target language so you can begin practicing immediately.</value>
   </data>

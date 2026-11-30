@@ -410,6 +410,16 @@ public sealed partial class NativeDashboardPresenter(
             return SetState(new(NativePhase.Error,
                 ErrorKey: NativeText.PlanNetworkError, HasPendingSync: true), owner);
         }
+        catch (Exception ex) when (ex is not (DbUpdateException or DbException)
+            && NativeConnectionFailure.Is(ex, cancellationToken))
+        {
+            // A request cut off mid-way (the app was suspended, the connection dropped) is not
+            // an unexpected error. The statistics already read stay on screen (SetState keeps
+            // them) and nothing is left spinning. Never the message: it can carry request details.
+            logger.LogWarning("Native dashboard load was interrupted ({FailureType}).", ex.GetType().Name);
+            return SetState(new(NativePhase.Error,
+                ErrorKey: NativeText.ConnectionInterrupted, HasPendingSync: true), owner);
+        }
         catch (Exception ex) when (ex is DbUpdateException or DbException)
         {
             logger.LogError(ex, "Native dashboard plan generation could not be saved.");

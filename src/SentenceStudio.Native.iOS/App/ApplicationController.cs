@@ -1319,8 +1319,7 @@ internal sealed partial class ApplicationController : IDisposable
             if (onFailure is not null)
                 onFailure();
             else if (_destination == NativeDestination.Dashboard)
-                _dashboardState = _dashboardState with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.PlanError };
+                OnStudyActionFailed(ex);
             else if (_destination is NativeDestination.VocabularyQuiz
                 or NativeDestination.QuizSummary)
                 _quizState = _quizState with {
@@ -1336,6 +1335,7 @@ internal sealed partial class ApplicationController : IDisposable
         finally
         {
             _busy = false;
+            RetryStudyAfterReturnIfDue();
             var queuedNavigation = _quizNavigationAfterAudio;
             _quizNavigationAfterAudio = QuizAudioNavigation.None;
             try
