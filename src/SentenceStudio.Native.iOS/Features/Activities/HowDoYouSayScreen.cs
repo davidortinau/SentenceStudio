@@ -109,8 +109,8 @@ internal sealed class HowDoYouSayScreen : IActivityScreen
                 }
                 break;
             default:
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeHowDoYouSayText.Unavailable)),
-                        SourceTextRole.Body1, SourceTextTone.Danger)
+                items.Add(style.InlineMessage(NativeMessageKind.Error,
+                        text(state.ErrorKey ?? NativeHowDoYouSayText.Unavailable), text)
                     .WithAccessibilityIdentifier(NativeHowDoYouSayAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeHowDoYouSayText.GoBack), _host.Exit)
                     .WithAccessibilityIdentifier(NativeHowDoYouSayAccess.Back));

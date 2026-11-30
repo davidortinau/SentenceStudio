@@ -188,8 +188,8 @@ internal sealed class ConversationScreen : IActivityScreen
                 break;
             default:
                 var blocked = Views.VStack(
-                        style.Text(Views.Text(text(state.ErrorKey ?? NativeConversationText.Unavailable)),
-                                SourceTextRole.Body1, SourceTextTone.Danger)
+                        style.InlineMessage(NativeMessageKind.Error,
+                                text(state.ErrorKey ?? NativeConversationText.Unavailable), text)
                             .WithAccessibilityIdentifier(NativeConversationAccess.Blocked),
                         style.SecondaryButton(text(NativeConversationText.GoBack), _host.Exit)
                             .WithAccessibilityIdentifier(NativeConversationAccess.BlockedBack))

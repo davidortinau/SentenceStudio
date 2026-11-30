@@ -169,9 +169,8 @@ internal sealed class FlashcardScreen : IActivityScreen
             default:
                 // Empty, Error and Blocked offer only Go Back (source load error).
                 var empty = state.Phase == NativePhase.Empty;
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeFlashcardText.NoVocabulary)),
-                        SourceTextRole.Body1,
-                        empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(empty,
+                        text(state.ErrorKey ?? NativeFlashcardText.NoVocabulary), text)
                     .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center)
                     .WithAccessibilityIdentifier(empty ? NativeFlashcardAccess.Empty : NativeFlashcardAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeFlashcardText.GoBack), _host.Exit)

@@ -146,8 +146,8 @@ internal sealed class SceneScreen : IActivityScreen
                 items.Add(buttons.WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center));
                 break;
             default:
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeSceneText.Unavailable)),
-                        SourceTextRole.Body1, SourceTextTone.Danger)
+                items.Add(style.InlineMessage(NativeMessageKind.Error,
+                        text(state.ErrorKey ?? NativeSceneText.Unavailable), text)
                     .WithAccessibilityIdentifier(NativeSceneAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeSceneText.GoBack), _host.Exit)
                     .WithAccessibilityIdentifier(NativeSceneAccess.EmptyBack));

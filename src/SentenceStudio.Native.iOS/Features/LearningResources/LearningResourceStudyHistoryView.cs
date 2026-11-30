@@ -29,8 +29,9 @@ internal static class LearningResourceStudyHistoryView
                 return;
             case NativeResourceStudyPhase.Failed:
                 sections.Add(Views.Section(text("ResourceEdit_StudyHistory"),
-                    style.Text(Views.Text(text("ResourceEdit_StudyLoadFailed")),
-                            SourceTextRole.Body2, SourceTextTone.Danger)
+                    style.InlineMessage(NativeMessageKind.Error,
+                            text("ResourceEdit_StudyLoadFailed"), text, compact: true)
+                        .WithListRowBackgroundHidden()
                         .WithAccessibilityIdentifier(Id + "study.error"),
                     Views.Button(text(NativeText.Retry), actions.RetryStudy)
                         .WithAccessibilityIdentifier(Id + "study.retry")));

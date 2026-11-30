@@ -232,8 +232,8 @@ internal sealed class MinimalPairsScreen : IActivityScreen
             rows.Add(notices);
         if (state.Phase is NativePhase.Blocked or NativePhase.Error)
         {
-            rows.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeMinimalPairsText.Unavailable)),
-                    SourceTextRole.Body1, SourceTextTone.Danger)
+            rows.Add(style.InlineMessage(NativeMessageKind.Error,
+                    text(state.ErrorKey ?? NativeMinimalPairsText.Unavailable), text)
                 .WithAccessibilityIdentifier(NativeMinimalPairsAccess.Error));
             rows.Add(style.SecondaryButton(text(NativeMinimalPairsText.GoBack), _host.Exit)
                 .WithAccessibilityIdentifier(NativeMinimalPairsAccess.GoBack));

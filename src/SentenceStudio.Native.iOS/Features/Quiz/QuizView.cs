@@ -71,8 +71,7 @@ internal static class QuizView
             // and not a fault, so it is not drawn as one.
             var notice = state.Phase == NativePhase.Empty
                 && state.ErrorKey == NativeText.QuizNoFreshWords;
-            items.Add(style.Text(Views.Text(text(state.ErrorKey)), SourceTextRole.Body1,
-                    notice ? SourceTextTone.Secondary : SourceTextTone.Danger)
+            items.Add(style.EmptyOrError(notice, text(state.ErrorKey), text)
                 .WithAccessibilityIdentifier(
                     notice ? "native.quiz.no-fresh-words" : "native.quiz.error"));
         }

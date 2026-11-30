@@ -299,9 +299,8 @@ internal static class LearningResourcesView
             || state.Phase is NativeResourceListPhase.LoadError
                 or NativeResourceListPhase.Blocked)
         {
-            children.Add(style.Text(Views.Text(
-                    text(state.ErrorKey ?? "NativeResources_LoadError")),
-                    SourceTextRole.Body1, SourceTextTone.Danger)
+            children.Add(style.InlineMessage(NativeMessageKind.Error,
+                    text(state.ErrorKey ?? "NativeResources_LoadError"), text)
                 .WithAccessibilityIdentifier("native.resources.status"));
             if (state.Phase != NativeResourceListPhase.Blocked)
                 children.Add(Views.Button(text(NativeText.Retry), actions.Reload)
