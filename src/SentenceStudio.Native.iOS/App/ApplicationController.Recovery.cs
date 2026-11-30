@@ -43,7 +43,7 @@ internal sealed partial class ApplicationController
                 // What was running when the app left is what the system may cut off.
                 _logger?.LogInformation(
                     "The app left the foreground at {Destination} on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
-                    _destination, _selectedTab, _dashboardState.Phase, _busy || _dashboardRefreshing);
+                    _destination, NativeTabs.Name(_selectedTab), _dashboardState.Phase, _busy || _dashboardRefreshing);
             }
             _awayFromForeground = true;
             return;
@@ -54,7 +54,7 @@ internal sealed partial class ApplicationController
         _logger?.LogInformation(
             "The app returned to the foreground after {AwaySeconds:F0} s at {Destination} on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
             Stopwatch.GetElapsedTime(_leftForegroundAt).TotalSeconds,
-            _destination, _selectedTab, _dashboardState.Phase, _busy || _dashboardRefreshing);
+            _destination, NativeTabs.Name(_selectedTab), _dashboardState.Phase, _busy || _dashboardRefreshing);
         // Whatever was left unconfirmed when the app was suspended is tried now.
         _syncMonitor?.Nudge();
         // Armed only by what the trip away could have broken: a Study load that was running,
@@ -137,7 +137,8 @@ internal sealed partial class ApplicationController
         _logger?.LogWarning(
             "The failed action ({Failure}) was shown as {Shown} on tab {Tab}; kept as a notice: {Noticed}.",
             NativeConnectionFailure.Describe(exception),
-            interrupted ? "a cut-off connection" : "an unknown error", _selectedTab, !interrupted);
+            interrupted ? "a cut-off connection" : "an unknown error",
+            NativeTabs.Name(_selectedTab), !interrupted);
         if (onStudy)
         {
             var key = interrupted ? NativeText.ConnectionInterrupted : NativeText.SomethingWentWrong;

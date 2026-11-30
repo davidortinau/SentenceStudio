@@ -58,8 +58,9 @@ and match by time: each line of the file carries the phone's local time to the m
 ## What a failure looks like in it
 
 - Each run opens with the bundle id, version, build and iOS version.
-- Leaving and returning: `The app left the foreground at Dashboard on tab study (Study Loading,
-  action running: True).` and `The app returned to the foreground after 631 s ...`.
+- Leaving and returning: `The app left the foreground at Dashboard on tab Study (Study Loading,
+  action running: True).` and `The app returned to the foreground after 631 s ...`, then
+  `Study is loaded again after the app returned to the foreground.` when a reload was due.
 - An action that threw what nothing recognised: `Native iOS SwiftUI action failed at
   {Destination} on tab {Tab} (Study {StudyPhase}, scene {ScenePhase}).` with the exception
   under it, then `The failed action (...) was shown as ... on tab ...; kept as a notice: ...`.

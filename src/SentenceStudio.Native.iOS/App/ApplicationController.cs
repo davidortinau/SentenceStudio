@@ -1321,7 +1321,7 @@ internal sealed partial class ApplicationController : IDisposable
             // showed the failure and what it had been doing.
             _logger?.LogError(ex,
                 "Native iOS SwiftUI action failed at {Destination} on tab {Tab} (Study {StudyPhase}, scene {ScenePhase}).",
-                _destination, _selectedTab, _dashboardState.Phase, _scenePhase);
+                _destination, NativeTabs.Name(_selectedTab), _dashboardState.Phase, _scenePhase);
             if (onFailure is not null)
                 onFailure();
             else if (_destination == NativeDestination.Dashboard)
