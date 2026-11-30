@@ -3130,6 +3130,10 @@
     <value>새 단어로 계속하기</value>
     <comment>Quiz summary button when no words are left: finishes this quiz and starts one with other words</comment>
   </data>
+  <data name="VocabQuiz_NoFreshWords" xml:space="preserve">
+    <value>지금 연습할 다른 단어가 없어요.</value>
+    <comment>Quiz empty state after Get fresh words when the only words not yet Known are the ones the quizzes just finished asked. It must not say that every word is Known.</comment>
+  </data>
   <data name="VocabQuiz_AllVocabularyMastered" xml:space="preserve">
     <value>이 자료의 모든 단어를 마스터했어요!</value>
   </data>

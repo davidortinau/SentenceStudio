@@ -57,6 +57,7 @@ public static class NativeText
     public const string QuizAllKnown = "VocabQuiz_AllVocabularyMastered";
     public const string QuizNoWordsLeft = "VocabQuiz_NoWordsLeft";
     public const string QuizFreshWords = "VocabQuiz_FreshWords";
+    public const string QuizNoFreshWords = "VocabQuiz_NoFreshWords";
     public const string QuizUnavailable = "VocabQuiz_LaunchUnavailable";
     public const string Resume = "VocabQuiz_Resume";
     public const string StartFresh = "VocabQuiz_StartFresh";

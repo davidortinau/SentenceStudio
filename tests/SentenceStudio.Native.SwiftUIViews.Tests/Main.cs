@@ -1437,6 +1437,46 @@ var cases = new (string Name, Action Test)[]
             }
         }
     }),
+    // Issue 432, the second review: Get fresh words with no other word to ask opens the quiz
+    // page with one line that says so, in the app's own English and Korean, drawn as a notice
+    // (not under the error's id) and painted. The key is written out so that this builds
+    // without the fix.
+    ("Quiz page: fresh words with no other word to ask says so (issue 432)", () =>
+    {
+        const string key = "VocabQuiz_NoFreshWords";
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string name) => SentenceStudio.LocalizationManager.Instance.GetString(name, culture);
+            var where = $"At {width} points in {language}";
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            using var page = QuizView.Page(quizStyle,
+                new NativeQuizState(NativePhase.Empty, NativeDestination.VocabularyQuiz, ErrorKey: key),
+                new QuizViewInputs("", false, false, CanRetry: false, false, ""),
+                Words,
+                new QuizActions(_ => { }, _ => { }, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, () => { }, () => { }, () => { }, () => { },
+                    Retry: () => { }, () => { }, () => { }, _ => { }, (_, _) => { }, () => { },
+                    () => { }, _ => { }, () => { }, () => { }, () => { }, _ => { }, _ => { }));
+            var notice = Find(page, "native.quiz.no-fresh-words")
+                ?? throw new Exception($"{where} the page does not draw the no-fresh-words notice.");
+            var said = AllText(notice);
+            if (said == key || string.IsNullOrWhiteSpace(said) || said != Words(key))
+                throw new Exception($"{where} the notice reads '{said}'.");
+            if (language == "ko" && said == SentenceStudio.LocalizationManager.Instance.GetString(
+                    key, System.Globalization.CultureInfo.GetCultureInfo("en")))
+                throw new Exception($"{where} the notice is not translated.");
+            if (Find(page, "native.quiz.error") is not null)
+                throw new Exception($"{where} the notice is drawn as an error.");
+            if (Find(page, "native.quiz.retry") is not null)
+                throw new Exception($"{where} the notice offers Retry.");
+            // The page holds nothing else in this state, so what is painted is the notice.
+            var height = PaintedHeight(page, width, 300);
+            if (height < 10)
+                throw new Exception($"{where} the notice is not painted: the page is {height:0.#} points high.");
+        }
+    }),
     // Issue 328, the follow-up: "Use in a sentence" shows the target word as its heading and
     // inside its instruction. A line break stored after the word would put an empty line under
     // the heading and break the instruction in the middle. The card is built through the real

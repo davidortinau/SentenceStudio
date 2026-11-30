@@ -20137,6 +20137,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No other words are ready to practice right now..
+        /// </summary>
+        internal static string VocabQuiz_NoFreshWords {
+            get {
+                return ResourceManager.GetString("VocabQuiz_NoFreshWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No vocabulary loaded..
         /// </summary>
         internal static string VocabQuiz_NoVocab {

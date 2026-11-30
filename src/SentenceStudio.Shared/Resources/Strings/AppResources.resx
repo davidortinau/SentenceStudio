@@ -3378,6 +3378,10 @@ For example: {0} ...</value>
     <value>Get fresh words</value>
     <comment>Quiz summary button when no words are left: finishes this quiz and starts one with other words</comment>
   </data>
+  <data name="VocabQuiz_NoFreshWords" xml:space="preserve">
+    <value>No other words are ready to practice right now.</value>
+    <comment>Quiz empty state after Get fresh words when the only words not yet Known are the ones the quizzes just finished asked. It must not say that every word is Known.</comment>
+  </data>
   <data name="VocabQuiz_AllVocabularyMastered" xml:space="preserve">
     <value>All vocabulary in this resource is mastered!</value>
   </data>
