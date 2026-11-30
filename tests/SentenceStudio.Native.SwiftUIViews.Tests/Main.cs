@@ -2503,6 +2503,13 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // then the date and Retry), so the failed and the stuck import have two at 330 and 402
     // points here, as drawn and with room alike. The name still says "keep one line", from
     // before that: it is kept because proof files and earlier pull requests cite it.
+    // Issue 413: the case did not fail when the import row's badge lost its fixed size, because
+    // no row it drew offered the badge less than its own width. It now also draws an import
+    // that is running and one that waits, neither stuck (badge, title and date on one line on a
+    // phone), a 768-point page's row and a 375-point page's, and the channel's video rows in
+    // the room an iPhone's switch leaves; and it says, for each fixed-size item of these rows,
+    // in how many drawings the row wraps without it (the comments in the two views give the
+    // counts).
     ("YouTube rows: at iPad width, in Korean and at the largest app text size the pages' own rows keep one line, alone and in a Form (issue 277)", () =>
     {
         const double room = 2000;
@@ -2523,7 +2530,11 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 new("1", title, true, null, VideoImportStatus.Failed, null, created, null, false),
                 new("2", title, false, title, VideoImportStatus.Completed, null, created, "res-1", false),
                 new("3", title, false, null, VideoImportStatus.GeneratingVocabulary, null, created, null, true),
-            ], 3, null, []);
+                // Issue 413: one being imported from a channel and one waiting, neither stuck, so
+                // no Retry: on a phone the badge, the title and the date share one line.
+                new("4", title, false, title, VideoImportStatus.GeneratingVocabulary, null, created, null, false),
+                new("5", title, false, title, VideoImportStatus.Pending, null, created, null, false),
+            ], 5, null, []);
         // A failed video (badge and Retry), an imported one, one being imported and a new one.
         var videos = new YouTubeChannelState(true, false, false, false, false, false, null,
             "https://www.youtube.com/@channel", "Korean", 24, true, true, true, null, false,
@@ -2534,16 +2545,42 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 new("d", title, "https://youtu.be/d", null),
             ], System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null, false, null, []);
         var wrapped = new List<string>();
+        // Issue 413: what each fixed-size item of these rows is for. Every row is also drawn
+        // with that one item's fixed size taken off (WithFixedSize(false) on the page's own
+        // row leaves the node as the view would build it without the call), and judged as
+        // NothingWraps judges: taller at its width than with room. "Needed" counts the drawings
+        // where that is so, which are the drawings that fail this case when the view loses the
+        // fixed size. ISSUE_413_DRAWN prints each one.
+        // The channel's video rows are drawn a second time in the room an iPhone's switch leaves
+        // (this host's toggle is a checkbox; the issue 308 case says where 63 was measured).
+        const double phoneSwitch = 63;
+        double hostToggle;
+        using (var alone = Views.HStack(Views.Toggle("Select", false, _ => { }).WithLabelsHidden()))
+        {
+            var mask = PaintedMask(alone, 200, 80);
+            var painted = Enumerable.Range(0, mask[0].Length).Where(x => mask.Any(line => line[x])).ToArray();
+            hostToggle = (painted[^1] + 1 - painted[0]) / (mask[0].Length / 200d);
+        }
+        if (hostToggle is < 8 or > phoneSwitch)
+            throw new Exception($"This host's toggle is {hostToggle:0.#} points wide: not the checkbox this case allows for.");
+        var needed = new Dictionary<string, int>();
+        var loosened = new Dictionary<string, int>();
+        var measured = new List<string>();
         foreach (var language in new[] { "en", "ko" })
         foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
-        foreach (var width in new[] { 330d, 402d, 951d })
+        // The page's width and its row's. The first three are drawn as before issue 413 (the row
+        // as wide as the page it was built for); the last is the narrowest page whose import row
+        // has all five cells on one line, with its Form row (768 less the margins and insets).
+        // Then the narrowest iPhone page of the issue 292 case with its Form row.
+        foreach (var (page, rowWidth) in new[] { (330d, 330d), (402d, 402d), (951d, 951d), (768d, 696d), (375d, 303d) })
         {
+            var width = rowWidth;
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
             string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
             if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
                 throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), width);
+                AppearanceSelection.Default.WithFontScale(scale)), page);
             SwiftView ImportRow(int index) =>
                 (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
                     .Invoke(null, [import, history, history.DisplayedImports[index], look, (Func<string, string>)Words, opens])!;
@@ -2567,21 +2604,75 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 if (high - roomy > 2)
                     wrapped.Add($"{what} ({language}, text size {scale:0.##}, {width} points) is {high:0.#} points high, and {roomy:0.#} when it is drawn {room} points wide, with room for every item at its own width");
             }
+            // The row with one item's fixed size off, at its width and with room.
+            void Without(string item, string what, Func<SwiftView> build, string id, double? at = null)
+            {
+                var width = at ?? rowWidth;
+                using var drawn = build();
+                using var withRoom = build();
+                if (Find(drawn, id) is not { FixedHorizontalSize: true } loose || Find(withRoom, id) is not { } roomyItem)
+                    return;
+                loose.WithFixedSize(false);
+                roomyItem.WithFixedSize(false);
+                var (high, roomy) = (PaintedHeight(drawn, width, 300), PaintedHeight(withRoom, room, 300));
+                loosened[item] = loosened.GetValueOrDefault(item) + 1;
+                if (high - roomy > 2)
+                    needed[item] = needed.GetValueOrDefault(item) + 1;
+                measured.Add($"{item} off, {what} ({language}, text size {scale:0.##}, a {page}-point page, a {width}-point row): {high:0.#} points high, {roomy:0.#} with room{(high - roomy > 2 ? ": WRAPS" : "")}");
+            }
             for (var index = 0; index < history.DisplayedImports.Length; index++)
             {
                 var at = index;
-                NothingWraps($"The import row {history.DisplayedImports[at].Status}", () => ImportRow(at),
-                    (row, wide) => PaintedHeight(row, wide, 300));
+                var imported = history.DisplayedImports[at];
+                var what = $"The import row {imported.Status}{(imported.IsStuck ? ", stuck" : "")}";
+                NothingWraps(what, () => ImportRow(at), (row, wide) => PaintedHeight(row, wide, 300));
+                var id = $"native.import.youtube.import.{imported.Id}";
+                Without("The import row's status badge", what, () => ImportRow(at), $"{id}.status");
+                Without("The import row's date", what, () => ImportRow(at), $"{id}.date");
+                Without("Retry in the import row", what, () => ImportRow(at), $"{id}.retry");
             }
             for (var index = 0; index < videos.Videos.Length; index++)
             {
                 var at = index;
-                NothingWraps($"The channel's video row {videos.Videos[at].ImportStatus?.ToString() ?? "New"}", () => VideoRow(at),
-                    (row, wide) => PaintedHeight(row, wide, 300));
+                var what = $"The channel's video row {videos.Videos[at].ImportStatus?.ToString() ?? "New"}";
+                NothingWraps(what, () => VideoRow(at), (row, wide) => PaintedHeight(row, wide, 300));
+                var beside = Math.Floor(width - (phoneSwitch - hostToggle));
+                NothingWraps($"{what}, beside an iPhone's switch ({beside} points)", () => VideoRow(at),
+                    (row, wide) => PaintedHeight(row, wide == room ? room : beside, 300));
+                using var probe = VideoRow(at);
+                foreach (var drawnAt in new[] { width, beside })
+                {
+                    foreach (var part in new[] { "imported", "failed", "importing" })
+                        if (FindEndingWith(probe, $".{part}") is { } badge)
+                            Without("The channel row's badge", what, () => VideoRow(at), badge, drawnAt);
+                    if (FindEndingWith(probe, ".retry") is { } retry)
+                        Without("Retry in the channel's video row", what, () => VideoRow(at), retry, drawnAt);
+                }
             }
-            NothingWraps("The import history in its Form", HistoryForm, (form, wide) => HeightOffCanvas(form, wide, 700));
-            NothingWraps("The channel's videos in their Form", DiscoveryForm, (form, wide) => HeightOffCanvas(form, wide, 700));
+            // The Forms are drawn as wide as the page.
+            NothingWraps("The import history in its Form", HistoryForm, (form, wide) => HeightOffCanvas(form, wide == room ? room : page, 700));
+            NothingWraps("The channel's videos in their Form", DiscoveryForm, (form, wide) => HeightOffCanvas(form, wide == room ? room : page, 700));
         }
+        static string? FindEndingWith(SwiftView view, string ending)
+        {
+            if (view.AccessibilityIdentifier is { } id && id.EndsWith(ending, StringComparison.Ordinal))
+                return id;
+            foreach (var child in view.Children)
+                if (FindEndingWith(child, ending) is { } found)
+                    return found;
+            return null;
+        }
+        if (Environment.GetEnvironmentVariable("ISSUE_413_DRAWN") is not null)
+        {
+            Console.WriteLine(string.Join(Environment.NewLine, measured));
+            foreach (var (item, count) in loosened)
+                Console.WriteLine($"     {item}: {needed.GetValueOrDefault(item)} of {count} drawings wrap without its fixed size.");
+        }
+        // The two whose comment in the view names a drawn row: were no drawing here to wrap
+        // without the fixed size, this case would pass with it taken off the view.
+        foreach (var item in new[] { "The import row's status badge", "The import row's date" })
+            if (needed.GetValueOrDefault(item) == 0)
+                throw new Exception($"{item} wraps in none of its {loosened.GetValueOrDefault(item)} drawings when its fixed size is taken off: this case would no longer fail if the view lost it.");
         if (wrapped.Count > 0)
             throw new Exception($"Something beside the title wrapped in {wrapped.Count} drawings: {string.Join("; ", wrapped)}.");
     }),
