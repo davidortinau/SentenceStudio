@@ -52,3 +52,4 @@ install after `scripts/ios-phone.sh` began to write it.
 ## Installs
 
 - 2026-11-30 01:41 UTC `d9cbf8ddaf323dad42ea75e29339d12dc07a1012` Merge pull request #441 from davidortinau/feedback/issue-433 (phone `Duotopia`)
+- 2026-11-30 13:24 UTC (7:24 AM CST Nov 30) `01fc3cb1d393b9fdd627dfcae7eee56a52d4bb28` Row test: a row that paints its own surface is compared by what is on it (issue 397) (#501) (phone `Duotopia`)
