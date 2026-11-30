@@ -1269,11 +1269,20 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         const double gap = 12, inset = 2 * (16 + 12), partSpacing = 4;
         var wrong = new List<string>();
         var (sideBySide, stacked) = (0, 0);
-        foreach (var theme in new[] { AppearanceSelection.Default.ThemeId, "brite" })
+        // Issue 401: flatly and vapor too, at the largest text size, in their own font (Lato).
+        // Not sketchy: there a link is 47.5 points high by itself, two of them one under the
+        // other come out a whole point over the sum this case judges by (198 against 197), and
+        // half a point is all it allows, so it cannot tell stacked links from a wrapped title.
+        // The issue 392 case below judges the row by its lines of ink, which does not depend
+        // on that sum: sketchy belongs there (issue 471).
+        var inThemes = new List<(string Look, bool OneRow, bool TwoRows, double High)>();
+        foreach (var theme in new[] { AppearanceSelection.Default.ThemeId, "brite", "flatly", "vapor" })
         foreach (var language in new[] { "en", "ko" })
         foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
         foreach (var screen in new[] { 402d, 375d, 330d })
         {
+            if (theme is "flatly" or "vapor" && scale != AppearanceSelection.MaxFontScale)
+                continue;
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
             string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
             var (copyTitle, reportTitle) = (Words("Coach_Copy"), Words("Coach_ReportResponse"));
@@ -1318,6 +1327,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             var twoRows = Math.Abs(both - inTwoRows) <= 0.5;
             if (Environment.GetEnvironmentVariable("ISSUE_335_DRAWN") is not null)
                 Console.WriteLine($"{at}: {(oneRow ? "one row" : twoRows ? "two rows" : "a title wraps")}; {drawn}");
+            inThemes.Add(($"{theme} at text size {scale:0.##}", oneRow, twoRows, both));
             if (!oneRow && !twoRows)
             {
                 wrong.Add($"{at}: a title wraps ({drawn})");
@@ -1343,6 +1353,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (needed >= room + 2 && !twoRows)
                 wrong.Add($"{at}: the two need {needed:0.#} of {room:0.#} points and are not stacked ({drawn})");
         }
+        foreach (var look in inThemes.GroupBy(bubble => bubble.Look))
+            Console.WriteLine($"     {look.Key}: {look.Count()} bubbles, the links in one row in {look.Count(bubble => bubble.OneRow)} and in two in {look.Count(bubble => bubble.TwoRows)}, a title wrapped in {look.Count(bubble => !bubble.OneRow && !bubble.TwoRows)}; the bubble is {look.Min(bubble => bubble.High):0.#} to {look.Max(bubble => bubble.High):0.#} points high.");
         if (wrong.Count > 0)
             throw new Exception(string.Join("; ", wrong) + ".");
         // Both arrangements must have been met, or the widths above no longer cover the fix.
@@ -1484,8 +1496,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         const double room = 1200;
         var wrong = new List<string>();
         var (stacked, sideBySide) = (0, 0);
+        // Issue 401: flatly, vapor and sketchy too, at the largest text size, in their own fonts.
+        var inThemes = new List<(string Look, double Submit, double Beside, bool Stacked)>();
         foreach (var language in new[] { "en", "ko" })
-        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (theme, scale) in RowLooks())
         foreach (var (page, width) in new[] { (330d, 330d), (402d, 402d), (951d, 951d), (375d, 343d), (402d, 370d) })
         {
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
@@ -1494,7 +1508,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (title == NativeText.QuizOverride || (language == "ko") != title.Any(letter => letter >= '가'))
                 throw new Exception($"The app's {language} strings were not read: the button beside Submit is \"{title}\".");
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), page);
+                RowSelection(theme, scale)), page);
             SwiftView SubmitRow(SwiftView? besideSubmit)
             {
                 var items = new List<SwiftView>();
@@ -1522,7 +1536,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             using var pairAgain = SubmitRow(QuizFeedbackView.Override(look, Words, () => { }));
             var rows = PaintedRows(pair, width, 600);
             var high = PaintedHeight(pairAgain, width, 600);
-            var at = $"{language}, text size {scale:0.##}, {width} points{(page == width ? "" : $" on a {page}-point screen")}";
+            var at = $"{theme}, {language}, text size {scale:0.##}, {width} points{(page == width ? "" : $" on a {page}-point screen")}";
+            inThemes.Add(($"{theme} at text size {scale:0.##}, {language}", submit.Width, beside.Width, oneRow > width));
             var drawn = $"painted {string.Join(" and ", rows.Select(row => $"{row.Right - row.Left:0.#} wide"))}, {high:0.#} high; Submit needs {submit.Width:0.#} by {submit.Height:0.#}, \"{title}\" {beside.Width:0.#} by {beside.Height:0.#}, one row {oneRow:0.#}";
             if (oneRow <= width)
             {
@@ -1543,6 +1558,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             else if (rows.Any(row => Math.Abs((row.Left + row.Right) / 2 - width / 2) > 2))
                 wrong.Add($"{at}: a stacked button is off the center ({drawn})");
         }
+        foreach (var look in inThemes.GroupBy(pair => pair.Look))
+            Console.WriteLine($"     {look.Key}: Submit is {look.Min(pair => pair.Submit):0.#} to {look.Max(pair => pair.Submit):0.#} points wide by itself and the button beside it {look.Min(pair => pair.Beside):0.#} to {look.Max(pair => pair.Beside):0.#}; stacked at {look.Count(pair => pair.Stacked)} of {look.Count()} widths.");
         if (wrong.Count > 0)
             throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
         if (stacked == 0 || sideBySide == 0)
@@ -2534,8 +2551,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 new("d", title, "https://youtu.be/d", null),
             ], System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null, false, null, []);
         var wrapped = new List<string>();
+        // Issue 401: flatly, vapor and sketchy too, at the largest text size, in their own fonts.
+        var inThemes = new List<(string Look, double High, double Roomy)>();
         foreach (var language in new[] { "en", "ko" })
-        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (theme, scale) in RowLooks())
         foreach (var width in new[] { 330d, 402d, 951d })
         {
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
@@ -2543,7 +2562,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
                 throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), width);
+                RowSelection(theme, scale)), width);
             SwiftView ImportRow(int index) =>
                 (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
                     .Invoke(null, [import, history, history.DisplayedImports[index], look, (Func<string, string>)Words, opens])!;
@@ -2563,9 +2582,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 using var drawn = build();
                 using var withRoom = build();
                 var (high, roomy) = (height(drawn, width), height(withRoom, room));
+                inThemes.Add(($"{theme} at text size {scale:0.##}", high, roomy));
                 // Taller only: with room more of the title shows, and its letters can reach lower.
                 if (high - roomy > 2)
-                    wrapped.Add($"{what} ({language}, text size {scale:0.##}, {width} points) is {high:0.#} points high, and {roomy:0.#} when it is drawn {room} points wide, with room for every item at its own width");
+                    wrapped.Add($"{what} ({theme}, {language}, text size {scale:0.##}, {width} points) is {high:0.#} points high, and {roomy:0.#} when it is drawn {room} points wide, with room for every item at its own width");
             }
             for (var index = 0; index < history.DisplayedImports.Length; index++)
             {
@@ -2582,6 +2602,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             NothingWraps("The import history in its Form", HistoryForm, (form, wide) => HeightOffCanvas(form, wide, 700));
             NothingWraps("The channel's videos in their Form", DiscoveryForm, (form, wide) => HeightOffCanvas(form, wide, 700));
         }
+        foreach (var look in inThemes.GroupBy(drawing => drawing.Look))
+            Console.WriteLine($"     {look.Key}: {look.Count()} rows and Forms at 330, 402 and 951 points, at most {look.Max(drawing => drawing.High - drawing.Roomy):0.#} points higher than with room for every item; {look.Count(drawing => drawing.High - drawing.Roomy > 2)} wrapped.");
         if (wrapped.Count > 0)
             throw new Exception($"Something beside the title wrapped in {wrapped.Count} drawings: {string.Join("; ", wrapped)}.");
     }),
@@ -2612,15 +2634,17 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         var (titled, blank) = (History(title), History(" "));
         var faults = new List<string>();
         var drawn = new List<string>();
+        // Issue 401: flatly, vapor and sketchy too, at the largest text size, in their own fonts.
+        var inThemes = new List<(string Look, double Width, double Left, double Right, double Title)>();
         foreach (var language in new[] { "en", "ko" })
-        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (theme, scale) in RowLooks())
         foreach (var page in new[] { 375d, 402d, 440d })
         {
             var width = page - 72;
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
             string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), page);
+                RowSelection(theme, scale)), page);
             bool[][] Draw(YouTubeImportState state, int index)
             {
                 var row = (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
@@ -2637,7 +2661,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 var (left, right) = (painted[0] / perPoint - margin, (painted[^1] + 1) / perPoint - margin);
                 var titleWidth = columns.Count(x => Enumerable.Range(0, with.Length).Any(y => with[y][x] != without[y][x])) / perPoint;
                 var lines = with.Count(line => line.Any(pixel => pixel)) / perPoint;
-                var what = $"The import row {titled.DisplayedImports[index].Status} ({language}, text size {scale:0.##}, a {page}-point page, a {width}-point row)";
+                inThemes.Add(($"{theme} at text size {scale:0.##}", width, left, right, titleWidth));
+                var what = $"The import row {titled.DisplayedImports[index].Status} ({theme}, {language}, text size {scale:0.##}, a {page}-point page, a {width}-point row)";
                 drawn.Add($"{what}: paint {left:0.#} to {right:0.#}, title {titleWidth:0.#}, {lines:0.#} high");
                 if (left < -1 || right > width + 1)
                     faults.Add($"{what} is painted from {left:0.#} to {right:0.#}, past its {width} points");
@@ -2648,6 +2673,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         }
         if (Environment.GetEnvironmentVariable("ISSUE_292_DRAWN") is not null)
             Console.WriteLine(string.Join(Environment.NewLine, drawn));
+        SayRowsInThemes(inThemes);
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count} rows: {string.Join("; ", faults)}.");
     }),
@@ -2701,8 +2727,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             throw new Exception($"This host's toggle is {hostToggle:0.#} points wide: not the checkbox this case allows for.");
         var faults = new List<string>();
         var drawn = new List<string> { $"This host's toggle is {hostToggle:0.#} points wide; an iPhone's switch is taken as {phoneSwitch}." };
+        // Issue 401: flatly, vapor and sketchy too, at the largest text size, in their own fonts.
+        var inThemes = new List<(string Look, double Width, double Left, double Right, double Title)>();
         foreach (var language in new[] { "en", "ko" })
-        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (theme, scale) in RowLooks())
         foreach (var page in new[] { 375d, 402d, 440d })
         {
             var width = Math.Floor(page - 72 - (phoneSwitch - hostToggle));
@@ -2711,7 +2739,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
                 throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), page);
+                RowSelection(theme, scale)), page);
             bool[][] Draw(string name, int index)
             {
                 var state = Videos(name, kinds[index].Retrying);
@@ -2729,7 +2757,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 var (left, right) = (painted[0] / perPoint - margin, (painted[^1] + 1) / perPoint - margin);
                 var titleWidth = columns.Count(x => Enumerable.Range(0, with.Length).Any(y => with[y][x] != without[y][x])) / perPoint;
                 var lines = with.Count(line => line.Any(pixel => pixel)) / perPoint;
-                var what = $"The channel's video row {kinds[index].What} ({language}, text size {scale:0.##}, a {page}-point page, {width} points beside an iPhone's switch)";
+                inThemes.Add(($"{theme} at text size {scale:0.##}", width, left, right, titleWidth));
+                var what = $"The channel's video row {kinds[index].What} ({theme}, {language}, text size {scale:0.##}, a {page}-point page, {width} points beside an iPhone's switch)";
                 drawn.Add($"{what}: paint {left:0.#} to {right:0.#}, title {titleWidth:0.#}, {lines:0.#} high");
                 if (left < -1 || right > width + 1)
                     faults.Add($"{what} is painted from {left:0.#} to {right:0.#}, past its {width} points");
@@ -2740,6 +2769,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         }
         if (Environment.GetEnvironmentVariable("ISSUE_308_DRAWN") is not null)
             Console.WriteLine(string.Join(Environment.NewLine, drawn));
+        SayRowsInThemes(inThemes);
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count - 1} rows: {string.Join("; ", faults)}.");
     }),
@@ -3569,6 +3599,29 @@ foreach (var (name, test) in cases)
 }
 Console.WriteLine($"{cases.Length - failures} passed, {failures} failed.");
 return failures == 0 ? 0 : 1;
+
+// Issue 401: the looks a case that measures a row draws it in. The default theme at the default
+// and the largest app text size, as before, and at the largest size the three themes whose
+// fonts are not the system's: Lato in flatly and vapor, Neucha and Cabin Sketch in sketchy
+// (SourceUiAppearance.FontPostScriptName). Before issue 337 these were drawn in a fallback font.
+static (string Theme, double Scale)[] RowLooks() =>
+[
+    (AppearanceSelection.Default.ThemeId, AppearanceSelection.DefaultFontScale),
+    (AppearanceSelection.Default.ThemeId, AppearanceSelection.MaxFontScale),
+    ("flatly", AppearanceSelection.MaxFontScale),
+    ("vapor", AppearanceSelection.MaxFontScale),
+    ("sketchy", AppearanceSelection.MaxFontScale),
+];
+
+static AppearanceSelection RowSelection(string theme, double scale) =>
+    new(theme, AppearanceSelection.Default.Mode, scale);
+
+// Says, for each theme and text size, how far the rows' paint went and how much title showed.
+static void SayRowsInThemes(IEnumerable<(string Look, double Width, double Left, double Right, double Title)> rows)
+{
+    foreach (var look in rows.GroupBy(row => row.Look))
+        Console.WriteLine($"     {look.Key}: {look.Count()} rows of {look.Min(row => row.Width):0.#} to {look.Max(row => row.Width):0.#} points, paint at most {look.Max(row => Math.Max(-row.Left, row.Right - row.Width)):0.#} points past an edge, the title {look.Min(row => row.Title):0.#} to {look.Max(row => row.Title):0.#} points wide.");
+}
 
 // Registers every font file in the bundle's Fonts folder for this process, as UIAppFonts does
 // for the iOS app (the project file bundles the app's own files).
