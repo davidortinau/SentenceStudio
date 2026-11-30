@@ -34,6 +34,17 @@ public static class NativeSliceRegistration
             sp.GetRequiredService<DeviceUserScopeProvider>(),
             sp.GetRequiredService<IPreferencesService>(),
             sp.GetRequiredService<ILogger<NativeSyncMonitor>>()));
+        // System notices (shown in Sam): the owner's store, and the rule that makes a sync
+        // that keeps failing into a notice.
+        services.TryAddSingleton<SentenceStudio.Native.Notices.NativeNoticeCenter>(sp =>
+            new SentenceStudio.Native.Notices.NativeNoticeCenter(
+                sp.GetRequiredService<DeviceUserScopeProvider>(),
+                sp.GetRequiredService<IPreferencesService>(),
+                sp.GetRequiredService<ILogger<SentenceStudio.Native.Notices.NativeNoticeCenter>>()));
+        services.TryAddSingleton<SentenceStudio.Native.Notices.NativeSyncNotices>(sp =>
+            new SentenceStudio.Native.Notices.NativeSyncNotices(
+                sp.GetRequiredService<NativeSyncMonitor>(),
+                sp.GetRequiredService<SentenceStudio.Native.Notices.NativeNoticeCenter>()));
         // Settings > About > What's New: the release notes built into the shared library.
         services.TryAddSingleton<ReleaseNotesService>();
         services.TryAddSingleton<INativeQuizAttemptCommitter, UnavailableNativeQuizAttemptCommitter>();

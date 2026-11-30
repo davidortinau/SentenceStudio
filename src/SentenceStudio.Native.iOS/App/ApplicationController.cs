@@ -238,9 +238,8 @@ internal sealed partial class ApplicationController : IDisposable
                 _dashboard = _services.Provider
                     .GetRequiredService<NativeDashboardPresenter>();
                 _dashboard.StateChanged += OnDashboardProgress;
-                // Background confirmation of local writes. Created before the session is
-                // restored so it sees the owner arrive; the service provider owns it.
-                _ = _services.Provider.GetRequiredService<NativeSyncMonitor>();
+                // Background confirmation of local writes and the notices that follow from it.
+                StartNotices(_services.Provider);
                 _authState = await _auth.RestoreAsync(_lifetime.Token);
                 await RouteAfterAuthAsync();
             }
@@ -319,6 +318,10 @@ internal sealed partial class ApplicationController : IDisposable
                 {
                     _busy = wasBusy;
                 }
+                // The owner and their profile pointer are both in place now. Whatever is still
+                // unconfirmed is tried at once; with nothing pending the monitor says so, which
+                // ends a sync notice kept from an earlier run of the app.
+                _syncMonitor?.Nudge();
             }
             RefreshSamAvailability();
         }
@@ -1398,6 +1401,7 @@ internal sealed partial class ApplicationController : IDisposable
         _quiz?.Dispose();
         ReleaseActivity();
         _activityToasts?.Dispose();
+        StopNotices();
         _libraryPairsToasts?.Dispose();
         _importContentToasts?.Dispose();
         _youTubeImportToasts?.Dispose();

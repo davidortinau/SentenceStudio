@@ -236,6 +236,7 @@ internal sealed partial class ApplicationScene : IDisposable
         if (themeChanged || modeChanged || fontScaleChanged)
             _renderedSamPanel = null;
         UpdateSam();
+        UpdateNoticeToast();
     }
 
     private void InstallTabs()
@@ -300,7 +301,11 @@ internal sealed partial class ApplicationScene : IDisposable
             _tabs.WithTabBarMinimizeBehavior(SwiftTabBarMinimizeBehavior.OnScrollDown);
         // The slot's answer when it cannot open Sam: not offered, offline or not reachable
         // (its title). It presents once, with the answer; checking is the busy overlay.
-        _samUnavailableNotice = Views.Alert(WrapWithSam(_tabs),
+        // A notice that just began is announced over the tab shell (and under Sam's panel).
+        var noticeToasts = Views.VStack().WithFlexibleWidth();
+        var shell = WrapWithSam(Views.Overlay(_tabs, noticeToasts, SwiftOverlayEdge.Top));
+        _noticeToastLayer = noticeToasts;
+        _samUnavailableNotice = Views.Alert(shell,
                 _app.SamSlotNoticeText, string.Empty,
                 Views.Button(localize("Common_Close"), _app.DismissSamUnavailableNotice)
                     .WithAccessibilityIdentifier("native.tab.sam.unavailable.close"))
