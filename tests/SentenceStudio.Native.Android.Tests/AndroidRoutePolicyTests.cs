@@ -74,13 +74,12 @@ public sealed class AndroidRoutePolicyTests
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!;
         var source = File.ReadAllText(Path.Combine(root, "AndroidSliceShell.cs"));
-        var handle = source[source.IndexOf("public bool HandleBack()", StringComparison.Ordinal)
-            ..source.IndexOf("public void SignIn()", StringComparison.Ordinal)];
+        var handle = SourceSlice.Between(source,
+            "public bool HandleBack()", "public void SignIn()");
         Assert.Contains("BackFromQuiz();", handle);
         var quiz = File.ReadAllText(Path.Combine(root, "AndroidSliceShell.Quiz.cs"));
-        var back = quiz[quiz.IndexOf("private void BackFromQuiz()", StringComparison.Ordinal)
-            ..quiz.IndexOf("private async Task ReportQuizPhotoRenderedAsync(",
-                StringComparison.Ordinal)];
+        var back = SourceSlice.Between(quiz,
+            "private void BackFromQuiz()", "private async Task ReportQuizPhotoRenderedAsync(");
         Assert.Contains("await _quiz.BackAsync(cancellationToken)", back);
         Assert.Contains("AndroidQuizTurnPolicy.BackLeavesQuiz(state)", back);
         Assert.Contains("await ApplyQuizStateAsync(state, cancellationToken)", back);
