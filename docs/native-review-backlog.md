@@ -608,28 +608,40 @@ Captain's request:
   `NativeVocabularyRouteTests.DelayedCatalogCompletion_ReprojectsMountedPhoneChoicesWithoutResettingDraft`
   (with the five already listed: 473 passed, 6 failed).
 
-## Background sync monitor (2026-11-30, review of `feat/honest-sync`)
+## SwiftUI's font weight warning in the iOS app's own output (issue 402, read 2026-11-30)
 
-- **Screens run their own confirmed syncs beside the monitor.** The capture-revision,
-  `SynchronizeAsync`, `MarkConfirmedIfUnchanged` sequence is repeated in
-  `NativeDashboardPresenter` (two places), `NativeResourcePresenter`, `NativeAuthPresenter`,
-  `NativeQuizPresenter` and `NativeSamPresenter`, and a screen's failed sync does not reach
-  `NativeSyncMonitor.Status`. Planned with Sam's notifications: route or observe these through
-  the monitor so the notice counts every failure.
-- **The first Study load after sign-in syncs twice.** `LoadAfterSignInAsync` runs a full
-  `RefreshAsync` after the first load "so the pending caption reflects the real outcome"; sign-in
-  has already synced, and iOS no longer draws that caption. Android still does.
-- **The server-unreachable window and the monitor's retries.** A timed-out attempt records a
-  failure in `NativeServerReachability`, and for the next 45 seconds every confirmed sync
-  (the monitor's own 5 and 15 second retries, a Study Refresh) returns `Unconfirmed` without
-  contacting the server. The monitor's `FailedAttempts` counts those. A sync the learner asks
-  for should skip the window; planned with the Sync now button.
-- **A background confirmation marks the Library list stale.** `MarkConfirmedIfUnchanged` moves
-  the pending-writes revision, which `NativeResourcePresenter.ListSourceVersion` reads as "rows
-  may have changed", so the list is read again once after each confirmation with no change.
-- **Tests failing on `main` (`df7b42ba`, Lilliput), unchanged by this branch.** Native tests,
-  12: the "ATermStoredWithWhiteSpace" cases in the Translation, Reading, Minimal Pairs,
-  Writing, vocabulary store, word cleanup and stored-term audio tests, plus
-  `EditorAudio_AClipWhoseFileIsGone_IsUnavailable` and `EditorAudio_AClipFileThatIsNotAudio_IsUnavailable`.
-  iOS tests, 2: `NativeHeadContractTests.TypedAnswer_IsClearedForEveryNewTurnOnManualNextAndAutoAdvance`
-  and `NativeVocabularyRouteTests.Coordinator_IsTheSharedBrowserWithStoreWorkOffTheMainThread`.
+Nothing to fix: the native iOS app does not print "Unable to update Font Descriptor's weight" in
+the sketchy or the flatly theme. Follow-up to issue 337 (pull request 373), which found the line
+in the view test program only.
+
+- **What ran.** The Debug app at `01fc3cb1` on the session simulator (iPad Pro 11-inch (M5),
+  iOS 27.2, build 24B8117) against a session stack, signed in as the empty test account, dark
+  mode, text size 100%, English. The installed bundle has the six files under `Fonts/` and all
+  six in `UIAppFonts`.
+- **Sketchy.** Settings (Appearance, About, Profile), Library, the Sam panel and the new-user
+  Study page were opened. Seen in the screenshots: body text, buttons, chips and inputs in
+  Neucha, the Study page's headings ("Start Your Language Journey", "Quick Start", "Create Your
+  Own") in Cabin Sketch. The warning: 0 lines on the app's standard output, 0 on its standard
+  error, 0 in the simulator's log.
+- **Flatly.** The same screens, texts in Lato. 0 lines in all three places.
+- **Where the line goes.** SwiftUI prints it on the process's standard output and nowhere else.
+  `xcrun simctl spawn <UDID> log show --predicate 'eventMessage CONTAINS "Font Descriptor"'`
+  finds nothing even when it is printed, so that command alone proves nothing. Read the output
+  instead: `xcrun simctl launch --terminate-running-process --stdout=/tmp/x/app.out
+  --stderr=/tmp/x/app.err <UDID> com.simplyprofound.sentencestudio.native.debug` writes them
+  under the simulator's own data folder
+  (`~/Library/Developer/CoreSimulator/Devices/<UDID>/data/tmp/x/`).
+- **The control.** With `UIAppFonts` taken out of the installed copy's `Info.plist` (nothing
+  else changed) and the app started again, opening Appearance and choosing sketchy printed the
+  line 35 times on standard output, for Lato-Regular (18), Neucha (8), Lato-Bold (4),
+  CabinSketch-Bold (3) and CabinSketch-Regular (2), at weights 0.0, 0.23, 0.3 and 0.4, and the
+  simulator's log still had none. With the file put back and the app started again in sketchy:
+  0 lines. So the line means a named font is not registered, as pull request 373 concluded.
+- **Not seen.** A link button (`SourceUiStyle.TextLinkButton`) is drawn only under a reply of
+  Sam's, which the session stack cannot produce; the view test case "Fonts: a themed text is
+  drawn in the font its theme names, without SwiftUI's weight warning (issue 337)" draws one
+  with the fonts registered. Vapor, light mode, other text sizes, Korean, a phone and a
+  Release build were not run.
+- **Another line, not this one.** CoreText logged "Client requested name ".SFCompact", it will
+  get TimesNewRomanPSMT" in the app's process twice, each time as a text field took focus and
+  the keyboard came up. Nothing in the app or the bridge names that font. Who asks is not known.
