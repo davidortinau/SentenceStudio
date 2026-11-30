@@ -192,12 +192,10 @@ public sealed class NativeSwiftUIPresentationContractTests
             "ImportVocabularyTextAsync", "ImportVocabularyFileAsync"
         })
         {
-            var start = coordinator.IndexOf($"private async Task {operation}(",
-                StringComparison.Ordinal);
-            Assert.True(start >= 0, $"Missing Resources operation {operation}");
-            var next = coordinator.IndexOf("\n    private ", start + 1,
-                StringComparison.Ordinal);
-            var body = coordinator[start..(next < 0 ? coordinator.Length : next)];
+            // To the next private member, or to the end of the source for the last one.
+            var rest = SourceSlice.From(coordinator, $"private async Task {operation}(");
+            var next = rest.IndexOf("\n    private ", 1, StringComparison.Ordinal);
+            var body = next < 0 ? rest : rest[..next];
             Assert.Contains("IsCurrentForm(formGeneration, selectedId)", body);
         }
     }

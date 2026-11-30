@@ -368,13 +368,9 @@ public sealed class NativePreviewRestartTests
         var controller = File.ReadAllText(Path.GetFullPath(Path.Combine(
             Path.GetDirectoryName(CurrentFile())!,
             "../../src/SentenceStudio.Native.iOS/App/ApplicationController.Quiz.cs")));
-        var start = controller.IndexOf("if (fixture.Surface == \"mc-feedback\")",
-            StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        var answer = controller.IndexOf("await AnswerPreviewQuestionAsync(provider);",
-            start, StringComparison.Ordinal);
-        Assert.True(answer > start);
-        var guardedPreview = controller[start..answer];
+        var guardedPreview = SourceSlice.FromTo(controller,
+            "if (fixture.Surface == \"mc-feedback\")",
+            "await AnswerPreviewQuestionAsync(provider);");
         Assert.Contains("Phase: NativePhase.Feedback, Mode: \"MultipleChoice\"",
             guardedPreview);
         Assert.Contains("RequiresCorrection: false", guardedPreview);
@@ -388,13 +384,9 @@ public sealed class NativePreviewRestartTests
         var controller = File.ReadAllText(Path.GetFullPath(Path.Combine(
             Path.GetDirectoryName(CurrentFile())!,
             "../../src/SentenceStudio.Native.iOS/App/ApplicationController.Quiz.cs")));
-        var start = controller.IndexOf(
+        var isolated = SourceSlice.FromTo(controller,
             "if (fixture.Surface is \"mc-style-feedback-correct\"",
-            StringComparison.Ordinal);
-        var next = controller.IndexOf("if (fixture.Surface is \"question\"",
-            start, StringComparison.Ordinal);
-        Assert.True(start >= 0 && next > start);
-        var isolated = controller[start..next];
+            "if (fixture.Surface is \"question\"");
         Assert.Contains(
             "if (_quizState is { Phase: NativePhase.Ready, Mode: \"MultipleChoice\" })",
             isolated);
