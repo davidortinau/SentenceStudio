@@ -689,11 +689,11 @@ else
                                 <span class="badge @GetEncodingBadgeClass(item)">@item.EncodingLabel</span>
                                 @if (item.IsKnown)
                                 {
-                                    <span class="badge bg-success" title="Mastered through practice and verified">Known</span>
+                                    <span class="badge bg-success" title="Mastered through practice and verified">@Localize["Vocabulary_Known"]</span>
                                 }
                                 else
                                 {
-                                    <span class="badge @GetStatusBadgeClass(item)" title="@GetStatusTooltip(item)">@item.StatusText</span>
+                                    <span class="badge @GetStatusBadgeClass(item)" title="@GetStatusTooltip(item)">@GetStatusLabel(item)</span>
                                 }
                             </div>
                         </div>
@@ -704,11 +704,11 @@ else
                             }
                             @if (item.IsOrphaned)
                             {
-                                <small class="text-warning"><i class="bi bi-exclamation-triangle"></i> Orphaned</small>
+                                <small class="text-warning"><i class="bi bi-exclamation-triangle"></i> @Localize["Vocabulary_OrphanedBadge"]</small>
                             }
                             else
                             {
-                                <small class="text-secondary-ss"><i class="bi bi-book me-1"></i>@item.AssociatedResources.Count resource(s)</small>
+                                <small class="text-secondary-ss"><i class="bi bi-book me-1"></i>@string.Format(Localize["Vocabulary_ResourcesCount"], item.AssociatedResources.Count)</small>
                             }
                             @if (!string.IsNullOrWhiteSpace(item.Word.Lemma))
                             {
@@ -745,11 +745,11 @@ else
                         <span class="badge @GetEncodingBadgeClass(item)">@item.EncodingLabel</span>
                         @if (item.IsKnown)
                         {
-                            <span class="badge bg-success">Known</span>
+                            <span class="badge bg-success">@Localize["Vocabulary_Known"]</span>
                         }
                         else
                         {
-                            <span class="badge @GetStatusBadgeClass(item)">@item.StatusText</span>
+                            <span class="badge @GetStatusBadgeClass(item)">@GetStatusLabel(item)</span>
                         }
                     </button>
             </Virtualize>
@@ -1073,7 +1073,13 @@ else
                 break;
 
             case "status":
-                var statuses = new[] { ("known", "Known"), ("learning", "Learning"), ("unknown", "Unknown") };
+                // The value is the filter's own word; only the label is in the learner's language.
+                var statuses = new[]
+                {
+                    ("known", Localize["Vocabulary_Known"]),
+                    ("learning", Localize["Vocabulary_Learning"]),
+                    ("unknown", Localize["Vocabulary_Unknown"])
+                };
                 autocompleteSuggestions = statuses
                     .Where(s => string.IsNullOrEmpty(partial) || s.Item1.Contains(partial))
                     .Select(s => AutocompleteSuggestion.ForStatus(s.Item1, s.Item2))
@@ -1583,6 +1589,14 @@ else
         "Learning" => "bg-primary",
         _ => "bg-secondary"
     };
+
+    // StatusText is the internal value the filters, counts and switches compare; this is what a row shows.
+    private string GetStatusLabel(VocabularyCardItem item) => Localize[item.StatusText switch
+    {
+        "Known" => "Vocabulary_Known",
+        "Learning" => "Vocabulary_Learning",
+        _ => "Vocabulary_Unknown"
+    }];
 
     private static string GetStatusIcon(VocabularyCardItem item) => item.StatusText switch
     {

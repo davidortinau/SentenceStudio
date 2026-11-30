@@ -272,6 +272,68 @@ internal sealed class ActivityTestRenderer : Renderer
         }
     }
 
+    /// <summary>The first component under <paramref name="componentId"/> that <paramref name="match"/> accepts.</summary>
+    public IComponent? FindComponent(int componentId, Func<IComponent, bool> match)
+    {
+        var frames = GetCurrentRenderTreeFrames(componentId);
+        for (var i = 0; i < frames.Count; i++)
+        {
+            ref readonly var frame = ref frames.Array[i];
+            if (frame.FrameType != RenderTreeFrameType.Component)
+                continue;
+            if (match(frame.Component))
+                return frame.Component;
+            var nested = FindComponent(frame.ComponentId, match);
+            if (nested is not null)
+                return nested;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The text inside each <paramref name="element"/> whose <paramref name="attribute"/> passes
+    /// <paramref name="matches"/>, in the component and its children. An element with nothing
+    /// computed in it is rendered as markup and is not found here: read <see cref="RenderedText"/> for it.
+    /// </summary>
+    public List<string> ElementTexts(int componentId, string element, string attribute, Func<string, bool> matches)
+    {
+        var texts = new List<string>();
+        CollectElementTexts(componentId, element, attribute, matches, texts);
+        return texts;
+    }
+
+    private void CollectElementTexts(int componentId, string element, string attribute,
+        Func<string, bool> matches, List<string> texts)
+    {
+        var frames = GetCurrentRenderTreeFrames(componentId);
+        for (var i = 0; i < frames.Count; i++)
+        {
+            ref readonly var frame = ref frames.Array[i];
+            if (frame.FrameType == RenderTreeFrameType.Component)
+            {
+                CollectElementTexts(frame.ComponentId, element, attribute, matches, texts);
+                continue;
+            }
+            if (frame.FrameType != RenderTreeFrameType.Element || frame.ElementName != element)
+                continue;
+
+            var end = i + frame.ElementSubtreeLength;
+            var matched = false;
+            var text = new StringBuilder();
+            for (var j = i + 1; j < end; j++)
+            {
+                ref readonly var inner = ref frames.Array[j];
+                if (inner.FrameType == RenderTreeFrameType.Attribute && inner.AttributeName == attribute
+                    && matches(Convert.ToString(inner.AttributeValue) ?? string.Empty))
+                    matched = true;
+                else if (inner.FrameType == RenderTreeFrameType.Text)
+                    text.Append(inner.TextContent);
+            }
+            if (matched)
+                texts.Add(text.ToString().Trim());
+        }
+    }
+
     private ulong? FindClickHandler(int componentId, string attribute, string value)
     {
         var frames = GetCurrentRenderTreeFrames(componentId);
