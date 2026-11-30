@@ -329,3 +329,37 @@ than being inserted locally without their vocabulary dependencies. Ownerless
 delete tombstones are also withheld, so deletion convergence needs a
 separate release solution. No user rows, existing sync anchors, preferences,
 or app data were cleared to make the current slice work.
+
+## Background confirmation of local writes (2026-11-30)
+
+A local write sets the owner's pending flag (`NativePendingWrites.MarkPending`). The
+repository's fire-and-forget trigger uploads the row but returns no receipt, so the flag used
+to stay set until a screen ran a confirmed sync (the Study page's Refresh, sign-in, the end of
+a quiz, the Resources refresh, Sam's pre-turn check). The Study page therefore showed
+"Sync is pending" after ordinary use even when the server already had everything.
+
+`NativeSyncMonitor` (`src/SentenceStudio.Native/NativeSyncMonitor.cs`, a singleton the iOS head
+creates before it restores the session) confirms those writes in the background:
+
+- About four seconds after a write it runs `INativeSyncReadiness.SynchronizeAsync` for the
+  published, active owner and calls `MarkConfirmedIfUnchanged` on `Confirmed`. A write that
+  landed during the run keeps the flag set and gets its own pass four seconds later; when
+  writes keep arriving pass after pass (a quiz in progress) the passes are 20 seconds apart.
+- While the outcome is `Offline` or `Unconfirmed` it retries after 5, 15, 30 and then every
+  60 seconds. `Nudge()` cuts the present wait, or the next one, short.
+- A newly published owner's leftover writes are tried after the same four-second wait, not at
+  once: sign-in publishes the owner just before it clears the flag for its own confirmed sync.
+- One attempt runs at a time; `SyncNowAsync()` joins the running one, and when it fails with
+  nothing pending the monitor keeps retrying until a sync confirms. An owner switch or sign-out
+  during an attempt records nothing for either owner.
+- `Status` and `Changed` expose pending writes, the last outcome, the last confirmed time and
+  the start of the present run of failures. Sam's notifications will read these.
+
+Screens still run their own confirmed syncs through `INativeSyncReadiness` (Study Refresh,
+Resources, sign-in, quiz end, Sam's pre-turn check). Their outcome reaches the monitor's status
+only when it clears the flag; a failed screen sync is not yet reported there.
+
+The Study page no longer draws the sync caption on iOS, so until Sam's notifications exist a
+Study Refresh that cannot reach the server shows no message: the page keeps the data on the
+phone. The `NativePhase.PendingSync` card (a device with no data yet, with Retry) is
+unchanged. Android does not create the monitor yet and still draws its dashboard status line.

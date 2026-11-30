@@ -26,6 +26,14 @@ public static class NativeSliceRegistration
         services.TryAddSingleton<NativePendingWrites>(sp =>
             new NativePendingWrites().UsePersistentStore(
                 sp.GetRequiredService<IPreferencesService>()));
+        // The one owner of sync status: confirms a sync in the background after a local write.
+        // A head resolves it at start-up when it has an API to sync with.
+        services.TryAddSingleton<NativeSyncMonitor>(sp => new NativeSyncMonitor(
+            sp.GetRequiredService<NativePendingWrites>(),
+            sp.GetRequiredService<INativeSyncReadiness>(),
+            sp.GetRequiredService<DeviceUserScopeProvider>(),
+            sp.GetRequiredService<IPreferencesService>(),
+            sp.GetRequiredService<ILogger<NativeSyncMonitor>>()));
         // Settings > About > What's New: the release notes built into the shared library.
         services.TryAddSingleton<ReleaseNotesService>();
         services.TryAddSingleton<INativeQuizAttemptCommitter, UnavailableNativeQuizAttemptCommitter>();

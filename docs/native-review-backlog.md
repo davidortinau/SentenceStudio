@@ -607,3 +607,29 @@ Captain's request:
   Word editor cases already listed: 27 passed, 4 failed before this branch). iOS tests:
   `NativeVocabularyRouteTests.DelayedCatalogCompletion_ReprojectsMountedPhoneChoicesWithoutResettingDraft`
   (with the five already listed: 473 passed, 6 failed).
+
+## Background sync monitor (2026-11-30, review of `feat/honest-sync`)
+
+- **Screens run their own confirmed syncs beside the monitor.** The capture-revision,
+  `SynchronizeAsync`, `MarkConfirmedIfUnchanged` sequence is repeated in
+  `NativeDashboardPresenter` (two places), `NativeResourcePresenter`, `NativeAuthPresenter`,
+  `NativeQuizPresenter` and `NativeSamPresenter`, and a screen's failed sync does not reach
+  `NativeSyncMonitor.Status`. Planned with Sam's notifications: route or observe these through
+  the monitor so the notice counts every failure.
+- **The first Study load after sign-in syncs twice.** `LoadAfterSignInAsync` runs a full
+  `RefreshAsync` after the first load "so the pending caption reflects the real outcome"; sign-in
+  has already synced, and iOS no longer draws that caption. Android still does.
+- **The server-unreachable window and the monitor's retries.** A timed-out attempt records a
+  failure in `NativeServerReachability`, and for the next 45 seconds every confirmed sync
+  (the monitor's own 5 and 15 second retries, a Study Refresh) returns `Unconfirmed` without
+  contacting the server. The monitor's `FailedAttempts` counts those. A sync the learner asks
+  for should skip the window; planned with the Sync now button.
+- **A background confirmation marks the Library list stale.** `MarkConfirmedIfUnchanged` moves
+  the pending-writes revision, which `NativeResourcePresenter.ListSourceVersion` reads as "rows
+  may have changed", so the list is read again once after each confirmation with no change.
+- **Tests failing on `main` (`df7b42ba`, Lilliput), unchanged by this branch.** Native tests,
+  12: the "ATermStoredWithWhiteSpace" cases in the Translation, Reading, Minimal Pairs,
+  Writing, vocabulary store, word cleanup and stored-term audio tests, plus
+  `EditorAudio_AClipWhoseFileIsGone_IsUnavailable` and `EditorAudio_AClipFileThatIsNotAudio_IsUnavailable`.
+  iOS tests, 2: `NativeHeadContractTests.TypedAnswer_IsClearedForEveryNewTurnOnManualNextAndAutoAdvance`
+  and `NativeVocabularyRouteTests.Coordinator_IsTheSharedBrowserWithStoreWorkOffTheMainThread`.
