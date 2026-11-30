@@ -128,12 +128,12 @@ public class SmartResourceService
 
             if (firstFailure is not null)
             {
-                throw firstFailure;
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(firstFailure).Throw();
             }
 
             _refreshes.AddOrUpdate(learner, 1, (_, count) => count + 1);
 
-            _logger.LogInformation("Smart resources filled after seeding: {Count}", toFill.Count);
+            _logger.LogInformation("Smart resources brought up to date: {Count}", toFill.Distinct(StringComparer.Ordinal).Count());
         }
         catch (Exception ex)
         {

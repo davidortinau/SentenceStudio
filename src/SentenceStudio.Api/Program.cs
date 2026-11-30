@@ -413,6 +413,13 @@ builder.Services.AddSingleton<SentenceStudio.Services.Plans.IPlanCopyProvider,
 builder.Services.AddSingleton<LearningResourceRepository>();
 builder.Services.AddSingleton<SkillProfileRepository>();
 
+// The smart lists (Daily Review, New Words and the rest). Plan generation here calls
+// UserProfileRepository.EnsureSmartResourcesAsync, which does nothing without this service, so
+// for a learner who only uses a native app nothing on the server ever refilled the lists the
+// app syncs down (issue 490). With it, generating the day's plan brings them up to date.
+// Every call it makes passes the learner's ID (see the note above).
+builder.Services.AddSingleton<SentenceStudio.Services.SmartResourceService>();
+
 // DeterministicPlanBuilder is Scoped on the API because it resolves the
 // per-request IPlanDateContext from the injected IServiceProvider; AppLib
 // registers it Singleton because its IPlanDateContext is transient-from-
