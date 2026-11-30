@@ -35,6 +35,7 @@ internal static class AiResponseTypeRegistry
             typeof(VocabularyExtractionResponse),
             typeof(WordAssociationGradeResponse),
             typeof(GeneratedExampleSentencesDto),
+            typeof(TranslationCheckDto),
         };
 
         var map = new Dictionary<string, Type>(StringComparer.Ordinal);

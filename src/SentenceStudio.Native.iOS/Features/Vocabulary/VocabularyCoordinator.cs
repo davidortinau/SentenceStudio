@@ -21,6 +21,8 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
     private readonly List<SwiftView> _saveButtons = [];
     /// <summary>Check Translation as last drawn (the terms card draws it again with each result).</summary>
     private SwiftView? _checkTranslationButton;
+    /// <summary>Use Suggested Translation as last drawn; null when the card shows none.</summary>
+    private SwiftView? _useSuggestedTranslationButton;
     /// <summary>The drawn editor's cards and label that change in place (VocabularyWordEditView.Section).</summary>
     private readonly Dictionary<VocabularyEditSection, SwiftView> _sections = [];
     /// <summary>The drawn Reference Sentences buttons whose availability follows typing.</summary>
@@ -411,6 +413,7 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
     {
         _saveButtons.Clear();
         _checkTranslationButton = null;
+        _useSuggestedTranslationButton = null;
         _sections.Clear();
         _exampleButtons.Clear();
         _formStyle = style;
@@ -446,7 +449,8 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
             Discard: DiscardEdits,
             CheckTranslation: () => Run(CheckTranslationAsync),
             UseSuggestedTranslation: UseSuggestedTranslation,
-            RegisterCheckTranslation: view => _checkTranslationButton = view);
+            RegisterCheckTranslation: view => _checkTranslationButton = view,
+            RegisterUseSuggestedTranslation: view => _useSuggestedTranslationButton = view);
         var form = VocabularyWordEditView.Page(EditState, style, Text, _formActions);
         UpdateSaveButtons();
         return form;
@@ -628,8 +632,9 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
     }
 
     /// <summary>
-    /// The toolbar's plain Save follows the one Save rule as the learner types, and Check
-    /// Translation its own (both terms).
+    /// The toolbar's plain Save follows the one Save rule as the learner types, Check
+    /// Translation its own (both terms), and Use Suggested Translation its own (the target term
+    /// and language that were checked).
     /// </summary>
     private void UpdateSaveButtons()
     {
@@ -640,6 +645,8 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
             button.IsEnabled = enabled;
         if (_checkTranslationButton is { } check)
             check.IsEnabled = EditState.CanCheckTranslation;
+        if (_useSuggestedTranslationButton is { } use)
+            use.IsEnabled = EditState.CanUseSuggestedTranslation;
     }
 
     /// <summary>Add, an edit's Save and each Keep need a sentence (source), checked as the learner types.</summary>

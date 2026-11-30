@@ -306,12 +306,13 @@ public interface INativeResourceStore
     /// <summary>
     /// Check Translation (issue 495): asks the AI, as the owner, whether
     /// <paramref name="nativeTerm"/> translates <paramref name="targetTerm"/> (the terms as the
-    /// editor shows them; nothing is saved). Null when the AI gave no usable reply; throws when
-    /// it could not be asked.
+    /// editor shows them; nothing is saved), with the native language of the owner's profile
+    /// (English when it has none). Null when the AI gave no usable reply; throws when it could
+    /// not be asked.
     /// </summary>
     Task<SentenceStudio.Services.VocabularyTranslationCheckResult?> CheckOwnedTranslationAsync(
         string owner, string targetTerm, string nativeTerm, string targetLanguage,
-        string nativeLanguage, CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken) =>
         throw new NotSupportedException("Translation checks are not available from this store.");
 
     Task<NativeVocabularyDuplicateScan> FindOwnedVocabularyDuplicatesAsync(

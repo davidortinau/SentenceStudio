@@ -60,6 +60,13 @@ internal sealed record VocabularyBrowserEdit(
         && Draft is { } draft && !string.IsNullOrWhiteSpace(draft.TargetTerm)
         && !string.IsNullOrWhiteSpace(draft.NativeTerm);
 
+    /// <summary>
+    /// Use Suggested Translation can run now: the last check suggested one for the target term
+    /// and language the editor still shows, and nothing holds the editor.
+    /// </summary>
+    internal bool CanUseSuggestedTranslation => !Saving && !Deleting && !HandingOff
+        && TranslationCheck is { Checking: false } check && check.SuggestionAppliesTo(Draft);
+
     /// <summary>A status action (Mark Known, Practice again, Start over) can run now.</summary>
     internal bool CanMark => !Creating && !Marking && !Saving && !Deleting && !HandingOff
         && Detail is not null;

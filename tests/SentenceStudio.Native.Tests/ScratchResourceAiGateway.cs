@@ -36,6 +36,13 @@ internal sealed class ScratchResourceAiGateway : IAiGatewayClient, IOwnerBoundNa
     /// <summary>The reply to a translation check prompt (issue 495); a failure when set.</summary>
     public TranslationCheckDto? TranslationCheckResponse { get; set; }
     public Exception? TranslationCheckFailure { get; set; }
+    /// <summary>Holds a translation check's reply until it is released.</summary>
+    public TaskCompletionSource? TranslationCheckGate { get; set; }
+    /// <summary>
+    /// When set, a translation check goes through this gateway (the real one over a scripted
+    /// API) instead of the canned reply, so the request and the reply cross the real client.
+    /// </summary>
+    public IOwnerBoundNativeAiGateway? TranslationCheckThrough { get; set; }
     public string? LastPrompt { get; private set; }
     public string? LastOwner { get; private set; }
 
@@ -43,6 +50,12 @@ internal sealed class ScratchResourceAiGateway : IAiGatewayClient, IOwnerBoundNa
         string owner, string prompt, CancellationToken cancellationToken)
     {
         LastOwner = owner;
+        if (typeof(T) == typeof(TranslationCheckDto) && TranslationCheckThrough is { } real)
+        {
+            Calls++;
+            LastPrompt = prompt;
+            return real.SendPromptAsync<T>(owner, prompt, cancellationToken);
+        }
         return SendPromptAsync<T>(prompt, cancellationToken: cancellationToken);
     }
 
@@ -76,6 +89,8 @@ internal sealed class ScratchResourceAiGateway : IAiGatewayClient, IOwnerBoundNa
         }
         if (typeof(T) == typeof(GeneratedExampleSentencesDto))
             return (T?)(object?)ExampleResponse;
+        if (typeof(T) == typeof(TranslationCheckDto) && TranslationCheckGate is { } checkGate)
+            await checkGate.Task.WaitAsync(cancellationToken);
         if (typeof(T) == typeof(TranslationCheckDto))
             return TranslationCheckFailure is { } failure
                 ? throw failure : (T?)(object?)TranslationCheckResponse;

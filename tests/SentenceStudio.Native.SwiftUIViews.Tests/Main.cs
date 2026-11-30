@@ -633,11 +633,16 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         }
         var suggestion = new VocabularyTranslationCheckState(false,
             VocabularyTranslationCheckOutcome.Suggestion, "따라 말하다", "do",
-            "to repeat (after someone)", "It means saying something after another person.");
+            "to repeat (after someone)", "It means saying something after another person.",
+            VocabularyTranslationCheckState.LanguageOf(open.Draft!));
         string Words(string key) => key == "VocabWordEdit_TranslationSuggestion"
             ? "{0} is not {1}: {2}" : key;
-        using (var suggested = VocabularyWordEditView.Page(
-                   open with { TranslationCheck = suggestion }, style, Words, actions))
+        // The editor shows the term that was checked.
+        var checkedWord = open with
+        {
+            Draft = open.Draft! with { TargetTerm = "따라 말하다" }, TranslationCheck = suggestion
+        };
+        using (var suggested = VocabularyWordEditView.Page(checkedWord, style, Words, actions))
         {
             var result = Find(suggested, "native.vocabulary.edit.translation.result")
                 ?? throw new Exception("The check's result is missing.");
@@ -651,6 +656,14 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             Assert(use.IsEnabled && EveryText(use).Contains("VocabWordEdit_UseSuggestedTranslation"));
             var terms = Parent(suggested, "native.vocabulary.edit.translation.use")!;
             Assert(terms.Kind == "section" && terms.Text == "VocabWordEdit_VocabularyTerms");
+        }
+        // Another target term in the field: the result stays to read, and Use waits.
+        using (var other = VocabularyWordEditView.Page(
+                   checkedWord with { Draft = checkedWord.Draft! with { TargetTerm = "물" } },
+                   style, Words, actions))
+        {
+            Assert(Find(other, "native.vocabulary.edit.translation.result") is not null);
+            Assert(!Find(other, "native.vocabulary.edit.translation.use")!.IsEnabled);
         }
         // Checking: the button waits and says so; a right translation offers nothing to use.
         using (var checking = VocabularyWordEditView.Page(open with

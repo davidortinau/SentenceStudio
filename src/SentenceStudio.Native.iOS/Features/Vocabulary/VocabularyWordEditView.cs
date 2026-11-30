@@ -21,7 +21,8 @@ internal sealed record VocabularyEditActions(
     Action? Discard = null,
     Action? CheckTranslation = null,
     Action? UseSuggestedTranslation = null,
-    Action<SwiftView>? RegisterCheckTranslation = null);
+    Action<SwiftView>? RegisterCheckTranslation = null,
+    Action<SwiftView?>? RegisterUseSuggestedTranslation = null);
 
 /// <summary>Source ReferenceSentencesSection's actions (a sentence by its ID, a suggestion by its key).</summary>
 internal sealed record VocabularyExampleActions(
@@ -228,6 +229,11 @@ internal static partial class VocabularyWordEditView
         // It needs both terms: VocabularyCoordinator follows typing (as it does for Save).
         actions.RegisterCheckTranslation?.Invoke(button);
         yield return button;
+        var offersSuggestion = result.Outcome == VocabularyTranslationCheckOutcome.Suggestion
+            && useSuggestion is not null;
+        // No Use row drawn: the coordinator forgets the last one.
+        if (!offersSuggestion)
+            actions.RegisterUseSuggestedTranslation?.Invoke(null);
         if (result.Message(text) is not { } message)
             yield break;
         yield return NativeForm.Notice(style, message,
@@ -237,12 +243,14 @@ internal static partial class VocabularyWordEditView
             yield return style.Text(Views.Text(explanation),
                     SourceTextRole.Body2, SourceTextTone.Secondary)
                 .WithAccessibilityIdentifier("native.vocabulary.edit.translation.explanation");
-        if (result.Outcome == VocabularyTranslationCheckOutcome.Suggestion
-            && useSuggestion is not null)
+        if (offersSuggestion)
         {
             var use = NativeForm.Action(style, text("VocabWordEdit_UseSuggestedTranslation"),
-                "arrow.down.doc", useSuggestion, "native.vocabulary.edit.translation.use");
-            use.IsEnabled = !state.Saving && !state.Deleting && !state.HandingOff;
+                "arrow.down.doc", useSuggestion!, "native.vocabulary.edit.translation.use");
+            // Only for the target term and language that were checked: VocabularyCoordinator
+            // follows typing, so a suggestion for another term cannot be put on this one.
+            use.IsEnabled = state.CanUseSuggestedTranslation;
+            actions.RegisterUseSuggestedTranslation?.Invoke(use);
             yield return use;
         }
     }
