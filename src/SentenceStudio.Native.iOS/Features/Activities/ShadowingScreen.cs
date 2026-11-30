@@ -10,7 +10,8 @@ namespace SentenceStudio.Native.iOS.Features.Activities;
 /// <summary>
 /// SwiftUI Shadowing (source Shadowing.razor): the sentence card (target text,
 /// optional translation, pronunciation notes, Show/Hide translation link), the
-/// placeholder waveform with elapsed/total time once audio is prepared, and the
+/// placeholder waveform with elapsed/total time once audio is prepared (a touch
+/// on it seeks to that point), and the
 /// pinned footer: Prev, Slow, Play/Pause, Normal, Next and "n / total".
 /// Playback ticks update the waveform and elapsed time in place rather than
 /// rebuilding the screen ten times a second.
@@ -217,7 +218,12 @@ internal sealed class ShadowingScreen : IActivityScreen
                 .WithFlexibleWidth()
                 .WithRoundedSurface(color.Light, color.Dark, 1));
         }
-        var row = Views.HStack(bars.ToArray()).WithMinimumHeight(60).WithFlexibleWidth();
+        // Source WaveformDisplay: a touch anywhere on the bars moves the play head there, playing
+        // or paused, and Play goes on from that point. The row is the timeline, so the fraction
+        // of its width is the fraction of the clip.
+        var row = Views.HStack(bars.ToArray()).WithMinimumHeight(60).WithFlexibleWidth()
+            .OnTapFraction(fraction => Fire(token => _presenter.SeekAsync(fraction, token)))
+            .WithAccessibilityIdentifier(NativeShadowingAccess.Seek);
         row.Spacing = 2;
         var elapsed = style.Text(Views.Text(NativeShadowingWaveform.FormatTime(
                 state.Position * state.DurationSeconds)), SourceTextRole.Caption2)

@@ -22,7 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Microsoft.SwiftUI" Version="0.1.0-preview.72" />
+    <PackageVersion Include="Microsoft.SwiftUI" Version="0.1.0-preview.73" />
     <PackageReference Include="Microsoft.SwiftUI" />
     <ProjectReference Include="../../src/SentenceStudio.Native/SentenceStudio.Native.csproj" />
     <!-- The views under test and the iOS styling they use (SwiftUI facade only, no UIKit). -->
@@ -93,6 +93,9 @@
              Link="Features/Activities/TranslationScreen.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/MinimalPairsScreen.cs"
              Link="Features/Activities/MinimalPairsScreen.cs" />
+    <!-- The Shadowing screen, whose waveform seeks on a touch (issue 489). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/ShadowingScreen.cs"
+             Link="Features/Activities/ShadowingScreen.cs" />
     <!-- The adapter that finds and plays a word's clip (issue 356: the word page's speaker). -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeQuizMedia.cs"
              Link="Platform/NativeQuizMedia.cs" />

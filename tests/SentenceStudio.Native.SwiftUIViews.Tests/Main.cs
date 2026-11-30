@@ -3414,6 +3414,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 356, the word page's speaker: the real NativeQuizMedia finds and plays a clip kept
     // under the term as stored (Issue356AudioCases.cs).
     .. Issue356AudioCases.Cases(),
+    // Issue 489, Shadowing: a touch on the waveform seeks (Issue489ShadowingCases.cs).
+    .. Issue489ShadowingCases.Cases(),
 ];
 
 var failures = 0;
