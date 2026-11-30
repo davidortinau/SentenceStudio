@@ -149,14 +149,6 @@
     <value>특수문자 1개 이상 (예: ! @ # $ %)</value>
     <comment>Password requirement</comment>
   </data>
-  <data name="TitleDashboard" xml:space="preserve">
-    <value>홈</value>
-    <comment>the title of the main page</comment>
-  </data>
-  <data name="Add" xml:space="preserve">
-    <value>추가하기</value>
-    <comment>button title</comment>
-  </data>
   <data name="All" xml:space="preserve">
     <value>전체</value>
     <comment>Filter button label - show all items</comment>
@@ -165,60 +157,16 @@
     <value>어휘 목록</value>
     <comment>label</comment>
   </data>
-  <data name="AddVocabularyList" xml:space="preserve">
-    <value>어휘 목록 추가하기</value>
-    <comment>label</comment>
-  </data>
   <data name="Activities" xml:space="preserve">
     <value>활동들</value>
-    <comment/>
-  </data>
-  <data name="AppTitle" xml:space="preserve">
-    <value>작가의 스튜디오</value>
-    <comment/>
-  </data>
-  <data name="StartLesson" xml:space="preserve">
-    <value>새로운 레슨 시작하기</value>
-    <comment/>
-  </data>
-  <data name="PracticeWriting" xml:space="preserve">
-    <value>쓰기 연습하기</value>
-    <comment/>
-  </data>
-  <data name="ChangeLanguage" xml:space="preserve">
-    <value>언어 전환하기</value>
     <comment/>
   </data>
   <data name="Conversation" xml:space="preserve">
     <value>대화</value>
     <comment/>
   </data>
-  <data name="Translate" xml:space="preserve">
-    <value>번역하기</value>
-    <comment/>
-  </data>
   <data name="Write" xml:space="preserve">
     <value>쓰하기</value>
-    <comment/>
-  </data>
-  <data name="WhatDoYouWantToSay" xml:space="preserve">
-    <value>무엇을 말하고 싶나요?</value>
-    <comment/>
-  </data>
-  <data name="UserInputPlaceholder" xml:space="preserve">
-    <value>그건 한국어로 어떻게 말해요?</value>
-    <comment/>
-  </data>
-  <data name="DescribeAScene" xml:space="preserve">
-    <value>장면을 설명하기	</value>
-    <comment/>
-  </data>
-  <data name="WhatDoYouSee" xml:space="preserve">
-    <value>무엇을 보고 있나요?</value>
-    <comment/>
-  </data>
-  <data name="ISee" xml:space="preserve">
-    <value>저는 보다</value>
     <comment/>
   </data>
   <data name="Sentence" xml:space="preserve">
@@ -231,18 +179,6 @@
   </data>
   <data name="Fluency" xml:space="preserve">
     <value>유창</value>
-    <comment/>
-  </data>
-  <data name="Actions" xml:space="preserve">
-    <value>옵션</value>
-    <comment/>
-  </data>
-  <data name="ChooseAVocabularyWord" xml:space="preserve">
-    <value>어휘를 선택하세요</value>
-    <comment/>
-  </data>
-  <data name="MyProfile" xml:space="preserve">
-    <value>프로필</value>
     <comment/>
   </data>
   <data name="Name" xml:space="preserve">
@@ -265,96 +201,24 @@
     <value>표시 언어</value>
     <comment/>
   </data>
-  <data name="Save" xml:space="preserve">
-    <value>저장하기</value>
-    <comment/>
-  </data>
   <data name="Saved" xml:space="preserve">
     <value>저장되었습니다</value>
-    <comment/>
-  </data>
-  <data name="ExportDataDescription" xml:space="preserve">
-    <value>모든 학습 데이터를 ZIP 파일의 CSV 형식으로 내보냅니다. 어휘, 진행 상황, 설정이 포함됩니다.</value>
-    <comment/>
-  </data>
-  <data name="SaveToDevice" xml:space="preserve">
-    <value>기기에 저장</value>
-    <comment/>
-  </data>
-  <data name="Share" xml:space="preserve">
-    <value>공유</value>
-    <comment/>
-  </data>
-  <data name="ExportCompleted" xml:space="preserve">
-    <value>데이터가 성공적으로 내보내졌습니다!</value>
-    <comment/>
-  </data>
-  <data name="ExportError" xml:space="preserve">
-    <value>내보내기 오류</value>
-    <comment/>
-  </data>
-  <data name="ParseASentence" xml:space="preserve">
-    <value>문장 분석하기</value>
-    <comment/>
-  </data>
-  <data name="CreateStarterVocabPrompt" xml:space="preserve">
-    <value>스타터 어휘 목록을 생성하시겠습니까?</value>
     <comment/>
   </data>
   <data name="Yes" xml:space="preserve">
     <value>예</value>
     <comment/>
   </data>
-  <data name="NoVocabPromptResponse" xml:space="preserve">
-    <value>아니요, 제가 직접 할게요</value>
-    <comment/>
-  </data>
   <data name="SkillProfiles" xml:space="preserve">
     <value>기술 프로필</value>
-    <comment/>
-  </data>
-  <data name="Storyteller" xml:space="preserve">
-    <value>이야기꾼</value>
     <comment/>
   </data>
   <data name="Vocabulary" xml:space="preserve">
     <value>어휘</value>
     <comment/>
   </data>
-  <data name="ListName" xml:space="preserve">
-    <value>목록 이름</value>
-    <comment/>
-  </data>
-  <data name="FileType" xml:space="preserve">
-    <value>파일 유형</value>
-    <comment/>
-  </data>
-  <data name="DefaultVocabulary" xml:space="preserve">
-    <value>기본값 어휘</value>
-    <comment/>
-  </data>
-  <data name="DefaultSkill" xml:space="preserve">
-    <value>기본값 스킬</value>
-    <comment/>
-  </data>
-  <data name="Clozures" xml:space="preserve">
-    <value>클로저</value>
-    <comment/>
-  </data>
-  <data name="HowDoYouSay" xml:space="preserve">
-    <value>어떻게 말합니까?</value>
-    <comment/>
-  </data>
   <data name="Reading" xml:space="preserve">
     <value>읽기</value>
-    <comment/>
-  </data>
-  <data name="Done" xml:space="preserve">
-    <value>완료</value>
-    <comment/>
-  </data>
-  <data name="Term" xml:space="preserve">
-    <value>단어</value>
     <comment/>
   </data>
   <data name="Translation" xml:space="preserve">
@@ -377,53 +241,9 @@
     <value>섀도잉</value>
     <comment/>
   </data>
-  <data name="Welcome" xml:space="preserve">
-    <value>작가의 스튜디오에 오신 것을 환영합니다!</value>
-    <comment/>
-  </data>
-  <data name="WelcomeDescription" xml:space="preserve">
-    <value>재미있고 대화형 문장 만들기 활동으로 언어 능력을 강화하세요.</value>
-    <comment/>
-  </data>
-  <data name="NameQuestion" xml:space="preserve">
-    <value>이름이 뭐예요?</value>
-    <comment/>
-  </data>
-  <data name="EnterName" xml:space="preserve">
-    <value>이름을 입력하세요</value>
-    <comment/>
-  </data>
-  <data name="SelectLanguage" xml:space="preserve">
-    <value>언어 선택</value>
-    <comment/>
-  </data>
-  <data name="NextScreenDescription" xml:space="preserve">
-    <value>다음 화면에서 언어 능력을 연습하기 위한 다양한 활동 중에서 선택할 수 있습니다. 작가의 스튜디오는 여러분의 발전을 추적하고 성장을 보고합니다.</value>
-    <comment/>
-  </data>
-  <data name="Back" xml:space="preserve">
-    <value>뒤로</value>
-    <comment/>
-  </data>
-  <data name="Next" xml:space="preserve">
-    <value>다음</value>
-    <comment/>
-  </data>
-  <data name="Continue" xml:space="preserve">
-    <value>계속하기</value>
-    <comment/>
-  </data>
   <data name="CheckAnswer" xml:space="preserve">
     <value>답 확인</value>
     <comment>Button to check if the selected answer is correct</comment>
-  </data>
-  <data name="Of" xml:space="preserve">
-    <value>중</value>
-    <comment/>
-  </data>
-  <data name="ChooseImage" xml:space="preserve">
-    <value>이미지 선택</value>
-    <comment/>
   </data>
   <data name="Title" xml:space="preserve">
     <value>제목</value>
@@ -441,10 +261,6 @@
     <value>언어</value>
     <comment/>
   </data>
-  <data name="MediaURL" xml:space="preserve">
-    <value>미디어 URL</value>
-    <comment/>
-  </data>
   <data name="Transcript" xml:space="preserve">
     <value>대본</value>
     <comment/>
@@ -457,32 +273,12 @@
     <value>+ 단어 추가</value>
     <comment/>
   </data>
-  <data name="Edit" xml:space="preserve">
-    <value>편집</value>
-    <comment/>
-  </data>
   <data name="Cancel" xml:space="preserve">
     <value>취소</value>
     <comment/>
   </data>
-  <data name="Delete" xml:space="preserve">
-    <value>삭제</value>
-    <comment/>
-  </data>
-  <data name="Type" xml:space="preserve">
-    <value>유형:</value>
-    <comment/>
-  </data>
   <data name="Url" xml:space="preserve">
     <value>URL:</value>
-    <comment/>
-  </data>
-  <data name="Created" xml:space="preserve">
-    <value>생성됨:</value>
-    <comment/>
-  </data>
-  <data name="Updated" xml:space="preserve">
-    <value>업데이트됨:</value>
     <comment/>
   </data>
   <data name="Details" xml:space="preserve">
@@ -501,10 +297,6 @@
     <value>자료 추가</value>
     <comment/>
   </data>
-  <data name="CopiedToClipboard" xml:space="preserve">
-    <value>클립보드에 복사되었습니다!</value>
-    <comment/>
-  </data>
   <data name="UserProfile" xml:space="preserve">
     <value>사용자 프로필</value>
     <comment/>
@@ -513,345 +305,33 @@
     <value>초기화</value>
     <comment/>
   </data>
-  <data name="NewConversation" xml:space="preserve">
-    <value>새로운 대화</value>
-    <comment/>
-  </data>
-  <data name="KoreanVoices" xml:space="preserve">
-    <value>한국어 목소리</value>
-    <comment>Header for voice selection</comment>
-  </data>
-  <data name="VoiceYuna" xml:space="preserve">
-    <value>유나</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceYunaDesc" xml:space="preserve">
-    <value>여성 - 젊고 명랑함</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceJiyoung" xml:space="preserve">
-    <value>지영</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceJiyoungDesc" xml:space="preserve">
-    <value>여성 - 따뜻하고 맑음</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceJina" xml:space="preserve">
-    <value>지나</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceJinaDesc" xml:space="preserve">
-    <value>여성 - 중년, 뉴스 아나운서</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceJennie" xml:space="preserve">
-    <value>제니</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceJennieDesc" xml:space="preserve">
-    <value>여성 - 젊고 전문적임</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceHyunbin" xml:space="preserve">
-    <value>현빈</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceHyunbinDesc" xml:space="preserve">
-    <value>남성 - 시원하고 전문적임</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceDohyeon" xml:space="preserve">
-    <value>도현</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceDohyeonDesc" xml:space="preserve">
-    <value>남성 - 나이 많고 성숙함</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceYohankoo" xml:space="preserve">
-    <value>요한 구</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceYohankooDesc" xml:space="preserve">
-    <value>남성 - 자신감 있고 권위적임</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="AudioTime" xml:space="preserve">
-    <value>시간</value>
-    <comment>Audio time label</comment>
-  </data>
-  <data name="VocabularyMatchingTitle" xml:space="preserve">
-    <value>어휘 매칭</value>
-    <comment>Page title</comment>
-  </data>
-  <data name="MatchedAndMisses" xml:space="preserve">
-    <value>정답: {0} / {1}    오답: {2}</value>
-    <comment>Header for matched and missed pairs</comment>
-  </data>
-  <data name="LoadingVocabulary" xml:space="preserve">
-    <value>어휘를 불러오는 중...</value>
-    <comment>Loading message</comment>
-  </data>
-  <data name="Congratulations" xml:space="preserve">
-    <value>🎉 축하합니다!</value>
-    <comment>Game complete message</comment>
-  </data>
-  <data name="AllPairsMatched" xml:space="preserve">
-    <value>모든 어휘 쌍을 맞췄어요!</value>
-    <comment>Game complete sub-message</comment>
-  </data>
   <data name="PlayAgain" xml:space="preserve">
     <value>다시 하기</value>
     <comment>Button to play again</comment>
-  </data>
-  <data name="NewGame" xml:space="preserve">
-    <value>새 게임</value>
-    <comment>Button to start a new game</comment>
-  </data>
-  <data name="NoVocabularyAvailable" xml:space="preserve">
-    <value>사용 가능한 어휘가 없습니다. 어휘 목록에 단어를 추가하세요.</value>
-    <comment>No vocab message</comment>
-  </data>
-  <data name="MatchPairs" xml:space="preserve">
-    <value>어휘 쌍을 맞춰보세요!</value>
-    <comment>Game message</comment>
   </data>
   <data name="ErrorLoadingVocabulary" xml:space="preserve">
     <value>어휘를 불러오는 중 오류가 발생했습니다. 다시 시도하세요.</value>
     <comment>Error message</comment>
   </data>
-  <data name="SelectAnotherTile" xml:space="preserve">
-    <value>다른 타일을 선택해보세요!</value>
-    <comment>Prompt to select another tile</comment>
-  </data>
-  <data name="CheckingMatch" xml:space="preserve">
-    <value>정답 확인 중...</value>
-    <comment>Checking match message</comment>
-  </data>
-  <data name="WaitCheckingMatch" xml:space="preserve">
-    <value>정답 확인 중입니다. 잠시만 기다려주세요...</value>
-    <comment>Wait message</comment>
-  </data>
-  <data name="GreatMatch" xml:space="preserve">
-    <value>정답입니다! 🎉</value>
-    <comment>Correct match message</comment>
-  </data>
-  <data name="NotAMatch" xml:space="preserve">
-    <value>오답입니다. 다시 시도하세요!</value>
-    <comment>Incorrect match message</comment>
-  </data>
-  <data name="LearningProgress" xml:space="preserve">
-    <value>학습 진행</value>
-    <comment/>
-  </data>
   <data name="Search" xml:space="preserve">
     <value>검색</value>
     <comment/>
-  </data>
-  <data name="Dashboard" xml:space="preserve">
-    <value>대시보드</value>
-    <comment>Dashboard page title</comment>
-  </data>
-  <data name="VocabProgress" xml:space="preserve">
-    <value>어휘 진행 상황</value>
-    <comment>Vocabulary progress section title</comment>
-  </data>
-  <data name="LoadingContent" xml:space="preserve">
-    <value>콘텐츠 로딩 중...</value>
-    <comment>Loading message</comment>
   </data>
   <data name="GoBack" xml:space="preserve">
     <value>뒤로</value>
     <comment>Button text to go back</comment>
   </data>
-  <data name="ReadingControls" xml:space="preserve">
-    <value>읽기 컨트롤:</value>
-    <comment>Reading instructions header</comment>
-  </data>
-  <data name="AdjustTextSize" xml:space="preserve">
-    <value>• A-/A+ 버튼을 사용하여 텍스트 크기 조정</value>
-    <comment>Reading instruction</comment>
-  </data>
-  <data name="TapVocabulary" xml:space="preserve">
-    <value>• 어휘 단어를 탭하여 번역 보기</value>
-    <comment>Reading instruction</comment>
-  </data>
-  <data name="DoubleTapSentence" xml:space="preserve">
-    <value>• 문장을 더블 탭하여 해당 지점으로 이동</value>
-    <comment>Reading instruction</comment>
-  </data>
-  <data name="PlanNextActivityButton" xml:space="preserve">
-    <value>다음 활동</value>
-    <comment>일일 계획의 다음 활동으로 이동하는 버튼</comment>
-  </data>
-  <data name="ContinueSessionButton" xml:space="preserve">
-    <value>계속 연습하기</value>
-    <comment>어휘 연습을 계속하는 버튼</comment>
-  </data>
-  <data name="ContinueToNextSession" xml:space="preserve">
-    <value>다음 세션 계속하기</value>
-    <comment>다음 어휘 세션을 계속하는 버튼</comment>
-  </data>
-  <data name="ReviewVocabularyStudied" xml:space="preserve">
-    <value>방금 학습한 어휘를 복습하세요:</value>
-    <comment>어휘 세션 요약 안내 문구</comment>
-  </data>
-  <data name="TodaysVocabularyReview" xml:space="preserve">
-    <value>📚 오늘의 어휘 복습</value>
-    <comment>오늘의 어휘 복습 섹션 제목</comment>
-  </data>
-  <data name="SessionPerformance" xml:space="preserve">
-    <value>📊 세션 성과</value>
-    <comment>세션 성과 통계 제목</comment>
-  </data>
-  <data name="ReviewNeeded" xml:space="preserve">
-    <value>복습 필요</value>
-    <comment>복습이 필요한 어휘 단어 레이블</comment>
-  </data>
-  <data name="WhatIsThisInKorean" xml:space="preserve">
-    <value>이것은 한국어로 무엇입니까?</value>
-    <comment>DEPRECATED: WhatIsThisInLanguage 사용</comment>
-  </data>
-  <data name="WhatIsThisInLanguage" xml:space="preserve">
-    <value>이것은 {0}(으)로 무엇입니까?</value>
-    <comment>어휘 퀴즈 질문 프롬프트 (언어 플레이스홀더 포함)</comment>
-  </data>
-  <data name="TypeCorrectAnswerHint" xml:space="preserve">
-    <value>정답을 입력하세요</value>
-    <comment>정답이 필요할 때 텍스트 입력 힌트</comment>
-  </data>
-  <data name="TypeYourAnswerHint" xml:space="preserve">
-    <value>답을 입력하세요</value>
-    <comment>퀴즈의 텍스트 입력 힌트</comment>
-  </data>
-  <data name="WordMasteredNewAdded" xml:space="preserve">
-    <value>🌟 '{0}' 마스터! 새 단어가 추가되었습니다.</value>
-    <comment>단일 단어가 마스터되었을 때 토스트 메시지</comment>
-  </data>
-  <data name="WordsMasteredNewAdded" xml:space="preserve">
-    <value>🌟 {0}개 단어 마스터! 새 단어가 추가되었습니다.</value>
-    <comment>여러 단어가 마스터되었을 때 토스트 메시지</comment>
-  </data>
-  <data name="AllVocabularyCompleted" xml:space="preserve">
-    <value>🎊 축하합니다! 이 학습 자료의 모든 어휘를 완료했습니다!</value>
-    <comment>모든 어휘가 완료되었을 때 메시지</comment>
-  </data>
-  <data name="NoVocabulary" xml:space="preserve">
-    <value>어휘 없음</value>
-    <comment>자료에 어휘가 없을 때 알림 제목</comment>
-  </data>
-  <data name="NoVocabularyMessage" xml:space="preserve">
-    <value>이 자료에는 학습할 어휘가 없습니다.</value>
-    <comment>자료에 어휘가 없을 때 알림 메시지</comment>
-  </data>
-  <data name="AllWordsCompletedAddingNew" xml:space="preserve">
-    <value>🎊 이 세트의 모든 단어 완료! 새 단어 추가 중...</value>
-    <comment>세트가 완료되었을 때 토스트 메시지</comment>
-  </data>
-  <data name="WordMasteredInQuiz" xml:space="preserve">
-    <value>✨ 퀴즈에서 단어 마스터!</value>
-    <comment>퀴즈 중 단어가 마스터되었을 때 토스트 메시지</comment>
-  </data>
-  <data name="AllVocabularyCompletedInQuiz" xml:space="preserve">
-    <value>🎊 퀴즈의 모든 어휘 완료! 새 단어 추가 중...</value>
-    <comment>퀴즈의 모든 어휘가 완료되었을 때 토스트 메시지</comment>
-  </data>
-  <data name="RoundTimeForTyping" xml:space="preserve">
-    <value>🎯 라운드 {0} - 타이핑 시간!</value>
-    <comment>타이핑 라운드 시작 토스트 메시지</comment>
-  </data>
-  <data name="TypeCorrectAnswerExactly" xml:space="preserve">
-    <value>표시된 대로 정확히 정답을 입력하세요.</value>
-    <comment>사용자가 정확한 답을 입력해야 할 때 피드백 메시지</comment>
-  </data>
-  <data name="GoodNowContinue" xml:space="preserve">
-    <value>좋습니다! 이제 계속하실 수 있습니다.</value>
-    <comment>올바른 입력 후 피드백 메시지</comment>
-  </data>
-  <data name="AllVocabularyCompletedInQuizShort" xml:space="preserve">
-    <value>🎊 이 퀴즈의 모든 어휘 완료!</value>
-    <comment>모든 퀴즈 어휘가 완료되었을 때 토스트 메시지</comment>
-  </data>
   <data name="Close" xml:space="preserve">
     <value>닫기</value>
     <comment>Close button</comment>
-  </data>
-  <data name="LookingUpDefinition" xml:space="preserve">
-    <value>정의 찾는 중...</value>
-    <comment>Loading message for dictionary</comment>
-  </data>
-  <data name="SavingWord" xml:space="preserve">
-    <value>단어 저장 중...</value>
-    <comment>Saving vocabulary word message</comment>
-  </data>
-  <data name="RememberThisWord" xml:space="preserve">
-    <value>이 단어 기억하기</value>
-    <comment>Button to save vocabulary word</comment>
-  </data>
-  <data name="ShadowingOptions" xml:space="preserve">
-    <value>쉐도잉 옵션</value>
-    <comment>Shadowing bottom sheet title</comment>
-  </data>
-  <data name="PlaybackSpeed" xml:space="preserve">
-    <value>재생 속도</value>
-    <comment>Playback speed label</comment>
   </data>
   <data name="Voice" xml:space="preserve">
     <value>음성</value>
     <comment>Voice selection label</comment>
   </data>
-  <data name="Export" xml:space="preserve">
-    <value>내보내기</value>
-    <comment>Export section label</comment>
-  </data>
-  <data name="SaveAsMp3" xml:space="preserve">
-    <value>MP3로 저장</value>
-    <comment>Button to save audio as MP3</comment>
-  </data>
-  <data name="Thinking" xml:space="preserve">
-    <value>생각하는 중.....</value>
-    <comment>Loading/thinking message</comment>
-  </data>
-  <data name="ExportAudio" xml:space="preserve">
-    <value>오디오 내보내기</value>
-    <comment>Export audio dialog title</comment>
-  </data>
-  <data name="LastSaved" xml:space="preserve">
-    <value>마지막 저장:</value>
-    <comment>Last saved file label</comment>
-  </data>
-  <data name="NoAudioAvailable" xml:space="preserve">
-    <value>저장할 오디오가 없습니다</value>
-    <comment>Error message when no audio to save</comment>
-  </data>
-  <data name="ImportFromYouTube" xml:space="preserve">
-    <value>YouTube에서 가져오기</value>
-    <comment>Page title for YouTube import</comment>
-  </data>
-  <data name="Clear" xml:space="preserve">
-    <value>지우기</value>
-    <comment>Clear button</comment>
-  </data>
-  <data name="ImportAudioClip" xml:space="preserve">
-    <value>YouTube 비디오에서 오디오 클립 가져오기</value>
-    <comment>YouTube import instruction</comment>
-  </data>
-  <data name="YouTubeURL" xml:space="preserve">
-    <value>YouTube URL</value>
-    <comment>YouTube URL field hint</comment>
-  </data>
-  <data name="StartTimeSeconds" xml:space="preserve">
-    <value>시작 시간 (초)</value>
-    <comment>Start time field hint</comment>
-  </data>
   <data name="DurationSeconds" xml:space="preserve">
     <value>재생 시간 (초)</value>
     <comment>Duration field hint</comment>
-  </data>
-  <data name="ImportClip" xml:space="preserve">
-    <value>클립 가져오기</value>
-    <comment>Import clip button</comment>
   </data>
   <data name="FetchTranscripts" xml:space="preserve">
     <value>자막 가져오기</value>
@@ -860,66 +340,6 @@
   <data name="Preview" xml:space="preserve">
     <value>미리보기</value>
     <comment>Preview section title</comment>
-  </data>
-  <data name="UseThisClip" xml:space="preserve">
-    <value>이 클립 사용</value>
-    <comment>Button to use imported clip</comment>
-  </data>
-  <data name="SelectTranscriptLanguage" xml:space="preserve">
-    <value>자막 언어 선택</value>
-    <comment>Transcript language picker hint</comment>
-  </data>
-  <data name="AutoGenerated" xml:space="preserve">
-    <value>⚠️ 자동 생성됨</value>
-    <comment>Auto-generated transcript label</comment>
-  </data>
-  <data name="Manual" xml:space="preserve">
-    <value>✓ 수동</value>
-    <comment>Manual transcript label</comment>
-  </data>
-  <data name="PolishWithAI" xml:space="preserve">
-    <value>AI로 다듬기</value>
-    <comment>Polish transcript button</comment>
-  </data>
-  <data name="PolishingTranscriptWithAI" xml:space="preserve">
-    <value>✨ AI로 자막을 다듬는 중...</value>
-    <comment>Polishing transcript progress message</comment>
-  </data>
-  <data name="SaveAsLearningResource" xml:space="preserve">
-    <value>학습 자료로 저장</value>
-    <comment>Save as learning resource button</comment>
-  </data>
-  <data name="TranslationPlaceholder" xml:space="preserve">
-    <value>그건 한국어로 어떻게 말해요?</value>
-    <comment>Translation input placeholder (Korean)</comment>
-  </data>
-  <data name="GO" xml:space="preserve">
-    <value>확인</value>
-    <comment>GO button text</comment>
-  </data>
-  <data name="PracticesInYear" xml:space="preserve">
-    <value>지난 1년간 {0}회 연습</value>
-    <comment>Practice heat card title with count</comment>
-  </data>
-  <data name="PracticesRecent" xml:space="preserve">
-    <value>최근 {0}회 연습</value>
-    <comment>Practice heat card title for 6-week view</comment>
-  </data>
-  <data name="Mon" xml:space="preserve">
-    <value>월</value>
-    <comment>Monday abbreviation</comment>
-  </data>
-  <data name="Wed" xml:space="preserve">
-    <value>수</value>
-    <comment>Wednesday abbreviation</comment>
-  </data>
-  <data name="Fri" xml:space="preserve">
-    <value>금</value>
-    <comment>Friday abbreviation</comment>
-  </data>
-  <data name="Less" xml:space="preserve">
-    <value>적음</value>
-    <comment>Heat map legend - less</comment>
   </data>
   <data name="More" xml:space="preserve">
     <value>더 보기</value>
@@ -941,225 +361,37 @@
     <value>모름</value>
     <comment>Unknown stat label</comment>
   </data>
-  <data name="AllResources" xml:space="preserve">
-    <value>모든 자료</value>
-    <comment>All resources filter option</comment>
-  </data>
-  <data name="SearchVocabulary" xml:space="preserve">
-    <value>어휘 검색...</value>
-    <comment>Search vocabulary placeholder</comment>
-  </data>
-  <data name="VocabularyManagement" xml:space="preserve">
-    <value>어휘 관리</value>
-    <comment>Vocabulary management page title</comment>
-  </data>
-  <data name="Select" xml:space="preserve">
-    <value>선택</value>
-    <comment>Select button/mode</comment>
-  </data>
-  <data name="Cleanup" xml:space="preserve">
-    <value>정리</value>
-    <comment>Cleanup button</comment>
-  </data>
-  <data name="NoMatchFilter" xml:space="preserve">
-    <value>현재 필터와 일치하는 어휘 단어가 없습니다.</value>
-    <comment>No matches message</comment>
-  </data>
-  <data name="NoVocabularyWords" xml:space="preserve">
-    <value>어휘 단어를 찾을 수 없습니다. + 버튼을 사용하여 첫 번째 어휘 단어를 만드세요.</value>
-    <comment>No vocabulary message</comment>
-  </data>
-  <data name="GetStarted" xml:space="preserve">
-    <value>시작하기</value>
-    <comment>Get started button</comment>
-  </data>
-  <data name="Orphaned" xml:space="preserve">
-    <value>⚠️ 고아 단어</value>
-    <comment>Orphaned word label</comment>
-  </data>
-  <data name="ResourceCount" xml:space="preserve">
-    <value>📚 {0}개 자료</value>
-    <comment>Resource count label with count parameter</comment>
-  </data>
   <data name="Selected" xml:space="preserve">
     <value>{0}개 선택됨</value>
     <comment>Selected count label</comment>
-  </data>
-  <data name="Associate" xml:space="preserve">
-    <value>연결</value>
-    <comment>Associate button</comment>
-  </data>
-  <data name="VocabularyCleanup" xml:space="preserve">
-    <value>어휘 정리</value>
-    <comment>Cleanup dialog title</comment>
   </data>
   <data name="FixSwappedLanguages" xml:space="preserve">
     <value>바뀐 언어 수정</value>
     <comment>Cleanup option title</comment>
   </data>
-  <data name="SwapLanguagesDescription" xml:space="preserve">
-    <value>대상 언어가 영어로 보이고 모국어가 한국어로 보이는 단어를 교환합니다</value>
-    <comment>Swap languages cleanup description</comment>
-  </data>
-  <data name="RunLanguageSwapCleanup" xml:space="preserve">
-    <value>언어 교환 정리 실행</value>
-    <comment>Run cleanup button</comment>
-  </data>
   <data name="AssignOrphanedWords" xml:space="preserve">
     <value>고아 단어 할당</value>
     <comment>Cleanup option title</comment>
-  </data>
-  <data name="AssignOrphanedDescription" xml:space="preserve">
-    <value>학습 자료가 없는 단어를 일반 어휘 목록에 연결합니다</value>
-    <comment>Assign orphaned description</comment>
-  </data>
-  <data name="RunOrphanAssignment" xml:space="preserve">
-    <value>고아 단어 할당 실행</value>
-    <comment>Run orphan assignment button</comment>
-  </data>
-  <data name="RunningCleanup" xml:space="preserve">
-    <value>정리 실행 중...</value>
-    <comment>Running cleanup message</comment>
   </data>
   <data name="ConfirmDelete" xml:space="preserve">
     <value>삭제 확인</value>
     <comment>Confirm delete dialog title</comment>
   </data>
-  <data name="ConfirmDeleteMultiple" xml:space="preserve">
-    <value>{0}개의 어휘 단어를 삭제하시겠습니까?</value>
-    <comment>Confirm delete message with count</comment>
-  </data>
-  <data name="Success" xml:space="preserve">
-    <value>성공</value>
-    <comment>Success message</comment>
-  </data>
-  <data name="SessionComplete" xml:space="preserve">
-    <value>📚 세션 완료!</value>
-    <comment>Session complete title</comment>
-  </data>
-  <data name="GreatWorkProgress" xml:space="preserve">
-    <value>잘하셨습니다! 진행 상황은 다음과 같습니다:</value>
-    <comment>Session complete message</comment>
-  </data>
-  <data name="SessionResults" xml:space="preserve">
-    <value>📊 세션 결과</value>
-    <comment>Session results title</comment>
-  </data>
-  <data name="Correct" xml:space="preserve">
-    <value>정답</value>
-    <comment>Correct label</comment>
-  </data>
-  <data name="Incorrect" xml:space="preserve">
-    <value>오답</value>
-    <comment>Incorrect label</comment>
-  </data>
-  <data name="YouPracticed" xml:space="preserve">
-    <value>{0}개의 문장{1} 연습했습니다</value>
-    <comment>Session practice count message</comment>
-  </data>
-  <data name="ContinuePractice" xml:space="preserve">
-    <value>연습 계속하기</value>
-    <comment>Continue practice button</comment>
-  </data>
   <data name="Answer" xml:space="preserve">
     <value>답변</value>
     <comment>Answer label</comment>
-  </data>
-  <data name="ContinuePracticeQuestion" xml:space="preserve">
-    <value>더 많은 문장을 받으시겠습니까?</value>
-    <comment>Continue practice question</comment>
-  </data>
-  <data name="NoMoreSentences" xml:space="preserve">
-    <value>더 이상 문장 없음</value>
-    <comment>No more sentences dialog title</comment>
-  </data>
-  <data name="NoMoreSentencesMessage" xml:space="preserve">
-    <value>이 자료에 사용 가능한 문장이 더 이상 없습니다.</value>
-    <comment>No more sentences message</comment>
-  </data>
-  <data name="UnableToLoadSentences" xml:space="preserve">
-    <value>더 많은 문장을 로드할 수 없습니다.</value>
-    <comment>Error loading sentences message</comment>
-  </data>
-  <data name="Ready" xml:space="preserve">
-    <value>준비 완료</value>
-    <comment>Ready status message</comment>
   </data>
   <data name="VocabularyProgress" xml:space="preserve">
     <value>어휘 진행 상황</value>
     <comment>Vocabulary progress page default title</comment>
   </data>
-  <data name="AddVocabularyWord" xml:space="preserve">
-    <value>어휘 단어 추가</value>
-    <comment>Add vocabulary word page title</comment>
-  </data>
-  <data name="EditVocabularyWord" xml:space="preserve">
-    <value>어휘 단어 편집</value>
-    <comment>Edit vocabulary word page title</comment>
-  </data>
-  <data name="VocabularyTerms" xml:space="preserve">
-    <value>어휘 용어</value>
-    <comment>Vocabulary terms section title</comment>
-  </data>
   <data name="TargetLanguageTerm" xml:space="preserve">
     <value>대상 언어 용어</value>
     <comment>Target language term label</comment>
   </data>
-  <data name="EnterTargetLanguageTerm" xml:space="preserve">
-    <value>대상 언어 용어 입력 (예: 안녕하세요)</value>
-    <comment>Target language term placeholder</comment>
-  </data>
   <data name="NativeLanguageTerm" xml:space="preserve">
     <value>모국어 용어</value>
     <comment>Native language term label</comment>
-  </data>
-  <data name="EnterNativeLanguageTerm" xml:space="preserve">
-    <value>모국어 용어 입력 (예: Hello)</value>
-    <comment>Native language term placeholder</comment>
-  </data>
-  <data name="ResourceAssociations" xml:space="preserve">
-    <value>자료 연결</value>
-    <comment>Resource associations section title</comment>
-  </data>
-  <data name="AssociateWithResources" xml:space="preserve">
-    <value>학습 자료와 연결</value>
-    <comment>Associate with resources instruction</comment>
-  </data>
-  <data name="NoResources" xml:space="preserve">
-    <value>자료 없음</value>
-    <comment>No resources alert title</comment>
-  </data>
-  <data name="NoResourcesAvailable" xml:space="preserve">
-    <value>연결에 사용할 수 있는 학습 자료가 없습니다.</value>
-    <comment>No resources alert message</comment>
-  </data>
-  <data name="SelectResourceToAssociate" xml:space="preserve">
-    <value>이 단어와 연결할 자료를 선택하세요:</value>
-    <comment>Resource selection instruction</comment>
-  </data>
-  <data name="ImportAudioClipFromYouTube" xml:space="preserve">
-    <value>YouTube 비디오에서 자막 가져오기</value>
-    <comment>YouTube import page subtitle</comment>
-  </data>
-  <data name="ImportClipButton" xml:space="preserve">
-    <value>클립 가져오기</value>
-    <comment>Import clip button text</comment>
-  </data>
-  <data name="FetchTranscriptsButton" xml:space="preserve">
-    <value>자막 가져오기</value>
-    <comment>Fetch transcripts button text</comment>
-  </data>
-  <data name="UseThisClipButton" xml:space="preserve">
-    <value>이 클립 사용</value>
-    <comment>Use this clip button text</comment>
-  </data>
-  <data name="FailedToLoadData" xml:space="preserve">
-    <value>데이터를 로드하지 못했습니다: {0}</value>
-    <comment>Failed to load data error message with exception</comment>
-  </data>
-  <data name="FailedToLoadVocabulary" xml:space="preserve">
-    <value>어휘를 로드하지 못했습니다: {0}</value>
-    <comment>Failed to load vocabulary error message with exception</comment>
   </data>
   <data name="FailedToLoadVocabularyData" xml:space="preserve">
     <value>어휘 데이터를 로드하지 못했습니다. 다시 시도하세요.</value>
@@ -1177,281 +409,33 @@
     <value>아니오</value>
     <comment>No button text</comment>
   </data>
-  <data name="ResetProfileConfirmation" xml:space="preserve">
-    <value>정말로 프로필을 초기화하시겠습니까?</value>
-    <comment>Reset profile confirmation message</comment>
-  </data>
-  <data name="ProfileReset" xml:space="preserve">
-    <value>프로필이 초기화되었습니다</value>
-    <comment>Profile reset toast message</comment>
-  </data>
   <data name="Deleted" xml:space="preserve">
     <value>삭제되었습니다</value>
     <comment>Deleted toast message</comment>
-  </data>
-  <data name="SomethingWentWrong" xml:space="preserve">
-    <value>문제가 발생했습니다. 서버를 확인하세요.</value>
-    <comment>Generic error message</comment>
-  </data>
-  <data name="Explanation" xml:space="preserve">
-    <value>설명</value>
-    <comment>Explanation dialog title</comment>
-  </data>
-  <data name="QuickPhrases" xml:space="preserve">
-    <value>빠른 표현</value>
-    <comment>Quick phrases popup title for conversation</comment>
-  </data>
-  <data name="NoDefinitionFound" xml:space="preserve">
-    <value>정의를 찾을 수 없습니다</value>
-    <comment>Message when word definition lookup fails</comment>
-  </data>
-  <data name="SentenceProgress" xml:space="preserve">
-    <value>문장 {0} / {1}</value>
-    <comment>Shows current sentence number and total. {0} = current sentence, {1} = total sentences</comment>
   </data>
   <data name="SmartResource" xml:space="preserve">
     <value>스마트 리소스</value>
     <comment>Label for auto-generated smart resources</comment>
   </data>
-  <data name="ReadOnlyResource" xml:space="preserve">
-    <value>이 리소스는 읽기 전용입니다</value>
-    <comment>Message explaining that smart resources cannot be edited</comment>
-  </data>
   <data name="NotScheduled" xml:space="preserve">
     <value>예정 없음</value>
     <comment>SRS review not yet scheduled</comment>
-  </data>
-  <data name="DueNow" xml:space="preserve">
-    <value>지금 복습</value>
-    <comment>SRS review is due now</comment>
   </data>
   <data name="Tomorrow" xml:space="preserve">
     <value>내일</value>
     <comment>SRS review due tomorrow</comment>
   </data>
-  <data name="DaysAway" xml:space="preserve">
-    <value>일 후</value>
-    <comment>Number of days until review (e.g. "3 days")</comment>
-  </data>
-  <data name="StartPracticing" xml:space="preserve">
-    <value>연습을 시작하세요</value>
-    <comment>Message for unknown words with no progress</comment>
-  </data>
-  <data name="Recognition" xml:space="preserve">
-    <value>인식</value>
-    <comment>Recognition phase label (multiple choice)</comment>
-  </data>
   <data name="Production" xml:space="preserve">
     <value>생성</value>
     <comment>Production phase label (text entry)</comment>
-  </data>
-  <data name="PhaseRecognition" xml:space="preserve">
-    <value>인식 단계</value>
-    <comment>Current learning phase - recognition</comment>
-  </data>
-  <data name="PhaseProduction" xml:space="preserve">
-    <value>생성 단계</value>
-    <comment>Current learning phase - production</comment>
-  </data>
-  <data name="PhaseApplication" xml:space="preserve">
-    <value>응용 단계</value>
-    <comment>Current learning phase - application</comment>
-  </data>
-  <data name="StreakLabel" xml:space="preserve">
-    <value>연속</value>
-    <comment>Label for current streak count</comment>
-  </data>
-  <data name="StreakDisplay" xml:space="preserve">
-    <value>🔥 연속: {0}</value>
-    <comment>Display format for streak count with fire emoji</comment>
-  </data>
-  <data name="MasteredWithStreak" xml:space="preserve">
-    <value>🎉 완료! 🔥 {0} 연속!</value>
-    <comment>Celebration message when word reaches mastery with streak count</comment>
-  </data>
-  <data name="CorrectWithStreak" xml:space="preserve">
-    <value>✓ 정답! 🔥 {0} 연속!</value>
-    <comment>Correct answer message with streak count</comment>
-  </data>
-  <data name="FuzzyMatchCorrect" xml:space="preserve">
-    <value>✓ 정답! 전체 형태: {0}</value>
-    <comment>Fuzzy match accepted - shows complete form for learning</comment>
-  </data>
-  <data name="IncorrectStreakReset" xml:space="preserve">
-    <value>✗ 계속 연습하세요!</value>
-    <comment>Incorrect answer message when streak resets</comment>
-  </data>
-  <data name="MigrateProgressButton" xml:space="preserve">
-    <value>새 점수로 마이그레이션</value>
-    <comment>Button to migrate vocabulary progress to streak-based scoring</comment>
-  </data>
-  <data name="MigrationComplete" xml:space="preserve">
-    <value>마이그레이션 완료!</value>
-    <comment>Message shown after progress migration completes</comment>
-  </data>
-  <data name="ProductionCount" xml:space="preserve">
-    <value>생성: {0}</value>
-    <comment>Display count of production (text entry) correct answers in streak</comment>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>설정</value>
     <comment>Settings page title</comment>
   </data>
-  <data name="VoiceAndQuizSettings" xml:space="preserve">
-    <value>음성 및 퀴즈 설정</value>
-    <comment>Section header for voice and quiz settings</comment>
-  </data>
-  <data name="VoiceLanguage" xml:space="preserve">
-    <value>음성 언어</value>
-    <comment>Label for language selection in voice settings</comment>
-  </data>
-  <data name="VoiceLanguageDescription" xml:space="preserve">
-    <value>음성을 설정할 언어를 선택하세요.</value>
-    <comment>Description of voice language selection</comment>
-  </data>
-  <data name="Loading" xml:space="preserve">
-    <value>로딩 중</value>
-    <comment>Generic loading indicator text</comment>
-  </data>
-  <data name="PreferredVoice" xml:space="preserve">
-    <value>선호하는 음성</value>
-    <comment>Label for voice selection</comment>
-  </data>
-  <data name="PreferredVoiceDescription" xml:space="preserve">
-    <value>이 언어를 학습할 때 오디오 재생에 사용되는 음성을 선택하세요.</value>
-    <comment>Description of preferred voice setting</comment>
-  </data>
-  <data name="QuizDirection" xml:space="preserve">
-    <value>목표 언어에서 모국어로</value>
-    <comment>Label for quiz direction toggle</comment>
-  </data>
-  <data name="QuizDirectionDescription" xml:space="preserve">
-    <value>목표 언어 표시 후 모국어 입력(켜짐) 또는 모국어 표시 후 목표 언어 입력(꺼짐).</value>
-    <comment>Description of quiz direction setting</comment>
-  </data>
-  <data name="Autoplay" xml:space="preserve">
-    <value>자동 재생</value>
-    <comment>Label for autoplay toggle</comment>
-  </data>
-  <data name="AutoplayDescription" xml:space="preserve">
-    <value>새 질문이 나타날 때 오디오를 자동으로 재생합니다.</value>
-    <comment>Description of autoplay setting</comment>
-  </data>
-  <data name="ShowMnemonic" xml:space="preserve">
-    <value>기억법 표시</value>
-    <comment>Label for show mnemonic toggle</comment>
-  </data>
-  <data name="ShowMnemonicDescription" xml:space="preserve">
-    <value>퀴즈 질문 중에 기억법 힌트를 표시합니다.</value>
-    <comment>Description of show mnemonic setting</comment>
-  </data>
-  <data name="AutoAdvanceDurationDescription" xml:space="preserve">
-    <value>정답 후 다음 질문으로 자동 이동하기 전 대기 시간(초).</value>
-    <comment>Description of auto-advance duration setting</comment>
-  </data>
-  <data name="ResetToDefaults" xml:space="preserve">
-    <value>기본값으로 재설정</value>
-    <comment>Button to reset all preferences to default values</comment>
-  </data>
-  <data name="DataManagement" xml:space="preserve">
-    <value>데이터 관리</value>
-    <comment>Section header for data management options</comment>
-  </data>
-  <data name="DataManagementDescription" xml:space="preserve">
-    <value>백업 또는 분석을 위해 학습 데이터를 내보내세요.</value>
-    <comment>Description of data management section</comment>
-  </data>
-  <data name="Exporting" xml:space="preserve">
-    <value>내보내는 중</value>
-    <comment>Status text while exporting data</comment>
-  </data>
-  <data name="ExportComplete" xml:space="preserve">
-    <value>내보내기 완료!</value>
-    <comment>Toast message after successful export</comment>
-  </data>
-  <data name="ExportFailed" xml:space="preserve">
-    <value>내보내기 실패</value>
-    <comment>Toast message when export fails</comment>
-  </data>
-  <data name="DatabaseMigrations" xml:space="preserve">
-    <value>데이터베이스 마이그레이션</value>
-    <comment>Section header for database migration utilities</comment>
-  </data>
-  <data name="StreakMigrationTitle" xml:space="preserve">
-    <value>연속 기반 점수 마이그레이션</value>
-    <comment>Title for streak migration option</comment>
-  </data>
-  <data name="StreakMigrationDescription" xml:space="preserve">
-    <value>더 정확한 숙달 추적을 위해 모든 어휘 진행 상황을 새로운 연속 기반 점수 시스템으로 변환합니다.</value>
-    <comment>Description of what streak migration does</comment>
-  </data>
-  <data name="RunMigration" xml:space="preserve">
-    <value>마이그레이션 실행</value>
-    <comment>Button to start a migration</comment>
-  </data>
-  <data name="Migrating" xml:space="preserve">
-    <value>마이그레이션 중</value>
-    <comment>Status text while migration is running</comment>
-  </data>
-  <data name="MigratingProgress" xml:space="preserve">
-    <value>어휘 진행 상황 마이그레이션 중</value>
-    <comment>Status message during migration</comment>
-  </data>
-  <data name="MigrationSuccessCount" xml:space="preserve">
-    <value>{0}개의 어휘 기록을 성공적으로 마이그레이션했습니다.</value>
-    <comment>Success message with count of migrated records</comment>
-  </data>
-  <data name="MigrationFailed" xml:space="preserve">
-    <value>마이그레이션 실패</value>
-    <comment>Error message when migration fails</comment>
-  </data>
-  <data name="About" xml:space="preserve">
-    <value>정보</value>
-    <comment>Section header for app info</comment>
-  </data>
-  <data name="TargetFramework" xml:space="preserve">
-    <value>프레임워크</value>
-    <comment>Label for .NET framework version</comment>
-  </data>
   <data name="ExampleSentences" xml:space="preserve">
     <value>예문</value>
     <comment>Section header for example sentences</comment>
-  </data>
-  <data name="GenerateWithAI" xml:space="preserve">
-    <value>AI로 생성</value>
-    <comment>Button to generate example sentences using AI</comment>
-  </data>
-  <data name="AddManually" xml:space="preserve">
-    <value>직접 추가</value>
-    <comment>Button to add example sentence manually</comment>
-  </data>
-  <data name="NoExampleSentencesYet" xml:space="preserve">
-    <value>아직 예문이 없습니다. 예문을 추가하면 인코딩 강도가 향상됩니다!</value>
-    <comment>Message when no example sentences exist</comment>
-  </data>
-  <data name="FailedToGenerateSentences" xml:space="preserve">
-    <value>예문 생성에 실패했습니다. 다시 시도해 주세요.</value>
-    <comment>Error message when AI generation fails</comment>
-  </data>
-  <data name="NoInternetConnection" xml:space="preserve">
-    <value>인터넷 연결을 사용할 수 없습니다. AI 생성에는 인터넷 연결이 필요합니다.</value>
-    <comment>Error message when trying to use AI without internet</comment>
-  </data>
-  <data name="SortByEncoding" xml:space="preserve">
-    <value>인코딩 강도로 정렬</value>
-    <comment>[US3] Button to sort vocabulary by encoding strength</comment>
-  </data>
-  <data name="FilterByTag" xml:space="preserve">
-    <value>태그로 필터</value>
-    <comment>[US3] Picker title for tag filtering</comment>
-  </data>
-  <data name="AllTags" xml:space="preserve">
-    <value>모든 태그</value>
-    <comment>[US3] Default option in tag filter picker</comment>
-  </data>
-  <data name="SearchSyntaxHint" xml:space="preserve">
-    <value>검색 (tag: resource: lemma: status:)</value>
-    <comment>[002-vocab-search] Placeholder text showing available search syntax</comment>
   </data>
   <data name="Tag" xml:space="preserve">
     <value>태그</value>
@@ -1465,165 +449,13 @@
     <value>상태</value>
     <comment>[002-vocab-search] Filter chip label for status filters</comment>
   </data>
-  <data name="ClearAllFilters" xml:space="preserve">
-    <value>모두 지우기</value>
-    <comment>[002-vocab-search] Button to clear all active filters</comment>
-  </data>
-  <data name="SelectTag" xml:space="preserve">
-    <value>태그 선택</value>
-    <comment>[002-vocab-search] Title for tag autocomplete popup</comment>
-  </data>
-  <data name="SelectResource" xml:space="preserve">
-    <value>리소스 선택</value>
-    <comment>[002-vocab-search] Title for resource autocomplete popup</comment>
-  </data>
-  <data name="SelectStatus" xml:space="preserve">
-    <value>상태 선택</value>
-    <comment>[002-vocab-search] Title for status autocomplete popup</comment>
-  </data>
-  <data name="UnnamedResource" xml:space="preserve">
-    <value>이름 없는 리소스</value>
-    <comment>[002-vocab-search] Fallback name for resources without a title</comment>
-  </data>
-  <data name="SelectLemma" xml:space="preserve">
-    <value>기본형 선택</value>
-    <comment>[002-vocab-search] Title for lemma autocomplete popup</comment>
-  </data>
-  <data name="StatusKnown" xml:space="preserve">
-    <value>아는 단어</value>
-    <comment>[002-vocab-search] Status filter option for known words</comment>
-  </data>
-  <data name="StatusLearning" xml:space="preserve">
-    <value>학습 중</value>
-    <comment>[002-vocab-search] Status filter option for words being learned</comment>
-  </data>
   <data name="StatusUnknown" xml:space="preserve">
     <value>모르는 단어</value>
     <comment>[002-vocab-search] Status filter option for unknown words</comment>
   </data>
-  <data name="FilterByResource" xml:space="preserve">
-    <value>리소스로 필터</value>
-    <comment>[002-vocab-search] Tooltip for resource filter button</comment>
-  </data>
-  <data name="FilterByLemma" xml:space="preserve">
-    <value>원형으로 필터</value>
-    <comment>[002-vocab-search] Tooltip for lemma filter button</comment>
-  </data>
-  <data name="FilterByStatus" xml:space="preserve">
-    <value>상태로 필터</value>
-    <comment>[002-vocab-search] Tooltip for status filter button</comment>
-  </data>
-  <data name="NoItemsAvailable" xml:space="preserve">
-    <value>사용 가능한 항목 없음</value>
-    <comment>[002-vocab-search] Message when filter has no available options</comment>
-  </data>
-  <data name="Filter" xml:space="preserve">
-    <value>필터</value>
-    <comment>[002-vocab-search] Generic filter label</comment>
-  </data>
-  <data name="Apply" xml:space="preserve">
-    <value>적용</value>
-    <comment>[002-vocab-search] Generic apply label</comment>
-  </data>
-  <data name="VocabQuizPreferences" xml:space="preserve">
-    <value>어휘 퀴즈 설정</value>
-    <comment>[001-vocab-quiz-preferences] Title for preferences bottom sheet</comment>
-  </data>
-  <data name="DisplayDirection" xml:space="preserve">
-    <value>표시 방향</value>
-    <comment>[001-vocab-quiz-preferences] Section header for display direction options</comment>
-  </data>
-  <data name="ShowTargetLanguage" xml:space="preserve">
-    <value>목표 언어 표시 (한국어 → English)</value>
-    <comment>[001-vocab-quiz-preferences] Radio option to show Korean word, answer in English</comment>
-  </data>
-  <data name="ShowNativeLanguage" xml:space="preserve">
-    <value>모국어 표시 (English → 한국어)</value>
-    <comment>[001-vocab-quiz-preferences] Radio option to show English word, answer in Korean</comment>
-  </data>
-  <data name="AudioPlayback" xml:space="preserve">
-    <value>오디오 재생</value>
-    <comment>[001-vocab-quiz-preferences] Section header for audio options</comment>
-  </data>
-  <data name="AutoPlayVocabAudio" xml:space="preserve">
-    <value>어휘 오디오 자동 재생</value>
-    <comment>[001-vocab-quiz-preferences] Checkbox label for automatic vocabulary audio</comment>
-  </data>
-  <data name="VoiceSelection" xml:space="preserve">
-    <value>음성 선택</value>
-    <comment>[001-vocab-quiz-preferences] 음성 선택 드롭다운 레이블</comment>
-  </data>
-  <data name="SelectVoice" xml:space="preserve">
-    <value>오디오 재생을 위한 음성을 선택하세요</value>
-    <comment>[001-vocab-quiz-preferences] 음성 선택 자리 표시자 텍스트</comment>
-  </data>
-  <data name="AutoPlaySampleAudio" xml:space="preserve">
-    <value>예문 오디오 자동 재생</value>
-    <comment>[001-vocab-quiz-preferences] Checkbox label for automatic sample sentence audio</comment>
-  </data>
-  <data name="RequiresVocabAudio" xml:space="preserve">
-    <value>(어휘 오디오 필요)</value>
-    <comment>[001-vocab-quiz-preferences] Help text showing sample audio dependency</comment>
-  </data>
-  <data name="ConfirmationDisplay" xml:space="preserve">
-    <value>확인 화면 표시</value>
-    <comment>[001-vocab-quiz-preferences] Section header for confirmation screen options</comment>
-  </data>
-  <data name="ShowMnemonicImage" xml:space="preserve">
-    <value>기억술 이미지 표시</value>
-    <comment>[001-vocab-quiz-preferences] Checkbox label for mnemonic image display</comment>
-  </data>
   <data name="SavePreferences" xml:space="preserve">
     <value>설정 저장</value>
     <comment>[001-vocab-quiz-preferences] Button text to save preference changes</comment>
-  </data>
-  <data name="PreferencesSaveFailed" xml:space="preserve">
-    <value>설정 저장 실패. 다시 시도해 주세요.</value>
-    <comment>[001-vocab-quiz-preferences] Error message when preference save fails</comment>
-  </data>
-  <data name="RoundStarted" xml:space="preserve">
-    <value>🎯 라운드 {0} 시작!</value>
-    <comment>Toast message when a new round starts</comment>
-  </data>
-  <data name="RoundsCompleted" xml:space="preserve">
-    <value>라운드</value>
-    <comment>Label for number of rounds completed in session summary</comment>
-  </data>
-  <data name="WordsMastered" xml:space="preserve">
-    <value>마스터</value>
-    <comment>Label for number of words mastered in session summary</comment>
-  </data>
-  <data name="TotalTurns" xml:space="preserve">
-    <value>턴</value>
-    <comment>Label for total turns taken in session summary</comment>
-  </data>
-  <data name="SessionProgress" xml:space="preserve">
-    <value>세션 진행 상황</value>
-    <comment>Header for session progress stats in summary</comment>
-  </data>
-  <data name="MinimalPairsTitle" xml:space="preserve">
-    <value>최소 대립쌍</value>
-    <comment>[003-minimal-pairs] Page title for minimal pairs activity</comment>
-  </data>
-  <data name="MinimalPairsCreatePair" xml:space="preserve">
-    <value>대립쌍 만들기</value>
-    <comment>[003-minimal-pairs] Button to create a new minimal pair</comment>
-  </data>
-  <data name="MinimalPairsStart" xml:space="preserve">
-    <value>연습 시작</value>
-    <comment>[003-minimal-pairs] Button to start practice session</comment>
-  </data>
-  <data name="MinimalPairsModeFocus" xml:space="preserve">
-    <value>집중</value>
-    <comment>[003-minimal-pairs] Focus mode (single pair)</comment>
-  </data>
-  <data name="MinimalPairsModeMixed" xml:space="preserve">
-    <value>혼합</value>
-    <comment>[003-minimal-pairs] Mixed mode (multiple pairs)</comment>
-  </data>
-  <data name="MinimalPairsReplay" xml:space="preserve">
-    <value>다시 듣기</value>
-    <comment>[003-minimal-pairs] Button to replay audio prompt</comment>
   </data>
   <data name="MinimalPairsCorrect" xml:space="preserve">
     <value>정답!</value>
@@ -1633,38 +465,6 @@
     <value>오답</value>
     <comment>[003-minimal-pairs] Feedback for incorrect answer</comment>
   </data>
-  <data name="MinimalPairsSessionSummary" xml:space="preserve">
-    <value>세션 요약</value>
-    <comment>[003-minimal-pairs] Session summary title</comment>
-  </data>
-  <data name="MinimalPairsEmptyState" xml:space="preserve">
-    <value>아직 대립쌍이 없습니다. 첫 번째 대립쌍을 만들어보세요!</value>
-    <comment>[003-minimal-pairs] Empty state message</comment>
-  </data>
-  <data name="MinimalPairsSelectFirstWord" xml:space="preserve">
-    <value>첫 번째 단어 선택</value>
-    <comment>[003-minimal-pairs] Prompt to select first vocabulary word</comment>
-  </data>
-  <data name="MinimalPairsSelectSecondWord" xml:space="preserve">
-    <value>두 번째 단어 선택</value>
-    <comment>[003-minimal-pairs] Prompt to select second vocabulary word</comment>
-  </data>
-  <data name="MinimalPairsContrastLabel" xml:space="preserve">
-    <value>대립 설명 (선택사항)</value>
-    <comment>[003-minimal-pairs] Label for optional contrast description</comment>
-  </data>
-  <data name="MinimalPairsCreateSuccess" xml:space="preserve">
-    <value>대립쌍이 성공적으로 생성되었습니다!</value>
-    <comment>[003-minimal-pairs] Success message after creating pair</comment>
-  </data>
-  <data name="MinimalPairsCreateFailed" xml:space="preserve">
-    <value>대립쌍 생성 실패. 이미 존재할 수 있습니다.</value>
-    <comment>[003-minimal-pairs] Error message when pair creation fails</comment>
-  </data>
-  <data name="MinimalPairsDeleteConfirm" xml:space="preserve">
-    <value>이 대립쌍을 삭제하시겠습니까?</value>
-    <comment>[003-minimal-pairs] Confirmation dialog for deleting pair</comment>
-  </data>
   <data name="OfflineAudioUnavailable" xml:space="preserve">
     <value>오프라인에서는 오디오를 사용할 수 없습니다. 인터넷에 연결해주세요.</value>
     <comment>[003-minimal-pairs] Error when audio not cached and offline</comment>
@@ -1672,10 +472,6 @@
   <data name="AudioPlaybackError" xml:space="preserve">
     <value>오디오 재생 실패. 다시 시도해주세요.</value>
     <comment>[003-minimal-pairs] Generic audio playback error</comment>
-  </data>
-  <data name="Trial" xml:space="preserve">
-    <value>시도</value>
-    <comment>[003-minimal-pairs] Trial counter label</comment>
   </data>
   <data name="Mode" xml:space="preserve">
     <value>모드</value>
@@ -1689,23 +485,7 @@
     <value>분</value>
     <comment>[003-minimal-pairs] Minutes unit for duration</comment>
   </data>
-  <data name="TapToSelect" xml:space="preserve">
-    <value>탭하여 선택</value>
-    <comment>Prompt to tap a field to select a value</comment>
-  </data>
-  <data name="Create" xml:space="preserve">
-    <value>만들기</value>
-    <comment>Button to create an item</comment>
-  </data>
   <!-- Warmup Conversation Scenarios [002-warmup-scenarios] -->
-  <data name="ChooseScenario" xml:space="preserve">
-    <value>시나리오 선택</value>
-    <comment>[002-warmup-scenarios] Toolbar button to select scenario</comment>
-  </data>
-  <data name="CreateNewScenario" xml:space="preserve">
-    <value>새 시나리오 만들기</value>
-    <comment>[002-warmup-scenarios] Button to create custom scenario</comment>
-  </data>
   <data name="FiniteConversation" xml:space="preserve">
     <value>완료 시 종료</value>
     <comment>[002-warmup-scenarios] Label for finite conversation type</comment>
@@ -1713,10 +493,6 @@
   <data name="OpenEndedConversation" xml:space="preserve">
     <value>계속 진행</value>
     <comment>[002-warmup-scenarios] Label for open-ended conversation type</comment>
-  </data>
-  <data name="ConversationComplete" xml:space="preserve">
-    <value>대화 완료</value>
-    <comment>[002-warmup-scenarios] Title for conversation complete dialog</comment>
   </data>
   <data name="ScenarioAskName" xml:space="preserve">
     <value>이 시나리오의 이름은 무엇인가요?</value>
@@ -1744,66 +520,6 @@
 
 연습할 준비가 되셨나요? "예"라고 하시면 시작하겠습니다, 또는 변경하고 싶은 것을 말씀해 주세요.</value>
     <comment>[002-warmup-scenarios] Confirmation message with scenario details</comment>
-  </data>
-  <data name="ScenarioUpdated" xml:space="preserve">
-    <value>시나리오가 업데이트되었습니다!</value>
-    <comment>[002-warmup-scenarios] Success message after updating scenario</comment>
-  </data>
-  <data name="CannotEditPredefined" xml:space="preserve">
-    <value>기본 제공 시나리오는 수정할 수 없습니다. 대신 비슷한 사용자 정의 시나리오를 만들 수 있습니다.</value>
-    <comment>[002-warmup-scenarios] Error message when trying to edit predefined scenario</comment>
-  </data>
-  <data name="ScenarioDeleted" xml:space="preserve">
-    <value>시나리오가 삭제되었습니다.</value>
-    <comment>[002-warmup-scenarios] Success message after deleting scenario</comment>
-  </data>
-  <data name="DeleteScenarioConfirm" xml:space="preserve">
-    <value>이 시나리오를 삭제하시겠습니까?</value>
-    <comment>[002-warmup-scenarios] Confirmation for scenario deletion</comment>
-  </data>
-  <data name="ActiveScenario" xml:space="preserve">
-    <value>활성: {0}</value>
-    <comment>[002-warmup-scenarios] Label showing active scenario name</comment>
-  </data>
-  <data name="PredefinedBadge" xml:space="preserve">
-    <value>기본 제공</value>
-    <comment>[002-warmup-scenarios] Badge label for predefined scenarios</comment>
-  </data>
-  <data name="ScenarioCancelled" xml:space="preserve">
-    <value>시나리오 만들기가 취소되었습니다.</value>
-    <comment>[002-warmup-scenarios] Message when scenario creation is cancelled</comment>
-  </data>
-  <data name="NoActiveScenarioToEdit" xml:space="preserve">
-    <value>수정할 시나리오가 선택되지 않았습니다.</value>
-    <comment>[002-warmup-scenarios] Message when user tries to edit with no scenario</comment>
-  </data>
-  <data name="EditingScenario" xml:space="preserve">
-    <value>시나리오 수정 중: {0}</value>
-    <comment>[002-warmup-scenarios] Header when editing a scenario</comment>
-  </data>
-  <data name="EditScenarioPrompt" xml:space="preserve">
-    <value>무엇을 변경하시겠습니까?</value>
-    <comment>[002-warmup-scenarios] Prompt asking what to change</comment>
-  </data>
-  <data name="NoActiveScenarioToDelete" xml:space="preserve">
-    <value>삭제할 시나리오가 선택되지 않았습니다.</value>
-    <comment>[002-warmup-scenarios] Message when user tries to delete with no scenario</comment>
-  </data>
-  <data name="CannotDeletePredefined" xml:space="preserve">
-    <value>기본 제공 시나리오는 삭제할 수 없습니다.</value>
-    <comment>[002-warmup-scenarios] Message when user tries to delete predefined scenario</comment>
-  </data>
-  <data name="ConversationInputPlaceholder" xml:space="preserve">
-    <value>그건 {0}(으)로 어떻게 말해요?</value>
-    <comment>Placeholder text for conversation input, {0} is the target language</comment>
-  </data>
-  <data name="TranslationInputPlaceholder" xml:space="preserve">
-    <value>그건 {0}(으)로 어떻게 말해요?</value>
-    <comment>Placeholder text for translation input, {0} is the target language</comment>
-  </data>
-  <data name="Help" xml:space="preserve">
-    <value>도움말</value>
-    <comment>Help menu item label in sidebar navigation</comment>
   </data>
   <data name="Nav_Dashboard" xml:space="preserve">
     <value>대시보드</value>
@@ -7171,14 +5887,6 @@
     <value>한국어 숫자 체계로 자동성을 키우세요</value>
     <comment>Plan item description for NumberDrill activity</comment>
   </data>
-  <data name="NumberDrillDisambiguateTitle" xml:space="preserve">
-    <value>체계 구별하기</value>
-    <comment>Title for Disambiguate sub-mode in NumberDrill</comment>
-  </data>
-  <data name="NumberDrillDisambiguateInstructions" xml:space="preserve">
-    <value>각 문맥에 맞는 숫자 체계(고유어 또는 한자어)를 선택하세요</value>
-    <comment>Instructions for Disambiguate sub-mode</comment>
-  </data>
   <data name="NumberDrillSubmitBoth" xml:space="preserve">
     <value>둘 다 제출</value>
     <comment>Submit button text when both prompts must be answered</comment>
@@ -9822,188 +8530,23 @@
     <value>보관됨 {0}개</value>
     <comment>Under the Skill Profiles title in the archive: how many archived skill profiles the list shows</comment>
   </data>
-  <data name="HideNativeWords" xml:space="preserve">
-    <value>번역 숨기기</value>
-  </data>
-  <data name="ShowAllWords" xml:space="preserve">
-    <value>모든 단어 보기</value>
-  </data>
-  <data name="TapTargetToReveal" xml:space="preserve">
-    <value>학습 언어 단어를 눌러 번역을 확인한 다음 짝을 찾으세요</value>
-  </data>
   <data name="VocabularyQuiz" xml:space="preserve">
     <value>어휘 퀴즈</value>
-  </data>
-  <data name="No Vocabulary" xml:space="preserve">
-    <value>어휘 없음</value>
-  </data>
-  <data name="This resource has no vocabulary to study." xml:space="preserve">
-    <value>이 자료에는 학습할 어휘가 없습니다.</value>
-  </data>
-  <data name="VocabularyWords" xml:space="preserve">
-    <value>어휘 단어</value>
-  </data>
-  <data name="ImportFromFile" xml:space="preserve">
-    <value>파일에서 가져오기</value>
-  </data>
-  <data name="UploadFile" xml:space="preserve">
-    <value>파일 업로드</value>
   </data>
   <data name="ImportVocabulary" xml:space="preserve">
     <value>어휘 가져오기</value>
   </data>
-  <data name="BulkAddVocabulary" xml:space="preserve">
-    <value>어휘 한꺼번에 추가</value>
-  </data>
-  <data name="EnterVocabularyPairs" xml:space="preserve">
-    <value>어휘 쌍을 입력하세요 (한 줄에 하나씩)</value>
-  </data>
-  <data name="Format" xml:space="preserve">
-    <value>형식</value>
-  </data>
-  <data name="CommaDelimiter" xml:space="preserve">
-    <value>쉼표 (단어, 번역)</value>
-  </data>
-  <data name="ColonDelimiter" xml:space="preserve">
-    <value>콜론 (단어: 번역)</value>
-  </data>
-  <data name="HyphenDelimiter" xml:space="preserve">
-    <value>하이픈 (단어 - 번역)</value>
-  </data>
-  <data name="TabDelimiter" xml:space="preserve">
-    <value>탭 (단어	번역)</value>
-  </data>
   <data name="Error" xml:space="preserve">
     <value>오류</value>
   </data>
-  <data name="NoVocabularyToImport" xml:space="preserve">
-    <value>가져올 어휘가 없습니다</value>
-  </data>
-  <data name="NoValidVocabularyFound" xml:space="preserve">
-    <value>입력에서 유효한 어휘를 찾지 못했습니다</value>
-  </data>
-  <data name="ImportComplete" xml:space="preserve">
-    <value>가져오기 완료</value>
-  </data>
-  <data name="VocabularyImportSuccess" xml:space="preserve">
-    <value>새 어휘 {0}개를 추가했습니다.</value>
-  </data>
-  <data name="VocabularyImportWithDuplicates" xml:space="preserve">
-    <value>새 어휘 {0}개를 추가했습니다. 중복 {1}개는 건너뛰었습니다.</value>
-  </data>
-  <data name="FailedToImportVocabulary" xml:space="preserve">
-    <value>어휘를 가져오지 못했습니다: {0}</value>
-  </data>
-  <data name="SelectFile" xml:space="preserve">
-    <value>파일 선택</value>
-  </data>
-  <data name="ValidationError" xml:space="preserve">
-    <value>입력 오류</value>
-  </data>
-  <data name="TitleRequired" xml:space="preserve">
-    <value>제목을 입력하세요</value>
-  </data>
-  <data name="DashboardTitle" xml:space="preserve">
-    <value>대시보드</value>
-  </data>
-  <data name="ModeTodaysPlan" xml:space="preserve">
-    <value>오늘의 계획</value>
-  </data>
-  <data name="ModeChooseOwn" xml:space="preserve">
-    <value>직접 선택</value>
-  </data>
-  <data name="PlanCardTitle" xml:space="preserve">
-    <value>오늘의 학습 계획</value>
-  </data>
   <data name="PlanMinutesLabel" xml:space="preserve">
     <value>분</value>
-  </data>
-  <data name="PlanCompleteLabel" xml:space="preserve">
-    <value>완료</value>
-  </data>
-  <data name="PlanWordsLabel" xml:space="preserve">
-    <value>단어</value>
-  </data>
-  <data name="PlanMinAbbrev" xml:space="preserve">
-    <value>분</value>
-  </data>
-  <data name="PlanStartButton" xml:space="preserve">
-    <value>시작</value>
-  </data>
-  <data name="PlanResumeButton" xml:space="preserve">
-    <value>이어서 하기</value>
-  </data>
-  <data name="PlanRegenerateButton" xml:space="preserve">
-    <value>계획 다시 생성</value>
-  </data>
-  <data name="PlanSequentialHint" xml:space="preserve">
-    <value>가장 좋은 결과를 위해 순서대로 활동을 완료하세요</value>
-  </data>
-  <data name="PlanChooseOwnButton" xml:space="preserve">
-    <value>직접 선택</value>
   </data>
   <data name="PlanItemVocabReviewTitle" xml:space="preserve">
     <value>어휘 복습</value>
   </data>
   <data name="PlanItemVocabReviewDesc" xml:space="preserve">
     <value>복습할 때가 된 단어를 간격 반복으로 복습하세요</value>
-  </data>
-  <data name="PlanItemReadingTitle" xml:space="preserve">
-    <value>읽기 연습</value>
-  </data>
-  <data name="PlanItemReadingDesc" xml:space="preserve">
-    <value>새 콘텐츠를 읽으며 이해력을 키우세요</value>
-  </data>
-  <data name="PlanItemListeningTitle" xml:space="preserve">
-    <value>듣기 연습</value>
-  </data>
-  <data name="PlanItemListeningDesc" xml:space="preserve">
-    <value>오디오를 들으며 이해력을 높이세요</value>
-  </data>
-  <data name="PlanItemVideoTitle" xml:space="preserve">
-    <value>비디오 수업</value>
-  </data>
-  <data name="PlanItemVideoDesc" xml:space="preserve">
-    <value>비디오 콘텐츠를 보며 배우세요</value>
-  </data>
-  <data name="PlanItemShadowingTitle" xml:space="preserve">
-    <value>섀도잉 연습</value>
-  </data>
-  <data name="PlanItemShadowingDesc" xml:space="preserve">
-    <value>오디오를 따라 말하며 발음과 리듬을 다듬으세요</value>
-  </data>
-  <data name="PlanItemClozeTitle" xml:space="preserve">
-    <value>빈칸 채우기 연습</value>
-  </data>
-  <data name="PlanItemClozeDesc" xml:space="preserve">
-    <value>빠진 단어를 채우며 문법과 어휘를 연습하세요</value>
-  </data>
-  <data name="PlanItemTranslationTitle" xml:space="preserve">
-    <value>문장 번역하기</value>
-  </data>
-  <data name="PlanItemTranslationDesc" xml:space="preserve">
-    <value>언어 사이의 번역을 연습하세요</value>
-  </data>
-  <data name="PlanItemConversationTitle" xml:space="preserve">
-    <value>대화 연습</value>
-  </data>
-  <data name="PlanItemConversationDesc" xml:space="preserve">
-    <value>학습 언어로 대화하세요</value>
-  </data>
-  <data name="PlanItemVocabGameTitle" xml:space="preserve">
-    <value>어휘 게임</value>
-  </data>
-  <data name="PlanItemVocabGameDesc" xml:space="preserve">
-    <value>단어를 익히는 빠른 짝 맞추기 게임</value>
-  </data>
-  <data name="ActivityProgressTitle" xml:space="preserve">
-    <value>활동 진행 상황</value>
-  </data>
-  <data name="RoundsLabel" xml:space="preserve">
-    <value>라운드</value>
-  </data>
-  <data name="ActivityCompleteLabel" xml:space="preserve">
-    <value>완료!</value>
   </data>
   <data name="Vocabulary_DuplicatesAllShared" xml:space="preserve">
     <value>모든 사본을 다른 학습자가 사용하고 있어 남길 수 있는 사본이 없습니다.</value>
