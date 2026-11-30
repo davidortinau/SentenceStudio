@@ -3122,6 +3122,14 @@
     <value>모든 단어를 마스터했어요! 세션을 마쳤습니다.</value>
     <comment>Toast when the last words of the quiz are mastered and the session is saved as complete</comment>
   </data>
+  <data name="VocabQuiz_NoWordsLeft" xml:space="preserve">
+    <value>이 퀴즈에서 연습할 단어가 더 없어요.</value>
+    <comment>Quiz summary notice when the round left no word to ask (each was mastered or marked Known). Shown before the session is saved as complete, so it must not say that it is.</comment>
+  </data>
+  <data name="VocabQuiz_FreshWords" xml:space="preserve">
+    <value>새 단어로 계속하기</value>
+    <comment>Quiz summary button when no words are left: finishes this quiz and starts one with other words</comment>
+  </data>
   <data name="VocabQuiz_AllVocabularyMastered" xml:space="preserve">
     <value>이 자료의 모든 단어를 마스터했어요!</value>
   </data>

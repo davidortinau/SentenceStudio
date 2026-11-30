@@ -147,7 +147,7 @@ internal static class QuizView
             case NativePhase.Summary:
             case NativePhase.Error when state.Destination == NativeDestination.QuizSummary:
                 footer = QuizSummaryView.Add(items, state, canRetry, style, text,
-                    continueRound, done, retry);
+                    continueRound, done, retry, actions.FreshWords);
                 break;
             case NativePhase.Empty:
             case NativePhase.Error:

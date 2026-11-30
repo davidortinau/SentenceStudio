@@ -19975,6 +19975,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Get fresh words.
+        /// </summary>
+        internal static string VocabQuiz_FreshWords {
+            get {
+                return ResourceManager.GetString("VocabQuiz_FreshWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Full screen photo viewer.
         /// </summary>
         internal static string VocabQuiz_FullscreenPhoto {
@@ -20133,6 +20142,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabQuiz_NoVocab {
             get {
                 return ResourceManager.GetString("VocabQuiz_NoVocab", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No words are left to practice in this quiz..
+        /// </summary>
+        internal static string VocabQuiz_NoWordsLeft {
+            get {
+                return ResourceManager.GetString("VocabQuiz_NoWordsLeft", resourceCulture);
             }
         }
 

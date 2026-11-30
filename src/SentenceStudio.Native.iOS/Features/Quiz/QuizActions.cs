@@ -26,4 +26,8 @@ internal sealed record QuizActions(
     Action CancelSentence,
     Action ContinueAfterSentence,
     Action<string> PromptAppeared,
-    Action<bool> KeyboardVisibleChanged);
+    Action<bool> KeyboardVisibleChanged)
+{
+    /// <summary>Issue 432: the summary's offer of fresh words when the round left no word.</summary>
+    public Action? FreshWords { get; init; }
+}

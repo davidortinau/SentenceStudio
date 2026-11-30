@@ -305,7 +305,51 @@ internal sealed partial class ApplicationController
             }),
             PromptAppeared: OnQuizPromptAppeared,
             // Kept for the next page, which opens without the counts footer while it is up.
-            KeyboardVisibleChanged: visible => _quizKeyboardVisible = visible));
+            KeyboardVisibleChanged: visible => _quizKeyboardVisible = visible)
+            {
+                FreshWords = () =>
+                {
+                    CancelAutoAdvance();
+                    Run(StartFreshWordsAsync);
+                }
+            });
+    }
+
+    /// <summary>
+    /// Issue 432: the summary of a round that left no word offers fresh words. The presenter
+    /// finishes this quiz as Done does and opens the next one; the head follows the state it
+    /// returns: a completion that was not saved keeps the summary and its error, a quiz that
+    /// opened starts with clean inputs, and a launch with nothing to ask shows its own state.
+    /// </summary>
+    private async Task StartFreshWordsAsync()
+    {
+        if (_quiz is null)
+            return;
+        var finished = _quizLaunch;
+        _quizState = await _quiz.StartFreshWordsAsync(_lifetime.Token);
+        if (_quizState is {
+            Destination: NativeDestination.TodaysPlan,
+            Phase: NativePhase.Ready })
+        {
+            await ReturnToDashboardAsync();
+            return;
+        }
+        if (_quizState is {
+            Destination: NativeDestination.QuizSummary, AllWordsKnown: false })
+            return;
+        if (finished is not null && _quizState.Phase != NativePhase.Blocked)
+            _quizLaunch = NativeQuizPresenter.FreshWordsLaunch(finished);
+        CancelQuizAutoPlay();
+        _quizPromptShownTurnId = null;
+        _feedbackAutoAdvanceCanceled = false;
+        _answer = string.Empty;
+        _quizAnswerTurnId = null;
+        _quizInputFocused = false;
+        _quizCorrectionCompleted = false;
+        _sentenceInput = string.Empty;
+        _sentenceDraftRestoredTurn = null;
+        _destination = _quizState.Phase == NativePhase.Summary
+            ? NativeDestination.QuizSummary : NativeDestination.VocabularyQuiz;
     }
 
     /// <summary>

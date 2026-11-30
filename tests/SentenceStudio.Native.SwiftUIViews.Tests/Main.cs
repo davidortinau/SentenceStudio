@@ -1366,31 +1366,44 @@ var cases = new (string Name, Action Test)[]
     }),
     // Issue 432: a round can end with no word left to ask. Continue then only finished the
     // quiz, and on the iPad it drew a page with no question. The summary of such a round says
-    // there is nothing left and offers Done alone; any other summary keeps Continue.
-    ("Quiz summary: a round that left no word says so and offers Done alone (issue 432)", () =>
+    // there is nothing left (in words that claim no saved completion, before Done and when the
+    // save failed) and offers fresh words or Done; any other summary keeps Continue. The nodes
+    // are built through the real facade and read; the card is then painted in a host with the
+    // notice and without it, in English and in Korean, and the notice must take height.
+    ("Quiz summary: a round that left no word says so and offers fresh words or Done (issue 432)", () =>
     {
+        static string NoticeEnglish(string key) =>
+            key == NativeText.QuizNoWordsLeft ? "No words are left to practice in this quiz." : QuizEnglish(key);
+        static string NoticeKorean(string key) =>
+            key == NativeText.QuizNoWordsLeft ? "이 퀴즈에서 연습할 단어가 더 없어요." : QuizEnglish(key);
         foreach (var width in new[] { 402d, 951d })
         {
             var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
-            (bool Continue, bool Done, string? Message) Draw(bool noWordsLeft)
+            (bool Continue, bool Done, bool FreshWords, string? Message, double Height) Build(
+                bool noWordsLeft, NativePhase phase = NativePhase.Summary, bool offerFreshWords = true,
+                Func<string, string>? text = null)
             {
                 var items = new List<SwiftView>();
                 using var footer = QuizSummaryView.Add(items,
-                    new NativeQuizState(NativePhase.Summary, NativeDestination.QuizSummary,
+                    new NativeQuizState(phase, NativeDestination.QuizSummary,
                         TotalTurns: 2, CorrectCount: 2, RoundsCompleted: 1, WordsMastered: 2,
+                        ErrorKey: phase == NativePhase.Error ? NativeText.SaveFailed : null,
                         Results: [new NativeQuizResult("w-0", "장마", "rainy season", WasCorrect: true, ReadyToRotateOut: true),
                             new NativeQuizResult("w-1", "부엌", "kitchen", WasCorrect: true, ReadyToRotateOut: true)])
                     { NoWordsLeft = noWordsLeft },
-                    false, quizStyle, QuizEnglish, () => { }, () => { }, () => { });
+                    false, quizStyle, text ?? QuizEnglish, () => { }, () => { }, () => { },
+                    offerFreshWords ? () => { } : null);
                 try
                 {
-                    if (footer is null)
+                    if (footer is null && phase == NativePhase.Summary)
                         throw new Exception("The summary has no footer.");
                     var card = items.Single(item => Find(item, NativeAccess.QuizSummary) is not null);
                     var message = Find(card, "native.quiz.summary.no-words-left");
-                    return (Find(footer, "native.quiz.continue") is not null,
-                        Find(footer, "native.quiz.done") is not null,
-                        message is null ? null : AllText(message));
+                    return (footer is not null && Find(footer, "native.quiz.continue") is not null,
+                        footer is not null && Find(footer, "native.quiz.done") is not null,
+                        footer is not null && Find(footer, "native.quiz.fresh-words") is not null,
+                        message is null ? null : AllText(message),
+                        PaintedHeight(card, width, 600));
                 }
                 finally
                 {
@@ -1398,16 +1411,30 @@ var cases = new (string Name, Action Test)[]
                         item.Dispose();
                 }
             }
-            var last = Draw(noWordsLeft: true);
+            var last = Build(noWordsLeft: true);
             if (last.Continue)
                 throw new Exception($"At {width} points the summary of a round that left no word still offers Continue.");
             if (!last.Done)
                 throw new Exception($"At {width} points the summary of a round that left no word has no Done.");
+            if (!last.FreshWords)
+                throw new Exception($"At {width} points the summary of a round that left no word does not offer fresh words.");
             if (last.Message != NativeText.QuizNoWordsLeft)
                 throw new Exception($"At {width} points the summary of a round that left no word does not say so.");
-            var more = Draw(noWordsLeft: false);
-            if (!more.Continue || !more.Done || more.Message is not null)
-                throw new Exception($"At {width} points a summary with words left shows Continue {more.Continue}, Done {more.Done}, the no-words message {more.Message is not null}.");
+            var failed = Build(noWordsLeft: true, phase: NativePhase.Error);
+            if (failed.Message != NativeText.QuizNoWordsLeft)
+                throw new Exception($"At {width} points the summary returned after a save that failed shows '{failed.Message}' where it must still say only that no word is left.");
+            if (Build(noWordsLeft: true, offerFreshWords: false).FreshWords)
+                throw new Exception($"At {width} points a summary given no fresh-words action shows the button.");
+            var more = Build(noWordsLeft: false);
+            if (!more.Continue || !more.Done || more.FreshWords || more.Message is not null)
+                throw new Exception($"At {width} points a summary with words left shows Continue {more.Continue}, Done {more.Done}, fresh words {more.FreshWords}, the no-words message {more.Message is not null}.");
+            foreach (var (language, text) in new (string, Func<string, string>)[] { ("English", NoticeEnglish), ("Korean", NoticeKorean) })
+            {
+                var with = Build(noWordsLeft: true, text: text).Height;
+                var without = Build(noWordsLeft: false, text: text).Height;
+                if (with < without + 10)
+                    throw new Exception($"At {width} points the {language} notice is not painted: the card is {with:0.#} points high with it and {without:0.#} without.");
+            }
         }
     }),
     // Issue 328, the follow-up: "Use in a sentence" shows the target word as its heading and

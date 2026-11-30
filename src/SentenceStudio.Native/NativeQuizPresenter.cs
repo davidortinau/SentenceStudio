@@ -119,6 +119,60 @@ public sealed partial class NativeQuizPresenter(
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            return await OpenCoreAsync(launch, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The quiz a learner gets when a round left no word and they ask for fresh words (issue
+    /// 432): the same owner and day, outside the plan, with no resource, skill or chosen words,
+    /// as the source's sidebar entry launches it. The eligibility selection every quiz uses
+    /// then picks from the learner's own vocabulary; words that are Known are not asked.
+    /// </summary>
+    public static NativeQuizLaunch FreshWordsLaunch(NativeQuizLaunch finished)
+    {
+        ArgumentNullException.ThrowIfNull(finished);
+        return new(finished.UserId, finished.PlanDate, string.Empty, [], null, []);
+    }
+
+    /// <summary>
+    /// Issue 432: on the summary of a round that left no word, finishes this quiz exactly as
+    /// Done does (the plan card and the run are completed first) and then opens a quiz of fresh
+    /// words through the launch path every quiz uses. A completion that was not saved or was
+    /// refused returns as Done returns it, and nothing new is opened. With no other word to ask,
+    /// the launch's own states are returned (no vocabulary, or every word Known).
+    /// </summary>
+    public async Task<NativeQuizState> StartFreshWordsAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_launch is null || !HasOwner(_launch.UserId)
+                || State.Destination != NativeDestination.QuizSummary
+                || State.Phase != NativePhase.Summary || !State.NoWordsLeft
+                || _pending is not null)
+                return RefuseInvalidAction();
+            var fresh = FreshWordsLaunch(_launch);
+            var finished = await CompleteAsync(cancellationToken);
+            if (finished is not { Phase: NativePhase.Ready, Destination: NativeDestination.TodaysPlan })
+                return finished;
+            return await OpenCoreAsync(fresh, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<NativeQuizState> OpenCoreAsync(
+        NativeQuizLaunch launch, CancellationToken cancellationToken)
+    {
+        try
+        {
             ResetDifferentLaunch(launch);
             SetState(new(NativePhase.Loading, NativeDestination.VocabularyQuiz));
             if (!HasOwner(launch.UserId)
@@ -308,10 +362,6 @@ public sealed partial class NativeQuizPresenter(
             logger.LogWarning(ex, "Native quiz launch failed while offline.");
             return SetState(new(NativePhase.Error, NativeDestination.VocabularyQuiz,
                 ErrorKey: NativeText.ConnectionError, HasPendingSync: true));
-        }
-        finally
-        {
-            _gate.Release();
         }
     }
 

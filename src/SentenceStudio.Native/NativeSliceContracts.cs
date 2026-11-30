@@ -55,7 +55,8 @@ public static class NativeText
     public const string Quiz = "Activity_VocabQuiz";
     public const string QuizEmpty = "VocabQuiz_NoVocab";
     public const string QuizAllKnown = "VocabQuiz_AllVocabularyMastered";
-    public const string QuizNoWordsLeft = "VocabQuiz_AllMasteredSessionComplete";
+    public const string QuizNoWordsLeft = "VocabQuiz_NoWordsLeft";
+    public const string QuizFreshWords = "VocabQuiz_FreshWords";
     public const string QuizUnavailable = "VocabQuiz_LaunchUnavailable";
     public const string Resume = "VocabQuiz_Resume";
     public const string StartFresh = "VocabQuiz_StartFresh";
@@ -385,8 +386,10 @@ public sealed record NativeQuizState(
     public bool AllWordsKnown { get; init; }
     /// <summary>
     /// The round on this summary left no word to ask: each was mastered in the session or marked
-    /// Known (issue 432). The summary says so (<see cref="NativeText.QuizNoWordsLeft"/>, the
-    /// source's toast) and offers Done alone; Continue would only finish the quiz.
+    /// Known (issue 432). The summary says so (<see cref="NativeText.QuizNoWordsLeft"/>: nothing
+    /// is saved as complete until Done) and offers fresh words
+    /// (<see cref="NativeQuizPresenter.StartFreshWordsAsync"/>) or Done; Continue would only
+    /// finish the quiz.
     /// </summary>
     public bool NoWordsLeft { get; init; }
     /// <summary>
