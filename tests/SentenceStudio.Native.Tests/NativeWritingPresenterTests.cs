@@ -308,6 +308,48 @@ public sealed class NativeWritingPresenterTests
         Assert.Equal(focus.Skip(2), state.Blocks.Select(block => block.WordId));
     }
 
+    /// <summary>
+    /// Issue 433, the Captain's decision on pull request 441: in a plan a grade moves on to the
+    /// next plan words, never to a word outside the plan, and Continue practice starts again at
+    /// the plan's first words (the web page's rule too).
+    /// </summary>
+    [Fact]
+    public async Task FocusVocabulary_GradeBringsTheNextFocusWords_AndContinueStartsAgain()
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedWordsAsync(fixture, NativeSliceFixture.UserA, 8);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var focus = Enumerable.Range(0, 6).Select(i => fixture.WordId(NativeSliceFixture.UserA, i))
+            .ToArray();
+        using var writing = Presenter(fixture, new FakeWritingAi());
+        // A plan launch names its resource too: the two words outside the plan are in it.
+        var launch = ChooseOwnLaunch(fixture, NativeSliceFixture.UserA) with
+        {
+            FocusVocabularyIds = [.. focus]
+        };
+        var state = await writing.OpenAsync(launch);
+        Assert.Equal(focus.Take(4), state.Blocks.Select(block => block.WordId));
+
+        for (var i = 0; i < 3; i++)
+        {
+            writing.SetDraft($"sentence {i}");
+            state = await writing.GradeAsync();
+            Assert.All(state.Blocks, block => Assert.Contains(block.WordId, focus));
+            if (i == 0)
+                Assert.Equal(new[] { focus[4], focus[5], focus[0], focus[1] },
+                    state.Blocks.Select(block => block.WordId));
+        }
+        state = await writing.ShuffleAsync();
+        Assert.Equal(new[] { focus[4], focus[5], focus[0], focus[1] },
+            state.Blocks.Select(block => block.WordId));
+
+        Assert.Equal(NativePhase.Summary, (await writing.EndSessionAsync()).Phase);
+        state = await writing.ContinueAsync();
+
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.Equal(focus.Take(4), state.Blocks.Select(block => block.WordId));
+    }
+
     /// <summary>Issue 433: outside plan mode a shuffle always brings a word that was not showing.</summary>
     [Fact]
     public async Task Shuffle_AlwaysBringsAWordThatWasNotShowing()
