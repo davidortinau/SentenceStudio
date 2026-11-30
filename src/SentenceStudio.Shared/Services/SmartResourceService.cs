@@ -356,8 +356,14 @@ public class SmartResourceService
     /// Bring a smart resource's vocabulary up to date with its type's rule and the learner's
     /// progress as it is now: words that no longer belong leave, words that now belong enter.
     /// </summary>
+    /// <param name="linksWritten">
+    /// Called after each write of links that was stored. The removal and the addition are two
+    /// writes, so a refresh that throws may already have stored one: a caller that tracks what
+    /// waits for sync learns of it here, not from the result it never gets.
+    /// </param>
     /// <returns>Whether a link was written: false for a list that already held the right words.</returns>
-    public async Task<bool> RefreshSmartResourceAsync(string resourceId, string userId = "")
+    public async Task<bool> RefreshSmartResourceAsync(
+        string resourceId, string userId = "", Action? linksWritten = null)
     {
         try
         {
@@ -401,6 +407,7 @@ public class SmartResourceService
                     throw new InvalidOperationException($"Could not remove {leaving.Count} words from smart resource {resourceId}.");
                 }
 
+                linksWritten?.Invoke();
                 _logger.LogDebug("🗑️ Removed {Count} word associations that no longer belong", leaving.Count);
             }
 
@@ -412,6 +419,7 @@ public class SmartResourceService
                     throw new InvalidOperationException($"Could not add {entering.Count} words to smart resource {resourceId}.");
                 }
 
+                linksWritten?.Invoke();
                 _logger.LogDebug("✅ Associated {Count} new words", entering.Count);
             }
 
@@ -431,7 +439,7 @@ public class SmartResourceService
     /// <see cref="UserProfileRepository.EnsureSmartResourcesAsync"/> create them.
     /// </summary>
     /// <returns>How many lists had a link written.</returns>
-    public async Task<int> RefreshAllSmartResourcesAsync(string userId = "")
+    public async Task<int> RefreshAllSmartResourcesAsync(string userId = "", Action? linksWritten = null)
     {
         _logger.LogInformation("🔄 Refreshing all smart resources");
 
@@ -442,7 +450,7 @@ public class SmartResourceService
             var changed = 0;
             foreach (var resource in smartResources)
             {
-                if (await RefreshSmartResourceAsync(resource.Id, userId))
+                if (await RefreshSmartResourceAsync(resource.Id, userId, linksWritten))
                 {
                     changed++;
                 }

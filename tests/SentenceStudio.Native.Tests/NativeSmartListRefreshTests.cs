@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
@@ -32,10 +33,11 @@ public sealed class NativeSmartListRefreshTests
         fixture.Activate(UserA);
         var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
 
-        var lists = await store.ListAsync(UserA, default);
+        var opened = await fixture.Resources.LoadListAsync();
         var shown = (await store.GetAsync(UserA, ListA, default))!;
 
-        Assert.Contains(lists, item => item.Id == ListA);
+        Assert.Null(opened.ErrorKey);
+        Assert.Contains(opened.Items, item => item.Id == ListA);
         Assert.Equal(["a-due"], shown.Vocabulary.Select(word => word.Id).ToArray());
         Assert.Equal(1, shown.VocabularyCount);
         Assert.Equal(["b-known"], await StoredWordsAsync(fixture, ListB));
@@ -47,7 +49,7 @@ public sealed class NativeSmartListRefreshTests
             progress => progress.NextReviewDate = Today.AddDays(-2));
         fixture.MarkPendingForTest(UserA);
 
-        await store.ListAsync(UserA, default);
+        await fixture.Resources.LoadListAsync();
         shown = (await store.GetAsync(UserA, ListA, default))!;
 
         Assert.Equal(["a-later"], shown.Vocabulary.Select(word => word.Id).ToArray());
@@ -71,9 +73,93 @@ public sealed class NativeSmartListRefreshTests
         }
         fixture.Activate(UserA);
 
-        await fixture.Provider.GetRequiredService<INativeResourceStore>().ListAsync(UserA, default);
+        var opened = await fixture.Resources.LoadListAsync();
 
+        Assert.Null(opened.ErrorKey);
         Assert.Equal([fixture.WordId(UserA, 0)], await StoredWordsAsync(fixture, "from-a-newer-build"));
+    }
+
+    [Fact]
+    public async Task ARefreshTheDatabaseRefuses_ShowsTheStoredListsWithTheLoadError_AndRetryRecovers()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(UserA);
+        await SeedDailyReviewAsync(fixture, UserA, ListA, held: "a-known", due: "a-due", later: "a-later");
+        fixture.Activate(UserA);
+        // SQLite refuses the write that takes the now-Known word out of the list.
+        Execute(fixture, $"""
+            CREATE TRIGGER refuse_unlink BEFORE DELETE ON ResourceVocabularyMapping
+            WHEN OLD.ResourceId = '{ListA}'
+            BEGIN SELECT RAISE(ABORT, 'refused for the test'); END;
+            """);
+
+        var opened = await fixture.Resources.LoadListAsync();
+
+        // What the learner sees: their lists as stored, the load error and Retry (both native
+        // views draw the error and the Retry button beside the rows for this state), never the
+        // stale list as a successful read.
+        Assert.Equal(NativeResourceListPhase.Populated, opened.Phase);
+        Assert.Equal("NativeResources_LoadError", opened.ErrorKey);
+        Assert.Contains(opened.Items, item => item.Id == ListA);
+        Assert.Equal(["a-known"], await StoredWordsAsync(fixture, ListA));
+        // Nothing was written, so nothing waits for sync.
+        Assert.False(Pending(fixture, UserA));
+
+        // Retry, once the database takes the write.
+        Execute(fixture, "DROP TRIGGER refuse_unlink;");
+        var retried = await fixture.Resources.LoadListAsync();
+
+        Assert.Equal(NativeResourceListPhase.Populated, retried.Phase);
+        Assert.Null(retried.ErrorKey);
+        Assert.Equal(["a-due"], await StoredWordsAsync(fixture, ListA));
+        Assert.True(Pending(fixture, UserA));
+    }
+
+    [Fact]
+    public async Task ARefreshThatFailsPartWay_LeavesWhatItStoredWaitingForSync_AlsoAfterAReopen()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(UserA);
+        await SeedDailyReviewAsync(fixture, UserA, ListA, held: "a-known", due: "a-due", later: "a-later");
+        fixture.Activate(UserA);
+        Assert.False(Pending(fixture, UserA));
+        // The removal of the Known word is stored; the addition of the due word is refused.
+        Execute(fixture, $"""
+            CREATE TRIGGER refuse_link BEFORE INSERT ON ResourceVocabularyMapping
+            WHEN NEW.ResourceId = '{ListA}'
+            BEGIN SELECT RAISE(ABORT, 'refused for the test'); END;
+            """);
+
+        var opened = await fixture.Resources.LoadListAsync();
+
+        Assert.Equal("NativeResources_LoadError", opened.ErrorKey);
+        Assert.Empty(await StoredWordsAsync(fixture, ListA));
+        Assert.True(Pending(fixture, UserA));
+
+        // The app is closed and opened again: the removal is still stored and still waits.
+        fixture.Restart();
+        fixture.Activate(UserA);
+        Assert.Empty(await StoredWordsAsync(fixture, ListA));
+        Assert.True(Pending(fixture, UserA));
+
+        Execute(fixture, "DROP TRIGGER refuse_link;");
+        var retried = await fixture.Resources.LoadListAsync();
+
+        Assert.Null(retried.ErrorKey);
+        Assert.Equal(["a-due"], await StoredWordsAsync(fixture, ListA));
+        Assert.True(Pending(fixture, UserA));
+    }
+
+    private static bool Pending(NativeSliceFixture fixture, string owner) =>
+        fixture.Provider.GetRequiredService<NativePendingWrites>().IsPending(owner);
+
+    private static void Execute(NativeSliceFixture fixture, string sql)
+    {
+        using var connection = new SqliteConnection($"Data Source={fixture.DatabasePath};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
     }
 
     private static void MakeKnown(VocabularyProgress progress)

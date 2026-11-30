@@ -11,7 +11,7 @@ namespace SentenceStudio.Native.Adapters;
 /// device (issue 490). A native head makes its plans on the device with a read-only generator, so
 /// nothing a learner does in a native app alone reaches the server's refresh, and the Resources
 /// screen went on showing the links as they were last synced: Daily Review full of Known words.
-/// The list read brings the owner's existing lists up to date first.
+/// Opening Resources brings the owner's existing lists up to date before it reads them.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -23,8 +23,10 @@ namespace SentenceStudio.Native.Adapters;
 /// connection, outside any other operation's transaction.
 /// </para>
 /// <para>
-/// A failed refresh is logged and the list is still read: the stored lists are the learner's,
-/// only possibly out of date.
+/// A refresh that fails throws. The stored lists are the learner's and stay as they were:
+/// <c>NativeResourcePresenter</c> still reads and shows them, with the load error and Retry,
+/// so stale lists are never shown as up to date. Links the refresh stored before it failed
+/// are a local write all the same and are marked as waiting for sync.
 /// </para>
 /// </remarks>
 public sealed partial class NativeResourceStore
@@ -39,8 +41,14 @@ public sealed partial class NativeResourceStore
 
     private readonly record struct SmartListStamp(long Revision, DateOnly LocalDate, long Timestamp);
 
-    private async Task BringSmartListsUpToDateAsync(string owner, CancellationToken cancellationToken)
+    public async Task BringSmartListsUpToDateAsync(string owner, CancellationToken cancellationToken)
     {
+        if (!IsActiveOwner(owner))
+        {
+            logger.LogWarning("Native smart list refresh refused an absent owner.");
+            return;
+        }
+
         // One at a time: two refreshes working out the same difference would both add its links.
         await _smartListRefresh.WaitAsync(cancellationToken);
         try
@@ -54,21 +62,23 @@ public sealed partial class NativeResourceStore
                 return;
 
             var smartLists = ActivatorUtilities.CreateInstance<SmartResourceService>(scope.ServiceProvider);
-            var changed = await smartLists.RefreshAllSmartResourcesAsync(owner);
-            // The changed links are a local write like any other: they wait for the next sync.
-            if (changed > 0)
-                pendingWrites.MarkPending(owner);
+            var linksWritten = false;
+            try
+            {
+                await smartLists.RefreshAllSmartResourcesAsync(owner, () => linksWritten = true);
+            }
+            finally
+            {
+                // The changed links are a local write like any other: they wait for the next
+                // sync. Also when the refresh then failed: a list refreshed before the one that
+                // failed, or a removal stored before its list's addition was refused, is in the
+                // database, and a retry that finds nothing more to change would never mark it.
+                if (linksWritten)
+                    pendingWrites.MarkPending(owner);
+            }
+            // Only a refresh that finished: one that failed is tried again by the next read.
             _smartListsRefreshed[owner] = new(
                 pendingWrites.Revision(owner), localDate, Stopwatch.GetTimestamp());
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            logger.LogWarning(exception,
-                "Native smart lists could not be brought up to date; the stored lists are shown.");
         }
         finally
         {
