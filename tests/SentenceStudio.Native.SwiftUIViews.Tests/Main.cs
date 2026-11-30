@@ -3021,10 +3021,19 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 QuizFeedbackView.Override(look, words, () => { }));
             return Views.VStack(items.ToArray());
         }
-        // The comparison finds a squeeze: the row of Submit and "I was correct" as the quiz
-        // builds it is not squeezed, and is as a plain row with a minimum height put on it (294
-        // points painted instead of 312 at 402: pull request 284). Plain, because since issue
-        // 279 the quiz's row is measured (WithStackingWhenTooWide) and no frame squeezes it.
+        // The comparison finds a squeeze. First the rows it must keep: the row of Submit and "I
+        // was correct" as the quiz builds it, the same with a minimum height on it, and the same
+        // as a plain row (not measured, WithStackingWhenTooWide off). Until bridge
+        // 0.1.0-preview.71 that last one was the known squeeze (294 points painted instead of
+        // 312 at 402: pull request 284); the bridge mended it there (a row that sets a minimum
+        // height keeps its children's widths), so on the pinned bridge it is a row to keep, and
+        // one found squeezed again is the bridge's fault come back.
+        // Then a row that is squeezed on any bridge (issue 398): the same two buttons in a plain
+        // row of their own with a fixed width 40 points less than they need. (The quiz's own
+        // row fills the width, and the bridge refuses a fixed width on such a row.) That it is
+        // squeezed is first shown without the comparison (ButtonRowFit): each button is drawn by
+        // itself, the row without the fixed width paints them in one row as wide as they need,
+        // and with it does not. Only then must the comparison say squeezed.
         // (Issue 395: when this check of the comparison fails, the pages' rows are still drawn and
         // their lines printed, and the case fails at its end with what the check said: a
         // comparison that misses the known squeeze proves nothing, but what it measured is
@@ -3045,10 +3054,29 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 if (measured.Verdict != "kept")
                     throw new Exception($"The quiz's two buttons in their measured row with a minimum height: {measured.Verdict} ({measured.Detail}).");
                 pair.WithStackingWhenTooWide(false);
-                var framed = RowSqueeze(pair, 402);
+                var plain = RowSqueeze(pair, 402);
+                if (plain.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons in a plain row with a minimum height: {plain.Verdict} ({plain.Detail}). The bridge has kept such a row's widths since 0.1.0-preview.71.");
+            }
+            var submit = style.QuizPrimaryButton(QuizEnglish("VocabQuiz_SubmitAnswer"), "checkmark", () => { }, leadingSymbol: true);
+            using (var narrow = Views.HStack(submit, QuizFeedbackView.Override(style, QuizEnglish, () => { })))
+            {
+                narrow.Spacing = SourceUiLayout.ItemGap;
+                var roomy = ButtonRowFit(narrow, 402);
+                if (!roomy.OneRow)
+                    throw new Exception($"The quiz's two buttons in a plain row of their own should be one row as wide as they need: {roomy.Detail}.");
+                var unframed = RowSqueeze(narrow, 402);
+                if (unframed.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons in a plain row of their own: {unframed.Verdict} ({unframed.Detail}).");
+                var fixedWidth = Math.Floor(roomy.Needed) - 40;
+                narrow.WithFixedWidth(fixedWidth);
+                var tight = ButtonRowFit(narrow, 402);
+                if (tight.OneRow)
+                    throw new Exception($"The quiz's two buttons in a row {fixedWidth:0.#} points wide, 40 less than they need, are still drawn at their own sizes ({tight.Detail}): this row is not squeezed, so it cannot show that the comparison finds one.");
+                var framed = RowSqueeze(narrow, 402);
                 if (framed.Verdict != "squeezed")
-                    throw new Exception($"The quiz's two buttons in a plain row with a minimum height should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
-                Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a plain row with a minimum height are {framed.Detail}.");
+                    throw new Exception($"The quiz's two buttons in a row {fixedWidth:0.#} points wide, 40 less than they need ({tight.Detail}), should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
+                Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a row {fixedWidth:0.#} points wide are {tight.Detail}; the comparison: {framed.Detail}.");
             }
         }
         catch (Exception missed)
