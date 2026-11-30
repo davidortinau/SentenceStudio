@@ -62,9 +62,15 @@ internal sealed partial class ApplicationController
     private void ReloadStudyIfDue()
     {
         if (!_studyReloadArmed || _disposed || _dashboard is null
-            || _scenePhase != SwiftUIScenePhase.Active
-            || _destination != NativeDestination.Dashboard)
+            || _scenePhase != SwiftUIScenePhase.Active)
             return;
+        if (_destination != NativeDestination.Dashboard)
+        {
+            // The learner went on into an activity or the quiz: what Study does later is
+            // theirs, not the trip away's.
+            _studyReloadArmed = false;
+            return;
+        }
         // The load in flight calls back here when it ends.
         if (_busy || _dashboardRefreshing || _dashboardState.Phase == NativePhase.Loading)
             return;
@@ -90,7 +96,7 @@ internal sealed partial class ApplicationController
         _studyReloadsLeft = 0;
         DispatchQueue.MainQueue.DispatchAfter(new DispatchTime(DispatchTime.Now, SecondReloadDelay), () =>
         {
-            if (_disposed || _busy || _dashboard is null
+            if (_disposed || _busy || _dashboardRefreshing || _dashboard is null
                 || _scenePhase != SwiftUIScenePhase.Active
                 || _destination != NativeDestination.Dashboard
                 || _selectedTab != NativeTabs.Study

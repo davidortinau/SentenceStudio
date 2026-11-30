@@ -18,13 +18,14 @@ public sealed class NativeInterruptedLoadTests
     public static TheoryData<Exception> CutOff => new()
     {
         new HttpRequestException("connection lost"),
-        new IOException("Software caused connection abort"),
+        new IOException("Unable to read data from the transport connection", new SocketException(53)),
         new SocketException(53),
         // A request's timeout arrives as a cancellation around the timeout.
         new TaskCanceledException("The request was canceled", new TimeoutException()),
-        new OperationCanceledException("cut off", new IOException("abort")),
-        new InvalidOperationException("wrapper", new IOException("abort")),
+        new OperationCanceledException("cut off", new IOException("abort", new SocketException(53))),
+        new InvalidOperationException("wrapper", new IOException("abort", new SocketException(53))),
         new AggregateException(new ArgumentException("first"), new SocketException(53)),
+        new AggregateException(new TimeoutException()),
         new Exception("outer", new Exception("middle", new HttpRequestException("inner"))),
     };
 
@@ -39,7 +40,9 @@ public sealed class NativeInterruptedLoadTests
         // The server answered: the connection worked, whatever else is wrong.
         new HttpRequestException("server error", null, System.Net.HttpStatusCode.InternalServerError),
         new HttpRequestException("not allowed", null, System.Net.HttpStatusCode.Forbidden),
-        // A file or folder problem is an IOException, and is not the network.
+        // An IOException with no socket error behind it is a file, a disk or a stream.
+        new IOException("There is not enough space on the disk"),
+        new EndOfStreamException(),
         new FileNotFoundException("no such clip"),
         new DirectoryNotFoundException("no such folder"),
         new InvalidOperationException("wrapper", new FileNotFoundException("no such clip")),
@@ -69,7 +72,8 @@ public sealed class NativeInterruptedLoadTests
         Assert.False(NativeConnectionFailure.Is(
             new TaskCanceledException("stopped", new TimeoutException()), cancelled.Token));
         // A dropped connection is still one, cancelled or not.
-        Assert.True(NativeConnectionFailure.Is(new IOException("abort"), cancelled.Token));
+        Assert.True(NativeConnectionFailure.Is(
+            new IOException("abort", new SocketException(53)), cancelled.Token));
     }
 
     [Fact]
@@ -86,11 +90,10 @@ public sealed class NativeInterruptedLoadTests
     }
 
     [Theory]
-    [InlineData(typeof(IOException))]
-    [InlineData(typeof(EndOfStreamException))]
-    [InlineData(typeof(SocketException))]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task AStudyLoadCutOffMidRequest_SaysSo_OffersTheStatisticsItHas_AndLeavesNothingLoading(
-        Type failure)
+        bool wrapped)
     {
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
@@ -101,7 +104,9 @@ public sealed class NativeInterruptedLoadTests
         Assert.NotNull(loaded.VocabSummary);
 
         // The app is suspended while the refresh's sync is in flight; iOS drops the connection.
-        fixture.Sync.DuringSynchronization = _ => throw (Exception)Activator.CreateInstance(failure)!;
+        fixture.Sync.DuringSynchronization = _ => throw (wrapped
+            ? new IOException("Unable to read data from the transport connection", new SocketException(53))
+            : new SocketException(53));
         var failed = await dashboard.RefreshAsync();
 
         Assert.Equal(NativePhase.Error, failed.Phase);
