@@ -11533,6 +11533,42 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Notifications, {0} new.
+        /// </summary>
+        internal static string NativeNotice_BellLabelUnread {
+            get {
+                return ResourceManager.GetString("NativeNotice_BellLabelUnread", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Earlier.
+        /// </summary>
+        internal static string NativeNotice_Earlier {
+            get {
+                return ResourceManager.GetString("NativeNotice_Earlier", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No notifications..
+        /// </summary>
+        internal static string NativeNotice_Empty {
+            get {
+                return ResourceManager.GetString("NativeNotice_Empty", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Needs attention.
+        /// </summary>
+        internal static string NativeNotice_NeedsAttention {
+            get {
+                return ResourceManager.GetString("NativeNotice_NeedsAttention", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Everything on this device reached the server..
         /// </summary>
         internal static string NativeNotice_SyncedBody {
@@ -11547,6 +11583,42 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeNotice_SyncedTitle {
             get {
                 return ResourceManager.GetString("NativeNotice_SyncedTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Could not sync: this device is offline..
+        /// </summary>
+        internal static string NativeNotice_SyncFailedOffline {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncFailedOffline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Could not sync: the server is not answering..
+        /// </summary>
+        internal static string NativeNotice_SyncFailedServer {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncFailedServer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Syncing.
+        /// </summary>
+        internal static string NativeNotice_Syncing {
+            get {
+                return ResourceManager.GetString("NativeNotice_Syncing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sync now.
+        /// </summary>
+        internal static string NativeNotice_SyncNow {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncNow", resourceCulture);
             }
         }
 
@@ -11574,6 +11646,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeNotice_SyncWaitingTitle {
             get {
                 return ResourceManager.GetString("NativeNotice_SyncWaitingTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Notifications.
+        /// </summary>
+        internal static string NativeNotice_Title {
+            get {
+                return ResourceManager.GetString("NativeNotice_Title", resourceCulture);
             }
         }
 

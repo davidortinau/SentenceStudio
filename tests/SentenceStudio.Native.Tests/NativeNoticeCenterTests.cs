@@ -214,6 +214,23 @@ public sealed class NativeNoticeCenterTests
         Assert.Single(rig.NewCenter().State.NeedsAttention);
     }
 
+    [Fact]
+    public void ANoticesTime_IsOnTheLearnersClock_TheTimeForToday_TheDayOtherwise()
+    {
+        var english = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        // 7:41 PM in St. Louis on November 29 is 01:41 UTC on November 30.
+        var central = TimeSpan.FromHours(-6);
+        var now = new DateTimeOffset(2026, 11, 29, 21, 0, 0, central);
+        var raisedUtc = new DateTimeOffset(2026, 11, 30, 1, 41, 0, TimeSpan.Zero);
+
+        Assert.Equal("7:41\u202fPM", NativeNoticeFormat.When(raisedUtc, now, english));
+        Assert.Equal("November 28",
+            NativeNoticeFormat.When(new DateTimeOffset(2026, 11, 28, 15, 0, 0, TimeSpan.Zero), now, english));
+        Assert.Equal("11월 28일", NativeNoticeFormat.When(
+            new DateTimeOffset(2026, 11, 28, 15, 0, 0, TimeSpan.Zero), now,
+            System.Globalization.CultureInfo.GetCultureInfo("ko-KR")));
+    }
+
     private sealed class Rig
     {
         private readonly DeviceUserScopeProvider _scope = new();

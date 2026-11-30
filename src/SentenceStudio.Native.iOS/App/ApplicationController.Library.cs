@@ -570,9 +570,16 @@ internal sealed partial class ApplicationController
             }
             else
             {
-                _samSlotAnswerText = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
+                var reason = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
                     ?? NativeSamAvailabilityText.Unreachable);
-                _samSlotPhase = SamSlotPhase.Answered;
+                // With notifications to show, Sam's panel opens on them alone and carries the
+                // reason (Captain, 2026-11-30); with none, the answer is the alert as before.
+                _samSlotPhase = SamSlotPhase.Idle;
+                if (!TryOpenNoticesAlone(reason))
+                {
+                    _samSlotAnswerText = reason;
+                    _samSlotPhase = SamSlotPhase.Answered;
+                }
             }
             Publish();
         }

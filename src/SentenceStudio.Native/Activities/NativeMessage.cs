@@ -18,6 +18,7 @@ public static class NativeMessageAccess
 {
     public const string Toast = "native.message.toast";
     public const string ToastDismiss = "native.message.toast.dismiss";
+    public const string ToastOpen = "native.message.toast.open";
     public const string Banner = "native.message.banner";
 }
 
