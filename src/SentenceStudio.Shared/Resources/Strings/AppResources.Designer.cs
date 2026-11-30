@@ -11533,6 +11533,51 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Everything on this device reached the server..
+        /// </summary>
+        internal static string NativeNotice_SyncedBody {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncedBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Synced.
+        /// </summary>
+        internal static string NativeNotice_SyncedTitle {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncedTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This device is offline. What you did is saved here and will upload by itself when it can..
+        /// </summary>
+        internal static string NativeNotice_SyncWaitingOffline {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncWaitingOffline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The server is not answering. What you did is saved on this device and will upload by itself when it can..
+        /// </summary>
+        internal static string NativeNotice_SyncWaitingServer {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncWaitingServer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Changes waiting to sync.
+        /// </summary>
+        internal static string NativeNotice_SyncWaitingTitle {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncWaitingTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Complete your name, languages, and learning preferences first..
         /// </summary>
         internal static string NativeOnboarding_Incomplete {

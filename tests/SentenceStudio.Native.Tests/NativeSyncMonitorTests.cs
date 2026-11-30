@@ -22,7 +22,7 @@ public sealed class NativeSyncMonitorTests
         using var rig = new Rig();
         await rig.ActivateAsync(OwnerA);
         var seen = new List<NativeSyncStatus>();
-        rig.Monitor.Changed += status => { lock (seen) seen.Add(status); };
+        rig.Monitor.Changed += (_, status) => { lock (seen) seen.Add(status); };
 
         rig.Pending.MarkPending(OwnerA);
         Assert.True(rig.Monitor.Status.HasPendingWrites);

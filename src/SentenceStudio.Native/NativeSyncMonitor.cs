@@ -98,8 +98,11 @@ public sealed class NativeSyncMonitor : IDisposable
         _userScope.ScopeChanged += OnScopeChanged;
     }
 
-    /// <summary>Raised after the status changed; a listener that draws must move to its own thread.</summary>
-    public event Action<NativeSyncStatus>? Changed;
+    /// <summary>
+    /// Raised after the status changed, with the owner it belongs to (empty when nobody is
+    /// signed in). A listener that draws must move to its own thread.
+    /// </summary>
+    public event Action<string, NativeSyncStatus>? Changed;
 
     /// <summary>The signed-in owner's status; <see cref="NativeSyncStatus.Idle"/> without one.</summary>
     public NativeSyncStatus Status
@@ -186,7 +189,7 @@ public sealed class NativeSyncMonitor : IDisposable
                 };
             changed = Store(owner, after);
         }
-        Raise(changed);
+        Raise(owner, changed);
         if (_pendingWrites.IsPending(owner))
             EnsurePump(immediately: false);
     }
@@ -206,7 +209,7 @@ public sealed class NativeSyncMonitor : IDisposable
                 changed = _status;
             }
         }
-        Raise(changed);
+        Raise(hasOwner ? owner : string.Empty, changed);
         // A new owner's leftover writes from an earlier run of the app are tried after the
         // usual settle wait, not at once: sign-in publishes the owner just before it clears
         // the flag for the sync it has itself just confirmed, and a sync started here would
@@ -413,7 +416,7 @@ public sealed class NativeSyncMonitor : IDisposable
         NativeSyncStatus? changed;
         lock (_gate)
             changed = Store(owner, CurrentStatus(owner) with { Syncing = true });
-        Raise(changed);
+        Raise(owner, changed);
 
         var recorded = false;
         try
@@ -465,7 +468,7 @@ public sealed class NativeSyncMonitor : IDisposable
                     });
                 recorded = true;
             }
-            Raise(changed);
+            Raise(owner, changed);
             return outcome;
         }
         finally
@@ -479,7 +482,7 @@ public sealed class NativeSyncMonitor : IDisposable
                         && _status.Syncing
                             ? Store(owner, _status with { Syncing = false })
                             : null;
-                Raise(changed);
+                Raise(owner, changed);
             }
         }
     }
@@ -500,13 +503,13 @@ public sealed class NativeSyncMonitor : IDisposable
         return status;
     }
 
-    private void Raise(NativeSyncStatus? status)
+    private void Raise(string owner, NativeSyncStatus? status)
     {
         if (status is null)
             return;
         try
         {
-            Changed?.Invoke(status);
+            Changed?.Invoke(owner, status);
         }
         catch (Exception ex)
         {

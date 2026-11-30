@@ -9355,6 +9355,21 @@ For example: {0} ...</value>
   <data name="Native_SyncPending" xml:space="preserve">
     <value>Sync is pending. Check your connection and refresh.</value>
   </data>
+  <data name="NativeNotice_SyncWaitingTitle" xml:space="preserve">
+    <value>Changes waiting to sync</value>
+  </data>
+  <data name="NativeNotice_SyncWaitingOffline" xml:space="preserve">
+    <value>This device is offline. What you did is saved here and will upload by itself when it can.</value>
+  </data>
+  <data name="NativeNotice_SyncWaitingServer" xml:space="preserve">
+    <value>The server is not answering. What you did is saved on this device and will upload by itself when it can.</value>
+  </data>
+  <data name="NativeNotice_SyncedTitle" xml:space="preserve">
+    <value>Synced</value>
+  </data>
+  <data name="NativeNotice_SyncedBody" xml:space="preserve">
+    <value>Everything on this device reached the server.</value>
+  </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>Create a starter resource with common vocabulary for your target language so you can begin practicing immediately.</value>
   </data>

@@ -8709,6 +8709,21 @@
   <data name="Native_SyncPending" xml:space="preserve">
     <value>동기화가 대기 중입니다. 연결 상태를 확인하고 새로고침하세요.</value>
   </data>
+  <data name="NativeNotice_SyncWaitingTitle" xml:space="preserve">
+    <value>동기화 대기 중인 변경 사항</value>
+  </data>
+  <data name="NativeNotice_SyncWaitingOffline" xml:space="preserve">
+    <value>이 기기가 오프라인 상태입니다. 변경한 내용은 이 기기에 저장되어 있으며, 연결되면 자동으로 업로드됩니다.</value>
+  </data>
+  <data name="NativeNotice_SyncWaitingServer" xml:space="preserve">
+    <value>서버가 응답하지 않습니다. 변경한 내용은 이 기기에 저장되어 있으며, 가능해지면 자동으로 업로드됩니다.</value>
+  </data>
+  <data name="NativeNotice_SyncedTitle" xml:space="preserve">
+    <value>동기화 완료</value>
+  </data>
+  <data name="NativeNotice_SyncedBody" xml:space="preserve">
+    <value>이 기기의 모든 변경 사항이 서버에 전달되었습니다.</value>
+  </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>바로 연습을 시작할 수 있도록 학습 언어의 자주 쓰는 어휘로 시작용 학습 자료를 만듭니다.</value>
   </data>
