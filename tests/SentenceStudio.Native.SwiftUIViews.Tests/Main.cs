@@ -2136,6 +2136,50 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             throw new Exception($"A sketchy text is painted {sketchy:0.#} points wide and the system font's {system:0.#}: it is not drawn in Neucha.");
         Console.WriteLine($"     {named.Count} faces found by name; a sketchy text is {sketchy:0.#} points wide, the system font's {system:0.#}.");
     }),
+    // Issue 399: the app names the face and also passes the role's weight, and the bridge puts
+    // that weight on top of the named font. Lato-Regular with weight 500 (Title1, the login
+    // heading) came out in Lato-Bold, where the web app draws the regular face: its stylesheet
+    // loads Lato 400 and 700 only, and CSS gives 400 for a 500 that is not there. The count of
+    // painted pixels tells the two faces apart; the references are each face under its own
+    // weight, which no weight on top can change. Seen before the fix, at 24 points: a flatly
+    // Title1 painted 10922 pixels, Lato-Regular 9419 and Lato-Bold 10882.
+    ("Fonts: a flatly, vapor or sketchy heading at weight 500 is painted in the regular face its name picks, not in bold (issue 399)", () =>
+    {
+        const double width = 600;
+        const string words = "Report this response";
+        int Painted(SwiftView view)
+        {
+            using (view)
+                return PaintedMask(view, width, 200).Sum(line => line.Count(pixel => pixel));
+        }
+        // The sketchy theme names Cabin Sketch for a source heading only, and its weight on top
+        // did the same there.
+        foreach (var (theme, family, sourceHeading) in new[] { ("flatly", "Lato", false), ("vapor", "Lato", false), ("sketchy", "CabinSketch", true) })
+        {
+            var appearance = SourceUiAppearance.FromSelection(
+                new AppearanceSelection(theme, AppearanceSelection.Default.Mode, 1));
+            var themed = new SourceUiStyle(appearance, width);
+            foreach (var role in new[] { SourceTextRole.Title1, SourceTextRole.LoginHeading })
+            {
+                var metrics = SourceUiTypography.For(role, width, 1, theme);
+                var named = appearance.FontPostScriptName(metrics.Weight, sourceHeading);
+                if (metrics.Weight != 500 || named != $"{family}-Regular")
+                    throw new Exception($"A {theme} {role} is no longer weight 500 in {family}-Regular ({metrics.Weight}, {named ?? "no name"}): bring this case up to date.");
+                // In the heading's own colour: the count of painted pixels moves with it.
+                var colour = appearance.Text;
+                var regular = Painted(Views.Text(words).WithTypography(metrics.Size, 400, metrics.LineHeight, $"{family}-Regular")
+                    .WithForegroundColor(colour.Light, colour.Dark));
+                var bold = Painted(Views.Text(words).WithTypography(metrics.Size, 700, metrics.LineHeight, $"{family}-Bold")
+                    .WithForegroundColor(colour.Light, colour.Dark));
+                if (bold < regular * 1.05)
+                    throw new Exception($"{family}-Bold paints {bold} pixels and {family}-Regular {regular} at {metrics.Size:0.#} points: the count does not tell the faces apart.");
+                var heading = Painted(themed.Text(Views.Text(words), role, sourceHeading: sourceHeading));
+                if (heading != regular)
+                    throw new Exception($"A {theme} {role} (weight 500, named {named}) paints {heading} pixels at {metrics.Size:0.#} points; {family}-Regular paints {regular} and {family}-Bold {bold}: it is not drawn in the regular face.");
+                Console.WriteLine($"     {theme} {role}: {heading} pixels, {family}-Regular {regular}, {family}-Bold {bold}.");
+            }
+        }
+    }),
     ("Minimum height: a link button and an image-and-title button are painted as wide with it as without (issue 278)", () =>
     {
         const double width = 330;

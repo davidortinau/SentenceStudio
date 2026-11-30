@@ -228,6 +228,22 @@ internal sealed class SourceUiAppearance
             _ => null
         };
 
+    // The weight to pass with the face FontPostScriptName names. Within a family SwiftUI lets
+    // the weight on a named font pick the face, not the name: Lato-Regular under weight 500
+    // was drawn in Lato-Bold, and so was a sketchy heading's CabinSketch-Regular (issue 399).
+    // The web app draws those in the regular face (its stylesheets load Lato 400 and 700 and
+    // Cabin Sketch 400, and CSS gives 400 for a 500 that is not there), so a named face goes
+    // with its own weight.
+    // Neucha has one face and the system font takes any weight: those keep the role's.
+    internal int FontWeight(int weight,
+        bool sourceHeading = false, bool strongElement = false) =>
+        FontPostScriptName(weight, sourceHeading, strongElement) switch
+        {
+            "Lato-Regular" or "CabinSketch-Regular" => 400,
+            "Lato-Bold" or "CabinSketch-Bold" => 700,
+            _ => weight
+        };
+
     internal static SourceUiAppearance FromSelection(AppearanceSelection selection) =>
         new(selection);
 
