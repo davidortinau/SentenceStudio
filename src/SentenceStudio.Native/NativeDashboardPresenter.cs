@@ -431,7 +431,7 @@ public sealed partial class NativeDashboardPresenter(
             // A request cut off mid-way (the app was suspended, the connection dropped) is not
             // an unexpected error. The statistics already read stay on screen (SetState keeps
             // them) and nothing is left spinning. Never the message: it can carry request details.
-            logger.LogWarning("Native dashboard load was interrupted ({Failure}).",
+            logger.LogWarning(ex, "Native dashboard load was interrupted ({Failure}).",
                 NativeConnectionFailure.Describe(ex));
             return SetState(new(NativePhase.Error,
                 ErrorKey: NativeText.ConnectionInterrupted, HasPendingSync: pendingSync), owner);

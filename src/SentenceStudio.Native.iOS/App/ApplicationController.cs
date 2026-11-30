@@ -1317,7 +1317,11 @@ internal sealed partial class ApplicationController : IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Native iOS SwiftUI action failed.");
+            // Where the learner was is in the line, so the log alone tells which screen
+            // showed the failure and what it had been doing.
+            _logger?.LogError(ex,
+                "Native iOS SwiftUI action failed at {Destination} on tab {Tab} (Study {StudyPhase}, scene {ScenePhase}).",
+                _destination, _selectedTab, _dashboardState.Phase, _scenePhase);
             if (onFailure is not null)
                 onFailure();
             else if (_destination == NativeDestination.Dashboard)

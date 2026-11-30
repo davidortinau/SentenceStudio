@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CoreFoundation;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI;
@@ -25,6 +26,7 @@ internal sealed partial class ApplicationController
     private SwiftUIScenePhase _scenePhase = SwiftUIScenePhase.Unknown;
     private bool _awayFromForeground;
     private bool _studyReloadArmed;
+    private long _leftForegroundAt;
     private int _studyReloadsLeft;
 
     /// <summary>The scene's phase, from SwiftUI, on the main thread.</summary>
@@ -35,12 +37,24 @@ internal sealed partial class ApplicationController
         _scenePhase = phase;
         if (phase == SwiftUIScenePhase.Background)
         {
+            if (!_awayFromForeground)
+            {
+                _leftForegroundAt = Stopwatch.GetTimestamp();
+                // What was running when the app left is what the system may cut off.
+                _logger?.LogInformation(
+                    "The app left the foreground at {Destination} on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
+                    _destination, _selectedTab, _dashboardState.Phase, _busy || _dashboardRefreshing);
+            }
             _awayFromForeground = true;
             return;
         }
         if (phase != SwiftUIScenePhase.Active || !_awayFromForeground)
             return;
         _awayFromForeground = false;
+        _logger?.LogInformation(
+            "The app returned to the foreground after {AwaySeconds:F0} s at {Destination} on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
+            Stopwatch.GetElapsedTime(_leftForegroundAt).TotalSeconds,
+            _destination, _selectedTab, _dashboardState.Phase, _busy || _dashboardRefreshing);
         // Whatever was left unconfirmed when the app was suspended is tried now.
         _syncMonitor?.Nudge();
         // Armed only by what the trip away could have broken: a Study load that was running,
@@ -118,6 +132,12 @@ internal sealed partial class ApplicationController
     {
         var interrupted = NativeConnectionFailure.Is(exception, _lifetime.Token);
         var onStudy = _selectedTab == NativeTabs.Study;
+        // The exception itself is in the line before this one (RunSafelyAsync); this one
+        // says what the learner was shown for it.
+        _logger?.LogWarning(
+            "The failed action ({Failure}) was shown as {Shown} on tab {Tab}; kept as a notice: {Noticed}.",
+            NativeConnectionFailure.Describe(exception),
+            interrupted ? "a cut-off connection" : "an unknown error", _selectedTab, !interrupted);
         if (onStudy)
         {
             var key = interrupted ? NativeText.ConnectionInterrupted : NativeText.SomethingWentWrong;
