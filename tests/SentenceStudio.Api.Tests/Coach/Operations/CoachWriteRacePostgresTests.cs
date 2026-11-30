@@ -1279,6 +1279,22 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// <see cref="AssertSettledExactlyOnceAsync"/> holds the <c>Executed</c> rows at one. Two
     /// receipts with no replay behind the second would be two executions.
     /// </para>
+    /// <para>
+    /// A refusal is held to the audit the same way, because its text alone would be the same if
+    /// the ledger had recorded nothing. Each of the two refusals above leaves one <c>Denied</c>
+    /// row against the operation. For a row read <c>Executing</c> it carries
+    /// <see cref="CoachWriteFailureCodes.ExecutionInDoubt"/> and is saved before the refusal is
+    /// thrown, so it is there whenever the caller was refused. For a claim lost on the last
+    /// attempt it carries <see cref="CoachWriteFailureCodes.ClaimLost"/>, and the ledger writes
+    /// that one best effort: a save that fails is logged and the caller is still refused. It is
+    /// counted on here all the same. What the ledger forgives is a database that cannot take the
+    /// row, and this one can, so a missing row in these tests is a refusal the ledger did not
+    /// record. The rows are counted across both codes because the two refusals read the same.
+    /// </para>
+    /// <para>
+    /// Both counts are of everything the audit holds for the operation, so a test that approves
+    /// again after its race calls this first.
+    /// </para>
     /// </remarks>
     private async Task AssertLoserWasRefusedOrReplayedAsync(
         IReadOnlyList<object> outcomes, string operationId, int callers = 2)
@@ -1313,6 +1329,20 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         replays.Should().Be(
             receipts.Length - 1,
             "every receipt beyond the winner's is one the audit recorded as a replay");
+
+        var denials = await db.CoachWriteAudits.AsNoTracking()
+            .Where(a => a.OperationId == operationId && a.Event == CoachWriteAuditEvent.Denied)
+            .Select(a => a.FailureCode)
+            .ToListAsync();
+
+        denials.Should().HaveCount(
+            refusals.Length,
+            "every caller that was refused is one the audit recorded as denied, and nobody else is");
+        denials
+            .Where(code => code != CoachWriteFailureCodes.ExecutionInDoubt
+                           && code != CoachWriteFailureCodes.ClaimLost)
+            .Should().BeEmpty(
+                "a loser is refused because the claim is held or because it lost the claim, nothing else");
     }
 
     /// <summary>
