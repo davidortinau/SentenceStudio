@@ -37,7 +37,20 @@ NSApplication.Init();
 // text here was drawn in a fallback font, and SwiftUI logged "Unable to update Font
 // Descriptor's weight" for each draw (issue 337). What is wrong with the list is said by the
 // fonts case below, so that the other cases still run.
-var (appFontFaults, unlistedFontFiles) = RegisterAppFonts();
+// The fonts case can be run by itself against another folder, which is how the case after it
+// leaves a file out of the list without touching the app's Info.plist: FontsFromVariable names
+// a folder laid out as this program's resources (AppInfo.plist and Fonts), and
+// OutsideFontVariable a font file registered before the list is read, as a font installed on
+// the Mac is there whatever the list says.
+const string FontsCase = "Fonts: a themed text is drawn in the font its theme names, without SwiftUI's weight warning (issue 337)";
+const string FontsFromVariable = "VIEW_TESTS_FONTS_FROM";
+const string OutsideFontVariable = "VIEW_TESTS_OUTSIDE_FONT";
+var fontsFrom = Environment.GetEnvironmentVariable(FontsFromVariable) is { Length: > 0 } folder ? folder : null;
+if (Environment.GetEnvironmentVariable(OutsideFontVariable) is { Length: > 0 } outsideFont
+    && CTFontManager.RegisterFontsForUrl(NSUrl.FromFilename(outsideFont), CTFontManagerScope.Process) is { } notRegistered)
+    throw new Exception($"{outsideFont} was not registered: {notRegistered.LocalizedDescription}");
+var (appFontFaults, unlistedFontFiles, listedFontFaces) = RegisterAppFonts(fontsFrom
+    ?? NSBundle.MainBundle.ResourcePath ?? throw new Exception("This program's bundle has no resources folder."));
 
 var style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402);
 var wideStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 1000);
@@ -2171,7 +2184,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // weight" for a descriptor that named Neucha, on every draw of the sketchy link button. The
     // font was not registered in this program (the app registers it), so the name found no
     // font, the text was drawn in a fallback and the weight had nothing to change.
-    ("Fonts: a themed text is drawn in the font its theme names, without SwiftUI's weight warning (issue 337)", () =>
+    (FontsCase, () =>
     {
         const double width = 330;
         SourceUiAppearance Themed(string theme) => SourceUiAppearance.FromSelection(
@@ -2193,10 +2206,16 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         foreach (var name in named)
         {
             using var font = NSFont.FromFontName(name, 14);
-            if (font is null || font.FontName != name)
-                throw new Exception($"The font {name} is not there to draw with (found {font?.FontName ?? "none"}): the app is given only the files its Info.plist lists under UIAppFonts, and this program registers the same ones."
-                    + (unlistedFontFiles.Count == 0 ? " Every bundled font file is listed, so no file has this face: add it to Resources/Fonts and to UIAppFonts."
+            var found = font is not null && font.FontName == name;
+            // Asked of the listed files themselves, not of macOS by name: a font installed on
+            // this Mac is found by name whatever the list says, and the app does not have it.
+            if (!listedFontFaces.Contains(name))
+                throw new Exception($"The font {name} is in no file the app's Info.plist lists under UIAppFonts, so the app does not have it and draws a fallback font: the app is given only the files that list names, and this program registers the same ones."
+                    + (found ? $" This Mac has the face from outside that list ({FontFile(name) ?? "its file is not known"}), and the app does not." : "")
+                    + (unlistedFontFiles.Count == 0 ? " Every bundled font file is listed, so no bundled file has this face: add it to Resources/Fonts and to UIAppFonts."
                         : $" Bundled and not listed there: {string.Join(", ", unlistedFontFiles)}."));
+            if (!found)
+                throw new Exception($"The font {name} is in a file the app's Info.plist lists under UIAppFonts and is not there to draw with (found {font?.FontName ?? "none"}).");
         }
         // The draws that logged it, and one text in each face, drawn while this program's
         // output is held: SwiftUI writes the warning there.
@@ -2227,7 +2246,85 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         var (sketchy, system) = (Painted("sketchy"), Painted("brite"));
         if (sketchy > system - 5)
             throw new Exception($"A sketchy text is painted {sketchy:0.#} points wide and the system font's {system:0.#}: it is not drawn in Neucha.");
-        Console.WriteLine($"     {named.Count} faces found by name; a sketchy text is {sketchy:0.#} points wide, the system font's {system:0.#}.");
+        Console.WriteLine($"     {named.Count} faces found in the listed files and by name; a sketchy text is {sketchy:0.#} points wide, the system font's {system:0.#}.");
+    }),
+    // Issue 400, the omission itself: the fonts case is run by itself, in a process of its
+    // own, against folders laid out as this program's resources. Each holds every bundled font
+    // file; what differs is the list. With Fonts/Neucha.ttf left out of UIAppFonts the case
+    // must fail, and also when a copy of Neucha.ttf from outside the bundle is registered
+    // first, as a font installed on the Mac would be: macOS then finds the face by name, and
+    // the app still does not have it. A program that registers every font file it finds, as
+    // this one did, passes all three and fails here. The app's own Info.plist is only read.
+    ("Fonts: a face whose file UIAppFonts leaves out fails the fonts case, with a copy of it elsewhere on this Mac too (issue 400)", () =>
+    {
+        const string left = "Fonts/Neucha.ttf";
+        var resources = NSBundle.MainBundle.ResourcePath
+            ?? throw new Exception("This program's bundle has no resources folder.");
+        var listed = ListedFontPaths(Path.Combine(resources, "AppInfo.plist"));
+        if (!listed.Contains(left))
+            throw new Exception($"The app's Info.plist no longer lists {left}: leave out another file whose face a theme names.");
+        var scratch = Directory.CreateTempSubdirectory("view-tests-fonts-").FullName;
+        try
+        {
+            string Resources(string name, IEnumerable<string> paths)
+            {
+                var folder = Path.Combine(scratch, name);
+                Directory.CreateDirectory(Path.Combine(folder, "Fonts"));
+                foreach (var file in Directory.GetFiles(Path.Combine(resources, "Fonts")))
+                    File.Copy(file, Path.Combine(folder, "Fonts", Path.GetFileName(file)));
+                File.WriteAllText(Path.Combine(folder, "AppInfo.plist"),
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                    + "<plist version=\"1.0\"><dict><key>UIAppFonts</key><array>"
+                    + string.Concat(paths.Select(path => $"<string>{System.Security.SecurityElement.Escape(path)}</string>"))
+                    + "</array></dict></plist>\n");
+                return folder;
+            }
+            (int Exit, string Output) FontsCaseAlone(string from, string? outside)
+            {
+                var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath
+                    ?? throw new Exception("This program's own path is not known."))
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                start.Environment[FontsFromVariable] = from;
+                start.Environment[OutsideFontVariable] = outside ?? "";
+                using var process = System.Diagnostics.Process.Start(start)
+                    ?? throw new Exception("The fonts case did not start in a process of its own.");
+                var errors = process.StandardError.ReadToEndAsync();
+                var output = process.StandardOutput.ReadToEnd();
+                if (!process.WaitForExit(120_000))
+                {
+                    process.Kill();
+                    throw new Exception("The fonts case run by itself did not end in two minutes.");
+                }
+                return (process.ExitCode, output + errors.Result);
+            }
+            var complete = Resources("complete", listed);
+            var without = Resources("without", listed.Where(path => path != left));
+            var elsewhere = Path.Combine(scratch, "elsewhere", Path.GetFileName(left));
+            Directory.CreateDirectory(Path.GetDirectoryName(elsewhere)!);
+            File.Copy(Path.Combine(resources, left), elsewhere);
+
+            var (exit, output) = FontsCaseAlone(complete, null);
+            if (exit != 0 || !output.Contains($"PASS {FontsCase}"))
+                throw new Exception($"With every file listed the fonts case does not pass (exit {exit}): {output}");
+            (exit, output) = FontsCaseAlone(without, null);
+            if (exit == 0 || !output.Contains($"FAIL {FontsCase}")
+                || !output.Contains("The font Neucha is in no file") || !output.Contains($"not listed there: {left}"))
+                throw new Exception($"With {left} left out of UIAppFonts the fonts case does not fail for Neucha (exit {exit}): {output}");
+            (exit, output) = FontsCaseAlone(without, elsewhere);
+            if (exit == 0 || !output.Contains($"FAIL {FontsCase}")
+                || !output.Contains("The font Neucha is in no file") || !output.Contains($"not listed there: {left}")
+                || !output.Contains("This Mac has the face from outside that list") || !output.Contains("elsewhere/Neucha.ttf"))
+                throw new Exception($"With {left} left out of UIAppFonts and a copy of it registered from outside the bundle, the fonts case does not fail for Neucha and name the outside file (exit {exit}): {output}");
+        }
+        finally
+        {
+            Directory.Delete(scratch, recursive: true);
+        }
     }),
     ("Minimum height: a link button and an image-and-title button are painted as wide with it as without (issue 278)", () =>
     {
@@ -3560,6 +3657,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     .. Issue489ShadowingCases.Cases(),
 ];
 
+// Run by the case above against another folder: the fonts case and no other.
+if (fontsFrom is not null)
+    cases = [.. cases.Where(one => one.Name == FontsCase)];
+
 var failures = 0;
 foreach (var (name, test) in cases)
 {
@@ -3582,28 +3683,24 @@ return failures == 0 ? 0 : 1;
 // in Resources/Fonts and not in the list is bundled and never registered, so a text that names
 // its face is drawn in a fallback font, and when this program registered every file it found
 // no case could see that (issue 400). The project file bundles the app's Info.plist as
-// AppInfo.plist and the app's font files under Fonts, as the app's own project does.
+// AppInfo.plist and the app's font files under Fonts, as the app's own project does; resources
+// is that folder, or one laid out like it.
 // Faults: what is wrong with the list (a file it names is not bundled, or does not register).
 // Unlisted: the bundled font files the list does not name, which are not registered here.
-static (IReadOnlyList<string> Faults, IReadOnlyList<string> Unlisted) RegisterAppFonts()
+// Faces: the faces in the listed files that registered, by PostScript name, read from the
+// files themselves. A face macOS finds by name and that is not among these comes from outside
+// the list (a font installed on this Mac), and the app does not have it.
+static (IReadOnlyList<string> Faults, IReadOnlyList<string> Unlisted, IReadOnlySet<string> Faces) RegisterAppFonts(string resources)
 {
-    var resources = NSBundle.MainBundle.ResourcePath
-        ?? throw new Exception("This program's bundle has no resources folder.");
-    var manifest = Path.Combine(resources, "AppInfo.plist");
-    if (!File.Exists(manifest))
-        throw new Exception($"The iOS app's Info.plist is not bundled as {manifest}: this program reads UIAppFonts from it.");
-    using var info = NSDictionary.FromUrl(NSUrl.FromFilename(manifest), out var unread);
-    if (info is null)
-        throw new Exception($"{manifest} was not read as a property list: {unread?.LocalizedDescription}");
+    var listed = ListedFontPaths(Path.Combine(resources, "AppInfo.plist"));
     // By the names as they are written: the phone's file system tells Neucha.ttf from
     // neucha.ttf, and this Mac's does not.
     var bundled = Directory.EnumerateFiles(resources, "*", SearchOption.AllDirectories)
         .Select(file => Path.GetRelativePath(resources, file).Replace(Path.DirectorySeparatorChar, '/'))
         .ToHashSet(StringComparer.Ordinal);
-    string[] listed = info[(NSString)"UIAppFonts"] is NSArray array
-        ? [.. (NSArray.FromArray<NSObject>(array) ?? []).Select(entry => entry.ToString() ?? "")]
-        : [];
+    string[] fontFiles = [".ttf", ".otf", ".ttc"];
     var faults = new List<string>();
+    var faces = new HashSet<string>(StringComparer.Ordinal);
     if (listed.Length == 0)
         faults.Add("The app's Info.plist lists no file under UIAppFonts, so the app has none of its own fonts.");
     foreach (var path in listed)
@@ -3613,16 +3710,42 @@ static (IReadOnlyList<string> Faults, IReadOnlyList<string> Unlisted) RegisterAp
             faults.Add($"The app's Info.plist lists {path} under UIAppFonts and no such file is bundled: the app would not have that font.");
             continue;
         }
-        var error = CTFontManager.RegisterFontsForUrl(
-            NSUrl.FromFilename(Path.Combine(resources, path)), CTFontManagerScope.Process);
+        var file = NSUrl.FromFilename(Path.Combine(resources, path));
+        var error = CTFontManager.RegisterFontsForUrl(file, CTFontManagerScope.Process);
         if (error is not null)
+        {
             faults.Add($"{path}, which the app's Info.plist lists under UIAppFonts, was not registered: {error.LocalizedDescription}");
+            continue;
+        }
+        foreach (var descriptor in CTFontManager.GetFonts(file) ?? [])
+            if (descriptor.GetAttributes()?.Name is { Length: > 0 } face)
+                faces.Add(face);
     }
-    string[] fontFiles = [".ttf", ".otf", ".ttc"];
     var unlisted = bundled
         .Where(path => fontFiles.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
         .Except(listed, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-    return (faults, unlisted);
+    return (faults, unlisted, faces);
+}
+
+// The paths a property list names under UIAppFonts, as they are written there.
+static string[] ListedFontPaths(string manifest)
+{
+    if (!File.Exists(manifest))
+        throw new Exception($"The iOS app's Info.plist is not bundled as {manifest}: this program reads UIAppFonts from it.");
+    using var info = NSDictionary.FromUrl(NSUrl.FromFilename(manifest), out var unread);
+    if (info is null)
+        throw new Exception($"{manifest} was not read as a property list: {unread?.LocalizedDescription}");
+    return info[(NSString)"UIAppFonts"] is NSArray array
+        ? [.. (NSArray.FromArray<NSObject>(array) ?? []).Select(entry => entry.ToString() ?? "")]
+        : [];
+}
+
+// The file macOS takes a face from when asked for it by name, if it says.
+static string? FontFile(string name)
+{
+    using var font = new CTFont(name, 14);
+    using var descriptor = font.GetFontDescriptor();
+    return (descriptor.GetAttribute(CTFontDescriptorAttributeKey.Url) as NSUrl)?.Path;
 }
 
 // What the process writes to its standard output and error while the action runs, the native
