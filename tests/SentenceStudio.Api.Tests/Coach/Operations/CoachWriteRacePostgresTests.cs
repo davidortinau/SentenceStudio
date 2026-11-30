@@ -507,18 +507,44 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// <summary>
     /// A caller who loses the claim is refused, and its refusal names a state rather than data.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The loser is refused only while the winner is still in the handler; one that reads the row
+    /// after the winner has settled is answered with the winner's receipt, which is just as
+    /// correct (see <see cref="AssertLoserWasRefusedOrReplayedAsync"/>). So the winner is held in
+    /// the handler, with the row still <c>Executing</c>, until the other caller has been answered.
+    /// A dwell in the handler only made the refusal likely: a loser that was slower than the dwell
+    /// got the receipt, and the count of refusals below failed on a run that had done nothing
+    /// wrong.
+    /// </para>
+    /// <para>
+    /// The callers start together with no lock on the row, so which read turns the loser away is
+    /// left open: its first, when the winner has already claimed, or its second, after losing the
+    /// claim itself. Both find the row <c>Executing</c> and both refuse.
+    /// <see cref="A_confirmation_that_loses_the_claim_and_reads_again_while_the_winner_is_executing_is_refused"/>
+    /// pins the second.
+    /// </para>
+    /// </remarks>
     [PostgresFact]
     public async Task The_loser_of_a_confirmation_race_is_refused_without_reaching_the_handler()
     {
         var recorder = new CoachWriteExecutionRecorder();
         var skillId = await SeedSkillAsync("Race loser");
         var (operationId, secret) = await ProposeAndChallengeArchiveAsync(skillId);
+        var winnerInHandler = new CoachHandlerHold();
 
+        // No dwell: the hold is what keeps the winner in the handler, and it is let go by the
+        // loser's answer, not by a clock.
         var outcomes = await RaceAsync(
             2,
             recorder,
-            HandlerDwell,
-            (ledger, _) => ledger.ConfirmAsync(Conversation, operationId, secret));
+            TimeSpan.Zero,
+            (ledger, _) => ledger.ConfirmAsync(Conversation, operationId, secret),
+            handlerHold: winnerInHandler,
+            afterFirstOutcome: winnerInHandler.Release);
+
+        winnerInHandler.Entered.IsCompleted.Should().BeTrue(
+            "the winner went through the hold; otherwise nothing kept it from settling before the loser read");
 
         var refusal = outcomes.OfType<CoachToolException>().Should().ContainSingle().Subject;
 
@@ -910,8 +936,9 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// </para>
     /// <para>
     /// <see cref="The_loser_of_a_confirmation_race_is_refused_without_reaching_the_handler"/>
-    /// also ends in a refusal, but its loser starts late and is turned away by its first read; it
-    /// never reaches the claim.
+    /// also ends in a refusal on every run, by holding its winner the same way, but it does not
+    /// say which read gave it: its callers start together with no lock on the row, so the loser
+    /// may be turned away by its first read and never reach the claim.
     /// </para>
     /// </remarks>
     [PostgresTheory]
@@ -1052,30 +1079,54 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// one thing this test may not assume.
     /// </para>
     /// </remarks>
+    /// <param name="handlerHold">Keeps whichever caller reaches the handler inside it until the test releases it.</param>
+    /// <param name="afterFirstOutcome">
+    /// Runs once the first caller has been answered, and also if the race fails before that, so a
+    /// test that holds one caller back can let it go when the other is done.
+    /// </param>
     private async Task<IReadOnlyList<object>> RaceAsync(
         int callers,
         CoachWriteExecutionRecorder recorder,
         TimeSpan handlerDwell,
         Func<CoachWriteOperationService, int, Task<CoachWriteReceipt>> approve,
-        bool externalEffect = false)
+        bool externalEffect = false,
+        CoachHandlerHold? handlerHold = null,
+        Action? afterFirstOutcome = null)
     {
         using var gate = new Barrier(callers);
         var contexts = new List<IAsyncDisposable>();
         var ledgers = new List<CoachWriteOperationService>();
+        var firstOutcomeSeen = false;
 
         try
         {
             for (var i = 0; i < callers; i++)
             {
-                ledgers.Add(await NewWarmLedgerAsync(contexts, recorder, handlerDwell, externalEffect)
+                ledgers.Add(await NewWarmLedgerAsync(
+                        contexts, recorder, handlerDwell, externalEffect, handlerHold: handlerHold)
                     .ConfigureAwait(false));
             }
 
             var running = StartAll(ledgers, ledger => approve(ledger, ledgers.IndexOf(ledger)), gate);
+
+            if (afterFirstOutcome is not null)
+            {
+                await Task.WhenAny(running).ConfigureAwait(false);
+                firstOutcomeSeen = true;
+                afterFirstOutcome();
+            }
+
             return await Task.WhenAll(running).ConfigureAwait(false);
         }
         finally
         {
+            // A race that failed before any caller answered still lets a held caller go: its
+            // context is disposed below, and it must not be left waiting on that connection.
+            if (!firstOutcomeSeen)
+            {
+                afterFirstOutcome?.Invoke();
+            }
+
             foreach (var context in contexts)
             {
                 await context.DisposeAsync().ConfigureAwait(false);
