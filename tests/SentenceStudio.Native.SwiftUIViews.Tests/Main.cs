@@ -3009,6 +3009,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // size, language and width, and at each of the three: none compared in one combination
     // fails the case, since it would then say nothing about it. The totals of the three apart
     // would not show that, and the case first checks that its own count does.
+    // Issue 397: a row that paints its own surface (the matching summary's two counts in their
+    // card, a status badge) is compared by what is painted on the surface, not by the surface,
+    // which is as wide as its room whatever is in it. The case first shows that such a row is
+    // compared and that a squeeze on a surface is found.
     ("Rows: no row a page builds squeezes a child below its own width (issue 336)", () =>
     {
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
@@ -3054,6 +3058,49 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         catch (Exception missed)
         {
             missesTheKnownSqueeze = missed.Message;
+        }
+        // Checked apart from the known squeeze above, so that one failing does not hide the other.
+        string? missesOnASurface = null;
+        try
+        {
+            // Issue 397: a row that paints its own surface is compared by what is on the surface.
+            // The matching summary's two counts sit in a card 320 points wide, which was "wide"
+            // whatever was in it; they are compared now and kept. And the comparison finds a
+            // squeeze on a surface: a card 150 points wide (a fixed width, which RoomInRow does
+            // not read) around a line that needs more wraps it, and the line at its own width
+            // fits the page.
+            using (var summary = VocabularyMatchingCompleteView.Render(
+                new NativeMatchingState(NativePhase.Summary, MatchedPairs: 6, TotalPairs: 6), style,
+                key => SentenceStudio.LocalizationManager.Instance.GetString(key, System.Globalization.CultureInfo.GetCultureInfo("en")), () => { }))
+            {
+                var counts = RowsNoChildFills(summary).SingleOrDefault(row => NativeValue(row, "BackgroundHex") is string { Length: > 0 })
+                    ?? throw new Exception("The matching summary no longer has one row that paints its own surface and has no child that fills.");
+                var onCard = RowSqueeze(counts, 402);
+                if (onCard.Verdict != "kept")
+                    throw new Exception($"The matching summary's two counts in their card should be compared and kept, and the comparison says {onCard.Verdict} ({onCard.Detail}).");
+                Console.WriteLine($"     A row on its own surface is compared: the matching summary's two counts are {onCard.Detail}.");
+            }
+        }
+        catch (Exception missed)
+        {
+            missesOnASurface = missed.Message;
+        }
+        try
+        {
+            using (var narrow = Views.HStack(
+                    style.Text(Views.Text("Words enough to need two lines"), SourceTextRole.Body1),
+                    style.Text(Views.Text("12"), SourceTextRole.Body1))
+                .WithPadding(SourceUiLayout.CardInset).WithRoundedSurface("#FFFFFF", "#1C1C1E", 16).WithFixedWidth(150))
+            {
+                var wrapped = RowSqueeze(narrow, 402);
+                if (wrapped.Verdict != "squeezed")
+                    throw new Exception($"A line wrapped by its card's fixed width should be found squeezed, and the comparison says {wrapped.Verdict} ({wrapped.Detail}): it would miss a row squeezed on its own surface.");
+                Console.WriteLine($"     A squeeze on a surface is found: a line in a card 150 points wide is {wrapped.Detail}.");
+            }
+        }
+        catch (Exception missed)
+        {
+            missesOnASurface = missesOnASurface is null ? missed.Message : $"{missesOnASurface} {missed.Message}";
         }
         var created = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
         using var import = new YouTubeImportCoordinator(null!, null!,
@@ -3282,6 +3329,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         var faults = new List<string>();
         if (missesTheKnownSqueeze is not null)
             faults.Add(missesTheKnownSqueeze);
+        if (missesOnASurface is not null)
+            faults.Add(missesOnASurface);
         if (NothingComparedIn(comparedAt) is { Length: > 0 } unseen)
             faults.Add($"No row was compared in {string.Join("; ", unseen)}, so nothing was checked there.");
         if (squeezed.Count > 0)
@@ -3885,6 +3934,12 @@ static string Shape(SwiftView node) => node.Children.Count == 0
 // they agree, and when they cannot be compared why: "wide" (the row at its children's widths
 // does not fit the room it has, RoomInRow, or the row paints across the canvas), "tall" or
 // "nothing" (painted).
+// Issue 397: a row that paints its own surface (a card: the matching summary's two counts)
+// paints across its whole width whatever is in it, so its painted box is its card's and was
+// always "wide". Such a row is compared by what is painted on its surface instead
+// (PaintedOnSurface): the same two drawings, the same verdicts, with the box of the paint that
+// is not the surface's color in place of the box of everything painted. A surface with a
+// stroke is still left out as "wide": its stroke is paint that is not its color, all around.
 // The row stays in its page: a host takes only a view without a parent, so the parent is put
 // aside while the row is drawn (a button's label row cannot be removed and put back), and the
 // children's fixed sizes are put back as they were.
@@ -3899,17 +3954,27 @@ static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width)
     parentField.SetValue(row, null);
     try
     {
-        var asItIs = PaintedBox(row, width, canvas);
+        // Whole is the height of everything painted, which says whether the canvas cut it off.
+        var onSurface = NativeValue(row, "BackgroundHex") is string { Length: > 0 };
+        (double Width, double Height, double Whole)? Box(double wide)
+        {
+            if (!onSurface)
+                return PaintedBox(row, wide, canvas) is { } box ? (box.Width, box.Height, box.Height) : null;
+            return PaintedOnSurface(row, wide, canvas) is { OnSurface: { } inner } both
+                ? (inner.Width, inner.Height, both.Painted.Height) : null;
+        }
+        var asItIs = Box(width);
         foreach (var child in row.Children)
             if (child.FixedWidth is null)
                 child.WithFixedSize(true, child.FixedVerticalSize);
-        var atOwnWidths = PaintedBox(row, width * 2, canvas);
+        var atOwnWidths = Box(width * 2);
         if (asItIs is not { } drawn || atOwnWidths is not { } own)
             return ("nothing", "");
-        var detail = $"{drawn.Width:0.#} points wide and {drawn.Height:0.#} high as it is, {own.Width:0.#} wide and {own.Height:0.#} high with each child at its own width";
+        var detail = $"{drawn.Width:0.#} points wide and {drawn.Height:0.#} high as it is, {own.Width:0.#} wide and {own.Height:0.#} high with each child at its own width"
+            + (onSurface ? " (what is painted on its surface)" : "");
         if (own.Width > RoomInRow(row, width) + 0.5)
             return ("wide", detail);
-        if (drawn.Height >= canvas - 1 || own.Height >= canvas - 1)
+        if (drawn.Whole >= canvas - 1 || own.Whole >= canvas - 1)
             return ("tall", detail);
         return Math.Abs(drawn.Height - own.Height) > 1 || drawn.Width < own.Width - 1 ? ("squeezed", detail) : ("kept", detail);
     }
@@ -4204,6 +4269,79 @@ static List<(double Left, double Right)> InkRows(SwiftView root, double width, d
                 lines.Add((y, y, found.Left, found.Right));
         }
         return lines.Select(line => (line.Left / scale, (line.Right + 1) / scale)).ToList();
+    }
+    finally
+    {
+        SwiftUIHost.DetachView(root, host);
+    }
+}
+
+// Issue 397: for a view that paints its own surface (a card), the box in points of everything
+// it paints and the box of what is painted on the surface, or null for either when there is
+// none. The surface's color is the one most of the opaque pixels have (a card is mostly card),
+// and what is on it is every opaque pixel that differs from that color, as HeightOffCanvas
+// tells a Form's canvas from what is on it. Only opaque pixels are read: the surface's rounded
+// corners and a shadow under it are partly transparent and are neither surface nor on it. A
+// child that runs past the surface's edge is opaque where its glyphs are, so it counts.
+static ((double Width, double Height) Painted, (double Width, double Height)? OnSurface)? PaintedOnSurface(
+    SwiftView root, double width, double height)
+{
+    var host = SwiftUIHost.CreateView(root);
+    try
+    {
+        host.Frame = new CGRect(0, 0, width, height);
+        host.LayoutSubtreeIfNeeded();
+        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+            ?? throw new Exception("The host has no bitmap to draw in.");
+        host.CacheDisplay(host.Bounds, bitmap);
+        if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8 || bitmap.BitsPerPixel != 32)
+            throw new Exception("The host's bitmap is not 8-bit meshed pixels of four samples with alpha, so a surface cannot be told from what is on it.");
+        var (data, stride, wide, high) = (bitmap.BitmapData, (int)bitmap.BytesPerRow, (int)bitmap.PixelsWide, (int)bitmap.PixelsHigh);
+        var alpha = 8 * (bitmap.BitmapFormat.HasFlag(NSBitmapFormat.AlphaFirst) ? 0 : (int)bitmap.SamplesPerPixel - 1);
+        // One read a pixel: its four samples, the first in the lowest byte.
+        var pixels = new int[high * wide];
+        var colors = new Dictionary<int, int>();
+        int top = -1, bottom = -1, left = int.MaxValue, right = -1;
+        for (var y = 0; y < high; y++)
+            for (var x = 0; x < wide; x++)
+            {
+                var pixel = pixels[y * wide + x] = Marshal.ReadInt32(data, y * stride + x * 4);
+                if (((pixel >> alpha) & 0xFF) == 0)
+                    continue;
+                top = top < 0 ? y : top;
+                bottom = y;
+                left = Math.Min(left, x);
+                right = Math.Max(right, x);
+                if (((pixel >> alpha) & 0xFF) == 0xFF)
+                    colors[pixel] = colors.GetValueOrDefault(pixel) + 1;
+            }
+        if (top < 0)
+            return null;
+        var scale = wide / width;
+        var painted = ((right + 1 - left) / scale, (bottom + 1 - top) / scale);
+        if (colors.Count == 0)
+            return (painted, null);
+        var surface = colors.MaxBy(color => color.Value).Key;
+        bool OnIt(int pixel)
+        {
+            if (((pixel >> alpha) & 0xFF) != 0xFF)
+                return false;
+            for (var sample = 0; sample < 32; sample += 8)
+                if (Math.Abs(((pixel >> sample) & 0xFF) - ((surface >> sample) & 0xFF)) > 24)
+                    return true;
+            return false;
+        }
+        (top, bottom, left, right) = (-1, -1, int.MaxValue, -1);
+        for (var y = 0; y < high; y++)
+            for (var x = 0; x < wide; x++)
+                if (OnIt(pixels[y * wide + x]))
+                {
+                    top = top < 0 ? y : top;
+                    bottom = y;
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                }
+        return (painted, top < 0 ? null : ((right + 1 - left) / scale, (bottom + 1 - top) / scale));
     }
     finally
     {
