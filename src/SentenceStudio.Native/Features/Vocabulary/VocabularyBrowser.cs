@@ -49,8 +49,17 @@ internal sealed record VocabularyBrowserEdit(
     bool ConfirmingDelete = false, bool Deleting = false,
     string? DeleteError = null, bool HandingOff = false,
     VocabularyExamplesState? Examples = null, bool Creating = false,
-    bool Marking = false)
+    bool Marking = false, VocabularyTranslationCheckState? TranslationCheck = null)
 {
+    /// <summary>
+    /// Check Translation (issue 495) can run now: an existing word with both terms, and nothing
+    /// holding the editor or already checking.
+    /// </summary>
+    internal bool CanCheckTranslation => !Creating && !Loading && !Saving && !Deleting
+        && !HandingOff && Detail is not null && TranslationCheck is not { Checking: true }
+        && Draft is { } draft && !string.IsNullOrWhiteSpace(draft.TargetTerm)
+        && !string.IsNullOrWhiteSpace(draft.NativeTerm);
+
     /// <summary>A status action (Mark Known, Practice again, Start over) can run now.</summary>
     internal bool CanMark => !Creating && !Marking && !Saving && !Deleting && !HandingOff
         && Detail is not null;
@@ -118,7 +127,9 @@ internal enum VocabularyChanges
     /// <summary>Typed into a Reference Sentences field: the open editor already shows the text.</summary>
     ExampleText = 256,
     /// <summary>The editor's Learning Progress alone (a status action ran): the page keeps its place.</summary>
-    Progress = 512
+    Progress = 512,
+    /// <summary>The editor's translation check (running, its result, or a suggestion put in the field).</summary>
+    TranslationCheck = 1024
 }
 
 /// <summary>
@@ -315,7 +326,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
     internal VocabularyBrowserEdit EditState => TryOwner(out _)
         ? new(_formLoading, _saving, _detail, _draft, _editErrorKey, _playingAudio,
             _photo, _cleanup.ConfirmingDelete, _cleanup.Deleting, _cleanup.DeleteError, _handingOff,
-            ExamplesState, _creating, _marking)
+            ExamplesState, _creating, _marking, _translationCheck)
         : new(false, false, null, null, "Vocabulary_NoActiveProfile",
             false, null);
 
@@ -1163,7 +1174,8 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
             | VocabularyChanges.FilterDraft;
         const VocabularyChanges form = VocabularyChanges.Form | VocabularyChanges.DeleteDialog
             | VocabularyChanges.DraftText | VocabularyChanges.ResourceToggle
-            | VocabularyChanges.Examples | VocabularyChanges.ExampleText | VocabularyChanges.Progress;
+            | VocabularyChanges.Examples | VocabularyChanges.ExampleText | VocabularyChanges.Progress
+            | VocabularyChanges.TranslationCheck;
         Publish((changes & list) != 0, (changes & form) != 0, sheet: false);
     }
 

@@ -10766,4 +10766,28 @@ For example: {0} ...</value>
     <value>That activity could not open. Its resource or skill may be gone.</value>
     <comment>Sam: the prepared activity could not open</comment>
   </data>
+  <data name="VocabWordEdit_CheckTranslation" xml:space="preserve">
+    <value>Check Translation</value>
+    <comment>Word editor: asks the AI whether the native term translates the target term</comment>
+  </data>
+  <data name="VocabWordEdit_CheckingTranslation" xml:space="preserve">
+    <value>Checking translation…</value>
+    <comment>Word editor: the translation check is running</comment>
+  </data>
+  <data name="VocabWordEdit_TranslationLooksRight" xml:space="preserve">
+    <value>"{0}" is a good translation of "{1}".</value>
+    <comment>Word editor: {0} the native term checked, {1} the target term</comment>
+  </data>
+  <data name="VocabWordEdit_TranslationSuggestion" xml:space="preserve">
+    <value>"{0}" may not be the right translation of "{1}". Suggested: "{2}".</value>
+    <comment>Word editor: {0} the native term checked, {1} the target term, {2} the suggested translation</comment>
+  </data>
+  <data name="VocabWordEdit_UseSuggestedTranslation" xml:space="preserve">
+    <value>Use Suggested Translation</value>
+    <comment>Word editor: puts the suggested translation in the native term field</comment>
+  </data>
+  <data name="VocabWordEdit_CheckTranslationFailed" xml:space="preserve">
+    <value>The translation could not be checked. Try again.</value>
+    <comment>Word editor: the translation check failed or returned nothing</comment>
+  </data>
 </root>
