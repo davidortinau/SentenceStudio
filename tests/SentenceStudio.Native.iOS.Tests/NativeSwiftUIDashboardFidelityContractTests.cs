@@ -16,8 +16,13 @@ public sealed class NativeSwiftUIDashboardFidelityContractTests
         var switcher = page.IndexOf("var switcher = Views.ButtonGroup([",
             StringComparison.Ordinal);
         Assert.True(switcher > page.IndexOf("if (state.IsNewUser)", StringComparison.Ordinal));
-        Assert.True(switcher < page.IndexOf("if (state.Phase is (NativePhase.Ready or NativePhase.Empty))",
-            StringComparison.Ordinal));
+        // The switch is added on its own, before the mode's content, and under no phase check
+        // (the sync caption that used to follow it under one was removed 2026-11-30).
+        var chooseOwn = page.IndexOf("if (state.Mode == NativeDashboardMode.ChooseOwn",
+            StringComparison.Ordinal);
+        Assert.True(chooseOwn > 0 && switcher < chooseOwn);
+        Assert.DoesNotContain("state.Phase is",
+            page[page.IndexOf("if (state.IsNewUser)", StringComparison.Ordinal)..switcher]);
         Assert.DoesNotContain("if (state.Phase is NativePhase.Ready or NativePhase.Empty)\n        {\n            var switcher",
             page);
     }

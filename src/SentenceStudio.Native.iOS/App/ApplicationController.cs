@@ -238,6 +238,9 @@ internal sealed partial class ApplicationController : IDisposable
                 _dashboard = _services.Provider
                     .GetRequiredService<NativeDashboardPresenter>();
                 _dashboard.StateChanged += OnDashboardProgress;
+                // Background confirmation of local writes. Created before the session is
+                // restored so it sees the owner arrive; the service provider owns it.
+                _ = _services.Provider.GetRequiredService<NativeSyncMonitor>();
                 _authState = await _auth.RestoreAsync(_lifetime.Token);
                 await RouteAfterAuthAsync();
             }
