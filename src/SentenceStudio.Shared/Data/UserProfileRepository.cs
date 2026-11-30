@@ -10,6 +10,8 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     private ISyncService _syncService;
     private readonly ILogger<UserProfileRepository> _logger;
     private readonly SentenceStudio.Abstractions.IPreferencesService _preferences;
+    // The system clock unless the host registers another (a test of the refresh interval does).
+    private readonly TimeProvider _clock;
 
     /// <summary>Preference key storing the active profile's ID (set during login).</summary>
     public const string ActiveProfileIdKey = "active_profile_id";
@@ -20,6 +22,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         _logger = logger;
         _syncService = serviceProvider.GetService<ISyncService>();
         _preferences = serviceProvider.GetService<SentenceStudio.Abstractions.IPreferencesService>();
+        _clock = serviceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
     }
 
     public async Task<List<UserProfile>> ListAsync()
@@ -83,7 +86,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         lock (_smartResourcesLock)
         {
             if (_smartResourcesEnsured.TryGetValue(profile.Id, out var ensuredAt)
-                && DateTime.UtcNow - ensuredAt < SmartResourcesRefreshInterval)
+                && _clock.GetUtcNow().UtcDateTime - ensuredAt < SmartResourcesRefreshInterval)
             {
                 return;
             }
@@ -110,7 +113,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         {
             lock (_smartResourcesLock)
             {
-                _smartResourcesEnsured[profile.Id] = DateTime.UtcNow;
+                _smartResourcesEnsured[profile.Id] = _clock.GetUtcNow().UtcDateTime;
             }
         }
     }

@@ -356,7 +356,8 @@ public class SmartResourceService
     /// Bring a smart resource's vocabulary up to date with its type's rule and the learner's
     /// progress as it is now: words that no longer belong leave, words that now belong enter.
     /// </summary>
-    public async Task RefreshSmartResourceAsync(string resourceId, string userId = "")
+    /// <returns>Whether a link was written: false for a list that already held the right words.</returns>
+    public async Task<bool> RefreshSmartResourceAsync(string resourceId, string userId = "")
     {
         try
         {
@@ -365,11 +366,19 @@ public class SmartResourceService
             if (resource == null || !resource.IsSmartResource)
             {
                 _logger.LogWarning("⚠️ Resource {ResourceId} is not a smart resource, skipping refresh", resourceId);
-                return;
+                return false;
             }
 
             _logger.LogDebug("🔄 Refreshing smart resource: {Title} (Type: {Type})",
                 resource.Title, resource.SmartResourceType);
+
+            // A list of a type this build has no rule for (none, or one a newer build added) is
+            // left as it is: refilling it from no rule would empty it, and the links sync.
+            if (!IsKnownSmartResourceType(resource.SmartResourceType))
+            {
+                _logger.LogWarning("Smart resource {ResourceId} has a type this build has no rule for; left as it is", resourceId);
+                return false;
+            }
 
             // Get vocabulary IDs based on smart resource type
             var vocabularyWordIds = await GetSmartResourceVocabularyIdsAsync(resource.SmartResourceType!, userId);
@@ -405,6 +414,8 @@ public class SmartResourceService
 
                 _logger.LogDebug("✅ Associated {Count} new words", entering.Count);
             }
+
+            return leaving.Count > 0 || entering.Count > 0;
         }
         catch (Exception ex)
         {
@@ -414,9 +425,13 @@ public class SmartResourceService
     }
 
     /// <summary>
-    /// Refresh all smart resources at once (e.g., on app launch).
+    /// Bring the learner's existing smart resources up to date, creating none. A native head
+    /// calls it for its Resources list: a device shows the lists it has synced, and only the
+    /// server and the hosts that load the profile through
+    /// <see cref="UserProfileRepository.EnsureSmartResourcesAsync"/> create them.
     /// </summary>
-    public async Task RefreshAllSmartResourcesAsync(string userId = "")
+    /// <returns>How many lists had a link written.</returns>
+    public async Task<int> RefreshAllSmartResourcesAsync(string userId = "")
     {
         _logger.LogInformation("🔄 Refreshing all smart resources");
 
@@ -424,12 +439,17 @@ public class SmartResourceService
         {
             var smartResources = await _resourceRepo.GetSmartResourcesAsync(userId);
 
+            var changed = 0;
             foreach (var resource in smartResources)
             {
-                await RefreshSmartResourceAsync(resource.Id, userId);
+                if (await RefreshSmartResourceAsync(resource.Id, userId))
+                {
+                    changed++;
+                }
             }
 
             _logger.LogInformation("✅ Refreshed {Count} smart resources", smartResources.Count);
+            return changed;
         }
         catch (Exception ex)
         {
@@ -437,6 +457,10 @@ public class SmartResourceService
             throw;
         }
     }
+
+    private static bool IsKnownSmartResourceType(string? smartResourceType) => smartResourceType is
+        SmartResourceType_DailyReview or SmartResourceType_NewWords or SmartResourceType_Struggling
+        or SmartResourceType_Phrases or SmartResourceType_Sentences;
 
     /// <summary>
     /// Get vocabulary word IDs for a specific smart resource type.

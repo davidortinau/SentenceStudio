@@ -46,6 +46,9 @@ public sealed partial class NativeResourceStore(
             return [];
         }
 
+        // Before the rows are read: a refreshed list shows its new words when it is opened.
+        await BringSmartListsUpToDateAsync(owner, cancellationToken);
+
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var rows = await ListQuery(db, owner).ToListAsync(cancellationToken);
