@@ -35,6 +35,8 @@ public sealed class NativeShadowingPresenter(
     private bool _buffering;
     private bool _playing;
     private double _position;
+    // The learner chose the position of a clip that is not playing (a seek): Play goes on from it.
+    private bool _sought;
     private NativeShadowingAudioIssue _issue;
     private long _audioVersion;
     private CancellationTokenSource? _audioLoad;
@@ -145,7 +147,11 @@ public sealed class NativeShadowingPresenter(
     /// <summary>The current audio preparation (completed when none is running); tests await it.</summary>
     public Task AudioTask => _audioTask ?? Task.CompletedTask;
 
-    /// <summary>Play / pause. Without prepared audio this prepares it and plays; a finished clip replays from the start.</summary>
+    /// <summary>
+    /// Play / pause. Without prepared audio this prepares it and plays; a finished clip replays
+    /// from the start. A point the learner chose while the clip was not playing is kept however
+    /// near the end it is, as long as it leaves something to play.
+    /// </summary>
     public async Task<NativeShadowingState> TogglePlaybackAsync(
         CancellationToken cancellationToken = default)
     {
@@ -167,7 +173,8 @@ public sealed class NativeShadowingPresenter(
                 else
                 {
                     var duration = player.DurationSeconds;
-                    if (duration > 0 && player.PositionSeconds >= duration - 0.1)
+                    var current = player.PositionSeconds;
+                    if (duration > 0 && current >= (_sought ? duration : duration - 0.1))
                     {
                         player.Seek(0);
                         _position = 0;
@@ -209,18 +216,32 @@ public sealed class NativeShadowingPresenter(
     }
 
     /// <summary>Source waveform seek (native player only).</summary>
-    public async Task<NativeShadowingState> SeekAsync(
-        double fraction, CancellationToken cancellationToken = default)
+    public Task<NativeShadowingState> SeekAsync(
+        double fraction, CancellationToken cancellationToken = default) =>
+        SeekCoreAsync(_ => fraction, cancellationToken);
+
+    /// <summary>
+    /// Moves the play head by a fraction of the clip from where it is, back for a negative
+    /// step: the adjustment a screen reader makes on the waveform.
+    /// </summary>
+    public Task<NativeShadowingState> SeekByAsync(
+        double step, CancellationToken cancellationToken = default) =>
+        SeekCoreAsync(position => position + step, cancellationToken);
+
+    private async Task<NativeShadowingState> SeekCoreAsync(
+        Func<double, double> target, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         try
         {
             if (!CanCommand(out var refused))
                 return refused;
+            var fraction = target(_position);
             if (!player.IsLoaded || !double.IsFinite(fraction))
                 return State;
             _position = Math.Clamp(fraction, 0, 1);
             player.Seek(_position);
+            _sought = !_playing;
             return PublishReady();
         }
         finally
@@ -412,6 +433,7 @@ public sealed class NativeShadowingPresenter(
 
     private void StartPlaybackCore()
     {
+        _sought = false;
         if (!player.Play(_speed))
         {
             _playing = false;
@@ -548,6 +570,7 @@ public sealed class NativeShadowingPresenter(
         player.Stop();
         _playing = false;
         _buffering = false;
+        _sought = false;
     }
 
     private NativeShadowingState PublishReady() => Publish(new(

@@ -153,6 +153,70 @@ public sealed class NativeShadowingPresenterTests
         Assert.False(state.ShowTranslation);
     }
 
+    // Issue 489: a touch on the waveform can land in the clip's last tenth of a second, which
+    // Play took for a finished clip and started again.
+    [Fact]
+    public async Task Play_GoesOnFromAPointChosenNearTheEnd_AndStartsAFinishedClipAgain()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
+        await SignInAsync(fixture);
+        var (presenter, _, player) = Create(fixture);
+        using var owned = presenter;
+        var state = await Settled(presenter, presenter.OpenAsync(ChooseOwnLaunch(fixture)));
+        Assert.True(state.HasAudio);
+        Assert.False(state.IsPlaying);
+
+        // Paused at 0.98 of a four-second clip (3.92 s): Play goes on from there.
+        state = await presenter.SeekAsync(0.98);
+        Assert.Equal(0.98, state.Position, 3);
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.True(state.IsPlaying);
+        Assert.Equal(0.98, player.LastSeek, 3);
+        Assert.Equal(3.92, player.PositionSeconds, 3);
+        Assert.Equal(0.98, state.Position, 3);
+
+        // The clip then ends by itself: Play starts it again.
+        player.Finish();
+        state = await WaitAsync(presenter, s => !s.IsPlaying);
+        Assert.Equal(1, state.Position);
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.True(state.IsPlaying);
+        Assert.Equal(0, player.LastSeek);
+        Assert.Equal(0, state.Position);
+
+        // Paused by the learner inside the last tenth of a second (the seek was made while
+        // playing, so the position is where playback was): as before, Play starts the clip again.
+        state = await presenter.SeekAsync(0.98);
+        Assert.True(state.IsPlaying);
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.False(state.IsPlaying);
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.True(state.IsPlaying);
+        Assert.Equal(0, player.LastSeek);
+
+        // A touch at the very end leaves nothing to play: Play starts the clip again.
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.False(state.IsPlaying);
+        state = await presenter.SeekAsync(1);
+        Assert.Equal(1, state.Position);
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.True(state.IsPlaying);
+        Assert.Equal(0, player.LastSeek);
+
+        // A screen reader's step moves the play head by a fraction from where it is, kept
+        // inside the clip.
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.False(state.IsPlaying);
+        state = await presenter.SeekByAsync(0.1);
+        Assert.Equal(0.1, state.Position, 3);
+        Assert.Equal(0.1, player.LastSeek, 3);
+        state = await presenter.SeekByAsync(-0.5);
+        Assert.Equal(0, state.Position);
+        state = await presenter.SeekByAsync(2);
+        Assert.Equal(1, state.Position);
+    }
+
     [Fact]
     public async Task Controls_FollowTheSourceTranslationSpeedPlaybackAndNavigationRules()
     {

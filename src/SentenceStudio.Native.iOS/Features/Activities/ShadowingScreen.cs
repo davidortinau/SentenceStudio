@@ -10,7 +10,8 @@ namespace SentenceStudio.Native.iOS.Features.Activities;
 /// <summary>
 /// SwiftUI Shadowing (source Shadowing.razor): the sentence card (target text,
 /// optional translation, pronunciation notes, Show/Hide translation link), the
-/// placeholder waveform with elapsed/total time once audio is prepared, and the
+/// placeholder waveform with elapsed/total time once audio is prepared (a touch
+/// on it seeks to that point), and the
 /// pinned footer: Prev, Slow, Play/Pause, Normal, Next and "n / total".
 /// Playback ticks update the waveform and elapsed time in place rather than
 /// rebuilding the screen ten times a second.
@@ -26,6 +27,7 @@ internal sealed class ShadowingScreen : IActivityScreen
     private SourceUiStyle? _style;
     private List<SwiftView>? _bars;
     private SwiftView? _elapsed;
+    private SwiftView? _seek;
 
     public ShadowingScreen(ActivityScreenHost host)
     {
@@ -80,6 +82,8 @@ internal sealed class ShadowingScreen : IActivityScreen
             if (_elapsed is { } elapsed)
                 elapsed.Text = NativeShadowingWaveform.FormatTime(
                     state.Position * state.DurationSeconds);
+            if (_seek is { } seek)
+                seek.AccessibilityValue = PositionValue(state);
             _rendered = state;
         }
         catch (ObjectDisposedException)
@@ -87,6 +91,7 @@ internal sealed class ShadowingScreen : IActivityScreen
             // The screen was replaced or popped; the next render rebuilds it.
             _bars = null;
             _elapsed = null;
+            _seek = null;
         }
     }
 
@@ -119,6 +124,7 @@ internal sealed class ShadowingScreen : IActivityScreen
         _style = style;
         _bars = null;
         _elapsed = null;
+        _seek = null;
         _rendered = null;
         var items = new List<SwiftView>();
         switch (state.Phase)
@@ -137,7 +143,7 @@ internal sealed class ShadowingScreen : IActivityScreen
                         .WithAccessibilityIdentifier(NativeShadowingAccess.Error));
                 items.Add(SentenceCard(sentence, state, style, text));
                 if (state.ShowsWaveform)
-                    items.Add(Waveform(state, style));
+                    items.Add(Waveform(state, style, text));
                 if (state.AudioIssue != NativeShadowingAudioIssue.None)
                     items.Add(style.Alert(style.Text(Views.Text(text(
                                 state.AudioIssue == NativeShadowingAudioIssue.Offline
@@ -204,7 +210,14 @@ internal sealed class ShadowingScreen : IActivityScreen
         return style.Card(Views.VStack(card).WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center));
     }
 
-    private SwiftView Waveform(NativeShadowingState state, SourceUiStyle style)
+    /// <summary>A tenth of the clip for each screen-reader adjustment, as a SwiftUI Slider steps.</summary>
+    private const double SeekStep = 0.1;
+
+    /// <summary>What a screen reader reads as the play head's value: elapsed / total, as the times under the bars.</summary>
+    private static string PositionValue(NativeShadowingState state) =>
+        $"{NativeShadowingWaveform.FormatTime(state.Position * state.DurationSeconds)} / {NativeShadowingWaveform.FormatTime(state.DurationSeconds)}";
+
+    private SwiftView Waveform(NativeShadowingState state, SourceUiStyle style, Func<string, string> text)
     {
         var appearance = style.Appearance;
         var bars = new List<SwiftView>(NativeShadowingWaveform.BarCount);
@@ -217,7 +230,16 @@ internal sealed class ShadowingScreen : IActivityScreen
                 .WithFlexibleWidth()
                 .WithRoundedSurface(color.Light, color.Dark, 1));
         }
-        var row = Views.HStack(bars.ToArray()).WithMinimumHeight(60).WithFlexibleWidth();
+        // Source WaveformDisplay: a touch anywhere on the bars moves the play head there, playing
+        // or paused, and Play goes on from that point. The row is the timeline, so the fraction
+        // of its width is the fraction of the clip. To a screen reader the row is one adjustable
+        // control (source: the range input's label), moved a tenth of the clip at a time.
+        var row = Views.HStack(bars.ToArray()).WithMinimumHeight(60).WithFlexibleWidth()
+            .OnTapFraction(fraction => Fire(token => _presenter.SeekAsync(fraction, token)))
+            .WithAccessibilityAdjustable(text(NativeShadowingText.Position), PositionValue(state),
+                () => Fire(token => _presenter.SeekByAsync(SeekStep, token)),
+                () => Fire(token => _presenter.SeekByAsync(-SeekStep, token)))
+            .WithAccessibilityIdentifier(NativeShadowingAccess.Seek);
         row.Spacing = 2;
         var elapsed = style.Text(Views.Text(NativeShadowingWaveform.FormatTime(
                 state.Position * state.DurationSeconds)), SourceTextRole.Caption2)
@@ -234,6 +256,7 @@ internal sealed class ShadowingScreen : IActivityScreen
         waveform.Spacing = 4;
         _bars = bars;
         _elapsed = elapsed;
+        _seek = row;
         return waveform;
     }
 
