@@ -72,14 +72,9 @@ public sealed class NativeActivityBackContractTests
     }
 
     /// <summary>The member's code from <paramref name="start"/> up to <paramref name="end"/>, comments removed.</summary>
-    private static string Member(string source, string start, string end)
-    {
-        var from = source.IndexOf(start, StringComparison.Ordinal);
-        Assert.True(from >= 0, $"Missing {start}");
-        var to = source.IndexOf(end, from, StringComparison.Ordinal);
-        Assert.True(to > from, $"Missing {end} after {start}");
-        return Code(source[from..to]);
-    }
+    private static string Member(string source, string start, string end,
+        [CallerArgumentExpression(nameof(source))] string? sourceName = null) =>
+        Code(SourceSlice.FromTo(source, start, end, sourceName));
 
     private static string Code(string source) =>
         Regex.Replace(Regex.Replace(source, @"///?[^\n]*", string.Empty), @"/\*[\s\S]*?\*/", string.Empty);

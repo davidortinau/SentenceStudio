@@ -9,13 +9,8 @@ public sealed class NativeQuizFeedbackContractTests
     public void AnswerTermThenResultStatus_AppearAboveTheSameMcAndTextControls()
     {
         var feature = FeatureSource();
-        var questionStart = feature.IndexOf("internal static void Add(",
-            StringComparison.Ordinal);
-        var feedbackStart = feature.IndexOf("private static SwiftView QuizChoice(",
-            StringComparison.Ordinal);
-        Assert.True(questionStart >= 0 && feedbackStart > questionStart);
-
-        var question = feature[questionStart..feedbackStart];
+        var question = SourceSlice.Between(feature, "internal static void Add(",
+            "private static SwiftView QuizChoice(");
         var graded = question.IndexOf(
             "if (state.Phase == NativePhase.Feedback)", StringComparison.Ordinal);
         var correctTerm = question.IndexOf(
@@ -149,12 +144,8 @@ public sealed class NativeQuizFeedbackContractTests
     public void SummaryUsesOneSourceCardWithInlineResultRowsAndSuccessMetrics()
     {
         var feature = ReadHead("Features/Quiz/QuizSummaryView.cs");
-        var start = feature.IndexOf("internal static SwiftView? Add(",
-            StringComparison.Ordinal);
-        var end = feature.IndexOf("private static SwiftView Statistic(", start,
-            StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start);
-        var summary = feature[start..end];
+        var summary = SourceSlice.FromTo(feature, "internal static SwiftView? Add(",
+            "private static SwiftView Statistic(");
 
         Assert.Contains("var summary = new List<SwiftView>", summary);
         Assert.Contains("summary.Add(Views.HStack(", summary);

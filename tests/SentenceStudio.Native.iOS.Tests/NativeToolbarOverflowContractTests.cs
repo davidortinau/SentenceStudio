@@ -24,10 +24,8 @@ public sealed class NativeToolbarOverflowContractTests
     public void SamPanelHeaderActionsAreTitled()
     {
         var sam = Source("Features/Sam/SamView.cs");
-        var start = sam.IndexOf("internal static SwiftView[] HeaderActions(", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        var end = sam.IndexOf("return items.ToArray();", start, StringComparison.Ordinal);
-        var header = sam[start..end];
+        var header = SourceSlice.FromTo(sam, "internal static SwiftView[] HeaderActions(",
+            "return items.ToArray();");
         Assert.DoesNotContain("Views.Image(", header);
         Assert.Contains("Views.Label(text(\"Coach_ConversationsToggle\"), \"list.bullet\")", header);
         Assert.Contains("Views.Label(text(\"Coach_NewConversation\"), \"square.and.pencil\")", header);
