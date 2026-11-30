@@ -503,10 +503,13 @@ internal sealed partial class ApplicationScene
         if (toast is null)
             return;
         var gutter = SourceUiLayout.PageGutter(_style.ViewportWidth);
+        // On iPad the tab bar floats at the top of the shell: the toast sits under it, not
+        // over the tabs (and Sam's count). On a phone the tab bar is at the bottom.
+        var top = NativeDeviceIdiom.IsPhone ? 8 : 72;
         layer.Add(Views.VStack(_style.MessageToast(toast, _app.LocalizedText,
                     _app.DismissNoticeToast, _app.OpenNoticesFromToast))
             .WithFlexibleWidth()
-            .WithPadding(8, gutter, 0, gutter));
+            .WithPadding(top, gutter, 0, gutter));
     }
 
     private SwiftView BuildSamPanel(NativeSamState state, string persona)

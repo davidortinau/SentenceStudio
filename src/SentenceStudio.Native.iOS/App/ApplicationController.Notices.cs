@@ -66,7 +66,18 @@ internal sealed partial class ApplicationController
         _noticeToasts?.Dispose();
     }
 
-    private void OnNoticesChanged(NativeNoticeState state) => TouchNotices(publish: true);
+    private void OnNoticesChanged(NativeNoticeState state)
+    {
+        TouchNotices(publish: true);
+        // A notice that arrives while the learner is looking at the page is read as it lands:
+        // the count on Sam's tab is for what has not been seen.
+        if (state.Unread > 0)
+            DispatchQueue.MainQueue.DispatchAsync(() =>
+            {
+                if (!_disposed && (IsNoticesPushed || IsNoticesAlonePresented))
+                    _notices?.MarkAllRead();
+            });
+    }
 
     /// <summary>The signed-in owner's notices; none outside the signed-in shell.</summary>
     internal NativeNoticeState NoticeState =>
