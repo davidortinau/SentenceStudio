@@ -49,3 +49,4 @@ install after `scripts/ios-phone.sh` began to write it.
 
 ## Installs
 
+- 2026-11-30 01:41 UTC `d9cbf8ddaf323dad42ea75e29339d12dc07a1012` Merge pull request #441 from davidortinau/feedback/issue-433 (phone `Duotopia`)
