@@ -244,6 +244,9 @@ else
     private async Task LoadVocabulary()
     {
         isBusy = true;
+        // A load starts a session: its first blocks do not depend on what the last session was
+        // showing (the plan's words start again at the first, as the native presenter does).
+        vocabBlocks = new();
         try
         {
             _owner = Preferences.Get("active_profile_id", string.Empty);
@@ -251,7 +254,6 @@ else
             {
                 Logger.LogWarning("Activity {ActivityName} opened without an active profile; no vocabulary is loaded.", nameof(Writing));
                 allVocabulary = new();
-                vocabBlocks = new();
                 Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
                 return;
             }
