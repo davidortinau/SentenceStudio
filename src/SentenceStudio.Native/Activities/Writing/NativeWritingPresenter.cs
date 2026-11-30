@@ -28,7 +28,7 @@ public sealed class NativeWritingPresenter(
     NativePendingWrites pendingWrites,
     ILogger<NativeWritingPresenter> logger) : IDisposable
 {
-    public const int BlockCount = 4;
+    public const int BlockCount = WritingActivityVocabularyFilter.BlockCount;
     public const string ScoringActivity = "Writing";
     public const float DifficultyWeight = 1.5f;
 
@@ -118,7 +118,10 @@ public sealed class NativeWritingPresenter(
         }
     }
 
-    /// <summary>Source ShuffleVocab: four random blocks (focus mode keeps the first four).</summary>
+    /// <summary>
+    /// Source ShuffleVocab: the next four blocks (focus mode walks the plan's words in order).
+    /// With no word beyond the ones showing, the tap says so instead of doing nothing (issue 433).
+    /// </summary>
     public async Task<NativeWritingState> ShuffleAsync(
         CancellationToken cancellationToken = default)
     {
@@ -133,7 +136,9 @@ public sealed class NativeWritingPresenter(
                 return State;
             Shuffle();
             // A message stays until the learner's next action (Captain, 2026-11-02).
-            _notices = [];
+            _notices = WritingActivityVocabularyFilter.CanOfferNewBlocks(_vocabulary)
+                ? []
+                : [new(NativeMessageKind.Info, NativeWritingText.NoMoreVocabulary)];
             return PublishReady();
         }
         finally
@@ -615,9 +620,7 @@ public sealed class NativeWritingPresenter(
     }
 
     private void Shuffle() =>
-        _blocks = _usingFocus
-            ? _vocabulary.Take(BlockCount).ToList()
-            : _vocabulary.OrderBy(_ => Random.Shared.Next()).Take(BlockCount).ToList();
+        _blocks = WritingActivityVocabularyFilter.NextBlocks(_vocabulary, _blocks, _usingFocus);
 
     private bool Exited => _exited || _state.Destination != NativeDestination.Activity;
 
