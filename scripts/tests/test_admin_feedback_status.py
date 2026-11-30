@@ -29,6 +29,10 @@ class StatusTests(unittest.TestCase):
         agent = mock.patch.object(status, "AGENT", self.dir / "agent.plist")
         agent.start()
         self.addCleanup(agent.stop)
+        # The Captain's zone, whatever this machine's is.
+        zone = mock.patch.object(status, "ZONE", "America/Chicago")
+        zone.start()
+        self.addCleanup(zone.stop)
 
     def test_the_bridge_section_is_what_the_release_last_decided_and_absent_without_it(self):
         self.assertEqual(status.bridge_note(), ("", ""))
@@ -73,8 +77,27 @@ class StatusTests(unittest.TestCase):
         records = [{"at": "2026-11-19T22:07:07Z", "wall_seconds": 24},
                    {"at": "2026-11-19T22:07:07Z", "wall_seconds": 708}]
         rows = status.passes(history, records)
-        self.assertEqual(rows, ["- 2026-11-19 22:07 UTC, 12 min: FIX RESULT: pr x (#235)",
-                                "- 2026-11-19 10:07 UTC: FIX RESULT: diagnosed (#223)"])
+        # The stamps are UTC; the Captain reads his own time.
+        self.assertEqual(rows, ["- 2026-11-19 4:07 PM CST, 12 min: FIX RESULT: pr x (#235)",
+                                "- 2026-11-19 4:07 AM CST: FIX RESULT: diagnosed (#223)"])
+
+    def test_times_are_the_captains_own_in_winter_and_in_summer(self):
+        self.assertEqual(status.local(time.strptime("2026-11-30 01:41", "%Y-%m-%d %H:%M")), "2026-11-29 7:41 PM CST")
+        self.assertEqual(status.local(time.strptime("2026-07-04 17:05", "%Y-%m-%d %H:%M")), "2026-07-04 12:05 PM CDT")
+        self.assertEqual(status.local(time.strptime("2026-07-04 05:00", "%Y-%m-%d %H:%M")), "2026-07-04 12:00 AM CDT")
+        self.assertNotIn("UTC", status.render("", None, [], [], [], [], 0, 12))
+
+    def test_a_zone_the_system_does_not_know_falls_back_to_the_captains(self):
+        with mock.patch.object(status, "ZONE", "Nowhere/Nothing"):
+            self.assertEqual(status.local(time.strptime("2026-11-30 01:41", "%Y-%m-%d %H:%M")), "2026-11-29 7:41 PM CST")
+
+    def test_the_cap_says_when_its_day_ends_in_his_time(self):
+        with mock.patch.object(status, "now", lambda: time.strptime("2026-11-29 15:29", "%Y-%m-%d %H:%M")):
+            self.assertEqual(status.clock(status.cap_day_ends()), "6:00 PM CST")
+            self.assertIn("Fix sessions today: 3 of 36. The count starts again at 6:00 PM CST.",
+                          status.render("", None, [], [], [], [], 3, 36))
+        with mock.patch.object(status, "now", lambda: time.strptime("2026-07-04 15:29", "%Y-%m-%d %H:%M")):
+            self.assertEqual(status.clock(status.cap_day_ends()), "7:00 PM CDT")
 
     def test_the_session_in_flight_is_named(self):
         (self.dir / "state" / "session-in-flight").write_text("issue 123 239 /tmp/tree\n", encoding="utf-8")

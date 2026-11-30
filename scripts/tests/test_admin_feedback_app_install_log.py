@@ -14,6 +14,7 @@ import tempfile
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 
@@ -130,14 +131,17 @@ class AppInstallLogTests(unittest.TestCase):
         self.assertEqual(len(self.installs_asked()), 1)
         self.assertIn(DEVICES["Duotopia"], self.installs_asked()[0])
         self.assertEqual(len(self.added()), 1, done.stdout)
-        found = re.fullmatch(r"- (\d{4}-\d\d-\d\d \d\d:\d\d) UTC `([0-9a-f]{40})` (.*) \(phone `Duotopia`\)",
-                             self.added()[0])
+        # The time in UTC, then the same moment on the Captain's own clock for him to read.
+        found = re.fullmatch(r"- (\d{4}-\d\d-\d\d \d\d:\d\d) UTC \((\d{1,2}:\d\d [AP]M C[SD]T [A-Z][a-z]{2} \d{1,2})\) "
+                             r"`([0-9a-f]{40})` (.*) \(phone `Duotopia`\)", self.added()[0])
         self.assertTrue(found, self.added())
-        self.assertEqual(found.group(2), head)
-        self.assertEqual(found.group(3), SUBJECT)
+        self.assertEqual(found.group(3), head)
+        self.assertEqual(found.group(4), SUBJECT)
         when = datetime.strptime(found.group(1), "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
         self.assertLessEqual(started - timedelta(minutes=1), when)
         self.assertLessEqual(when, datetime.now(timezone.utc))
+        his = when.astimezone(ZoneInfo("America/Chicago"))
+        self.assertEqual(found.group(2), "%d:%s %d" % (his.hour % 12 or 12, his.strftime("%M %p %Z %b"), his.day))
 
     def test_the_line_is_left_for_the_captain_to_commit(self):
         head = self.git("rev-parse", "HEAD")

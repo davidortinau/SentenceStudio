@@ -81,6 +81,8 @@ these rules (decision history, quotes, longer explanations, the review checklist
 - Always pass the active user ID to progress and owner-scoped queries.
 - Add regression tests when a bug recurs. Reuse existing helpers before adding abstractions.
 - Check prior sessions and docs before asking the Captain to repeat context.
+- Every time you show the Captain is in his local time (St. Louis, `TZ=America/Chicago`), as in
+  "7:41 PM CST", never UTC. Convert a time read from a log, GitHub or Azure before quoting it.
 - Record product decisions through Squad state, not by editing `.squad/decisions.md`.
 - Documentation goes under `docs/` (except control files like this one). Cite real paths,
   versions and observed results.

@@ -15,11 +15,17 @@ wrote or a run's summary.
       --spare is the rewrite a run makes every minute while it has work: it does nothing when
       another rewrite is running or when little is left of the hour's GitHub calls.
   admin-feedback-status.py today
-      The number of fix sessions (first passes and follow-ups) that started today, UTC.
+      The number of fix sessions (first passes and follow-ups) that started today. The day it
+      counts is the UTC day, which is what the cap is kept by.
+
+Every time the body shows is the Captain's own: his zone (FEEDBACK_TZ, America/Chicago by
+default), a 12-hour clock and the zone's short name, as in "2026-11-29 7:41 PM CST". He reads
+the issue; UTC is for the files the scripts read.
 
 The check's folder is FEEDBACK_CHECK_DIR, ~/sstudio-feedback-check by default. Exit 0 on
 success, 3 when GitHub could not be read or written.
 """
+import calendar
 import contextlib
 import fcntl
 import hashlib
@@ -32,7 +38,9 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
 
@@ -65,8 +73,33 @@ def now():
     return time.gmtime()
 
 
-def utc(at=None):
-    return time.strftime("%Y-%m-%d %H:%M UTC", at or now())
+# The zone the Captain reads times in. A name the system does not know falls back to it.
+ZONE = os.environ.get("FEEDBACK_TZ") or "America/Chicago"
+
+
+def zone():
+    try:
+        return ZoneInfo(ZONE)
+    except (KeyError, ValueError, OSError):
+        return ZoneInfo("America/Chicago")
+
+
+def clock(seconds):
+    """A moment (seconds since 1970) as a time of day in the Captain's zone: "7:41 PM CST"."""
+    moment = datetime.fromtimestamp(seconds, zone())
+    return f"{moment.hour % 12 or 12}:{moment:%M %p %Z}"
+
+
+def local(at=None):
+    """A moment as the Captain reads it, "2026-11-29 7:41 PM CST". `at` is a struct_time in UTC
+    (what a run's stamp and time.gmtime give); without one, now."""
+    seconds = calendar.timegm(at or now())
+    return f"{datetime.fromtimestamp(seconds, zone()):%Y-%m-%d} {clock(seconds)}"
+
+
+def cap_day_ends():
+    """When the day the cap counts ends: the next 00:00 UTC, in seconds since 1970."""
+    return (calendar.timegm(now()) // 86400 + 1) * 86400
 
 
 def stamp_time(stamp):
@@ -117,7 +150,7 @@ def passes(history, records, shown=PASSES_SHOWN):
         key = time.strftime("%Y-%m-%dT%H:%M:%SZ", at)
         took = seconds.get(key)
         took = '' if took is None else f', {round(took / 60)} min' if took >= 60 else ', under a minute'
-        rows.append(f"- {utc(at)}{took}: {said.strip() or 'no result line'}")
+        rows.append(f"- {local(at)}{took}: {said.strip() or 'no result line'}")
     return rows
 
 
@@ -147,7 +180,7 @@ def in_flight(path=None):
         what = f"a follow-up pass on pull request #{parts[2]}"
     else:
         return None
-    return f"Working on {what} since {utc(since)}. It aims to finish within 15 minutes and is stopped at 30."
+    return f"Working on {what} since {local(since)}. It aims to finish within 15 minutes and is stopped at 30."
 
 
 def looks_every(path=None):
@@ -177,11 +210,11 @@ def bridge_note(path=None):
 
 
 def render(note, running, queue, prs, waiting_on_you, recent, today, cap, every="regularly", bridge=""):
-    lines = [f"_Kept by the feedback check on Lilliput (docs/admin-feedback-check.md). Last changed {utc()}._", ""]
+    lines = [f"_Kept by the feedback check on Lilliput (docs/admin-feedback-check.md). Last changed {local()}._", ""]
     if note:
         lines += [f"**{note}**", ""]
     lines += ["## Now", "", running or f"Idle: it looks for work {every} and runs passes back to back while there is some.",
-              "", f"Fix sessions today: {today} of {cap}.", "", "## Queue", ""]
+              "", f"Fix sessions today: {today} of {cap}. The count starts again at {clock(cap_day_ends())}.", "", "## Queue", ""]
     lines += queue or ["Nothing waiting."]
     if bridge:
         lines += ["", "## SwiftUI bridge", "", bridge]
@@ -319,7 +352,7 @@ def paused_note(path=None):
         return ""
     if until <= time.time():
         return ""
-    return f"Paused until {utc(time.gmtime(until))} after two failed passes in a row; the last run's summary on Lilliput says why."
+    return f"Paused until {local(time.gmtime(until))} after two failed passes in a row; the last run's summary on Lilliput says why."
 
 
 @contextlib.contextmanager
@@ -369,7 +402,7 @@ def update(cap, windows, handled, note, show=False, spare=False):
 def write(cap, windows, handled, note, show=False):
     records = usage()
     today = sessions_today(records)
-    capped = (f"The daily cap of {cap} fix sessions is reached; work waiting starts after 00:00 UTC."
+    capped = (f"The daily cap of {cap} fix sessions is reached; work waiting starts after {clock(cap_day_ends())}."
               if today >= cap else "")
     note = " ".join(part for part in (paused_note(), capped, note) if part)
     queue, prs, waiting_on_you = gather(windows, handled)

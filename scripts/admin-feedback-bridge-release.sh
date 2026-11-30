@@ -70,7 +70,9 @@ export PATH="$PATH:/opt/homebrew/bin:/usr/local/share/dotnet:/usr/local/bin"
 [ -n "${TMPDIR:-}" ] || { TMPDIR="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)"; [ -d "$TMPDIR" ] && export TMPDIR || unset TMPDIR; }
 
 say() { printf '%s\n' "$*" >&2; }
-now() { date -u '+%Y-%m-%d at %H:%M UTC'; }
+# For the note the status issue shows and the run's BRIDGE line, which the Captain reads: his
+# own zone's clock (FEEDBACK_TZ, America/Chicago by default), as in "2026-11-29 at 7:12 PM CST".
+now() { TZ="${FEEDBACK_TZ:-America/Chicago}" date '+%Y-%m-%d at %-I:%M %p %Z'; }
 limited() { local seconds=$1; shift; perl -e 'alarm shift; exec @ARGV or exit 127' "$seconds" "$@"; }
 sgit() { git -C "$WORK/source" "$@"; }
 well_formed() { case "$1" in ""|*[!A-Za-z0-9.-]*) return 1 ;; esac; }

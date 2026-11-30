@@ -142,6 +142,12 @@ esac
 # What the runner keeps for itself is in state/, apart from fix/, the folder a session is given.
 mkdir -p "$OUT/fix" "$OUT/state" && chmod 700 "$OUT"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+# A time as the Captain reads it: his own zone's clock (FEEDBACK_TZ, America/Chicago by
+# default), as in "7:41 PM CST". It is for what he reads: a comment, a run's summary, a
+# session's log, the status issue (scripts/admin-feedback-status.py reads the same variable).
+# File names and the files the scripts themselves read keep UTC.
+export FEEDBACK_TZ="${FEEDBACK_TZ:-America/Chicago}"
+his_time() { TZ="$FEEDBACK_TZ" date "+${1:-%-I:%M %p %Z}"; }
 RUN="$OUT/run-$STAMP.md"
 HANDLED="$OUT/state/handled-requests"
 INFLIGHT="$OUT/state/session-in-flight"
@@ -1059,7 +1065,7 @@ bridge_ready() {
     || BRIDGE_NOTE="The SwiftUI bridge in $BRIDGE could not be fetched; sessions have it as it was."
   if [ -n "$(bgit status --porcelain 2>/dev/null)" ]; then
     bgit -c user.name=session -c user.email=session@localhost stash push -q -u \
-        -m "left uncommitted by a session, found $(date -u +%Y-%m-%dT%H:%MZ)" 2>/dev/null \
+        -m "left uncommitted by a session, found $(his_time '%Y-%m-%d %-I:%M %p %Z')" 2>/dev/null \
       || { BRIDGE_NOTE="The SwiftUI bridge in $BRIDGE has uncommitted changes that could not be set aside; it was left as it is."; return 0; }
   fi
   pinned="$(sed -n 's/.*<PackageVersion Include="Microsoft\.SwiftUI" Version="\([A-Za-z0-9.-]*\)".*/\1/p' \
@@ -1176,7 +1182,7 @@ fix_session() {
         if agent_login; then
           renew=$(( $(date +%s) + 1200 ))
         else
-          { echo "The fix session's GitHub token could not be renewed at $(date -u +%H:%M:%SZ) ($AGENT_ERROR); trying again in two minutes."; echo; } >> "$RUN"
+          { echo "The fix session's GitHub token could not be renewed at $(his_time) ($AGENT_ERROR); trying again in two minutes."; echo; } >> "$RUN"
           renew=$(( $(date +%s) + 120 ))
         fi
       done ) &
@@ -1209,7 +1215,7 @@ fix_session() {
 say_started() {
   env -u GH_TOKEN -u GITHUB_TOKEN GH_CONFIG_DIR="$AGENT_GH" GH_PROMPT_DISABLED=1 \
     gh "$1" comment "$2" --repo "$REPO" \
-      --body "The feedback check started a session on this at $(date -u +%H:%M) UTC. It aims to finish within 15 minutes and is stopped at 30; what it found or changed is posted here." \
+      --body "The feedback check started a session on this at $(his_time). It aims to finish within 15 minutes and is stopped at 30; what it found or changed is posted here." \
       >/dev/null 2>&1 \
     || { echo "The note that the session started could not be posted on #$2."; echo; } >> "$RUN"
 }
@@ -1583,7 +1589,7 @@ follow_up_stage() {
     | as_session /usr/bin/perl -e 'alarm 20; exec @ARGV or exit 127' /bin/sh -c 'rm -rf "$1" && cat > "$1"' sh "$next" 2>/dev/null \
     || as_session /bin/rm -rf "$next" 2>/dev/null
 
-  as_session /bin/sh -c 'printf "\n## Follow-up pass, %s\n\n" "$2" >> "$1"' sh "$log" "$(date -u +%Y-%m-%dT%H:%MZ)"
+  as_session /bin/sh -c 'printf "\n## Follow-up pass, %s\n\n" "$2" >> "$1"' sh "$log" "$(his_time '%Y-%m-%d %-I:%M %p %Z')"
   there "$reports" && codes=" The codes of the reports the issue names are in the file $reports: the output of scripts/admin-api.sh sam-show, which you cannot run here."
   local task; task="$(pass_task "$asked")"
   local prompt="Continue your work on pull request #$pr of $REPO ($url), which resolves issue #$issue. $task First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main, and the ones in this worktree are this branch's, which may be older or changed by it), including the section \"A follow-up pass\" of the second: together they are your instructions.$rules You are in your own git worktree on the branch $branch, at the pull request's head. Add to the activity log in the file $log, under the heading already written for this pass; do not rewrite what earlier passes logged.$codes Deliver by pushing to the same branch and updating the pull request, as those instructions say. The pull request is a draft while you work, so that it cannot be merged under you; leave it one, the runner makes it ready again. What this pull request leaves for later is the list in the file $next, as earlier passes left it: bring it up to date before your final reply, as the section \"Next\" says. The proof of the fix is in the file $proof (the section \"The proof\" of those instructions; there is none yet if the file is missing): write it, or bring it up to date, before your final reply. The runner runs it with and without the fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: stuck\" or \"RESULT: failed\"."

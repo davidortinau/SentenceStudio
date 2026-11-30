@@ -122,7 +122,7 @@ class DeployLogTests(unittest.TestCase):
         done = self.script("after")
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual(self.added(), [
-            "- 2026-11-26 01:40 UTC `%s` %s (API revision `api--0000041`)" % (head, SUBJECT)])
+            "- 2026-11-26 01:40 UTC (7:40 PM CST Nov 25) `%s` %s (API revision `api--0000041`)" % (head, SUBJECT)])
         self.assertTrue(re.fullmatch(r"[0-9a-f]{40}", head))
 
     def test_the_line_is_left_for_the_captain_to_commit(self):
@@ -157,7 +157,7 @@ class DeployLogTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout)
         now = (self.tree / LOG).read_text().splitlines()
         self.assertIn("`%s`" % first, now[-2])
-        self.assertEqual(now[-1], "- 2026-11-26 02:30 UTC `%s` docs: the deploy log's line "
+        self.assertEqual(now[-1], "- 2026-11-26 02:30 UTC (8:30 PM CST Nov 25) `%s` docs: the deploy log's line "
                                   "(API revision `api--0000042`)" % second)
 
     def test_a_deploy_whose_checks_fail_is_not_recorded(self):
@@ -180,7 +180,7 @@ class DeployLogTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual((self.stub / "azd.log").read_text(), "deploy -e sstudio-prod-biz --no-prompt\n")
         self.assertEqual(self.added(), [
-            "- 2026-11-26 01:40 UTC `%s` %s (API revision `api--0000041`)" % (head, SUBJECT)])
+            "- 2026-11-26 01:40 UTC (7:40 PM CST Nov 25) `%s` %s (API revision `api--0000041`)" % (head, SUBJECT)])
         self.assertNotIn("note: deploy did not make", done.stdout)
         self.assertEqual(self.git("status", "--porcelain"), "M " + LOG)
 
@@ -197,7 +197,7 @@ class DeployLogTests(unittest.TestCase):
         done = self.script("after")
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual(self.added(), [
-            "- 2026-11-26 01:40 UTC `%s` feat: the build that ships (API revision `api--0000041`)" % shipped])
+            "- 2026-11-26 01:40 UTC (7:40 PM CST Nov 25) `%s` feat: the build that ships (API revision `api--0000041`)" % shipped])
         self.assertNotIn("note: deploy did not make", done.stdout)
 
     def test_after_rerun_after_a_pull_names_the_commit_that_was_deployed(self):
@@ -209,7 +209,7 @@ class DeployLogTests(unittest.TestCase):
         done = self.script("after")
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual(self.added(), [
-            "- 2026-11-26 01:40 UTC `%s` %s (API revision `api--0000041`)" % (shipped, SUBJECT)])
+            "- 2026-11-26 01:40 UTC (7:40 PM CST Nov 25) `%s` %s (API revision `api--0000041`)" % (shipped, SUBJECT)])
 
     def test_after_where_deploy_did_not_make_the_revision_says_the_commit_is_unchecked(self):
         head = self.git("rev-parse", "HEAD")
@@ -226,7 +226,7 @@ class DeployLogTests(unittest.TestCase):
         self.azure(revision="api--0000042", created="2026-11-26T02:30:00+00:00")
         done = self.script("after")
         self.assertEqual(done.returncode, 0, done.stdout)
-        self.assertEqual(self.added()[1], "- 2026-11-26 02:30 UTC `%s` docs: the deploy log's line "
+        self.assertEqual(self.added()[1], "- 2026-11-26 02:30 UTC (8:30 PM CST Nov 25) `%s` docs: the deploy log's line "
                                           "(API revision `api--0000042`)" % second)
         self.assertIn("note: deploy did not make api--0000042 from this checkout", done.stdout)
 

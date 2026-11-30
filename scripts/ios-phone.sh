@@ -10,8 +10,9 @@
 # (ask the Captain to close it; the script does not kill it).
 #
 # The install log (docs/app-install-log.md): what each phone runs and since when. Once the
-# install has succeeded the script appends one line (the time in UTC, the commit built and
-# its subject, the phone) and does not commit it: commit and push it, because a reader finds
+# install has succeeded the script appends one line (the time in UTC and, in brackets, on the
+# Captain's own clock; the commit built and its subject; the phone) and does not commit it:
+# commit and push it, because a reader finds
 # it on main. The line's commit is the one this script built: the build keeps it in this
 # checkout's git directory, so the rerun with --no-build names it even after a pull. An app
 # built another way is recorded as this checkout's HEAD, and both the line ("commit not
@@ -101,7 +102,8 @@ if [[ "$RESULT" != *"App installed"* ]]; then
 fi
 echo "ok:   installed on $PHONE"
 
-# One line in docs/app-install-log.md for this install: the time now (UTC), the commit the
+# One line in docs/app-install-log.md for this install: the time now (UTC, then the
+# Captain's own in brackets), the commit the
 # app was built from and its subject, and the phone. Nothing is committed.
 #
 # The commit is the one this script built when no file of the app is newer than the mark the
@@ -126,8 +128,17 @@ record_install() {
   fi
   [ -n "$commit" ] && subject=$(git -C "$ROOT" log -1 --format=%s "$commit" 2>/dev/null) \
     || { echo "FAIL: git could not read this checkout's commit; this install is not recorded in $LOG"; return 1; }
-  when=$(date -u '+%Y-%m-%d %H:%M UTC') && [ -n "$when" ] \
-    || { echo "FAIL: date gave no time; this install is not recorded in $LOG"; return 1; }
+  # The time in UTC, which is what a reader dates a report against, and after it in brackets
+  # the same moment on the Captain's own clock (FEEDBACK_TZ, America/Chicago by default).
+  when=$(python3 -I -c 'import sys
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+t = datetime.now(timezone.utc)
+try: his = t.astimezone(ZoneInfo(sys.argv[1] or "America/Chicago"))
+except (KeyError, ValueError, OSError): his = t.astimezone(ZoneInfo("America/Chicago"))
+print(t.strftime("%Y-%m-%d %H:%M UTC"), "(%d:%s %d)" % (his.hour % 12 or 12, his.strftime("%M %p %Z %b"), his.day))' "${FEEDBACK_TZ:-}" 2>/dev/null) && [ -n "$when" ] \
+    || when=$(date -u '+%Y-%m-%d %H:%M UTC') && [ -n "$when" ] \
+    || { echo "FAIL: the clock gave no time; this install is not recorded in $LOG"; return 1; }
   line="- $when \`$commit\` $subject (phone \`$PHONE\`"
   [ -n "$known" ] || line="$line; commit not checked"
   [ "$state" = clean ] || line="$line; built with uncommitted changes"

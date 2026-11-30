@@ -827,7 +827,8 @@ Then re-run `./scripts/post-deploy-validate.sh --skip-wait` and confirm 0 FAIL.
 ### Step 5b: Record the deploy in `docs/deploy-log.md`
 
 `docs/deploy-log.md` is the one record of what production ran and since when: one line per
-deploy with the time the API's new revision was created (UTC), the commit deployed and its
+deploy with the time the API's new revision was created (UTC, then the Captain's own time in
+brackets), the commit deployed and its
 subject, and the revision's name. The feedback check's fix sessions read it to find which
 build answered a learner (`docs/admin-feedback-fix.md`, "The work", step 2), so a deploy
 without a line leaves them guessing.
@@ -1139,7 +1140,8 @@ xcrun devicectl device process launch \
 
 This step is for the native iOS app that `scripts/ios-phone.sh` installs, not for the MAUI
 steps above. `docs/app-install-log.md` is the record of what each phone runs and since when:
-one line per install with the time (UTC), the commit built and its subject, and the phone.
+one line per install with the time (UTC, then the Captain's own time in brackets), the commit
+built and its subject, and the phone.
 The feedback check's fix sessions read it to find which build showed a learner a faulty
 screen (`docs/admin-feedback-fix.md`, "The work", step 2), as they read `docs/deploy-log.md`
 for what the server answered.
