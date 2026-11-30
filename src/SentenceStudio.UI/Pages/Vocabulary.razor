@@ -270,10 +270,10 @@ else
 
         <select class="form-select form-control-ss" style="max-width: 180px;"
                 value="@CurrentEncoding" @onchange="OnEncodingDropdown">
-            <option value="">All Encoding</option>
-            <option value="strong">Strong</option>
-            <option value="good">Good</option>
-            <option value="basic">Basic</option>
+            <option value="">@Localize["Vocabulary_AllEncoding"]</option>
+            <option value="strong">@Localize["Vocabulary_Strong"]</option>
+            <option value="good">@Localize["Vocabulary_Good"]</option>
+            <option value="basic">@Localize["Vocabulary_Basic"]</option>
         </select>
     </div>
 
@@ -386,13 +386,13 @@ else
                 }
 
                 <div>
-                    <label class="form-label fw-semibold">Encoding Strength</label>
+                    <label class="form-label fw-semibold">@Localize["Vocabulary_EncodingStrength"]</label>
                     <select class="form-select form-control-ss"
                             value="@CurrentEncoding" @onchange="OnEncodingDropdown">
-                        <option value="">All Encoding</option>
-                        <option value="strong">Strong</option>
-                        <option value="good">Good</option>
-                        <option value="basic">Basic</option>
+                        <option value="">@Localize["Vocabulary_AllEncoding"]</option>
+                        <option value="strong">@Localize["Vocabulary_Strong"]</option>
+                        <option value="good">@Localize["Vocabulary_Good"]</option>
+                        <option value="basic">@Localize["Vocabulary_Basic"]</option>
                     </select>
                 </div>
             </div>
@@ -686,7 +686,7 @@ else
                                 <span class="ss-body2 text-secondary-ss">@(item.Word.NativeLanguageTerm ?? "")</span>
                             </div>
                             <div class="d-flex gap-1 flex-shrink-0 align-items-center">
-                                <span class="badge @GetEncodingBadgeClass(item)">@item.EncodingLabel</span>
+                                <span class="badge @GetEncodingBadgeClass(item)">@Localize[EncodingScoreHelper.GetLabelKey(item.EncodingLabel)]</span>
                                 @if (item.IsKnown)
                                 {
                                     <span class="badge bg-success" title="Mastered through practice and verified">Known</span>
@@ -742,7 +742,7 @@ else
                         {
                             <small class="text-secondary-ss">@item.Word.Language</small>
                         }
-                        <span class="badge @GetEncodingBadgeClass(item)">@item.EncodingLabel</span>
+                        <span class="badge @GetEncodingBadgeClass(item)">@Localize[EncodingScoreHelper.GetLabelKey(item.EncodingLabel)]</span>
                         @if (item.IsKnown)
                         {
                             <span class="badge bg-success">Known</span>
