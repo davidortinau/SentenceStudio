@@ -1744,6 +1744,119 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             Draw(stored, checkText: true);
         }
     }),
+    // Issue 432: a round can end with no word left to ask. Continue then only finished the
+    // quiz, and on the iPad it drew a page with no question. The summary of such a round says
+    // there is nothing left (in words that claim no saved completion, before Done and when the
+    // save failed) and offers fresh words or Done; any other summary keeps Continue. The nodes
+    // are built through the real facade and read; the card is then painted in a host with the
+    // notice and without it, in English and in Korean, and the notice must take height.
+    ("Quiz summary: a round that left no word says so and offers fresh words or Done (issue 432)", () =>
+    {
+        static string NoticeEnglish(string key) =>
+            key == NativeText.QuizNoWordsLeft ? "No words are left to practice in this quiz." : QuizEnglish(key);
+        static string NoticeKorean(string key) =>
+            key == NativeText.QuizNoWordsLeft ? "이 퀴즈에서 연습할 단어가 더 없어요." : QuizEnglish(key);
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            (bool Continue, bool Done, bool FreshWords, string? Message, double Height) Build(
+                bool noWordsLeft, NativePhase phase = NativePhase.Summary, bool offerFreshWords = true,
+                Func<string, string>? text = null)
+            {
+                var items = new List<SwiftView>();
+                using var footer = QuizSummaryView.Add(items,
+                    new NativeQuizState(phase, NativeDestination.QuizSummary,
+                        TotalTurns: 2, CorrectCount: 2, RoundsCompleted: 1, WordsMastered: 2,
+                        ErrorKey: phase == NativePhase.Error ? NativeText.SaveFailed : null,
+                        Results: [new NativeQuizResult("w-0", "장마", "rainy season", WasCorrect: true, ReadyToRotateOut: true),
+                            new NativeQuizResult("w-1", "부엌", "kitchen", WasCorrect: true, ReadyToRotateOut: true)])
+                    { NoWordsLeft = noWordsLeft },
+                    false, quizStyle, text ?? QuizEnglish, () => { }, () => { }, () => { },
+                    offerFreshWords ? () => { } : null);
+                try
+                {
+                    if (footer is null && phase == NativePhase.Summary)
+                        throw new Exception("The summary has no footer.");
+                    var card = items.Single(item => Find(item, NativeAccess.QuizSummary) is not null);
+                    var message = Find(card, "native.quiz.summary.no-words-left");
+                    return (footer is not null && Find(footer, "native.quiz.continue") is not null,
+                        footer is not null && Find(footer, "native.quiz.done") is not null,
+                        footer is not null && Find(footer, "native.quiz.fresh-words") is not null,
+                        message is null ? null : AllText(message),
+                        PaintedHeight(card, width, 600));
+                }
+                finally
+                {
+                    foreach (var item in items)
+                        item.Dispose();
+                }
+            }
+            var last = Build(noWordsLeft: true);
+            if (last.Continue)
+                throw new Exception($"At {width} points the summary of a round that left no word still offers Continue.");
+            if (!last.Done)
+                throw new Exception($"At {width} points the summary of a round that left no word has no Done.");
+            if (!last.FreshWords)
+                throw new Exception($"At {width} points the summary of a round that left no word does not offer fresh words.");
+            if (last.Message != NativeText.QuizNoWordsLeft)
+                throw new Exception($"At {width} points the summary of a round that left no word does not say so.");
+            var failed = Build(noWordsLeft: true, phase: NativePhase.Error);
+            if (failed.Message != NativeText.QuizNoWordsLeft)
+                throw new Exception($"At {width} points the summary returned after a save that failed shows '{failed.Message}' where it must still say only that no word is left.");
+            if (Build(noWordsLeft: true, offerFreshWords: false).FreshWords)
+                throw new Exception($"At {width} points a summary given no fresh-words action shows the button.");
+            var more = Build(noWordsLeft: false);
+            if (!more.Continue || !more.Done || more.FreshWords || more.Message is not null)
+                throw new Exception($"At {width} points a summary with words left shows Continue {more.Continue}, Done {more.Done}, fresh words {more.FreshWords}, the no-words message {more.Message is not null}.");
+            foreach (var (language, text) in new (string, Func<string, string>)[] { ("English", NoticeEnglish), ("Korean", NoticeKorean) })
+            {
+                var with = Build(noWordsLeft: true, text: text).Height;
+                var without = Build(noWordsLeft: false, text: text).Height;
+                if (with < without + 10)
+                    throw new Exception($"At {width} points the {language} notice is not painted: the card is {with:0.#} points high with it and {without:0.#} without.");
+            }
+        }
+    }),
+    // Issue 432, the second review: Get fresh words with no other word to ask opens the quiz
+    // page with one line that says so, in the app's own English and Korean, drawn as a notice
+    // (not under the error's id) and painted. The key is written out so that this builds
+    // without the fix.
+    ("Quiz page: fresh words with no other word to ask says so (issue 432)", () =>
+    {
+        const string key = "VocabQuiz_NoFreshWords";
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string name) => SentenceStudio.LocalizationManager.Instance.GetString(name, culture);
+            var where = $"At {width} points in {language}";
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            using var page = QuizView.Page(quizStyle,
+                new NativeQuizState(NativePhase.Empty, NativeDestination.VocabularyQuiz, ErrorKey: key),
+                new QuizViewInputs("", false, false, CanRetry: false, false, ""),
+                Words,
+                new QuizActions(_ => { }, _ => { }, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, () => { }, () => { }, () => { }, () => { },
+                    Retry: () => { }, () => { }, () => { }, _ => { }, (_, _) => { }, () => { },
+                    () => { }, _ => { }, () => { }, () => { }, () => { }, _ => { }, _ => { }));
+            var notice = Find(page, "native.quiz.no-fresh-words")
+                ?? throw new Exception($"{where} the page does not draw the no-fresh-words notice.");
+            var said = AllText(notice);
+            if (said == key || string.IsNullOrWhiteSpace(said) || said != Words(key))
+                throw new Exception($"{where} the notice reads '{said}'.");
+            if (language == "ko" && said == SentenceStudio.LocalizationManager.Instance.GetString(
+                    key, System.Globalization.CultureInfo.GetCultureInfo("en")))
+                throw new Exception($"{where} the notice is not translated.");
+            if (Find(page, "native.quiz.error") is not null)
+                throw new Exception($"{where} the notice is drawn as an error.");
+            if (Find(page, "native.quiz.retry") is not null)
+                throw new Exception($"{where} the notice offers Retry.");
+            // The page holds nothing else in this state, so what is painted is the notice.
+            var height = PaintedHeight(page, width, 300);
+            if (height < 10)
+                throw new Exception($"{where} the notice is not painted: the page is {height:0.#} points high.");
+        }
+    }),
     // Issue 356: the screens outside the quiz draw a state the shared native code makes from the
     // stored word, and that state is now made without the white space a term was stored with.
     // These cases do not hand the views clean words: the words are written to a scratch SQLite
