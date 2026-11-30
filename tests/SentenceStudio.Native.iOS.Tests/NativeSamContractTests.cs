@@ -108,7 +108,8 @@ public sealed class NativeSamContractTests
                 @"\.Push\(([^,]+),\s*([^\n]*)")
             .Select(match => (File: Path.GetFileName(file), Route: match.Groups[1].Value.Trim(),
                 Destination: match.Groups[2].Value.Trim())))
-            .Where(push => push.Route != "\"sam-conversations\"")
+            // Pages inside Sam's own panel: the conversation shelf and the notifications.
+            .Where(push => push.Route is not ("\"sam-conversations\"" or "\"sam-notifications\""))
             .ToArray();
         // Tab shell trial: Settings, Skills and Vocabulary are tab or Library roots now (no
         // push); the Minimal Pairs child page joined the Library stack.

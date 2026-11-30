@@ -1,6 +1,7 @@
 using Microsoft.SwiftUI;
 using SentenceStudio.Native.iOS.Features.Sam;
 using SentenceStudio.Native.iOS.Platform;
+using SentenceStudio.Native.iOS.Styling;
 using Views = Microsoft.SwiftUI.SwiftUI;
 
 namespace SentenceStudio.Native.iOS.App;
@@ -29,6 +30,15 @@ internal sealed partial class ApplicationScene
     private SwiftView? _samSend;
     private SwiftView? _samCounter;
     private SwiftView[] _samHeader = [];
+    private SwiftView? _samBell;
+    private SwiftView? _samNoticesSlot;
+    private bool _samNoticesPushed;
+    private bool _samAloneRendered;
+    private long _renderedNoticesVersion = -1;
+    private SourceUiStyle? _renderedNoticesStyle;
+    private SwiftView? _noticeToastLayer;
+    private long _renderedNoticeToastId;
+    private SourceUiStyle? _renderedNoticeToastStyle;
     private long _renderedSamVersion = -1;
     private long _renderedSamConversationsVersion = -1;
     private (NativeSamPanelSize Size, string Persona)? _renderedSamPanel;
@@ -84,6 +94,7 @@ internal sealed partial class ApplicationScene
         _samToolbars.RemoveAll(entry => !entry.Path().Contains(entry.Route));
         var available = _app.IsSamAvailable;
         var enabled = _app.IsSamEntryVisible;
+        var unread = _app.NoticeUnread;
         var label = SamView.EntryLabel(_app.SamState, _app.Localize);
         foreach (var entry in _samToolbars)
         {
@@ -99,6 +110,9 @@ internal sealed partial class ApplicationScene
             var button = slot.Children[0].Children[1];
             if (button.IsEnabled != enabled)
                 button.IsEnabled = enabled;
+            // The unread notices, as on Sam's tab: the entry is the way to them on this screen.
+            if (button.BadgeCount != unread)
+                button.WithBadge(unread);
             // The entry is a titled Label: its title is what a long press and VoiceOver say.
             if (button.Children.FirstOrDefault(child => child.Kind == "label") is { } title)
             {
@@ -123,6 +137,10 @@ internal sealed partial class ApplicationScene
         var hidden = !_app.IsSamSlotShown;
         if (_samTab.IsTabHidden != hidden)
             _samTab.WithTabHidden(hidden);
+        // Unread notices: the system's own badge on the slot.
+        var unread = _app.NoticeUnread;
+        if (_samTab.BadgeCount != unread)
+            _samTab.WithBadge(unread);
         var persona = _app.SamState.PersonaCulture;
         if (!string.Equals(_renderedSamTabPersona, persona, StringComparison.Ordinal))
         {
@@ -164,6 +182,14 @@ internal sealed partial class ApplicationScene
                 _renderedSamConversationsVersion = -1;
                 if (_app.SamState.ConversationsOpen)
                     _app.SamActions.ToggleConversations();
+            }
+            // Back from the notifications page pushed over the chat.
+            if (routes.Count == 0 && _samNoticesPushed)
+            {
+                _samNoticesPushed = false;
+                _samNoticesSlot = null;
+                _renderedNoticesVersion = -1;
+                _app.CloseNotices();
             }
         }).WithAccessibilityIdentifier("native.sam.panel");
         _samSheetHolder = Views.VStack().WithFlexibleWidth();
@@ -260,11 +286,13 @@ internal sealed partial class ApplicationScene
     {
         if (_samPanelHost is null || _samPanelSlot is null || _samStack is null)
             return;
+        _app.ReconcileNotices();
         UpdateSamTab();
         UpdateSamToolbars();
         _app.SetSamViewport(_style.ViewportWidth);
         var state = _app.SamState;
-        var presented = _app.IsSamPresented;
+        var alone = _app.IsNoticesAlonePresented;
+        var presented = _app.IsSamPresented || alone;
         PlaceSamStack();
         if (_renderedSamSize != state.Size)
             ApplySamSize(state.Size);
@@ -279,7 +307,25 @@ internal sealed partial class ApplicationScene
         {
             if (host.IsPresented)
                 host.IsPresented = false;
+            // The page pushed over the chat goes with the panel, so nothing stale is on the
+            // stack when it next opens (as the chat, or as the notifications alone).
+            if (_samNoticesPushed)
+                PopNoticesPage();
             return;
+        }
+        if (alone)
+        {
+            UpdateNoticesAlone();
+            if (!host.IsPresented)
+                host.IsPresented = true;
+            return;
+        }
+        if (_samAloneRendered)
+        {
+            // Sam himself opens after the notifications stood alone: his chat is built again.
+            _samAloneRendered = false;
+            _samNoticesSlot = null;
+            _renderedSamPanel = null;
         }
 
         var persona = SamView.Persona(state);
@@ -297,13 +343,17 @@ internal sealed partial class ApplicationScene
         }
         foreach (var action in _samHeader)
         {
-            var enabled = !state.Busy || action.AccessibilityIdentifier == "native.sam.close";
+            // The bell, like Close, works while Sam is answering: a notice does not wait for him.
+            var enabled = !state.Busy || action.AccessibilityIdentifier is "native.sam.close"
+                or NoticesView.BellId;
             if (action.IsEnabled != enabled)
                 action.IsEnabled = enabled;
         }
+        UpdateSamBell();
         SamView.UpdateComposer(state, _samField!, _samSend!, _samCounter!, _app.Localize);
         // The composer cannot take text until the conversation is loaded; the request waits for it.
-        if (_samComposerFocusPending && !state.ConversationsOpen
+        // Nor under the notifications page: the keyboard would cover its cards.
+        if (_samComposerFocusPending && !state.ConversationsOpen && !_app.IsNoticesPushed
             && _samField is { IsEnabled: true } composer)
         {
             _samComposerFocusPending = false;
@@ -333,8 +383,133 @@ internal sealed partial class ApplicationScene
             _renderedSamConversationsVersion = state.Version;
         }
 
+        UpdateNoticesPushed();
         if (!host.IsPresented)
             host.IsPresented = true;
+    }
+
+    /// <summary>The bell's count and its accessible name, changed in place.</summary>
+    private void UpdateSamBell()
+    {
+        if (_samBell is not { } bell)
+            return;
+        var unread = _app.NoticeUnread;
+        if (bell.BadgeCount != unread)
+            bell.WithBadge(unread);
+        var label = NoticesView.BellLabel(unread, _app.Localize);
+        if (bell.Children.FirstOrDefault(child => child.Kind == "label") is { } title
+            && title.Text != label)
+            title.Text = label;
+    }
+
+    /// <summary>
+    /// The notifications page over the chat, opened from the bell and left with Back, as the
+    /// conversation shelf is. It waits while the shelf is the pushed page.
+    /// </summary>
+    private void UpdateNoticesPushed()
+    {
+        var open = _app.IsNoticesPushed;
+        if (open && !_samNoticesPushed && _samStack!.NavigationPath.Count == 0)
+        {
+            _samNoticesSlot = Views.VStack(_app.RenderNotices(_style))
+                .WithNavigationTitle(_app.Localize("NativeNotice_Title"))
+                .WithInlineNavigationTitle();
+            _renderedNoticesVersion = _app.NoticesVersion;
+            _renderedNoticesStyle = _style;
+            _samNoticesPushed = true;
+            _samStack.Push("sam-notifications", _samNoticesSlot);
+            _app.OnNoticesPageShown();
+        }
+        else if (!open && _samNoticesPushed)
+            PopNoticesPage();
+        else if (_samNoticesPushed && _samNoticesSlot is not null
+            && (_renderedNoticesVersion != _app.NoticesVersion
+                || !ReferenceEquals(_renderedNoticesStyle, _style)))
+        {
+            Replace(_samNoticesSlot, _app.RenderNotices(_style));
+            _renderedNoticesVersion = _app.NoticesVersion;
+            _renderedNoticesStyle = _style;
+        }
+    }
+
+    /// <summary>Takes the pushed notifications page off Sam's stack (the flags first: the pop reports back).</summary>
+    private void PopNoticesPage()
+    {
+        _samNoticesPushed = false;
+        _samNoticesSlot = null;
+        _renderedNoticesVersion = -1;
+        if (_samStack!.NavigationPath.Count > 0)
+            _samStack.Pop();
+    }
+
+    /// <summary>
+    /// Sam cannot be reached and there are notifications: they are the panel's only page, with
+    /// Close in its bar (Captain, 2026-11-30). The chat is not built behind it.
+    /// </summary>
+    private void UpdateNoticesAlone()
+    {
+        if (!_samAloneRendered || _samNoticesSlot is null)
+        {
+            // A page left on the stack by Sam's last session (the conversation shelf) would
+            // cover this one. Forgotten first: the pop reports back.
+            _samConversationsSlot = null;
+            _renderedSamConversationsVersion = -1;
+            while (_samStack!.NavigationPath.Count > 0)
+                _samStack.Pop();
+            _samNoticesSlot = Views.VStack(_app.RenderNotices(_style)).WithFlexibleWidth();
+            var close = Views.Button(Views.Label(_app.Localize("Coach_PanelClose"), "xmark"),
+                    _app.NoticeActions.Close)
+                .WithAccessibilityIdentifier("native.notices.close");
+            Replace(_samPanelSlot!, Views.Toolbar(_style.Page(_samNoticesSlot), close)
+                .WithNavigationTitle(_app.Localize("NativeNotice_Title"))
+                .WithInlineNavigationTitle());
+            _samAloneRendered = true;
+            _samNoticesPushed = false;
+            // The chat's nodes went with the panel's content.
+            _renderedSamPanel = null;
+            _samStreamSlot = null;
+            _samField = null;
+            _samSend = null;
+            _samCounter = null;
+            _samHeader = [];
+            _samBell = null;
+            _app.OnNoticesPageShown();
+        }
+        else if (_renderedNoticesVersion != _app.NoticesVersion
+            || !ReferenceEquals(_renderedNoticesStyle, _style))
+            Replace(_samNoticesSlot, _app.RenderNotices(_style));
+        else
+            return;
+        _renderedNoticesVersion = _app.NoticesVersion;
+        _renderedNoticesStyle = _style;
+    }
+
+    /// <summary>
+    /// The toast over the tab shell for a notice that just began; tapping it opens the
+    /// notifications. Sam's panel covers it, and there the bell's count says the same.
+    /// </summary>
+    private void UpdateNoticeToast()
+    {
+        if (_noticeToastLayer is not { } layer)
+            return;
+        var toast = _app.NoticeToast;
+        var id = toast?.Id ?? 0;
+        if (id == _renderedNoticeToastId
+            && (toast is null || ReferenceEquals(_renderedNoticeToastStyle, _style)))
+            return;
+        ClearToastLayer(layer);
+        _renderedNoticeToastId = id;
+        _renderedNoticeToastStyle = _style;
+        if (toast is null)
+            return;
+        var gutter = SourceUiLayout.PageGutter(_style.ViewportWidth);
+        // On iPad the tab bar floats at the top of the shell: the toast sits under it, not
+        // over the tabs (and Sam's count). On a phone the tab bar is at the bottom.
+        var top = NativeDeviceIdiom.IsPhone ? 8 : 72;
+        layer.Add(Views.VStack(_style.MessageToast(toast, _app.LocalizedText,
+                    _app.DismissNoticeToast, _app.OpenNoticesFromToast))
+            .WithFlexibleWidth()
+            .WithPadding(top, gutter, 0, gutter));
     }
 
     private SwiftView BuildSamPanel(NativeSamState state, string persona)
@@ -345,7 +520,9 @@ internal sealed partial class ApplicationScene
         _samField = field;
         _samSend = send;
         _samCounter = counter;
-        _samHeader = SamView.HeaderActions(state, _app.Localize, _app.SamActions);
+        // The bell first: on a narrow bar the last buttons move into the More menu.
+        _samBell = NoticesView.Bell(_app.NoticeUnread, _app.Localize, _app.NoticeActions.Toggle);
+        _samHeader = [_samBell, .. SamView.HeaderActions(state, _app.Localize, _app.SamActions)];
         var body = Views.BottomInset(_style.Page(Views.Scroll(_samStreamSlot).WithScrollAnchoredToBottom()),
             composer);
         return Views.Toolbar(_style.Page(body), _samHeader)
@@ -369,6 +546,15 @@ internal sealed partial class ApplicationScene
         _samSend = null;
         _samCounter = null;
         _samHeader = [];
+        _samBell = null;
+        _samNoticesSlot = null;
+        _samNoticesPushed = false;
+        _samAloneRendered = false;
+        _renderedNoticesVersion = -1;
+        _renderedNoticesStyle = null;
+        _noticeToastLayer = null;
+        _renderedNoticeToastId = 0;
+        _renderedNoticeToastStyle = null;
         _renderedSamPanel = null;
         _renderedSamSize = null;
         _renderedSamVersion = -1;

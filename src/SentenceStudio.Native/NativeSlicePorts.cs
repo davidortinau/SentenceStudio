@@ -144,6 +144,12 @@ public sealed class NativePendingWrites
     private readonly object _gate = new();
     private SentenceStudio.Abstractions.IPreferencesService? _preferences;
 
+    /// <summary>
+    /// Raised with the owner after their pending flag was set again or cleared. Raised outside
+    /// the lock and on the caller's thread, which may be any thread.
+    /// </summary>
+    internal event Action<string>? Changed;
+
     public NativePendingWrites() { }
 
     internal NativePendingWrites UsePersistentStore(
@@ -186,6 +192,7 @@ public sealed class NativePendingWrites
             Store.Set(PendingKeyPrefix + userId, true);
             Store.Set(RevisionKeyPrefix + userId, 1L);
         }
+        Changed?.Invoke(userId);
     }
 
     internal void MarkPending(string userId)
@@ -197,6 +204,7 @@ public sealed class NativePendingWrites
             Store.Set(PendingKeyPrefix + userId, true);
             Store.Set(RevisionKeyPrefix + userId, nextRevision);
         }
+        Changed?.Invoke(userId);
     }
 
     internal void MarkConfirmedIfUnchanged(string userId, long revision)
@@ -211,6 +219,7 @@ public sealed class NativePendingWrites
             Store.Set(RevisionKeyPrefix + userId, checked(currentRevision + 1));
             Store.Set(PendingKeyPrefix + userId, false);
         }
+        Changed?.Invoke(userId);
     }
 
     private SentenceStudio.Abstractions.IPreferencesService Store =>

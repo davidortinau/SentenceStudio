@@ -90,14 +90,21 @@ internal static class SourceUiMessages
     /// ToastContainer: icon, text, close).
     /// </summary>
     internal static SwiftView MessageToast(this SourceUiStyle style, NativeMessage message,
-        Func<string, string> text, Action dismiss)
+        Func<string, string> text, Action dismiss, Action? open = null)
     {
         var body = message.Format(text);
         var close = Views.Button(Views.Image("xmark"), dismiss)
             .WithButtonStyle(SwiftButtonStyle.Plain)
             .WithAccessibilityLabel(text("Common_Close"))
             .WithAccessibilityIdentifier(NativeMessageAccess.ToastDismiss);
-        var row = Views.HStack(Row(style, message, text), close);
+        // With somewhere to go (a notice's toast opens the notifications), the icon and text
+        // are one plain button beside the close button, never a button inside a button.
+        var content = open is null
+            ? Row(style, message, text)
+            : Views.Button(Row(style, message, text), open)
+                .WithButtonStyle(SwiftButtonStyle.Plain)
+                .WithAccessibilityIdentifier(NativeMessageAccess.ToastOpen);
+        var row = Views.HStack(content, close);
         row.Spacing = 8;
         var surface = message.Kind == NativeMessageKind.Success
             ? style.Alert(row, success: true, compact: true)
