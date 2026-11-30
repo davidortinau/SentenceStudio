@@ -59,6 +59,9 @@ public static class NativeText
     public const string Quiz = "Activity_VocabQuiz";
     public const string QuizEmpty = "VocabQuiz_NoVocab";
     public const string QuizAllKnown = "VocabQuiz_AllVocabularyMastered";
+    public const string QuizNoWordsLeft = "VocabQuiz_NoWordsLeft";
+    public const string QuizFreshWords = "VocabQuiz_FreshWords";
+    public const string QuizNoFreshWords = "VocabQuiz_NoFreshWords";
     public const string QuizUnavailable = "VocabQuiz_LaunchUnavailable";
     public const string Resume = "VocabQuiz_Resume";
     public const string StartFresh = "VocabQuiz_StartFresh";
@@ -386,6 +389,14 @@ public sealed record NativeQuizState(
     /// toast) in place of four zero statistics.
     /// </summary>
     public bool AllWordsKnown { get; init; }
+    /// <summary>
+    /// The round on this summary left no word to ask: each was mastered in the session or marked
+    /// Known (issue 432). The summary says so (<see cref="NativeText.QuizNoWordsLeft"/>: nothing
+    /// is saved as complete until Done) and offers fresh words
+    /// (<see cref="NativeQuizPresenter.StartFreshWordsAsync"/>) or Done; Continue would only
+    /// finish the quiz.
+    /// </summary>
+    public bool NoWordsLeft { get; init; }
     /// <summary>
     /// Mark Known (docs/known-words-plan.md) is offered for this question: Learner-led, a
     /// question or its feedback on screen, nothing open over it. The toolbar item shows only then.

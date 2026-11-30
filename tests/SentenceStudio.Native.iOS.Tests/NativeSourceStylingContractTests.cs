@@ -309,8 +309,10 @@ public sealed class NativeSourceStylingContractTests
         Assert.Contains("BrowserPageUpdate.Resources.TryUpdateInPlace(current, next)", scene);
 
         var style = Source("Styling/SourceUiStyle.cs");
-        Assert.Contains("WithTypography(metrics.Size, metrics.Weight, metrics.LineHeight,",
-            style);
+        // The weight goes through FontWeight since issue 399: a named face takes its own.
+        Assert.Contains("view.WithTypography(metrics.Size,", style);
+        Assert.Contains(
+            "appearance.FontWeight(metrics.Weight, tag.SourceHeading, tag.StrongElement)", style);
         Assert.Contains("appearance.FontPostScriptName(metrics.Weight,", style);
         Assert.Contains("WithForegroundColor(color.Light, color.Dark)", style);
         Assert.Contains("WithProgressTrackColor(", style);
