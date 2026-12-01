@@ -3929,6 +3929,111 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 356, the word page's speaker: the real NativeQuizMedia finds and plays a clip kept
     // under the term as stored (Issue356AudioCases.cs).
     .. Issue356AudioCases.Cases(),
+    // Issue 462: the buttons an activity screen shows when a round ends, at a phone's width
+    // (330 and 402 points), at the default and the largest app text size, in English and
+    // Korean. Only Number Drill has a row of two (Another round, Done), both filling: the
+    // real NumberDrillScreen draws its summary here (the screen is given the summary's state
+    // without its presenter, which a round's numbers and audio would need), and the row is
+    // drawn at the width it has in that page (RoomInPage). Each button by itself with room is
+    // one line high; the row has to be one line high too, or one button under the other, each
+    // as high as it is by itself. Squeezed side by side, a label wrapped (issue 363's fault).
+    // The other five screens (Writing, Word Association, Cloze, Translation, Minimal Pairs)
+    // end with one button to a row: each is put together here from the same style call and
+    // the app's string, not taken from its screen (a summary there needs a played round), and
+    // must be no wider than a phone's page (the screen less its 12-point gutter on each side).
+    // ISSUE_462_DRAWN prints every width.
+    ("Round end buttons: Number Drill's Another round and Done are each on one line, side by side or one under the other, and the other activities' buttons fit a phone, at the largest text size, in English and Korean (issue 462)", () =>
+    {
+        var wrong = new List<string>();
+        var print = Environment.GetEnvironmentVariable("ISSUE_462_DRAWN") is not null;
+        var fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        (double Width, double Height, int Blocks) Box(SwiftView view, double width, double height)
+        {
+            var blocks = PaintedBlocks(PaintedAlone(view, width, height), height);
+            return (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
+                blocks[^1].Bottom - blocks[0].Top, blocks.Count);
+        }
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 330d, 402d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var another = Words(NativeNumberDrillText.AnotherRound);
+            if (another == NativeNumberDrillText.AnotherRound || (language == "ko") != another.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Another round is \"{another}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), screen);
+            var at = $"({language}, text size {scale:0.##}, {screen} points)";
+
+            // Number Drill: the real screen's summary.
+            var drill = (NumberDrillScreen)RuntimeHelpers.GetUninitializedObject(typeof(NumberDrillScreen));
+            typeof(NumberDrillScreen).GetField("_host", fields)!.SetValue(drill,
+                new ActivityScreenHost(null!, Words, () => { }, _ => { }, () => { }, null, CancellationToken.None));
+            typeof(NumberDrillScreen).GetField("_state", fields)!.SetValue(drill,
+                new NativeNumberDrillState(NativePhase.Ready, Stage: NativeNumberDrillStage.Summary,
+                    Summary: new NativeNumberDrillSummary(8, 10, 1200,
+                        System.Collections.Immutable.ImmutableArray<KeyValuePair<string, int>>.Empty)));
+            using (var page = drill.Render(look))
+            {
+                var row = Parent(page, NativeNumberDrillAccess.AnotherRound)
+                    ?? throw new Exception($"Number Drill's summary has no button {NativeNumberDrillAccess.AnotherRound}.");
+                if (row.Kind != "hstack" || row.Children.Count != 2
+                    || Find(row, NativeNumberDrillAccess.Done) is null)
+                    throw new Exception("Number Drill's Another round and Done are no longer a row of two; draw the row they are in now.");
+                var (room, insets) = RoomInPage(page, row, screen);
+                var own = row.Children.Select(child => Box(child, 1200, 400)).ToArray();
+                if (own.Any(button => button.Blocks != 1))
+                    throw new Exception($"Number Drill {at}: a button by itself is not painted as one block.");
+                // What each label needs: the same button without the filling width.
+                using var againAlone = look.PrimaryButton(another, () => { });
+                using var doneAlone = look.SecondaryButton(Words(NativeNumberDrillText.Done), () => { });
+                var needs = new[] { Box(againAlone, 1200, 400).Width, Box(doneAlone, 1200, 400).Width };
+                var drawn = PaintedBlocks(PaintedAlone(row, room, 900), 900);
+                var height = drawn[^1].Bottom - drawn[0].Top;
+                var oneLine = drawn.Count == 1 && Math.Abs(height - own.Max(button => button.Height)) <= 2;
+                var stacked = drawn.Count == 2
+                    && Math.Abs(drawn[0].Height - own[0].Height) <= 2 && Math.Abs(drawn[1].Height - own[1].Height) <= 2
+                    && Math.Abs(height - (own.Sum(button => button.Height) + row.Spacing)) <= 2;
+                var detail = $"painted {drawn.Max(block => block.Right) - drawn.Min(block => block.Left):0.#} wide and {height:0.#} high in {drawn.Count} block(s) in {room:0.#} points (the screen less {insets}); by itself each button is {own[0].Height:0.#} and {own[1].Height:0.#} high, and its label needs {needs[0]:0.#} and {needs[1]:0.#} wide, {needs.Sum() + row.Spacing:0.#} for one row";
+                if (print)
+                    Console.WriteLine($"     Number Drill, Another round and Done {at}: {(oneLine ? "one row" : stacked ? "stacked" : "squeezed")}; {detail}");
+                if (needs.Max() > room + 0.5)
+                    wrong.Add($"Number Drill, Another round and Done {at}: a button is wider than the row's room by itself ({detail})");
+                else if (!oneLine && !stacked)
+                    wrong.Add($"Number Drill, Another round and Done {at}: a label is squeezed onto more than one line ({detail})");
+            }
+
+            // The screens that end with one button to a row.
+            var page12 = screen - 2 * SourceUiLayout.PageGutter(screen);
+            var singles = new (string Name, string Key, bool Primary)[]
+            {
+                ("Writing, Continue practice", NativeWritingText.ContinuePractice, true),
+                ("Writing, Done", NativeWritingText.Done, false),
+                ("Word Association, Play again", NativeWordAssociationText.PlayAgain, true),
+                ("Word Association, Done", NativeWordAssociationText.Done, false),
+                ("Cloze, Continue practice", NativeClozeText.ContinuePractice, true),
+                ("Cloze, Done", NativeClozeText.Done, false),
+                ("Translation, Continue practice", NativeTranslationText.ContinuePractice, true),
+                ("Translation, Done", NativeTranslationText.Done, false),
+                ("Minimal Pairs, Done", NativeMinimalPairsText.Done, true),
+            };
+            foreach (var (name, key, primary) in singles)
+            {
+                var label = Words(key);
+                if (label == key)
+                    throw new Exception($"{name}: the app has no {language} string {key}.");
+                using var button = primary ? look.PrimaryButton(label, () => { }) : look.SecondaryButton(label, () => { });
+                var box = Box(button, 1200, 400);
+                if (print)
+                    Console.WriteLine($"     {name} {at}: \"{label}\" is {box.Width:0.#} by {box.Height:0.#} by itself; the page has {page12:0.#}");
+                if (box.Blocks != 1 || box.Width > page12 + 0.5)
+                    wrong.Add($"{name} {at}: the button is {box.Width:0.#} wide by itself and the page has {page12:0.#}");
+            }
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} of the round end buttons drawn are not as they should be:\n       " + string.Join("\n       ", wrong));
+    }),
     // Issue 489, Shadowing: a touch on the waveform seeks (Issue489ShadowingCases.cs).
     .. Issue489ShadowingCases.Cases(),
     // Issue 420, the YouTube rows' badges: the colour their words and icon are painted in, light

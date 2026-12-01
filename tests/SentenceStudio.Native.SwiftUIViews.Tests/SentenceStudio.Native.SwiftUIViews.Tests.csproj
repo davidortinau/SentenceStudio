@@ -93,6 +93,9 @@
              Link="Features/Activities/TranslationScreen.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/MinimalPairsScreen.cs"
              Link="Features/Activities/MinimalPairsScreen.cs" />
+    <!-- Number Drill, whose summary ends with a row of two buttons (issue 462). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/NumberDrillScreen.cs"
+             Link="Features/Activities/NumberDrillScreen.cs" />
     <!-- The Shadowing screen, whose waveform seeks on a touch (issue 489). -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/ShadowingScreen.cs"
              Link="Features/Activities/ShadowingScreen.cs" />
