@@ -92,6 +92,9 @@ internal sealed class SettingsCoordinator : IDisposable
     private string? _feedbackKey;
     private string? _voiceErrorKey;
     private bool _voiceLoading;
+    // The last store of the draft did not take: the page shows what the store does not hold.
+    // Its notice stays until a store succeeds; only then may something else clear it.
+    private bool _unsaved;
     private bool _open;
     private bool _blocked;
     private bool _disposed;
@@ -209,13 +212,22 @@ internal sealed class SettingsCoordinator : IDisposable
                 && IsCurrentOwnerLocked();
             if (updated)
             {
-                _draft = change(_draft!);
+                var before = _draft!;
+                _draft = change(before);
                 if (_feedbackKey is not null)
                 {
                     _feedbackKey = null;
                     ++_viewVersion;
                     notify = true;
                 }
+                // A setting is stored as it is changed (issue 581): a switch that shows off
+                // while the quiz still reads on is the fault. A change that leaves the draft
+                // as it was (a slider reporting the same step) writes nothing, unless the
+                // last store failed: then it is the retry, and the failure is said again
+                // if it fails again.
+                if ((_draft != before || _unsaved)
+                    && SaveDraftLocked(confirm: false))
+                    notify = true;
             }
         }
         if (revoked || notify)
@@ -247,7 +259,8 @@ internal sealed class SettingsCoordinator : IDisposable
                         };
                         _voiceErrorKey = _allowVoiceDiscovery
                             ? null : "NativeSettings_VoicesRequireSignIn";
-                        _feedbackKey = null;
+                        if (!_unsaved)
+                            _feedbackKey = null;
                         _voiceLoading = _allowVoiceDiscovery;
                         ++_voiceGeneration;
                         ++_viewVersion;
@@ -339,7 +352,9 @@ internal sealed class SettingsCoordinator : IDisposable
                         ? _draft.VoiceId
                         : result.VoiceOptions.IsDefaultOrEmpty
                             ? result.VoiceId : result.VoiceOptions[0].Id;
-                    if (voiceId != _draft.VoiceId)
+                    // A replaced voice makes "saved" untrue. It says nothing about a
+                    // store that failed (a change is stored while the voices load).
+                    if (voiceId != _draft.VoiceId && !_unsaved)
                         _feedbackKey = null;
                     _draft = _draft with {
                         VoiceId = voiceId,
@@ -409,6 +424,10 @@ internal sealed class SettingsCoordinator : IDisposable
         return saved;
     }
 
+    /// <summary>
+    /// Save Preferences: stores the draft and confirms it. Every change is already stored as
+    /// it is made (<see cref="Edit"/>); this also stores the voice the list chose.
+    /// </summary>
     internal void SaveQuiz()
     {
         bool changed;
@@ -417,45 +436,62 @@ internal sealed class SettingsCoordinator : IDisposable
             changed = RevokeIfStaleLocked();
             if (!changed && !_voiceLoading && _draft is not null
                 && IsCurrentOwnerLocked())
-            {
-                var owner = _owner!;
-                var original = _draft;
-                var draft = original.WithValidModalities();
-                NativeQuizSettingsState? saved = null;
-                try
-                {
-                    saved = _quiz.Save(owner, draft.ToState(), _stamp);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex,
-                        "Owned quiz preferences could not be saved.");
-                }
-                if (IsCurrentOwnerLocked())
-                {
-                    if (saved is { ErrorKey: null })
-                    {
-                        _feedbackKey = draft.TextPrompt != original.TextPrompt
-                            ? "Settings_ModalityRequired"
-                            : "Settings_PreferencesSaved";
-                        _draft = QuizSettingsDraft.FromState(saved) with {
-                            VoiceOptions = original.VoiceOptions
-                        };
-                    }
-                    else
-                        _feedbackKey = saved?.ErrorKey
-                            == NativeText.QuizUnavailable
-                            ? NativeText.SaveFailed
-                            : saved?.ErrorKey ?? NativeText.SaveFailed;
-                    ++_viewVersion;
-                    changed = true;
-                }
-                else
-                    changed = RevokeIfStaleLocked();
-            }
+                changed = SaveDraftLocked(confirm: true);
         }
         if (changed)
             Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Stores the draft for the current owner. <paramref name="confirm"/> is Save Preferences:
+    /// it says that the preferences were saved. A change stored as it is made says nothing
+    /// when it worked, and shows only a failure or the restored text prompt. Returns whether
+    /// what the page shows changed.
+    /// </summary>
+    private bool SaveDraftLocked(bool confirm)
+    {
+        var owner = _owner!;
+        var original = _draft!;
+        var draft = original.WithValidModalities();
+        NativeQuizSettingsState? saved = null;
+        try
+        {
+            // While the voices load, the list may still replace the draft's voice: the
+            // other settings are stored and the stored voice stays as it is.
+            saved = !_voiceLoading
+                ? _quiz.Save(owner, draft.ToState(), _stamp)
+                : _quiz.Read(owner, draft.VoiceLanguage) is { } stored
+                    ? _quiz.Save(owner,
+                        draft.ToState() with { VoiceId = stored.VoiceId }, _stamp)
+                    : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "Owned quiz preferences could not be saved.");
+        }
+        if (!IsCurrentOwnerLocked())
+            return RevokeIfStaleLocked();
+        _unsaved = saved is not { ErrorKey: null };
+        if (!_unsaved)
+        {
+            var textRestored = draft.TextPrompt != original.TextPrompt;
+            _draft = QuizSettingsDraft.FromState(saved) with {
+                VoiceId = original.VoiceId,
+                VoiceOptions = original.VoiceOptions
+            };
+            if (!confirm && !textRestored)
+                return false;
+            _feedbackKey = textRestored
+                ? "Settings_ModalityRequired"
+                : "Settings_PreferencesSaved";
+        }
+        else
+            _feedbackKey = saved?.ErrorKey == NativeText.QuizUnavailable
+                ? NativeText.SaveFailed
+                : saved?.ErrorKey ?? NativeText.SaveFailed;
+        ++_viewVersion;
+        return true;
     }
 
     internal void Close()
@@ -473,6 +509,7 @@ internal sealed class SettingsCoordinator : IDisposable
         _stamp = default;
         _draft = null;
         _feedbackKey = null;
+        _unsaved = false;
         _voiceErrorKey = null;
         _voiceLoading = false;
         _blocked = false;
@@ -524,6 +561,7 @@ internal sealed class SettingsCoordinator : IDisposable
         _stamp = default;
         _draft = null;
         _feedbackKey = null;
+        _unsaved = false;
         _voiceErrorKey = null;
         _voiceLoading = false;
         _blocked = true;
