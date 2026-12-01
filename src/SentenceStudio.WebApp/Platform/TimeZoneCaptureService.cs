@@ -10,7 +10,7 @@ namespace SentenceStudio.WebApp.Platform;
 /// after JS interop retrieves <c>Intl.DateTimeFormat().resolvedOptions().timeZone</c>.
 ///
 /// Multi-tenant safe: requires an explicit <c>userProfileId</c> parameter.
-/// Empty/null userId is a no-op (returns false, never writes).
+/// A null, empty or blank userId is a no-op (returns false, never queries, never writes).
 /// </summary>
 public sealed class TimeZoneCaptureService
 {
@@ -34,7 +34,8 @@ public sealed class TimeZoneCaptureService
     /// <param name="ianaTimeZoneId">IANA timezone id from browser (e.g. "America/Chicago").</param>
     public async Task<bool> CaptureAsync(string? userProfileId, string? ianaTimeZoneId)
     {
-        if (string.IsNullOrEmpty(userProfileId))
+        // An absent owner (null, empty or blank) is refused here, before any query.
+        if (string.IsNullOrWhiteSpace(userProfileId))
         {
             _logger.LogWarning("TimeZoneCaptureService.CaptureAsync called with no userProfileId — refusing to write");
             return false;

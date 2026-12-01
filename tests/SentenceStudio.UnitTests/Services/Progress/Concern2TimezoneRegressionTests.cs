@@ -115,39 +115,11 @@ public partial class Concern2TimezoneRegressionTests
     // ========================================================================
     // 3. Multi-tenant safety: TimeZoneCaptureService refuses empty userId
     // ========================================================================
-    // NOTE: TimeZoneCaptureService requires ApplicationDbContext (EF).
-    // We test the multi-tenant guard via the PUBLIC contract:
-    //   - null/empty userId -> returns false (no write)
-    // The actual DB test is more involved, so we test the gateway logic here
-    // using the source code contract (Wash's implementation explicitly returns
-    // false for empty userId before touching the DB).
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void TimeZoneCaptureService_EmptyUserId_RefusesWrite(string? _userId)
-    {
-        // This is a code-contract verification test. The implementation at
-        // TimeZoneCaptureService.CaptureAsync lines 37-40 checks
-        // string.IsNullOrEmpty(userProfileId) and returns false.
-        // We verify the contract holds via source scanning since the service
-        // requires real DI. Integration-level verification would need an
-        // in-memory DB setup -- covered separately if needed.
-
-        // Verify the source code implements the multi-tenant guard
-        var repoRoot = FindRepoRoot();
-        var serviceFile = Path.Combine(repoRoot, "src", "SentenceStudio.WebApp",
-            "Platform", "TimeZoneCaptureService.cs");
-
-        File.Exists(serviceFile).Should().BeTrue("TimeZoneCaptureService.cs must exist");
-
-        var source = File.ReadAllText(serviceFile);
-        source.Should().Contain("string.IsNullOrEmpty(userProfileId)",
-            "multi-tenant guard: empty userProfileId must be checked before any DB write");
-        source.Should().Contain("return false",
-            "multi-tenant guard: empty userId path must return false (refuse write)");
-    }
+    // The service lives in SentenceStudio.WebApp, which this project does not reference, so its
+    // tests are in tests/SentenceStudio.WebApp.Tests/Platform/TimeZoneCaptureServiceTests.cs.
+    // They call CaptureAsync with a null, an empty and a blank owner on an isolated SQLite
+    // database. (The theory that stood here read the service's source as text and never used
+    // its three cases: issue 403.)
 
     // ========================================================================
     // 4. Plan freshness: ApplyFocusVocabularyFreshnessAsync logic
