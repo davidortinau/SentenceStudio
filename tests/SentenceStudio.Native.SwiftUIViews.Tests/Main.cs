@@ -3934,6 +3934,16 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 420, the YouTube rows' badges: the colour their words and icon are painted in, light
     // and dark (Issue420BadgeCases.cs).
     .. Issue420BadgeCases.Cases(),
+    // Issue 463, the activity screens: the rows of buttons a round shows, at a phone's widths
+    // and the largest app text size (Issue463ActivityRowCases.cs).
+    .. Issue463ActivityRowCases.Cases((view, width, height) =>
+    {
+        var blocks = PaintedBlocks(PaintedAlone(view, width, height), height);
+        return blocks.Count == 0
+            ? (0, 0, 0)
+            : (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
+                blocks[^1].Bottom - blocks[0].Top, blocks.Count);
+    }),
 ];
 
 // Run by the case above against another folder: the fonts case and no other.

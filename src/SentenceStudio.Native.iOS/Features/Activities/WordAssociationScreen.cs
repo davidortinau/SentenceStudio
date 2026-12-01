@@ -324,6 +324,10 @@ internal sealed class WordAssociationScreen : IActivityScreen
             SourceUiStyle.SetCustomButtonAvailability(advance, style.Appearance,
                 SourceButtonRole.FilledSecondary, state.CanAdvance);
         }
+        // Issue 463: the row offers each child an equal share first, and Finish round is wider
+        // than a third of a narrow phone at the largest text size, so its label wrapped while
+        // the position beside it had room to spare. The button keeps its own width.
+        advance.WithFixedSize();
         rows.Add(Views.HStack(previous, position, advance).WithFlexibleWidth());
 
         var bar = Views.VStack(rows.ToArray());
