@@ -1,5 +1,6 @@
 using CoreFoundation;
 using Foundation;
+using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Native.iOS.App;
 
