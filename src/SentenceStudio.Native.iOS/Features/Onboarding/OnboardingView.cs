@@ -20,6 +20,9 @@ internal sealed record OnboardingNameSuggestions(
 internal static class OnboardingView
 {
     internal const string FormId = "native.onboarding.form";
+    internal const string NameFieldId = "native.onboarding.name";
+    internal const int NameStep = 3;
+    private const string SuggestedNamePrefix = "native.onboarding.names.";
 
     internal static SwiftView Page(
         SourceUiStyle style,
@@ -88,7 +91,7 @@ internal static class OnboardingView
                 var nameInput = Views.TextField(text("Onboarding_EnterName"), draft.Name,
                         name => changed(draft with { Name = name }))
                     .WithAccessibilityLabel(text("Onboarding_YourName"))
-                    .WithAccessibilityIdentifier("native.onboarding.name");
+                    .WithAccessibilityIdentifier(NameFieldId);
                 nameInput.IsEnabled = !busy;
                 sections.Add(Views.Section(string.Empty, nameInput));
                 if (suggestions is { } names && SuggestedNames(style, names, busy, text) is { } list)
@@ -196,6 +199,48 @@ internal static class OnboardingView
         return NativeForm.Page(style, sections, FormId, "native.onboarding.screen");
     }
 
+    /// <summary>
+    /// Changes the suggested names of a mounted name-step page in place (issue 446): their
+    /// Section, right under the name field's, is taken out and the one for
+    /// <paramref name="suggestions"/> put there, and every other row stays mounted, so the
+    /// field the learner is typing in keeps the keyboard. False when <paramref name="page"/>
+    /// is not a name-step page, and nothing was changed.
+    /// </summary>
+    internal static bool ReplaceSuggestions(SwiftView page, SourceUiStyle style,
+        OnboardingNameSuggestions? suggestions, bool busy, Func<string, string> text)
+    {
+        if (First(page, view => view.Kind == "form") is not { } form)
+            return false;
+        var at = 0;
+        while (at < form.Children.Count && First(form.Children[at],
+                   view => view.AccessibilityIdentifier == NameFieldId) is null)
+            at++;
+        if (at == form.Children.Count)
+            return false;
+        at++;
+        if (at < form.Children.Count && First(form.Children[at], view =>
+                view.AccessibilityIdentifier?.StartsWith(
+                    SuggestedNamePrefix, StringComparison.Ordinal) == true) is not null)
+        {
+            var previous = form.Children[at];
+            form.RemoveAt(at);
+            previous.Dispose();
+        }
+        if (suggestions is { } names && SuggestedNames(style, names, busy, text) is { } list)
+            form.Insert(at, list);
+        return true;
+    }
+
+    private static SwiftView? First(SwiftView root, Func<SwiftView, bool> matches)
+    {
+        if (matches(root))
+            return root;
+        foreach (var child in root.Children)
+            if (First(child, matches) is { } found)
+                return found;
+        return null;
+    }
+
     private static void AddNotices(List<SwiftView> sections, List<SwiftView> notices)
     {
         if (notices.Count > 0)
@@ -236,7 +281,7 @@ internal static class OnboardingView
                     Views.IndeterminateProgress(text("Onboarding_GeneratingNames")),
                     style.Text(Views.Text(text("Onboarding_GeneratingNames")),
                         SourceTextRole.Body2, SourceTextTone.Secondary))
-                .WithAccessibilityIdentifier("native.onboarding.names.loading");
+                .WithAccessibilityIdentifier($"{SuggestedNamePrefix}loading");
             loading.Spacing = SourceUiLayout.ItemGap;
             return Views.Section(string.Empty, loading);
         }
@@ -245,7 +290,7 @@ internal static class OnboardingView
         var rows = suggestions.Names.Select((name, index) =>
         {
             var choice = NativeForm.Action(style, Views.Button(name, () => suggestions.Choose(name))
-                .WithAccessibilityIdentifier($"native.onboarding.names.{index}"));
+                .WithAccessibilityIdentifier($"{SuggestedNamePrefix}{index}"));
             choice.IsEnabled = !busy;
             return choice;
         }).ToArray();
