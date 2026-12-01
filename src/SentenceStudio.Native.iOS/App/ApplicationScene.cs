@@ -561,6 +561,11 @@ internal sealed partial class ApplicationScene : IDisposable
             && _dashboardStack.NavigationPath.Count > 0)
         {
             StopQuizProgress();
+            // The action that left the quiz is still running: the page goes with the update
+            // that follows its end.
+            if (ApplicationFormRoutes.MustWaitToPopClosedPage(
+                    _dashboardStack.CanNavigateBack, _dashboardStack.NavigationPath.Count))
+                return;
             _dashboardStack.Pop();
             _quizSlot = null;
             _quizDetailsSlot = null;
@@ -761,6 +766,12 @@ internal sealed partial class ApplicationScene : IDisposable
         else if (ApplicationFormRoutes.ShouldPopResourceForm(
             _formSlot is not null, _libraryStack.NavigationPath))
         {
+            // Sam closes a resource opened from Study inside the action that starts a quiz
+            // or an activity, and that action draws the scene before it ends: the form goes
+            // with the update that follows it.
+            if (ApplicationFormRoutes.MustWaitToPopClosedPage(
+                    _libraryStack.CanNavigateBack, _libraryStack.NavigationPath.Count))
+                return;
             _libraryStack.Pop();
             DropFormReferences();
         }

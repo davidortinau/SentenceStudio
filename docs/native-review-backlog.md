@@ -691,3 +691,20 @@ The review found no defect. Two things it noted, left as they are:
   regenerated on an updated client.
 - **A plan made before the change** keeps its stored card until it is regenerated: the native
   head makes a plan only when the day has none.
+
+## A page the app closes waits for the running action (review 2026-11-30, branch `fix/quiz-done-pop`)
+
+The review found the resource form's pop unguarded and reachable (Sam starting a quiz or an
+activity over a resource opened from Study); fixed in the same branch. Left as they are:
+
+- **The activity's child page** (`ApplicationScene.Activities.cs`, the pop of the Diary or
+  Minimal Pairs child) has no wait and lets its reference go before the pop. No path was found
+  that closes it while an action runs: those screens start outside the busy gate and their own
+  exit buttons are on the list page the child covers.
+- **Sam's stack** (`ApplicationScene.Sam.cs`, three pops): back navigation is never disabled
+  on that stack.
+- **Which change began it is not known.** Every Done on the quiz summary failed on the build of
+  2026-11-30 (reproduced on a simulator); the pieces involved (the stack's refusal, Study's
+  progress, the quiz's return) each date from early November or before.
+- **No test draws it.** The proof is the pure rule, the source contract and one simulator
+  round; nothing runs a quiz to Done against a real stack in a test.
