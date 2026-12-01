@@ -329,7 +329,8 @@ internal sealed partial class ApplicationController
                 {
                     CancelAutoAdvance();
                     Run(StartFreshWordsAsync);
-                }
+                },
+                IsBusy = () => _busy,
             });
     }
 

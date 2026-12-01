@@ -30,4 +30,10 @@ internal sealed record QuizActions(
 {
     /// <summary>Issue 432: the summary's offer of fresh words when the round left no word.</summary>
     public Action? FreshWords { get; init; }
+
+    /// <summary>
+    /// Issue 443: whether a busy action runs now. A typed turn's page stays mounted through
+    /// one, so its field asks when something is typed and not only when the page was built.
+    /// </summary>
+    public Func<bool>? IsBusy { get; init; }
 }

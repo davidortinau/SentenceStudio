@@ -237,6 +237,9 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         // (Every state the presenter sets carries a later elapsed time; the page does not draw it.)
         Assert(QuizPageSource.KeepsMounted(mounted, Source(question with {
             AutoPlayPending = false, Elapsed = TimeSpan.FromSeconds(3) }, typing), field));
+        // A busy action (issue 443; until then it drew a new page with a disabled field).
+        Assert(QuizPageSource.KeepsMounted(mounted,
+            Source(question, typing with { Busy = true }), field));
 
         // Each of these draws something else, so the page is drawn again.
         Assert(!QuizPageSource.KeepsMounted(null, Source(question, typing), field));
@@ -244,8 +247,6 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             Source(question with { TurnId = "t-2" }, typing), field));
         Assert(!QuizPageSource.KeepsMounted(mounted,
             Source(question with { ErrorKey = NativeText.ConnectionError }, typing), field));
-        Assert(!QuizPageSource.KeepsMounted(mounted,
-            Source(question, typing with { Busy = true }), field));
         // The controller cleared the answer (a correction is asked for): the field must show it.
         Assert(!QuizPageSource.KeepsMounted(mounted,
             Source(question, typing with { Answer = string.Empty }), field));
@@ -268,6 +269,84 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         // The field lost its focus (the learner put the keyboard away).
         field.FocusRequested = false;
         Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
+    }),
+    ("Quiz typed answer: a busy action keeps the field the learner is in and dims Submit in place (issue 443)", () =>
+    {
+        var question = new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,
+            Prompt: new NativeQuizPrompt("w-1", "Prompt", "Korean", null, null,
+                IsTargetLanguagePrompt: true, ShowWrittenPrompt: true,
+                CanPlayPromptAudio: true, ShowPhoto: false, TargetLanguageEngaged: true),
+            Mode: "Text", CanSubmit: true, TurnId: "t-1");
+        // The learner is in the field with an answer typed, the keyboard up.
+        var typing = new QuizViewInputs("four", CorrectionCompleted: false, Busy: false,
+            CanRetry: false, AnswerShouldFocus: true, SentenceInput: string.Empty,
+            KeyboardVisible: true);
+        QuizPageSource Source(NativeQuizState state, QuizViewInputs inputs) =>
+            new(style, style.ViewportWidth, style.DynamicType, "en-US", state, inputs);
+        var busy = false;
+        using var page = QuizView.Page(style, question, typing, Text,
+            QuizActionsThatDoNothing() with { IsBusy = () => busy });
+        var field = Find(page, NativeAccess.QuizAnswer)!;
+        var submit = Find(page, "native.quiz.submit")!;
+        var mounted = Source(question, typing);
+        Assert(field.IsEnabled && field.FocusRequested && submit.IsEnabled);
+
+        // What the scene does for the update Submit or Play publishes: the action is running.
+        busy = true;
+        var running = Source(question, typing with { Busy = true });
+        Assert(QuizPageSource.KeepsMounted(mounted, running, field));
+        QuizQuestionView.ShowBusy(page, style, running.State, running.Inputs.Busy);
+        // The same field is mounted, enabled and focused, so the keyboard has no reason to go.
+        Assert(ReferenceEquals(Find(page, NativeAccess.QuizAnswer), field));
+        Assert(field.IsEnabled && field.FocusRequested && field.Text == "four");
+        // Submit shows that it is not taken now, and typing meanwhile does not bring it back.
+        Assert(ReferenceEquals(Find(page, "native.quiz.submit"), submit) && !submit.IsEnabled);
+        Assert(!QuizQuestionView.CanSubmitNow(question, busy, "four more"));
+
+        // The action ended with nothing new to draw (the prompt was played): Submit is back.
+        busy = false;
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
+        QuizQuestionView.ShowBusy(page, style, question, busy: false);
+        Assert(submit.IsEnabled && field.IsEnabled && field.FocusRequested);
+        Assert(QuizQuestionView.CanSubmitNow(question, busy, "four more"));
+        // Nothing typed is still nothing to submit.
+        field.Text = " ";
+        QuizQuestionView.ShowBusy(page, style, question, busy: false);
+        Assert(!submit.IsEnabled);
+        field.Text = "four";
+
+        // Still a new page, each for its own reason: the graded answer, and the correction it
+        // asks for (the controller empties the answer). Keeping the field there is its own task.
+        var graded = question with {
+            Phase = NativePhase.Feedback, CanSubmit = false, AnswerWasCorrect = true,
+            SelectedAnswer = "four", CorrectAnswerAfterGrading = "four" };
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(graded, typing with { AnswerShouldFocus = false }), field));
+        var wrong = question with {
+            Phase = NativePhase.Feedback, CanSubmit = false, AnswerWasCorrect = false,
+            RequiresCorrection = true, SelectedAnswer = "four", CorrectAnswerAfterGrading = "net" };
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(wrong, typing with { Answer = string.Empty }), field));
+        // A page mounted while an action ran has a disabled field, and is drawn again after.
+        using var mountedBusy = QuizView.Page(style, question, typing with { Busy = true },
+            Text, QuizActionsThatDoNothing());
+        Assert(!QuizPageSource.KeepsMounted(Source(question, typing with { Busy = true }),
+            Source(question, typing), Find(mountedBusy, NativeAccess.QuizAnswer)));
+
+        // The correction's own Submit is graded the same way: its page stays, its Submit dims.
+        var correction = typing with { Answer = "net" };
+        using var correcting = QuizView.Page(style, wrong, correction, Text,
+            QuizActionsThatDoNothing());
+        var correctionField = Find(correcting, NativeAccess.QuizAnswer)!;
+        var correctionSubmit = Find(correcting, "native.quiz.correction")!;
+        Assert(correctionField.IsEnabled && correctionField.FocusRequested
+            && correctionSubmit.IsEnabled);
+        Assert(QuizPageSource.KeepsMounted(Source(wrong, correction),
+            Source(wrong, correction with { Busy = true }), correctionField));
+        QuizQuestionView.ShowBusy(correcting, style, wrong, busy: true);
+        Assert(!correctionSubmit.IsEnabled && correctionField.IsEnabled);
+        QuizQuestionView.ShowBusy(correcting, style, wrong, busy: false);
+        Assert(correctionSubmit.IsEnabled);
     }),
     ("Quiz footer: its rows leave while the keyboard is up and return after (issue 254)", () =>
     {
