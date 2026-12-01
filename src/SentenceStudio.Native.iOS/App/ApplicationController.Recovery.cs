@@ -2,6 +2,7 @@ using System.Diagnostics;
 using CoreFoundation;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI;
+using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.Notices;
 
 namespace SentenceStudio.Native.iOS.App;
@@ -44,6 +45,9 @@ internal sealed partial class ApplicationController
                 _logger?.LogInformation(
                     "The app left the foreground at {Destination} on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
                     _destination, NativeTabs.Name(_selectedTab), _dashboardState.Phase, _busy || _dashboardRefreshing);
+                // A suspended app sends nothing: the warnings and errors waiting in the
+                // export's batch go now, off this thread.
+                NativeTelemetry.FlushOnLeavingForeground();
             }
             _awayFromForeground = true;
             return;

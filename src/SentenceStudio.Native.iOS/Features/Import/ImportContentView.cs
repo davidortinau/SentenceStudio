@@ -40,6 +40,9 @@ internal static class ImportContentView
     internal const string ScrollId = "native.import.content.scroll";
     internal const string ContentId = "native.import.content.scroll.content";
     internal const string CommitId = "native.import.content.commit";
+    internal const string FilterId = "native.import.content.filter";
+    internal const string GateTypesId = "native.import.content.autodetect.types";
+    internal const string ChooserTypesId = "native.import.content.chooser.types";
 
     private static readonly SourceColorPair WarningText = new("#664D03", "#FFDA6A");
 
@@ -94,6 +97,45 @@ internal static class ImportContentView
             .WithAccessibilityIdentifier(CommitId);
         SetCommitAvailability(commit, !state.IsCommitting && !state.IsParsing);
         return Views.Toolbar(page, commit);
+    }
+
+    /// <summary>The type buttons' columns: two under 520 points, one row of four from there.</summary>
+    internal static int TypeColumns(double width) => width < 520 ? 2 : 4;
+
+    /// <summary>The result filter's columns: three under 520 points, all five pills in a row from there.</summary>
+    internal static int FilterColumns(double width) => width < 520 ? 3 : 5;
+
+    /// <summary>
+    /// The mounted page at a new width (a phone turned, an iPad window resized): its type
+    /// buttons and its result filter take that width's columns in place. Nothing is drawn
+    /// again, so the typed text and the scroll position stay (issue 429: the columns were
+    /// chosen only when the grid was built, and no redraw marks 520 points).
+    /// </summary>
+    internal static void ViewportChanged(SwiftView mounted, SourceUiStyle style)
+    {
+        var width = style.ViewportWidth;
+        Visit(mounted);
+
+        void Visit(SwiftView view)
+        {
+            switch (view.AccessibilityIdentifier)
+            {
+                case FilterId:
+                    Set(view, FilterColumns(width));
+                    return;
+                case GateTypesId or ChooserTypesId:
+                    Set(view, TypeColumns(width));
+                    return;
+            }
+            foreach (var child in view.Children)
+                Visit(child);
+        }
+
+        static void Set(SwiftView grid, int columns)
+        {
+            if (grid.GridColumns != columns)
+                grid.GridColumns = columns;
+        }
     }
 
     /// <summary>The Import action's availability (a plain toolbar button dims by itself).</summary>
@@ -300,7 +342,9 @@ internal static class ImportContentView
             button.IsEnabled = !state.IsParsing;
             return button;
         }).ToArray();
-        var grid = Views.LazyVGrid(style.ViewportWidth < 520 ? 2 : 4, buttons).WithFlexibleWidth();
+        // The grid's id is how an open page finds it at a new width (ViewportChanged).
+        var grid = Views.LazyVGrid(TypeColumns(style.ViewportWidth), buttons).WithFlexibleWidth()
+            .WithAccessibilityIdentifier($"{idPrefix}.types");
         grid.Spacing = SourceUiLayout.ItemGap;
         return grid;
     }
@@ -551,8 +595,8 @@ internal static class ImportContentView
         if (result.FailedCount > 0)
             pills.Add(Pill(import, style, text("Import_Failed"), result.FailedCount,
                 ImportItemStatus.Failed, state.ResultFilter, "failed"));
-        var filter = Views.LazyVGrid(style.ViewportWidth < 520 ? 3 : 5, pills.ToArray()).WithFlexibleWidth()
-            .WithAccessibilityIdentifier("native.import.content.filter");
+        var filter = Views.LazyVGrid(FilterColumns(style.ViewportWidth), pills.ToArray()).WithFlexibleWidth()
+            .WithAccessibilityIdentifier(FilterId);
         filter.Spacing = SourceUiLayout.ItemGap;
         // Each result is a Form row (the Form draws only the rows on screen).
         var rows = new List<SwiftView> { filter };

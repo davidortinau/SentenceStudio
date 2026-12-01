@@ -1,3 +1,4 @@
+#nullable enable
 using SentenceStudio.Contracts.Feedback;
 
 namespace SentenceStudio.Services.Api;

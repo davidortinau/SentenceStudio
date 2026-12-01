@@ -29,11 +29,67 @@ the row it skipped, the profile's email with it. That is why the log is a file i
 container, beside the database that holds the same rows, and is not copied into the system
 log, which iOS can include in a diagnostic report. The folder is marked as excluded from
 device backups (iCloud or a Mac), which would otherwise take everything under `Library`.
-Nothing sends the file anywhere.
+Nothing sends the file anywhere; what is sent of its lines is below.
 
 If the file cannot be written (a full disk), the app carries on, the file is tried again a
 minute later, and the first line then says from when it could not be written and how many
 lines were lost.
+
+## What goes to Application Insights
+
+Added for issue 545. A failure on a phone was known only if someone reported it or pulled the
+file off the device. Now the app's lines of **Warning and above** also go to the Application
+Insights resource the API, the web app, the workers and the MAUI apps use.
+
+- **Who sends.** Only a Release build made against the production API. The project file
+  (`SentenceStudio.Native.iOS.csproj`) reads the production API's address and the connection
+  string from `src/SentenceStudio.AppLib/appsettings.Production.json` and writes the connection
+  string into the assembly when `NativeApiBaseUrl` is that address and the configuration is not
+  Debug. A Debug build, and any build against a session stack or another API, has no
+  connection string and registers nothing (`Platform/NativeTelemetry.cs`). The build scripts
+  pass nothing new. `-p:NativeTelemetryConnectionString=<one>` on a Release build replaces it,
+  to send to a local listener.
+- **Told apart by** `cloud_RoleName == "SentenceStudio.Native.iOS"`. Every line carries
+  `app.version`, `app.build`, `app.commit` and `os.version` in `customDimensions` (the facts
+  the file's first line gives), and `application_Version` is the app version.
+  `cloud_RoleInstance` is a random id made each run, not the phone's name.
+- **What stays only in the file.** The file keeps every line whole. A sent line is its
+  template with only the values that cannot be learner content
+  (`SentenceStudio.Native/Diagnostics/NativeTelemetryScrub.cs`): numbers, booleans, enums and
+  times, and text under a placeholder name that only holds the app's own words (a screen, a
+  tab, a phase, a table, an HTTP status). Any other text or object is sent as `[withheld]`;
+  email addresses and ids left in what remains become `[email]` and `[id]`. So the sync
+  library's "Skip conflict for Insert on ..." goes out as `Sync: Skip conflict [withheld]`,
+  without the row. Information lines, scopes and user ids are never sent.
+- **Exceptions** go out whole (type, message, stack), in `exceptions`, with the line's own
+  message in `customDimensions.OriginalFormat`. One whose text holds an email address or an
+  id goes out in `traces` instead, as text with those taken out.
+- **Offline.** A batch that could not be sent is kept in `Library/Caches/SentenceStudio/Telemetry`
+  (kept between runs, never in a backup; the system may clear it when the phone is short of
+  space) and sent by the exporter later. Its own default folder is the temporary one. The
+  exporter keeps a batch only for a failure raised by `System.Net.Http`, so the export uses
+  the managed handler (`SocketsHttpHandler`), not the system's.
+- **Before the app stops.** The exporter batches (every five seconds). What is waiting is sent
+  when the app leaves the foreground, off the main thread, inside an expiring activity, and
+  (for up to two seconds) when an unhandled exception is ending the app.
+- **A failure to send** never reaches the app: nothing is thrown to a caller or shown, and
+  the exporter is built on a background thread.
+
+Queries (Logs, in the Application Insights resource):
+
+```kusto
+// A phone's warnings and errors
+traces
+| where cloud_RoleName == "SentenceStudio.Native.iOS"
+| project timestamp, severityLevel, message, customDimensions
+
+// Its exceptions, with the line that logged each
+exceptions
+| where cloud_RoleName == "SentenceStudio.Native.iOS"
+| project timestamp, type, outerMessage, logged = tostring(customDimensions.OriginalFormat),
+          version = tostring(customDimensions["app.version"]), commit = tostring(customDimensions["app.commit"]),
+          details
+```
 
 ## Reading it from the phone
 
@@ -73,6 +129,7 @@ Times are the phone's local time with its offset.
 
 ## Not done
 
-- Android writes to logcat (`AndroidLogProvider`) and has no file yet.
+- Android writes to logcat (`AndroidLogProvider`) and has no file yet, and sends nothing to
+  Application Insights. `NativeTelemetryLogProvider` is shared, so it needs only its head's wiring.
 - The file is not attached to feedback sent from the app. That would send exception messages
   and some of the learner's data off the device and needs its own decision.

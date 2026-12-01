@@ -537,10 +537,12 @@ internal sealed partial class ApplicationScene : IDisposable
             {
                 // Issue 431: a new page is a new answer field, and mounting one under the
                 // learner's typing closes the keyboard and opens it again. The mounted page
-                // stays when the next one would draw the same.
+                // stays when the next one would draw the same. Issue 444: so does the page
+                // of a sentence turn, whose editor would lose the keyboard for good.
                 var source = _app.QuizPageSourceFor(_style);
                 if (!QuizPageSource.KeepsMounted(_quizPageSource, source,
-                        Find(_quizSlot, NativeAccess.QuizAnswer)))
+                        Find(_quizSlot, NativeAccess.QuizAnswer)
+                        ?? Find(_quizSlot, QuizSentenceView.InputId)))
                 {
                     Replace(_quizSlot,
                         _app.RenderQuizContent(_style, out _quizPhotoCover));
@@ -901,6 +903,10 @@ internal sealed partial class ApplicationScene : IDisposable
                 _app.VocabularyPageWidth ?? width, _style.TextScale));
         if (Find(_dashboardSlot, "native.dashboard.chooseown.grid") is { } activityGrid)
             activityGrid.GridColumns = SourceUiLayout.ActivityColumns(width, _style.TextScale);
+        // The Import page's type buttons and result filter choose their columns at 520 points,
+        // which no redraw below marks: the open page's grids take them in place (issue 429).
+        if (_importContentSlot is not null)
+            Features.Import.ImportContentView.ViewportChanged(_importContentSlot, _style);
         if (crossedDesktopBreakpoint)
         {
             if (_app.IsVocabularyFilterPresented)

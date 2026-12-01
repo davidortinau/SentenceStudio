@@ -20,10 +20,12 @@ internal sealed record QuizPageSource(
     QuizViewInputs Inputs)
 {
     /// <summary>
-    /// True when the learner is in the mounted page's answer field and <paramref name="next"/>
-    /// would draw that same page with the field still focused. What the mounted page tracks
-    /// itself is read from it and not from what it was built with: the typed answer, the
-    /// field's focus, and the footer that leaves while the keyboard is up
+    /// True when the learner is in the mounted page's text input and <paramref name="next"/>
+    /// would draw that same page with the input still focused. The input is the answer field
+    /// of a question or, in a sentence turn, the sentence editor (issue 444): a new page is a
+    /// new editor too, and that one never asks for the keyboard. What the mounted page tracks
+    /// itself is read from it and not from what it was built with: the typed answer or
+    /// sentences, the input's focus, and the footer that leaves while the keyboard is up
     /// (<see cref="QuizKeyboardFooter"/>). Two things in the state draw nothing on this head
     /// and so are no change: the autoplay having been asked for, which ends when the prompt
     /// was heard, and the session's elapsed time, which every state the presenter sets carries
@@ -31,12 +33,19 @@ internal sealed record QuizPageSource(
     /// to Sam, a theme or a size) is a new page.
     /// </summary>
     internal static bool KeepsMounted(
-        QuizPageSource? mounted, QuizPageSource next, SwiftView? mountedAnswer)
+        QuizPageSource? mounted, QuizPageSource next, SwiftView? mountedInput)
     {
         ArgumentNullException.ThrowIfNull(next);
-        if (mounted is null || mountedAnswer is not { Kind: "textField", IsEnabled: true }
-            || !mountedAnswer.FocusRequested || !next.Inputs.AnswerShouldFocus
-            || !string.Equals(mountedAnswer.Text, next.Inputs.Answer, StringComparison.Ordinal))
+        if (mounted is null
+            || mountedInput is not { Kind: "textField" or "textEditor", IsEnabled: true }
+            || !mountedInput.FocusRequested || !next.Inputs.AnswerShouldFocus)
+            return false;
+        // The page that holds the editor is a sentence turn's, and the next must be one too.
+        var sentence = mountedInput.Kind == "textEditor";
+        if (sentence != (mounted.State.Sentence is not null)
+            || !string.Equals(mountedInput.Text,
+                sentence ? next.Inputs.SentenceInput : next.Inputs.Answer,
+                StringComparison.Ordinal))
             return false;
         var drawn = mounted.State with { Elapsed = next.State.Elapsed };
         return ReferenceEquals(mounted.Style, next.Style)
@@ -46,7 +55,9 @@ internal sealed record QuizPageSource(
             && (drawn == next.State || drawn with { AutoPlayPending = false } == next.State)
             && mounted.Inputs with
             {
-                Answer = next.Inputs.Answer,
+                Answer = sentence ? mounted.Inputs.Answer : next.Inputs.Answer,
+                SentenceInput = sentence
+                    ? next.Inputs.SentenceInput : mounted.Inputs.SentenceInput,
                 AnswerShouldFocus = true,
                 KeyboardVisible = next.Inputs.KeyboardVisible,
             } == next.Inputs;

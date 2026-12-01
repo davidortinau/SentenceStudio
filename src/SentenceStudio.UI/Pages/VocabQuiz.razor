@@ -2215,7 +2215,10 @@ else
             if (sentenceShortcutSuccessCount > 0)
                 currentItem.WasCorrectThisSession = true;
             
-            totalTurns += sentenceEntries.Count;
+            // A sentence whose grade was unavailable is not a turn: sent again once grading is
+            // back, it counts once. One whose target word was unconfirmed was graded and is a
+            // turn, as the native heads count it (NativeQuizPresenter.ApplySentenceReceipt, #437).
+            totalTurns += gradedResults.Count(result => !result.GradeUnavailable);
             correctCount += sentenceShortcutSuccessCount;
             CacheService.InvalidateVocabSummary();
             sentenceShortcutInput = string.Empty;
