@@ -3,8 +3,9 @@ name: PR recommendation
 # Keeps the reviewer's recommendation at the top of a pull request's description right when the
 # reviewer is not what changed (docs/pr-review-agent.md, "The recommendation in the
 # description"):
+#   - a pull request was opened: it gets the block, saying the reviewer has not read it yet;
 #   - commits were pushed: the block stops repeating a recommendation made for an older commit;
-#   - the description was edited: a block that was removed is put back, and one that somebody
+#   - the pull request was edited: a block that was removed is put back, and one that somebody
 #     other than this script wrote is replaced.
 # The reviewer's own workflow runs the same script after it posts a review.
 #
@@ -13,11 +14,14 @@ name: PR recommendation
 # from the default branch and reads the pull request through GitHub's API only.
 on:
   pull_request_target:
-    types: [synchronize, edited, reopened]
+    types: [opened, synchronize, edited, reopened]
 
 permissions: {}
 
-# One writer at a time on one pull request, the reviewer's job included (same group there).
+# One run at a time on one pull request. A run that waits is replaced by a newer one, which is
+# why no job here has a condition: a run that would do nothing must not be able to take the
+# place of the one that would have put the block right. (The script does nothing when the
+# block is already right.)
 concurrency:
   group: pr-recommendation-${{ github.event.pull_request.number }}
   cancel-in-progress: false
@@ -25,8 +29,6 @@ concurrency:
 jobs:
   description:
     name: Recommendation in the description
-    # An edit of the title or the base branch changes nothing the block says.
-    if: github.event.action != 'edited' || github.event.changes.body
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -44,4 +46,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python3 scripts/admin-feedback-recommendation.py "$PR_NUMBER"
+          # The commit the event is about: GitHub can show the one before it for a moment.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/admin-feedback-recommendation.py "$PR_NUMBER" --head "$HEAD_SHA"

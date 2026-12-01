@@ -19,10 +19,12 @@ own token:
 What it says is what the runner says on the status issue (review_of in admin-feedback-pr.py):
 a recommendation is repeated plainly only when the check names the head commit and the
 reviewer's own unedited review of that commit says the same. Anything else is said to be
-unconfirmed. The description is still text that a fix session's App can edit, so the check
-`Merge recommendation` stays the thing to trust; this block is where he reads it first.
+unconfirmed. Every open pull request has the block, so the first thing in a description is
+never somebody else's text. The description is still text that a fix session's App can edit,
+so the check `Merge recommendation` stays the thing to trust; this block is where he reads it
+first.
 
-Usage: admin-feedback-recommendation.py <pull request number> [--dry-run]
+Usage: admin-feedback-recommendation.py <pull request number> [--head <commit>] [--dry-run]
 """
 
 import importlib.util
@@ -30,6 +32,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -40,9 +43,11 @@ spec.loader.exec_module(pr)
 
 OPEN = "<!-- merge-recommendation:v1 -->"
 CLOSE = "<!-- /merge-recommendation -->"
-# Every block in a description, whichever version wrote it, with the blank lines after it.
-BLOCK = re.compile(r"[ \t]*<!-- merge-recommendation:v[0-9]+ -->.*?<!-- /merge-recommendation -->[ \t]*(?:\r?\n)*",
-                   re.DOTALL)
+# Every block in a description, whichever version wrote it, with the blank lines after it. Each
+# marker has to stand on a line of its own, as the script writes it: a sentence that quotes the
+# two markers (this file's own documents do) is not a block, and nothing between them is lost.
+BLOCK = re.compile(r"^[ \t]*<!-- merge-recommendation:v[0-9]+ -->[ \t]*\r?\n"
+                   r".*?^[ \t]*<!-- /merge-recommendation -->[ \t]*(?:\r?\n)*", re.DOTALL | re.MULTILINE)
 HEADING = "### Merge recommendation:"
 # The reviewer's three recommendations, as the first line of its review gives them.
 SAID = ("merge", "fix first", "your call")
@@ -53,6 +58,10 @@ BODY_LENGTH = 65536
 # Every time the Captain is shown is his own (AGENTS.md).
 HIS_ZONE = "America/Chicago"
 ASK = "Comment `/review` to ask for one."
+BY_ITSELF = "The reviewer reads a fix session's pull request by itself when the session ends. "
+# GitHub can go on showing the commit before a push as the head for a moment.
+HEAD_LOOKS = 5
+HEAD_WAIT = 3
 
 
 def when(text):
@@ -73,9 +82,18 @@ def when(text):
 
 
 def plain(text):
-    """Text of the reviewer's, as one line that cannot end the block or start another."""
-    text = re.sub(r"<!--|-->", "", text or "")
-    return re.sub(r"\s+", " ", text).strip()
+    """Text of the reviewer's, as one line of words and nothing more. It is a model's text, read
+    from a pull request that may have set out to mislead it, and it goes where the Captain
+    reads first: it must not be able to end the block, start a heading, show a link of its own,
+    notify anybody, or name an issue in a way that closes it when the pull request merges."""
+    text = re.sub(r"[<>]", "", text or "")           # no HTML, no comment, no marker
+    text = re.sub(r"\s+", " ", text).strip()
+    text = text.lstrip("#-*+|=~_ ")                   # no heading, list, table or rule
+    text = re.sub(r"([\[\]])", r"\\\1", text)         # no link, no image
+    text = text.replace("://", ": //")               # no address GitHub would make a link of
+    text = re.sub(r"#(?=\d)", "no. ", text)          # "fixes #12" in a description closes issue 12
+    text = re.sub(r"\bGH-(?=\d)", "GH ", text, flags=re.IGNORECASE)
+    return re.sub(r"@(?=\w)", "@ ", text)            # nobody is notified
 
 
 def reason(review):
@@ -111,8 +129,7 @@ def framed(heading, *paragraphs):
 
 
 def block_for(number, head):
-    """The block for a pull request whose head is this commit, or nothing when the reviewer has
-    never looked at the pull request."""
+    """The block for a pull request whose head is this commit."""
     words = pr.review_of(head, number)
     reviews = pr.reviewers_reviews(number)
     newest = reviews[-1] if reviews else None
@@ -137,9 +154,11 @@ def block_for(number, head):
                       f"What the reviewer left on commit `{short}` does not add up: {what}. "
                       "Do not act on it. Comment `/review` to ask again.")
     if newest is None:
-        return None
-    last = pr.said(newest)
-    read = pr.read_commit(newest) or (newest.get("commit") or "")[:8]
+        return framed("not reviewed yet", "The reviewer has not read this pull request. " + BY_ITSELF + ASK)
+    # The commit is GitHub's own record of where the review was posted, not the review's word
+    # for it, and what the review said is repeated only when GitHub says nobody edited it.
+    read = (newest.get("commit") or "")[:8]
+    last = pr.said(newest) if pr.unedited(number, newest["id"]) else ""
     at = when(newest.get("at"))
     told = (f"The last review said **{last[0].upper() + last[1:]}** for commit `{read}`" if last in SAID
             else f"The last review read commit `{read}`")
@@ -147,7 +166,7 @@ def block_for(number, head):
         "none for the current commit",
         f"{told}{' at ' + at if at else ''}. Commits were pushed since; the head is now `{short}`. "
         f"[Last review]({link(number, newest)}).",
-        "The reviewer reads a fix session's pull request again by itself when the session ends. " + ASK)
+        BY_ITSELF + ASK)
 
 
 def splice(body, block):
@@ -178,12 +197,20 @@ def write(number, body):
         raise pr.GitHubError((done.stderr or done.stdout).strip()[:300] or f"gh ended with code {done.returncode}")
 
 
-def bring_up_to_date(number, dry_run=False):
-    """Puts the block right on one pull request. Returns what it did, in a few words."""
-    for _ in range(3):
+def bring_up_to_date(number, dry_run=False, expect=None, sleep=time.sleep):
+    """Puts the block right on one pull request. Returns what it did, in a few words.
+    expect: the head the event that started this run named, when there was one."""
+    waited = 0
+    for _ in range(HEAD_LOOKS + 3):
         seen = read(number)
         if seen.get("state") != "open":
             return "not open, left as it is"
+        if expect and not pr.same_commit(seen["head"], expect) and waited < HEAD_LOOKS:
+            # Not the commit that was pushed: GitHub is behind, or a newer push has come (its
+            # own run follows). Look again a few times, then go by what GitHub shows.
+            waited += 1
+            sleep(HEAD_WAIT)
+            continue
         block = block_for(number, seen["head"])
         # The description is read again last, so that what a session wrote while the reviewer's
         # record was being read is not written over. GitHub offers no way to make the two one
@@ -195,13 +222,17 @@ def bring_up_to_date(number, dry_run=False):
         return "the head kept moving, left for the next run"
     body = now.get("body") or ""
     new = splice(body, block)
+    no_room = len(new) > BODY_LENGTH
+    if no_room:
+        # An older block must not stay and go on speaking for a commit it was not written for:
+        # the description is written without any.
+        new, block = splice(body, None), ""
     if new == body:
-        return "already right"
-    if len(new) > BODY_LENGTH:
-        return "the description would be too long for GitHub, left as it is"
-    heading = block.splitlines()[1][len(HEADING):].strip() if block else "block removed, the reviewer has not looked"
+        return "no room for a block, left without one" if no_room else "already right"
+    heading = ("no block, the description has no room for one" if no_room
+               else block.splitlines()[1][len(HEADING):].strip())
     if dry_run:
-        return f"would write: {heading}\n{block or ''}".rstrip()
+        return f"would write: {heading}\n{block}".rstrip()
     write(number, new)
     return f"written: {heading}"
 
@@ -209,11 +240,18 @@ def bring_up_to_date(number, dry_run=False):
 def main(args):
     dry_run = "--dry-run" in args
     args = [arg for arg in args if arg != "--dry-run"]
+    expect = None
+    if "--head" in args:
+        at = args.index("--head")
+        expect = args[at + 1] if at + 1 < len(args) else ""
+        args = args[:at] + args[at + 2:]
+        if not re.fullmatch(r"[0-9a-f]{40}", expect):
+            args = []
     if len(args) != 1 or not re.fullmatch(r"[0-9]{1,7}", args[0]):
         print(__doc__.strip().splitlines()[-1], file=sys.stderr)
         return 2
     try:
-        print(f"RECOMMENDATION: pull request #{args[0]}: {bring_up_to_date(int(args[0]), dry_run)}")
+        print(f"RECOMMENDATION: pull request #{args[0]}: {bring_up_to_date(int(args[0]), dry_run, expect)}")
     except pr.GitHubError as error:
         print(f"RECOMMENDATION: pull request #{args[0]}: not written: {error}", file=sys.stderr)
         return 1

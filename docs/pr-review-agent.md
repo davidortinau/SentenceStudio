@@ -49,28 +49,42 @@ the head now:
 | **none for the current commit** | Commits were pushed after the last review. It says what that review said and for which commit, so an old "Merge" is never read as being about new code. |
 | **not reviewed** | The reviewer could not review the head commit; the link goes to the check that says why. |
 | **unconfirmed** | A check with no review that agrees, a review that was edited, or either naming another commit. Not to be acted on. |
-| no block | The reviewer has never read the pull request. |
+| **not reviewed yet** | The reviewer has never read the pull request. Every open pull request has the block, from the moment it is opened, so the top of a description is never only its author's to fill. |
+| no block | Only when the description is at GitHub's size limit and has no room for one. An older block is taken out then; it is never left to speak for a commit it was not written for. |
 
 - **A fixed script writes it, not the model**: `scripts/admin-feedback-recommendation.py`,
   which uses the runner's own rule for what may be repeated (`review_of` in
   `scripts/admin-feedback-pr.py`), so the description and the status issue cannot disagree.
   Everything else in the description is left as it was.
 - **It runs twice over.** In the reviewer's workflow, as the job "Recommendation in the
-  description" after the review and its check are posted; and in
-  `.github/workflows/pr-recommendation.yml` when commits are pushed or the description is
-  edited. The second is `pull_request_target`, for a token that may edit the description; it
-  checks out only `scripts/` from `main` and runs nothing of the pull request. Both share one
-  concurrency group for each pull request.
+  description" after the review and its check are posted (also when that posting failed part
+  of the way; the job itself never fails a review, because the tool reports a review's failed
+  job as an issue); and in `.github/workflows/pr-recommendation.yml` when a pull request is
+  opened, pushed to or edited. The second is `pull_request_target`, for a token that may edit
+  the description; it checks out only `scripts/` from `main` and runs nothing of the pull
+  request. It works for pull requests into `main` only: GitHub takes such a workflow from the
+  base branch.
+- **The reviewer's one sentence is made plain words** before it goes in: no HTML, no link or
+  picture, no heading, no `@name`, and `#12` becomes "no. 12", because "fixes #12" in a
+  description closes issue 12 when the pull request merges. The markers count only when each
+  stands on a line of its own, so a sentence that quotes them is left alone.
 - **Neither is CI.** The runner leaves both workflows out of its count of checks (`NOT_CI` in
   `scripts/admin-feedback-pr.py`), and the reviewer is not shown the job as one of the pull
   request's checks, nor the block as part of the description.
 - **What it cannot promise.** The description is text the sessions' App can edit, which a
   check is not. A block somebody else writes is replaced as soon as GitHub reports the edit
-  (about a minute), but in that minute it is on the page: the check `Merge recommendation` and
+  (about a minute), but in that minute it is on the page, and nothing stops an author
+  writing a heading of the same words under the real block: the first block is the
+  reviewer's, what is under its rule is the author's. The check `Merge recommendation` and
   the status issue stay the places to trust, and this is where he reads it first. GitHub
   offers no way to edit a description only if it has not changed: an edit a session makes in
   the moment between the script's last read and its write (two calls apart) would be lost.
   The description is read last for that reason.
+- **"Unconfirmed" is often the reviewer's own slip.** On 2026-12-01, 5 of 35 open pull
+  requests had a review that did not open with the heading, or a check title without
+  "(at <commit>)". The runner already declined to repeat those; now the description says so
+  first. `/review` asks again. The reviewer's instructions say since that day that both are
+  read by a script to the letter.
 - **Try a change to it** with `--dry-run`: `python3 scripts/admin-feedback-recommendation.py
   <number> --dry-run` prints the block it would write and writes nothing.
 
