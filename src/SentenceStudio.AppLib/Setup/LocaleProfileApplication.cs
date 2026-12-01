@@ -1,3 +1,4 @@
+#nullable enable
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Shared.Models;

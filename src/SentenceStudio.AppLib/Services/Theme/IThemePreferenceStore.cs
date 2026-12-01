@@ -1,3 +1,4 @@
+#nullable enable
 using SentenceStudio.Contracts.Theme;
 
 namespace SentenceStudio.Services.Theme;

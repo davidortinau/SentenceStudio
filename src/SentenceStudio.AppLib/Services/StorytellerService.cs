@@ -1,3 +1,4 @@
+#nullable enable
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 
@@ -14,9 +15,9 @@ namespace SentenceStudio.Services
         private readonly IFileSystemService _fileSystem;
         private readonly ILogger<StorytellerService> _logger;
         
-        private List<VocabularyWord> _words;
+        private List<VocabularyWord>? _words;
 
-        public List<VocabularyWord> Words {
+        public List<VocabularyWord>? Words {
             get {
                 return _words;
             }
@@ -34,7 +35,7 @@ namespace SentenceStudio.Services
             _logger = logger;
         }
 
-        public async Task<Story> TellAStory(string resourceId, int numberOfWords, string skillID)
+        public async Task<Story?> TellAStory(string resourceId, int numberOfWords, string skillID)
         {
             var watch = new Stopwatch();
             watch.Start();
@@ -78,12 +79,16 @@ namespace SentenceStudio.Services
                 watch.Stop();
                 _logger.LogDebug("Received response in: {Elapsed}", watch.Elapsed);
 
-                response.Story.ListID = resourceId;
-                response.Story.SkillID = skillID;
+                // An answer without a story ends as a failed call does, below.
+                var story = response?.Story
+                    ?? throw new InvalidOperationException("The storyteller answer had no story.");
 
-                await _storyRepository.SaveAsync(response.Story);
+                story.ListID = resourceId;
+                story.SkillID = skillID;
 
-                return response.Story;
+                await _storyRepository.SaveAsync(story);
+
+                return story;
             }
             catch (Exception ex)
             {

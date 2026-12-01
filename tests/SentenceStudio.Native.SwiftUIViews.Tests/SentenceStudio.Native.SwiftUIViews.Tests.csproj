@@ -41,6 +41,9 @@
              Link="Features/Import/YouTubeImportView.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Import/YouTubeChannelView.cs"
              Link="Features/Import/YouTubeChannelView.cs" />
+    <!-- The Import Content page's grids (issue 429: their columns when the width changes). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Import/ImportContentView.cs"
+             Link="Features/Import/ImportContentView.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/GlobalUsings.SharedFeatures.cs"
              Link="GlobalUsings.SharedFeatures.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Vocabulary/VocabularyWordEditView.cs"

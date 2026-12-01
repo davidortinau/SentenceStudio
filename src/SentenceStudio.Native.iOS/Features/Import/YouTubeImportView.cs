@@ -471,17 +471,28 @@ internal static class YouTubeImportView
     /// (SourceUiStyle.SourceButton), so the icon follows the text size with the words. Without it
     /// the label drew in the system font, the same at every app text size: 70 by 28 points at
     /// the default and at the largest (issue 354, drawn in the native view tests).
+    /// Its side padding and its height follow the page's width, as the source's phone rules do
+    /// (app.css, up to 767.98px: .btn has 16px each side, .btn-sm a minimum height of 36px): at
+    /// 8 points each side and no minimum at every width it was 75 by 31 points on an iPhone at
+    /// the default text size (issue 421). Both pages build the row again when the width
+    /// crosses 768 points (ViewportChanged), so an open row's Retry follows.
     /// </summary>
     internal static SwiftView OutlineWarningButton(SwiftView label, Action action, SourceUiStyle style)
     {
+        var side = style.Appearance.BootstrapSmallButtonHorizontalPadding(style.ViewportWidth);
         style.Text(label, SourceTextRole.Button)
             .WithForegroundColor(WarningOutline.Light, WarningOutline.Dark)
-            .WithPadding(4, 8, 4, 8);
-        return Views.Button(label, action)
+            .WithPadding(4, side, 4, side);
+        var button = Views.Button(label, action)
             .WithButtonStyle(SwiftButtonStyle.Plain)
             .WithButtonAppearance(null, null,
-                style.Appearance.Warning.Light, style.Appearance.Warning.Dark, 6)
-            .WithFixedSize();
+                style.Appearance.Warning.Light, style.Appearance.Warning.Dark, 6);
+        if (SourceUiAppearance.BootstrapSmallButtonMinimumHeight(style.ViewportWidth) is { } minimum)
+        {
+            label.WithMinimumHeight(minimum);
+            button.WithMinimumHeight(minimum);
+        }
+        return button.WithFixedSize();
     }
 
     /// <summary>Source RenderStatusBadge: the status's color, icon and text, with a spinner while it runs.</summary>

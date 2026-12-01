@@ -1,3 +1,4 @@
+#nullable enable
 using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Services.Plans;

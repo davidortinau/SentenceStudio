@@ -11,8 +11,9 @@ namespace SentenceStudio.Native.Android;
 /// word without its translation (Captain, 2026-11-06; the source also showed the
 /// native term), one or more learner sentences graded by the source
 /// GradeSentence path, mastery credit only for UsageCorrect results, and
-/// Cancel before grading or Continue quiz after it. A sentence turn saved by
-/// any client renders here on resume.
+/// Cancel before grading or Continue quiz after it. When no sentence could be
+/// graded Cancel stays, back to the question (issue 435). A sentence turn saved
+/// by any client renders here on resume.
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
@@ -48,24 +49,24 @@ internal sealed partial class AndroidSliceShell
             Modifier.FillMaxWidth(),
             heading,
         };
-        // As iOS: when no sentence could be graded the header action gives way to
-        // Retry on the grade button; Back still leaves the quiz.
-        if (!allUnavailable)
+        // Issue 435, as iOS since issue 359: the header button is there in every state.
+        // Continue is for a submission that was graded. When no sentence could be graded
+        // Cancel stays: it goes back to the question, which is still unanswered, and Retry
+        // on the grade button grades again.
+        var continues = graded && !allUnavailable;
+        var label = Localize(continues ? "VocabQuiz_ContinueQuiz" : "Common_Cancel");
+        var action = new OutlinedButton(
+            onClick: continues ? ContinueAfterQuizSentence : CancelQuizSentence,
+            enabled: !busy && (!graded || state.Phase == NativePhase.Ready))
         {
-            var label = Localize(graded ? "VocabQuiz_ContinueQuiz" : "Common_Cancel");
-            var action = new OutlinedButton(
-                onClick: graded ? ContinueAfterQuizSentence : CancelQuizSentence,
-                enabled: !busy && (!graded || state.Phase == NativePhase.Ready))
-            {
-                Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
-                    .TestTag(graded ? "native.quiz.sentence.continue"
-                        : "native.quiz.sentence.cancel")
-                    .Semantics(semantics => semantics.ContentDescription(label)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            };
-            action.Add(new Text(label));
-            header.Add(action);
-        }
+            Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
+                .TestTag(continues ? "native.quiz.sentence.continue"
+                    : "native.quiz.sentence.cancel")
+                .Semantics(semantics => semantics.ContentDescription(label)),
+            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+        };
+        action.Add(new Text(label));
+        header.Add(action);
 
         var instruction = string.Format(CultureInfo.CurrentCulture,
             Localize(sentence.InstructionKey), sentence.TargetLanguageTerm);

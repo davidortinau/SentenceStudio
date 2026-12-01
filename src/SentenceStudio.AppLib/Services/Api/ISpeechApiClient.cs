@@ -1,3 +1,4 @@
+#nullable enable
 using SentenceStudio.Contracts.Speech;
 
 namespace SentenceStudio.Services.Api;

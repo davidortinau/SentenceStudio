@@ -143,6 +143,46 @@ public sealed class NativeInlineMessageContractTests
         Assert.Contains("\"The failed action ({Failure}) was shown as {Shown} on tab {Tab}", recovery);
     }
 
+    /// <summary>
+    /// Issue 545: the app's warnings and errors go to Application Insights from a production
+    /// Release build and from no other, beside the file log. What a line may carry is tested
+    /// through the real exporter in <c>NativeTelemetryLogProviderTests</c>.
+    /// </summary>
+    [Fact]
+    public void WarningsAndErrorsAreSentOnlyByAProductionReleaseBuild_AndFlushedBeforeTheAppStops()
+    {
+        var log = Source("Platform/NativeAppLog.cs");
+        // Beside the file log, which is unchanged.
+        Assert.Contains("logging.AddProvider(new NativeFileLogProvider(folder, Header()));", log);
+        Assert.Contains("NativeTelemetry.AddTo(logging);", log);
+        // An unhandled exception's line is sent before the process ends.
+        Assert.Contains("NativeTelemetry.Flush(NativeTelemetry.EndingLimit);", log);
+
+        var telemetry = Source("Platform/NativeTelemetry.cs");
+        Assert.Contains("RoleName = \"SentenceStudio.Native.iOS\"", telemetry);
+        // A Debug build does not compile the registration.
+        var add = telemetry[telemetry.IndexOf("internal static void AddTo(", StringComparison.Ordinal)..];
+        Assert.StartsWith("#if !DEBUG", add[(add.IndexOf('{') + 1)..].TrimStart());
+        // Unsent lines wait under Caches (kept, never backed up), not in the temporary folder.
+        Assert.Contains("NSSearchPathDirectory.CachesDirectory", telemetry);
+        // Leaving the foreground flushes off the main thread, in time the system grants.
+        Assert.Contains("NSProcessInfo.ProcessInfo.PerformExpiringActivity(", telemetry);
+        Assert.DoesNotContain("UIKit", telemetry);
+        Assert.Contains("NativeTelemetry.FlushOnLeavingForeground();",
+            Source("App/ApplicationController.Recovery.cs"));
+
+        // The connection string is built in only for Release against the production API, and
+        // is read from the settings file that already holds it: no copy in this project.
+        var project = Source("SentenceStudio.Native.iOS.csproj");
+        Assert.Contains("SentenceStudio.AppLib/appsettings.Production.json", project);
+        Assert.Contains(
+            "<ItemGroup Condition=\"'$(Configuration)' != 'Debug' and '$(NativeTelemetryConnectionString)' != ''\">",
+            project);
+        Assert.Contains("'$(NativeApiBaseUrl.TrimEnd(`/`))' == '$(_NativeProductionApiBaseUrl.TrimEnd(`/`))'", project);
+        Assert.DoesNotContain("InstrumentationKey", project);
+        Assert.DoesNotContain("InstrumentationKey", telemetry);
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(
