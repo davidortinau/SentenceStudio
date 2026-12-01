@@ -876,6 +876,11 @@ internal sealed partial class ApplicationScene : IDisposable
         _dynamicType = dynamicType;
         _style.DynamicType = dynamicType;
         SourceUiStyle.RefreshTypography(_root, _app.Appearance, width);
+        // Word Association's Next or Finish round keeps its own width only up to the system's
+        // default text size (issue 463). An open round's button is changed where it is: the
+        // bar is not drawn again, so the clue being typed and its focus stay.
+        if (_activitySlot is not null)
+            Features.Activities.WordAssociationScreen.SystemTextSizeChanged(_activitySlot, _style);
         Find(_dashboardSlot, "native.dashboard.scroll.content")?.WithPadding(
             SourceUiLayout.PageGutter(width));
         // A browse page's column is either the padded stack or a native List (its own insets).

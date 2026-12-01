@@ -3937,12 +3937,27 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 463, the activity screens: the rows of buttons a round shows, at a phone's widths
     // and the largest app text size (Issue463ActivityRowCases.cs).
     .. Issue463ActivityRowCases.Cases((view, width, height) =>
+        Issue463Painted(PaintedAlone(view, width, height), height),
+    (root, use) =>
     {
-        var blocks = PaintedBlocks(PaintedAlone(view, width, height), height);
-        return blocks.Count == 0
-            ? (0, 0, 0)
-            : (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
-                blocks[^1].Bottom - blocks[0].Top, blocks.Count);
+        var host = SwiftUIHost.CreateView(root);
+        try
+        {
+            use((width, height) =>
+            {
+                // SwiftUI applies a mounted view's changes on the run loop: the size changed
+                // above the view, the report of it, and what the report's handler changed.
+                Foundation.NSRunLoop.Current.RunUntil(Foundation.NSDate.FromTimeIntervalSinceNow(0.1));
+                host.Frame = new CGRect(0, 0, width, height);
+                host.LayoutSubtreeIfNeeded();
+                Foundation.NSRunLoop.Current.RunUntil(Foundation.NSDate.FromTimeIntervalSinceNow(0.2));
+                return Issue463Painted(HostMask(host, width, height), height);
+            });
+        }
+        finally
+        {
+            SwiftUIHost.DetachView(root, host);
+        }
     }),
 ];
 
@@ -4399,6 +4414,16 @@ static List<(double Left, double Right)> PaintedRows(SwiftView root, double widt
     {
         SwiftUIHost.DetachView(root, host);
     }
+}
+
+// Issue 463: everything painted in a mask as one box, and how many blocks it is in.
+static (double Width, double Height, int Blocks) Issue463Painted(bool[][] mask, double height)
+{
+    var blocks = PaintedBlocks(mask, height);
+    return blocks.Count == 0
+        ? (0, 0, 0)
+        : (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
+            blocks[^1].Bottom - blocks[0].Top, blocks.Count);
 }
 
 // Draws a view in a real SwiftUI host and returns, for each pixel row, which of its pixels

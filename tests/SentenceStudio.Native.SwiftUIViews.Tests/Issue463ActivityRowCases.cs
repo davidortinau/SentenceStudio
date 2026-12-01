@@ -20,13 +20,20 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 // are measured rows: one row where the children fit at their own widths, one under another
 // where they do not, nothing squeezed. Word Association's bar is also drawn at the system's
 // accessibility text sizes, where Finish round on one line is wider than the bar: nothing may
-// be painted outside the bar. The other rows fit and are put together here from the same
+// be painted outside the bar. It is drawn there twice: built at the size, and built at the
+// default size and kept mounted while the size changes above it and changes back, as a round
+// that is open when the learner changes the system's text size (the review of the second
+// pass). The other rows fit and are put together here from the same
 // style calls and the app's strings (ClozeScreen, SceneScreen and HowDoYouSayScreen are not
 // compiled into this program).
 // ISSUE_463_DRAWN prints every drawing.
 static class Issue463ActivityRowCases
 {
     public delegate (double Width, double Height, int Blocks) Box(SwiftView view, double width, double height);
+
+    // Mounts a view in one real SwiftUI host and hands back a way to draw that host again, each
+    // time after the run loop has applied what changed in the mounted view.
+    public delegate void Mounted(SwiftView root, Action<Func<double, double, (double Width, double Height, int Blocks)>> use);
 
     private enum Fit
     {
@@ -41,13 +48,19 @@ static class Issue463ActivityRowCases
 
     public const string Name = "Activity rows: Minimal Pairs' Replay and Check answer and Word Association's Finish round keep one line each on a phone at the largest text size, and the other rows inside a round fit, in English and Korean (issue 463)";
 
-    public static (string Name, Action Test)[] Cases(Box box) =>
+    public static (string Name, Action Test)[] Cases(Box box, Mounted mounted) =>
     [
         (Name, () =>
         {
             var wrong = new List<string>();
             var lines = new List<string>();
             var (pairsOneRow, pairsStacked, shadowingOneRow, shadowingStacked, widerThanTheBar) = (0, 0, 0, 0, 0);
+            var changedWiderThanTheBar = 0;
+            // What ApplicationScene.ViewportChanged hands an open round when the system's text
+            // size changes. Looked up by name, so that this case still builds, and fails at its
+            // drawings, against an app that has no such method.
+            var systemTextSizeChanged = typeof(WordAssociationScreen).GetMethod("SystemTextSizeChanged",
+                BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
             foreach (var language in new[] { "en", "ko" })
             foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
             foreach (var screen in new[] { 330d, 402d })
@@ -150,6 +163,7 @@ static class Issue463ActivityRowCases
                 // The whole bar is held to the screen's width inside a wider host; the bar
                 // paints its background across that width, so anything painted wider than the
                 // screen is a control that runs out of the bar.
+                var oneLineAtTheLargest = new Dictionary<string, double>();
                 foreach (var size in new[] { SwiftDynamicTypeSize.Accessibility1, SwiftDynamicTypeSize.Accessibility5 })
                 foreach (var (what, index, button) in new[]
                 {
@@ -175,11 +189,75 @@ static class Issue463ActivityRowCases
                     var inside = drawn.Width <= screen + 1;
                     if (oneLine.Width > room)
                         widerThanTheBar++;
+                    if (size == SwiftDynamicTypeSize.Accessibility5)
+                        oneLineAtTheLargest[what] = oneLine.Width;
                     var line = $"{name}: {(inside ? "inside the bar" : "RUNS OUT OF THE BAR")}; the bar is {screen} wide with {room:0.#} of room; "
                         + $"{what} on one line needs {oneLine.Width:0.#} by {oneLine.Height:0.#}; painted {drawn.Width:0.#} by {drawn.Height:0.#}";
                     lines.Add(line);
                     if (!inside || drawn.Blocks == 0 || oneLine.Blocks == 0)
                         wrong.Add(line);
+                }
+
+                // Word Association, the round open while the system's text size changes (the
+                // review of the second pass). The bar is built at the default size and stays
+                // mounted in one host. The size is changed on the view around it, the bridge
+                // reports it to the bar's page as it reports it to the app's scene
+                // (OnViewportChanged), and the handler does what ApplicationScene.ViewportChanged
+                // does: it tells the style and hands the mounted page to
+                // WordAssociationScreen.SystemTextSizeChanged. At Accessibility5 nothing may be
+                // painted outside the bar; back at the default size the bar is drawn as it
+                // first was, which the drawings above hold to one line.
+                foreach (var (what, index, button) in new[]
+                {
+                    ("Next", 0, NativeWordAssociationAccess.Next),
+                    ("Finish round", 9, NativeWordAssociationAccess.Finish),
+                })
+                {
+                    var told = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                        AppearanceSelection.Default.WithFontScale(scale)), screen);
+                    var words = (WordAssociationScreen)RuntimeHelpers.GetUninitializedObject(typeof(WordAssociationScreen));
+                    var state = new NativeWordAssociationState(NativePhase.Ready, Index: index, WordCount: 10, TargetTerm: "부엌");
+                    typeof(WordAssociationScreen).GetField("_host", Private)!.SetValue(words, host);
+                    typeof(WordAssociationScreen).GetField("_state", Private)!.SetValue(words, state);
+                    var bar = (SwiftView)typeof(WordAssociationScreen).GetMethod("InputBar", Private)!
+                        .Invoke(words, [state, told, (Func<string, string>)Words])!;
+                    var name = $"Word Association's bar with {what}, the system's text size changed with the round open {at}";
+                    var advance = Find(bar, button)
+                        ?? throw new Exception($"{name}: the input bar has no button {button}.");
+                    var reported = new List<SwiftDynamicTypeSize>();
+                    SwiftView page = Views.VStack(bar);
+                    page.OnViewportChanged((_, size) =>
+                    {
+                        reported.Add(size);
+                        told.DynamicType = size;
+                        systemTextSizeChanged?.Invoke(null, [page, told]);
+                    });
+                    using var held = Views.VStack(page).WithFixedWidth(screen)
+                        .WithDynamicTypeSize(SwiftDynamicTypeSize.Large);
+                    mounted(held, draw =>
+                    {
+                        var first = draw(screen + 600, 2400);
+                        held.WithDynamicTypeSize(SwiftDynamicTypeSize.Accessibility5);
+                        var larger = draw(screen + 600, 2400);
+                        var toldLarger = reported.LastOrDefault(SwiftDynamicTypeSize.Large) == SwiftDynamicTypeSize.Accessibility5;
+                        held.WithDynamicTypeSize(SwiftDynamicTypeSize.Large);
+                        var back = draw(screen + 600, 2400);
+                        var toldBack = reported.LastOrDefault(SwiftDynamicTypeSize.Accessibility5) == SwiftDynamicTypeSize.Large;
+                        var inside = first.Width <= screen + 1 && larger.Width <= screen + 1 && back.Width <= screen + 1;
+                        var asItWas = Math.Abs(back.Width - first.Width) <= 1 && Math.Abs(back.Height - first.Height) <= 1;
+                        if (oneLineAtTheLargest[what] > room)
+                            changedWiderThanTheBar++;
+                        var line = $"{name}: {(!toldLarger || !toldBack ? "THE PAGE WAS NOT TOLD THE SIZE"
+                                : !inside ? "RUNS OUT OF THE BAR" : !asItWas ? "NOT AS IT WAS BACK AT THE DEFAULT SIZE" : "inside the bar, and as it was")}; "
+                            + $"the bar is {screen} wide with {room:0.#} of room; {what} on one line at Accessibility5 needs {oneLineAtTheLargest[what]:0.#}; "
+                            + $"painted {first.Width:0.#} by {first.Height:0.#} at Large, {larger.Width:0.#} by {larger.Height:0.#} at Accessibility5, "
+                            + $"{back.Width:0.#} by {back.Height:0.#} back at Large; sizes reported: {string.Join(", ", reported)}; "
+                            + $"the button keeps its own width at the end: {advance.FixedHorizontalSize}";
+                        lines.Add(line);
+                        if (!toldLarger || !toldBack || !inside || !asItWas
+                            || first.Blocks == 0 || larger.Blocks == 0 || back.Blocks == 0)
+                            wrong.Add(line);
+                    });
                 }
 
                 foreach (var (name, kind, build) in Rows(look, Words))
@@ -212,6 +290,8 @@ static class Issue463ActivityRowCases
                 throw new Exception($"The case must draw Shadowing's row both ways: {shadowingStacked} drawings stacked and {shadowingOneRow} in one row.");
             if (widerThanTheBar == 0)
                 throw new Exception("The case must draw Word Association's bar where its button on one line is wider than the bar's room: no drawing did.");
+            if (changedWiderThanTheBar == 0)
+                throw new Exception("The case must change the system's text size under a mounted Word Association bar whose button on one line is then wider than the bar's room: no drawing did.");
         }),
     ];
 
