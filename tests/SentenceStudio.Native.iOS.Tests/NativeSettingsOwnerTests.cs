@@ -332,7 +332,9 @@ public sealed class NativeSettingsOwnerTests
         Assert.Equal(beforeWrites, fixture.Preferences.WriteCount);
         Assert.Null(settings.State.FeedbackKey);
         Assert.Equal("voice-v1", fixture.Quiz.Read(OwnerA)!.VoiceId);
-        Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
+        // The switch was stored as it was changed (issue 581), with the stored voice kept;
+        // only Save Preferences waits for the voices.
+        Assert.False(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
 
         voices.SetResult([
             new NativeQuizVoice("voice-v2", "Available voice", "Korean")
@@ -347,7 +349,7 @@ public sealed class NativeSettingsOwnerTests
         using var reopened = fixture.CreateSettings();
         Assert.True(reopened.Open(OwnerA));
         Assert.Equal("voice-v1", reopened.State.Quiz!.VoiceId);
-        Assert.True(reopened.State.Quiz.AutoplayAudio);
+        Assert.False(reopened.State.Quiz.AutoplayAudio);
         Assert.Null(reopened.State.FeedbackKey);
 
         var renewedVoices = fixture.Speech.Enqueue();
@@ -444,6 +446,74 @@ public sealed class NativeSettingsOwnerTests
         Assert.Null(settings.State.Quiz);
     }
 
+    // Issue 581: Autoplay Audio was switched off, Save Preferences (the form's last row) was
+    // not tapped, and the quiz still autoplayed: it reads the stored preference.
+    [Fact]
+    public void AChangedQuizSettingIsStoredWithoutSavePreferences()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
+        Assert.True(fixture.Quiz.Read(OwnerA)!.UseAudioPrompt);
+
+        Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+
+        // What the quiz reads at its next turn (VocabularyQuizPreferences' own key).
+        Assert.False(fixture.Preferences.Get("vocab_quiz_autoplay_vocab", true));
+        Assert.False(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
+        Assert.False(settings.State.Quiz!.AutoplayAudio);
+        Assert.Null(settings.State.FeedbackKey);
+
+        Assert.True(settings.Edit(draft => draft with {
+            AudioPrompt = false, Direction = "Mixed", AutoAdvanceSeconds = 4.5
+        }));
+        var stored = fixture.Quiz.Read(OwnerA)!;
+        Assert.False(stored.UseAudioPrompt);
+        Assert.Equal("Mixed", stored.Direction);
+        Assert.Equal(4500, stored.AutoAdvanceDurationMs);
+
+        settings.Close();
+        using var reopened = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(reopened.Open(OwnerA));
+        Assert.False(reopened.State.Quiz!.AutoplayAudio);
+        Assert.False(reopened.State.Quiz.AudioPrompt);
+    }
+
+    [Fact]
+    public void AChangeThatLeavesTheDraftAsItWasWritesNothing()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        var seconds = settings.State.Quiz!.AutoAdvanceSeconds;
+        var beforeWrites = fixture.Preferences.WriteCount;
+        var version = settings.ViewVersion;
+
+        Assert.True(settings.Edit(draft => draft with { AutoAdvanceSeconds = seconds }));
+
+        Assert.Equal(beforeWrites, fixture.Preferences.WriteCount);
+        Assert.Equal(version, settings.ViewVersion);
+    }
+
+    [Fact]
+    public void TurningTheLastModalityOffRestoresTextAtOnceAndSaysSo()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        Assert.True(settings.Edit(draft => draft with { AudioPrompt = false }));
+        Assert.Null(settings.State.FeedbackKey);
+        var version = settings.ViewVersion;
+
+        Assert.True(settings.Edit(draft => draft with { TextPrompt = false }));
+
+        Assert.Equal("Settings_ModalityRequired", settings.State.FeedbackKey);
+        Assert.True(settings.State.Quiz!.TextPrompt);
+        Assert.True(fixture.Quiz.Read(OwnerA)!.UseTextPrompt);
+        Assert.NotEqual(version, settings.ViewVersion);
+    }
+
     [Fact]
     public void UnpersistedAppearanceOrQuizPreferenceNeverShowsSavedFeedback()
     {
@@ -472,9 +542,12 @@ public sealed class NativeSettingsOwnerTests
             TextPrompt = false, AudioPrompt = false, PhotoPrompt = false
         }));
 
+        // The change is stored as it is made (issue 581), so the safeguard answers at once.
+        Assert.Equal("Settings_ModalityRequired", settings.State.FeedbackKey);
+        Assert.True(settings.State.Quiz!.TextPrompt);
         settings.SaveQuiz();
 
-        Assert.Equal("Settings_ModalityRequired", settings.State.FeedbackKey);
+        Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
         var saved = fixture.Quiz.Read(OwnerA)!;
         Assert.True(saved.UseTextPrompt);
         Assert.False(saved.UseAudioPrompt);
@@ -487,15 +560,16 @@ public sealed class NativeSettingsOwnerTests
         using var fixture = new SettingsSqlite();
         using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
         Assert.True(settings.Open(OwnerA));
-        Assert.True(settings.Edit(draft => draft with {
-            AutoAdvanceSeconds = 4, AutoplayAudio = false
-        }));
         var beforeWrites = fixture.Preferences.WriteCount;
         fixture.Preferences.AfterWrite = key =>
         {
             if (key == "vocab_quiz_auto_advance_duration")
                 fixture.Scope.SetActiveUser(OwnerA);
         };
+        // The change is the save now (issue 581): the republish arrives during it.
+        Assert.True(settings.Edit(draft => draft with {
+            AutoAdvanceSeconds = 4, AutoplayAudio = false
+        }));
 
         settings.SaveQuiz();
 
