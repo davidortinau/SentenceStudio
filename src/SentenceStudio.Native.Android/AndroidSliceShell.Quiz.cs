@@ -218,14 +218,39 @@ internal sealed partial class AndroidSliceShell
 
     public void CancelQuizSentence()
     {
-        if (_quiz is null || Busy.Value || Quiz.Sentence is null
-            || Quiz.IsSentenceSubmitting
-            || !Quiz.SentenceResults.IsDefaultOrEmpty)
+        if (_quiz is not { } quiz || Busy.Value || Quiz.Sentence is null
+            || Quiz.IsSentenceSubmitting)
             return;
-        var state = _quiz.CancelSentenceShortcut();
+        var results = Quiz.SentenceResults;
+        if (!results.IsDefaultOrEmpty)
+        {
+            // Issue 435, as iOS since issue 359: no sentence could be graded. Back to the
+            // question, saved, so Resume opens the question too. A graded submission has
+            // Continue instead.
+            if (!results.All(result => result.GradeUnavailable))
+                return;
+            Execute(async cancellationToken =>
+            {
+                if (Quiz.Sentence is null)
+                    return;
+                // A failed save keeps the card, with what was typed, and its Retry.
+                var returned = await quiz.CancelUngradedSentenceAsync(cancellationToken);
+                if (returned.Sentence is null)
+                    Post(ClearSentenceDraft);
+                await ApplyQuizStateAsync(returned, cancellationToken);
+            });
+            return;
+        }
+        var state = quiz.CancelSentenceShortcut();
+        ClearSentenceDraft();
+        ApplyQuizState(state);
+    }
+
+    /// <summary>The question is back: what was typed for the sentence goes.</summary>
+    private void ClearSentenceDraft()
+    {
         SentenceDraft.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
         _sentenceDraftTurnId = null;
-        ApplyQuizState(state);
     }
 
     public void SubmitQuizSentence() => Execute(async cancellationToken =>
@@ -244,11 +269,7 @@ internal sealed partial class AndroidSliceShell
             return;
         var state = await quiz.ContinueSentenceShortcutAsync(cancellationToken);
         if (state.Sentence is null)
-            Post(() =>
-            {
-                SentenceDraft.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
-                _sentenceDraftTurnId = null;
-            });
+            Post(ClearSentenceDraft);
         await ApplyQuizStateAsync(state, cancellationToken);
     });
 
@@ -289,6 +310,10 @@ internal sealed partial class AndroidSliceShell
                 break;
             case AndroidQuizRetry.Sentence:
                 state = await quiz.RetryPendingSentenceAsync(cancellationToken);
+                // Issue 435: the write retried may be the way back from an ungraded card.
+                // Then the question is back, and what was typed goes, as after Cancel.
+                if (state.Sentence is null)
+                    Post(ClearSentenceDraft);
                 break;
             case AndroidQuizRetry.Override:
                 state = await quiz.OverrideAsCorrectAsync(cancellationToken);

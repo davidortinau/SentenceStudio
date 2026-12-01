@@ -455,6 +455,30 @@ public sealed class ApiSpeechSynthesisTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Only_the_api_is_asked_for_an_elevenlabs_key()
+    {
+        var root = FindRepoRoot();
+
+        // The secrets template: the API's own key and the AppHost parameter that feeds it are
+        // read. The WebApp and MAUI sections ask for none, because nothing there reads one.
+        using var template = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "secrets.template.json")));
+        template.RootElement.EnumerateObject()
+            .Select(property => property.Name)
+            .Where(name => name.Contains("elevenlabs", StringComparison.OrdinalIgnoreCase))
+            .Should().BeEquivalentTo(new[] { "Parameters:elevenlabskey", "ElevenLabsKey" });
+
+        // The MAUI settings template is copied to the appsettings.json embedded in every MAUI
+        // build: a key listed there ships inside the app.
+        File.ReadAllText(Path.Combine(root, "src", "SentenceStudio.AppLib", "appsettings.template.json"))
+            .Should().NotContainEquivalentOf("elevenlabs");
+
+        // The model the "Settings" section binds to offers no such key either.
+        typeof(SentenceStudio.Shared.Models.Settings).GetProperties()
+            .Select(property => property.Name)
+            .Should().NotContain(name => name.Contains("ElevenLabs", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

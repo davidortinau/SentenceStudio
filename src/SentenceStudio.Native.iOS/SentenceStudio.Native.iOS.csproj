@@ -32,6 +32,25 @@
       <_Parameter2>$(NativeApiBaseUrl)</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
+  <!-- Application Insights (issue 545; Platform/NativeTelemetry.cs). Only a Release build made
+       against the production API is given the connection string, so no Debug, simulator or
+       session-stack build can put a line into the production resource. Both facts are read
+       from the one file that already holds them (the production API's address and the
+       write-only connection string), so there is no further copy to keep by hand and the
+       build scripts pass nothing new. NativeTelemetryConnectionString given on the command
+       line replaces it, for a Release build that sends to a local listener. -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <_NativeProductionSettingsFile>$(MSBuildThisFileDirectory)../SentenceStudio.AppLib/appsettings.Production.json</_NativeProductionSettingsFile>
+    <_NativeProductionSettings Condition="Exists('$(_NativeProductionSettingsFile)')">$([System.IO.File]::ReadAllText('$(_NativeProductionSettingsFile)'))</_NativeProductionSettings>
+    <_NativeProductionApiBaseUrl>$([System.Text.RegularExpressions.Regex]::Match($(_NativeProductionSettings), `"api"\s*:\s*\{\s*"https"\s*:\s*\[\s*"([^"]+)"`).Groups[1].Value)</_NativeProductionApiBaseUrl>
+    <NativeTelemetryConnectionString Condition="'$(NativeTelemetryConnectionString)' == '' and '$(_NativeProductionApiBaseUrl)' != '' and '$(NativeApiBaseUrl.TrimEnd(`/`))' == '$(_NativeProductionApiBaseUrl.TrimEnd(`/`))'">$([System.Text.RegularExpressions.Regex]::Match($(_NativeProductionSettings), `"AzureMonitor"\s*:\s*\{\s*"ConnectionString"\s*:\s*"([^"]+)"`).Groups[1].Value)</NativeTelemetryConnectionString>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug' and '$(NativeTelemetryConnectionString)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SentenceStudio.Native.TelemetryConnectionString</_Parameter1>
+      <_Parameter2>$(NativeTelemetryConnectionString)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' == 'Debug' and '$(NativeSourceAtBuildSha)' != ''">
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>SentenceStudio.Native.SourceAtBuildSha</_Parameter1>

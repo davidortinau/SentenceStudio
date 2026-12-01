@@ -140,7 +140,13 @@ internal sealed partial class ApplicationController
     /// learner was typing in stops asking for focus, so the quiz drawn under Sam in the same
     /// update does not take the keyboard back; what was typed stays in the field.
     /// </summary>
-    internal void YieldInputFocusToSam() => _quizInputFocused = false;
+    internal void YieldInputFocusToSam()
+    {
+        _quizInputFocused = false;
+        // Issue 444: the sentence editor too. The scene then draws a new page under Sam,
+        // whose editor does not hold the keyboard, as it did before the mounted page was kept.
+        _sentenceInputFocused = false;
+    }
 
     /// <summary>
     /// What the quiz page is drawn from now. The scene compares it with the mounted page's
@@ -179,8 +185,11 @@ internal sealed partial class ApplicationController
                 || (_quizState.CurrentTurn == 0
                     && _quizState.ErrorKey == NativeText.ConnectionError
                     && _quizLaunch is not null));
+        // A sentence turn's one text input is its editor (issue 444).
+        var inputShouldFocus = _quizState.Sentence is not null
+            ? _sentenceInputFocused : QuizAnswerShouldFocus;
         return new QuizViewInputs(_answer, _quizCorrectionCompleted, _busy,
-            canRetry, QuizAnswerShouldFocus, _sentenceInput, _quizKeyboardVisible);
+            canRetry, inputShouldFocus, _sentenceInput, _quizKeyboardVisible);
     }
 
     internal SwiftView RenderQuiz(SourceUiStyle style)
@@ -325,6 +334,7 @@ internal sealed partial class ApplicationController
             // Kept for the next page, which opens without the counts footer while it is up.
             KeyboardVisibleChanged: visible => _quizKeyboardVisible = visible)
             {
+                SentenceFocusChanged = focused => _sentenceInputFocused = focused,
                 FreshWords = () =>
                 {
                     CancelAutoAdvance();

@@ -21,6 +21,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Warning-and-above lines to Application Insights (issue 545; Diagnostics/NativeTelemetryLogProvider.cs).
+         Logs only. Neither package brings in MAUI or the ServiceDefaults projects. -->
+    <PackageReference Include="Azure.Monitor.OpenTelemetry.Exporter" />
+    <PackageReference Include="OpenTelemetry" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../SentenceStudio.AppLib/SentenceStudio.AppLib.csproj" />
     <ProjectReference Include="../SentenceStudio.Shared/SentenceStudio.Shared.csproj" />
     <ProjectReference Include="../SentenceStudio.Contracts/SentenceStudio.Contracts.csproj" />

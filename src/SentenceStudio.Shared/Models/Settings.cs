@@ -9,8 +9,5 @@ public partial class Settings : ObservableObject
     private string? openAIKey;
 
     [ObservableProperty]
-    private string? elevenLabsKey;
-
-    [ObservableProperty]
     private string? syncfusionKey;
 }
