@@ -1,0 +1,47 @@
+name: PR recommendation
+
+# Keeps the reviewer's recommendation at the top of a pull request's description right when the
+# reviewer is not what changed (docs/pr-review-agent.md, "The recommendation in the
+# description"):
+#   - commits were pushed: the block stops repeating a recommendation made for an older commit;
+#   - the description was edited: a block that was removed is put back, and one that somebody
+#     other than this script wrote is replaced.
+# The reviewer's own workflow runs the same script after it posts a review.
+#
+# pull_request_target, so that the job has a token that may edit the description whoever
+# opened the pull request. Nothing of the pull request is checked out or run: the script comes
+# from the default branch and reads the pull request through GitHub's API only.
+on:
+  pull_request_target:
+    types: [synchronize, edited, reopened]
+
+permissions: {}
+
+# One writer at a time on one pull request, the reviewer's job included (same group there).
+concurrency:
+  group: pr-recommendation-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  description:
+    name: Recommendation in the description
+    # An edit of the title or the base branch changes nothing the block says.
+    if: github.event.action != 'edited' || github.event.changes.body
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write
+    steps:
+      - name: Take the script from the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Bring the block up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/admin-feedback-recommendation.py "$PR_NUMBER"

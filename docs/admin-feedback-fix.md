@@ -328,6 +328,13 @@ required for a decision that is the Captain's).
 - You do nothing about a review inside the session that it reviews. A "Fix first" starts a
   later pass by itself, and he may ask for one (`/revise review`): both are under "A follow-up
   pass". Do not answer the review, resolve its comments or re-request it yourself.
+- Its newest recommendation is also kept at the top of the pull request's description, in a
+  block between `<!-- merge-recommendation:v1 -->` and `<!-- /merge-recommendation -->`. A
+  fixed script on GitHub writes it and replaces it after each review, each push and each edit
+  of the description (`scripts/admin-feedback-recommendation.py`). It is not part of your
+  description: do not write it, copy it, correct it or answer it. When you update the
+  description, leave the block where it is or leave it out; either way it is put right within
+  a minute. Text you put between those markers is thrown away.
 - `Merge recommendation` is not a CI check: leave it out when you report the checks.
 
 ## How far to go
