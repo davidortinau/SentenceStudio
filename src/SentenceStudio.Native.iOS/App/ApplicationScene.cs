@@ -766,6 +766,12 @@ internal sealed partial class ApplicationScene : IDisposable
         else if (ApplicationFormRoutes.ShouldPopResourceForm(
             _formSlot is not null, _libraryStack.NavigationPath))
         {
+            // Sam closes a resource opened from Study inside the action that starts a quiz
+            // or an activity, and that action draws the scene before it ends: the form goes
+            // with the update that follows it.
+            if (ApplicationFormRoutes.MustWaitToPopClosedPage(
+                    _libraryStack.CanNavigateBack, _libraryStack.NavigationPath.Count))
+                return;
             _libraryStack.Pop();
             DropFormReferences();
         }

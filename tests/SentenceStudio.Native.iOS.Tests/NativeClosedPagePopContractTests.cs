@@ -44,6 +44,12 @@ public sealed class NativeClosedPagePopContractTests
         // The references are let go only with the pop: let go earlier, the next update would
         // find no page to pop and leave it on the stack.
         Assert.True(wait < activity.IndexOf("_activitySlot = null;", wait, StringComparison.Ordinal));
+
+        // The resource form: Sam closes one opened from Study inside the action that starts a
+        // quiz or an activity (review of this change).
+        var form = quiz.IndexOf("_libraryStack.Pop();\n            DropFormReferences();", StringComparison.Ordinal);
+        Assert.True(form > 0, "The resource form's pop was not found.");
+        Assert.Contains("ApplicationFormRoutes.MustWaitToPopClosedPage(", quiz[(form - 260)..form]);
     }
 
     [Fact]
