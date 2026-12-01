@@ -146,4 +146,30 @@ if (System.IO.File.Exists(SourceFile))
 		                        Condition="Exists('$(MSBuildProjectDirectory)/Resources/Strings/AppResources.Designer.cs')" />
 	</Target>
 
+	<!--
+		AppResources.Designer.cs is a Compile item twice by the time the compiler runs: once from
+		the SDK's default **/*.cs glob (it is a tracked .cs file in the project folder), and once
+		more because CoreResGen adds the generator's StronglyTypedFileName output to Compile
+		(Microsoft.Common.CurrentVersion.targets). The compiler then prints warning CS2002 on every
+		build (issue 410).
+
+		The generator's copy is the one dropped, here and not with a Compile Remove at evaluation:
+		a design-time build does not run CoreResGen, so the glob's item is what an editor's
+		IntelliSense for AppResources comes from. Removing by name takes both items out, so the
+		file is put back once. Generation into the source tree and the trim above are unchanged.
+
+		Only when the file is there. The dependency guard builds a copy of the sources that leaves
+		this file out and sends the generator's output to the intermediate folder
+		(scripts/validate-platform-neutral-dependencies.py, SOURCE_GENERATED_FILES, and
+		scripts/platform-neutral-guard/Observe.targets). That build has one designer, the
+		generator's, and nothing to put back: including the absent file by name stops the compiler
+		with CS2001.
+	-->
+	<Target Name="CompileGeneratedResourceOnce" AfterTargets="CoreResGen">
+		<ItemGroup Condition="Exists('$(MSBuildProjectDirectory)/Resources/Strings/AppResources.Designer.cs')">
+			<Compile Remove="Resources\Strings\AppResources.Designer.cs" />
+			<Compile Include="Resources\Strings\AppResources.Designer.cs" />
+		</ItemGroup>
+	</Target>
+
 </Project>
