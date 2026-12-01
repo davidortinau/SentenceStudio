@@ -149,14 +149,6 @@
     <value>One symbol (such as ! @ # $ %)</value>
     <comment>Password requirement</comment>
   </data>
-  <data name="TitleDashboard" xml:space="preserve">
-    <value>Dashboard</value>
-    <comment>the title of the main page</comment>
-  </data>
-  <data name="Add" xml:space="preserve">
-    <value>Add</value>
-    <comment>button title</comment>
-  </data>
   <data name="All" xml:space="preserve">
     <value>All</value>
     <comment>Filter button label - show all items</comment>
@@ -165,60 +157,16 @@
     <value>Vocabulary List</value>
     <comment>label</comment>
   </data>
-  <data name="AddVocabularyList" xml:space="preserve">
-    <value>Add a Vocabulary List</value>
-    <comment>label</comment>
-  </data>
   <data name="Activities" xml:space="preserve">
     <value>Activities</value>
     <comment>label</comment>
-  </data>
-  <data name="AppTitle" xml:space="preserve">
-    <value>Sentence Studio</value>
-    <comment/>
-  </data>
-  <data name="StartLesson" xml:space="preserve">
-    <value>Start a Lesson</value>
-    <comment/>
-  </data>
-  <data name="PracticeWriting" xml:space="preserve">
-    <value>Writing Practice</value>
-    <comment/>
-  </data>
-  <data name="ChangeLanguage" xml:space="preserve">
-    <value>Toggle Language</value>
-    <comment/>
   </data>
   <data name="Conversation" xml:space="preserve">
     <value>Conversation</value>
     <comment/>
   </data>
-  <data name="Translate" xml:space="preserve">
-    <value>Translation</value>
-    <comment/>
-  </data>
   <data name="Write" xml:space="preserve">
     <value>Write</value>
-    <comment/>
-  </data>
-  <data name="WhatDoYouWantToSay" xml:space="preserve">
-    <value>What do you want to say?</value>
-    <comment/>
-  </data>
-  <data name="UserInputPlaceholder" xml:space="preserve">
-    <value>How do you say that in Korean?</value>
-    <comment/>
-  </data>
-  <data name="DescribeAScene" xml:space="preserve">
-    <value>Describe a Scene</value>
-    <comment/>
-  </data>
-  <data name="WhatDoYouSee" xml:space="preserve">
-    <value>What do you see?</value>
-    <comment/>
-  </data>
-  <data name="ISee" xml:space="preserve">
-    <value>I see...</value>
     <comment/>
   </data>
   <data name="Sentence" xml:space="preserve">
@@ -231,18 +179,6 @@
   </data>
   <data name="Fluency" xml:space="preserve">
     <value>Fluency</value>
-    <comment/>
-  </data>
-  <data name="Actions" xml:space="preserve">
-    <value>Actions</value>
-    <comment/>
-  </data>
-  <data name="ChooseAVocabularyWord" xml:space="preserve">
-    <value>Choose a vocabulary word</value>
-    <comment/>
-  </data>
-  <data name="MyProfile" xml:space="preserve">
-    <value>My Profile</value>
     <comment/>
   </data>
   <data name="Name" xml:space="preserve">
@@ -265,44 +201,8 @@
     <value>DisplayLanguage</value>
     <comment/>
   </data>
-  <data name="Save" xml:space="preserve">
-    <value>Save</value>
-    <comment/>
-  </data>
   <data name="Saved" xml:space="preserve">
     <value>Saved</value>
-    <comment/>
-  </data>
-  <data name="ExportDataDescription" xml:space="preserve">
-    <value>Export all your learning data as CSV files in a ZIP archive. This includes vocabulary, progress, and settings.</value>
-    <comment/>
-  </data>
-  <data name="SaveToDevice" xml:space="preserve">
-    <value>Save to Device</value>
-    <comment/>
-  </data>
-  <data name="Share" xml:space="preserve">
-    <value>Share</value>
-    <comment/>
-  </data>
-  <data name="ExportCompleted" xml:space="preserve">
-    <value>Data exported successfully!</value>
-    <comment/>
-  </data>
-  <data name="ExportError" xml:space="preserve">
-    <value>Export Error</value>
-    <comment/>
-  </data>
-  <data name="CreateStarterVocabPrompt" xml:space="preserve">
-    <value>Would you like me to create a starter vocabulary list for you?</value>
-    <comment/>
-  </data>
-  <data name="ParseASentence" xml:space="preserve">
-    <value>Parse a Sentence</value>
-    <comment/>
-  </data>
-  <data name="NoVocabPromptResponse" xml:space="preserve">
-    <value>No, I'll do it myself</value>
     <comment/>
   </data>
   <data name="Yes" xml:space="preserve">
@@ -313,48 +213,12 @@
     <value>Skill Profiles</value>
     <comment/>
   </data>
-  <data name="Storyteller" xml:space="preserve">
-    <value>Story Teller</value>
-    <comment/>
-  </data>
-  <data name="ListName" xml:space="preserve">
-    <value>List Name</value>
-    <comment/>
-  </data>
-  <data name="FileType" xml:space="preserve">
-    <value>File Type</value>
-    <comment/>
-  </data>
   <data name="Vocabulary" xml:space="preserve">
     <value>Vocabulary</value>
     <comment/>
   </data>
-  <data name="DefaultVocabulary" xml:space="preserve">
-    <value>Default Vocabulary</value>
-    <comment/>
-  </data>
-  <data name="DefaultSkill" xml:space="preserve">
-    <value>Default Skill Profile</value>
-    <comment/>
-  </data>
-  <data name="Clozures" xml:space="preserve">
-    <value>Clozures</value>
-    <comment/>
-  </data>
-  <data name="HowDoYouSay" xml:space="preserve">
-    <value>How Do You Say</value>
-    <comment/>
-  </data>
   <data name="Reading" xml:space="preserve">
     <value>Reading</value>
-    <comment/>
-  </data>
-  <data name="Done" xml:space="preserve">
-    <value>Done</value>
-    <comment/>
-  </data>
-  <data name="Term" xml:space="preserve">
-    <value>Term</value>
     <comment/>
   </data>
   <data name="Translation" xml:space="preserve">
@@ -377,53 +241,9 @@
     <value>Shadowing</value>
     <comment/>
   </data>
-  <data name="Welcome" xml:space="preserve">
-    <value>Welcome to Sentence Studio!</value>
-    <comment/>
-  </data>
-  <data name="WelcomeDescription" xml:space="preserve">
-    <value>Strengthen your language skills with our fun and interactive sentence building activities.</value>
-    <comment/>
-  </data>
-  <data name="NameQuestion" xml:space="preserve">
-    <value>What should I call you?</value>
-    <comment/>
-  </data>
-  <data name="EnterName" xml:space="preserve">
-    <value>Enter your name</value>
-    <comment/>
-  </data>
-  <data name="SelectLanguage" xml:space="preserve">
-    <value>Select language</value>
-    <comment/>
-  </data>
-  <data name="NextScreenDescription" xml:space="preserve">
-    <value>On the next screen, you will be able to choose from a variety of activities to practice your language skills. Along the way Sentence Studio will keep track of your progress and report your growth.</value>
-    <comment/>
-  </data>
-  <data name="Back" xml:space="preserve">
-    <value>Back</value>
-    <comment/>
-  </data>
-  <data name="Next" xml:space="preserve">
-    <value>Next</value>
-    <comment/>
-  </data>
-  <data name="Continue" xml:space="preserve">
-    <value>Continue</value>
-    <comment/>
-  </data>
   <data name="CheckAnswer" xml:space="preserve">
     <value>Check Answer</value>
     <comment>Button to check if the selected answer is correct</comment>
-  </data>
-  <data name="Of" xml:space="preserve">
-    <value>of</value>
-    <comment/>
-  </data>
-  <data name="ChooseImage" xml:space="preserve">
-    <value>Choose an image</value>
-    <comment/>
   </data>
   <data name="Title" xml:space="preserve">
     <value>Title</value>
@@ -441,10 +261,6 @@
     <value>Language</value>
     <comment/>
   </data>
-  <data name="MediaURL" xml:space="preserve">
-    <value>Media URL</value>
-    <comment/>
-  </data>
   <data name="Transcript" xml:space="preserve">
     <value>Transcript</value>
     <comment/>
@@ -457,32 +273,12 @@
     <value>+ Add Word</value>
     <comment/>
   </data>
-  <data name="Edit" xml:space="preserve">
-    <value>Edit</value>
-    <comment/>
-  </data>
   <data name="Cancel" xml:space="preserve">
     <value>Cancel</value>
     <comment/>
   </data>
-  <data name="Delete" xml:space="preserve">
-    <value>Delete</value>
-    <comment/>
-  </data>
-  <data name="Type" xml:space="preserve">
-    <value>Type:</value>
-    <comment/>
-  </data>
   <data name="Url" xml:space="preserve">
     <value>Url:</value>
-    <comment/>
-  </data>
-  <data name="Created" xml:space="preserve">
-    <value>Created:</value>
-    <comment/>
-  </data>
-  <data name="Updated" xml:space="preserve">
-    <value>Updated:</value>
     <comment/>
   </data>
   <data name="Details" xml:space="preserve">
@@ -501,10 +297,6 @@
     <value>Add Resource</value>
     <comment/>
   </data>
-  <data name="CopiedToClipboard" xml:space="preserve">
-    <value>Copied to clipboard!</value>
-    <comment/>
-  </data>
   <data name="UserProfile" xml:space="preserve">
     <value>User Profile</value>
     <comment/>
@@ -513,453 +305,45 @@
     <value>Reset</value>
     <comment/>
   </data>
-  <data name="NewConversation" xml:space="preserve">
-    <value>New Conversation</value>
-    <comment/>
-  </data>
-  <data name="KoreanVoices" xml:space="preserve">
-    <value>Korean Voices</value>
-    <comment>Header for voice selection</comment>
-  </data>
-  <data name="VoiceYuna" xml:space="preserve">
-    <value>Yuna</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceYunaDesc" xml:space="preserve">
-    <value>Female - Young, cheerful</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceJiyoung" xml:space="preserve">
-    <value>Ji-Young</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceJiyoungDesc" xml:space="preserve">
-    <value>Female - Warm, clear</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceJina" xml:space="preserve">
-    <value>Jina</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceJinaDesc" xml:space="preserve">
-    <value>Female - Mid-aged, news broadcaster</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceJennie" xml:space="preserve">
-    <value>Jennie</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceJennieDesc" xml:space="preserve">
-    <value>Female - Youthful, professional</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceHyunbin" xml:space="preserve">
-    <value>Hyun-Bin</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceHyunbinDesc" xml:space="preserve">
-    <value>Male - Cool, professional</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceDohyeon" xml:space="preserve">
-    <value>Do-Hyeon</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceDohyeonDesc" xml:space="preserve">
-    <value>Male - Older, mature</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="VoiceYohankoo" xml:space="preserve">
-    <value>Yohan Koo</value>
-    <comment>Voice name</comment>
-  </data>
-  <data name="VoiceYohankooDesc" xml:space="preserve">
-    <value>Male - Confident, authoritative</value>
-    <comment>Voice description</comment>
-  </data>
-  <data name="AudioTime" xml:space="preserve">
-    <value>Time</value>
-    <comment>Audio time label</comment>
-  </data>
-  <data name="VocabularyMatchingTitle" xml:space="preserve">
-    <value>Vocabulary Matching</value>
-    <comment>Page title</comment>
-  </data>
-  <data name="MatchedAndMisses" xml:space="preserve">
-    <value>Matched: {0} / {1}    Misses: {2}</value>
-    <comment>Header for matched and missed pairs</comment>
-  </data>
-  <data name="LoadingVocabulary" xml:space="preserve">
-    <value>Loading vocabulary...</value>
-    <comment>Loading message</comment>
-  </data>
-  <data name="Congratulations" xml:space="preserve">
-    <value>🎉 Congratulations!</value>
-    <comment>Game complete message</comment>
-  </data>
-  <data name="AllPairsMatched" xml:space="preserve">
-    <value>You matched all vocabulary pairs!</value>
-    <comment>Game complete sub-message</comment>
-  </data>
   <data name="PlayAgain" xml:space="preserve">
     <value>Play Again</value>
     <comment>Button to play again</comment>
-  </data>
-  <data name="NewGame" xml:space="preserve">
-    <value>New Game</value>
-    <comment>Button to start a new game</comment>
-  </data>
-  <data name="NoVocabularyAvailable" xml:space="preserve">
-    <value>No vocabulary available. Please add words to your vocabulary list.</value>
-    <comment>No vocab message</comment>
-  </data>
-  <data name="MatchPairs" xml:space="preserve">
-    <value>Match the vocabulary pairs!</value>
-    <comment>Game message</comment>
   </data>
   <data name="ErrorLoadingVocabulary" xml:space="preserve">
     <value>Error loading vocabulary. Please try again.</value>
     <comment>Error message</comment>
   </data>
-  <data name="SelectAnotherTile" xml:space="preserve">
-    <value>Select another tile to make a match!</value>
-    <comment>Prompt to select another tile</comment>
-  </data>
-  <data name="CheckingMatch" xml:space="preserve">
-    <value>Checking match...</value>
-    <comment>Checking match message</comment>
-  </data>
-  <data name="WaitCheckingMatch" xml:space="preserve">
-    <value>Please wait while checking your match...</value>
-    <comment>Wait message</comment>
-  </data>
-  <data name="GreatMatch" xml:space="preserve">
-    <value>Great match! 🎉</value>
-    <comment>Correct match message</comment>
-  </data>
-  <data name="NotAMatch" xml:space="preserve">
-    <value>Not a match. Try again!</value>
-    <comment>Incorrect match message</comment>
-  </data>
-  <data name="HideNativeWords" xml:space="preserve">
-    <value>Hide Native Words</value>
-    <comment>Toggle button text to enable hide native words mode</comment>
-  </data>
-  <data name="ShowAllWords" xml:space="preserve">
-    <value>Show All Words</value>
-    <comment>Toggle button text to disable hide native words mode</comment>
-  </data>
-  <data name="TapTargetToReveal" xml:space="preserve">
-    <value>Tap a target language word to reveal native words, then find its match!</value>
-    <comment>Instructions for hide native words mode</comment>
-  </data>
   <data name="VocabularyQuiz" xml:space="preserve">
     <value>Vocabulary Quiz</value>
     <comment>Vocabulary quiz activity title</comment>
   </data>
-  <data name="No Vocabulary" xml:space="preserve">
-    <value>No Vocabulary</value>
-    <comment>Error dialog title when no vocabulary is found</comment>
-  </data>
-  <data name="This resource has no vocabulary to study." xml:space="preserve">
-    <value>This resource has no vocabulary to study.</value>
-    <comment>Error message when no vocabulary is available</comment>
-  </data>
-  <data name="LearningProgress" xml:space="preserve">
-    <value>Learning Progress</value>
-    <comment/>
-  </data>
-  <data name="VocabularyWords" xml:space="preserve">
-    <value>Vocabulary Words</value>
-    <comment/>
-  </data>
-  <data name="ImportFromFile" xml:space="preserve">
-    <value>Import from File</value>
-    <comment/>
-  </data>
-  <data name="UploadFile" xml:space="preserve">
-    <value>Upload File</value>
-    <comment/>
-  </data>
   <data name="ImportVocabulary" xml:space="preserve">
     <value>Import Vocabulary</value>
-    <comment/>
-  </data>
-  <data name="BulkAddVocabulary" xml:space="preserve">
-    <value>Bulk Add Vocabulary</value>
-    <comment/>
-  </data>
-  <data name="EnterVocabularyPairs" xml:space="preserve">
-    <value>Enter vocabulary pairs (one per line)</value>
-    <comment/>
-  </data>
-  <data name="Format" xml:space="preserve">
-    <value>Format</value>
-    <comment/>
-  </data>
-  <data name="CommaDelimiter" xml:space="preserve">
-    <value>Comma (term, translation)</value>
-    <comment/>
-  </data>
-  <data name="ColonDelimiter" xml:space="preserve">
-    <value>Colon (term: translation)</value>
-    <comment/>
-  </data>
-  <data name="HyphenDelimiter" xml:space="preserve">
-    <value>Hyphen (term - translation)</value>
-    <comment/>
-  </data>
-  <data name="TabDelimiter" xml:space="preserve">
-    <value>Tab (term	translation)</value>
     <comment/>
   </data>
   <data name="Error" xml:space="preserve">
     <value>Error</value>
     <comment/>
   </data>
-  <data name="NoVocabularyToImport" xml:space="preserve">
-    <value>No vocabulary to import</value>
-    <comment/>
-  </data>
-  <data name="NoValidVocabularyFound" xml:space="preserve">
-    <value>No valid vocabulary words found in the input</value>
-    <comment/>
-  </data>
-  <data name="ImportComplete" xml:space="preserve">
-    <value>Import Complete</value>
-    <comment/>
-  </data>
-  <data name="VocabularyImportSuccess" xml:space="preserve">
-    <value>Added {0} new vocabulary words.</value>
-    <comment/>
-  </data>
-  <data name="VocabularyImportWithDuplicates" xml:space="preserve">
-    <value>Added {0} new vocabulary words. Skipped {1} duplicates.</value>
-    <comment/>
-  </data>
-  <data name="FailedToImportVocabulary" xml:space="preserve">
-    <value>Failed to import vocabulary: {0}</value>
-    <comment/>
-  </data>
-  <data name="SelectFile" xml:space="preserve">
-    <value>Select a file</value>
-    <comment/>
-  </data>
-  <data name="ValidationError" xml:space="preserve">
-    <value>Validation Error</value>
-    <comment/>
-  </data>
-  <data name="TitleRequired" xml:space="preserve">
-    <value>Title is required</value>
-    <comment/>
-  </data>
-  <data name="Dashboard" xml:space="preserve">
-    <value>Dashboard</value>
-    <comment>Dashboard page title</comment>
-  </data>
-  <data name="VocabProgress" xml:space="preserve">
-    <value>Vocabulary Progress</value>
-    <comment>Vocabulary progress section title</comment>
-  </data>
   <data name="Search" xml:space="preserve">
     <value>Search</value>
     <comment>Search placeholder</comment>
-  </data>
-  <data name="LoadingContent" xml:space="preserve">
-    <value>Loading content...</value>
-    <comment>Loading message</comment>
   </data>
   <data name="GoBack" xml:space="preserve">
     <value>Go Back</value>
     <comment>Button text to go back</comment>
   </data>
-  <data name="ReadingControls" xml:space="preserve">
-    <value>Reading Controls:</value>
-    <comment>Reading instructions header</comment>
-  </data>
-  <data name="AdjustTextSize" xml:space="preserve">
-    <value>• Use A-/A+ buttons to adjust text size</value>
-    <comment>Reading instruction</comment>
-  </data>
-  <data name="TapVocabulary" xml:space="preserve">
-    <value>• Tap vocabulary words for translations</value>
-    <comment>Reading instruction</comment>
-  </data>
-  <data name="DoubleTapSentence" xml:space="preserve">
-    <value>• Double-tap any sentence to jump to that point</value>
-    <comment>Reading instruction</comment>
-  </data>
-  <data name="PlanNextActivityButton" xml:space="preserve">
-    <value>Next Activity</value>
-    <comment>Button to navigate to next activity in daily plan</comment>
-  </data>
-  <data name="ContinueSessionButton" xml:space="preserve">
-    <value>Continue Practicing</value>
-    <comment>Button to continue practicing vocabulary</comment>
-  </data>
-  <data name="ContinueToNextSession" xml:space="preserve">
-    <value>Continue to Next Session</value>
-    <comment>Button to continue to next vocabulary session</comment>
-  </data>
-  <data name="ReviewVocabularyStudied" xml:space="preserve">
-    <value>Review the vocabulary you just studied:</value>
-    <comment>Instruction for vocabulary session summary</comment>
-  </data>
-  <data name="TodaysVocabularyReview" xml:space="preserve">
-    <value>📚 Today's Vocabulary Review</value>
-    <comment>Title for today's vocabulary review section</comment>
-  </data>
-  <data name="SessionPerformance" xml:space="preserve">
-    <value>📊 Session Performance</value>
-    <comment>Title for session performance statistics</comment>
-  </data>
-  <data name="ReviewNeeded" xml:space="preserve">
-    <value>Review Needed</value>
-    <comment>Label for vocabulary words that need review</comment>
-  </data>
-  <data name="WhatIsThisInKorean" xml:space="preserve">
-    <value>What is this in Korean?</value>
-    <comment>DEPRECATED: Use WhatIsThisInLanguage instead</comment>
-  </data>
-  <data name="WhatIsThisInLanguage" xml:space="preserve">
-    <value>What is this in {0}?</value>
-    <comment>Question prompt for vocabulary quiz with language placeholder</comment>
-  </data>
-  <data name="TypeCorrectAnswerHint" xml:space="preserve">
-    <value>Type the correct answer</value>
-    <comment>Hint for text input when correct answer is required</comment>
-  </data>
-  <data name="TypeYourAnswerHint" xml:space="preserve">
-    <value>Type your answer</value>
-    <comment>Hint for text input in quiz</comment>
-  </data>
-  <data name="WordMasteredNewAdded" xml:space="preserve">
-    <value>🌟 '{0}' mastered! New word added.</value>
-    <comment>Toast message when single word is mastered</comment>
-  </data>
-  <data name="WordsMasteredNewAdded" xml:space="preserve">
-    <value>🌟 {0} words mastered! New words added.</value>
-    <comment>Toast message when multiple words are mastered</comment>
-  </data>
-  <data name="AllVocabularyCompleted" xml:space="preserve">
-    <value>🎊 Congratulations! You've worked through all vocabulary in this learning resource!</value>
-    <comment>Message when all vocabulary is completed</comment>
-  </data>
-  <data name="NoVocabulary" xml:space="preserve">
-    <value>No Vocabulary</value>
-    <comment>Alert title when resource has no vocabulary</comment>
-  </data>
-  <data name="NoVocabularyMessage" xml:space="preserve">
-    <value>This resource has no vocabulary to study.</value>
-    <comment>Alert message when resource has no vocabulary</comment>
-  </data>
-  <data name="AllWordsCompletedAddingNew" xml:space="preserve">
-    <value>🎊 All words in this set completed! Adding new words...</value>
-    <comment>Toast message when set is completed</comment>
-  </data>
-  <data name="WordMasteredInQuiz" xml:space="preserve">
-    <value>✨ Word mastered in this quiz!</value>
-    <comment>Toast message when word is mastered during quiz</comment>
-  </data>
-  <data name="AllVocabularyCompletedInQuiz" xml:space="preserve">
-    <value>🎊 All vocabulary completed in this quiz! Adding new words...</value>
-    <comment>Toast message when all vocabulary in quiz is completed</comment>
-  </data>
-  <data name="RoundTimeForTyping" xml:space="preserve">
-    <value>🎯 Round {0} - Time for typing!</value>
-    <comment>Toast message for starting typing round</comment>
-  </data>
-  <data name="TypeCorrectAnswerExactly" xml:space="preserve">
-    <value>Please type the correct answer exactly as shown.</value>
-    <comment>Feedback message when user needs to type exact answer</comment>
-  </data>
-  <data name="GoodNowContinue" xml:space="preserve">
-    <value>Good! Now you can continue.</value>
-    <comment>Feedback message after correct typing</comment>
-  </data>
-  <data name="AllVocabularyCompletedInQuizShort" xml:space="preserve">
-    <value>🎊 All vocabulary completed in this quiz!</value>
-    <comment>Toast message when all quiz vocabulary is done</comment>
-  </data>
   <data name="Close" xml:space="preserve">
     <value>Close</value>
     <comment>Close button</comment>
-  </data>
-  <data name="LookingUpDefinition" xml:space="preserve">
-    <value>Looking up definition...</value>
-    <comment>Loading message for dictionary</comment>
-  </data>
-  <data name="SavingWord" xml:space="preserve">
-    <value>Saving word...</value>
-    <comment>Saving vocabulary word message</comment>
-  </data>
-  <data name="RememberThisWord" xml:space="preserve">
-    <value>Remember this word</value>
-    <comment>Button to save vocabulary word</comment>
-  </data>
-  <data name="ShadowingOptions" xml:space="preserve">
-    <value>Shadowing Options</value>
-    <comment>Shadowing bottom sheet title</comment>
-  </data>
-  <data name="PlaybackSpeed" xml:space="preserve">
-    <value>Playback Speed</value>
-    <comment>Playback speed label</comment>
   </data>
   <data name="Voice" xml:space="preserve">
     <value>Voice</value>
     <comment>Voice selection label</comment>
   </data>
-  <data name="Export" xml:space="preserve">
-    <value>Export</value>
-    <comment>Export section label</comment>
-  </data>
-  <data name="SaveAsMp3" xml:space="preserve">
-    <value>Save as MP3</value>
-    <comment>Button to save audio as MP3</comment>
-  </data>
-  <data name="Thinking" xml:space="preserve">
-    <value>Thinking.....</value>
-    <comment>Loading/thinking message</comment>
-  </data>
-  <data name="ExportAudio" xml:space="preserve">
-    <value>Export Audio</value>
-    <comment>Export audio dialog title</comment>
-  </data>
-  <data name="LastSaved" xml:space="preserve">
-    <value>Last Saved:</value>
-    <comment>Last saved file label</comment>
-  </data>
-  <data name="NoAudioAvailable" xml:space="preserve">
-    <value>No audio available to save</value>
-    <comment>Error message when no audio to save</comment>
-  </data>
-  <data name="ImportFromYouTube" xml:space="preserve">
-    <value>Import from YouTube</value>
-    <comment>Page title for YouTube import</comment>
-  </data>
-  <data name="Clear" xml:space="preserve">
-    <value>Clear</value>
-    <comment>Clear button</comment>
-  </data>
-  <data name="ImportAudioClip" xml:space="preserve">
-    <value>Import audio clip from YouTube video</value>
-    <comment>YouTube import instruction</comment>
-  </data>
-  <data name="YouTubeURL" xml:space="preserve">
-    <value>YouTube URL</value>
-    <comment>YouTube URL field hint</comment>
-  </data>
-  <data name="StartTimeSeconds" xml:space="preserve">
-    <value>Start time (seconds)</value>
-    <comment>Start time field hint</comment>
-  </data>
   <data name="DurationSeconds" xml:space="preserve">
     <value>Duration (seconds)</value>
     <comment>Duration field hint</comment>
-  </data>
-  <data name="ImportClip" xml:space="preserve">
-    <value>Import Clip</value>
-    <comment>Import clip button</comment>
   </data>
   <data name="FetchTranscripts" xml:space="preserve">
     <value>Fetch Transcripts</value>
@@ -968,66 +352,6 @@
   <data name="Preview" xml:space="preserve">
     <value>Preview</value>
     <comment>Preview section title</comment>
-  </data>
-  <data name="UseThisClip" xml:space="preserve">
-    <value>Use This Clip</value>
-    <comment>Button to use imported clip</comment>
-  </data>
-  <data name="SelectTranscriptLanguage" xml:space="preserve">
-    <value>Select Transcript Language</value>
-    <comment>Transcript language picker hint</comment>
-  </data>
-  <data name="AutoGenerated" xml:space="preserve">
-    <value>Auto-generated</value>
-    <comment>Auto-generated transcript label</comment>
-  </data>
-  <data name="Manual" xml:space="preserve">
-    <value>✓ Manual</value>
-    <comment>Manual transcript label</comment>
-  </data>
-  <data name="PolishWithAI" xml:space="preserve">
-    <value>Polish with AI</value>
-    <comment>Polish transcript button</comment>
-  </data>
-  <data name="PolishingTranscriptWithAI" xml:space="preserve">
-    <value>✨ Polishing transcript with AI...</value>
-    <comment>Polishing transcript progress message</comment>
-  </data>
-  <data name="SaveAsLearningResource" xml:space="preserve">
-    <value>Save as Learning Resource</value>
-    <comment>Save as learning resource button</comment>
-  </data>
-  <data name="TranslationPlaceholder" xml:space="preserve">
-    <value>그건 한국어로 어떻게 말해요?</value>
-    <comment>Translation input placeholder (Korean)</comment>
-  </data>
-  <data name="GO" xml:space="preserve">
-    <value>GO</value>
-    <comment>GO button text</comment>
-  </data>
-  <data name="PracticesInYear" xml:space="preserve">
-    <value>{0} practices in the last year</value>
-    <comment>Practice heat card title with count</comment>
-  </data>
-  <data name="PracticesRecent" xml:space="preserve">
-    <value>{0} practices recently</value>
-    <comment>Practice heat card title for 6-week view</comment>
-  </data>
-  <data name="Mon" xml:space="preserve">
-    <value>Mon</value>
-    <comment>Monday abbreviation</comment>
-  </data>
-  <data name="Wed" xml:space="preserve">
-    <value>Wed</value>
-    <comment>Wednesday abbreviation</comment>
-  </data>
-  <data name="Fri" xml:space="preserve">
-    <value>Fri</value>
-    <comment>Friday abbreviation</comment>
-  </data>
-  <data name="Less" xml:space="preserve">
-    <value>Less</value>
-    <comment>Heat map legend - less</comment>
   </data>
   <data name="More" xml:space="preserve">
     <value>More</value>
@@ -1049,225 +373,37 @@
     <value>Unknown</value>
     <comment>Unknown stat label</comment>
   </data>
-  <data name="AllResources" xml:space="preserve">
-    <value>All Resources</value>
-    <comment>All resources filter option</comment>
-  </data>
-  <data name="SearchVocabulary" xml:space="preserve">
-    <value>Search vocabulary...</value>
-    <comment>Search vocabulary placeholder</comment>
-  </data>
-  <data name="VocabularyManagement" xml:space="preserve">
-    <value>Vocabulary Management</value>
-    <comment>Vocabulary management page title</comment>
-  </data>
-  <data name="Select" xml:space="preserve">
-    <value>Select</value>
-    <comment>Select button/mode</comment>
-  </data>
-  <data name="Cleanup" xml:space="preserve">
-    <value>Cleanup</value>
-    <comment>Cleanup button</comment>
-  </data>
-  <data name="NoMatchFilter" xml:space="preserve">
-    <value>No vocabulary words match the current filter.</value>
-    <comment>No matches message</comment>
-  </data>
-  <data name="NoVocabularyWords" xml:space="preserve">
-    <value>No vocabulary words found. Use the + button to create your first vocabulary word.</value>
-    <comment>No vocabulary message</comment>
-  </data>
-  <data name="GetStarted" xml:space="preserve">
-    <value>Get Started</value>
-    <comment>Get started button</comment>
-  </data>
-  <data name="Orphaned" xml:space="preserve">
-    <value>Orphaned</value>
-    <comment>Orphaned word label</comment>
-  </data>
-  <data name="ResourceCount" xml:space="preserve">
-    <value>{0} resource(s)</value>
-    <comment>Resource count label with count parameter</comment>
-  </data>
   <data name="Selected" xml:space="preserve">
     <value>{0} selected</value>
     <comment>Selected count label</comment>
-  </data>
-  <data name="Associate" xml:space="preserve">
-    <value>Associate</value>
-    <comment>Associate button</comment>
-  </data>
-  <data name="VocabularyCleanup" xml:space="preserve">
-    <value>Vocabulary Cleanup</value>
-    <comment>Cleanup dialog title</comment>
   </data>
   <data name="FixSwappedLanguages" xml:space="preserve">
     <value>Fix Swapped Languages</value>
     <comment>Cleanup option title</comment>
   </data>
-  <data name="SwapLanguagesDescription" xml:space="preserve">
-    <value>Swap words where target language appears to be English and native language appears to be Korean</value>
-    <comment>Swap languages cleanup description</comment>
-  </data>
-  <data name="RunLanguageSwapCleanup" xml:space="preserve">
-    <value>Run Language Swap Cleanup</value>
-    <comment>Run cleanup button</comment>
-  </data>
   <data name="AssignOrphanedWords" xml:space="preserve">
     <value>Assign Orphaned Words</value>
     <comment>Cleanup option title</comment>
-  </data>
-  <data name="AssignOrphanedDescription" xml:space="preserve">
-    <value>Associate words without a learning resource to a general vocabulary list</value>
-    <comment>Assign orphaned description</comment>
-  </data>
-  <data name="RunOrphanAssignment" xml:space="preserve">
-    <value>Run Orphan Assignment</value>
-    <comment>Run orphan assignment button</comment>
-  </data>
-  <data name="RunningCleanup" xml:space="preserve">
-    <value>Running cleanup...</value>
-    <comment>Running cleanup message</comment>
   </data>
   <data name="ConfirmDelete" xml:space="preserve">
     <value>Confirm Delete</value>
     <comment>Confirm delete dialog title</comment>
   </data>
-  <data name="ConfirmDeleteMultiple" xml:space="preserve">
-    <value>Are you sure you want to delete {0} vocabulary word(s)?</value>
-    <comment>Confirm delete message with count</comment>
-  </data>
-  <data name="Success" xml:space="preserve">
-    <value>Success</value>
-    <comment>Success message</comment>
-  </data>
-  <data name="SessionComplete" xml:space="preserve">
-    <value>📚 Session Complete!</value>
-    <comment>Session complete title</comment>
-  </data>
-  <data name="GreatWorkProgress" xml:space="preserve">
-    <value>Great work! Here's your progress:</value>
-    <comment>Session complete message</comment>
-  </data>
-  <data name="SessionResults" xml:space="preserve">
-    <value>Session Results</value>
-    <comment>Session results title</comment>
-  </data>
-  <data name="Correct" xml:space="preserve">
-    <value>Correct</value>
-    <comment>Correct label</comment>
-  </data>
-  <data name="Incorrect" xml:space="preserve">
-    <value>Incorrect</value>
-    <comment>Incorrect label</comment>
-  </data>
-  <data name="YouPracticed" xml:space="preserve">
-    <value>You practiced {0} sentence{1}</value>
-    <comment>Session practice count message</comment>
-  </data>
-  <data name="ContinuePractice" xml:space="preserve">
-    <value>Continue Practice</value>
-    <comment>Continue practice button</comment>
-  </data>
   <data name="Answer" xml:space="preserve">
     <value>Answer</value>
     <comment>Answer label</comment>
-  </data>
-  <data name="ContinuePracticeQuestion" xml:space="preserve">
-    <value>Would you like to get more sentences?</value>
-    <comment>Continue practice question</comment>
-  </data>
-  <data name="NoMoreSentences" xml:space="preserve">
-    <value>No More Sentences</value>
-    <comment>No more sentences dialog title</comment>
-  </data>
-  <data name="NoMoreSentencesMessage" xml:space="preserve">
-    <value>There are no more sentences available for this resource.</value>
-    <comment>No more sentences message</comment>
-  </data>
-  <data name="UnableToLoadSentences" xml:space="preserve">
-    <value>Unable to load more sentences.</value>
-    <comment>Error loading sentences message</comment>
-  </data>
-  <data name="Ready" xml:space="preserve">
-    <value>Ready</value>
-    <comment>Ready status message</comment>
   </data>
   <data name="VocabularyProgress" xml:space="preserve">
     <value>Vocabulary Progress</value>
     <comment>Vocabulary progress page default title</comment>
   </data>
-  <data name="AddVocabularyWord" xml:space="preserve">
-    <value>Add Vocabulary Word</value>
-    <comment>Add vocabulary word page title</comment>
-  </data>
-  <data name="EditVocabularyWord" xml:space="preserve">
-    <value>Edit Vocabulary Word</value>
-    <comment>Edit vocabulary word page title</comment>
-  </data>
-  <data name="VocabularyTerms" xml:space="preserve">
-    <value>Vocabulary Terms</value>
-    <comment>Vocabulary terms section title</comment>
-  </data>
   <data name="TargetLanguageTerm" xml:space="preserve">
     <value>Target Language Term</value>
     <comment>Target language term label</comment>
   </data>
-  <data name="EnterTargetLanguageTerm" xml:space="preserve">
-    <value>Enter target language term (e.g., 안녕하세요)</value>
-    <comment>Target language term placeholder</comment>
-  </data>
   <data name="NativeLanguageTerm" xml:space="preserve">
     <value>Native Language Term</value>
     <comment>Native language term label</comment>
-  </data>
-  <data name="EnterNativeLanguageTerm" xml:space="preserve">
-    <value>Enter native language term (e.g., Hello)</value>
-    <comment>Native language term placeholder</comment>
-  </data>
-  <data name="ResourceAssociations" xml:space="preserve">
-    <value>Resource Associations</value>
-    <comment>Resource associations section title</comment>
-  </data>
-  <data name="AssociateWithResources" xml:space="preserve">
-    <value>Associate with learning resources</value>
-    <comment>Associate with resources instruction</comment>
-  </data>
-  <data name="NoResources" xml:space="preserve">
-    <value>No Resources</value>
-    <comment>No resources alert title</comment>
-  </data>
-  <data name="NoResourcesAvailable" xml:space="preserve">
-    <value>No learning resources available for association.</value>
-    <comment>No resources alert message</comment>
-  </data>
-  <data name="SelectResourceToAssociate" xml:space="preserve">
-    <value>Select a resource to associate this word with:</value>
-    <comment>Resource selection instruction</comment>
-  </data>
-  <data name="ImportAudioClipFromYouTube" xml:space="preserve">
-    <value>Import transcript from YouTube video</value>
-    <comment>YouTube import page subtitle</comment>
-  </data>
-  <data name="ImportClipButton" xml:space="preserve">
-    <value>Import Clip</value>
-    <comment>Import clip button text</comment>
-  </data>
-  <data name="FetchTranscriptsButton" xml:space="preserve">
-    <value>Fetch Transcripts</value>
-    <comment>Fetch transcripts button text</comment>
-  </data>
-  <data name="UseThisClipButton" xml:space="preserve">
-    <value>Use This Clip</value>
-    <comment>Use this clip button text</comment>
-  </data>
-  <data name="FailedToLoadData" xml:space="preserve">
-    <value>Failed to load data: {0}</value>
-    <comment>Failed to load data error message with exception</comment>
-  </data>
-  <data name="FailedToLoadVocabulary" xml:space="preserve">
-    <value>Failed to load vocabulary: {0}</value>
-    <comment>Failed to load vocabulary error message with exception</comment>
   </data>
   <data name="FailedToLoadVocabularyData" xml:space="preserve">
     <value>Failed to load vocabulary data. Please try again.</value>
@@ -1285,89 +421,13 @@
     <value>No</value>
     <comment>No button text</comment>
   </data>
-  <data name="ResetProfileConfirmation" xml:space="preserve">
-    <value>Are you sure you want to reset your profile?</value>
-    <comment>Reset profile confirmation message</comment>
-  </data>
-  <data name="ProfileReset" xml:space="preserve">
-    <value>Profile reset</value>
-    <comment>Profile reset toast message</comment>
-  </data>
   <data name="Deleted" xml:space="preserve">
     <value>Deleted</value>
     <comment>Deleted toast message</comment>
   </data>
-  <data name="SomethingWentWrong" xml:space="preserve">
-    <value>Something went wrong. Check the server.</value>
-    <comment>Generic error message</comment>
-  </data>
-  <data name="Explanation" xml:space="preserve">
-    <value>Explanation</value>
-    <comment>Explanation dialog title</comment>
-  </data>
-  <data name="QuickPhrases" xml:space="preserve">
-    <value>Quick Phrases</value>
-    <comment>Quick phrases popup title for conversation</comment>
-  </data>
-  <data name="NoDefinitionFound" xml:space="preserve">
-    <value>No definition found</value>
-    <comment>Message when word definition lookup fails</comment>
-  </data>
-  <data name="SentenceProgress" xml:space="preserve">
-    <value>Sentence {0} of {1}</value>
-    <comment>Shows current sentence number and total. {0} = current sentence, {1} = total sentences</comment>
-  </data>
-  <data name="DashboardTitle" xml:space="preserve">
-    <value>Dashboard</value>
-    <comment>Dashboard page title</comment>
-  </data>
-  <data name="ModeTodaysPlan" xml:space="preserve">
-    <value>Today's Plan</value>
-    <comment>Button text to switch to Today's Plan mode</comment>
-  </data>
-  <data name="ModeChooseOwn" xml:space="preserve">
-    <value>Choose My Own</value>
-    <comment>Button text to switch to Choose Your Own mode</comment>
-  </data>
-  <data name="PlanCardTitle" xml:space="preserve">
-    <value>Today's Learning Plan</value>
-    <comment>Title of the Today's Plan card</comment>
-  </data>
   <data name="PlanMinutesLabel" xml:space="preserve">
     <value>min</value>
     <comment>Abbreviation for minutes</comment>
-  </data>
-  <data name="PlanCompleteLabel" xml:space="preserve">
-    <value>complete</value>
-    <comment>Label for completion percentage</comment>
-  </data>
-  <data name="PlanWordsLabel" xml:space="preserve">
-    <value>words</value>
-    <comment>Label for vocabulary words count</comment>
-  </data>
-  <data name="PlanMinAbbrev" xml:space="preserve">
-    <value>m</value>
-    <comment>Single letter abbreviation for minutes</comment>
-  </data>
-  <data name="PlanStartButton" xml:space="preserve">
-    <value>Start</value>
-    <comment>Button to start a plan activity</comment>
-  </data>
-  <data name="PlanResumeButton" xml:space="preserve">
-    <value>Resume</value>
-    <comment>Button to resume a plan activity</comment>
-  </data>
-  <data name="PlanRegenerateButton" xml:space="preserve">
-    <value>Regenerate Plan</value>
-    <comment>Button to generate a new plan</comment>
-  </data>
-  <data name="PlanSequentialHint" xml:space="preserve">
-    <value>Complete activities in order for best results</value>
-    <comment>Hint explaining sequential flow in today's plan</comment>
-  </data>
-  <data name="PlanChooseOwnButton" xml:space="preserve">
-    <value>Choose My Own</value>
-    <comment>Button to switch to manual activity selection</comment>
   </data>
   <data name="PlanItemVocabReviewTitle" xml:space="preserve">
     <value>Vocabulary Review</value>
@@ -1377,345 +437,29 @@
     <value>Review words due for spaced repetition</value>
     <comment>Description for vocabulary review plan item</comment>
   </data>
-  <data name="PlanItemReadingTitle" xml:space="preserve">
-    <value>Reading Practice</value>
-    <comment>Title for reading plan item</comment>
-  </data>
-  <data name="PlanItemReadingDesc" xml:space="preserve">
-    <value>Read new content to build comprehension</value>
-    <comment>Description for reading plan item</comment>
-  </data>
-  <data name="PlanItemListeningTitle" xml:space="preserve">
-    <value>Listening Practice</value>
-    <comment>Title for listening plan item</comment>
-  </data>
-  <data name="PlanItemListeningDesc" xml:space="preserve">
-    <value>Listen to audio to improve comprehension</value>
-    <comment>Description for listening plan item</comment>
-  </data>
-  <data name="PlanItemVideoTitle" xml:space="preserve">
-    <value>Video Lesson</value>
-    <comment>Title for video watching plan item</comment>
-  </data>
-  <data name="PlanItemVideoDesc" xml:space="preserve">
-    <value>Watch and learn from video content</value>
-    <comment>Description for video watching plan item</comment>
-  </data>
-  <data name="PlanItemShadowingTitle" xml:space="preserve">
-    <value>Shadowing Practice</value>
-    <comment>Title for shadowing plan item</comment>
-  </data>
-  <data name="PlanItemShadowingDesc" xml:space="preserve">
-    <value>Repeat audio to improve pronunciation and rhythm</value>
-    <comment>Description for shadowing plan item</comment>
-  </data>
-  <data name="PlanItemClozeTitle" xml:space="preserve">
-    <value>Cloze Exercise</value>
-    <comment>Title for cloze exercise plan item</comment>
-  </data>
-  <data name="PlanItemClozeDesc" xml:space="preserve">
-    <value>Fill in missing words to practice grammar and vocabulary</value>
-    <comment>Description for cloze exercise plan item</comment>
-  </data>
-  <data name="PlanItemTranslationTitle" xml:space="preserve">
-    <value>Translate sentences</value>
-    <comment>Title for translation plan item</comment>
-  </data>
-  <data name="PlanItemTranslationDesc" xml:space="preserve">
-    <value>Practice translating between languages</value>
-    <comment>Description for translation plan item</comment>
-  </data>
-  <data name="PlanItemConversationTitle" xml:space="preserve">
-    <value>Practice conversation</value>
-    <comment>Title for conversation plan item</comment>
-  </data>
-  <data name="PlanItemConversationDesc" xml:space="preserve">
-    <value>Chat in your target language</value>
-    <comment>Description for conversation plan item</comment>
-  </data>
-  <data name="PlanItemVocabGameTitle" xml:space="preserve">
-    <value>Vocabulary game</value>
-    <comment>Title for vocabulary game plan item</comment>
-  </data>
-  <data name="PlanItemVocabGameDesc" xml:space="preserve">
-    <value>Quick matching game to reinforce words</value>
-    <comment>Description for vocabulary game plan item</comment>
-  </data>
-  <data name="ActivityProgressTitle" xml:space="preserve">
-    <value>Activity Progress</value>
-    <comment>Title for in-activity progress overlay</comment>
-  </data>
-  <data name="RoundsLabel" xml:space="preserve">
-    <value>rounds</value>
-    <comment>Label for completed rounds in an activity</comment>
-  </data>
-  <data name="RoundStarted" xml:space="preserve">
-    <value>🎯 Round {0} started!</value>
-    <comment>Toast message when a new round starts</comment>
-  </data>
-  <data name="RoundsCompleted" xml:space="preserve">
-    <value>Rounds</value>
-    <comment>Label for number of rounds completed in session summary</comment>
-  </data>
-  <data name="WordsMastered" xml:space="preserve">
-    <value>Mastered</value>
-    <comment>Label for number of words mastered in session summary</comment>
-  </data>
-  <data name="TotalTurns" xml:space="preserve">
-    <value>Turns</value>
-    <comment>Label for total turns taken in session summary</comment>
-  </data>
-  <data name="SessionProgress" xml:space="preserve">
-    <value>Session Progress</value>
-    <comment>Header for session progress stats in summary</comment>
-  </data>
-  <data name="ActivityCompleteLabel" xml:space="preserve">
-    <value>Complete!</value>
-    <comment>Label shown when activity is completed</comment>
-  </data>
   <data name="SmartResource" xml:space="preserve">
     <value>Smart Resource</value>
     <comment>Label for auto-generated smart resources</comment>
-  </data>
-  <data name="ReadOnlyResource" xml:space="preserve">
-    <value>This resource is read-only</value>
-    <comment>Message explaining that smart resources cannot be edited</comment>
   </data>
   <data name="NotScheduled" xml:space="preserve">
     <value>Not scheduled</value>
     <comment>SRS review not yet scheduled</comment>
   </data>
-  <data name="DueNow" xml:space="preserve">
-    <value>Due now</value>
-    <comment>SRS review is due now</comment>
-  </data>
   <data name="Tomorrow" xml:space="preserve">
     <value>Tomorrow</value>
     <comment>SRS review due tomorrow</comment>
-  </data>
-  <data name="DaysAway" xml:space="preserve">
-    <value>days</value>
-    <comment>Number of days until review (e.g. "3 days")</comment>
-  </data>
-  <data name="StartPracticing" xml:space="preserve">
-    <value>Start practicing to track progress</value>
-    <comment>Message for unknown words with no progress</comment>
-  </data>
-  <data name="Recognition" xml:space="preserve">
-    <value>recognition</value>
-    <comment>Recognition phase label (multiple choice)</comment>
   </data>
   <data name="Production" xml:space="preserve">
     <value>production</value>
     <comment>Production phase label (text entry)</comment>
   </data>
-  <data name="PhaseRecognition" xml:space="preserve">
-    <value>Recognition Phase</value>
-    <comment>Current learning phase - recognition</comment>
-  </data>
-  <data name="PhaseProduction" xml:space="preserve">
-    <value>Production Phase</value>
-    <comment>Current learning phase - production</comment>
-  </data>
-  <data name="PhaseApplication" xml:space="preserve">
-    <value>Application Phase</value>
-    <comment>Current learning phase - application</comment>
-  </data>
-  <data name="StreakLabel" xml:space="preserve">
-    <value>Streak</value>
-    <comment>Label for current streak count</comment>
-  </data>
-  <data name="StreakDisplay" xml:space="preserve">
-    <value>🔥 Streak: {0}</value>
-    <comment>Display format for streak count with fire emoji</comment>
-  </data>
-  <data name="MasteredWithStreak" xml:space="preserve">
-    <value>🎉 Mastered! 🔥 {0} streak!</value>
-    <comment>Celebration message when word reaches mastery with streak count</comment>
-  </data>
-  <data name="CorrectWithStreak" xml:space="preserve">
-    <value>✓ Correct! 🔥 {0} streak!</value>
-    <comment>Correct answer message with streak count</comment>
-  </data>
-  <data name="FuzzyMatchCorrect" xml:space="preserve">
-    <value>✓ Correct! Full form: {0}</value>
-    <comment>Fuzzy match accepted - shows complete form for learning</comment>
-  </data>
-  <data name="IncorrectStreakReset" xml:space="preserve">
-    <value>✗ Keep practicing!</value>
-    <comment>Incorrect answer message when streak resets</comment>
-  </data>
-  <data name="MigrateProgressButton" xml:space="preserve">
-    <value>Migrate to New Scoring</value>
-    <comment>Button to migrate vocabulary progress to streak-based scoring</comment>
-  </data>
-  <data name="MigrationComplete" xml:space="preserve">
-    <value>Migration Complete!</value>
-    <comment>Message shown after progress migration completes</comment>
-  </data>
-  <data name="ProductionCount" xml:space="preserve">
-    <value>Production: {0}</value>
-    <comment>Display count of production (text entry) correct answers in streak</comment>
-  </data>
   <data name="Settings" xml:space="preserve">
     <value>Settings</value>
     <comment>Settings page title</comment>
   </data>
-  <data name="VoiceAndQuizSettings" xml:space="preserve">
-    <value>Voice and Quiz Preferences</value>
-    <comment>Section header for voice and quiz settings</comment>
-  </data>
-  <data name="VoiceLanguage" xml:space="preserve">
-    <value>Voice Language</value>
-    <comment>Label for language selection in voice settings</comment>
-  </data>
-  <data name="VoiceLanguageDescription" xml:space="preserve">
-    <value>Select the language to configure voice for.</value>
-    <comment>Description of voice language selection</comment>
-  </data>
-  <data name="Loading" xml:space="preserve">
-    <value>Loading</value>
-    <comment>Generic loading indicator text</comment>
-  </data>
-  <data name="PreferredVoice" xml:space="preserve">
-    <value>Preferred Voice</value>
-    <comment>Label for voice selection</comment>
-  </data>
-  <data name="PreferredVoiceDescription" xml:space="preserve">
-    <value>Choose the voice used for audio playback when studying this language.</value>
-    <comment>Description of preferred voice setting</comment>
-  </data>
-  <data name="QuizDirection" xml:space="preserve">
-    <value>Target to Native Language</value>
-    <comment>Label for quiz direction toggle</comment>
-  </data>
-  <data name="QuizDirectionDescription" xml:space="preserve">
-    <value>Show target language and type native (ON) or show native and type target (OFF).</value>
-    <comment>Description of quiz direction setting</comment>
-  </data>
-  <data name="Autoplay" xml:space="preserve">
-    <value>Autoplay Audio</value>
-    <comment>Label for autoplay toggle</comment>
-  </data>
-  <data name="AutoplayDescription" xml:space="preserve">
-    <value>Automatically play audio when new question appears.</value>
-    <comment>Description of autoplay setting</comment>
-  </data>
-  <data name="ShowMnemonic" xml:space="preserve">
-    <value>Show Mnemonic</value>
-    <comment>Label for show mnemonic toggle</comment>
-  </data>
-  <data name="ShowMnemonicDescription" xml:space="preserve">
-    <value>Display mnemonic hints during quiz questions.</value>
-    <comment>Description of show mnemonic setting</comment>
-  </data>
-  <data name="AutoAdvanceDurationDescription" xml:space="preserve">
-    <value>Time in seconds before automatically moving to next question after correct answer.</value>
-    <comment>Description of auto-advance duration setting</comment>
-  </data>
-  <data name="ResetToDefaults" xml:space="preserve">
-    <value>Reset to Defaults</value>
-    <comment>Button to reset all preferences to default values</comment>
-  </data>
-  <data name="DataManagement" xml:space="preserve">
-    <value>Data Management</value>
-    <comment>Section header for data management options</comment>
-  </data>
-  <data name="DataManagementDescription" xml:space="preserve">
-    <value>Export your learning data for backup or analysis.</value>
-    <comment>Description of data management section</comment>
-  </data>
-  <data name="Exporting" xml:space="preserve">
-    <value>Exporting</value>
-    <comment>Status text while exporting data</comment>
-  </data>
-  <data name="ExportComplete" xml:space="preserve">
-    <value>Export complete!</value>
-    <comment>Toast message after successful export</comment>
-  </data>
-  <data name="ExportFailed" xml:space="preserve">
-    <value>Export failed</value>
-    <comment>Toast message when export fails</comment>
-  </data>
-  <data name="DatabaseMigrations" xml:space="preserve">
-    <value>Database Migrations</value>
-    <comment>Section header for database migration utilities</comment>
-  </data>
-  <data name="StreakMigrationTitle" xml:space="preserve">
-    <value>Streak-Based Scoring Migration</value>
-    <comment>Title for streak migration option</comment>
-  </data>
-  <data name="StreakMigrationDescription" xml:space="preserve">
-    <value>Converts all vocabulary progress to the new streak-based scoring system for more accurate mastery tracking.</value>
-    <comment>Description of what streak migration does</comment>
-  </data>
-  <data name="RunMigration" xml:space="preserve">
-    <value>Run Migration</value>
-    <comment>Button to start a migration</comment>
-  </data>
-  <data name="Migrating" xml:space="preserve">
-    <value>Migrating</value>
-    <comment>Status text while migration is running</comment>
-  </data>
-  <data name="MigratingProgress" xml:space="preserve">
-    <value>Migrating vocabulary progress</value>
-    <comment>Status message during migration</comment>
-  </data>
-  <data name="MigrationSuccessCount" xml:space="preserve">
-    <value>Successfully migrated {0} vocabulary records.</value>
-    <comment>Success message with count of migrated records</comment>
-  </data>
-  <data name="MigrationFailed" xml:space="preserve">
-    <value>Migration failed</value>
-    <comment>Error message when migration fails</comment>
-  </data>
-  <data name="About" xml:space="preserve">
-    <value>About</value>
-    <comment>Section header for app info</comment>
-  </data>
-  <data name="TargetFramework" xml:space="preserve">
-    <value>Framework</value>
-    <comment>Label for .NET framework version</comment>
-  </data>
   <data name="ExampleSentences" xml:space="preserve">
     <value>Example Sentences</value>
     <comment>Section header for example sentences</comment>
-  </data>
-  <data name="GenerateWithAI" xml:space="preserve">
-    <value>Generate with AI</value>
-    <comment>Button to generate example sentences using AI</comment>
-  </data>
-  <data name="AddManually" xml:space="preserve">
-    <value>Add Manually</value>
-    <comment>Button to add example sentence manually</comment>
-  </data>
-  <data name="NoExampleSentencesYet" xml:space="preserve">
-    <value>No example sentences yet. Add one to improve encoding strength!</value>
-    <comment>Message when no example sentences exist</comment>
-  </data>
-  <data name="FailedToGenerateSentences" xml:space="preserve">
-    <value>Failed to generate example sentences. Please try again.</value>
-    <comment>Error message when AI generation fails</comment>
-  </data>
-  <data name="NoInternetConnection" xml:space="preserve">
-    <value>No internet connection available. AI generation requires internet access.</value>
-    <comment>Error message when trying to use AI without internet</comment>
-  </data>
-  <data name="SortByEncoding" xml:space="preserve">
-    <value>Sort by Encoding</value>
-    <comment>[US3] Button to sort vocabulary by encoding strength</comment>
-  </data>
-  <data name="FilterByTag" xml:space="preserve">
-    <value>Filter by Tag</value>
-    <comment>[US3] Picker title for tag filtering</comment>
-  </data>
-  <data name="AllTags" xml:space="preserve">
-    <value>All Tags</value>
-    <comment>[US3] Default option in tag filter picker</comment>
-  </data>
-  <data name="SearchSyntaxHint" xml:space="preserve">
-    <value>Search (tag: resource: lemma: status:)</value>
-    <comment>[002-vocab-search] Placeholder text showing available search syntax</comment>
   </data>
   <data name="Tag" xml:space="preserve">
     <value>Tag</value>
@@ -1729,145 +473,13 @@
     <value>Status</value>
     <comment>[002-vocab-search] Filter chip label for status filters</comment>
   </data>
-  <data name="ClearAllFilters" xml:space="preserve">
-    <value>Clear All</value>
-    <comment>[002-vocab-search] Button to clear all active filters</comment>
-  </data>
-  <data name="SelectTag" xml:space="preserve">
-    <value>Select Tag</value>
-    <comment>[002-vocab-search] Title for tag autocomplete popup</comment>
-  </data>
-  <data name="SelectResource" xml:space="preserve">
-    <value>Select Resource</value>
-    <comment>[002-vocab-search] Title for resource autocomplete popup</comment>
-  </data>
-  <data name="SelectStatus" xml:space="preserve">
-    <value>Select Status</value>
-    <comment>[002-vocab-search] Title for status autocomplete popup</comment>
-  </data>
-  <data name="UnnamedResource" xml:space="preserve">
-    <value>Unnamed Resource</value>
-    <comment>[002-vocab-search] Fallback name for resources without a title</comment>
-  </data>
-  <data name="SelectLemma" xml:space="preserve">
-    <value>Select Lemma</value>
-    <comment>[002-vocab-search] Title for lemma autocomplete popup</comment>
-  </data>
-  <data name="StatusKnown" xml:space="preserve">
-    <value>Known</value>
-    <comment>[002-vocab-search] Status filter option for known words</comment>
-  </data>
-  <data name="StatusLearning" xml:space="preserve">
-    <value>Learning</value>
-    <comment>[002-vocab-search] Status filter option for words being learned</comment>
-  </data>
   <data name="StatusUnknown" xml:space="preserve">
     <value>Unknown</value>
     <comment>[002-vocab-search] Status filter option for unknown words</comment>
   </data>
-  <data name="FilterByResource" xml:space="preserve">
-    <value>Filter by Resource</value>
-    <comment>[002-vocab-search] Tooltip for resource filter button</comment>
-  </data>
-  <data name="FilterByLemma" xml:space="preserve">
-    <value>Filter by Lemma</value>
-    <comment>[002-vocab-search] Tooltip for lemma filter button</comment>
-  </data>
-  <data name="FilterByStatus" xml:space="preserve">
-    <value>Filter by Status</value>
-    <comment>[002-vocab-search] Tooltip for status filter button</comment>
-  </data>
-  <data name="NoItemsAvailable" xml:space="preserve">
-    <value>No items available</value>
-    <comment>[002-vocab-search] Message when filter has no available options</comment>
-  </data>
-  <data name="Filter" xml:space="preserve">
-    <value>Filter</value>
-    <comment>[002-vocab-search] Generic filter label</comment>
-  </data>
-  <data name="Apply" xml:space="preserve">
-    <value>Apply</value>
-    <comment>[002-vocab-search] Generic apply label</comment>
-  </data>
-  <data name="VocabQuizPreferences" xml:space="preserve">
-    <value>Vocabulary Quiz Preferences</value>
-    <comment>[001-vocab-quiz-preferences] Title for preferences bottom sheet</comment>
-  </data>
-  <data name="DisplayDirection" xml:space="preserve">
-    <value>Display Direction</value>
-    <comment>[001-vocab-quiz-preferences] Section header for display direction options</comment>
-  </data>
-  <data name="ShowTargetLanguage" xml:space="preserve">
-    <value>Show target language (한국어 → English)</value>
-    <comment>[001-vocab-quiz-preferences] Radio option to show Korean word, answer in English</comment>
-  </data>
-  <data name="ShowNativeLanguage" xml:space="preserve">
-    <value>Show native language (English → 한국어)</value>
-    <comment>[001-vocab-quiz-preferences] Radio option to show English word, answer in Korean</comment>
-  </data>
-  <data name="AudioPlayback" xml:space="preserve">
-    <value>Audio Playback</value>
-    <comment>[001-vocab-quiz-preferences] Section header for audio options</comment>
-  </data>
-  <data name="AutoPlayVocabAudio" xml:space="preserve">
-    <value>Auto-play vocabulary audio</value>
-    <comment>[001-vocab-quiz-preferences] Checkbox label for automatic vocabulary audio</comment>
-  </data>
-  <data name="VoiceSelection" xml:space="preserve">
-    <value>Voice Selection</value>
-    <comment>[001-vocab-quiz-preferences] Label for voice picker dropdown</comment>
-  </data>
-  <data name="SelectVoice" xml:space="preserve">
-    <value>Select voice for audio playback</value>
-    <comment>[001-vocab-quiz-preferences] Placeholder text for voice picker</comment>
-  </data>
-  <data name="AutoPlaySampleAudio" xml:space="preserve">
-    <value>Auto-play sample sentence</value>
-    <comment>[001-vocab-quiz-preferences] Checkbox label for automatic sample sentence audio</comment>
-  </data>
-  <data name="RequiresVocabAudio" xml:space="preserve">
-    <value>(requires vocabulary audio)</value>
-    <comment>[001-vocab-quiz-preferences] Help text showing sample audio dependency</comment>
-  </data>
-  <data name="ConfirmationDisplay" xml:space="preserve">
-    <value>Confirmation Display</value>
-    <comment>[001-vocab-quiz-preferences] Section header for confirmation screen options</comment>
-  </data>
-  <data name="ShowMnemonicImage" xml:space="preserve">
-    <value>Show mnemonic image</value>
-    <comment>[001-vocab-quiz-preferences] Checkbox label for mnemonic image display</comment>
-  </data>
   <data name="SavePreferences" xml:space="preserve">
     <value>Save Preferences</value>
     <comment>[001-vocab-quiz-preferences] Button text to save preference changes</comment>
-  </data>
-  <data name="PreferencesSaveFailed" xml:space="preserve">
-    <value>Failed to save preferences. Please try again.</value>
-    <comment>[001-vocab-quiz-preferences] Error message when preference save fails</comment>
-  </data>
-  <data name="MinimalPairsTitle" xml:space="preserve">
-    <value>Minimal Pairs</value>
-    <comment>[003-minimal-pairs] Page title for minimal pairs activity</comment>
-  </data>
-  <data name="MinimalPairsCreatePair" xml:space="preserve">
-    <value>Create Pair</value>
-    <comment>[003-minimal-pairs] Button to create a new minimal pair</comment>
-  </data>
-  <data name="MinimalPairsStart" xml:space="preserve">
-    <value>Start Practice</value>
-    <comment>[003-minimal-pairs] Button to start practice session</comment>
-  </data>
-  <data name="MinimalPairsModeFocus" xml:space="preserve">
-    <value>Focus</value>
-    <comment>[003-minimal-pairs] Focus mode (single pair)</comment>
-  </data>
-  <data name="MinimalPairsModeMixed" xml:space="preserve">
-    <value>Mixed</value>
-    <comment>[003-minimal-pairs] Mixed mode (multiple pairs)</comment>
-  </data>
-  <data name="MinimalPairsReplay" xml:space="preserve">
-    <value>Replay</value>
-    <comment>[003-minimal-pairs] Button to replay audio prompt</comment>
   </data>
   <data name="MinimalPairsCorrect" xml:space="preserve">
     <value>Correct!</value>
@@ -1877,38 +489,6 @@
     <value>Incorrect</value>
     <comment>[003-minimal-pairs] Feedback for incorrect answer</comment>
   </data>
-  <data name="MinimalPairsSessionSummary" xml:space="preserve">
-    <value>Session Summary</value>
-    <comment>[003-minimal-pairs] Session summary title</comment>
-  </data>
-  <data name="MinimalPairsEmptyState" xml:space="preserve">
-    <value>No minimal pairs yet. Create your first pair to get started!</value>
-    <comment>[003-minimal-pairs] Empty state message</comment>
-  </data>
-  <data name="MinimalPairsSelectFirstWord" xml:space="preserve">
-    <value>Select First Word</value>
-    <comment>[003-minimal-pairs] Prompt to select first vocabulary word</comment>
-  </data>
-  <data name="MinimalPairsSelectSecondWord" xml:space="preserve">
-    <value>Select Second Word</value>
-    <comment>[003-minimal-pairs] Prompt to select second vocabulary word</comment>
-  </data>
-  <data name="MinimalPairsContrastLabel" xml:space="preserve">
-    <value>Contrast Label (optional)</value>
-    <comment>[003-minimal-pairs] Label for optional contrast description</comment>
-  </data>
-  <data name="MinimalPairsCreateSuccess" xml:space="preserve">
-    <value>Pair created successfully!</value>
-    <comment>[003-minimal-pairs] Success message after creating pair</comment>
-  </data>
-  <data name="MinimalPairsCreateFailed" xml:space="preserve">
-    <value>Failed to create pair. It may already exist.</value>
-    <comment>[003-minimal-pairs] Error message when pair creation fails</comment>
-  </data>
-  <data name="MinimalPairsDeleteConfirm" xml:space="preserve">
-    <value>Delete this minimal pair?</value>
-    <comment>[003-minimal-pairs] Confirmation dialog for deleting pair</comment>
-  </data>
   <data name="OfflineAudioUnavailable" xml:space="preserve">
     <value>Audio not available offline. Please connect to the internet.</value>
     <comment>[003-minimal-pairs] Error when audio not cached and offline</comment>
@@ -1916,10 +496,6 @@
   <data name="AudioPlaybackError" xml:space="preserve">
     <value>Audio playback failed. Please try again.</value>
     <comment>[003-minimal-pairs] Generic audio playback error</comment>
-  </data>
-  <data name="Trial" xml:space="preserve">
-    <value>Trial</value>
-    <comment>[003-minimal-pairs] Trial counter label</comment>
   </data>
   <data name="Mode" xml:space="preserve">
     <value>Mode</value>
@@ -1933,23 +509,7 @@
     <value>minutes</value>
     <comment>[003-minimal-pairs] Minutes unit for duration</comment>
   </data>
-  <data name="TapToSelect" xml:space="preserve">
-    <value>Tap to select</value>
-    <comment>Prompt to tap a field to select a value</comment>
-  </data>
-  <data name="Create" xml:space="preserve">
-    <value>Create</value>
-    <comment>Button to create an item</comment>
-  </data>
   <!-- Warmup Conversation Scenarios [002-warmup-scenarios] -->
-  <data name="ChooseScenario" xml:space="preserve">
-    <value>Choose Scenario</value>
-    <comment>[002-warmup-scenarios] Toolbar button to select scenario</comment>
-  </data>
-  <data name="CreateNewScenario" xml:space="preserve">
-    <value>Create New Scenario</value>
-    <comment>[002-warmup-scenarios] Button to create custom scenario</comment>
-  </data>
   <data name="FiniteConversation" xml:space="preserve">
     <value>Ends when complete</value>
     <comment>[002-warmup-scenarios] Label for finite conversation type</comment>
@@ -1957,10 +517,6 @@
   <data name="OpenEndedConversation" xml:space="preserve">
     <value>Continues indefinitely</value>
     <comment>[002-warmup-scenarios] Label for open-ended conversation type</comment>
-  </data>
-  <data name="ConversationComplete" xml:space="preserve">
-    <value>Conversation Complete</value>
-    <comment>[002-warmup-scenarios] Title for conversation complete dialog</comment>
   </data>
   <data name="ScenarioAskName" xml:space="preserve">
     <value>What should I call this scenario?</value>
@@ -1988,66 +544,6 @@ Type: {4}
 
 Ready to practice? Say "yes" to start, or tell me what you'd like to change.</value>
     <comment>[002-warmup-scenarios] Confirmation message with scenario details</comment>
-  </data>
-  <data name="ScenarioUpdated" xml:space="preserve">
-    <value>Scenario updated!</value>
-    <comment>[002-warmup-scenarios] Success message after updating scenario</comment>
-  </data>
-  <data name="CannotEditPredefined" xml:space="preserve">
-    <value>This is a predefined scenario and cannot be edited. You can create a similar custom scenario instead.</value>
-    <comment>[002-warmup-scenarios] Error message when trying to edit predefined scenario</comment>
-  </data>
-  <data name="ScenarioDeleted" xml:space="preserve">
-    <value>Scenario deleted.</value>
-    <comment>[002-warmup-scenarios] Success message after deleting scenario</comment>
-  </data>
-  <data name="DeleteScenarioConfirm" xml:space="preserve">
-    <value>Delete this scenario?</value>
-    <comment>[002-warmup-scenarios] Confirmation for scenario deletion</comment>
-  </data>
-  <data name="ActiveScenario" xml:space="preserve">
-    <value>Active: {0}</value>
-    <comment>[002-warmup-scenarios] Label showing active scenario name</comment>
-  </data>
-  <data name="PredefinedBadge" xml:space="preserve">
-    <value>Predefined</value>
-    <comment>[002-warmup-scenarios] Badge label for predefined scenarios</comment>
-  </data>
-  <data name="ScenarioCancelled" xml:space="preserve">
-    <value>Scenario creation cancelled.</value>
-    <comment>[002-warmup-scenarios] Message when scenario creation is cancelled</comment>
-  </data>
-  <data name="NoActiveScenarioToEdit" xml:space="preserve">
-    <value>No scenario is currently selected to edit.</value>
-    <comment>[002-warmup-scenarios] Message when user tries to edit with no scenario</comment>
-  </data>
-  <data name="EditingScenario" xml:space="preserve">
-    <value>Editing scenario: {0}</value>
-    <comment>[002-warmup-scenarios] Header when editing a scenario</comment>
-  </data>
-  <data name="EditScenarioPrompt" xml:space="preserve">
-    <value>What would you like to change?</value>
-    <comment>[002-warmup-scenarios] Prompt asking what to change</comment>
-  </data>
-  <data name="NoActiveScenarioToDelete" xml:space="preserve">
-    <value>No scenario is currently selected to delete.</value>
-    <comment>[002-warmup-scenarios] Message when user tries to delete with no scenario</comment>
-  </data>
-  <data name="CannotDeletePredefined" xml:space="preserve">
-    <value>Predefined scenarios cannot be deleted.</value>
-    <comment>[002-warmup-scenarios] Message when user tries to delete predefined scenario</comment>
-  </data>
-  <data name="ConversationInputPlaceholder" xml:space="preserve">
-    <value>How do you say this in {0}?</value>
-    <comment>Placeholder text for conversation input, {0} is the target language</comment>
-  </data>
-  <data name="TranslationInputPlaceholder" xml:space="preserve">
-    <value>How do you say this in {0}?</value>
-    <comment>Placeholder text for translation input, {0} is the target language</comment>
-  </data>
-  <data name="Help" xml:space="preserve">
-    <value>Help</value>
-    <comment>Help menu item label in sidebar navigation</comment>
   </data>
   <data name="Nav_Dashboard" xml:space="preserve">
     <value>Dashboard</value>
@@ -7429,14 +5925,6 @@ For example: {0} ...</value>
   <data name="PlanItemNumberDrillDesc" xml:space="preserve">
     <value>Build automaticity with Korean number systems</value>
     <comment>Plan item description for NumberDrill activity</comment>
-  </data>
-  <data name="NumberDrillDisambiguateTitle" xml:space="preserve">
-    <value>Disambiguate the System</value>
-    <comment>Title for Disambiguate sub-mode in NumberDrill</comment>
-  </data>
-  <data name="NumberDrillDisambiguateInstructions" xml:space="preserve">
-    <value>Choose the correct number system (Native or Sino) for each context</value>
-    <comment>Instructions for Disambiguate sub-mode</comment>
   </data>
   <data name="NumberDrillSubmitBoth" xml:space="preserve">
     <value>Submit Both</value>
