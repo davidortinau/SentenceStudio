@@ -1889,9 +1889,9 @@ public sealed class CoachSessionService : ICoachSessionService
 
     /// <summary>
     /// <see cref="CoachEmptyAnnouncement.IsOne"/> for this learner: an announcement is written in
-    /// their display language, so only that language's phrases are read (issue 330), and never
-    /// in the language they study, so for a display language with no phrases of its own that
-    /// language's are left out (issue 360). The phrases of every language are read first, because
+    /// their display language, so that language's phrases are read (issues 330 and 460), and
+    /// never in the language they study, so for a display language that is neither English nor
+    /// Korean that language's are left out (issue 360). The phrases of every language are read first, because
     /// a reply none of them finds is not one in any language, and that is nearly every reply: it
     /// then costs no read of the learner's languages.
     /// </summary>
