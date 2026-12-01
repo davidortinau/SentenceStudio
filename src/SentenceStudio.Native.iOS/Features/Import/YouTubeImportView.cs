@@ -466,7 +466,12 @@ internal static class YouTubeImportView
             VideoImportStatus.Failed => (style.Appearance.Danger, LightBadgeText, "xmark.circle", text("Import_Failed")),
             _ => (style.Appearance.BootstrapSecondary, LightBadgeText, "questionmark.circle", text("Unknown"))
         };
-        var content = Views.HStack(Views.Image(symbol), style.Text(Views.Text(label), SourceTextRole.BadgeSmall));
+        // The badge's text colour goes on the words themselves and on the badge: style.Text gives
+        // a text its own colour (the page's), and the colour nearest a text is the one drawn, so
+        // set on the badge alone it reached only the icon (issue 420).
+        var content = Views.HStack(Views.Image(symbol),
+            style.Text(Views.Text(label), SourceTextRole.BadgeSmall)
+                .WithForegroundColor(foreground.Light, foreground.Dark));
         content.Spacing = 3;
         if (status >= VideoImportStatus.FetchingTranscript && status < VideoImportStatus.Completed)
             content.Add(Views.IndeterminateProgress(label).WithTintColor(foreground.Light, foreground.Dark));
