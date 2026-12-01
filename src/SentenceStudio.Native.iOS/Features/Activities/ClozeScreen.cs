@@ -91,8 +91,8 @@ internal sealed class ClozeScreen : IActivityScreen
             default:
                 // Empty, Error and Blocked offer only Go Back (source empty state).
                 var empty = state.Phase == NativePhase.Empty;
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeClozeText.NoSentences)),
-                        SourceTextRole.Body1, empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(empty,
+                        text(state.ErrorKey ?? NativeClozeText.NoSentences), text)
                     .WithAccessibilityIdentifier(empty ? NativeClozeAccess.Empty : NativeClozeAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeClozeText.GoBack), _host.Exit)
                     .WithAccessibilityIdentifier(NativeClozeAccess.EmptyBack));
@@ -141,8 +141,8 @@ internal sealed class ClozeScreen : IActivityScreen
         if (style.MessageBanners(state.Notice, text, NativeClozeAccess.Notice) is { } banner)
             yield return banner;
         if (state.ErrorKey is { } error)
-            yield return style.Text(Views.Text(text(error)), SourceTextRole.Body2,
-                    SourceTextTone.Danger)
+            yield return style.InlineMessage(NativeMessageKind.Error, text(error), text,
+                    compact: true)
                 .WithAccessibilityIdentifier(NativeClozeAccess.Error);
     }
 

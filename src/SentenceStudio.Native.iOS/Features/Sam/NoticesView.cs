@@ -125,6 +125,7 @@ internal static class NoticesView
     private static string Symbol(NativeNotice notice) => notice.Kind switch
     {
         NativeNoticeKind.Sync => notice.Active ? "icloud.slash" : "checkmark.icloud",
+        NativeNoticeKind.Problem => "exclamationmark.triangle",
         _ => "bell"
     };
 

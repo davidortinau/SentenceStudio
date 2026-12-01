@@ -155,8 +155,8 @@ internal sealed class ShadowingScreen : IActivityScreen
             default:
                 // Empty, Blocked and Error offer only Go Back (source empty state).
                 var empty = state.Phase == NativePhase.Empty;
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeShadowingText.NoSentences)),
-                        SourceTextRole.Body1, empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(empty,
+                        text(state.ErrorKey ?? NativeShadowingText.NoSentences), text)
                     .WithAccessibilityIdentifier(empty ? NativeShadowingAccess.Empty : NativeShadowingAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeShadowingText.GoBack), _host.Exit)
                     .WithAccessibilityIdentifier(NativeShadowingAccess.EmptyBack));

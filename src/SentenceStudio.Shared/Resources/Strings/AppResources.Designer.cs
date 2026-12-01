@@ -11110,11 +11110,47 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to That did not work. Please try again. The details are kept in Notifications..
+        /// </summary>
+        internal static string NativeCommon_ActionFailed {
+            get {
+                return ResourceManager.GetString("NativeCommon_ActionFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connection was interrupted before that finished. Please try again..
+        /// </summary>
+        internal static string NativeCommon_ActionInterrupted {
+            get {
+                return ResourceManager.GetString("NativeCommon_ActionInterrupted", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connection was interrupted before this finished loading. Tap Retry to load it again..
+        /// </summary>
+        internal static string NativeCommon_ConnectionInterrupted {
+            get {
+                return ResourceManager.GetString("NativeCommon_ConnectionInterrupted", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Could not save. Try again..
         /// </summary>
         internal static string NativeCommon_SaveFailed {
             get {
                 return ResourceManager.GetString("NativeCommon_SaveFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Something went wrong on this screen. Tap Retry to load it again. The details are kept in Notifications..
+        /// </summary>
+        internal static string NativeCommon_SomethingWentWrong {
+            get {
+                return ResourceManager.GetString("NativeCommon_SomethingWentWrong", resourceCulture);
             }
         }
 
@@ -11565,6 +11601,33 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeNotice_NeedsAttention {
             get {
                 return ResourceManager.GetString("NativeNotice_NeedsAttention", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The app did not expect this error: {0}. Trying again usually works. Nothing was sent anywhere..
+        /// </summary>
+        internal static string NativeNotice_ProblemBody {
+            get {
+                return ResourceManager.GetString("NativeNotice_ProblemBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Something went wrong.
+        /// </summary>
+        internal static string NativeNotice_ProblemTitle {
+            get {
+                return ResourceManager.GetString("NativeNotice_ProblemTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Something went wrong on Study.
+        /// </summary>
+        internal static string NativeNotice_StudyProblemTitle {
+            get {
+                return ResourceManager.GetString("NativeNotice_StudyProblemTitle", resourceCulture);
             }
         }
 

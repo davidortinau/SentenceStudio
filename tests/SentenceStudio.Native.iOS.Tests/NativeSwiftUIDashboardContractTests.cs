@@ -135,7 +135,7 @@ public sealed class NativeSwiftUIDashboardContractTests
     {
         var feature = Source("Features/Dashboard/TodaysPlanView.cs");
         var dashboard = Source("Features/Dashboard/DashboardView.cs");
-        Assert.Contains("Views.Text(DashboardView.DashboardErrorText(state.ErrorKey, text))",
+        Assert.Contains("DashboardView.DashboardErrorText(state.ErrorKey, text), text)",
             feature);
         Assert.Contains("key == NativeText.PlanError", dashboard);
         Assert.Contains("string.Format(CultureInfo.CurrentCulture, localized,",

@@ -318,6 +318,8 @@ internal sealed partial class ApplicationController : IDisposable
                 {
                     _busy = wasBusy;
                 }
+                // The first load can be the one the phone cut off (the app opened, then left).
+                ReloadStudyIfDue();
                 // The owner and their profile pointer are both in place now. Whatever is still
                 // unconfirmed is tried at once; with nothing pending the monitor says so, which
                 // ends a sync notice kept from an earlier run of the app.
@@ -1315,12 +1317,15 @@ internal sealed partial class ApplicationController : IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Native iOS SwiftUI action failed.");
+            // Where the learner was is in the line, so the log alone tells which screen
+            // showed the failure and what it had been doing.
+            _logger?.LogError(ex,
+                "Native iOS SwiftUI action failed at {Destination} on tab {Tab} (Study {StudyPhase}, scene {ScenePhase}).",
+                _destination, NativeTabs.Name(_selectedTab), _dashboardState.Phase, _scenePhase);
             if (onFailure is not null)
                 onFailure();
             else if (_destination == NativeDestination.Dashboard)
-                _dashboardState = _dashboardState with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.PlanError };
+                OnShellActionFailed(ex);
             else if (_destination is NativeDestination.VocabularyQuiz
                 or NativeDestination.QuizSummary)
                 _quizState = _quizState with {
@@ -1336,6 +1341,7 @@ internal sealed partial class ApplicationController : IDisposable
         finally
         {
             _busy = false;
+            ReloadStudyIfDue();
             var queuedNavigation = _quizNavigationAfterAudio;
             _quizNavigationAfterAudio = QuizAudioNavigation.None;
             try

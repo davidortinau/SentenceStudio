@@ -209,6 +209,12 @@ internal sealed class SourceUiAppearance
         new(LightColors.InfoAlert.Text, DarkColors.InfoAlert.Text);
     internal SourceColorPair InfoAlertBorder =>
         new(LightColors.InfoAlert.Border, DarkColors.InfoAlert.Border);
+    internal SourceColorPair WarningAlertFill =>
+        new(LightColors.WarningAlert.Fill, DarkColors.WarningAlert.Fill);
+    internal SourceColorPair WarningAlertText =>
+        new(LightColors.WarningAlert.Text, DarkColors.WarningAlert.Text);
+    internal SourceColorPair WarningAlertBorder =>
+        new(LightColors.WarningAlert.Border, DarkColors.WarningAlert.Border);
     internal double BootstrapRadius => Selection.ThemeId switch
     {
         "sketchy" => 25,

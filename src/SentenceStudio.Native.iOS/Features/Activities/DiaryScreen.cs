@@ -143,8 +143,8 @@ internal sealed class DiaryScreen : IActivityScreen
         var list = state.List;
         if (state.Phase is NativePhase.Blocked or NativePhase.Error)
         {
-            items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeDiaryText.Unavailable)),
-                    SourceTextRole.Body1, SourceTextTone.Danger)
+            items.Add(style.InlineMessage(NativeMessageKind.Error,
+                    text(state.ErrorKey ?? NativeDiaryText.Unavailable), text)
                 .WithAccessibilityIdentifier(NativeDiaryAccess.Error));
             items.Add(style.SecondaryButton(text(NativeDiaryText.GoBack), _host.Exit)
                 .WithAccessibilityIdentifier(NativeDiaryAccess.GoBack));

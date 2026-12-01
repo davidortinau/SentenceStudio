@@ -49,8 +49,9 @@ internal static class LearningResourceView
             && !(state.IsSmartResource
                 && state.Phase == NativeResourceDetailPhase.ReadOnly
                 && error == "ResourceEdit_AutoUpdated"))
-            notices.Add(style.Text(Views.Text(FormatError(error, text)),
-                    SourceTextRole.Body2, SourceTextTone.Danger)
+            notices.Add(style.InlineMessage(NativeMessageKind.Error, FormatError(error, text), text,
+                    compact: true)
+                .WithListRowBackgroundHidden()
                 .WithAccessibilityIdentifier(state.Phase == NativeResourceDetailPhase.Conflict
                     ? NativeAccess.ResourceConflict : "native.resources.form.error"));
         if (unavailable)

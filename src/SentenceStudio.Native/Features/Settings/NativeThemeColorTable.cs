@@ -27,7 +27,7 @@ internal sealed record NativeThemeColors(
     string SecondarySurface, string CardSurface, string Border,
     string ElevatedSurface, string OnPrimary,
     NativeThemeAlertColors SuccessAlert, NativeThemeAlertColors DangerAlert,
-    NativeThemeAlertColors InfoAlert)
+    NativeThemeAlertColors InfoAlert, NativeThemeAlertColors WarningAlert)
 {
     /// <summary>
     /// True when the page is darker than its text. Bootswatch Slate and Vapor keep a
@@ -65,7 +65,8 @@ internal static class NativeThemeColorTable
         return new(brand.Primary.Hex, brand.Accent.Hex, Secondary(theme.Id, dark),
             brand.Surface.Hex, css.Text, css.SecondaryText, css.TertiaryText,
             css.SecondarySurface, css.CardSurface, css.Border, css.ElevatedSurface,
-            css.OnPrimary, alerts.Success, alerts.Danger, alerts.Info);
+            css.OnPrimary, alerts.Success, alerts.Danger, alerts.Info,
+            WarningAlert(theme.Id, dark));
     }
 
     /// <summary>Opaque <paramref name="foreground"/> at <paramref name="opacity"/> over <paramref name="background"/>.</summary>
@@ -192,5 +193,24 @@ internal static class NativeThemeColorTable
                 new("#072A2F", "#7AE4F4", "#147E8E")),
         _ => throw new ArgumentOutOfRangeException(nameof(theme), theme,
             "The theme colour table has no alert mapping for this theme.")
+    };
+
+    // The warning variant of the same alert tokens (--bs-warning-bg-subtle,
+    // --bs-warning-text-emphasis, --bs-warning-border-subtle). Sketchy and Vapor keep
+    // stock Bootstrap's values. Order: fill, text, border.
+    private static NativeThemeAlertColors WarningAlert(string theme, bool dark) => (theme, dark) switch
+    {
+        ("seoul-pop" or "ocean" or "forest" or "sunset" or "monochrome" or "sketchy" or "vapor", false) =>
+            new("#FFF3CD", "#664D03", "#FFE69C"),
+        ("seoul-pop" or "ocean" or "forest" or "sunset" or "monochrome" or "sketchy" or "vapor", true) =>
+            new("#332701", "#FFDA6A", "#997404"),
+        ("flatly", false) => new("#FDEBD0", "#613E07", "#FAD7A0"),
+        ("flatly", true) => new("#311F04", "#F8C471", "#925E0B"),
+        ("slate", false) => new("#FEEACD", "#633B02", "#FCD49B"),
+        ("slate", true) => new("#321E01", "#FBBF6A", "#955904"),
+        ("brite", false) => new("#FFF4CC", "#665000", "#FFE999"),
+        ("brite", true) => new("#332800", "#FFDD66", "#997700"),
+        _ => throw new ArgumentOutOfRangeException(nameof(theme), theme,
+            "The theme colour table has no warning alert mapping for this theme.")
     };
 }

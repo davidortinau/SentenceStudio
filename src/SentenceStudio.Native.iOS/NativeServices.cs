@@ -46,7 +46,13 @@ public sealed class NativeServices : IDisposable
         var endpoint = NativeApiEndpoint.FromAssembly();
 
         var services = new ServiceCollection();
-        services.AddLogging(logging => logging.AddConsole().SetMinimumLevel(LogLevel.Information));
+        // The console is what a simulator run shows; a phone discards it, so the app's log
+        // is also kept in a file in the app's container (NativeAppLog).
+        services.AddLogging(logging =>
+        {
+            logging.AddConsole().SetMinimumLevel(LogLevel.Information);
+            NativeAppLog.AddTo(logging);
+        });
         // One database (and CoreSync store) per signed-in owner; the existing
         // file stays in place for the owner its rows prove.
         var preview = PreviewSchemaEnabled();
@@ -141,7 +147,9 @@ public sealed class NativeServices : IDisposable
         services.AddSentenceStudioNativeSlice();
         if (endpoint is not null)
             services.AddOwnerBoundNativeSyncReadiness();
-        return new NativeServices(services.BuildServiceProvider(validateScopes: true), database);
+        var provider = services.BuildServiceProvider(validateScopes: true);
+        NativeAppLog.WatchUnhandled(provider.GetRequiredService<ILogger<NativeServices>>());
+        return new NativeServices(provider, database);
     }
 
     /// <summary>

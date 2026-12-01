@@ -134,27 +134,19 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
                 appearance.ListRowSurface.Dark, radius,
                 appearance.Border.Light, appearance.Border.Dark, 1);
 
-    internal SwiftView Alert(SwiftView text, bool success, bool compact = false)
-    {
-        var fill = success
-            ? appearance.SuccessAlertFill : appearance.DangerAlertFill;
-        var foreground = success
-            ? appearance.SuccessAlertText : appearance.DangerAlertText;
-        var border = success
-            ? appearance.SuccessAlertBorder : appearance.DangerAlertBorder;
-        var verticalPadding = compact ? 8 : 16;
-        return text.WithForegroundColor(foreground.Light, foreground.Dark)
-            .WithPadding(verticalPadding, 16, verticalPadding, 16)
-            .WithFlexibleWidth()
-            .WithRoundedSurface(fill.Light, fill.Dark, appearance.BootstrapRadius,
-                border.Light, border.Dark, 1);
-    }
+    internal SwiftView Alert(SwiftView text, bool success, bool compact = false) =>
+        Alert(text, success ? NativeMessageKind.Success : NativeMessageKind.Error, compact);
 
-    internal SwiftView InfoAlert(SwiftView content, bool compact = false)
+    internal SwiftView InfoAlert(SwiftView content, bool compact = false) =>
+        Alert(content, NativeMessageKind.Info, compact);
+
+    /// <summary>
+    /// The theme's alert surface for one kind of message: the web's Bootstrap alert tokens
+    /// (subtle fill, emphasis text, subtle border) for the selected theme and mode.
+    /// </summary>
+    internal SwiftView Alert(SwiftView content, NativeMessageKind kind, bool compact = false)
     {
-        var fill = appearance.InfoAlertFill;
-        var foreground = appearance.InfoAlertText;
-        var border = appearance.InfoAlertBorder;
+        var (fill, foreground, border) = AlertColors(kind);
         var verticalPadding = compact ? 8 : 16;
         return content.WithForegroundColor(foreground.Light, foreground.Dark)
             .WithPadding(verticalPadding, 16, verticalPadding, 16)
@@ -162,6 +154,19 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
             .WithRoundedSurface(fill.Light, fill.Dark, appearance.BootstrapRadius,
                 border.Light, border.Dark, 1);
     }
+
+    internal (SourceColorPair Fill, SourceColorPair Text, SourceColorPair Border) AlertColors(
+        NativeMessageKind kind) => kind switch
+    {
+        NativeMessageKind.Success => (appearance.SuccessAlertFill,
+            appearance.SuccessAlertText, appearance.SuccessAlertBorder),
+        NativeMessageKind.Info => (appearance.InfoAlertFill,
+            appearance.InfoAlertText, appearance.InfoAlertBorder),
+        NativeMessageKind.Warning => (appearance.WarningAlertFill,
+            appearance.WarningAlertText, appearance.WarningAlertBorder),
+        _ => (appearance.DangerAlertFill,
+            appearance.DangerAlertText, appearance.DangerAlertBorder)
+    };
 
     internal SwiftView PrimaryButton(string title, Action action,
         bool fullWidth = false,

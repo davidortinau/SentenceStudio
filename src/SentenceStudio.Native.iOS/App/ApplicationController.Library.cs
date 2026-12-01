@@ -22,6 +22,16 @@ internal static class NativeTabs
     internal const int Settings = 2;
     /// <summary>Sam's slot (a search-role tab): selecting it opens Sam and keeps the current tab.</summary>
     internal const int Sam = 3;
+
+    /// <summary>The tab's name for a log line.</summary>
+    internal static string Name(int tab) => tab switch
+    {
+        Study => nameof(Study),
+        Library => nameof(Library),
+        Settings => nameof(Settings),
+        Sam => nameof(Sam),
+        _ => tab.ToString(System.Globalization.CultureInfo.InvariantCulture)
+    };
 }
 
 /// <summary>The Library list rows, in list order; each row pushes its page.</summary>
@@ -60,6 +70,9 @@ internal sealed partial class ApplicationController
         }
         _selectedTab = index is NativeTabs.Library or NativeTabs.Settings
             ? index : NativeTabs.Study;
+        // A Study whose load the trip away broke is reloaded once the learner is looking at it.
+        if (_selectedTab == NativeTabs.Study)
+            ReloadStudyIfDue();
         if (_selectedTab == NativeTabs.Library)
         {
             // The owner's resources (the Resources row's count, and the Resources page when

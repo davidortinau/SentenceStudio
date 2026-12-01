@@ -114,8 +114,7 @@ internal sealed class VideoWatchingScreen : IActivityScreen
                         ? string.Format(CultureInfo.CurrentCulture,
                             text(state.ErrorKey ?? NativeVideoWatchingText.NoVideo), argument)
                         : text(state.ErrorKey ?? NativeVideoWatchingText.NoVideo);
-                items.Add(style.Text(Views.Text(message), SourceTextRole.Body1,
-                        empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(empty, message, text)
                     .WithAccessibilityIdentifier(empty ? NativeVideoWatchingAccess.Empty
                         : NativeVideoWatchingAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeVideoWatchingText.GoBack), _host.Exit)

@@ -49,6 +49,10 @@ public static class NativeText
     public const string PlanError = "Dashboard_UnableToLoadPlan";
     public const string PlanGenerationError = "Dashboard_UnableToGeneratePlan";
     public const string PlanNetworkError = "Dashboard_NetworkErrorTryAgain";
+    /// <summary>A request was cut off (the app left the foreground, the connection dropped): not "unexpected".</summary>
+    public const string ConnectionInterrupted = "NativeCommon_ConnectionInterrupted";
+    /// <summary>An error no screen recognised: said plainly, with Retry, and kept as a notice in Sam.</summary>
+    public const string SomethingWentWrong = "NativeCommon_SomethingWentWrong";
     public const string NumberInsightError = "NativeDashboard_NumbersUnavailable";
     public const string VocabInsightError = "NativeDashboard_VocabUnavailable";
     public const string Regenerate = "Dashboard_RegeneratePlan";

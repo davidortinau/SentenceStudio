@@ -82,9 +82,8 @@ internal sealed class NumberDrillScreen : IActivityScreen
             case NativePhase.Empty:
             case NativePhase.Blocked:
             case NativePhase.Error:
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeNumberDrillText.Unavailable)),
-                        SourceTextRole.Body1,
-                        state.Phase == NativePhase.Empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(state.Phase == NativePhase.Empty,
+                        text(state.ErrorKey ?? NativeNumberDrillText.Unavailable), text)
                     .WithAccessibilityIdentifier(state.Phase == NativePhase.Empty
                         ? NativeNumberDrillAccess.Gate : NativeNumberDrillAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeNumberDrillText.GoBack), _host.Exit)
