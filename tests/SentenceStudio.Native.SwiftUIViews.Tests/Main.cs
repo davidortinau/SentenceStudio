@@ -3329,6 +3329,50 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count} turns: {string.Join("; ", faults)}.");
     }),
+    // Issue 430: the scene no longer draws the open import page again for a width, so what the
+    // width shapes on it has to follow in place. Besides the history rows (the case above) and
+    // the fonts, that is the Single Video tab's transcript editor: its least height is twelve
+    // lines of the input font, which is 16 points up to 768 and 14 above. The tab is built at
+    // one width, the width changes as ApplicationScene.ViewportChanged makes it, and the
+    // mounted editor must then have the least height of one built fresh at the new width.
+    // 768 itself is on the list: the font changes above it and the scene's breakpoint is from
+    // it. The page's method is looked up by name, so that this case builds against the code
+    // from before the method was there and fails on the height.
+    ("YouTube import page: a width change gives the open Single Video tab's transcript editor the new width's height, both ways (issue 430)", () =>
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        using var import = new YouTubeImportCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeImportCoordinator>.Instance);
+        var opens = new YouTubeImportActions(_ => { }, null, null);
+        var video = new YouTubeImportState(true, false, YouTubeImportTab.SingleVideo, "https://youtu.be/a",
+            false, false, false, false, [new(0, "ko", "Korean", false)], 0, "오늘은 날씨가 맑아요.", null, null,
+            false, [], false, [], 0, null, []);
+        var changed = typeof(YouTubeImportView).GetMethod("WidthChanged", flags);
+        var faults = new List<string>();
+        var turns = 0;
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (from, to) in new[] { (375d, 844d), (844d, 375d), (768d, 1024d), (1024d, 768d), (375d, 768d) })
+        {
+            turns++;
+            var appearance = SourceUiAppearance.FromSelection(AppearanceSelection.Default.WithFontScale(scale));
+            SwiftView Tab(SourceUiStyle look) =>
+                Views.VStack([.. (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod("SingleVideo", flags)!
+                    .Invoke(null, [import, video, look, (Func<string, string>)(key => key), opens])!]);
+            double? Height(SwiftView tab) => (Find(tab, "native.import.youtube.transcript")
+                ?? throw new Exception("The Single Video tab has no transcript editor.")).MinimumHeight;
+            var look = new SourceUiStyle(appearance, from);
+            using var mounted = Tab(look);
+            var before = Height(mounted);
+            look.ViewportWidth = to;
+            SourceUiStyle.RefreshTypography(mounted, appearance, to);
+            changed?.Invoke(null, [mounted, look]);
+            using var fresh = Tab(new SourceUiStyle(appearance, to));
+            if (Height(mounted) is not { } after || Height(fresh) is not { } wanted || Math.Abs(after - wanted) > 0.01)
+                faults.Add($"at text size {scale:0.##}, from {from} to {to} points the editor is at least {Height(mounted):0.#} high ({before:0.#} before); one built at {to} is {Height(fresh):0.#}");
+        }
+        if (faults.Count > 0)
+            throw new Exception($"{faults.Count} of {turns} width changes: {string.Join("; ", faults)}.");
+    }),
     // Issue 354: Retry's label was a Text with no role, so it drew in the system font at the
     // system's size whatever the app's text size was (the source button is btn-sm, whose text
     // follows the page). This takes Retry out of the pages' own rows (the import row and the

@@ -5,6 +5,7 @@ using Microsoft.SwiftUI;
 using SentenceStudio.Native.iOS.Features.Browse;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native.iOS.Features.Dashboard;
+using SentenceStudio.Native.iOS.Features.Import;
 using SentenceStudio.Native.iOS.Features.LearningResources;
 using SentenceStudio.Native.iOS.Features.Quiz;
 using SentenceStudio.Native.iOS.Features.Sam;
@@ -901,6 +902,11 @@ internal sealed partial class ApplicationScene : IDisposable
                 _app.VocabularyPageWidth ?? width, _style.TextScale));
         if (Find(_dashboardSlot, "native.dashboard.chooseown.grid") is { } activityGrid)
             activityGrid.GridColumns = SourceUiLayout.ActivityColumns(width, _style.TextScale);
+        // The open YouTube import page is not drawn again for a width (issue 430): its
+        // transcript editor's height follows here, at every width, because the input font it
+        // counts lines of changes above 768 points and the breakpoint below is from 768.
+        if (_youTubeSlot is not null && _app.IsYouTubeImportOpen)
+            YouTubeImportView.WidthChanged(_youTubeSlot, _style);
         if (crossedDesktopBreakpoint)
         {
             if (_app.IsVocabularyFilterPresented)
