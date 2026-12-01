@@ -1043,8 +1043,9 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// <c>Proposed</c>, so the caller runs out of re-reads without ever seeing a settled row.
     /// </para>
     /// <para>
-    /// Three things are pinned. What the learner is told: nothing is carrying the change out, so
-    /// the refusal must not say that something is. What an operator can read: one audit row with
+    /// Three things are pinned, all at the ledger. The refusal's reason, which the API returns as
+    /// its problem's detail and the clients do not display: nothing is carrying the change out,
+    /// so it must not say that something is. What an operator can read: one audit row with
     /// <see cref="CoachWriteFailureCodes.ClaimLost"/>, and neither of the codes that mean a write
     /// may have happened. And that "try again" is true: the proposal is still open, and the same
     /// secret confirms it once the row holds still.
@@ -1069,7 +1070,7 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
 
             refusal.Reason.Should().Be(
                 "This change could not be approved just now. Try again.",
-                "nothing is carrying the change out, so the learner is not told that something is");
+                "nothing is carrying the change out, so the reason does not say that something is");
         }
 
         spoiler.Spoiled.Should().Be(

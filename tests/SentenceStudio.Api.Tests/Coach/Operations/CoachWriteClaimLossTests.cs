@@ -7,7 +7,8 @@ using SentenceStudio.Api.Coach.Tools;
 namespace SentenceStudio.Api.Tests.Coach.Operations;
 
 /// <summary>
-/// What an approval is told, and what the audit records, when it loses the claim on every attempt.
+/// The reason the ledger refuses with, and what the audit records, when an approval loses the
+/// claim on every attempt.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,7 +20,9 @@ namespace SentenceStudio.Api.Tests.Coach.Operations;
 /// </para>
 /// <para>
 /// Exactly-once under real contention is a claim about PostgreSQL and stays with the race tests.
-/// This pins only what follows a claim that changed no row.
+/// This pins only what follows a claim that changed no row, and at the ledger: the reason is the
+/// detail of the API's problem, and the clients show their own text for a refused approval
+/// (<c>Coach_WriteRefused</c>), so no screen is tested here.
 /// </para>
 /// </remarks>
 public sealed class CoachWriteClaimLossTests : IDisposable
@@ -53,7 +56,7 @@ public sealed class CoachWriteClaimLossTests : IDisposable
 
             refusal.Reason.Should().Be(
                 "This change could not be approved just now. Try again.",
-                "nothing is carrying the change out, so the learner is not told that something is");
+                "nothing is carrying the change out, so the reason does not say that something is");
         }
 
         spoiler.Spoiled.Should().Be(

@@ -881,12 +881,16 @@ public sealed class CoachWriteOperationService : ICoachWriteProposer
                 // a normal outcome of two learners' tabs racing and an unrecorded execution is
                 // not: an operator reading the audit has to be able to tell them apart.
                 //
-                // The words do not say the change is being carried out, because here that is not
-                // known. The row was Proposed at this attempt's read and moved before its claim,
-                // and what moved it may have been another approval or a writer that left it
-                // Proposed (issuing a confirmation again moves the version and not the status).
-                // So the learner is told what is true either way: this approval did not go
-                // through, and asking again is answered from whatever the row then says.
+                // The reason does not say the change is being carried out, because here that is
+                // not known. The row was Proposed at this attempt's read and moved before its
+                // claim, and what moved it may have been another approval or a writer that left
+                // it Proposed (issuing a confirmation again moves the version and not the status).
+                // So the reason says what is true either way: this approval did not go through,
+                // and asking again is answered from whatever the row then says.
+                //
+                // The reason is the detail of the API's 422 problem, not words on a screen. The
+                // clients choose their text by the status code alone (Coach_WriteRefused, "That
+                // change could not be applied.") and keep the detail for diagnostics.
                 await AuditClaimLossAsync(owner, conversationId, operationId, cancellationToken)
                     .ConfigureAwait(false);
                 throw Refused(record.ToolName, "This change could not be approved just now. Try again.");
