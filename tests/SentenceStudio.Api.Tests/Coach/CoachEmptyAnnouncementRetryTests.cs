@@ -156,6 +156,12 @@ public class CoachEmptyAnnouncementRetryTests
     [InlineData("三个例句如下。", Chinese)]
     [InlineData("好的！下面是三个例句。", Chinese)]
     [InlineData("**Aquí tienes tres frases de ejemplo.**", Spanish)]
+    // 以下 where it bounds nothing is still "the following": after a clause mark, a colon or a
+    // Japanese particle, and inside emphasis.
+    [InlineData("例文を以下に示します。", Japanese)]
+    [InlineData("**以下は例文です。**", Japanese)]
+    [InlineData("好的，以下是三个例句。", Chinese)]
+    [InlineData("注意：以下是三个例句。", Chinese)]
     // A display language that still has no phrases of its own reads what it read before.
     [InlineData("Here are three example sentences that use it.", Italian)]
     public async Task An_announcement_with_nothing_after_it_is_asked_for_once_more_and_the_answer_is_shown(
@@ -330,6 +336,42 @@ public class CoachEmptyAnnouncementRetryTests
 
         shown.Should().Equal(reply);
         harness.Coach.RunCount.Should().Be(1);
+    }
+
+    // Issue 460, the review of pull request 595: 以下 after a level or a quantity is "at most",
+    // and the reply is a complete answer. Read as an announcement, it was asked for again and the
+    // second reply, here a blank one, was shown and stored in its place.
+    [Theory]
+    [InlineData(Japanese, "この表現はA2以下です。")]
+    [InlineData(Japanese, "この単語はN5 以下のレベルです。")]
+    [InlineData(Japanese, "答えは3文字以下です。")]
+    [InlineData(Japanese, "難しさはA2か、それ以下です。")]
+    [InlineData(Chinese, "这个词的难度是A2以下。")]
+    [InlineData(Chinese, "这个词的难度是 A2 以下。")]
+    [InlineData(Chinese, "这个词适合三级以下的学习者。")]
+    [InlineData(Chinese, "这个词的难度是 **A2 以下**。")]
+    public async Task A_level_or_a_quantity_given_with_the_word_for_at_most_is_shown_and_stored_as_written(
+        string displayLanguageTag, string reply)
+    {
+        using var harness = new CoachConversationHarness();
+        harness.App.Languages.Profile = new SentenceStudio.Api.Coach.Application.CoachLanguageProfile(
+            TargetLanguageTag: Korean,
+            DisplayLanguageTag: displayLanguageTag,
+            NativeLanguageTag: displayLanguageTag);
+        var conversationId = await harness.CreateConversationAsync();
+        harness.Coach.Script.Enqueue(Reply(reply));
+        harness.Coach.Script.Enqueue(Reply(string.Empty));
+
+        var turn = await harness.TurnAsync(conversationId, Ask);
+
+        turn.IsOk.Should().BeTrue(turn.Detail);
+        turn.Value!.Result!.Messages.Select(message => message.Text).Should().Equal(reply);
+        harness.Coach.RunCount.Should().Be(1);
+
+        var ledger = await harness.LedgerAsync(conversationId);
+        ledger.Select(message => (message.Role, message.Payload!.Text)).Should().Equal(
+            (CoachMessageRole.Learner, Ask),
+            (CoachMessageRole.Coach, reply));
     }
 
     // Issue 330, the cost of it: an announcement written in the other language is no longer read.

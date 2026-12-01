@@ -17,8 +17,9 @@ namespace SentenceStudio.Api.Coach.Application;
 /// </para>
 /// <para>
 /// It reads the model's own reply only, and decides one thing: whether the session service asks
-/// the model once more. It never changes or refuses a reply, so a wrong yes costs one model call
-/// and a wrong no shows the reply as before.
+/// the model once more. It never changes or refuses a reply itself. A wrong no shows the reply as
+/// before. A wrong yes costs one model call, and the second reply is then shown and stored in
+/// place of the first, so a complete answer read as an announcement can be lost.
 /// </para>
 /// </remarks>
 public static class CoachEmptyAnnouncement
@@ -54,6 +55,19 @@ public static class CoachEmptyAnnouncement
 
     private static readonly string[] ChineseAnnouncingPhrases =
         ["以下", "下面是", "如下", "下列", "这里是", "这里有", "這裡是", "這裡有"];
+
+    /// <summary>
+    /// In both of those lists, and two words in one: "the following" (以下は例文です。) and, after
+    /// what it bounds, "at most" (この表現はA2以下です。, 这个词的难度是A2以下。). Only the first
+    /// announces, so it is read only where <see cref="StandsFree"/> says nothing is bounded.
+    /// </summary>
+    private const string FollowingOrAtMost = "以下";
+
+    /// <summary>
+    /// What a Japanese sentence puts in front of a free-standing word: 例文は以下の通りです。,
+    /// 例文を以下に示します。 A level or a quantity ends in none of them (A2, N5, 3文字, それ).
+    /// </summary>
+    private static readonly char[] JapaneseParticles = ['は', 'が', 'を', 'に', 'で'];
 
     /// <summary>The lists by the language of a tag: "es" is "es", "es-ES" and "es_MX".</summary>
     private static readonly (string Language, string[] Phrases)[] PhrasesByLanguage =
@@ -239,6 +253,12 @@ public static class CoachEmptyAnnouncement
                     // The tail of another word ("where is", "there are"). Japanese and Chinese
                     // put no space between words, so a phrase there follows the word before it
                     // directly: 例文は以下の通りです。
+                    continue;
+                }
+
+                if (phrase == FollowingOrAtMost && !StandsFree(body, sentenceStart, at))
+                {
+                    // A level or a quantity, not an announcement: この表現はA2以下です。
                     continue;
                 }
 
@@ -453,6 +473,29 @@ public static class CoachEmptyAnnouncement
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// True when the word at <paramref name="at"/> bounds nothing in front of it: it starts the
+    /// sentence, or follows a clause mark, a colon or a Japanese particle. After anything else
+    /// (a level, a number, a counter, a noun) <see cref="FollowingOrAtMost"/> is "at most" and
+    /// the sentence is complete. Spaces and emphasis marks in front are stepped over: Chinese and
+    /// Japanese text often sets a Latin level off with a space ("A2 以下"). A use in the middle
+    /// of a Chinese sentence (请看以下例句。) is not told from a quantity and is left unread: a
+    /// wrong no shows the reply as written, and a wrong yes can replace a complete answer.
+    /// </summary>
+    private static bool StandsFree(string body, int sentenceStart, int at)
+    {
+        var before = at - 1;
+        while (before >= sentenceStart && (char.IsWhiteSpace(body[before]) || body[before] is '*' or '_' or '`'))
+        {
+            before--;
+        }
+
+        return before < sentenceStart
+            || Array.IndexOf(ClauseEnds, body[before]) >= 0
+            || Array.IndexOf(ContentLeads, body[before]) >= 0
+            || Array.IndexOf(JapaneseParticles, body[before]) >= 0;
     }
 
     /// <summary>Kana and Chinese characters: scripts that put no space between words.</summary>
