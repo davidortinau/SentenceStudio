@@ -3931,6 +3931,9 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     .. Issue356AudioCases.Cases(),
     // Issue 489, Shadowing: a touch on the waveform seeks (Issue489ShadowingCases.cs).
     .. Issue489ShadowingCases.Cases(),
+    // Issue 420, the YouTube rows' badges: the colour their words and icon are painted in, light
+    // and dark (Issue420BadgeCases.cs).
+    .. Issue420BadgeCases.Cases(),
 ];
 
 // Run by the case above against another folder: the fonts case and no other.

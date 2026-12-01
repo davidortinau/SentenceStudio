@@ -321,7 +321,11 @@ internal static class YouTubeChannelView
     private static SwiftView Badge(SourceUiStyle style, string symbol, string label, SourceColorPair fill,
         SourceColorPair foreground, string id)
     {
-        var content = Views.HStack(Views.Image(symbol), style.Text(Views.Text(label), SourceTextRole.BadgeSmall));
+        // The colour is set on the words too, not only on the badge (YouTubeImportView.StatusBadge
+        // says why).
+        var content = Views.HStack(Views.Image(symbol),
+            style.Text(Views.Text(label), SourceTextRole.BadgeSmall)
+                .WithForegroundColor(foreground.Light, foreground.Dark));
         content.Spacing = 3;
         // Source .badge is white-space: nowrap, so the badge is fixed-size and the title, limited
         // to one line, truncates (YouTubeImportView.StatusBadge says why the row does not do it).
