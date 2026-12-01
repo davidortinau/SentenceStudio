@@ -561,6 +561,11 @@ internal sealed partial class ApplicationScene : IDisposable
             && _dashboardStack.NavigationPath.Count > 0)
         {
             StopQuizProgress();
+            // The action that left the quiz is still running: the page goes with the update
+            // that follows its end.
+            if (ApplicationFormRoutes.MustWaitToPopClosedPage(
+                    _dashboardStack.CanNavigateBack, _dashboardStack.NavigationPath.Count))
+                return;
             _dashboardStack.Pop();
             _quizSlot = null;
             _quizDetailsSlot = null;

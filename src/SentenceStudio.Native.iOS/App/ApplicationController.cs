@@ -1322,21 +1322,31 @@ internal sealed partial class ApplicationController : IDisposable
             _logger?.LogError(ex,
                 "Native iOS SwiftUI action failed at {Destination} on tab {Tab} (Study {StudyPhase}, scene {ScenePhase}).",
                 _destination, NativeTabs.Name(_selectedTab), _dashboardState.Phase, _scenePhase);
-            if (onFailure is not null)
-                onFailure();
-            else if (_destination == NativeDestination.Dashboard)
-                OnShellActionFailed(ex);
-            else if (_destination is NativeDestination.VocabularyQuiz
-                or NativeDestination.QuizSummary)
-                _quizState = _quizState with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.QuizUnavailable };
-            else if (_destination == NativeDestination.Onboarding)
-                _onboardingErrorKey = "NativeOnboarding_SaveFailed";
-            else if (_destination == NativeDestination.Activity)
-                _activityPopPending = false;
-            else
-                _authState = _authState with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
+            try
+            {
+                if (onFailure is not null)
+                    onFailure();
+                else if (_destination == NativeDestination.Dashboard)
+                    OnShellActionFailed(ex);
+                else if (_destination is NativeDestination.VocabularyQuiz
+                    or NativeDestination.QuizSummary)
+                    _quizState = _quizState with {
+                        Phase = NativePhase.Error, ErrorKey = NativeText.QuizUnavailable };
+                else if (_destination == NativeDestination.Onboarding)
+                    _onboardingErrorKey = "NativeOnboarding_SaveFailed";
+                else if (_destination == NativeDestination.Activity)
+                    _activityPopPending = false;
+                else
+                    _authState = _authState with {
+                        Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
+            }
+            catch (Exception handling)
+            {
+                // Saying what failed can draw the scene again (a kept notice does), and a
+                // scene that cannot be drawn must not turn one failure into two: this task
+                // is not awaited, so the second would be lost as an unobserved exception.
+                _logger?.LogError(handling, "Native iOS failure handling failed.");
+            }
         }
         finally
         {

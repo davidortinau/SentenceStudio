@@ -30,6 +30,15 @@ internal sealed partial class ApplicationController
         if (_disposed || _dashboard?.State is not { Phase: NativePhase.Loading } current)
             return;
         _dashboardState = current;
-        Publish();
+        // The presenter raises this from inside its load. A scene that cannot be drawn is
+        // logged here; thrown, it would end the load and be shown as a failure to load.
+        try
+        {
+            Publish();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Native iOS render of Study's progress failed.");
+        }
     }
 }
