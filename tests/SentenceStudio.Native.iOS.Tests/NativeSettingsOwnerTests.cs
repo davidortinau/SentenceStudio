@@ -480,6 +480,57 @@ public sealed class NativeSettingsOwnerTests
         Assert.False(reopened.State.Quiz.AudioPrompt);
     }
 
+    // Review of pull request #583: a change is stored while the voices still load, so a store
+    // that did not take can be followed by the list replacing the voice. The switch then shows
+    // off while the quiz still reads on, and the failure is the only thing that says so: it
+    // stays until a store succeeds.
+    [Fact]
+    public async Task AChangedQuizSettingThatWasNotStoredStaysSaidWhenTheVoicesArrive()
+    {
+        using var fixture = new SettingsSqlite();
+        var voiceKey = SpeechVoicePreferences.GetPreferenceKey("Korean");
+        fixture.Preferences.Set(voiceKey, "voice-v1");
+        using var settings = fixture.CreateSettings();
+        Assert.True(settings.Open(OwnerA));
+        var voices = fixture.Speech.Enqueue();
+        var pending = settings.LoadVoicesAsync(
+            OwnerA, "Korean", CancellationToken.None);
+        Assert.True(settings.State.VoiceLoading);
+        fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
+
+        Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+
+        voices.SetResult([
+            new NativeQuizVoice("voice-v2", "Available voice", "Korean")
+        ]);
+        await pending.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(settings.State.VoiceLoading);
+        Assert.Equal("voice-v2", settings.State.Quiz!.VoiceId);
+        Assert.False(settings.State.Quiz.AutoplayAudio);
+        Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+
+        // A change that leaves the draft as it was is the retry: it fails again and says so.
+        var seconds = settings.State.Quiz.AutoAdvanceSeconds;
+        Assert.True(settings.Edit(draft => draft with { AutoAdvanceSeconds = seconds }));
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
+
+        // Choosing another voice language starts the voices again; the failure stays.
+        Assert.Equal(OwnerA, settings.SelectVoiceLanguage("English"));
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        Assert.False(settings.State.Quiz!.AutoplayAudio);
+
+        // The store works again: the next change stores the draft and the failure goes.
+        fixture.Preferences.DropKey = null;
+        Assert.True(settings.Edit(draft => draft with { AutoAdvanceSeconds = seconds }));
+        Assert.Null(settings.State.FeedbackKey);
+        Assert.False(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
+        Assert.False(fixture.Preferences.Get("vocab_quiz_autoplay_vocab", true));
+    }
+
     [Fact]
     public void AChangeThatLeavesTheDraftAsItWasWritesNothing()
     {

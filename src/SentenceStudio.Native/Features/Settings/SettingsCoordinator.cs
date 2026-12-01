@@ -92,6 +92,9 @@ internal sealed class SettingsCoordinator : IDisposable
     private string? _feedbackKey;
     private string? _voiceErrorKey;
     private bool _voiceLoading;
+    // The last store of the draft did not take: the page shows what the store does not hold.
+    // Its notice stays until a store succeeds; only then may something else clear it.
+    private bool _unsaved;
     private bool _open;
     private bool _blocked;
     private bool _disposed;
@@ -219,8 +222,11 @@ internal sealed class SettingsCoordinator : IDisposable
                 }
                 // A setting is stored as it is changed (issue 581): a switch that shows off
                 // while the quiz still reads on is the fault. A change that leaves the draft
-                // as it was (a slider reporting the same step) writes nothing.
-                if (_draft != before && SaveDraftLocked(confirm: false))
+                // as it was (a slider reporting the same step) writes nothing, unless the
+                // last store failed: then it is the retry, and the failure is said again
+                // if it fails again.
+                if ((_draft != before || _unsaved)
+                    && SaveDraftLocked(confirm: false))
                     notify = true;
             }
         }
@@ -253,7 +259,8 @@ internal sealed class SettingsCoordinator : IDisposable
                         };
                         _voiceErrorKey = _allowVoiceDiscovery
                             ? null : "NativeSettings_VoicesRequireSignIn";
-                        _feedbackKey = null;
+                        if (!_unsaved)
+                            _feedbackKey = null;
                         _voiceLoading = _allowVoiceDiscovery;
                         ++_voiceGeneration;
                         ++_viewVersion;
@@ -345,7 +352,9 @@ internal sealed class SettingsCoordinator : IDisposable
                         ? _draft.VoiceId
                         : result.VoiceOptions.IsDefaultOrEmpty
                             ? result.VoiceId : result.VoiceOptions[0].Id;
-                    if (voiceId != _draft.VoiceId)
+                    // A replaced voice makes "saved" untrue. It says nothing about a
+                    // store that failed (a change is stored while the voices load).
+                    if (voiceId != _draft.VoiceId && !_unsaved)
                         _feedbackKey = null;
                     _draft = _draft with {
                         VoiceId = voiceId,
@@ -463,7 +472,8 @@ internal sealed class SettingsCoordinator : IDisposable
         }
         if (!IsCurrentOwnerLocked())
             return RevokeIfStaleLocked();
-        if (saved is { ErrorKey: null })
+        _unsaved = saved is not { ErrorKey: null };
+        if (!_unsaved)
         {
             var textRestored = draft.TextPrompt != original.TextPrompt;
             _draft = QuizSettingsDraft.FromState(saved) with {
@@ -499,6 +509,7 @@ internal sealed class SettingsCoordinator : IDisposable
         _stamp = default;
         _draft = null;
         _feedbackKey = null;
+        _unsaved = false;
         _voiceErrorKey = null;
         _voiceLoading = false;
         _blocked = false;
@@ -550,6 +561,7 @@ internal sealed class SettingsCoordinator : IDisposable
         _stamp = default;
         _draft = null;
         _feedbackKey = null;
+        _unsaved = false;
         _voiceErrorKey = null;
         _voiceLoading = false;
         _blocked = true;
