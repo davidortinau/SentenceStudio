@@ -3433,8 +3433,11 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // height frame, and that frame would squeeze both drawings alike). When the row with its
     // children at their ideal widths fits the page, the row as it is must be painted as high
     // and no narrower; if not, a child was given less than it measured. The case first shows
-    // that this finds the known squeeze: the quiz's two buttons with a minimum height on
-    // their row.
+    // that this finds a known squeeze. Until bridge 0.1.0-preview.71 that was the quiz's two
+    // buttons with a minimum height on their plain row; the bridge mended that row, so it is
+    // now one the comparison must keep, and the known squeeze is the same two buttons in a
+    // plain row of their own with a fixed width 40 points less than they need (issue 398;
+    // issues 436 and 445 are the old check failing on the mended bridge).
     // Issue 395: a frame that squeezes a row shows most when the row is nearly full, so every
     // page is built and its rows drawn at the default and the largest app text size, in the
     // app's own English and Korean strings, and 330, 402 and 951 points wide (a small iPhone,
