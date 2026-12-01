@@ -292,7 +292,7 @@ public sealed class CoachMemoryEndpointTests : IAsyncLifetime
         IOptions<TestAuthState> state)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
-        public const string Scheme = "TestScheme";
+        public new const string Scheme = "TestScheme";
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {

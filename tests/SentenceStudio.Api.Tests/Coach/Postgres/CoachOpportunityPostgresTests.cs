@@ -306,16 +306,18 @@ public class CoachOpportunityPostgresTests
         var rollup = await service.RollupAsync(null);
 
         rollup.IsOk.Should().BeTrue();
-        rollup.Value!.Should().HaveCount(2, "two distinct fingerprints");
+        rollup.Value.Should().NotBeNull();
+        var lines = rollup.Value!;
+        lines.Should().HaveCount(2, "two distinct fingerprints");
 
-        var first = rollup.Value.Single(line =>
+        var first = lines.Single(line =>
             line.CapabilityCode == CoachOpportunityCapabilityCodes.EntityLookupByName);
 
         first.DistinctLearners.Should().Be(1);
         first.RowCount.Should().Be(2, "only learner-a's two days contribute to this rollup");
         first.TotalOccurrences.Should().Be(2);
 
-        var second = rollup.Value.Single(line =>
+        var second = lines.Single(line =>
             line.CapabilityCode == CoachOpportunityCapabilityCodes.WriteToolsDisabled);
 
         second.DistinctLearners.Should().Be(1);

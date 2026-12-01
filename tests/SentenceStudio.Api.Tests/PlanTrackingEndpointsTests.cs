@@ -363,7 +363,6 @@ public sealed class PlanTrackingEndpointsTests : IClassFixture<ProfileSpeechApiF
             Priority = 1,
             TitleKey = activityType,
             DescriptionKey = activityType == "Reading" ? "Read and understand today's resource." : string.Empty,
-            Rationale = string.Empty,
             CreatedAt = now,
             UpdatedAt = now
         });
