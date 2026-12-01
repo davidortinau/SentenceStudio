@@ -269,6 +269,77 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         field.FocusRequested = false;
         Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
     }),
+    ("Quiz sentence: an update that draws the same page keeps the editor the learner is in (issue 444)", () =>
+    {
+        var turn = new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,
+            Prompt: new NativeQuizPrompt("w-1", "Prompt", "Korean", null, null,
+                IsTargetLanguagePrompt: true, ShowWrittenPrompt: true,
+                CanPlayPromptAudio: false, ShowPhoto: false, TargetLanguageEngaged: true),
+            Mode: "Sentence", CurrentTurn: 1, TurnsInRound: 10,
+            Sentence: new NativeQuizSentencePrompt("w-1", "Word", "Korean"), TurnId: "t-1");
+        // The page as the sentence turn opened: nothing typed, nobody in the editor.
+        var opened = new QuizViewInputs(string.Empty, CorrectionCompleted: false, Busy: false,
+            CanRetry: false, AnswerShouldFocus: false, SentenceInput: string.Empty);
+        QuizPageSource Source(NativeQuizState state, QuizViewInputs inputs) =>
+            new(style, style.ViewportWidth, style.DynamicType, "en-US", state, inputs);
+        using var page = QuizView.Page(style, turn, opened, Text, QuizActionsThatDoNothing());
+        var editor = Find(page, "native.quiz.sentence.input")!;
+        Assert(editor.Kind == "textEditor");
+        var mounted = Source(turn, opened);
+        // What the controller has once the learner tapped the editor and typed.
+        var typing = opened with {
+            SentenceInput = "A sentence", AnswerShouldFocus = true, KeyboardVisible = true };
+
+        // Nobody is in the editor: every update draws the page again, as before.
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn, opened), editor));
+
+        // The learner tapped it and typed; the bridge writes both back to the mounted editor.
+        editor.FocusRequested = true;
+        editor.Text = "A sentence";
+        // A publish from elsewhere in the app (Sam, the dashboard, a sync): the same page.
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(turn, typing), editor));
+        // (Every state the presenter sets carries a later elapsed time; the page does not draw it.)
+        Assert(QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { Elapsed = TimeSpan.FromSeconds(3) }, typing), editor));
+
+        // Each of these draws something else, so the page is drawn again.
+        Assert(!QuizPageSource.KeepsMounted(null, Source(turn, typing), editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { TurnId = "t-2" }, typing), editor));
+        // The sentences were sent for grading, and then graded.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { IsSentenceSubmitting = true }, typing), editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn with {
+            SentenceResults = [new SentenceStudio.Shared.Models.VocabQuizSentenceGrade(
+                "A sentence", true, "", null, null, "", "", "", "")],
+            SentenceSuccessCount = 1 }, typing), editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { ErrorKey = NativeText.SaveFailed }, typing), editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing with { Busy = true }), editor));
+        // The controller changed what the editor holds (Cancel clears it, a draft is restored).
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing with { SentenceInput = string.Empty }), editor));
+        // The turn went back to its question: the typed answer field is another page.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { Sentence = null }, typing), editor));
+        // Sam took the keyboard (issue 262): the next page's editor must not hold it.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing with { AnswerShouldFocus = false }), editor));
+        // A turn of the device, a text size, a theme (a new style) or a language.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing) with { ViewportWidth = 874 }, editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing) with { DynamicType = SwiftDynamicTypeSize.Accessibility5 }, editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn, typing) with {
+            Style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402) },
+            editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing) with { Culture = "ko-KR" }, editor));
+        // The editor lost its focus (the learner put the keyboard away).
+        editor.FocusRequested = false;
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn, typing), editor));
+    }),
     ("Quiz footer: its rows leave while the keyboard is up and return after (issue 254)", () =>
     {
         var footer = Views.VStack(Views.Divider(), Views.Text("1 / 10"));
