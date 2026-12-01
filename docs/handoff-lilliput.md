@@ -112,7 +112,7 @@ commits, docs or artifacts.
 | user-secrets `d8521a4e-969b-4696-9990-45dea324bda8` (AppHost) | Parameters: openaikey, elevenlabskey, syncfusionkey, jwtkey, githubpat, githubappprivatekey, feedbackhmackey, dbUser, dbPassword, db-password, cache-password; AppHost: OtlpApiKey, McpApiKey, DashboardApiKey; Azure: SubscriptionId, Location; Coach settings; resource ports |
 | user-secrets `9ae3953f-a490-41b3-a2b8-a8e2555b4615` (Api) | Jwt:SigningKey, Auth:UseEntraId |
 | user-secrets `33f95f89-d495-4311-b6cb-53a47b5c34e6` (WebApp) | AzureAd (TenantId, ClientId, ClientSecret, Instance, CallbackPath), DownstreamApi scopes, Auth flags |
-| `src/SentenceStudio.AppLib/appsettings.json` (git-ignored) | Settings: OpenAIKey, HuggingFaceToken, ElevenLabsKey, SyncfusionKey; service URLs |
+| `src/SentenceStudio.AppLib/appsettings.json` (git-ignored) | Settings: OpenAIKey, HuggingFaceToken, SyncfusionKey; service URLs |
 
 User-secrets files are `~/.microsoft/usersecrets/<id>/secrets.json`; copy the three folders.
 The Workers project has an ID but no secrets file.
