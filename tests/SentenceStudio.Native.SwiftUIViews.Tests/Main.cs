@@ -3463,10 +3463,19 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 QuizFeedbackView.Override(look, words, () => { }));
             return Views.VStack(items.ToArray());
         }
-        // The comparison finds a squeeze: the row of Submit and "I was correct" as the quiz
-        // builds it is not squeezed, and is as a plain row with a minimum height put on it (294
-        // points painted instead of 312 at 402: pull request 284). Plain, because since issue
-        // 279 the quiz's row is measured (WithStackingWhenTooWide) and no frame squeezes it.
+        // The comparison finds a squeeze. First the rows it must keep: the row of Submit and "I
+        // was correct" as the quiz builds it, the same with a minimum height on it, and the same
+        // as a plain row (not measured, WithStackingWhenTooWide off). Until bridge
+        // 0.1.0-preview.71 that last one was the known squeeze (294 points painted instead of
+        // 312 at 402: pull request 284); the bridge mended it there (a row that sets a minimum
+        // height keeps its children's widths), so on the pinned bridge it is a row to keep, and
+        // one found squeezed again is the bridge's fault come back.
+        // Then a row that is squeezed on any bridge (issue 398): the same two buttons in a plain
+        // row of their own with a fixed width 40 points less than they need. (The quiz's own
+        // row fills the width, and the bridge refuses a fixed width on such a row.) That it is
+        // squeezed is first shown without the comparison (ButtonRowFit): each button is drawn by
+        // itself, the row without the fixed width paints them in one row as wide as they need,
+        // and with it does not. Only then must the comparison say squeezed.
         // (Issue 395: when this check of the comparison fails, the pages' rows are still drawn and
         // their lines printed, and the case fails at its end with what the check said: a
         // comparison that misses the known squeeze proves nothing, but what it measured is
@@ -3487,10 +3496,29 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 if (measured.Verdict != "kept")
                     throw new Exception($"The quiz's two buttons in their measured row with a minimum height: {measured.Verdict} ({measured.Detail}).");
                 pair.WithStackingWhenTooWide(false);
-                var framed = RowSqueeze(pair, 402);
+                var plain = RowSqueeze(pair, 402);
+                if (plain.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons in a plain row with a minimum height: {plain.Verdict} ({plain.Detail}). The bridge has kept such a row's widths since 0.1.0-preview.71.");
+            }
+            var submit = style.QuizPrimaryButton(QuizEnglish("VocabQuiz_SubmitAnswer"), "checkmark", () => { }, leadingSymbol: true);
+            using (var narrow = Views.HStack(submit, QuizFeedbackView.Override(style, QuizEnglish, () => { })))
+            {
+                narrow.Spacing = SourceUiLayout.ItemGap;
+                var roomy = ButtonRowFit(narrow, 402);
+                if (!roomy.OneRow)
+                    throw new Exception($"The quiz's two buttons in a plain row of their own should be one row as wide as they need: {roomy.Detail}.");
+                var unframed = RowSqueeze(narrow, 402);
+                if (unframed.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons in a plain row of their own: {unframed.Verdict} ({unframed.Detail}).");
+                var fixedWidth = Math.Floor(roomy.Needed) - 40;
+                narrow.WithFixedWidth(fixedWidth);
+                var tight = ButtonRowFit(narrow, 402);
+                if (tight.OneRow)
+                    throw new Exception($"The quiz's two buttons in a row {fixedWidth:0.#} points wide, 40 less than they need, are still drawn at their own sizes ({tight.Detail}): this row is not squeezed, so it cannot show that the comparison finds one.");
+                var framed = RowSqueeze(narrow, 402);
                 if (framed.Verdict != "squeezed")
-                    throw new Exception($"The quiz's two buttons in a plain row with a minimum height should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
-                Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a plain row with a minimum height are {framed.Detail}.");
+                    throw new Exception($"The quiz's two buttons in a row {fixedWidth:0.#} points wide, 40 less than they need ({tight.Detail}), should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
+                Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a row {fixedWidth:0.#} points wide are {tight.Detail}; the comparison: {framed.Detail}.");
             }
         }
         catch (Exception missed)
@@ -3511,7 +3539,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 new NativeMatchingState(NativePhase.Summary, MatchedPairs: 6, TotalPairs: 6), style,
                 key => SentenceStudio.LocalizationManager.Instance.GetString(key, System.Globalization.CultureInfo.GetCultureInfo("en")), () => { }))
             {
-                var counts = RowsNoChildFills(summary).SingleOrDefault(row => NativeValue(row, "BackgroundHex") is string { Length: > 0 })
+                var counts = RowsNoChildFills(summary).SingleOrDefault(HasBackground)
                     ?? throw new Exception("The matching summary no longer has one row that paints its own surface and has no child that fills.");
                 var onCard = RowSqueeze(counts, 402);
                 if (onCard.Verdict != "kept")
@@ -4383,7 +4411,7 @@ static List<SwiftView> RowsNoChildFills(SwiftView page)
     var rows = new List<SwiftView>();
     void Walk(SwiftView node)
     {
-        if (node.Kind == "hstack" && node.Children.Count >= 2 && !node.Children.Any(FillsWidth))
+        if (node.Kind == "hstack" && node.Children.Count >= 2 && !node.Children.Any(child => child.FillsWidth))
             rows.Add(node);
         foreach (var child in node.Children)
             Walk(child);
@@ -4392,30 +4420,25 @@ static List<SwiftView> RowsNoChildFills(SwiftView page)
     return rows;
 }
 
-// SwiftView has no public getter for WithFlexibleWidth (it has for the fixed width and the
-// fixed size), so it is read from the native node the view keeps.
-static bool FillsWidth(SwiftView node) => (bool)NativeValue(node, "FillsWidth");
-
 // What the row has to share out when it is drawn alone at the page's width: the page's width,
 // or the row's own maximum width when it sets a smaller one (a card's), less its own padding.
 // The padding is taken off whether or not the row paints it, so a row that only just fits is
 // left out and never failed.
-static double RoomInRow(SwiftView row, double width)
-{
-    var most = (double)NativeValue(row, "MaxWidth");
-    return (most > 0 ? Math.Min(most, width) : width) - 2 * (double)NativeValue(row, "PaddingPoints")
-        - (double)NativeValue(row, "PaddingLeft") - (double)NativeValue(row, "PaddingRight");
-}
+// The frame and the padding are read through SwiftView's public getters (Microsoft.SwiftUI
+// 0.1.0-preview.75, issue 398), not from the native node the view keeps.
+static double RoomInRow(SwiftView row, double width) =>
+    Math.Min(row.MaximumWidth ?? width, width) - row.PaddingLeft - row.PaddingRight;
 
-static object NativeValue(SwiftView node, string name)
+// The bridge has no public background getter; the surface comparison still needs it.
+static bool HasBackground(SwiftView node)
 {
     const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance
         | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
     var native = typeof(SwiftView).GetField("_native", any)?.GetValue(node)
-        ?? throw new Exception($"SwiftView no longer keeps its native node in _native: read {name} where the bridge has it now.");
-    var property = native.GetType().GetProperty(name, any)
-        ?? throw new Exception($"The native node no longer has {name}: read it where the bridge has it now.");
-    return property.GetValue(native)!;
+        ?? throw new Exception("SwiftView no longer keeps its native node in _native: read BackgroundHex where the bridge has it now.");
+    var property = native.GetType().GetProperty("BackgroundHex", any)
+        ?? throw new Exception("The native node no longer has BackgroundHex: read it where the bridge has it now.");
+    return property.GetValue(native) is string { Length: > 0 };
 }
 
 // A row's shape: its kinds, without its text, so that a list's rows count once.
@@ -4436,22 +4459,16 @@ static string Shape(SwiftView node) => node.Children.Count == 0
 // (PaintedOnSurface): the same two drawings, the same verdicts, with the box of the paint that
 // is not the surface's color in place of the box of everything painted. A surface with a
 // stroke is still left out as "wide": its stroke is paint that is not its color, all around.
-// The row stays in its page: a host takes only a view without a parent, so the parent is put
-// aside while the row is drawn (a button's label row cannot be removed and put back), and the
-// children's fixed sizes are put back as they were.
-static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width)
+// The row stays in its page: the parent is put aside while the row is drawn (WithoutParent),
+// and the children's fixed sizes are put back as they were.
+static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width) => WithoutParent(row, () =>
 {
     const double canvas = 600;
-    var parentField = typeof(SwiftView).GetField("_parent",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the row out of its page another way.");
-    var parent = parentField.GetValue(row);
     var kept = row.Children.Select(child => (child.FixedHorizontalSize, child.FixedVerticalSize)).ToArray();
-    parentField.SetValue(row, null);
     try
     {
         // Whole is the height of everything painted, which says whether the canvas cut it off.
-        var onSurface = NativeValue(row, "BackgroundHex") is string { Length: > 0 };
+        var onSurface = HasBackground(row);
         (double Width, double Height, double Whole)? Box(double wide)
         {
             if (!onSurface)
@@ -4479,12 +4496,35 @@ static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width)
         for (var index = 0; index < kept.Length; index++)
             if (row.Children[index].FixedWidth is null)
                 row.Children[index].WithFixedSize(kept[index].Item1, kept[index].Item2);
-        parentField.SetValue(row, parent);
+    }
+});
+
+// Runs a drawing of one view of a built page with the view's parent put aside, and puts the
+// parent back. A host takes only a view without a parent, and a view cannot always be taken
+// out of its page and put back (RemoveAt works on containers, not on a button's label). The
+// parent is read by reflection on purpose (issue 398): SwiftUIHost.CreateView refuses a view
+// that has a parent so that an app cannot host one view in two places, and a public way around
+// that for a test would weaken the rule for every caller. A bridge version that renames the
+// field fails here, by name.
+static T WithoutParent<T>(SwiftView view, Func<T> draw)
+{
+    var parentField = typeof(SwiftView).GetField("_parent",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the view out of its page another way.");
+    var parent = parentField.GetValue(view);
+    parentField.SetValue(view, null);
+    try
+    {
+        return draw();
+    }
+    finally
+    {
+        parentField.SetValue(view, parent);
     }
 }
 
 // Issue 363: how a row of buttons is drawn in the room it has. Each child is drawn by itself
-// with room (its own width and height; the parent is put aside as RowSqueeze does), then the
+// with room (its own width and height; the parent is put aside, WithoutParent), then the
 // row as built at the room's width. Needed is the children's own widths and the row's spacing,
 // Widest the widest child by itself. OneRow: one block of paint, as high as the tallest child
 // and as wide as Needed. Stacked: one block a child, each at its own size: as high as the
@@ -4513,24 +4553,9 @@ static (double Needed, double Widest, bool OneRow, bool Stacked, string Detail) 
 }
 
 // What a view of a built page paints by itself in a host of the given size. The view stays in
-// its page: a host takes only a view without a parent, so the parent is put aside while it is
-// drawn, as RowSqueeze does.
-static bool[][] PaintedAlone(SwiftView view, double width, double height)
-{
-    var parentField = typeof(SwiftView).GetField("_parent",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the view out of its page another way.");
-    var parent = parentField.GetValue(view);
-    parentField.SetValue(view, null);
-    try
-    {
-        return PaintedMask(view, width, height);
-    }
-    finally
-    {
-        parentField.SetValue(view, parent);
-    }
-}
+// its page: its parent is put aside while it is drawn (WithoutParent).
+static bool[][] PaintedAlone(SwiftView view, double width, double height) =>
+    WithoutParent(view, () => PaintedMask(view, width, height));
 
 // The blocks of painted lines in a mask, top to bottom, each with its box in points: lines
 // with paint that follow one another are one block (a button, a line of text, a row).
@@ -4597,16 +4622,14 @@ static (double Room, string Insets) RoomInPage(SwiftView page, SwiftView view, d
                     !ReferenceEquals(child, path[index + 1]) && child.Kind != "spacer"))
                 throw new Exception($"{name} is a row that shares its width between children, so the room in it cannot be read from the page.");
         }
-        if ((double)NativeValue(ancestor, "FixedWidth") > 0)
+        if (ancestor.FixedWidth is not null)
             throw new Exception($"{name} has a fixed width, so the room in it is not the screen's.");
-        var most = (double)NativeValue(ancestor, "MaxWidth");
-        if (most > 0 && most < room)
+        if (ancestor.MaximumWidth is { } most && most < room)
         {
             room = most;
             insets.Add($"{name} (at most {most:0.#} wide)");
         }
-        var sides = 2 * (double)NativeValue(ancestor, "PaddingPoints")
-            + (double)NativeValue(ancestor, "PaddingLeft") + (double)NativeValue(ancestor, "PaddingRight");
+        var sides = ancestor.PaddingLeft + ancestor.PaddingRight;
         if (sides > 0)
         {
             room -= sides;
