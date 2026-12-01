@@ -47,6 +47,45 @@ public class DeterministicPlanBuilderVocabularyReviewTests : IClassFixture<PlanG
         plan!.VocabularyReview.Should().BeNull("fewer than 5 due words should skip vocab review when there are no unseen mapped words to bootstrap");
     }
 
+    /// <summary>
+    /// Issue 529. The review's skill used to be copied from the practice history of the
+    /// review's resource without asking whether that skill still existed, and the quiz refuses
+    /// a card whose skill is gone. The quiz never reads a skill, so the card carries none; the
+    /// activities that do read one keep the learner's.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReviewActivity_CarriesNoSkill_WhateverTheResourcesHistoryNames(bool historyNamesASkillThatIsGone)
+    {
+        _fixture.SeedUserProfile(30);
+        var resource = _fixture.SeedResource(title: "Reviewed Resource", vocabWordCount: 6);
+        var skill = _fixture.SeedSkill();
+        foreach (var wordId in _fixture.GetResourceVocabularyWordIds(resource.Id))
+        {
+            _fixture.SeedVocabularyProgress(
+                vocabularyWordId: wordId,
+                masteryScore: 0.3f,
+                nextReviewDate: DateTime.UtcNow.AddDays(-1),
+                resourceId: resource.Id);
+        }
+        _fixture.SeedCompletion(DateTime.UtcNow.AddDays(-3), "Reading", resource.Id,
+            skillId: historyNamesASkillThatIsGone ? "a-skill-deleted-since" : skill.Id);
+
+        var plan = await _fixture.CreateBuilder().BuildPlanAsync();
+
+        plan.Should().NotBeNull();
+        plan!.VocabularyReview.Should().NotBeNull();
+        plan.VocabularyReview!.IsContextual.Should().BeTrue("six due words come from one resource");
+        var review = plan.Activities.Should()
+            .ContainSingle(activity => activity.ActivityType == "VocabularyReview").Subject;
+        review.SkillId.Should().BeNull();
+        plan.PrimarySkill!.Id.Should().Be(skill.Id);
+        plan.Activities.Where(activity => activity.ActivityType != "VocabularyReview")
+            .Should().Contain(activity => activity.SkillId == skill.Id,
+                "the activities that read a skill keep the learner's");
+    }
+
     [Fact]
     public async Task ReviewBlock_CappedAt20Words()
     {
