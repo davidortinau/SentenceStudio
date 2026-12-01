@@ -32,10 +32,25 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 // Real Microsoft.SwiftUI facade nodes need the native bridge and the main thread.
 NSApplication.Init();
 
-// The app's own fonts, as its Info.plist's UIAppFonts gives them to the iOS app. Without them
-// every flatly, vapor and sketchy text here was drawn in a fallback font, and SwiftUI logged
-// "Unable to update Font Descriptor's weight" for each draw (issue 337).
-RegisterAppFonts();
+// The app's own fonts: the files its Info.plist lists under UIAppFonts, and no other, because
+// that list is all the iOS app gets (issue 400). Without them every flatly, vapor and sketchy
+// text here was drawn in a fallback font, and SwiftUI logged "Unable to update Font
+// Descriptor's weight" for each draw (issue 337). What is wrong with the list is said by the
+// fonts case below, so that the other cases still run.
+// The fonts case can be run by itself against another folder, which is how the case after it
+// leaves a file out of the list without touching the app's Info.plist: FontsFromVariable names
+// a folder laid out as this program's resources (AppInfo.plist and Fonts), and
+// OutsideFontVariable a font file registered before the list is read, as a font installed on
+// the Mac is there whatever the list says.
+const string FontsCase = "Fonts: a themed text is drawn in the font its theme names, without SwiftUI's weight warning (issue 337)";
+const string FontsFromVariable = "VIEW_TESTS_FONTS_FROM";
+const string OutsideFontVariable = "VIEW_TESTS_OUTSIDE_FONT";
+var fontsFrom = Environment.GetEnvironmentVariable(FontsFromVariable) is { Length: > 0 } folder ? folder : null;
+if (Environment.GetEnvironmentVariable(OutsideFontVariable) is { Length: > 0 } outsideFont
+    && CTFontManager.RegisterFontsForUrl(NSUrl.FromFilename(outsideFont), CTFontManagerScope.Process) is { } notRegistered)
+    throw new Exception($"{outsideFont} was not registered: {notRegistered.LocalizedDescription}");
+var (appFontFaults, unlistedFontFiles, listedFontFaces) = RegisterAppFonts(fontsFrom
+    ?? NSBundle.MainBundle.ResourcePath ?? throw new Exception("This program's bundle has no resources folder."));
 
 var style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402);
 var wideStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 1000);
@@ -1744,6 +1759,119 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             Draw(stored, checkText: true);
         }
     }),
+    // Issue 432: a round can end with no word left to ask. Continue then only finished the
+    // quiz, and on the iPad it drew a page with no question. The summary of such a round says
+    // there is nothing left (in words that claim no saved completion, before Done and when the
+    // save failed) and offers fresh words or Done; any other summary keeps Continue. The nodes
+    // are built through the real facade and read; the card is then painted in a host with the
+    // notice and without it, in English and in Korean, and the notice must take height.
+    ("Quiz summary: a round that left no word says so and offers fresh words or Done (issue 432)", () =>
+    {
+        static string NoticeEnglish(string key) =>
+            key == NativeText.QuizNoWordsLeft ? "No words are left to practice in this quiz." : QuizEnglish(key);
+        static string NoticeKorean(string key) =>
+            key == NativeText.QuizNoWordsLeft ? "이 퀴즈에서 연습할 단어가 더 없어요." : QuizEnglish(key);
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            (bool Continue, bool Done, bool FreshWords, string? Message, double Height) Build(
+                bool noWordsLeft, NativePhase phase = NativePhase.Summary, bool offerFreshWords = true,
+                Func<string, string>? text = null)
+            {
+                var items = new List<SwiftView>();
+                using var footer = QuizSummaryView.Add(items,
+                    new NativeQuizState(phase, NativeDestination.QuizSummary,
+                        TotalTurns: 2, CorrectCount: 2, RoundsCompleted: 1, WordsMastered: 2,
+                        ErrorKey: phase == NativePhase.Error ? NativeText.SaveFailed : null,
+                        Results: [new NativeQuizResult("w-0", "장마", "rainy season", WasCorrect: true, ReadyToRotateOut: true),
+                            new NativeQuizResult("w-1", "부엌", "kitchen", WasCorrect: true, ReadyToRotateOut: true)])
+                    { NoWordsLeft = noWordsLeft },
+                    false, quizStyle, text ?? QuizEnglish, () => { }, () => { }, () => { },
+                    offerFreshWords ? () => { } : null);
+                try
+                {
+                    if (footer is null && phase == NativePhase.Summary)
+                        throw new Exception("The summary has no footer.");
+                    var card = items.Single(item => Find(item, NativeAccess.QuizSummary) is not null);
+                    var message = Find(card, "native.quiz.summary.no-words-left");
+                    return (footer is not null && Find(footer, "native.quiz.continue") is not null,
+                        footer is not null && Find(footer, "native.quiz.done") is not null,
+                        footer is not null && Find(footer, "native.quiz.fresh-words") is not null,
+                        message is null ? null : AllText(message),
+                        PaintedHeight(card, width, 600));
+                }
+                finally
+                {
+                    foreach (var item in items)
+                        item.Dispose();
+                }
+            }
+            var last = Build(noWordsLeft: true);
+            if (last.Continue)
+                throw new Exception($"At {width} points the summary of a round that left no word still offers Continue.");
+            if (!last.Done)
+                throw new Exception($"At {width} points the summary of a round that left no word has no Done.");
+            if (!last.FreshWords)
+                throw new Exception($"At {width} points the summary of a round that left no word does not offer fresh words.");
+            if (last.Message != NativeText.QuizNoWordsLeft)
+                throw new Exception($"At {width} points the summary of a round that left no word does not say so.");
+            var failed = Build(noWordsLeft: true, phase: NativePhase.Error);
+            if (failed.Message != NativeText.QuizNoWordsLeft)
+                throw new Exception($"At {width} points the summary returned after a save that failed shows '{failed.Message}' where it must still say only that no word is left.");
+            if (Build(noWordsLeft: true, offerFreshWords: false).FreshWords)
+                throw new Exception($"At {width} points a summary given no fresh-words action shows the button.");
+            var more = Build(noWordsLeft: false);
+            if (!more.Continue || !more.Done || more.FreshWords || more.Message is not null)
+                throw new Exception($"At {width} points a summary with words left shows Continue {more.Continue}, Done {more.Done}, fresh words {more.FreshWords}, the no-words message {more.Message is not null}.");
+            foreach (var (language, text) in new (string, Func<string, string>)[] { ("English", NoticeEnglish), ("Korean", NoticeKorean) })
+            {
+                var with = Build(noWordsLeft: true, text: text).Height;
+                var without = Build(noWordsLeft: false, text: text).Height;
+                if (with < without + 10)
+                    throw new Exception($"At {width} points the {language} notice is not painted: the card is {with:0.#} points high with it and {without:0.#} without.");
+            }
+        }
+    }),
+    // Issue 432, the second review: Get fresh words with no other word to ask opens the quiz
+    // page with one line that says so, in the app's own English and Korean, drawn as a notice
+    // (not under the error's id) and painted. The key is written out so that this builds
+    // without the fix.
+    ("Quiz page: fresh words with no other word to ask says so (issue 432)", () =>
+    {
+        const string key = "VocabQuiz_NoFreshWords";
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string name) => SentenceStudio.LocalizationManager.Instance.GetString(name, culture);
+            var where = $"At {width} points in {language}";
+            var quizStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            using var page = QuizView.Page(quizStyle,
+                new NativeQuizState(NativePhase.Empty, NativeDestination.VocabularyQuiz, ErrorKey: key),
+                new QuizViewInputs("", false, false, CanRetry: false, false, ""),
+                Words,
+                new QuizActions(_ => { }, _ => { }, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                    () => { }, () => { }, () => { }, () => { }, () => { }, () => { },
+                    Retry: () => { }, () => { }, () => { }, _ => { }, (_, _) => { }, () => { },
+                    () => { }, _ => { }, () => { }, () => { }, () => { }, _ => { }, _ => { }));
+            var notice = Find(page, "native.quiz.no-fresh-words")
+                ?? throw new Exception($"{where} the page does not draw the no-fresh-words notice.");
+            var said = AllText(notice);
+            if (said == key || string.IsNullOrWhiteSpace(said) || said != Words(key))
+                throw new Exception($"{where} the notice reads '{said}'.");
+            if (language == "ko" && said == SentenceStudio.LocalizationManager.Instance.GetString(
+                    key, System.Globalization.CultureInfo.GetCultureInfo("en")))
+                throw new Exception($"{where} the notice is not translated.");
+            if (Find(page, "native.quiz.error") is not null)
+                throw new Exception($"{where} the notice is drawn as an error.");
+            if (Find(page, "native.quiz.retry") is not null)
+                throw new Exception($"{where} the notice offers Retry.");
+            // The page holds nothing else in this state, so what is painted is the notice.
+            var height = PaintedHeight(page, width, 300);
+            if (height < 10)
+                throw new Exception($"{where} the notice is not painted: the page is {height:0.#} points high.");
+        }
+    }),
     // Issue 356: the screens outside the quiz draw a state the shared native code makes from the
     // stored word, and that state is now made without the white space a term was stored with.
     // These cases do not hand the views clean words: the words are written to a scratch SQLite
@@ -2169,7 +2297,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // weight" for a descriptor that named Neucha, on every draw of the sketchy link button. The
     // font was not registered in this program (the app registers it), so the name found no
     // font, the text was drawn in a fallback and the weight had nothing to change.
-    ("Fonts: a themed text is drawn in the font its theme names, without SwiftUI's weight warning (issue 337)", () =>
+    (FontsCase, () =>
     {
         const double width = 330;
         SourceUiAppearance Themed(string theme) => SourceUiAppearance.FromSelection(
@@ -2185,11 +2313,22 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         foreach (var expected in new[] { "Neucha", "Lato-Regular", "Lato-Bold", "CabinSketch-Regular", "CabinSketch-Bold" })
             if (!named.Contains(expected))
                 throw new Exception($"No theme names {expected} any more: bring this list up to date.");
+        // The list the app is given its fonts by names only files that are there (issue 400).
+        if (appFontFaults.Count > 0)
+            throw new Exception(string.Join(" ", appFontFaults));
         foreach (var name in named)
         {
             using var font = NSFont.FromFontName(name, 14);
-            if (font is null || font.FontName != name)
-                throw new Exception($"The font {name} is not there to draw with (found {font?.FontName ?? "none"}): bundle and register its file as the app does.");
+            var found = font is not null && font.FontName == name;
+            // Asked of the listed files themselves, not of macOS by name: a font installed on
+            // this Mac is found by name whatever the list says, and the app does not have it.
+            if (!listedFontFaces.Contains(name))
+                throw new Exception($"The font {name} is in no file the app's Info.plist lists under UIAppFonts, so the app does not have it and draws a fallback font: the app is given only the files that list names, and this program registers the same ones."
+                    + (found ? $" This Mac has the face from outside that list ({FontFile(name) ?? "its file is not known"}), and the app does not." : "")
+                    + (unlistedFontFiles.Count == 0 ? " Every bundled font file is listed, so no bundled file has this face: add it to Resources/Fonts and to UIAppFonts."
+                        : $" Bundled and not listed there: {string.Join(", ", unlistedFontFiles)}."));
+            if (!found)
+                throw new Exception($"The font {name} is in a file the app's Info.plist lists under UIAppFonts and is not there to draw with (found {font?.FontName ?? "none"}).");
         }
         // The draws that logged it, and one text in each face, drawn while this program's
         // output is held: SwiftUI writes the warning there.
@@ -2220,7 +2359,129 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         var (sketchy, system) = (Painted("sketchy"), Painted("brite"));
         if (sketchy > system - 5)
             throw new Exception($"A sketchy text is painted {sketchy:0.#} points wide and the system font's {system:0.#}: it is not drawn in Neucha.");
-        Console.WriteLine($"     {named.Count} faces found by name; a sketchy text is {sketchy:0.#} points wide, the system font's {system:0.#}.");
+        Console.WriteLine($"     {named.Count} faces found in the listed files and by name; a sketchy text is {sketchy:0.#} points wide, the system font's {system:0.#}.");
+    }),
+    // Issue 400, the omission itself: the fonts case is run by itself, in a process of its
+    // own, against folders laid out as this program's resources. Each holds every bundled font
+    // file; what differs is the list. With Fonts/Neucha.ttf left out of UIAppFonts the case
+    // must fail, and also when a copy of Neucha.ttf from outside the bundle is registered
+    // first, as a font installed on the Mac would be: macOS then finds the face by name, and
+    // the app still does not have it. A program that registers every font file it finds, as
+    // this one did, passes all three and fails here. The app's own Info.plist is only read.
+    ("Fonts: a face whose file UIAppFonts leaves out fails the fonts case, with a copy of it elsewhere on this Mac too (issue 400)", () =>
+    {
+        const string left = "Fonts/Neucha.ttf";
+        var resources = NSBundle.MainBundle.ResourcePath
+            ?? throw new Exception("This program's bundle has no resources folder.");
+        var listed = ListedFontPaths(Path.Combine(resources, "AppInfo.plist"));
+        if (!listed.Contains(left))
+            throw new Exception($"The app's Info.plist no longer lists {left}: leave out another file whose face a theme names.");
+        var scratch = Directory.CreateTempSubdirectory("view-tests-fonts-").FullName;
+        try
+        {
+            string Resources(string name, IEnumerable<string> paths)
+            {
+                var folder = Path.Combine(scratch, name);
+                Directory.CreateDirectory(Path.Combine(folder, "Fonts"));
+                foreach (var file in Directory.GetFiles(Path.Combine(resources, "Fonts")))
+                    File.Copy(file, Path.Combine(folder, "Fonts", Path.GetFileName(file)));
+                File.WriteAllText(Path.Combine(folder, "AppInfo.plist"),
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                    + "<plist version=\"1.0\"><dict><key>UIAppFonts</key><array>"
+                    + string.Concat(paths.Select(path => $"<string>{System.Security.SecurityElement.Escape(path)}</string>"))
+                    + "</array></dict></plist>\n");
+                return folder;
+            }
+            (int Exit, string Output) FontsCaseAlone(string from, string? outside)
+            {
+                var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath
+                    ?? throw new Exception("This program's own path is not known."))
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                start.Environment[FontsFromVariable] = from;
+                start.Environment[OutsideFontVariable] = outside ?? "";
+                using var process = System.Diagnostics.Process.Start(start)
+                    ?? throw new Exception("The fonts case did not start in a process of its own.");
+                var errors = process.StandardError.ReadToEndAsync();
+                var output = process.StandardOutput.ReadToEnd();
+                if (!process.WaitForExit(120_000))
+                {
+                    process.Kill();
+                    throw new Exception("The fonts case run by itself did not end in two minutes.");
+                }
+                return (process.ExitCode, output + errors.Result);
+            }
+            var complete = Resources("complete", listed);
+            var without = Resources("without", listed.Where(path => path != left));
+            var elsewhere = Path.Combine(scratch, "elsewhere", Path.GetFileName(left));
+            Directory.CreateDirectory(Path.GetDirectoryName(elsewhere)!);
+            File.Copy(Path.Combine(resources, left), elsewhere);
+
+            var (exit, output) = FontsCaseAlone(complete, null);
+            if (exit != 0 || !output.Contains($"PASS {FontsCase}"))
+                throw new Exception($"With every file listed the fonts case does not pass (exit {exit}): {output}");
+            (exit, output) = FontsCaseAlone(without, null);
+            if (exit == 0 || !output.Contains($"FAIL {FontsCase}")
+                || !output.Contains("The font Neucha is in no file") || !output.Contains($"not listed there: {left}"))
+                throw new Exception($"With {left} left out of UIAppFonts the fonts case does not fail for Neucha (exit {exit}): {output}");
+            (exit, output) = FontsCaseAlone(without, elsewhere);
+            if (exit == 0 || !output.Contains($"FAIL {FontsCase}")
+                || !output.Contains("The font Neucha is in no file") || !output.Contains($"not listed there: {left}")
+                || !output.Contains("This Mac has the face from outside that list") || !output.Contains("elsewhere/Neucha.ttf"))
+                throw new Exception($"With {left} left out of UIAppFonts and a copy of it registered from outside the bundle, the fonts case does not fail for Neucha and name the outside file (exit {exit}): {output}");
+        }
+        finally
+        {
+            Directory.Delete(scratch, recursive: true);
+        }
+    }),
+    // Issue 399: the app names the face and also passes the role's weight, and the bridge puts
+    // that weight on top of the named font. Lato-Regular with weight 500 (Title1, the login
+    // heading) came out in Lato-Bold, where the web app draws the regular face: its stylesheet
+    // loads Lato 400 and 700 only, and CSS gives 400 for a 500 that is not there. The count of
+    // painted pixels tells the two faces apart; the references are each face under its own
+    // weight, which no weight on top can change. Seen before the fix, at 24 points: a flatly
+    // Title1 painted 10922 pixels, Lato-Regular 9419 and Lato-Bold 10882.
+    ("Fonts: a flatly, vapor or sketchy heading at weight 500 is painted in the regular face its name picks, not in bold (issue 399)", () =>
+    {
+        const double width = 600;
+        const string words = "Report this response";
+        int Painted(SwiftView view)
+        {
+            using (view)
+                return PaintedMask(view, width, 200).Sum(line => line.Count(pixel => pixel));
+        }
+        // The sketchy theme names Cabin Sketch for a source heading only, and its weight on top
+        // did the same there.
+        foreach (var (theme, family, sourceHeading) in new[] { ("flatly", "Lato", false), ("vapor", "Lato", false), ("sketchy", "CabinSketch", true) })
+        {
+            var appearance = SourceUiAppearance.FromSelection(
+                new AppearanceSelection(theme, AppearanceSelection.Default.Mode, 1));
+            var themed = new SourceUiStyle(appearance, width);
+            foreach (var role in new[] { SourceTextRole.Title1, SourceTextRole.LoginHeading })
+            {
+                var metrics = SourceUiTypography.For(role, width, 1, theme);
+                var named = appearance.FontPostScriptName(metrics.Weight, sourceHeading);
+                if (metrics.Weight != 500 || named != $"{family}-Regular")
+                    throw new Exception($"A {theme} {role} is no longer weight 500 in {family}-Regular ({metrics.Weight}, {named ?? "no name"}): bring this case up to date.");
+                // In the heading's own colour: the count of painted pixels moves with it.
+                var colour = appearance.Text;
+                var regular = Painted(Views.Text(words).WithTypography(metrics.Size, 400, metrics.LineHeight, $"{family}-Regular")
+                    .WithForegroundColor(colour.Light, colour.Dark));
+                var bold = Painted(Views.Text(words).WithTypography(metrics.Size, 700, metrics.LineHeight, $"{family}-Bold")
+                    .WithForegroundColor(colour.Light, colour.Dark));
+                if (bold < regular * 1.05)
+                    throw new Exception($"{family}-Bold paints {bold} pixels and {family}-Regular {regular} at {metrics.Size:0.#} points: the count does not tell the faces apart.");
+                var heading = Painted(themed.Text(Views.Text(words), role, sourceHeading: sourceHeading));
+                if (heading != regular)
+                    throw new Exception($"A {theme} {role} (weight 500, named {named}) paints {heading} pixels at {metrics.Size:0.#} points; {family}-Regular paints {regular} and {family}-Bold {bold}: it is not drawn in the regular face.");
+                Console.WriteLine($"     {theme} {role}: {heading} pixels, {family}-Regular {regular}, {family}-Bold {bold}.");
+            }
+        }
     }),
     ("Minimum height: a link button and an image-and-title button are painted as wide with it as without (issue 278)", () =>
     {
@@ -2503,6 +2764,13 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // then the date and Retry), so the failed and the stuck import have two at 330 and 402
     // points here, as drawn and with room alike. The name still says "keep one line", from
     // before that: it is kept because proof files and earlier pull requests cite it.
+    // Issue 413: the case did not fail when the import row's badge lost its fixed size, because
+    // no row it drew offered the badge less than its own width. It now also draws an import
+    // that is running and one that waits, neither stuck (badge, title and date on one line on a
+    // phone), a 768-point page's row and a 375-point page's, and the channel's video rows in
+    // the room an iPhone's switch leaves; and it says, for each fixed-size item of these rows,
+    // in how many drawings the row wraps without it (the comments in the two views give the
+    // counts).
     ("YouTube rows: at iPad width, in Korean and at the largest app text size the pages' own rows keep one line, alone and in a Form (issue 277)", () =>
     {
         const double room = 2000;
@@ -2523,7 +2791,11 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 new("1", title, true, null, VideoImportStatus.Failed, null, created, null, false),
                 new("2", title, false, title, VideoImportStatus.Completed, null, created, "res-1", false),
                 new("3", title, false, null, VideoImportStatus.GeneratingVocabulary, null, created, null, true),
-            ], 3, null, []);
+                // Issue 413: one being imported from a channel and one waiting, neither stuck, so
+                // no Retry: on a phone the badge, the title and the date share one line.
+                new("4", title, false, title, VideoImportStatus.GeneratingVocabulary, null, created, null, false),
+                new("5", title, false, title, VideoImportStatus.Pending, null, created, null, false),
+            ], 5, null, []);
         // A failed video (badge and Retry), an imported one, one being imported and a new one.
         var videos = new YouTubeChannelState(true, false, false, false, false, false, null,
             "https://www.youtube.com/@channel", "Korean", 24, true, true, true, null, false,
@@ -2534,16 +2806,42 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 new("d", title, "https://youtu.be/d", null),
             ], System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null, false, null, []);
         var wrapped = new List<string>();
+        // Issue 413: what each fixed-size item of these rows is for. Every row is also drawn
+        // with that one item's fixed size taken off (WithFixedSize(false) on the page's own
+        // row leaves the node as the view would build it without the call), and judged as
+        // NothingWraps judges: taller at its width than with room. "Needed" counts the drawings
+        // where that is so, which are the drawings that fail this case when the view loses the
+        // fixed size. ISSUE_413_DRAWN prints each one.
+        // The channel's video rows are drawn a second time in the room an iPhone's switch leaves
+        // (this host's toggle is a checkbox; the issue 308 case says where 63 was measured).
+        const double phoneSwitch = 63;
+        double hostToggle;
+        using (var alone = Views.HStack(Views.Toggle("Select", false, _ => { }).WithLabelsHidden()))
+        {
+            var mask = PaintedMask(alone, 200, 80);
+            var painted = Enumerable.Range(0, mask[0].Length).Where(x => mask.Any(line => line[x])).ToArray();
+            hostToggle = (painted[^1] + 1 - painted[0]) / (mask[0].Length / 200d);
+        }
+        if (hostToggle is < 8 or > phoneSwitch)
+            throw new Exception($"This host's toggle is {hostToggle:0.#} points wide: not the checkbox this case allows for.");
+        var needed = new Dictionary<string, int>();
+        var loosened = new Dictionary<string, int>();
+        var measured = new List<string>();
         foreach (var language in new[] { "en", "ko" })
         foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
-        foreach (var width in new[] { 330d, 402d, 951d })
+        // The page's width and its row's. The first three are drawn as before issue 413 (the row
+        // as wide as the page it was built for); the last is the narrowest page whose import row
+        // has all five cells on one line, with its Form row (768 less the margins and insets).
+        // Then the narrowest iPhone page of the issue 292 case with its Form row.
+        foreach (var (page, rowWidth) in new[] { (330d, 330d), (402d, 402d), (951d, 951d), (768d, 696d), (375d, 303d) })
         {
+            var width = rowWidth;
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
             string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
             if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
                 throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), width);
+                AppearanceSelection.Default.WithFontScale(scale)), page);
             SwiftView ImportRow(int index) =>
                 (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
                     .Invoke(null, [import, history, history.DisplayedImports[index], look, (Func<string, string>)Words, opens])!;
@@ -2567,21 +2865,75 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 if (high - roomy > 2)
                     wrapped.Add($"{what} ({language}, text size {scale:0.##}, {width} points) is {high:0.#} points high, and {roomy:0.#} when it is drawn {room} points wide, with room for every item at its own width");
             }
+            // The row with one item's fixed size off, at its width and with room.
+            void Without(string item, string what, Func<SwiftView> build, string id, double? at = null)
+            {
+                var width = at ?? rowWidth;
+                using var drawn = build();
+                using var withRoom = build();
+                if (Find(drawn, id) is not { FixedHorizontalSize: true } loose || Find(withRoom, id) is not { } roomyItem)
+                    return;
+                loose.WithFixedSize(false);
+                roomyItem.WithFixedSize(false);
+                var (high, roomy) = (PaintedHeight(drawn, width, 300), PaintedHeight(withRoom, room, 300));
+                loosened[item] = loosened.GetValueOrDefault(item) + 1;
+                if (high - roomy > 2)
+                    needed[item] = needed.GetValueOrDefault(item) + 1;
+                measured.Add($"{item} off, {what} ({language}, text size {scale:0.##}, a {page}-point page, a {width}-point row): {high:0.#} points high, {roomy:0.#} with room{(high - roomy > 2 ? ": WRAPS" : "")}");
+            }
             for (var index = 0; index < history.DisplayedImports.Length; index++)
             {
                 var at = index;
-                NothingWraps($"The import row {history.DisplayedImports[at].Status}", () => ImportRow(at),
-                    (row, wide) => PaintedHeight(row, wide, 300));
+                var imported = history.DisplayedImports[at];
+                var what = $"The import row {imported.Status}{(imported.IsStuck ? ", stuck" : "")}";
+                NothingWraps(what, () => ImportRow(at), (row, wide) => PaintedHeight(row, wide, 300));
+                var id = $"native.import.youtube.import.{imported.Id}";
+                Without("The import row's status badge", what, () => ImportRow(at), $"{id}.status");
+                Without("The import row's date", what, () => ImportRow(at), $"{id}.date");
+                Without("Retry in the import row", what, () => ImportRow(at), $"{id}.retry");
             }
             for (var index = 0; index < videos.Videos.Length; index++)
             {
                 var at = index;
-                NothingWraps($"The channel's video row {videos.Videos[at].ImportStatus?.ToString() ?? "New"}", () => VideoRow(at),
-                    (row, wide) => PaintedHeight(row, wide, 300));
+                var what = $"The channel's video row {videos.Videos[at].ImportStatus?.ToString() ?? "New"}";
+                NothingWraps(what, () => VideoRow(at), (row, wide) => PaintedHeight(row, wide, 300));
+                var beside = Math.Floor(width - (phoneSwitch - hostToggle));
+                NothingWraps($"{what}, beside an iPhone's switch ({beside} points)", () => VideoRow(at),
+                    (row, wide) => PaintedHeight(row, wide == room ? room : beside, 300));
+                using var probe = VideoRow(at);
+                foreach (var drawnAt in new[] { width, beside })
+                {
+                    foreach (var part in new[] { "imported", "failed", "importing" })
+                        if (FindEndingWith(probe, $".{part}") is { } badge)
+                            Without("The channel row's badge", what, () => VideoRow(at), badge, drawnAt);
+                    if (FindEndingWith(probe, ".retry") is { } retry)
+                        Without("Retry in the channel's video row", what, () => VideoRow(at), retry, drawnAt);
+                }
             }
-            NothingWraps("The import history in its Form", HistoryForm, (form, wide) => HeightOffCanvas(form, wide, 700));
-            NothingWraps("The channel's videos in their Form", DiscoveryForm, (form, wide) => HeightOffCanvas(form, wide, 700));
+            // The Forms are drawn as wide as the page.
+            NothingWraps("The import history in its Form", HistoryForm, (form, wide) => HeightOffCanvas(form, wide == room ? room : page, 700));
+            NothingWraps("The channel's videos in their Form", DiscoveryForm, (form, wide) => HeightOffCanvas(form, wide == room ? room : page, 700));
         }
+        static string? FindEndingWith(SwiftView view, string ending)
+        {
+            if (view.AccessibilityIdentifier is { } id && id.EndsWith(ending, StringComparison.Ordinal))
+                return id;
+            foreach (var child in view.Children)
+                if (FindEndingWith(child, ending) is { } found)
+                    return found;
+            return null;
+        }
+        if (Environment.GetEnvironmentVariable("ISSUE_413_DRAWN") is not null)
+        {
+            Console.WriteLine(string.Join(Environment.NewLine, measured));
+            foreach (var (item, count) in loosened)
+                Console.WriteLine($"     {item}: {needed.GetValueOrDefault(item)} of {count} drawings wrap without its fixed size.");
+        }
+        // The two whose comment in the view names a drawn row: were no drawing here to wrap
+        // without the fixed size, this case would pass with it taken off the view.
+        foreach (var item in new[] { "The import row's status badge", "The import row's date" })
+            if (needed.GetValueOrDefault(item) == 0)
+                throw new Exception($"{item} wraps in none of its {loosened.GetValueOrDefault(item)} drawings when its fixed size is taken off: this case would no longer fail if the view lost it.");
         if (wrapped.Count > 0)
             throw new Exception($"Something beside the title wrapped in {wrapped.Count} drawings: {string.Join("; ", wrapped)}.");
     }),
@@ -3060,13 +3412,108 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             var (small, large) = (Retry(AppearanceSelection.DefaultFontScale), Retry(AppearanceSelection.MaxFontScale));
             var what = $"Retry of the {which}{(retrying ? ", its retry running" : "")} ({language}, a {page}-point page)";
             drawn.Add($"{what}: {small.Wide:0.#} by {small.High:0.#} at text size {AppearanceSelection.DefaultFontScale:0.##}, {large.Wide:0.#} by {large.High:0.#} at {AppearanceSelection.MaxFontScale:0.##}");
+            // Issue 421: on a phone 16 more points of the width are padding, which does not grow,
+            // and the height starts from the source's floor of 36 points, which the text at the
+            // default size does not reach: there the width less those 16 points must be a
+            // quarter larger, and the button higher than the floor.
+            var phone = page < 768;
             var grew = retrying
                 ? large.Wide >= small.Wide + 15 && large.High >= small.High
-                : large.Wide >= small.Wide * 1.25 && large.High >= small.High * 1.25;
+                : phone
+                    ? large.Wide - 16 >= (small.Wide - 16) * 1.25 && large.High >= small.High + 3
+                    : large.Wide >= small.Wide * 1.25 && large.High >= small.High * 1.25;
             if (!grew)
-                faults.Add($"{what} is {small.Wide:0.#} by {small.High:0.#} points at the default text size and {large.Wide:0.#} by {large.High:0.#} at the largest: {(retrying ? "not 15 points wider" : "not a quarter larger each way")}");
+                faults.Add($"{what} is {small.Wide:0.#} by {small.High:0.#} points at the default text size and {large.Wide:0.#} by {large.High:0.#} at the largest: {(retrying ? "not 15 points wider" : phone ? "not a quarter wider without its phone padding, or not 3 points higher" : "not a quarter larger each way")}");
         }
         if (Environment.GetEnvironmentVariable("ISSUE_354_DRAWN") is not null)
+            Console.WriteLine(string.Join(Environment.NewLine, drawn));
+        if (faults.Count > 0)
+            throw new Exception($"{faults.Count} of {drawn.Count} buttons: {string.Join("; ", faults)}.");
+    }),
+    // Issue 421: the source's phone rules (app.css, up to 767.98px) give every .btn 16px of
+    // padding each side and .btn-sm a minimum height of 36px, and Retry had 8 points each side
+    // and no minimum at every width: 75 by 31 points on an iPhone at the default text size. This
+    // takes Retry out of the pages' own rows as the issue 354 case does (the import row and the
+    // channel's video row, in English and Korean, resting and with its spinner) and draws it
+    // alone at the default text size for a 402-point page and a 1000-point one. On the phone it
+    // must be at least 36 points high and 16 points wider than on the wide page (8 more each
+    // side), within a point of drawing. ISSUE_421_DRAWN prints every measurement.
+    ("YouTube rows: on a phone Retry has the source's small-button height and side padding (issue 421)", () =>
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        var created = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
+        using var import = new YouTubeImportCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeImportCoordinator>.Instance);
+        using var channel = new YouTubeChannelCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeChannelCoordinator>.Instance);
+        var opens = new YouTubeImportActions(_ => { }, null, null);
+        YouTubeImportState History(bool retrying) => new(true, false, YouTubeImportTab.History, "",
+            false, false, false, false, [], 0, "", null, null, false, [], false,
+            [new("1", "A video", true, null, VideoImportStatus.Failed, null, created, null, false)],
+            1, retrying ? "1" : null, []);
+        YouTubeChannelState Videos(bool retrying) => new(true, false, false, false, false, false, null,
+            "https://www.youtube.com/@channel", "Korean", 24, true, true, true, null, false,
+            [new YouTubeDiscoveredVideo("v0", "A video", "https://youtu.be/v0", VideoImportStatus.Failed)],
+            System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null,
+            retrying, retrying ? "v0" : null, []);
+        static (SwiftView Parent, int Index)? Place(SwiftView node, SwiftView wanted)
+        {
+            for (var index = 0; index < node.Children.Count; index++)
+                if (ReferenceEquals(node.Children[index], wanted))
+                    return (node, index);
+                else if (Place(node.Children[index], wanted) is { } below)
+                    return below;
+            return null;
+        }
+        var faults = new List<string>();
+        var drawn = new List<string>();
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var retrying in new[] { false, true })
+        foreach (var which in new[] { "import row", "channel's video row" })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
+            (double Wide, double High) Retry(double page)
+            {
+                var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), page);
+                SwiftView row;
+                if (which == "import row")
+                {
+                    var state = History(retrying);
+                    row = (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
+                        .Invoke(null, [import, state, state.DisplayedImports[0], look, (Func<string, string>)Words, opens])!;
+                }
+                else
+                {
+                    var state = Videos(retrying);
+                    row = (SwiftView)typeof(YouTubeChannelView).GetMethod("VideoRow", flags)!
+                        .Invoke(null, [channel, state, state.Videos[0], 0, look, (Func<string, string>)Words])!;
+                }
+                using (row)
+                {
+                    var id = $"{row.AccessibilityIdentifier}.retry";
+                    var retry = Find(row, id) ?? throw new Exception($"The {which} has no Retry ({id}).");
+                    var (parent, index) = Place(row, retry) ?? throw new Exception($"The {which}'s Retry has no place in it.");
+                    parent.RemoveAt(index);
+                    using var alone = Views.HStack(retry);
+                    var mask = PaintedMask(alone, 400, 160);
+                    var perPoint = mask[0].Length / 400d;
+                    var columns = Enumerable.Range(0, mask[0].Length).Where(x => mask.Any(line => line[x])).ToArray();
+                    var lines = Enumerable.Range(0, mask.Length).Where(y => mask[y].Any(pixel => pixel)).ToArray();
+                    return ((columns[^1] + 1 - columns[0]) / perPoint, (lines[^1] + 1 - lines[0]) / perPoint);
+                }
+            }
+            var (phone, wide) = (Retry(402), Retry(1000));
+            var what = $"Retry of the {which}{(retrying ? ", its retry running" : "")} ({language}, the default text size)";
+            drawn.Add($"{what}: {phone.Wide:0.#} by {phone.High:0.#} on a 402-point page, {wide.Wide:0.#} by {wide.High:0.#} on a 1000-point page");
+            if (phone.High < 36 - 1)
+                faults.Add($"{what} is {phone.High:0.#} points high on a 402-point page, under the source's 36");
+            if (phone.Wide < wide.Wide + 16 - 1)
+                faults.Add($"{what} is {phone.Wide:0.#} points wide on a 402-point page and {wide.Wide:0.#} on a 1000-point page: not the 16 points wider that 16 points of padding each side in place of 8 make it");
+        }
+        if (Environment.GetEnvironmentVariable("ISSUE_421_DRAWN") is not null)
             Console.WriteLine(string.Join(Environment.NewLine, drawn));
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count} buttons: {string.Join("; ", faults)}.");
@@ -3111,10 +3558,19 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 QuizFeedbackView.Override(look, words, () => { }));
             return Views.VStack(items.ToArray());
         }
-        // The comparison finds a squeeze: the row of Submit and "I was correct" as the quiz
-        // builds it is not squeezed, and is as a plain row with a minimum height put on it (294
-        // points painted instead of 312 at 402: pull request 284). Plain, because since issue
-        // 279 the quiz's row is measured (WithStackingWhenTooWide) and no frame squeezes it.
+        // The comparison finds a squeeze. First the rows it must keep: the row of Submit and "I
+        // was correct" as the quiz builds it, the same with a minimum height on it, and the same
+        // as a plain row (not measured, WithStackingWhenTooWide off). Until bridge
+        // 0.1.0-preview.71 that last one was the known squeeze (294 points painted instead of
+        // 312 at 402: pull request 284); the bridge mended it there (a row that sets a minimum
+        // height keeps its children's widths), so on the pinned bridge it is a row to keep, and
+        // one found squeezed again is the bridge's fault come back.
+        // Then a row that is squeezed on any bridge (issue 398): the same two buttons in a plain
+        // row of their own with a fixed width 40 points less than they need. (The quiz's own
+        // row fills the width, and the bridge refuses a fixed width on such a row.) That it is
+        // squeezed is first shown without the comparison (ButtonRowFit): each button is drawn by
+        // itself, the row without the fixed width paints them in one row as wide as they need,
+        // and with it does not. Only then must the comparison say squeezed.
         // (Issue 395: when this check of the comparison fails, the pages' rows are still drawn and
         // their lines printed, and the case fails at its end with what the check said: a
         // comparison that misses the known squeeze proves nothing, but what it measured is
@@ -3135,10 +3591,29 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 if (measured.Verdict != "kept")
                     throw new Exception($"The quiz's two buttons in their measured row with a minimum height: {measured.Verdict} ({measured.Detail}).");
                 pair.WithStackingWhenTooWide(false);
-                var framed = RowSqueeze(pair, 402);
+                var plain = RowSqueeze(pair, 402);
+                if (plain.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons in a plain row with a minimum height: {plain.Verdict} ({plain.Detail}). The bridge has kept such a row's widths since 0.1.0-preview.71.");
+            }
+            var submit = style.QuizPrimaryButton(QuizEnglish("VocabQuiz_SubmitAnswer"), "checkmark", () => { }, leadingSymbol: true);
+            using (var narrow = Views.HStack(submit, QuizFeedbackView.Override(style, QuizEnglish, () => { })))
+            {
+                narrow.Spacing = SourceUiLayout.ItemGap;
+                var roomy = ButtonRowFit(narrow, 402);
+                if (!roomy.OneRow)
+                    throw new Exception($"The quiz's two buttons in a plain row of their own should be one row as wide as they need: {roomy.Detail}.");
+                var unframed = RowSqueeze(narrow, 402);
+                if (unframed.Verdict != "kept")
+                    throw new Exception($"The quiz's two buttons in a plain row of their own: {unframed.Verdict} ({unframed.Detail}).");
+                var fixedWidth = Math.Floor(roomy.Needed) - 40;
+                narrow.WithFixedWidth(fixedWidth);
+                var tight = ButtonRowFit(narrow, 402);
+                if (tight.OneRow)
+                    throw new Exception($"The quiz's two buttons in a row {fixedWidth:0.#} points wide, 40 less than they need, are still drawn at their own sizes ({tight.Detail}): this row is not squeezed, so it cannot show that the comparison finds one.");
+                var framed = RowSqueeze(narrow, 402);
                 if (framed.Verdict != "squeezed")
-                    throw new Exception($"The quiz's two buttons in a plain row with a minimum height should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
-                Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a plain row with a minimum height are {framed.Detail}.");
+                    throw new Exception($"The quiz's two buttons in a row {fixedWidth:0.#} points wide, 40 less than they need ({tight.Detail}), should be found squeezed, and the comparison says {framed.Verdict} ({framed.Detail}): it would miss a squeezed row.");
+                Console.WriteLine($"     The known squeeze is found: the quiz's two buttons in a row {fixedWidth:0.#} points wide are {tight.Detail}; the comparison: {framed.Detail}.");
             }
         }
         catch (Exception missed)
@@ -3159,7 +3634,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 new NativeMatchingState(NativePhase.Summary, MatchedPairs: 6, TotalPairs: 6), style,
                 key => SentenceStudio.LocalizationManager.Instance.GetString(key, System.Globalization.CultureInfo.GetCultureInfo("en")), () => { }))
             {
-                var counts = RowsNoChildFills(summary).SingleOrDefault(row => NativeValue(row, "BackgroundHex") is string { Length: > 0 })
+                var counts = RowsNoChildFills(summary).SingleOrDefault(HasBackground)
                     ?? throw new Exception("The matching summary no longer has one row that paints its own surface and has no child that fills.");
                 var onCard = RowSqueeze(counts, 402);
                 if (onCard.Verdict != "kept")
@@ -3551,7 +4026,14 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     .. Issue356AudioCases.Cases(),
     // Issue 489, Shadowing: a touch on the waveform seeks (Issue489ShadowingCases.cs).
     .. Issue489ShadowingCases.Cases(),
+    // Issue 420, the YouTube rows' badges: the colour their words and icon are painted in, light
+    // and dark (Issue420BadgeCases.cs).
+    .. Issue420BadgeCases.Cases(),
 ];
+
+// Run by the case above against another folder: the fonts case and no other.
+if (fontsFrom is not null)
+    cases = [.. cases.Where(one => one.Name == FontsCase)];
 
 var failures = 0;
 foreach (var (name, test) in cases)
@@ -3570,20 +4052,74 @@ foreach (var (name, test) in cases)
 Console.WriteLine($"{cases.Length - failures} passed, {failures} failed.");
 return failures == 0 ? 0 : 1;
 
-// Registers every font file in the bundle's Fonts folder for this process, as UIAppFonts does
-// for the iOS app (the project file bundles the app's own files).
-static void RegisterAppFonts()
+// Registers for this process the font files the iOS app's Info.plist lists under UIAppFonts,
+// and only those. The app is given a font only when its file is listed there: a file that is
+// in Resources/Fonts and not in the list is bundled and never registered, so a text that names
+// its face is drawn in a fallback font, and when this program registered every file it found
+// no case could see that (issue 400). The project file bundles the app's Info.plist as
+// AppInfo.plist and the app's font files under Fonts, as the app's own project does; resources
+// is that folder, or one laid out like it.
+// Faults: what is wrong with the list (a file it names is not bundled, or does not register).
+// Unlisted: the bundled font files the list does not name, which are not registered here.
+// Faces: the faces in the listed files that registered, by PostScript name, read from the
+// files themselves. A face macOS finds by name and that is not among these comes from outside
+// the list (a font installed on this Mac), and the app does not have it.
+static (IReadOnlyList<string> Faults, IReadOnlyList<string> Unlisted, IReadOnlySet<string> Faces) RegisterAppFonts(string resources)
 {
-    var folder = Path.Combine(NSBundle.MainBundle.ResourcePath, "Fonts");
-    var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.ttf") : [];
-    if (files.Length == 0)
-        throw new Exception($"No font file is bundled under {folder}.");
-    foreach (var file in files)
+    var listed = ListedFontPaths(Path.Combine(resources, "AppInfo.plist"));
+    // By the names as they are written: the phone's file system tells Neucha.ttf from
+    // neucha.ttf, and this Mac's does not.
+    var bundled = Directory.EnumerateFiles(resources, "*", SearchOption.AllDirectories)
+        .Select(file => Path.GetRelativePath(resources, file).Replace(Path.DirectorySeparatorChar, '/'))
+        .ToHashSet(StringComparer.Ordinal);
+    string[] fontFiles = [".ttf", ".otf", ".ttc"];
+    var faults = new List<string>();
+    var faces = new HashSet<string>(StringComparer.Ordinal);
+    if (listed.Length == 0)
+        faults.Add("The app's Info.plist lists no file under UIAppFonts, so the app has none of its own fonts.");
+    foreach (var path in listed)
     {
-        var error = CTFontManager.RegisterFontsForUrl(NSUrl.FromFilename(file), CTFontManagerScope.Process);
+        if (!bundled.Contains(path))
+        {
+            faults.Add($"The app's Info.plist lists {path} under UIAppFonts and no such file is bundled: the app would not have that font.");
+            continue;
+        }
+        var file = NSUrl.FromFilename(Path.Combine(resources, path));
+        var error = CTFontManager.RegisterFontsForUrl(file, CTFontManagerScope.Process);
         if (error is not null)
-            throw new Exception($"{Path.GetFileName(file)} was not registered: {error.LocalizedDescription}");
+        {
+            faults.Add($"{path}, which the app's Info.plist lists under UIAppFonts, was not registered: {error.LocalizedDescription}");
+            continue;
+        }
+        foreach (var descriptor in CTFontManager.GetFonts(file) ?? [])
+            if (descriptor.GetAttributes()?.Name is { Length: > 0 } face)
+                faces.Add(face);
     }
+    var unlisted = bundled
+        .Where(path => fontFiles.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+        .Except(listed, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+    return (faults, unlisted, faces);
+}
+
+// The paths a property list names under UIAppFonts, as they are written there.
+static string[] ListedFontPaths(string manifest)
+{
+    if (!File.Exists(manifest))
+        throw new Exception($"The iOS app's Info.plist is not bundled as {manifest}: this program reads UIAppFonts from it.");
+    using var info = NSDictionary.FromUrl(NSUrl.FromFilename(manifest), out var unread);
+    if (info is null)
+        throw new Exception($"{manifest} was not read as a property list: {unread?.LocalizedDescription}");
+    return info[(NSString)"UIAppFonts"] is NSArray array
+        ? [.. (NSArray.FromArray<NSObject>(array) ?? []).Select(entry => entry.ToString() ?? "")]
+        : [];
+}
+
+// The file macOS takes a face from when asked for it by name, if it says.
+static string? FontFile(string name)
+{
+    using var font = new CTFont(name, 14);
+    using var descriptor = font.GetFontDescriptor();
+    return (descriptor.GetAttribute(CTFontDescriptorAttributeKey.Url) as NSUrl)?.Path;
 }
 
 // What the process writes to its standard output and error while the action runs, the native
@@ -3973,7 +4509,7 @@ static List<SwiftView> RowsNoChildFills(SwiftView page)
     var rows = new List<SwiftView>();
     void Walk(SwiftView node)
     {
-        if (node.Kind == "hstack" && node.Children.Count >= 2 && !node.Children.Any(FillsWidth))
+        if (node.Kind == "hstack" && node.Children.Count >= 2 && !node.Children.Any(child => child.FillsWidth))
             rows.Add(node);
         foreach (var child in node.Children)
             Walk(child);
@@ -3982,30 +4518,25 @@ static List<SwiftView> RowsNoChildFills(SwiftView page)
     return rows;
 }
 
-// SwiftView has no public getter for WithFlexibleWidth (it has for the fixed width and the
-// fixed size), so it is read from the native node the view keeps.
-static bool FillsWidth(SwiftView node) => (bool)NativeValue(node, "FillsWidth");
-
 // What the row has to share out when it is drawn alone at the page's width: the page's width,
 // or the row's own maximum width when it sets a smaller one (a card's), less its own padding.
 // The padding is taken off whether or not the row paints it, so a row that only just fits is
 // left out and never failed.
-static double RoomInRow(SwiftView row, double width)
-{
-    var most = (double)NativeValue(row, "MaxWidth");
-    return (most > 0 ? Math.Min(most, width) : width) - 2 * (double)NativeValue(row, "PaddingPoints")
-        - (double)NativeValue(row, "PaddingLeft") - (double)NativeValue(row, "PaddingRight");
-}
+// The frame and the padding are read through SwiftView's public getters (Microsoft.SwiftUI
+// 0.1.0-preview.75, issue 398), not from the native node the view keeps.
+static double RoomInRow(SwiftView row, double width) =>
+    Math.Min(row.MaximumWidth ?? width, width) - row.PaddingLeft - row.PaddingRight;
 
-static object NativeValue(SwiftView node, string name)
+// The bridge has no public background getter; the surface comparison still needs it.
+static bool HasBackground(SwiftView node)
 {
     const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance
         | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
     var native = typeof(SwiftView).GetField("_native", any)?.GetValue(node)
-        ?? throw new Exception($"SwiftView no longer keeps its native node in _native: read {name} where the bridge has it now.");
-    var property = native.GetType().GetProperty(name, any)
-        ?? throw new Exception($"The native node no longer has {name}: read it where the bridge has it now.");
-    return property.GetValue(native)!;
+        ?? throw new Exception("SwiftView no longer keeps its native node in _native: read BackgroundHex where the bridge has it now.");
+    var property = native.GetType().GetProperty("BackgroundHex", any)
+        ?? throw new Exception("The native node no longer has BackgroundHex: read it where the bridge has it now.");
+    return property.GetValue(native) is string { Length: > 0 };
 }
 
 // A row's shape: its kinds, without its text, so that a list's rows count once.
@@ -4026,22 +4557,16 @@ static string Shape(SwiftView node) => node.Children.Count == 0
 // (PaintedOnSurface): the same two drawings, the same verdicts, with the box of the paint that
 // is not the surface's color in place of the box of everything painted. A surface with a
 // stroke is still left out as "wide": its stroke is paint that is not its color, all around.
-// The row stays in its page: a host takes only a view without a parent, so the parent is put
-// aside while the row is drawn (a button's label row cannot be removed and put back), and the
-// children's fixed sizes are put back as they were.
-static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width)
+// The row stays in its page: the parent is put aside while the row is drawn (WithoutParent),
+// and the children's fixed sizes are put back as they were.
+static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width) => WithoutParent(row, () =>
 {
     const double canvas = 600;
-    var parentField = typeof(SwiftView).GetField("_parent",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the row out of its page another way.");
-    var parent = parentField.GetValue(row);
     var kept = row.Children.Select(child => (child.FixedHorizontalSize, child.FixedVerticalSize)).ToArray();
-    parentField.SetValue(row, null);
     try
     {
         // Whole is the height of everything painted, which says whether the canvas cut it off.
-        var onSurface = NativeValue(row, "BackgroundHex") is string { Length: > 0 };
+        var onSurface = HasBackground(row);
         (double Width, double Height, double Whole)? Box(double wide)
         {
             if (!onSurface)
@@ -4069,12 +4594,35 @@ static (string Verdict, string Detail) RowSqueeze(SwiftView row, double width)
         for (var index = 0; index < kept.Length; index++)
             if (row.Children[index].FixedWidth is null)
                 row.Children[index].WithFixedSize(kept[index].Item1, kept[index].Item2);
-        parentField.SetValue(row, parent);
+    }
+});
+
+// Runs a drawing of one view of a built page with the view's parent put aside, and puts the
+// parent back. A host takes only a view without a parent, and a view cannot always be taken
+// out of its page and put back (RemoveAt works on containers, not on a button's label). The
+// parent is read by reflection on purpose (issue 398): SwiftUIHost.CreateView refuses a view
+// that has a parent so that an app cannot host one view in two places, and a public way around
+// that for a test would weaken the rule for every caller. A bridge version that renames the
+// field fails here, by name.
+static T WithoutParent<T>(SwiftView view, Func<T> draw)
+{
+    var parentField = typeof(SwiftView).GetField("_parent",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the view out of its page another way.");
+    var parent = parentField.GetValue(view);
+    parentField.SetValue(view, null);
+    try
+    {
+        return draw();
+    }
+    finally
+    {
+        parentField.SetValue(view, parent);
     }
 }
 
 // Issue 363: how a row of buttons is drawn in the room it has. Each child is drawn by itself
-// with room (its own width and height; the parent is put aside as RowSqueeze does), then the
+// with room (its own width and height; the parent is put aside, WithoutParent), then the
 // row as built at the room's width. Needed is the children's own widths and the row's spacing,
 // Widest the widest child by itself. OneRow: one block of paint, as high as the tallest child
 // and as wide as Needed. Stacked: one block a child, each at its own size: as high as the
@@ -4103,24 +4651,9 @@ static (double Needed, double Widest, bool OneRow, bool Stacked, string Detail) 
 }
 
 // What a view of a built page paints by itself in a host of the given size. The view stays in
-// its page: a host takes only a view without a parent, so the parent is put aside while it is
-// drawn, as RowSqueeze does.
-static bool[][] PaintedAlone(SwiftView view, double width, double height)
-{
-    var parentField = typeof(SwiftView).GetField("_parent",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-        ?? throw new Exception("SwiftView no longer keeps its parent in _parent: take the view out of its page another way.");
-    var parent = parentField.GetValue(view);
-    parentField.SetValue(view, null);
-    try
-    {
-        return PaintedMask(view, width, height);
-    }
-    finally
-    {
-        parentField.SetValue(view, parent);
-    }
-}
+// its page: its parent is put aside while it is drawn (WithoutParent).
+static bool[][] PaintedAlone(SwiftView view, double width, double height) =>
+    WithoutParent(view, () => PaintedMask(view, width, height));
 
 // The blocks of painted lines in a mask, top to bottom, each with its box in points: lines
 // with paint that follow one another are one block (a button, a line of text, a row).
@@ -4187,16 +4720,14 @@ static (double Room, string Insets) RoomInPage(SwiftView page, SwiftView view, d
                     !ReferenceEquals(child, path[index + 1]) && child.Kind != "spacer"))
                 throw new Exception($"{name} is a row that shares its width between children, so the room in it cannot be read from the page.");
         }
-        if ((double)NativeValue(ancestor, "FixedWidth") > 0)
+        if (ancestor.FixedWidth is not null)
             throw new Exception($"{name} has a fixed width, so the room in it is not the screen's.");
-        var most = (double)NativeValue(ancestor, "MaxWidth");
-        if (most > 0 && most < room)
+        if (ancestor.MaximumWidth is { } most && most < room)
         {
             room = most;
             insets.Add($"{name} (at most {most:0.#} wide)");
         }
-        var sides = 2 * (double)NativeValue(ancestor, "PaddingPoints")
-            + (double)NativeValue(ancestor, "PaddingLeft") + (double)NativeValue(ancestor, "PaddingRight");
+        var sides = ancestor.PaddingLeft + ancestor.PaddingRight;
         if (sides > 0)
         {
             room -= sides;

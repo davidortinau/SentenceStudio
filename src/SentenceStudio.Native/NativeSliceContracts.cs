@@ -49,12 +49,19 @@ public static class NativeText
     public const string PlanError = "Dashboard_UnableToLoadPlan";
     public const string PlanGenerationError = "Dashboard_UnableToGeneratePlan";
     public const string PlanNetworkError = "Dashboard_NetworkErrorTryAgain";
+    /// <summary>A request was cut off (the app left the foreground, the connection dropped): not "unexpected".</summary>
+    public const string ConnectionInterrupted = "NativeCommon_ConnectionInterrupted";
+    /// <summary>An error no screen recognised: said plainly, with Retry, and kept as a notice in Sam.</summary>
+    public const string SomethingWentWrong = "NativeCommon_SomethingWentWrong";
     public const string NumberInsightError = "NativeDashboard_NumbersUnavailable";
     public const string VocabInsightError = "NativeDashboard_VocabUnavailable";
     public const string Regenerate = "Dashboard_RegeneratePlan";
     public const string Quiz = "Activity_VocabQuiz";
     public const string QuizEmpty = "VocabQuiz_NoVocab";
     public const string QuizAllKnown = "VocabQuiz_AllVocabularyMastered";
+    public const string QuizNoWordsLeft = "VocabQuiz_NoWordsLeft";
+    public const string QuizFreshWords = "VocabQuiz_FreshWords";
+    public const string QuizNoFreshWords = "VocabQuiz_NoFreshWords";
     public const string QuizUnavailable = "VocabQuiz_LaunchUnavailable";
     public const string Resume = "VocabQuiz_Resume";
     public const string StartFresh = "VocabQuiz_StartFresh";
@@ -382,6 +389,14 @@ public sealed record NativeQuizState(
     /// toast) in place of four zero statistics.
     /// </summary>
     public bool AllWordsKnown { get; init; }
+    /// <summary>
+    /// The round on this summary left no word to ask: each was mastered in the session or marked
+    /// Known (issue 432). The summary says so (<see cref="NativeText.QuizNoWordsLeft"/>: nothing
+    /// is saved as complete until Done) and offers fresh words
+    /// (<see cref="NativeQuizPresenter.StartFreshWordsAsync"/>) or Done; Continue would only
+    /// finish the quiz.
+    /// </summary>
+    public bool NoWordsLeft { get; init; }
     /// <summary>
     /// Mark Known (docs/known-words-plan.md) is offered for this question: Learner-led, a
     /// question or its feedback on screen, nothing open over it. The toolbar item shows only then.

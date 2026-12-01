@@ -85,17 +85,16 @@ internal sealed class VocabularyMatchingScreen : IActivityScreen
                 break;
             case NativePhase.Ready:
                 if (state.ErrorKey is { } error)
-                    items.Add(style.Text(Views.Text(text(error)),
-                            SourceTextRole.Body2, SourceTextTone.Danger)
+                    items.Add(style.InlineMessage(NativeMessageKind.Error, text(error), text,
+                            compact: true)
                         .WithAccessibilityIdentifier(NativeMatchingAccess.Error));
                 items.Add(Status(state, style, text));
                 items.Add(Grid(state, style, text));
                 break;
             default:
                 // Empty, Blocked and Error offer only Go Back (source empty state).
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeMatchingText.NoVocabulary)),
-                        SourceTextRole.Body1,
-                        state.Phase == NativePhase.Empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(state.Phase == NativePhase.Empty,
+                        text(state.ErrorKey ?? NativeMatchingText.NoVocabulary), text)
                     .WithAccessibilityIdentifier(state.Phase == NativePhase.Empty
                         ? NativeMatchingAccess.Empty : NativeMatchingAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeMatchingText.GoBack), _host.Exit)

@@ -52,3 +52,9 @@ install after `scripts/ios-phone.sh` began to write it.
 ## Installs
 
 - 2026-11-30 01:41 UTC `d9cbf8ddaf323dad42ea75e29339d12dc07a1012` Merge pull request #441 from davidortinau/feedback/issue-433 (phone `Duotopia`)
+- 2026-11-30 13:24 UTC (7:24 AM CST Nov 30) `01fc3cb1d393b9fdd627dfcae7eee56a52d4bb28` Row test: a row that paints its own surface is compared by what is on it (issue 397) (#501) (phone `Duotopia`)
+- 2026-11-30 16:31 UTC (10:31 AM CST Nov 30) `60ca9b094c71fca3f0f64a16ed5ae1b05905c217` Merge feat/honest-sync: local writes are confirmed in the background; no sync caption on the iOS Study page (phone `Duotopia`)
+- 2026-11-30 18:45 UTC (12:45 PM CST Nov 30) `bb719a1e31be99a71fc2ad2bfb4794c46e423019` Merge feat/sam-notices: system notices in Sam on iOS (bell, cards, badges, toast, Sync now) (phone `Duotopia`)
+- 2026-12-01 02:37 UTC (8:37 PM CST Nov 30) `1b50b792181f757c2265cb84854db09df75af3c2` Merge fix/study-interrupted-load: iOS app log file, themed message block, Study reloads after an interrupted load (phone `Duotopia`)
+- 2026-12-01 03:18 UTC (9:18 PM CST Nov 30) `c69e2d0d233919f897a580f25d6e53c26b9bb0be` Merge fix/vocab-review-no-skill: the Vocabulary Review card carries no skill (issue 529) (phone `Duotopia`)
+- 2026-12-01 05:17 UTC (11:17 PM CST Nov 30) `ad424958783e31ebb6d1958860d413efa954288a` Merge fix/quiz-done-pop: a page the app closes waits for the running action (Done on the quiz summary) (phone `Duotopia`)

@@ -141,6 +141,12 @@ internal sealed class SourceUiAppearance
     internal double BootstrapSmallButtonHorizontalPadding(double viewportWidth) =>
         viewportWidth <= 767.98 ? 16
             : Selection.ThemeId == "brite" ? 12 : 8;
+    /// <summary>
+    /// Source app.css phone rule (max-width: 767.98px): .btn-sm { min-height: 36px }. Above
+    /// that width the source sets none.
+    /// </summary>
+    internal static double? BootstrapSmallButtonMinimumHeight(double viewportWidth) =>
+        viewportWidth <= 767.98 ? 36 : null;
     internal static double BootstrapCustomButtonHorizontalPadding(double viewportWidth) =>
         viewportWidth <= 767.98 ? 16 : 14;
     internal SourceButtonCornerRadii GroupCorners(
@@ -209,6 +215,12 @@ internal sealed class SourceUiAppearance
         new(LightColors.InfoAlert.Text, DarkColors.InfoAlert.Text);
     internal SourceColorPair InfoAlertBorder =>
         new(LightColors.InfoAlert.Border, DarkColors.InfoAlert.Border);
+    internal SourceColorPair WarningAlertFill =>
+        new(LightColors.WarningAlert.Fill, DarkColors.WarningAlert.Fill);
+    internal SourceColorPair WarningAlertText =>
+        new(LightColors.WarningAlert.Text, DarkColors.WarningAlert.Text);
+    internal SourceColorPair WarningAlertBorder =>
+        new(LightColors.WarningAlert.Border, DarkColors.WarningAlert.Border);
     internal double BootstrapRadius => Selection.ThemeId switch
     {
         "sketchy" => 25,
@@ -226,6 +238,22 @@ internal sealed class SourceUiAppearance
                 ? "CabinSketch-Bold" : "CabinSketch-Regular",
             "sketchy" => "Neucha",
             _ => null
+        };
+
+    // The weight to pass with the face FontPostScriptName names. Within a family SwiftUI lets
+    // the weight on a named font pick the face, not the name: Lato-Regular under weight 500
+    // was drawn in Lato-Bold, and so was a sketchy heading's CabinSketch-Regular (issue 399).
+    // The web app draws those in the regular face (its stylesheets load Lato 400 and 700 and
+    // Cabin Sketch 400, and CSS gives 400 for a 500 that is not there), so a named face goes
+    // with its own weight.
+    // Neucha has one face and the system font takes any weight: those keep the role's.
+    internal int FontWeight(int weight,
+        bool sourceHeading = false, bool strongElement = false) =>
+        FontPostScriptName(weight, sourceHeading, strongElement) switch
+        {
+            "Lato-Regular" or "CabinSketch-Regular" => 400,
+            "Lato-Bold" or "CabinSketch-Bold" => 700,
+            _ => weight
         };
 
     internal static SourceUiAppearance FromSelection(AppearanceSelection selection) =>

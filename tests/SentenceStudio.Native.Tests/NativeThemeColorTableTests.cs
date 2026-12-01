@@ -51,6 +51,7 @@ public sealed partial class NativeThemeColorTableTests
         Assert.Equal(Alert(web, "success"), table.SuccessAlert);
         Assert.Equal(Alert(web, "danger"), table.DangerAlert);
         Assert.Equal(Alert(web, "info"), table.InfoAlert);
+        Assert.Equal(Alert(web, "warning"), table.WarningAlert);
     }
 
     [Theory]

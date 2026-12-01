@@ -98,8 +98,8 @@ internal sealed class TranslationScreen : IActivityScreen
             default:
                 // Empty, Blocked and Error offer only Go Back (source empty state).
                 var empty = state.Phase == NativePhase.Empty;
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeTranslationText.NoSentences)),
-                        SourceTextRole.Body1, empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(empty,
+                        text(state.ErrorKey ?? NativeTranslationText.NoSentences), text)
                     .WithAccessibilityIdentifier(empty
                         ? NativeTranslationAccess.Empty : NativeTranslationAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeTranslationText.GoBack), _host.Exit)

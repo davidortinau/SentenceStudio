@@ -114,8 +114,8 @@ internal sealed class WritingScreen : IActivityScreen
             default:
                 // Empty and Blocked offer only Go Back (source empty state).
                 var empty = state.Phase == NativePhase.Empty;
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeWritingText.NoVocabulary)),
-                        SourceTextRole.Body1, empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(empty,
+                        text(state.ErrorKey ?? NativeWritingText.NoVocabulary), text)
                     .WithAccessibilityIdentifier(empty ? NativeWritingAccess.Empty : NativeWritingAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeWritingText.GoBack), _host.Exit)
                     .WithAccessibilityIdentifier(NativeWritingAccess.EmptyBack));

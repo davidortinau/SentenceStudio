@@ -176,7 +176,13 @@ internal sealed partial class ApplicationController
         _samCompactDefault = width < 992;
     }
 
-    internal void DismissSam() => _sam?.Close();
+    internal void DismissSam()
+    {
+        _sam?.Close();
+        // The panel may be showing the notifications alone (Sam could not be reached).
+        if (_noticesAlone)
+            CloseNotices();
+    }
 
     private NativeSamPresenter? EnsureSam()
     {
@@ -293,7 +299,11 @@ internal sealed partial class ApplicationController
         RunSam(sam => sam.RefreshAvailabilityAsync(_lifetime.Token));
     }
 
-    private void ClearSamForAccountBoundary() => _sam?.ClearForAccountBoundary();
+    private void ClearSamForAccountBoundary()
+    {
+        _sam?.ClearForAccountBoundary();
+        ResetNoticesForAccountBoundary();
+    }
 
     private async void RunSam(Func<NativeSamPresenter, Task> action)
     {
@@ -336,6 +346,7 @@ internal sealed partial class ApplicationController
         finally
         {
             _dashboardRefreshing = false;
+            ReloadStudyIfDue();
             Publish();
         }
     }

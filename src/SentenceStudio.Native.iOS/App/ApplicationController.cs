@@ -238,6 +238,8 @@ internal sealed partial class ApplicationController : IDisposable
                 _dashboard = _services.Provider
                     .GetRequiredService<NativeDashboardPresenter>();
                 _dashboard.StateChanged += OnDashboardProgress;
+                // Background confirmation of local writes and the notices that follow from it.
+                StartNotices(_services.Provider);
                 _authState = await _auth.RestoreAsync(_lifetime.Token);
                 await RouteAfterAuthAsync();
             }
@@ -316,6 +318,12 @@ internal sealed partial class ApplicationController : IDisposable
                 {
                     _busy = wasBusy;
                 }
+                // The first load can be the one the phone cut off (the app opened, then left).
+                ReloadStudyIfDue();
+                // The owner and their profile pointer are both in place now. Whatever is still
+                // unconfirmed is tried at once; with nothing pending the monitor says so, which
+                // ends a sync notice kept from an earlier run of the app.
+                _syncMonitor?.Nudge();
             }
             RefreshSamAvailability();
         }
@@ -1309,27 +1317,41 @@ internal sealed partial class ApplicationController : IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Native iOS SwiftUI action failed.");
-            if (onFailure is not null)
-                onFailure();
-            else if (_destination == NativeDestination.Dashboard)
-                _dashboardState = _dashboardState with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.PlanError };
-            else if (_destination is NativeDestination.VocabularyQuiz
-                or NativeDestination.QuizSummary)
-                _quizState = _quizState with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.QuizUnavailable };
-            else if (_destination == NativeDestination.Onboarding)
-                _onboardingErrorKey = "NativeOnboarding_SaveFailed";
-            else if (_destination == NativeDestination.Activity)
-                _activityPopPending = false;
-            else
-                _authState = _authState with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
+            // Where the learner was is in the line, so the log alone tells which screen
+            // showed the failure and what it had been doing.
+            _logger?.LogError(ex,
+                "Native iOS SwiftUI action failed at {Destination} on tab {Tab} (Study {StudyPhase}, scene {ScenePhase}).",
+                _destination, NativeTabs.Name(_selectedTab), _dashboardState.Phase, _scenePhase);
+            try
+            {
+                if (onFailure is not null)
+                    onFailure();
+                else if (_destination == NativeDestination.Dashboard)
+                    OnShellActionFailed(ex);
+                else if (_destination is NativeDestination.VocabularyQuiz
+                    or NativeDestination.QuizSummary)
+                    _quizState = _quizState with {
+                        Phase = NativePhase.Error, ErrorKey = NativeText.QuizUnavailable };
+                else if (_destination == NativeDestination.Onboarding)
+                    _onboardingErrorKey = "NativeOnboarding_SaveFailed";
+                else if (_destination == NativeDestination.Activity)
+                    _activityPopPending = false;
+                else
+                    _authState = _authState with {
+                        Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
+            }
+            catch (Exception handling)
+            {
+                // Saying what failed can draw the scene again (a kept notice does), and a
+                // scene that cannot be drawn must not turn one failure into two: this task
+                // is not awaited, so the second would be lost as an unobserved exception.
+                _logger?.LogError(handling, "Native iOS failure handling failed.");
+            }
         }
         finally
         {
             _busy = false;
+            ReloadStudyIfDue();
             var queuedNavigation = _quizNavigationAfterAudio;
             _quizNavigationAfterAudio = QuizAudioNavigation.None;
             try
@@ -1395,6 +1417,7 @@ internal sealed partial class ApplicationController : IDisposable
         _quiz?.Dispose();
         ReleaseActivity();
         _activityToasts?.Dispose();
+        StopNotices();
         _libraryPairsToasts?.Dispose();
         _importContentToasts?.Dispose();
         _youTubeImportToasts?.Dispose();

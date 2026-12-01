@@ -14,8 +14,7 @@ internal static class ActivityOpenFailureView
     {
         var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
         var content = Microsoft.SwiftUI.SwiftUI.VStack(
-                style.Text(Microsoft.SwiftUI.SwiftUI.Text(text(NativeText.UnexpectedError)),
-                        SourceTextRole.Body1, SourceTextTone.Danger)
+                style.InlineMessage(NativeMessageKind.Error, text(NativeText.UnexpectedError), text)
                     .WithAccessibilityIdentifier("native.activity.open-failed.message"),
                 style.SecondaryButton(text("Common_GoBack"), goBack)
                     .WithAccessibilityIdentifier("native.activity.open-failed.go-back"))

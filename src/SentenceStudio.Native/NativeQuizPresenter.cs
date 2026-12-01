@@ -56,6 +56,11 @@ public sealed partial class NativeQuizPresenter(
     private (NativeQuizLaunch Launch, string Key)? _sharedLaunch;
     private string? _planItemRowId;
     private string? _adHocPlanItemId;
+    // Fresh words (issue 432): the words of the quizzes just finished, which the next quiz
+    // does not ask again. Set by each launch; a launch from anywhere else carries none.
+    private HashSet<string> _freshExclusions = new(StringComparer.Ordinal);
+    // Every word this run has held, including those that left it in an earlier round.
+    private HashSet<string> _sessionWordIds = new(StringComparer.Ordinal);
     private string? _displayDirection;
     private UserProfile? _profile;
     private List<VocabularyQuizItem> _batch = [];
@@ -119,7 +124,84 @@ public sealed partial class NativeQuizPresenter(
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            return await OpenCoreAsync(
+                launch, new(StringComparer.Ordinal), cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The quiz a learner gets when a round left no word and they ask for fresh words (issue
+    /// 432): the same owner and day, outside the plan, with no resource, skill or chosen words,
+    /// as the source's sidebar entry launches it. The eligibility selection every quiz uses
+    /// then picks from the learner's own vocabulary; words that are Known are not asked, and
+    /// neither are the words of the quiz just finished (<see cref="StartFreshWordsAsync"/>).
+    /// </summary>
+    public static NativeQuizLaunch FreshWordsLaunch(NativeQuizLaunch finished)
+    {
+        ArgumentNullException.ThrowIfNull(finished);
+        return new(finished.UserId, finished.PlanDate, string.Empty, [], null, []);
+    }
+
+    /// <summary>
+    /// Issue 432: on the summary of a round that left no word, finishes this quiz exactly as
+    /// Done does (the plan card and the run are completed first) and then opens a quiz of fresh
+    /// words through the launch path every quiz uses. A completion that was not saved or was
+    /// refused returns as Done returns it, and nothing new is opened. The new quiz asks none of
+    /// the words the finished one held, whether or not they became Known (a word can leave a
+    /// quiz on its session answers and still be short of Known), and none held by the fresh-word
+    /// quizzes before it. With no other word to ask it says so (<see cref="NativeText.QuizNoFreshWords"/>),
+    /// or shows the every word Known summary when that is true of all of them.
+    /// </summary>
+    public async Task<NativeQuizState> StartFreshWordsAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_launch is null || !HasOwner(_launch.UserId)
+                || State.Destination != NativeDestination.QuizSummary
+                || State.Phase != NativePhase.Summary || !State.NoWordsLeft
+                || _pending is not null)
+                return RefuseInvalidAction();
+            var fresh = FreshWordsLaunch(_launch);
+            var asked = new HashSet<string>(_freshExclusions, StringComparer.Ordinal);
+            asked.UnionWith(_sessionWordIds);
+            asked.UnionWith(_batch.Select(item => item.Word.Id));
+            asked.UnionWith(_roundArchive.Select(item => item.Word.Id));
+            if (!_launch.FocusVocabularyIds.IsDefaultOrEmpty)
+                asked.UnionWith(_launch.FocusVocabularyIds);
+            var finished = await CompleteAsync(cancellationToken);
+            if (finished is not { Phase: NativePhase.Ready, Destination: NativeDestination.TodaysPlan })
+                return finished;
+            return await OpenCoreAsync(fresh, asked, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<NativeQuizState> OpenCoreAsync(
+        NativeQuizLaunch launch, HashSet<string> freshExclusions,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
             ResetDifferentLaunch(launch);
+            _freshExclusions = freshExclusions;
+            if (launch.PlanItemId is { Length: 0 })
+            {
+                // A quiz outside the plan records each run on an ad-hoc row of its own. A launch
+                // with the same key as the run before it (the sidebar quiz again, or fresh words
+                // after it) keeps this presenter's fields, so the finished run's row is let go
+                // here: writing the new run's minutes to it replaced the minutes it had recorded.
+                // An unfinished run finds its row again below, from its saved state.
+                _planItemRowId = null;
+                _adHocPlanItemId = null;
+            }
             SetState(new(NativePhase.Loading, NativeDestination.VocabularyQuiz));
             if (!HasOwner(launch.UserId)
                 || launch.PlanItemId is null
@@ -204,7 +286,18 @@ public sealed partial class NativeQuizPresenter(
                 ? _reachableWords.Where(FocusVocabularySelection.IsUsableVocabularyWord).ToList()
                 : FocusVocabularySelection.SelectFocusWords(_reachableWords, focus);
             if (focus.Count > 0 && selected.Count != focus.Count)
-                return RefuseLaunch();
+            {
+                // A quiz outside the plan names its own words, and one it cannot ask is refused.
+                // A plan card's words are the planner's choice, checked above against the
+                // learner's own plan for today: a word deleted since, or one with no meaning
+                // recorded, is left out and the others are asked (issue 529: one such word
+                // refused the whole card, and the next day's card held it again).
+                if (direct)
+                    return RefuseLaunch();
+                logger.LogWarning(
+                    "Native quiz left out {Count} plan focus word(s) that can no longer be asked.",
+                    focus.Count - selected.Count);
+            }
             if (selected.Count == 0)
                 return SetState(new(NativePhase.Empty, NativeDestination.VocabularyQuiz,
                     ErrorKey: NativeText.QuizEmpty));
@@ -309,10 +402,6 @@ public sealed partial class NativeQuizPresenter(
             return SetState(new(NativePhase.Error, NativeDestination.VocabularyQuiz,
                 ErrorKey: NativeText.ConnectionError, HasPendingSync: true));
         }
-        finally
-        {
-            _gate.Release();
-        }
     }
 
     public async Task<NativeQuizState> StartFreshAsync(CancellationToken cancellationToken = default)
@@ -380,6 +469,7 @@ public sealed partial class NativeQuizPresenter(
             if (!HasOwner(_launch.UserId))
                 return RefuseLaunch();
 
+            _sessionWordIds = ids.ToHashSet(StringComparer.Ordinal);
             _batch = snapshot.BatchPool.Select(item =>
             {
                 var word = words[item.WordId];

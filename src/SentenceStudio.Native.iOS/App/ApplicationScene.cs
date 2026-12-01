@@ -236,6 +236,7 @@ internal sealed partial class ApplicationScene : IDisposable
         if (themeChanged || modeChanged || fontScaleChanged)
             _renderedSamPanel = null;
         UpdateSam();
+        UpdateNoticeToast();
     }
 
     private void InstallTabs()
@@ -300,7 +301,11 @@ internal sealed partial class ApplicationScene : IDisposable
             _tabs.WithTabBarMinimizeBehavior(SwiftTabBarMinimizeBehavior.OnScrollDown);
         // The slot's answer when it cannot open Sam: not offered, offline or not reachable
         // (its title). It presents once, with the answer; checking is the busy overlay.
-        _samUnavailableNotice = Views.Alert(WrapWithSam(_tabs),
+        // A notice that just began is announced over the tab shell (and under Sam's panel).
+        var noticeToasts = Views.VStack().WithFlexibleWidth();
+        var shell = WrapWithSam(Views.Overlay(_tabs, noticeToasts, SwiftOverlayEdge.Top));
+        _noticeToastLayer = noticeToasts;
+        _samUnavailableNotice = Views.Alert(shell,
                 _app.SamSlotNoticeText, string.Empty,
                 Views.Button(localize("Common_Close"), _app.DismissSamUnavailableNotice)
                     .WithAccessibilityIdentifier("native.tab.sam.unavailable.close"))
@@ -556,6 +561,11 @@ internal sealed partial class ApplicationScene : IDisposable
             && _dashboardStack.NavigationPath.Count > 0)
         {
             StopQuizProgress();
+            // The action that left the quiz is still running: the page goes with the update
+            // that follows its end.
+            if (ApplicationFormRoutes.MustWaitToPopClosedPage(
+                    _dashboardStack.CanNavigateBack, _dashboardStack.NavigationPath.Count))
+                return;
             _dashboardStack.Pop();
             _quizSlot = null;
             _quizDetailsSlot = null;
@@ -756,6 +766,12 @@ internal sealed partial class ApplicationScene : IDisposable
         else if (ApplicationFormRoutes.ShouldPopResourceForm(
             _formSlot is not null, _libraryStack.NavigationPath))
         {
+            // Sam closes a resource opened from Study inside the action that starts a quiz
+            // or an activity, and that action draws the scene before it ends: the form goes
+            // with the update that follows it.
+            if (ApplicationFormRoutes.MustWaitToPopClosedPage(
+                    _libraryStack.CanNavigateBack, _libraryStack.NavigationPath.Count))
+                return;
             _libraryStack.Pop();
             DropFormReferences();
         }

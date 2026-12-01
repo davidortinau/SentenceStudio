@@ -46,3 +46,4 @@ passed and the line could not be written (this file cannot be written, the disk 
 
 - 2026-11-28 04:54 UTC `f4b6621ceace0a6591605481ca8d256805206f76` Merge pull request #366 from davidortinau/feedback/issue-333 (API revision `api--0000049`)
 - 2026-11-29 03:28 UTC `57d60e61bb06eeb61382fea19448f8c1c2478e47` Merge pull request #386 from davidortinau/feedback/issue-352 (API revision `api--0000050`)
+- 2026-11-30 05:46 UTC (11:46 PM CST Nov 29) `01fc3cb1d393b9fdd627dfcae7eee56a52d4bb28` Row test: a row that paints its own surface is compared by what is on it (issue 397) (#501) (API revision `api--0000051`)
