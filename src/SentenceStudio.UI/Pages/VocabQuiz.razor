@@ -805,7 +805,11 @@ else
         string AccuracyExplanation,
         string FluencyExplanation,
         string RecommendedSentence,
-        string GrammarNotes);
+        string GrammarNotes)
+    {
+        /// <summary>The grade was unavailable (the grading call failed), so the sentence is not a turn.</summary>
+        public bool GradeUnavailable { get; init; }
+    }
 
     private bool ShowAudioChoiceControls => userMode == "MultipleChoice"
         && promptUsesNativeLanguage
@@ -2156,7 +2160,10 @@ else
                         sentenceText,
                         false,
                         Localize["NativeVocabQuiz_SentenceGradeUnavailable"],
-                        0, 0, string.Empty, string.Empty, string.Empty, string.Empty));
+                        0, 0, string.Empty, string.Empty, string.Empty, string.Empty)
+                    {
+                        GradeUnavailable = true
+                    });
                 }
             }
 
@@ -2197,7 +2204,10 @@ else
             if (sentenceShortcutSuccessCount > 0)
                 currentItem.WasCorrectThisSession = true;
             
-            totalTurns += sentenceEntries.Count;
+            // A sentence whose grade was unavailable is not a turn: sent again once grading is
+            // back, it counts once. One whose target word was unconfirmed was graded and is a
+            // turn, as the native heads count it (NativeQuizPresenter.ApplySentenceReceipt, #437).
+            totalTurns += gradedResults.Count(result => !result.GradeUnavailable);
             correctCount += sentenceShortcutSuccessCount;
             CacheService.InvalidateVocabSummary();
             sentenceShortcutInput = string.Empty;
