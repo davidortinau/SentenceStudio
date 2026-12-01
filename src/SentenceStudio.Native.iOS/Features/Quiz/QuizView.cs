@@ -123,7 +123,8 @@ internal static class QuizView
                     selectChoice, playPrompt, playChoiceAudio,
                     submitText, submitCorrection,
                     openDetails, toggleSentenceHints, photoRendered, photoFailed,
-                    openPhoto, togglePhotoVisible, promptAppeared, besideSubmit);
+                    openPhoto, togglePhotoVisible, promptAppeared, besideSubmit,
+                    actions.IsBusy);
                 if (state.Phase == NativePhase.Feedback && besideSubmit is null)
                     QuizFeedbackView.Add(items, state, style, text, overrideAsCorrect, next);
                 break;
@@ -147,7 +148,7 @@ internal static class QuizView
                     selectChoice, playPrompt, playChoiceAudio,
                     submitText, submitCorrection,
                     openDetails, toggleSentenceHints, photoRendered, photoFailed,
-                    openPhoto, togglePhotoVisible);
+                    openPhoto, togglePhotoVisible, busyNow: actions.IsBusy);
                 if (canRetry)
                     items.Add(style.PrimaryButton(text(NativeText.Retry), retry)
                         .WithAccessibilityIdentifier("native.quiz.retry"));

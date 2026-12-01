@@ -35,7 +35,8 @@ internal static class QuizQuestionView
         Action openPhoto,
         Action togglePhotoVisible,
         Action<string>? promptAppeared = null,
-        SwiftView? besideSubmit = null)
+        SwiftView? besideSubmit = null,
+        Func<bool>? busyNow = null)
     {
         if (state.Prompt is { } prompt)
         {
@@ -253,9 +254,7 @@ internal static class QuizQuestionView
                     .WithAccessibilityIdentifier(correcting
                         ? "native.quiz.correction" : "native.quiz.submit");
                 SourceUiStyle.SetCustomButtonAvailability(submit, style.Appearance,
-                    SourceButtonRole.Primary,
-                    !busy && (correcting || state.CanSubmit)
-                        && !string.IsNullOrWhiteSpace(answer));
+                    SourceButtonRole.Primary, CanSubmitNow(state, busy, answer));
             }
             var field = style.TextInput(Views.TextField(
                     text(correcting
@@ -263,11 +262,12 @@ internal static class QuizQuestionView
                     displayedAnswer, value =>
                     {
                         answerChanged(value);
+                        // Issue 443: the page stays mounted through a busy action, so what
+                        // is typed meanwhile asks whether one runs now, not when it was built.
                         if (submit is not null)
                             SourceUiStyle.SetCustomButtonAvailability(
                                 submit, style.Appearance, SourceButtonRole.Primary,
-                                !busy && (correcting || state.CanSubmit)
-                                    && !string.IsNullOrWhiteSpace(value));
+                                CanSubmitNow(state, busyNow?.Invoke() ?? busy, value));
                     }))
                 .WithFlexibleWidth(500, SwiftHorizontalAlignment.Center)
                 .WithAccessibilityIdentifier(NativeAccess.QuizAnswer)
@@ -294,6 +294,49 @@ internal static class QuizQuestionView
             else if (besideSubmit is not null)
                 items.Add(besideSubmit);
         }
+    }
+
+    /// <summary>Whether Submit (or the correction's Submit) takes what is in the field.</summary>
+    internal static bool CanSubmitNow(NativeQuizState state, bool busy, string? typed) =>
+        !busy && (state.RequiresCorrection || state.CanSubmit)
+            && !string.IsNullOrWhiteSpace(typed);
+
+    /// <summary>
+    /// Issue 443: a typed turn's page stays mounted while a busy action runs (Submit being
+    /// graded, the prompt playing), so the learner's field and the keyboard stay. What a new
+    /// page would have shown as unavailable is shown on the mounted one: Submit and the
+    /// photo's controls dim while the action runs and come back when it ends. The answer
+    /// field is left alone; the actions themselves refuse a second run.
+    /// </summary>
+    internal static void ShowBusy(
+        SwiftView page, SourceUiStyle style, NativeQuizState state, bool busy)
+    {
+        var field = Find(page, NativeAccess.QuizAnswer);
+        if (field is not null && Find(page, state.RequiresCorrection
+                ? "native.quiz.correction" : "native.quiz.submit") is { } submit)
+        {
+            var available = CanSubmitNow(state, busy, field.Text);
+            if (submit.IsEnabled != available)
+                SourceUiStyle.SetCustomButtonAvailability(
+                    submit, style.Appearance, SourceButtonRole.Primary, available);
+        }
+        if (Find(page, "native.quiz.photo.toggle") is { } toggle
+            && toggle.IsEnabled == busy)
+            toggle.IsEnabled = !busy;
+        var showsPhoto = !busy && state.Prompt is { ShowPhoto: true };
+        if (Find(page, "native.quiz.photo.thumbnail") is { } thumbnail
+            && thumbnail.IsEnabled != showsPhoto)
+            thumbnail.IsEnabled = showsPhoto;
+    }
+
+    private static SwiftView? Find(SwiftView view, string id)
+    {
+        if (view.AccessibilityIdentifier == id)
+            return view;
+        foreach (var child in view.Children)
+            if (Find(child, id) is { } found)
+                return found;
+        return null;
     }
 
     private static SwiftView QuizChoice(

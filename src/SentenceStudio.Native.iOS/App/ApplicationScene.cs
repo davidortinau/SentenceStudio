@@ -546,6 +546,11 @@ internal sealed partial class ApplicationScene : IDisposable
                         _app.RenderQuizContent(_style, out _quizPhotoCover));
                     _quizPageSource = source;
                 }
+                else
+                    // Issue 443: the kept page shows a busy action in place (Submit dims),
+                    // where a new page with a disabled field closed the keyboard.
+                    QuizQuestionView.ShowBusy(
+                        _quizSlot, _style, source.State, source.Inputs.Busy);
             }
             if (_quizSheet is not null)
             {

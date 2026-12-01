@@ -9,7 +9,8 @@ namespace SentenceStudio.Native.iOS.Features.Quiz;
 /// page is a new answer field, so mounting one while the learner is typing takes the field
 /// away and gives its focus to the new one, and the keyboard closes and opens again. An update
 /// that would draw the same page (the prompt's autoplay ending, a publish from elsewhere in
-/// the app) leaves the mounted page alone instead.
+/// the app) leaves the mounted page alone instead. So does a busy action (issue 443): a new
+/// page for it has a disabled field, which closed the keyboard on Submit and on Play.
 /// </summary>
 internal sealed record QuizPageSource(
     SourceUiStyle Style,
@@ -27,8 +28,11 @@ internal sealed record QuizPageSource(
     /// (<see cref="QuizKeyboardFooter"/>). Two things in the state draw nothing on this head
     /// and so are no change: the autoplay having been asked for, which ends when the prompt
     /// was heard, and the session's elapsed time, which every state the presenter sets carries
-    /// anew. Anything else (another turn, a graded answer, a busy action, the keyboard going
-    /// to Sam, a theme or a size) is a new page.
+    /// anew. A busy action starting or ending (issue 443) is no new page either: the mounted
+    /// one shows it in place (<see cref="QuizQuestionView.ShowBusy"/>) and keeps its field, so
+    /// the keyboard stays up through Submit's grading and the prompt's playback. A page that
+    /// was mounted while busy has a disabled field and is never kept. Anything else (another
+    /// turn, a graded answer, the keyboard going to Sam, a theme or a size) is a new page.
     /// </summary>
     internal static bool KeepsMounted(
         QuizPageSource? mounted, QuizPageSource next, SwiftView? mountedAnswer)
@@ -48,6 +52,7 @@ internal sealed record QuizPageSource(
             {
                 Answer = next.Inputs.Answer,
                 AnswerShouldFocus = true,
+                Busy = next.Inputs.Busy,
                 KeyboardVisible = next.Inputs.KeyboardVisible,
             } == next.Inputs;
     }

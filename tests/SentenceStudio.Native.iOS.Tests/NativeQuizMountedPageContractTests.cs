@@ -53,6 +53,43 @@ public sealed class NativeQuizMountedPageContractTests
                 Assert.DoesNotContain(".Elapsed", File.ReadAllText(file));
     }
 
+    /// <summary>
+    /// Issue 443: Submit or Play on a typed turn starts a busy action, and the page drawn for
+    /// it had a disabled answer field, so the keyboard closed (and opened again for a
+    /// correction). A busy action now leaves the mounted page, and the scene shows it on that
+    /// page. What the page then shows runs in the view tests ("Quiz typed answer: a busy
+    /// action keeps the field the learner is in and dims Submit in place").
+    /// </summary>
+    [Fact]
+    public void ABusyAction_LeavesTheMountedQuizPageAndIsShownOnIt()
+    {
+        // Whether an action runs is set aside when the mounted page is compared with the next.
+        var source = ReadHead("Features/Quiz/QuizPageSource.cs");
+        var compared = source[source.IndexOf("mounted.Inputs with", StringComparison.Ordinal)..];
+        compared = compared[..compared.IndexOf("== next.Inputs", StringComparison.Ordinal)];
+        Assert.True(compared.Contains("Busy = next.Inputs.Busy", StringComparison.Ordinal),
+            "A busy action (Submit being graded, the prompt playing) draws a new quiz page "
+            + "with a disabled answer field under the learner's typing: the keyboard closes.");
+
+        // The scene shows the action on the kept page, in the branch that does not replace it.
+        var scene = ReadHead("App/ApplicationScene.cs");
+        var start = scene.IndexOf("private void UpdateQuiz()", StringComparison.Ordinal);
+        var end = scene.IndexOf("private void StartQuizProgressIfGraded()", StringComparison.Ordinal);
+        var update = scene[start..end];
+        var replace = update.IndexOf("Replace(_quizSlot,", StringComparison.Ordinal);
+        var shown = update.IndexOf("QuizQuestionView.ShowBusy(", StringComparison.Ordinal);
+        Assert.True(shown > replace && replace >= 0,
+            "The kept quiz page does not show that an action runs: Submit looks available.");
+        Assert.Contains("_quizSlot, _style, source.State, source.Inputs.Busy);", update[shown..]);
+
+        // What is typed while the action runs asks the controller, not the page's first state.
+        Assert.Contains("IsBusy = () => _busy,", ReadHead("App/ApplicationController.Quiz.cs"));
+        Assert.Contains("CanSubmitNow(state, busyNow?.Invoke() ?? busy, value)",
+            ReadHead("Features/Quiz/QuizQuestionView.cs"));
+        Assert.Equal(2, ReadHead("Features/Quiz/QuizView.cs")
+            .Split("actions.IsBusy").Length - 1);
+    }
+
     private static string ReadHead(string file) => File.ReadAllText(
         Path.GetFullPath(Path.Combine(
             Path.GetDirectoryName(CurrentFile())!,
