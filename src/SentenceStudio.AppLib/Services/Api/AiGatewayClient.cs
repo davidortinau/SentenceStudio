@@ -1,3 +1,4 @@
+#nullable enable
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Contracts.Ai;

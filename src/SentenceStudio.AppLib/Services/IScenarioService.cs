@@ -1,3 +1,4 @@
+#nullable enable
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Services;
