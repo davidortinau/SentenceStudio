@@ -675,3 +675,19 @@ Recorded, not done:
   `NumberSessionService`), the first 200 characters of an AI reply (`AiGatewayClient`) and the
   term asked about in a voice session. Acceptable while the file stays on the device; a reason
   not to attach it to feedback as it is.
+
+## Vocabulary Review card carries no skill (review 2026-11-30, branch `fix/vocab-review-no-skill`)
+
+The review found no defect. Two things it noted, left as they are:
+
+- **The day the change arrives, with a Sam plan revision.** `PlanService.ApplyCoachConstraintsCoreAsync`
+  keeps a row that is completed or has minutes and drops a projected item only when its id
+  matches a kept one. A Vocabulary Review finished under the old id (which included a skill)
+  is kept, and the revised plan adds a review under the new id: two review cards that day, one
+  done and one not. Nothing is lost, and it lasts one day.
+- **A client still on the old planner.** The planner is shared code and takes effect per build.
+  If the web (before an API deploy) or an installed MAUI app makes the day's plan first, the
+  synced row carries the old skill, and the native quiz refuses it until the plan is
+  regenerated on an updated client.
+- **A plan made before the change** keeps its stored card until it is regenerated: the native
+  head makes a plan only when the day has none.
