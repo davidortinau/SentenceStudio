@@ -321,10 +321,20 @@ internal static class YouTubeChannelView
     private static SwiftView Badge(SourceUiStyle style, string symbol, string label, SourceColorPair fill,
         SourceColorPair foreground, string id)
     {
-        var content = Views.HStack(Views.Image(symbol), style.Text(Views.Text(label), SourceTextRole.BadgeSmall));
+        // The colour is set on the words too, not only on the badge (YouTubeImportView.StatusBadge
+        // says why).
+        var content = Views.HStack(Views.Image(symbol),
+            style.Text(Views.Text(label), SourceTextRole.BadgeSmall)
+                .WithForegroundColor(foreground.Light, foreground.Dark));
         content.Spacing = 3;
         // Source .badge is white-space: nowrap, so the badge is fixed-size and the title, limited
         // to one line, truncates (YouTubeImportView.StatusBadge says why the row does not do it).
+        // No drawn row needs it (issue 413): with the fixed size off, none of the issue 277 view
+        // case's 120 drawings of a video row with a badge wraps (imported, failed and being
+        // imported; English and Korean; the default and the largest text size; rows of 303, 330,
+        // 402, 696 and 951 points, each also in the room an iPhone's switch leaves). These labels
+        // are short and the row has at most three cells on a line. It is kept for the widths not
+        // drawn and for a longer label, as the source badge does not wrap.
         return content.WithPadding(4, 8, 4, 8)
             .WithRoundedSurface(fill.Light, fill.Dark, 6)
             .WithForegroundColor(foreground.Light, foreground.Dark)

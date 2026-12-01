@@ -124,7 +124,14 @@ public sealed class NativeQuizSourceLayoutContractTests
         Assert.Contains("if (_app.IsBusy)", scene);
         Assert.Contains("_quizProgressCancellation?.Cancel();", scene);
         Assert.Contains("ReferenceEquals(_quizProgress, progress)", scene);
-        Assert.Contains("StopQuizProgress();\n            _dashboardStack.Pop();", scene);
+        // The progress stops before the page goes; the pop itself waits for a running action
+        // to end (NativeClosedPagePopContractTests).
+        var leave = scene.IndexOf("else if (!_app.IsQuizOpen && _quizSlot is not null",
+            StringComparison.Ordinal);
+        Assert.True(leave > 0, "The branch that leaves the quiz was not found.");
+        var stop = scene.IndexOf("StopQuizProgress();", leave, StringComparison.Ordinal);
+        var pop = scene.IndexOf("_dashboardStack.Pop();", leave, StringComparison.Ordinal);
+        Assert.True(stop > leave && stop < pop && pop - leave < 700);
         Assert.Contains("quiz.AutoAdvanceAsync(cancellation.Token)", app);
         Assert.Contains("current?.Cancel();", app);
         Assert.Contains("CancelAutoAdvance();", app);

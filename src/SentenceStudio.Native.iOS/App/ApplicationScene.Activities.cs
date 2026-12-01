@@ -128,6 +128,11 @@ internal sealed partial class ApplicationScene
         else if (_activitySlot is not null)
         {
             var depth = _dashboardStack.NavigationPath.Count;
+            // As for the quiz: the exit that released the activity is still running, and the
+            // pages go with the update that follows its end.
+            if (ApplicationFormRoutes.MustWaitToPopClosedPage(
+                    _dashboardStack.CanNavigateBack, depth))
+                return;
             _activityChildSlot = null;
             ForgetChildToastLayer();
             _activitySlot = null;
