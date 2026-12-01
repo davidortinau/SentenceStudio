@@ -175,7 +175,7 @@
     <PackageVersion Include="YoutubeExplode" Version="6.6.3" />
 
     <!-- Utilities -->
-    <PackageVersion Include="Scriban" Version="7.1.0" />
+    <PackageVersion Include="Scriban" Version="7.6.1" />
     <PackageVersion Include="System.Text.Json" Version="8.0.5" />
     <PackageVersion Include="Shiny.Hosting.Maui" Version="3.3.4" />
     <PackageVersion Include="sqlite-net-pcl" Version="1.9.172" />
