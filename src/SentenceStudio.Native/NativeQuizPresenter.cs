@@ -286,7 +286,18 @@ public sealed partial class NativeQuizPresenter(
                 ? _reachableWords.Where(FocusVocabularySelection.IsUsableVocabularyWord).ToList()
                 : FocusVocabularySelection.SelectFocusWords(_reachableWords, focus);
             if (focus.Count > 0 && selected.Count != focus.Count)
-                return RefuseLaunch();
+            {
+                // A quiz outside the plan names its own words, and one it cannot ask is refused.
+                // A plan card's words are the planner's choice, checked above against the
+                // learner's own plan for today: a word deleted since, or one with no meaning
+                // recorded, is left out and the others are asked (issue 529: one such word
+                // refused the whole card, and the next day's card held it again).
+                if (direct)
+                    return RefuseLaunch();
+                logger.LogWarning(
+                    "Native quiz left out {Count} plan focus word(s) that can no longer be asked.",
+                    focus.Count - selected.Count);
+            }
             if (selected.Count == 0)
                 return SetState(new(NativePhase.Empty, NativeDestination.VocabularyQuiz,
                     ErrorKey: NativeText.QuizEmpty));
