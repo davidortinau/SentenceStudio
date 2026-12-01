@@ -71,6 +71,30 @@ public sealed class VocabularyWordQuotedTermTests
     }
 
     /// <summary>
+    /// A quote that never closes: the term runs to the end of the line. With a tab as the
+    /// delimiter, a tab before an opening quote is still the delimiter.
+    /// </summary>
+    [Theory]
+    [InlineData("먹다,\"to eat, to have", "comma", "먹다", "to eat, to have")]
+    [InlineData("먹다\t\t\"to eat\tto have\"", "tab", null, null)]
+    public void UnclosedQuoteAndEmptyTermBeforeAQuotedOne(
+        string line, string delimiter, string? target, string? meaning)
+    {
+        var words = VocabularyWord.ParseVocabularyWords(line, delimiter);
+
+        if (target is null)
+        {
+            // Three terms (the middle one empty): left out, as a line of three always was.
+            Assert.Empty(words);
+            return;
+        }
+
+        var word = Assert.Single(words);
+        Assert.Equal(target, word.TargetLanguageTerm);
+        Assert.Equal(meaning, word.NativeLanguageTerm);
+    }
+
+    /// <summary>
     /// What was read before is read the same: a line with one delimiter is split there, whatever
     /// quotes it holds (an inch mark, a quote that never closes, a whole line in quotes).
     /// </summary>
