@@ -901,6 +901,10 @@ internal sealed partial class ApplicationScene : IDisposable
                 _app.VocabularyPageWidth ?? width, _style.TextScale));
         if (Find(_dashboardSlot, "native.dashboard.chooseown.grid") is { } activityGrid)
             activityGrid.GridColumns = SourceUiLayout.ActivityColumns(width, _style.TextScale);
+        // The Import page's type buttons and result filter choose their columns at 520 points,
+        // which no redraw below marks: the open page's grids take them in place (issue 429).
+        if (_importContentSlot is not null)
+            Features.Import.ImportContentView.ViewportChanged(_importContentSlot, _style);
         if (crossedDesktopBreakpoint)
         {
             if (_app.IsVocabularyFilterPresented)

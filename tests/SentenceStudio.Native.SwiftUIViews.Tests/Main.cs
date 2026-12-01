@@ -3934,6 +3934,9 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 420, the YouTube rows' badges: the colour their words and icon are painted in, light
     // and dark (Issue420BadgeCases.cs).
     .. Issue420BadgeCases.Cases(),
+    // Issue 429, the Import Content page: its type buttons and result filter take the new
+    // width's columns when the phone turns (Issue429ImportCases.cs).
+    .. Issue429ImportCases.Cases(PaintedMask, HostMask),
 ];
 
 // Run by the case above against another folder: the fonts case and no other.
