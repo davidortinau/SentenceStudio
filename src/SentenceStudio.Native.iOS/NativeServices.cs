@@ -47,7 +47,7 @@ public sealed class NativeServices : IDisposable
 
         var services = new ServiceCollection();
         // The console is what a simulator run shows; a phone discards it, so the app's log
-        // is also kept in a file and in the system log (NativeAppLog).
+        // is also kept in a file in the app's container (NativeAppLog).
         services.AddLogging(logging =>
         {
             logging.AddConsole().SetMinimumLevel(LogLevel.Information);
