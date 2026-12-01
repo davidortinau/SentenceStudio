@@ -220,7 +220,10 @@ public sealed class NativeVocabularyRouteTests
         Assert.Single(Regex.Matches(editor, @"static SwiftView Card\("));
         Assert.Contains("private static SwiftView Card( SourceUiStyle style, string titleKey, "
             + "Func<string, string> text, params SwiftView[] content)", editor);
-        Assert.Contains("CardWithHeaderAction(style, \"VocabWordEdit_VocabularyTerms\"", editor);
+        // The Vocabulary Terms card has built its own Section since Check Translation (issue
+        // 495): Find Duplicates and the check are rows after the terms, not a header action.
+        Assert.Contains("return Views.Section(text(\"VocabWordEdit_VocabularyTerms\"), "
+            + "rows.ToArray());", editor);
     }
 
     private static string Flat(string source) => Regex.Replace(source, @"\s+", " ");
