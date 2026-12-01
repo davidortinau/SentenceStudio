@@ -880,9 +880,16 @@ public sealed class CoachWriteOperationService : ICoachWriteProposer
                 // explicitly rather than borrowing the in-doubt code, because losing a claim is
                 // a normal outcome of two learners' tabs racing and an unrecorded execution is
                 // not: an operator reading the audit has to be able to tell them apart.
+                //
+                // The words do not say the change is being carried out, because here that is not
+                // known. The row was Proposed at this attempt's read and moved before its claim,
+                // and what moved it may have been another approval or a writer that left it
+                // Proposed (issuing a confirmation again moves the version and not the status).
+                // So the learner is told what is true either way: this approval did not go
+                // through, and asking again is answered from whatever the row then says.
                 await AuditClaimLossAsync(owner, conversationId, operationId, cancellationToken)
                     .ConfigureAwait(false);
-                throw Refused(record.ToolName, "This change is already being carried out.");
+                throw Refused(record.ToolName, "This change could not be approved just now. Try again.");
             }
 
             record = claimed;

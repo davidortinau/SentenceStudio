@@ -270,9 +270,52 @@ internal sealed class CoachLostClaimHold : DbCommandInterceptor
         return result;
     }
 
-    private static bool IsOperationUpdate(DbCommand command) =>
+    internal static bool IsOperationUpdate(DbCommand command) =>
         command.CommandText.TrimStart().StartsWith(
             "UPDATE \"CoachWriteOperation\"", StringComparison.Ordinal);
+}
+
+/// <summary>
+/// Makes a caller lose every claim it attempts, while nothing else is working on the row.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A claim's predicate carries the version the caller read, so it also loses when another writer
+/// moved the version and left the row <c>Proposed</c>. This sits on the caller's own connection
+/// and, before each of the ledger's conditional updates on the operation row is sent, has the
+/// test move the version. The caller's read saw the row as it was, its claim meets a row that
+/// has moved, and that happens again on its second attempt.
+/// </para>
+/// <para>
+/// It is how a test reaches the end of the re-reads. Real callers cannot be arranged to get
+/// there with certainty: once one of them wins, the row leaves <c>Proposed</c> and every other
+/// caller is answered by its next read, never by a second lost claim.
+/// </para>
+/// </remarks>
+internal sealed class CoachClaimSpoiler : DbCommandInterceptor
+{
+    private readonly Func<CancellationToken, Task> _moveVersion;
+    private int _spoiled;
+
+    public CoachClaimSpoiler(Func<CancellationToken, Task> moveVersion) => _moveVersion = moveVersion;
+
+    /// <summary>How many claims met a moved version. A test asserts on this.</summary>
+    public int Spoiled => Volatile.Read(ref _spoiled);
+
+    public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (CoachLostClaimHold.IsOperationUpdate(command))
+        {
+            await _moveVersion(cancellationToken).ConfigureAwait(false);
+            Interlocked.Increment(ref _spoiled);
+        }
+
+        return result;
+    }
 }
 
 /// <summary>
@@ -989,6 +1032,93 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// A confirmation that loses the claim on its last attempt too is told to try again, the
+    /// handler never runs, and the audit records one lost claim against the operation.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The tests above end at the second read: the winner has moved the row out of
+    /// <c>Proposed</c>, so the loser is answered from its status and never claims again. Here
+    /// nobody wins. The version moves under each of the caller's two claims and the row stays
+    /// <c>Proposed</c>, so the caller runs out of re-reads without ever seeing a settled row.
+    /// </para>
+    /// <para>
+    /// Three things are pinned. What the learner is told: nothing is carrying the change out, so
+    /// the refusal must not say that something is. What an operator can read: one audit row with
+    /// <see cref="CoachWriteFailureCodes.ClaimLost"/>, and neither of the codes that mean a write
+    /// may have happened. And that "try again" is true: the proposal is still open, and the same
+    /// secret confirms it once the row holds still.
+    /// </para>
+    /// </remarks>
+    [PostgresFact]
+    public async Task A_confirmation_that_loses_the_claim_on_every_attempt_is_told_to_try_again_and_audited_as_a_lost_claim()
+    {
+        var recorder = new CoachWriteExecutionRecorder();
+        var skillId = await SeedSkillAsync("Race lost on every attempt");
+        var (operationId, secret) = await ProposeAndChallengeArchiveAsync(skillId);
+
+        var spoiler = new CoachClaimSpoiler(_ => BumpOperationVersionAsync(operationId));
+
+        await using (var db = _harness.NewContext(spoiler))
+        await using (var appDb = NewAppContext())
+        {
+            var ledger = NewLedger(db, appDb, Owner, recorder, externalEffect: true);
+
+            var act = async () => await ledger.ConfirmAsync(Conversation, operationId, secret);
+            var refusal = (await act.Should().ThrowAsync<CoachToolException>()).Which;
+
+            refusal.Reason.Should().Be(
+                "This change could not be approved just now. Try again.",
+                "nothing is carrying the change out, so the learner is not told that something is");
+        }
+
+        spoiler.Spoiled.Should().Be(
+            2, "the caller claimed twice and lost both; otherwise the refusal came from somewhere else");
+
+        recorder.Executions.Should().Be(0, "a caller that never held the claim never reaches the handler");
+        recorder.ExternalEffects.Should().Be(0);
+
+        await using (var ledgerCheck = _harness.NewContext())
+        {
+            var stored = await ledgerCheck.CoachWriteOperations.AsNoTracking()
+                .SingleAsync(o => o.Id == operationId);
+
+            stored.Status.Should().Be(
+                CoachWriteOperationStatus.Proposed, "a lost claim changes nothing about the proposal");
+            stored.ConfirmationDigest.Should().NotBeNull("the secret was not spent");
+
+            var codes = await ledgerCheck.CoachWriteAudits.AsNoTracking()
+                .Where(a => a.OperationId == operationId && a.FailureCode != null)
+                .Select(a => a.FailureCode)
+                .ToListAsync();
+
+            codes.Should().Equal(
+                new[] { CoachWriteFailureCodes.ClaimLost },
+                "one refusal, recorded once, under the code that says no write was attempted");
+            codes.Should().NotContain(CoachWriteFailureCodes.ExecutionInDoubt);
+            codes.Should().NotContain(CoachWriteFailureCodes.ReceiptNotRecorded);
+        }
+
+        await using (var check = NewAppContext())
+        {
+            (await check.SkillProfiles.AsNoTracking().SingleAsync(s => s.Id == skillId))
+                .IsArchived.Should().BeFalse("nothing was carried out");
+        }
+
+        // Trying again is what the refusal asks for, so it has to work.
+        await using var laterDb = _harness.NewContext();
+        await using var laterApp = NewAppContext();
+        var later = NewLedger(laterDb, laterApp, Owner, recorder, externalEffect: true);
+
+        var receipt = await later.ConfirmAsync(Conversation, operationId, secret);
+
+        receipt.Status.Should().Be(CoachWriteOperationStatus.Executed);
+        recorder.Executions.Should().Be(1);
+        recorder.ExternalEffects.Should().Be(1);
+        await AssertSettledExactlyOnceAsync(operationId);
+    }
+
+    /// <summary>
     /// Two undos that have both read the executed operation reverse it once.
     /// </summary>
     /// <remarks>
@@ -1270,8 +1400,8 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// <para>
     /// A soft acceptance has no other answer here than a confirmation has. Both go through
     /// <c>ApproveAsync</c>, and with a handler that succeeds and a proposal that has not expired a
-    /// loser reaches only the replay, the refusal for a row still <c>Executing</c>, or the same
-    /// refusal after losing the claim on its last attempt.
+    /// loser reaches only the replay or the refusal for a row still <c>Executing</c>. It cannot
+    /// lose a second claim: once one caller has won, the row never reads <c>Proposed</c> again.
     /// </para>
     /// <para>
     /// A replayed receipt is told from a second write by the audit, not by counting receipts: the
