@@ -33,16 +33,28 @@ internal static class NativeAppLog
         return Path.Combine(library, FolderInLibrary);
     }
 
-    /// <summary>The line that opens the file each run: which build, on which system.</summary>
-    internal static string Header()
+    /// <summary>
+    /// Which build, on which system: the app's version, its build number, the commit it was
+    /// built from and the system's version. The file's first line and every line sent to
+    /// Application Insights (<see cref="NativeTelemetry"/>) say the same.
+    /// </summary>
+    internal static (string Version, string Build, string Commit, string System) BuildFacts()
     {
         var bundle = NSBundle.MainBundle;
         var build = typeof(NativeAppLog).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        return $"Log opened by {bundle.BundleIdentifier} "
-            + $"{bundle.ObjectForInfoDictionary("CFBundleShortVersionString")} "
-            + $"({bundle.ObjectForInfoDictionary("CFBundleVersion")}), build {build ?? "unknown"}, "
-            + NSProcessInfo.ProcessInfo.OperatingSystemVersionString + ".";
+        return ($"{bundle.ObjectForInfoDictionary("CFBundleShortVersionString")}",
+            $"{bundle.ObjectForInfoDictionary("CFBundleVersion")}",
+            build ?? "unknown",
+            NSProcessInfo.ProcessInfo.OperatingSystemVersionString);
+    }
+
+    /// <summary>The line that opens the file each run: which build, on which system.</summary>
+    internal static string Header()
+    {
+        var (version, build, commit, system) = BuildFacts();
+        return $"Log opened by {NSBundle.MainBundle.BundleIdentifier} "
+            + $"{version} ({build}), build {commit}, {system}.";
     }
 
     internal static void AddTo(ILoggingBuilder logging)
@@ -50,6 +62,9 @@ internal static class NativeAppLog
         var folder = Folder();
         KeepOutOfBackups(folder);
         logging.AddProvider(new NativeFileLogProvider(folder, Header()));
+        // Beside the file, never in place of it: Warning and above, from a production
+        // Release build only, without the learner's data (issue 545).
+        NativeTelemetry.AddTo(logging);
     }
 
     /// <summary>
@@ -82,9 +97,13 @@ internal static class NativeAppLog
     internal static void WatchUnhandled(ILogger logger)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
             logger.LogCritical(args.ExceptionObject as Exception,
                 "An unhandled exception is ending the app (terminating: {Terminating}).",
                 args.IsTerminating);
+            // The file has the line already; the export batches, and the process is ending.
+            NativeTelemetry.Flush(NativeTelemetry.EndingLimit);
+        };
         TaskScheduler.UnobservedTaskException += (_, args) =>
             logger.LogError(args.Exception, "A background task failed and nothing observed it.");
     }
