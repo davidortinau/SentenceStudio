@@ -13,10 +13,14 @@ namespace SentenceStudio.Native.iOS.Features.Quiz;
 
 internal static class QuizSentenceView
 {
+    /// <summary>The editor the sentences are typed in; the scene finds the mounted one by it.</summary>
+    internal const string InputId = "native.quiz.sentence.input";
+
     internal static void Add(
         List<SwiftView> items, NativeQuizState state, string input, bool busy,
         SourceUiStyle style, Func<string, string> text,
-        Action<string> changed, Action submit, Action cancel, Action next)
+        Action<string> changed, Action submit, Action cancel, Action next,
+        Action<bool>? focusChanged = null)
     {
         var sentence = state.Sentence!;
         // Issue 328: the word is drawn, here and inside the lines below, without the white
@@ -74,8 +78,12 @@ internal static class QuizSentenceView
                 style.Appearance.TertiaryText.Dark))
             .WithMinimumHeight(140)
             .WithAccessibilityLabel(instruction)
-            .WithAccessibilityIdentifier("native.quiz.sentence.input");
+            .WithAccessibilityIdentifier(InputId);
         inputView.IsEnabled = !busy && !state.IsSentenceSubmitting;
+        // Issue 444: the scene keeps the mounted page while the learner is in this editor
+        // (QuizPageSource.KeepsMounted). A new page's editor never asks for the keyboard.
+        if (focusChanged is not null)
+            inputView.OnFocusChanged(focusChanged);
         SwiftView gradeAction = state.IsSentenceSubmitting || busy
             ? Views.HStack(
                 Views.IndeterminateProgress(text("Common_Loading"))
