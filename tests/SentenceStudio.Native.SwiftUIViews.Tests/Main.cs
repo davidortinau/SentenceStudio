@@ -3412,13 +3412,108 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             var (small, large) = (Retry(AppearanceSelection.DefaultFontScale), Retry(AppearanceSelection.MaxFontScale));
             var what = $"Retry of the {which}{(retrying ? ", its retry running" : "")} ({language}, a {page}-point page)";
             drawn.Add($"{what}: {small.Wide:0.#} by {small.High:0.#} at text size {AppearanceSelection.DefaultFontScale:0.##}, {large.Wide:0.#} by {large.High:0.#} at {AppearanceSelection.MaxFontScale:0.##}");
+            // Issue 421: on a phone 16 more points of the width are padding, which does not grow,
+            // and the height starts from the source's floor of 36 points, which the text at the
+            // default size does not reach: there the width less those 16 points must be a
+            // quarter larger, and the button higher than the floor.
+            var phone = page < 768;
             var grew = retrying
                 ? large.Wide >= small.Wide + 15 && large.High >= small.High
-                : large.Wide >= small.Wide * 1.25 && large.High >= small.High * 1.25;
+                : phone
+                    ? large.Wide - 16 >= (small.Wide - 16) * 1.25 && large.High >= small.High + 3
+                    : large.Wide >= small.Wide * 1.25 && large.High >= small.High * 1.25;
             if (!grew)
-                faults.Add($"{what} is {small.Wide:0.#} by {small.High:0.#} points at the default text size and {large.Wide:0.#} by {large.High:0.#} at the largest: {(retrying ? "not 15 points wider" : "not a quarter larger each way")}");
+                faults.Add($"{what} is {small.Wide:0.#} by {small.High:0.#} points at the default text size and {large.Wide:0.#} by {large.High:0.#} at the largest: {(retrying ? "not 15 points wider" : phone ? "not a quarter wider without its phone padding, or not 3 points higher" : "not a quarter larger each way")}");
         }
         if (Environment.GetEnvironmentVariable("ISSUE_354_DRAWN") is not null)
+            Console.WriteLine(string.Join(Environment.NewLine, drawn));
+        if (faults.Count > 0)
+            throw new Exception($"{faults.Count} of {drawn.Count} buttons: {string.Join("; ", faults)}.");
+    }),
+    // Issue 421: the source's phone rules (app.css, up to 767.98px) give every .btn 16px of
+    // padding each side and .btn-sm a minimum height of 36px, and Retry had 8 points each side
+    // and no minimum at every width: 75 by 31 points on an iPhone at the default text size. This
+    // takes Retry out of the pages' own rows as the issue 354 case does (the import row and the
+    // channel's video row, in English and Korean, resting and with its spinner) and draws it
+    // alone at the default text size for a 402-point page and a 1000-point one. On the phone it
+    // must be at least 36 points high and 16 points wider than on the wide page (8 more each
+    // side), within a point of drawing. ISSUE_421_DRAWN prints every measurement.
+    ("YouTube rows: on a phone Retry has the source's small-button height and side padding (issue 421)", () =>
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        var created = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
+        using var import = new YouTubeImportCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeImportCoordinator>.Instance);
+        using var channel = new YouTubeChannelCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeChannelCoordinator>.Instance);
+        var opens = new YouTubeImportActions(_ => { }, null, null);
+        YouTubeImportState History(bool retrying) => new(true, false, YouTubeImportTab.History, "",
+            false, false, false, false, [], 0, "", null, null, false, [], false,
+            [new("1", "A video", true, null, VideoImportStatus.Failed, null, created, null, false)],
+            1, retrying ? "1" : null, []);
+        YouTubeChannelState Videos(bool retrying) => new(true, false, false, false, false, false, null,
+            "https://www.youtube.com/@channel", "Korean", 24, true, true, true, null, false,
+            [new YouTubeDiscoveredVideo("v0", "A video", "https://youtu.be/v0", VideoImportStatus.Failed)],
+            System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null,
+            retrying, retrying ? "v0" : null, []);
+        static (SwiftView Parent, int Index)? Place(SwiftView node, SwiftView wanted)
+        {
+            for (var index = 0; index < node.Children.Count; index++)
+                if (ReferenceEquals(node.Children[index], wanted))
+                    return (node, index);
+                else if (Place(node.Children[index], wanted) is { } below)
+                    return below;
+            return null;
+        }
+        var faults = new List<string>();
+        var drawn = new List<string>();
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var retrying in new[] { false, true })
+        foreach (var which in new[] { "import row", "channel's video row" })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
+            (double Wide, double High) Retry(double page)
+            {
+                var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), page);
+                SwiftView row;
+                if (which == "import row")
+                {
+                    var state = History(retrying);
+                    row = (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
+                        .Invoke(null, [import, state, state.DisplayedImports[0], look, (Func<string, string>)Words, opens])!;
+                }
+                else
+                {
+                    var state = Videos(retrying);
+                    row = (SwiftView)typeof(YouTubeChannelView).GetMethod("VideoRow", flags)!
+                        .Invoke(null, [channel, state, state.Videos[0], 0, look, (Func<string, string>)Words])!;
+                }
+                using (row)
+                {
+                    var id = $"{row.AccessibilityIdentifier}.retry";
+                    var retry = Find(row, id) ?? throw new Exception($"The {which} has no Retry ({id}).");
+                    var (parent, index) = Place(row, retry) ?? throw new Exception($"The {which}'s Retry has no place in it.");
+                    parent.RemoveAt(index);
+                    using var alone = Views.HStack(retry);
+                    var mask = PaintedMask(alone, 400, 160);
+                    var perPoint = mask[0].Length / 400d;
+                    var columns = Enumerable.Range(0, mask[0].Length).Where(x => mask.Any(line => line[x])).ToArray();
+                    var lines = Enumerable.Range(0, mask.Length).Where(y => mask[y].Any(pixel => pixel)).ToArray();
+                    return ((columns[^1] + 1 - columns[0]) / perPoint, (lines[^1] + 1 - lines[0]) / perPoint);
+                }
+            }
+            var (phone, wide) = (Retry(402), Retry(1000));
+            var what = $"Retry of the {which}{(retrying ? ", its retry running" : "")} ({language}, the default text size)";
+            drawn.Add($"{what}: {phone.Wide:0.#} by {phone.High:0.#} on a 402-point page, {wide.Wide:0.#} by {wide.High:0.#} on a 1000-point page");
+            if (phone.High < 36 - 1)
+                faults.Add($"{what} is {phone.High:0.#} points high on a 402-point page, under the source's 36");
+            if (phone.Wide < wide.Wide + 16 - 1)
+                faults.Add($"{what} is {phone.Wide:0.#} points wide on a 402-point page and {wide.Wide:0.#} on a 1000-point page: not the 16 points wider that 16 points of padding each side in place of 8 make it");
+        }
+        if (Environment.GetEnvironmentVariable("ISSUE_421_DRAWN") is not null)
             Console.WriteLine(string.Join(Environment.NewLine, drawn));
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count} buttons: {string.Join("; ", faults)}.");
