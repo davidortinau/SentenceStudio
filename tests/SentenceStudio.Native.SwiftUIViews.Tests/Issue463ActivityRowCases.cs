@@ -12,14 +12,17 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 // widths (330 and 402 points) at the default and the largest app text size, in English and
 // Korean, each in the room its page leaves it (the screen less the page's gutter on each side).
 //
-// Two rows did not fit and are taken from the real screens (the screen's own private builder,
+// Three rows did not fit and are taken from the real screens (the screen's own private builder,
 // run on a screen made without its presenter, which a round's words and audio would need):
-// Minimal Pairs' Replay and Check answer (MinimalPairsScreen.RenderSession) and Word
-// Association's previous, position and Next or Finish round (WordAssociationScreen.InputBar).
-// The other rows fit and are put together here from the same style calls and the app's
-// strings (ClozeScreen, SceneScreen and HowDoYouSayScreen are not compiled into this program).
-// Shadowing's row is drawn and reported, not judged: at 330 points at the largest text size it
-// is wider than its room and its one-line labels are cut short; that is a task of its own.
+// Minimal Pairs' Replay and Check answer (MinimalPairsScreen.RenderSession), Shadowing's
+// Previous, the speeds around Play, and Next (ShadowingScreen.Footer), and Word Association's
+// previous, position and Next or Finish round (WordAssociationScreen.InputBar). The first two
+// are measured rows: one row where the children fit at their own widths, one under another
+// where they do not, nothing squeezed. Word Association's bar is also drawn at the system's
+// accessibility text sizes, where Finish round on one line is wider than the bar: nothing may
+// be painted outside the bar. The other rows fit and are put together here from the same
+// style calls and the app's strings (ClozeScreen, SceneScreen and HowDoYouSayScreen are not
+// compiled into this program).
 // ISSUE_463_DRAWN prints every drawing.
 static class Issue463ActivityRowCases
 {
@@ -34,17 +37,17 @@ static class Issue463ActivityRowCases
         // buttons): it fits when it is painted no higher than its tallest child, which is
         // when no label wraps.
         Fills,
-        // Drawn and printed, not judged (Shadowing: a task of its own).
-        Reported,
     }
+
+    public const string Name = "Activity rows: Minimal Pairs' Replay and Check answer and Word Association's Finish round keep one line each on a phone at the largest text size, and the other rows inside a round fit, in English and Korean (issue 463)";
 
     public static (string Name, Action Test)[] Cases(Box box) =>
     [
-        ("Activity rows: Minimal Pairs' Replay and Check answer and Word Association's Finish round keep one line each on a phone at the largest text size, and the other rows inside a round fit, in English and Korean (issue 463)", () =>
+        (Name, () =>
         {
             var wrong = new List<string>();
             var lines = new List<string>();
-            var (pairsOneRow, pairsStacked) = (0, 0);
+            var (pairsOneRow, pairsStacked, shadowingOneRow, shadowingStacked, widerThanTheBar) = (0, 0, 0, 0, 0);
             foreach (var language in new[] { "en", "ko" })
             foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
             foreach (var screen in new[] { 330d, 402d })
@@ -78,21 +81,37 @@ static class Issue463ActivityRowCases
                         ?? throw new Exception($"{name}: the session has no button {NativeMinimalPairsAccess.Replay}.");
                     if (row.Kind != "hstack" || row.Children.Count != 2)
                         throw new Exception($"{name}: Replay is no longer in a row of two; draw the row it is in now.");
-                    var own = row.Children.Select(child => box(child, 1200, 400)).ToArray();
-                    var drawn = box(row, room, 900);
-                    var needed = own.Sum(child => child.Width) + row.Spacing;
-                    var oneRow = drawn.Blocks == 1 && Math.Abs(drawn.Height - own.Max(child => child.Height)) <= 2
-                        && Math.Abs(drawn.Width - needed) <= 2;
-                    var stacked = drawn.Blocks == 2
-                        && Math.Abs(drawn.Height - (own.Sum(child => child.Height) + row.Spacing)) <= 2
-                        && Math.Abs(drawn.Width - own.Max(child => child.Width)) <= 2;
-                    var line = $"{name}: {(oneRow ? "one row" : stacked ? "stacked" : "SQUEEZED")}; room {room:0.#}; buttons "
-                        + string.Join(", ", own.Select(child => $"{child.Width:0.#} by {child.Height:0.#}"))
-                        + $"; one row {needed:0.#}; painted {drawn.Width:0.#} by {drawn.Height:0.#} in {drawn.Blocks} block(s)";
+                    var (oneRow, stacked, right, line) = Measured(box, row, room, name);
                     lines.Add(line);
-                    if (own.Max(child => child.Width) > room + 0.5 || (needed <= room + 0.5 ? !oneRow : !stacked))
+                    if (!right)
                         wrong.Add(line);
                     (pairsOneRow, pairsStacked) = (pairsOneRow + (oneRow ? 1 : 0), pairsStacked + (stacked ? 1 : 0));
+                }
+
+                // Shadowing, from the real screen (the second of three sentences, so Previous
+                // and Next are both available): the same measured row, of Previous, the group
+                // of Slow, Play and Normal, and Next.
+                var shadowing = (ShadowingScreen)RuntimeHelpers.GetUninitializedObject(typeof(ShadowingScreen));
+                typeof(ShadowingScreen).GetField("_host", Private)!.SetValue(shadowing, host);
+                var sentences = new NativeShadowingState(NativePhase.Ready, Index: 1, Sentences:
+                [
+                    new NativeShadowingSentence("하나", null, null),
+                    new NativeShadowingSentence("둘", null, null),
+                    new NativeShadowingSentence("셋", null, null),
+                ]);
+                using (var footer = (SwiftView)typeof(ShadowingScreen).GetMethod("Footer", Private)!
+                    .Invoke(shadowing, [sentences, look, (Func<string, string>)Words])!)
+                {
+                    var name = $"Shadowing, Previous, the speeds around Play, and Next {at}";
+                    var row = Parent(footer, NativeShadowingAccess.Previous)
+                        ?? throw new Exception($"{name}: the footer has no button {NativeShadowingAccess.Previous}.");
+                    if (row.Kind != "hstack" || row.Children.Count != 3)
+                        throw new Exception($"{name}: Previous is no longer in a row of three; draw the row it is in now.");
+                    var (oneRow, stacked, right, line) = Measured(box, row, room, name);
+                    lines.Add(line);
+                    if (!right)
+                        wrong.Add(line);
+                    (shadowingOneRow, shadowingStacked) = (shadowingOneRow + (oneRow ? 1 : 0), shadowingStacked + (stacked ? 1 : 0));
                 }
 
                 // Word Association, from the real screen: the row is one line high with Next
@@ -125,6 +144,44 @@ static class Issue463ActivityRowCases
                         wrong.Add(line);
                 }
 
+                // Word Association at the system's accessibility text sizes (the review of the
+                // first pass): the style is told the size, as the scene tells it on a phone,
+                // and the drawing is made at it (WithDynamicTypeSize, as the issue 365 case).
+                // The whole bar is held to the screen's width inside a wider host; the bar
+                // paints its background across that width, so anything painted wider than the
+                // screen is a control that runs out of the bar.
+                foreach (var size in new[] { SwiftDynamicTypeSize.Accessibility1, SwiftDynamicTypeSize.Accessibility5 })
+                foreach (var (what, index, button) in new[]
+                {
+                    ("Next", 0, NativeWordAssociationAccess.Next),
+                    ("Finish round", 9, NativeWordAssociationAccess.Finish),
+                })
+                {
+                    var told = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                        AppearanceSelection.Default.WithFontScale(scale)), screen) { DynamicType = size };
+                    var words = (WordAssociationScreen)RuntimeHelpers.GetUninitializedObject(typeof(WordAssociationScreen));
+                    var state = new NativeWordAssociationState(NativePhase.Ready, Index: index, WordCount: 10, TargetTerm: "부엌");
+                    typeof(WordAssociationScreen).GetField("_host", Private)!.SetValue(words, host);
+                    typeof(WordAssociationScreen).GetField("_state", Private)!.SetValue(words, state);
+                    var bar = (SwiftView)typeof(WordAssociationScreen).GetMethod("InputBar", Private)!
+                        .Invoke(words, [state, told, (Func<string, string>)Words])!;
+                    var name = $"Word Association's bar with {what} at {size} {at}";
+                    var advance = Find(bar, button)
+                        ?? throw new Exception($"{name}: the input bar has no button {button}.");
+                    // The button on one line, by itself with room: what it would need.
+                    var oneLine = box(advance.WithDynamicTypeSize(size), 3000, 1400);
+                    using var held = Views.VStack(bar).WithFixedWidth(screen).WithDynamicTypeSize(size);
+                    var drawn = box(held, screen + 600, 2400);
+                    var inside = drawn.Width <= screen + 1;
+                    if (oneLine.Width > room)
+                        widerThanTheBar++;
+                    var line = $"{name}: {(inside ? "inside the bar" : "RUNS OUT OF THE BAR")}; the bar is {screen} wide with {room:0.#} of room; "
+                        + $"{what} on one line needs {oneLine.Width:0.#} by {oneLine.Height:0.#}; painted {drawn.Width:0.#} by {drawn.Height:0.#}";
+                    lines.Add(line);
+                    if (!inside || drawn.Blocks == 0 || oneLine.Blocks == 0)
+                        wrong.Add(line);
+                }
+
                 foreach (var (name, kind, build) in Rows(look, Words))
                 {
                     using var row = build();
@@ -135,12 +192,12 @@ static class Issue463ActivityRowCases
                     var fits = drawn.Height <= tallest + 2
                         && (kind == Fit.Fills || needed <= room + 0.5);
                     var line = $"{name} {at}: "
-                        + $"{(fits ? "fits" : "DOES NOT FIT")}{(kind == Fit.Reported ? " (reported, not judged)" : "")}; room {room:0.#}; children "
+                        + $"{(fits ? "fits" : "DOES NOT FIT")}; room {room:0.#}; children "
                         + string.Join(", ", own.Select(child => $"{child.Width:0.#} by {child.Height:0.#}"))
                         + (kind == Fit.Fills ? "; a child fills the width" : $"; one row {needed:0.#}")
                         + $"; painted {drawn.Width:0.#} by {drawn.Height:0.#} in {drawn.Blocks} block(s)";
                     lines.Add(line);
-                    if (!fits && kind != Fit.Reported)
+                    if (!fits)
                         wrong.Add(line);
                 }
             }
@@ -151,6 +208,10 @@ static class Issue463ActivityRowCases
                 throw new Exception($"{wrong.Count} of {lines.Count} drawings do not fit: {string.Join("; ", wrong)}.");
             if (pairsOneRow == 0 || pairsStacked == 0)
                 throw new Exception($"The case must draw Minimal Pairs' row both ways: {pairsStacked} drawings stacked and {pairsOneRow} in one row.");
+            if (shadowingOneRow == 0 || shadowingStacked == 0)
+                throw new Exception($"The case must draw Shadowing's row both ways: {shadowingStacked} drawings stacked and {shadowingOneRow} in one row.");
+            if (widerThanTheBar == 0)
+                throw new Exception("The case must draw Word Association's bar where its button on one line is wider than the bar's room: no drawing did.");
         }),
     ];
 
@@ -222,38 +283,6 @@ static class Issue463ActivityRowCases
             return row;
         });
 
-        yield return ("Shadowing, Previous, the speeds around Play, and Next", Fit.Reported, () =>
-        {
-            static SwiftView Compact(SwiftView button)
-            {
-                var label = button.Children[0];
-                label.WithPadding(8, 10, 8, 10);
-                if (label.Kind == "text")
-                    label.WithLineLimit(1);
-                return button;
-            }
-            var play = Views.Button(Views.Image("play.fill")
-                        .WithForegroundColor(appearance.OnPrimary.Light, appearance.OnPrimary.Dark)
-                        .WithPadding(10, 18, 10, 18)
-                        .WithMinimumHeight(SourceUiLayout.MinimumTouchHeight),
-                    Nothing)
-                .WithButtonStyle(SwiftButtonStyle.Plain)
-                .WithButtonAppearance(appearance.Primary.Light, appearance.Primary.Dark,
-                    appearance.Primary.Light, appearance.Primary.Dark, appearance.BootstrapRadius);
-            var center = Views.HStack(
-                Compact(style.SecondaryButton(text(NativeShadowingText.Slow), Nothing)),
-                play,
-                Compact(style.PrimaryButton(text(NativeShadowingText.Normal), Nothing)));
-            center.Spacing = 8;
-            var row = Views.HStack(
-                    Compact(style.SecondaryButton(text(NativeShadowingText.Previous), Nothing)),
-                    center,
-                    Compact(style.SecondaryButton(text(NativeShadowingText.Next), Nothing)))
-                .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center);
-            row.Spacing = 8;
-            return row;
-        });
-
         yield return ("Translation, previous, the position and next", Fit.Fills, () =>
             Views.HStack(
                 Views.Button(Views.Image("chevron.left"), Nothing),
@@ -296,6 +325,41 @@ static class Issue463ActivityRowCases
     }
 
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
+
+    // A measured row (WithStackingWhenTooWide), drawn in the room it has. Each child is drawn
+    // by itself with room first (its own size). Right is: one row where the children and the
+    // gaps fit the room (one block of paint, as high as the tallest child and exactly as wide
+    // as they need), one under another where they do not (a block a child, as high as the
+    // children and the gaps, as wide as the widest), and no child wider than the room. A row
+    // that squeezes its children is neither.
+    private static (bool OneRow, bool Stacked, bool Right, string Line) Measured(
+        Box box, SwiftView row, double room, string name)
+    {
+        var own = row.Children.Select(child => box(child, 1200, 400)).ToArray();
+        var drawn = box(row, room, 900);
+        var gaps = row.Spacing * (own.Length - 1);
+        var needed = own.Sum(child => child.Width) + gaps;
+        var oneRow = drawn.Blocks == 1 && Math.Abs(drawn.Height - own.Max(child => child.Height)) <= 2
+            && Math.Abs(drawn.Width - needed) <= 2;
+        var stacked = drawn.Blocks == own.Length
+            && Math.Abs(drawn.Height - (own.Sum(child => child.Height) + gaps)) <= 2
+            && Math.Abs(drawn.Width - own.Max(child => child.Width)) <= 2;
+        var line = $"{name}: {(oneRow ? "one row" : stacked ? "stacked" : "SQUEEZED")}; room {room:0.#}; children "
+            + string.Join(", ", own.Select(child => $"{child.Width:0.#} by {child.Height:0.#}"))
+            + $"; one row {needed:0.#}; painted {drawn.Width:0.#} by {drawn.Height:0.#} in {drawn.Blocks} block(s)";
+        var right = own.Max(child => child.Width) <= room + 0.5 && (needed <= room + 0.5 ? oneRow : stacked);
+        return (oneRow, stacked, right, line);
+    }
+
+    private static SwiftView? Find(SwiftView node, string id)
+    {
+        if (node.AccessibilityIdentifier == id)
+            return node;
+        foreach (var child in node.Children)
+            if (Find(child, id) is { } match)
+                return match;
+        return null;
+    }
 
     private static SwiftView? Parent(SwiftView node, string id)
     {

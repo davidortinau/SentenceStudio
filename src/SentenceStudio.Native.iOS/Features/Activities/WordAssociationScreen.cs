@@ -326,8 +326,13 @@ internal sealed class WordAssociationScreen : IActivityScreen
         }
         // Issue 463: the row offers each child an equal share first, and Finish round is wider
         // than a third of a narrow phone at the largest text size, so its label wrapped while
-        // the position beside it had room to spare. The button keeps its own width.
-        advance.WithFixedSize();
+        // the position beside it had room to spare. The button keeps its own width at the
+        // system's default text size and below, where the three fit a phone at the app's
+        // largest text size. Above it the label alone can be wider than the bar (at the
+        // accessibility sizes it is), and a button that keeps its own width would run out of
+        // the bar: there the row is as it was, and the label wraps inside it.
+        if (style.DynamicType <= SwiftDynamicTypeSize.Large)
+            advance.WithFixedSize();
         rows.Add(Views.HStack(previous, position, advance).WithFlexibleWidth());
 
         var bar = Views.VStack(rows.ToArray());
