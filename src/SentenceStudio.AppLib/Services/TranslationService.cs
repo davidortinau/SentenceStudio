@@ -1,3 +1,4 @@
+#nullable enable
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using Scriban;
@@ -17,7 +18,7 @@ namespace SentenceStudio.Services
         private readonly AiService _aiService;
         private readonly LearningResourceRepository _resourceRepo;
         private readonly SkillProfileRepository _skillRepository;
-        private readonly ISyncService _syncService;
+        private readonly ISyncService? _syncService;
         private readonly IFileSystemService _fileSystem;
         private readonly ILogger<TranslationService> _logger;
         private readonly IPreferencesService? _preferences;

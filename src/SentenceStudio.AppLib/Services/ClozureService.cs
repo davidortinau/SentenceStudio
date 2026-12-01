@@ -1,3 +1,4 @@
+#nullable enable
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using Scriban;
@@ -22,7 +23,7 @@ public class ClozureService
     private AiService _aiService;
     private SkillProfileRepository _skillRepository;
     private LearningResourceRepository _resourceRepository;
-    private ISyncService _syncService;
+    private ISyncService? _syncService;
     private readonly IFileSystemService _fileSystem;
     private readonly IPreferencesService? _preferences;
 
@@ -506,7 +507,7 @@ public class ClozureService
         return await db.Challenges.ToListAsync();
     }
 
-    public async Task<Challenge> GetChallengeAsync(string id)
+    public async Task<Challenge?> GetChallengeAsync(string id)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -520,7 +521,7 @@ public class ClozureService
         return await db.GradeResponses.ToListAsync();
     }
 
-    public async Task<GradeResponse> GetGradeResponseAsync(int id)
+    public async Task<GradeResponse?> GetGradeResponseAsync(int id)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

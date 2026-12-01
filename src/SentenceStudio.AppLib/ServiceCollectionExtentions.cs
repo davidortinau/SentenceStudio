@@ -1,4 +1,5 @@
-﻿using CoreSync;
+﻿#nullable enable
+using CoreSync;
 using CoreSync.Http.Client;
 using CoreSync.Sqlite;
 using Microsoft.AspNetCore.Components.Authorization;

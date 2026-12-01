@@ -1,3 +1,4 @@
+#nullable enable
 using SentenceStudio.Contracts.Coach;
 using SentenceStudio.Contracts.LearnerMemory;
 

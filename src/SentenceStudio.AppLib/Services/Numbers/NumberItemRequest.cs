@@ -1,3 +1,4 @@
+#nullable enable
 namespace SentenceStudio.Services.Numbers;
 
 public record NumberItemRequest(
