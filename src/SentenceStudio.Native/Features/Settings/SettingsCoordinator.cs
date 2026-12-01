@@ -447,14 +447,14 @@ internal sealed class SettingsCoordinator : IDisposable
         NativeQuizSettingsState? saved = null;
         try
         {
-            var requested = draft.ToState();
             // While the voices load, the list may still replace the draft's voice: the
             // other settings are stored and the stored voice stays as it is.
-            if (_voiceLoading)
-                requested = _quiz.Read(owner, draft.VoiceLanguage) is { } stored
-                    ? requested with { VoiceId = stored.VoiceId } : null;
-            if (requested is not null)
-                saved = _quiz.Save(owner, requested, _stamp);
+            saved = !_voiceLoading
+                ? _quiz.Save(owner, draft.ToState(), _stamp)
+                : _quiz.Read(owner, draft.VoiceLanguage) is { } stored
+                    ? _quiz.Save(owner,
+                        draft.ToState() with { VoiceId = stored.VoiceId }, _stamp)
+                    : null;
         }
         catch (Exception ex)
         {
