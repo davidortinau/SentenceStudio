@@ -42,6 +42,9 @@ public sealed class NativeOnboardingMountedPageContractTests
         Assert.Contains("if (update == OnboardingPageUpdate.Keep)", checkedPart);
         Assert.Contains("update == OnboardingPageUpdate.Suggestions", checkedPart);
         Assert.Contains("_app.UpdateOnboardingSuggestions(_onboardingSlot!, _style)", checkedPart);
+        // A name chosen from the suggestions is written into the mounted field.
+        Assert.Contains("update == OnboardingPageUpdate.Name", checkedPart);
+        Assert.Contains("_app.UpdateOnboardingName(_onboardingSlot!)", checkedPart);
 
         // What the mounted page was drawn from is recorded when it is installed and whenever
         // it is changed or replaced.
@@ -54,6 +57,8 @@ public sealed class NativeOnboardingMountedPageContractTests
         Assert.Contains(
             "OnboardingView.ReplaceSuggestions(page, style, OnboardingSuggestions, _busy, Text)",
             controller);
+        Assert.Contains(
+            "OnboardingView.ShowChosenName(page, _onboardingDraft, _busy)", controller);
     }
 
     private static string ReadHead(string file) => File.ReadAllText(

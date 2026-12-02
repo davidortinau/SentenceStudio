@@ -22,6 +22,7 @@ internal static class OnboardingView
     internal const string FormId = "native.onboarding.form";
     internal const string NameFieldId = "native.onboarding.name";
     internal const int NameStep = 3;
+    internal const string NextButtonId = "native.onboarding.next";
     private const string SuggestedNamePrefix = "native.onboarding.names.";
 
     internal static SwiftView Page(
@@ -180,7 +181,7 @@ internal static class OnboardingView
                 "native.onboarding.back");
             backButton.IsEnabled = !busy;
             var nextButton = NativeForm.Prominent(style, text("Onboarding_Next"), next,
-                "native.onboarding.next");
+                NextButtonId);
             nextButton.IsEnabled = NativeOnboardingOptions.CanGoNext(step, draft, busy);
             registerNext(nextButton);
             var navigation = Views.HStack(backButton, nextButton)
@@ -228,6 +229,22 @@ internal static class OnboardingView
         }
         if (suggestions is { } names && SuggestedNames(style, names, busy, text) is { } list)
             form.Insert(at, list);
+        return true;
+    }
+
+    /// <summary>
+    /// Writes a name chosen from the suggestions into the mounted name field and sets the Next
+    /// button by it, as a new page would draw them (issue 446): the field the learner is in
+    /// stays, so the keyboard does. False when <paramref name="page"/> has no name field, and
+    /// nothing was changed.
+    /// </summary>
+    internal static bool ShowChosenName(SwiftView page, NativeOnboardingDraft draft, bool busy)
+    {
+        if (First(page, view => view.AccessibilityIdentifier == NameFieldId) is not { } field)
+            return false;
+        field.Text = draft.Name;
+        if (First(page, view => view.AccessibilityIdentifier == NextButtonId) is { } next)
+            next.IsEnabled = NativeOnboardingOptions.CanGoNext(NameStep, draft, busy);
         return true;
     }
 

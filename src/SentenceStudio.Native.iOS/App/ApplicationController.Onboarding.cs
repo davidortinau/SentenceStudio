@@ -38,6 +38,10 @@ internal sealed partial class ApplicationController
     internal bool UpdateOnboardingSuggestions(SwiftView page, SourceUiStyle style) =>
         OnboardingView.ReplaceSuggestions(page, style, OnboardingSuggestions, _busy, Text);
 
+    /// <summary>A name chosen from the suggestions, written into the mounted name field.</summary>
+    internal bool UpdateOnboardingName(SwiftView page) =>
+        OnboardingView.ShowChosenName(page, _onboardingDraft, _busy);
+
     /// <summary>A suggested name fills the name field (source: name = sn).</summary>
     private void ChooseOnboardingName(string name)
     {

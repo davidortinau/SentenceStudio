@@ -17,6 +17,12 @@ internal enum OnboardingPageUpdate
 
     /// <summary>Only the suggested names differ: their rows change, the rest stays.</summary>
     Suggestions,
+
+    /// <summary>
+    /// Only the name differs from what the mounted field shows (a suggested name was chosen):
+    /// the mounted field takes it, the rest stays.
+    /// </summary>
+    Name,
 }
 
 /// <summary>
@@ -46,9 +52,9 @@ internal sealed record OnboardingPageSource(
     /// <see cref="OnboardingPageUpdate.Replace"/> unless the learner is in the mounted page's
     /// name field and <paramref name="next"/> would draw that same page around it. The typed
     /// name is read from the mounted field and not from what the page was built with (typing
-    /// on the name step does not draw the page again). Anything but the suggested names that
-    /// differs (another step, a notice, a busy action, a name chosen from the suggestions, a
-    /// theme or a size) is a new page.
+    /// on the name step does not draw the page again). A name that is not the field's text was
+    /// chosen from the suggestions: the mounted field takes it. Anything else that differs
+    /// (another step, a notice, a busy action, a theme or a size) is a new page.
     /// </summary>
     internal static OnboardingPageUpdate UpdateFor(
         OnboardingPageSource? mounted, OnboardingPageSource next, SwiftView? focusedInput)
@@ -61,7 +67,6 @@ internal sealed record OnboardingPageSource(
                 AccessibilityIdentifier: OnboardingView.NameFieldId,
             }
             || next.Step != OnboardingView.NameStep
-            || !string.Equals(focusedInput.Text, next.Draft.Name, StringComparison.Ordinal)
             || !ReferenceEquals(mounted.Style, next.Style)
             || mounted with
             {
@@ -70,9 +75,12 @@ internal sealed record OnboardingPageSource(
                 Names = next.Names,
             } != next)
             return OnboardingPageUpdate.Replace;
-        return mounted.NamesLoading == next.NamesLoading && SameNames(mounted.Names, next.Names)
-            ? OnboardingPageUpdate.Keep
-            : OnboardingPageUpdate.Suggestions;
+        var sameSuggestions = mounted.NamesLoading == next.NamesLoading
+            && SameNames(mounted.Names, next.Names);
+        // The names and the name at once has no caller; a new page is always right.
+        if (!string.Equals(focusedInput.Text, next.Draft.Name, StringComparison.Ordinal))
+            return sameSuggestions ? OnboardingPageUpdate.Name : OnboardingPageUpdate.Replace;
+        return sameSuggestions ? OnboardingPageUpdate.Keep : OnboardingPageUpdate.Suggestions;
     }
 
     private static bool SameNames(ImmutableArray<string> one, ImmutableArray<string> other) =>

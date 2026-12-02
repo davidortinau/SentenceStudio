@@ -199,6 +199,10 @@ internal sealed partial class ApplicationScene : IDisposable
             if (update == OnboardingPageUpdate.Suggestions
                 && _app.UpdateOnboardingSuggestions(_onboardingSlot!, _style))
                 return;
+            // A name chosen from the suggestions fills the field the learner is in.
+            if (update == OnboardingPageUpdate.Name
+                && _app.UpdateOnboardingName(_onboardingSlot!))
+                return;
             // Any other change draws a new page; its field takes the focus the old one had.
             var focusedId = focused?.AccessibilityIdentifier;
             Replace(_onboardingSlot!, _app.RenderOnboarding(_style));
