@@ -394,10 +394,8 @@ public sealed class AndroidPackagingTests
         Assert.DoesNotContain("FeedbackPhotoCandidateUri", quiz);
         // A requested photo this head cannot draw falls back through the presenter.
         Assert.Contains("RequiredQuiz().PhotoFailedAsync(turnId, cancellationToken)", shell);
-        var open = shell[shell.IndexOf(
-            "public void OpenPhoto()", StringComparison.Ordinal)
-            ..shell.IndexOf("private void OnPhotoDismissed(",
-                StringComparison.Ordinal)];
+        var open = SourceSlice.Between(shell,
+            "public void OpenPhoto()", "private void OnPhotoDismissed(");
         Assert.Contains("AndroidQuizPhotoPolicy.CanOpenFullScreen(Quiz)", open);
         Assert.Contains("_media.TryGetPhoto(state.Prompt.Photo, out var bitmap)", open);
         Assert.Contains("ShowPhotoDialog(bitmap, state.TurnId, uri, state.Phase)", open);
@@ -415,14 +413,13 @@ public sealed class AndroidPackagingTests
         var composition = File.ReadAllText(Path.Combine(
             HeadRoot, "AndroidSliceShell.Compose.cs"));
         Assert.Contains("ConfigurationChanges = ConfigChanges.UiMode", activity);
-        var callback = activity[activity.IndexOf(
-            "public override void OnConfigurationChanged", StringComparison.Ordinal)..activity.IndexOf(
-            "internal void UpdateBackHandling", StringComparison.Ordinal)];
+        var callback = SourceSlice.Between(activity,
+            "public override void OnConfigurationChanged", "internal void UpdateBackHandling");
         Assert.Contains("base.OnConfigurationChanged(newConfig)", callback);
         Assert.Contains("_shell?.RefreshForUiMode()", callback);
         Assert.DoesNotContain("new AndroidSliceShell", callback);
-        var refresh = shell[shell.IndexOf("internal void RefreshForUiMode", StringComparison.Ordinal)
-            ..shell.IndexOf("public void Start()", StringComparison.Ordinal)];
+        var refresh = SourceSlice.Between(shell,
+            "internal void RefreshForUiMode", "public void Start()");
         Assert.Contains("_revision.Value =", refresh);
         Assert.DoesNotContain("Destination =", refresh);
         Assert.DoesNotContain("Answer.Value =", refresh);
@@ -499,15 +496,13 @@ public sealed class AndroidPackagingTests
         Assert.Contains("semantics.ContentDescription(_closeLabel)", viewer);
         Assert.DoesNotContain("using Android.Widget", viewer);
         Assert.DoesNotContain("new Dialog(", viewer);
-        var backdropTap = viewer[viewer.IndexOf(
-            "onTap: location =>", StringComparison.Ordinal)..viewer.IndexOf(
-            "onDoubleTap: location =>", StringComparison.Ordinal)];
+        var backdropTap = SourceSlice.Between(viewer,
+            "onTap: location =>", "onDoubleTap: location =>");
         Assert.Contains("!_transform.ContainsImage(location.X, location.Y)",
             backdropTap);
         Assert.Contains("_onDismiss()", backdropTap);
-        var closeButton = viewer[viewer.IndexOf(
-            "var close = new IconButton(", StringComparison.Ordinal)..viewer.IndexOf(
-            "topBar.Add(close)", StringComparison.Ordinal)];
+        var closeButton = SourceSlice.Between(viewer,
+            "var close = new IconButton(", "topBar.Add(close)");
         Assert.Contains("_onDismiss()", closeButton);
         Assert.Contains("Localize(NativeText.QuizPhoto)", shell);
         Assert.Contains("theme.Add(photoViewer.Render())", composition);
@@ -516,9 +511,8 @@ public sealed class AndroidPackagingTests
             composition);
         Assert.Contains("_photoDialog?.Dispose()", shell);
         Assert.Contains("QueuePhotoFocusRestore()", shell);
-        var dismiss = shell[shell.IndexOf(
-            "private void OnPhotoDismissed(", StringComparison.Ordinal)..shell.IndexOf(
-            "public void PlayPrompt()", StringComparison.Ordinal)];
+        var dismiss = SourceSlice.Between(shell,
+            "private void OnPhotoDismissed(", "public void PlayPrompt()");
         Assert.Contains("ApplyQuizState(_quiz.DismissOverlay())", dismiss);
         Assert.Contains("QueuePhotoFocusRestore()", dismiss);
         Assert.Contains("private void ClosePhotoDialogWithoutRestore()", dismiss);

@@ -110,13 +110,10 @@ public sealed class AndroidAuthCompositionTests
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!);
         var source = File.ReadAllText(Path.Combine(root, "AndroidSliceShell.Auth.cs"));
-        var register = source[source.IndexOf(
-            "private void SubmitRegistration()", StringComparison.Ordinal)
-            ..source.IndexOf("private void SendResetLink()", StringComparison.Ordinal)];
-        var recovery = source[source.IndexOf(
-            "private void SendResetLink()", StringComparison.Ordinal)
-            ..source.IndexOf("private ComposableNode RenderAuthentication(",
-                StringComparison.Ordinal)];
+        var register = SourceSlice.Between(source,
+            "private void SubmitRegistration()", "private void SendResetLink()");
+        var recovery = SourceSlice.Between(source,
+            "private void SendResetLink()", "private ComposableNode RenderAuthentication(");
 
         Assert.Contains("await HandleAuthAsync(signedIn, cancellationToken)",
             register);
