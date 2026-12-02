@@ -254,7 +254,7 @@ public static class CoachTurnOutcomeOpportunityMapper
     /// precedence above would hide one count behind the other.
     /// </para>
     /// <para>
-    /// No stop reason on the row, so each of the three outcomes is one fingerprint and one number
+    /// No stop reason on the row, so each of the four outcomes is one fingerprint and one number
     /// in the rollup. Aggregate-only: no conversation, no turn, no pointers.
     /// </para>
     /// </remarks>
@@ -267,6 +267,8 @@ public static class CoachTurnOutcomeOpportunityMapper
                     CoachOpportunityCapabilityCodes.EmptyAnnouncementSecondReplyHeldContent,
                 CoachEmptyAnnouncementRetryOutcome.SecondReplyHeldNothing =>
                     CoachOpportunityCapabilityCodes.EmptyAnnouncementSecondReplyEmpty,
+                CoachEmptyAnnouncementRetryOutcome.SecondReplyNotChecked =>
+                    CoachOpportunityCapabilityCodes.EmptyAnnouncementSecondReplyUnchecked,
                 _ => CoachOpportunityCapabilityCodes.EmptyAnnouncementSecondCallFailed
             },
             CoachOpportunitySurface.TurnOutcome,
@@ -370,5 +372,11 @@ public enum CoachEmptyAnnouncementRetryOutcome
     SecondReplyHeldNothing,
 
     /// <summary>The second call did not complete; the first reply is shown.</summary>
-    SecondCallFailed
+    SecondCallFailed,
+
+    /// <summary>
+    /// The second call completed and the turn threw while its reply was being checked, so what
+    /// the reply held is not known and nothing is shown (issue 468).
+    /// </summary>
+    SecondReplyNotChecked
 }

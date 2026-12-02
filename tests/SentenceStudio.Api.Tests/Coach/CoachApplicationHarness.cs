@@ -893,8 +893,22 @@ internal sealed class StubLanguageResolver : ICoachLanguageResolver
 {
     public CoachLanguageProfile Profile { get; set; } = new("ko-KR", "en-US", "en-US");
 
-    public Task<CoachLanguageProfile> ResolveAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Profile);
+    /// <summary>
+    /// Thrown by the next read, once, and then cleared: the read of the learner's languages is a
+    /// database read in production, so it can be cancelled or fail mid-turn.
+    /// </summary>
+    public Exception? ThrowOnNextResolve { get; set; }
+
+    public Task<CoachLanguageProfile> ResolveAsync(CancellationToken cancellationToken = default)
+    {
+        if (ThrowOnNextResolve is { } fault)
+        {
+            ThrowOnNextResolve = null;
+            return Task.FromException<CoachLanguageProfile>(fault);
+        }
+
+        return Task.FromResult(Profile);
+    }
 }
 
 /// <summary>

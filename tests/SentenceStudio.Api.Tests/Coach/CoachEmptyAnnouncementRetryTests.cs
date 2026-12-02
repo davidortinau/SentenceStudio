@@ -1061,4 +1061,104 @@ public class CoachEmptyAnnouncementRetryTests
         throwing.Calls.Should().Be(1);
         cancelling.Calls.Should().Be(1);
     }
+
+    // ------------------------------------------------------------------ issue 468: a throw before the charge
+    //
+    // The charge came only after the reply had been checked for an empty announcement and the
+    // second call that check asks for had returned. Both read with the turn's token, so a caller
+    // that went away then made the read throw out of the turn with the charge still ahead of it.
+    // The scripted coach raises OnRun after the turn's own read of the learner's languages, so
+    // the next read is the check of the reply that call returns.
+
+    private static async Task<(long Runs, long InputTokens, long OutputTokens)> ChargedAsync(CoachConversationHarness harness)
+    {
+        var totals = await harness.App.Usage.GetDailyTotalsAsync(
+            CoachConversationHarness.OwnerUserId, harness.App.DateContext.UserLocalDate);
+        return (totals.RunCount, totals.InputTokens, totals.OutputTokens);
+    }
+
+    [Fact]
+    public async Task The_first_call_is_charged_when_the_check_of_its_reply_throws()
+    {
+        var recorder = new RecordingCoachOpportunityRecorder();
+        using var harness = new CoachConversationHarness(opportunities: recorder);
+        using var caller = new CancellationTokenSource();
+        var turn = await TurnAskedForTwiceAsync(
+            harness, caller, Reply("This second reply must never be asked for."), _ => new ValueTask<bool>(false));
+        var before = await ChargedAsync(harness);
+        var callsBefore = harness.Coach.RunCount;
+        harness.Coach.OnRun = _ =>
+        {
+            harness.App.Languages.ThrowOnNextResolve = new OperationCanceledException();
+            return Task.CompletedTask;
+        };
+
+        await turn.Should().ThrowAsync<OperationCanceledException>();
+
+        harness.Coach.RunCount.Should().Be(callsBefore + 1, "the check of the first reply threw");
+        var after = await ChargedAsync(harness);
+        (after.Runs - before.Runs).Should().Be(1, "the model was called, so the run is charged");
+        (after.InputTokens - before.InputTokens).Should().Be(100);
+        (after.OutputTokens - before.OutputTokens).Should().Be(10);
+        recorder.Signals.Should().BeEmpty("the turn was asked for once");
+    }
+
+    [Fact]
+    public async Task Both_calls_are_charged_and_counted_once_when_the_check_of_the_second_reply_throws()
+    {
+        var recorder = new RecordingCoachOpportunityRecorder();
+        using var harness = new CoachConversationHarness(opportunities: recorder);
+        using var caller = new CancellationTokenSource();
+        var turn = await TurnAskedForTwiceAsync(
+            harness,
+            caller,
+            Reply("Here are three example sentences:", inputTokens: 120, outputTokens: 40),
+            _ => new ValueTask<bool>(false));
+        var before = await ChargedAsync(harness);
+        var callsBefore = harness.Coach.RunCount;
+        harness.Coach.OnRun = _ =>
+        {
+            if (harness.Coach.RunCount == callsBefore + 2)
+            {
+                harness.App.Languages.ThrowOnNextResolve = new OperationCanceledException();
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await turn.Should().ThrowAsync<OperationCanceledException>();
+
+        harness.Coach.RunCount.Should().Be(callsBefore + 2);
+        var after = await ChargedAsync(harness);
+        (after.Runs - before.Runs).Should().Be(1, "the second call is part of the same run");
+        (after.InputTokens - before.InputTokens).Should().Be(220);
+        (after.OutputTokens - before.OutputTokens).Should().Be(50);
+        var signal = recorder.Signals.Should().ContainSingle().Subject;
+        ((int)signal.Kind).Should().Be(EmptyAnnouncementRetriedKind);
+        signal.CapabilityCode.Should().Be("empty_announcement_second_reply_unchecked");
+        signal.Disposition.Should().Be(CoachOpportunityDisposition.AggregateOnly);
+    }
+
+    [Fact]
+    public async Task A_fault_that_is_not_a_cancellation_is_charged_the_same_and_still_ends_the_turn()
+    {
+        var recorder = new RecordingCoachOpportunityRecorder();
+        using var harness = new CoachConversationHarness(opportunities: recorder);
+        using var caller = new CancellationTokenSource();
+        var turn = await TurnAskedForTwiceAsync(
+            harness, caller, Reply("This second reply must never be asked for."), _ => new ValueTask<bool>(false));
+        var before = await ChargedAsync(harness);
+        harness.Coach.OnRun = _ =>
+        {
+            harness.App.Languages.ThrowOnNextResolve = new InvalidOperationException("the read failed");
+            return Task.CompletedTask;
+        };
+
+        await turn.Should().ThrowAsync<InvalidOperationException>();
+
+        var after = await ChargedAsync(harness);
+        (after.Runs - before.Runs).Should().Be(1);
+        (after.InputTokens - before.InputTokens).Should().Be(100);
+        (after.OutputTokens - before.OutputTokens).Should().Be(10);
+    }
 }
