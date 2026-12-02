@@ -124,6 +124,15 @@ steps:
         --json number,title,body,author,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,additions,deletions,changedFiles,files,labels,closingIssuesReferences,url \
         > "$out/pr.json" || stop "Pull request #$PR_NUMBER could not be read."
       [ "$(jq -r .state "$out/pr.json")" = OPEN ] || stop "Pull request #$PR_NUMBER is not open."
+      # The block at the top of the description is this reviewer's own last recommendation,
+      # written there by scripts/admin-feedback-recommendation.py. It is not the author's text
+      # and is not handed over: a reviewer shown its earlier verdict first would lean on it.
+      # The same pattern as BLOCK in that script: each marker on a line of its own.
+      # ([\\s\\S], not a dot: jq's "s" flag does not make a dot match a line end. And
+      # (?<![^\\n]), "nothing before it on its line", not ^: in jq a ^ is the start of the text.)
+      jq '.body |= ((. // "") | gsub("(?<![^\\n])[ \\t]*<!-- merge-recommendation:v[0-9]+ -->[ \\t]*\\r?\\n[\\s\\S]*?(?<![^\\n])[ \\t]*<!-- /merge-recommendation -->[ \\t]*(\\r?\\n)*"; ""))' \
+        "$out/pr.json" > "$out/pr.json.new" && mv "$out/pr.json.new" "$out/pr.json" \
+        || stop "The description of pull request #$PR_NUMBER could not be read."
       [ "$(jq -r .isCrossRepository "$out/pr.json")" = false ] || stop "Pull request #$PR_NUMBER comes from a fork; this reviewer reads branches of this repository only."
       head="$(jq -r .headRefOid "$out/pr.json")"
       basename="$(jq -r .baseRefName "$out/pr.json")"
@@ -152,12 +161,12 @@ steps:
       [ "$edited" = 0 ] || printf '%s\n' "$edited comment(s) under the owner's login were edited after they were posted and are left out." > "$out/left-out.txt"
       list "$out/checks.json" "the checks on the head commit" \
         "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?per_page=100" \
-        '[.check_runs[] | {id, name, status, conclusion, app: .app.slug}]'
+        '[.check_runs[] | select(.name != "Recommendation in the description") | {id, name, status, conclusion, app: .app.slug}]'
       # The same checks on the base branch, so a check that fails there too is not held against
       # this change, and what a failed job printed, so a failure can be named.
       list "$out/base-checks.json" "the checks on the base branch" \
         "repos/$GITHUB_REPOSITORY/commits/$basename/check-runs?per_page=100" \
-        '[.check_runs[] | {name, status, conclusion}]'
+        '[.check_runs[] | select(.name != "Recommendation in the description") | {name, status, conclusion}]'
       : > "$out/failed-checks.txt"
       jq -r '.[] | select(.app == "github-actions" and (.conclusion == "failure" or .conclusion == "timed_out")) | "\(.id) \(.name)"' "$out/checks.json" > "$out/failed.list"
       n=0
@@ -230,6 +239,43 @@ safe-outputs:
     max: 1
   noop:
     report-as-issue: false
+
+# After the review and its check are posted, a fixed script (no model) puts the recommendation
+# at the top of the pull request's description, where the Captain reads it first
+# (docs/pr-review-agent.md, "The recommendation in the description"). It reads what was
+# posted back from GitHub and repeats it only when the check and the review agree. The same
+# script runs when a pull request is opened, pushed to or edited (pr-recommendation.yml).
+#   - It runs whenever the posting job ran, also when that job failed part of the way (a
+#     review posted and no check, say): the block then says what is there, not what was.
+#   - It never fails the run and shares no concurrency group: the tool reports a failed or
+#     cancelled job of a review as an issue. A description it could not write is put right by
+#     the next push, edit or review.
+jobs:
+  recommendation:
+    name: Recommendation in the description
+    needs: [safe_outputs]
+    if: always() && needs.safe_outputs.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write
+    steps:
+      - name: Take the script from the workflow's branch
+        uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Bring the block up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number || inputs.pr_number }}
+        run: |
+          # A run started with no pull request number ends with the reviewer's own note.
+          [ -n "$PR_NUMBER" ] || { echo "No pull request number was given."; exit 0; }
+          python3 scripts/admin-feedback-recommendation.py "$PR_NUMBER" \
+            || echo "::warning::The recommendation could not be written into the description of pull request #$PR_NUMBER."
 
 timeout-minutes: 30
 ---
@@ -348,6 +394,8 @@ Be willing to say Merge. A change that does what was asked, holds the rules and 
 Do these in this order, each exactly once.
 
 **1. Any inline findings**, with `create_pull_request_review_comment`. Begin each with its level in bold, for example `**Must fix.**`.
+
+**A script reads the first line of your review and the title of your check, to the letter.** It puts your recommendation at the top of the pull request's description, where he reads it first, and hands a "Fix first" to a fix session. The review's first line is `## Merge recommendation: Merge`, `## Merge recommendation: Fix first` or `## Merge recommendation: Your call`, with nothing before it and nothing after it on the line. The line `Reviewed commit <first 8 characters of head-sha>.` stands by itself. The check's title ends with ` (at <first 8 characters of head-sha>)`. A review that opens any other way ("Captain: fix first", a greeting, a bold sentence) is shown to him as unconfirmed and reaches nobody, whatever it found.
 
 **2. The review**, with `submit_pull_request_review`, event `COMMENT` (the only event allowed; never approve or request changes). He reads it on a phone: the top of it is for him and is short, the findings are for the fix session and are complete. Its body, in this shape and in plain words:
 
