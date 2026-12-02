@@ -1140,6 +1140,35 @@ public class CoachEmptyAnnouncementRetryTests
     }
 
     [Fact]
+    public async Task A_second_reply_that_was_never_checked_is_written_by_the_real_ledger_under_its_own_code()
+    {
+        // The production recorder over a real database: the code has to pass its closed-set
+        // check and be written, not only be handed to it.
+        using var ledger = new CoachOpportunityHarness(userProfileId: CoachConversationHarness.OwnerUserId);
+        using var harness = new CoachConversationHarness(opportunities: ledger.Recorder);
+        using var caller = new CancellationTokenSource();
+        var turn = await TurnAskedForTwiceAsync(
+            harness, caller, Reply("Here are three example sentences:"), _ => new ValueTask<bool>(false));
+        (await ledger.RowsAsync()).Should().BeEmpty();
+        var callsBefore = harness.Coach.RunCount;
+        harness.Coach.OnRun = _ =>
+        {
+            if (harness.Coach.RunCount == callsBefore + 2)
+            {
+                harness.App.Languages.ThrowOnNextResolve = new OperationCanceledException();
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await turn.Should().ThrowAsync<OperationCanceledException>();
+
+        var row = (await ledger.RowsAsync()).Should().ContainSingle().Subject;
+        ((int)row.Kind).Should().Be(EmptyAnnouncementRetriedKind);
+        row.CapabilityCode.Should().Be("empty_announcement_second_reply_unchecked");
+    }
+
+    [Fact]
     public async Task A_fault_that_is_not_a_cancellation_is_charged_the_same_and_still_ends_the_turn()
     {
         var recorder = new RecordingCoachOpportunityRecorder();
