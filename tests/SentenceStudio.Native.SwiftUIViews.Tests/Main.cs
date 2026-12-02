@@ -4465,6 +4465,10 @@ if (fontsFrom is not null)
 var failures = 0;
 foreach (var (name, test) in cases)
 {
+    // Issue 401: this program has no run loop, so nothing drains what AppKit and SwiftUI
+    // autorelease while a case draws, and it all stayed until the program ended. Each case
+    // gets a pool of its own, emptied when the case ends (see PaintedMask too).
+    using var pool = new NSAutoreleasePool();
     try
     {
         test();
@@ -4895,7 +4899,7 @@ static List<(double Left, double Right)> PaintedRows(SwiftView root, double widt
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
@@ -4948,8 +4952,13 @@ static (double Width, double Height, int Blocks) Issue463Painted(bool[][] mask, 
 
 // Draws a view in a real SwiftUI host and returns, for each pixel row, which of its pixels
 // are painted (not transparent: the host has no background of its own).
+// Issue 401: each drawing has a pool of its own and gives its bitmap back when it has been
+// read (HostMask). Before, a host's bitmap and what drawing it autoreleased were kept until the
+// program ended: a case that draws hundreds of rows grew the program by gigabytes, and with
+// the themed rows of issue 401 it aborted partway (see the pull request for the measurements).
 static bool[][] PaintedMask(SwiftView root, double width, double height)
 {
+    using var pool = new NSAutoreleasePool();
     var host = SwiftUIHost.CreateView(root);
     try
     {
@@ -5230,7 +5239,7 @@ static bool[][] HostMask(NSView host, double width, double height)
 {
     host.Frame = new CGRect(0, 0, width, height);
     host.LayoutSubtreeIfNeeded();
-    var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+    using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
         ?? throw new Exception("The host has no bitmap to draw in.");
     host.CacheDisplay(host.Bounds, bitmap);
     if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
@@ -5254,12 +5263,13 @@ static bool[][] HostMask(NSView host, double width, double height)
 // The height in points of everything a view paints in a real SwiftUI host of the given size.
 static double PaintedHeight(SwiftView root, double width, double height)
 {
+    using var pool = new NSAutoreleasePool();
     var host = SwiftUIHost.CreateView(root);
     try
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
@@ -5299,7 +5309,7 @@ static List<(double Left, double Right)> InkRows(SwiftView root, double width, d
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
@@ -5368,7 +5378,7 @@ static ((double Width, double Height) Painted, (double Width, double Height)? On
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8 || bitmap.BitsPerPixel != 32)
@@ -5436,7 +5446,7 @@ static double HeightOffCanvas(SwiftView root, double width, double height)
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (bitmap.IsPlanar || bitmap.BitsPerSample != 8)

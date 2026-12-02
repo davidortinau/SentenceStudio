@@ -185,7 +185,7 @@ static class Issue420BadgeCases
                 ?? throw new Exception($"This Mac has no {(dark ? "dark" : "light")} appearance to draw in.");
             host.Frame = new CGRect(0, 0, width, height);
             host.LayoutSubtreeIfNeeded();
-            var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+            using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
                 ?? throw new Exception("The host has no bitmap to draw in.");
             host.CacheDisplay(host.Bounds, bitmap);
             if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8 || bitmap.SamplesPerPixel != 4)
