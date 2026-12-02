@@ -21,8 +21,13 @@
     <ApplicationId>com.simplyprofound.sentencestudio.swiftuiviewtests</ApplicationId>
   </PropertyGroup>
 
+  <!-- The bridge's version is the app's: written once, beside the app's project file and
+       outside the test projects, so that the feedback check's run without a fix builds these
+       tests against the bridge main has (issue 470). Never write a version here. -->
+  <Import Project="../../src/SentenceStudio.Native.iOS/SwiftUIBridge.props" />
+
   <ItemGroup>
-    <PackageVersion Include="Microsoft.SwiftUI" Version="0.1.0-preview.76" />
+    <PackageVersion Include="Microsoft.SwiftUI" Version="$(SwiftUIBridgeVersion)" />
     <PackageReference Include="Microsoft.SwiftUI" />
     <ProjectReference Include="../../src/SentenceStudio.Native/SentenceStudio.Native.csproj" />
     <!-- The views under test and the iOS styling they use (SwiftUI facade only, no UIKit). -->

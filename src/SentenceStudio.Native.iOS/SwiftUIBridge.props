@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    The one place the version of the SwiftUI bridge (the package Microsoft.SwiftUI) is written.
+    The app's project file beside this one and the view tests' project file
+    (tests/SentenceStudio.Native.SwiftUIViews.Tests) both import it, so the view tests draw
+    through the bridge the app ships. It lies outside the test projects on purpose: the feedback
+    check proves a fix by running its test with every changed file outside the test projects put
+    back, and a version written in the view tests' own project file stayed at the new bridge, so
+    a bridge fix's view test passed both ways (issue 470).
+
+    Readers: scripts/session-bridge.sh (where), scripts/admin-feedback-check.sh (bridge_ready)
+    and NativeHeadContractTests. Keep the property on one line.
+  -->
+  <PropertyGroup>
+    <SwiftUIBridgeVersion>0.1.0-preview.76</SwiftUIBridgeVersion>
+  </PropertyGroup>
+</Project>

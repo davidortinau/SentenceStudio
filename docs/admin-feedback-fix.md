@@ -578,10 +578,13 @@ a release or a package in anyone else's feed are, and stay his. The steps:
      it expects platform 27.0 and this SDK builds 27.2. Merge `origin/main` if it has the
      fix; if not, make `tests/Microsoft.SwiftUI.PackageVerifier/Program.cs` accept any platform
      version as part of your change.
-5. In your worktree, pin the new version in the two project files that name `Microsoft.SwiftUI`
-   (`src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj` and
-   `tests/SentenceStudio.Native.SwiftUIViews.Tests/SentenceStudio.Native.SwiftUIViews.Tests.csproj`),
-   use the change, and build. Every `pack` removes the view tests' `obj` and `bin` in your
+5. In your worktree, pin the new version in the one file that writes it,
+   `src/SentenceStudio.Native.iOS/SwiftUIBridge.props` (`<SwiftUIBridgeVersion>`): the app's
+   project file and the view tests' both import it, and neither writes a version of its own.
+   Never write one in the view tests' project file: the proof puts back only what lies
+   outside the test projects, so a version written there stays at your new bridge when the
+   fix is taken out, and a view test of a bridge fix passes both ways (issue 470). Then use
+   the change, and build. Every `pack` removes the view tests' `obj` and `bin` in your
    worktree, because a build that keeps them runs the native code of the package it first
    saw; `scripts/ios-build.sh` does the same for the app by itself.
 6. After a further change to the bridge, commit and `pack` again; it replaces the copy your
