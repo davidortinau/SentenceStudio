@@ -15,7 +15,11 @@ internal static class SyncDeletionLogSchema
 {
     internal static async Task ApplyAsync(ApplicationDbContext db)
     {
-        var migration = new AddSyncDeletionLog { ActiveProvider = db.Database.ProviderName };
+        var migration = new AddSyncDeletionLog
+        {
+            ActiveProvider = db.Database.ProviderName
+                ?? throw new InvalidOperationException("The context has no database provider."),
+        };
         var commands = db.GetService<IMigrationsSqlGenerator>()
             .Generate(migration.UpOperations, db.Model);
         foreach (var command in commands)

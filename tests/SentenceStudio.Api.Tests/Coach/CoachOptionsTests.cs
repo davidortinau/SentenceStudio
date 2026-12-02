@@ -869,7 +869,7 @@ public class CoachOptionsTests
     }
 
     [Fact]
-    public void AddCoachRuntime_WithDevAllSentinel_OutsideDevelopment_FailsStartup()
+    public async Task AddCoachRuntime_WithDevAllSentinel_OutsideDevelopment_FailsStartup()
     {
         // The whole point of ValidateOnStart: a Production host configured with the wildcard must
         // refuse to boot rather than serve every authenticated user.
@@ -885,14 +885,14 @@ public class CoachOptionsTests
             .AddCoachRuntime(configuration, new OptionsStubEnvironment(Environments.Production))
             .BuildServiceProvider();
 
-        var act = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        var act = () => CoachStartupValidation.RunAsync(provider);
 
-        act.Should().Throw<OptionsValidationException>()
+        await act.Should().ThrowAsync<OptionsValidationException>()
             .WithMessage("*__dev_all__*");
     }
 
     [Fact]
-    public void AddCoachRuntime_WithDevAllSentinel_InDevelopment_Boots()
+    public async Task AddCoachRuntime_WithDevAllSentinel_InDevelopment_Boots()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -906,8 +906,8 @@ public class CoachOptionsTests
             .AddCoachRuntime(configuration, new OptionsStubEnvironment(Environments.Development))
             .BuildServiceProvider();
 
-        provider.Invoking(p => p.GetRequiredService<IStartupValidator>().Validate())
-            .Should().NotThrow();
+        await provider.Invoking(p => CoachStartupValidation.RunAsync(p))
+            .Should().NotThrowAsync();
 
         // And the resolved policy honours it, because the same environment reached both.
         provider.GetRequiredService<ICoachAvailabilityPolicy>()

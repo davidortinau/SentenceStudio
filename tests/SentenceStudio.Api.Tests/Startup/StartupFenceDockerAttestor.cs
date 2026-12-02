@@ -325,7 +325,8 @@ internal static class StartupFenceDockerAttestor
                 id, systemId.ToString(CultureInfo.InvariantCulture), initialized,
                 volumeCreated, started, GetString(image, "Id"),
                 configuration.VolumeName, configuration.Connection.Port,
-                configuration.Connection.Database);
+                configuration.Connection.Database
+                    ?? throw new InvalidOperationException("the startup-fence connection names no database"));
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or
                                    FormatException or OverflowException or ArgumentException)

@@ -42,7 +42,7 @@ public sealed class CoachPlanWriteSagaTests
 
         var ledger = await harness.LedgerAsync(conversationId);
         ledger.Should().Contain(
-            m => m.Payload.Kind == CoachMessagePayloadKind.Receipt,
+            m => m.Payload!.Kind == CoachMessagePayloadKind.Receipt,
             "the learner has to be able to see that their plan changed, and why");
     }
 
@@ -113,15 +113,17 @@ public sealed class CoachPlanWriteSagaTests
 
         var ledger = await harness.LedgerAsync(conversationId);
         var receipt = ledger.Should().ContainSingle(
-            m => m.Payload.Kind == CoachMessagePayloadKind.Receipt,
+            m => m.Payload!.Kind == CoachMessagePayloadKind.Receipt,
             "a recovered turn reports the change it made, exactly once").Subject;
 
+        receipt.Payload.Should().NotBeNull();
+        receipt.Payload!.Receipt.Should().NotBeNull();
         receipt.Payload.Receipt!.RevisionId.Should().Be(
             harness.Db.CoachPlanRevisions.Single().Id,
             "the rebuilt receipt points at the revision this turn actually wrote");
 
         ledger.Should().NotContain(
-            m => m.Payload.Kind == CoachMessagePayloadKind.Notice,
+            m => m.Payload!.Kind == CoachMessagePayloadKind.Notice,
             "a committed change is never reported as a notice");
     }
 
@@ -191,7 +193,7 @@ public sealed class CoachPlanWriteSagaTests
         var ledger = await harness.LedgerAsync(conversationId);
         ledger.Should().ContainSingle(m => m.Role == CoachMessageRole.Learner, "the learner's message survives");
         ledger.Should().Contain(
-            m => m.Payload.Kind == CoachMessagePayloadKind.Notice,
+            m => m.Payload!.Kind == CoachMessagePayloadKind.Notice,
             "a failed turn has to say so out loud");
         result.IsOk.Should().BeTrue(result.Detail);
     }
@@ -261,7 +263,7 @@ public sealed class CoachPlanWriteSagaTests
         var firstLedger = await harness.LedgerAsync(first);
         var secondLedger = await harness.LedgerAsync(second);
 
-        firstLedger.Should().ContainSingle(m => m.Payload.Kind == CoachMessagePayloadKind.Receipt);
+        firstLedger.Should().ContainSingle(m => m.Payload!.Kind == CoachMessagePayloadKind.Receipt);
         firstLedger.Should().OnlyContain(m => m.ConversationId == first);
         secondLedger.Should().OnlyContain(m => m.ConversationId == second);
         secondLedger.Should().ContainSingle(m => m.Role == CoachMessageRole.Learner);
@@ -314,8 +316,8 @@ public sealed class CoachPlanWriteSagaTests
 
         var ledger = await harness.LedgerAsync(conversationId);
         var claimed = ledger
-            .Where(m => m.Payload.Kind == CoachMessagePayloadKind.Receipt)
-            .Select(m => m.Payload.Receipt!.RevisionId)
+            .Where(m => m.Payload!.Kind == CoachMessagePayloadKind.Receipt)
+            .Select(m => m.Payload!.Receipt!.RevisionId)
             .ToList();
 
         claimed.Should().OnlyHaveUniqueItems(
@@ -367,16 +369,16 @@ public sealed class CoachPlanWriteSagaTests
         await harness.TurnAsync(first, "make Today's Plan 10 minutes and no audio", firstKey);
 
         var firstReceipts = (await harness.LedgerAsync(first))
-            .Where(m => m.Payload.Kind == CoachMessagePayloadKind.Receipt)
-            .Select(m => m.Payload.Receipt!.RevisionId)
+            .Where(m => m.Payload!.Kind == CoachMessagePayloadKind.Receipt)
+            .Select(m => m.Payload!.Receipt!.RevisionId)
             .ToList();
 
         firstReceipts.Should().Contain(
             firstRevision.Id, "the first conversation reports the change it actually made");
 
         var secondReceipts = (await harness.LedgerAsync(second))
-            .Where(m => m.Payload.Kind == CoachMessagePayloadKind.Receipt)
-            .Select(m => m.Payload.Receipt!.RevisionId)
+            .Where(m => m.Payload!.Kind == CoachMessagePayloadKind.Receipt)
+            .Select(m => m.Payload!.Receipt!.RevisionId)
             .ToList();
 
         secondReceipts.Should().NotContain(
