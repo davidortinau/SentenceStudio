@@ -50,7 +50,7 @@ public sealed class NativeSwiftUIDashboardFidelityContractTests
             StringComparison.Ordinal);
         var empty = progress.IndexOf("text(\"Dashboard_NoVocabData\")", StringComparison.Ordinal);
         Assert.True(summary > 0 && summary < error && error < empty);
-        Assert.Contains("Views.Text(DashboardView.DashboardErrorText(vocabError, text))",
+        Assert.Contains("DashboardView.DashboardErrorText(vocabError, text), text)",
             progress);
         var app = Source("App/ApplicationController.cs");
         Assert.Contains("_dashboard.StateChanged += OnDashboardProgress;", app);

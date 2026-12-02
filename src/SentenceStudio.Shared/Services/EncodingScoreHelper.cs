@@ -55,6 +55,19 @@ public static class EncodingScoreHelper
     }
 
     /// <summary>
+    /// The resource key for a label <see cref="GetLabel"/> returned. The label is the internal
+    /// value clients filter and style by; this key is what they show in the learner's language.
+    /// </summary>
+    /// <param name="label">Basic, Good or Strong</param>
+    /// <returns>Vocabulary_Basic, Vocabulary_Good or Vocabulary_Strong</returns>
+    public static string GetLabelKey(string label) => label switch
+    {
+        "Strong" => "Vocabulary_Strong",
+        "Good" => "Vocabulary_Good",
+        _ => "Vocabulary_Basic"
+    };
+
+    /// <summary>
     /// Calculates both score and label for a vocabulary word.
     /// </summary>
     /// <param name="word">The vocabulary word to evaluate</param>

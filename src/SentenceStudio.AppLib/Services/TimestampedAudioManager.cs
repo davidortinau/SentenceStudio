@@ -1,3 +1,4 @@
+#nullable enable
 using ElevenLabs;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;

@@ -155,7 +155,10 @@ else if (currentItem != null)
                            (Captain, 2026-11-06); native heads match (departure 29 retired). *@
                         <h2 class="ss-title2 mb-1" style="color: var(--bs-primary);">@currentItem.Word.TargetLanguageTerm</h2>
                     </div>
-                    @if (sentenceShortcutResults.Any())
+                    @* Issue 438: Continue is for a submission that was graded. When no sentence could
+                       be graded the word is still unanswered, so Cancel stays and goes back to the
+                       question, as the native heads do (issue 359). *@
+                    @if (sentenceShortcutResults.Any() && !NoSentenceCouldBeGraded)
                     {
                         <button type="button"
                                 class="btn btn-sm btn-ss-secondary align-self-start"
@@ -805,7 +808,18 @@ else
         string AccuracyExplanation,
         string FluencyExplanation,
         string RecommendedSentence,
-        string GrammarNotes);
+        string GrammarNotes)
+    {
+        /// <summary>
+        /// The grading call failed (no network, the service down), so the sentence has no grade.
+        /// Not set for a graded sentence whose target word could not be confirmed.
+        /// </summary>
+        public bool GradeUnavailable { get; init; }
+    }
+
+    /// <summary>Every sentence of the shown submission came back without a grade.</summary>
+    private bool NoSentenceCouldBeGraded => sentenceShortcutResults.Count > 0
+        && sentenceShortcutResults.All(result => result.GradeUnavailable);
 
     private bool ShowAudioChoiceControls => userMode == "MultipleChoice"
         && promptUsesNativeLanguage
@@ -2060,7 +2074,8 @@ else
 
     private async Task ContinueAfterSentenceShortcut()
     {
-        if (isSentenceShortcutSubmitting)
+        // Issue 438: a card with nothing graded has no Continue; refuse a call that still arrives.
+        if (isSentenceShortcutSubmitting || NoSentenceCouldBeGraded)
             return;
 
         ResetSentenceShortcutState();
@@ -2156,7 +2171,10 @@ else
                         sentenceText,
                         false,
                         Localize["NativeVocabQuiz_SentenceGradeUnavailable"],
-                        0, 0, string.Empty, string.Empty, string.Empty, string.Empty));
+                        0, 0, string.Empty, string.Empty, string.Empty, string.Empty)
+                    {
+                        GradeUnavailable = true
+                    });
                 }
             }
 
@@ -2197,7 +2215,10 @@ else
             if (sentenceShortcutSuccessCount > 0)
                 currentItem.WasCorrectThisSession = true;
             
-            totalTurns += sentenceEntries.Count;
+            // A sentence whose grade was unavailable is not a turn: sent again once grading is
+            // back, it counts once. One whose target word was unconfirmed was graded and is a
+            // turn, as the native heads count it (NativeQuizPresenter.ApplySentenceReceipt, #437).
+            totalTurns += gradedResults.Count(result => !result.GradeUnavailable);
             correctCount += sentenceShortcutSuccessCount;
             CacheService.InvalidateVocabSummary();
             sentenceShortcutInput = string.Empty;

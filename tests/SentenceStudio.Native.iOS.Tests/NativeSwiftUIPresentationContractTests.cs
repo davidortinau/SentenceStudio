@@ -12,7 +12,7 @@ public sealed class NativeSwiftUIPresentationContractTests
         var controller = Source("App/ApplicationController.cs");
         var manifest = Source("Info.plist");
 
-        Assert.Contains("SwiftUIApplication.Run(scene.Root)", program);
+        Assert.Contains("SwiftUIApplication.Run(scene.Root, controller.OnScenePhaseChanged)", program);
         Assert.Contains(".OnAppear(app.Start)", scene);
         Assert.Contains("NativeServices.Create()", controller);
         Assert.Contains("await _auth.RestoreAsync(_lifetime.Token)", controller);

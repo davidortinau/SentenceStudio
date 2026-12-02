@@ -1,3 +1,4 @@
+#nullable enable
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -54,7 +55,7 @@ public class ShadowingService
     public async Task<List<ShadowingSentence>> GenerateSentencesAsync(
         string resourceId, 
         int numberOfSentences = 10, 
-        string skillID = null, 
+        string? skillID = null, 
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -166,7 +167,7 @@ public class ShadowingService
     public async Task<List<ShadowingSentence>> GetOrGenerateSentencesAsync(
         string resourceId,
         int count = 10,
-        string skillId = null)
+        string? skillId = null)
     {
         _logger.LogInformation("🔍 GetOrGenerateSentencesAsync called - ResourceId: {ResourceId}, Count: {Count}, SkillId: {SkillId}",
             resourceId, count, skillId);
@@ -184,20 +185,19 @@ public class ShadowingService
         _logger.LogInformation("📚 Resource loaded: '{ResourceTitle}', Language: {Language}",
             resource.Title, resource.Language);
 
-        var hasTranscript = !string.IsNullOrWhiteSpace(resource.Transcript);
-        _logger.LogInformation("📝 Transcript exists: {HasTranscript}", hasTranscript);
-
-        if (hasTranscript)
-        {
-            _logger.LogInformation("📝 Transcript length: {TranscriptLength} characters", resource.Transcript.Length);
-        }
+        var transcript = string.IsNullOrWhiteSpace(resource.Transcript) ? null : resource.Transcript;
+        _logger.LogInformation("📝 Transcript exists: {HasTranscript}", transcript is not null);
 
         // DECISION POINT: Does resource have a transcript?
-        if (hasTranscript)
+        if (transcript is not null)
         {
+            _logger.LogInformation("📝 Transcript length: {TranscriptLength} characters", transcript.Length);
             _logger.LogInformation("🎯 Using TRANSCRIPT MODE (no AI, no translation)");
-            // TRANSCRIPT MODE: Extract sentences (no AI, no translation)
-            return ExtractSentencesFromTranscript(resource, count);
+            // TRANSCRIPT MODE: Extract sentences (no AI, no translation).
+            // A resource saved without a language falls back as the generation mode does:
+            // the extractor reads the language to pick its list of trivial sentences.
+            var language = resource.Language ?? userProfile?.TargetLanguage ?? "Korean";
+            return ExtractSentencesFromTranscript(resource, transcript, language, count);
         }
         else
         {
@@ -213,15 +213,17 @@ public class ShadowingService
     /// </summary>
     private List<ShadowingSentence> ExtractSentencesFromTranscript(
         LearningResource resource,
+        string transcript,
+        string language,
         int count)
     {
         _logger.LogInformation("📝 ExtractSentencesFromTranscript - Resource: '{ResourceTitle}', Language: {Language}, Count: {Count}",
-            resource.Title, resource.Language, count);
+            resource.Title, language, count);
 
         // Extract random sentences from transcript
         var targetSentences = _sentenceExtractor.ExtractRandomSentences(
-            resource.Transcript,
-            resource.Language,
+            transcript,
+            language,
             count);
 
         _logger.LogInformation("✅ Extracted {SentenceCount} sentences from transcript", targetSentences.Count);
@@ -262,7 +264,7 @@ public class ShadowingService
     /// <param name="speed">Speech speed multiplier (0.5 to 2.0).</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>An audio stream.</returns>
-    public async Task<Stream> GenerateAudioAsync(
+    public async Task<Stream?> GenerateAudioAsync(
         string text, 
         string voice = "echo", 
         float speed = 1.0f, 

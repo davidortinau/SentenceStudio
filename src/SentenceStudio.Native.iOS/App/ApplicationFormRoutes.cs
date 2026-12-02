@@ -25,6 +25,18 @@ internal static class ApplicationFormRoutes
         bool formMounted, IReadOnlyList<string> path) =>
         formMounted && path.Count > 0 && path[^1] == ResourceForm;
 
+    /// <summary>
+    /// A Study page the app closes by itself (the quiz after Done, an activity after its own
+    /// exit) is still on the stack when the controller has already left it. While an action is
+    /// running the stack refuses a pop ("Back navigation is disabled while this operation is in
+    /// progress"), and the action that closed the page is still running when Study announces
+    /// its reload and the scene is drawn again. The pop waits for the update that follows the
+    /// action's end, which always comes (Captain's phone, 2026-11-30: Done on the quiz was
+    /// shown as an unknown error on Study).
+    /// </summary>
+    internal static bool MustWaitToPopClosedPage(bool canNavigateBack, int depth) =>
+        depth > 0 && !canNavigateBack;
+
     internal static bool ShouldPopSkillForm(
         bool formOpen, bool formMounted, bool canNavigateBack,
         IReadOnlyList<string> path) =>

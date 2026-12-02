@@ -11,6 +11,10 @@ told is in `docs/admin-feedback-fix.md`, "The review".
 
 ## What he sees and does
 
+The newest recommendation is the first thing in the pull request's description (since
+2026-12-01; "The recommendation in the description" below). The same recommendation is in
+these places:
+
 | Recommendation | Where it shows | What he does |
 | --- | --- | --- |
 | **Merge** | Check `Merge recommendation` passed; review starts "## Merge recommendation: Merge"; status issue line starts "Review: merge" | Merge when the other checks are green. |
@@ -27,6 +31,62 @@ told is in `docs/admin-feedback-fix.md`, "The review".
   repeats it plainly when the check's title names the head commit and the reviewer's own
   review of that commit says the same. It is the place to trust; see "Can the recommendation
   be wrong about which commit" below.
+
+## The recommendation in the description
+
+The Captain, 2026-12-01: "Right now I have to scroll and find the comment with the most
+current recommendation, which is a pain. Instead, I would like that recommendation to be put
+on the primary PR description", as the Learn agent's assessment is on dotnet/docs-maui's pull
+requests.
+
+A block at the top of the description, between `<!-- merge-recommendation:v1 -->` and
+`<!-- /merge-recommendation -->`, always says what the reviewer thinks of the commit that is
+the head now:
+
+| The block's heading | When |
+| --- | --- |
+| **Merge**, **Fix first (2 to fix)**, **Your call (1 to decide)** | The check on the head commit names that commit, and the reviewer's own unedited review of it says the same. Under it: the reviewer's one sentence of why, the commit and the time it was read, and a link to the review. |
+| **none for the current commit** | Commits were pushed after the last review. It says what that review said and for which commit, so an old "Merge" is never read as being about new code. |
+| **not reviewed** | The reviewer could not review the head commit; the link goes to the check that says why. |
+| **unconfirmed** | A check with no review that agrees, a review that was edited, or either naming another commit. Not to be acted on. |
+| **not reviewed yet** | The reviewer has never read the pull request. Every open pull request has the block, from the moment it is opened, so the top of a description is never only its author's to fill. |
+| no block | Only when the description is at GitHub's size limit and has no room for one. An older block is taken out then; it is never left to speak for a commit it was not written for. |
+
+- **A fixed script writes it, not the model**: `scripts/admin-feedback-recommendation.py`,
+  which uses the runner's own rule for what may be repeated (`review_of` in
+  `scripts/admin-feedback-pr.py`), so the description and the status issue cannot disagree.
+  Everything else in the description is left as it was.
+- **It runs twice over.** In the reviewer's workflow, as the job "Recommendation in the
+  description" after the review and its check are posted (also when that posting failed part
+  of the way; the job itself never fails a review, because the tool reports a review's failed
+  job as an issue); and in `.github/workflows/pr-recommendation.yml` when a pull request is
+  opened, pushed to or edited. The second is `pull_request_target`, for a token that may edit
+  the description; it checks out only `scripts/` from `main` and runs nothing of the pull
+  request. It works for pull requests into `main` only: GitHub takes such a workflow from the
+  base branch.
+- **The reviewer's one sentence is made plain words** before it goes in: no HTML, no link or
+  picture, no heading, no `@name`, and `#12` becomes "no. 12", because "fixes #12" in a
+  description closes issue 12 when the pull request merges. The markers count only when each
+  stands on a line of its own, so a sentence that quotes them is left alone.
+- **Neither is CI.** The runner leaves both workflows out of its count of checks (`NOT_CI` in
+  `scripts/admin-feedback-pr.py`), and the reviewer is not shown the job as one of the pull
+  request's checks, nor the block as part of the description.
+- **What it cannot promise.** The description is text the sessions' App can edit, which a
+  check is not. A block somebody else writes is replaced as soon as GitHub reports the edit
+  (about a minute), but in that minute it is on the page, and nothing stops an author
+  writing a heading of the same words under the real block: the first block is the
+  reviewer's, what is under its rule is the author's. The check `Merge recommendation` and
+  the status issue stay the places to trust, and this is where he reads it first. GitHub
+  offers no way to edit a description only if it has not changed: an edit a session makes in
+  the moment between the script's last read and its write (two calls apart) would be lost.
+  The description is read last for that reason.
+- **"Unconfirmed" is often the reviewer's own slip.** On 2026-12-01, 5 of 35 open pull
+  requests had a review that did not open with the heading, or a check title without
+  "(at <commit>)". The runner already declined to repeat those; now the description says so
+  first. `/review` asks again. The reviewer's instructions say since that day that both are
+  read by a script to the letter.
+- **Try a change to it** with `--dry-run`: `python3 scripts/admin-feedback-recommendation.py
+  <number> --dry-run` prints the block it would write and writes nothing.
 
 ## When it runs
 

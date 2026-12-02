@@ -46,9 +46,13 @@ public sealed class NativeActivityTimer(
 
         // Vocabulary is not part of the timer context: activities choose their
         // words after start, as the source pages do.
+        // TimerRecordsSkill says what a Choose My Own row records. A plan card's row already
+        // holds the planner's skill and the start only checks the launch against it, so the
+        // card's own skill is passed: with none, a Video Watching or Matching card whose row
+        // carried the learner's skill was refused as mismatched (issue 529).
         var lease = await _timer.StartValidatedSessionAsync(new ActivityTimerStartRequest(
             launch.UserId, type, launch.PlanItemId, launch.TimerResourceId,
-            definition.TimerRecordsSkill ? launch.SkillId : null,
+            definition.TimerRecordsSkill || launch.IsPlanItem ? launch.SkillId : null,
             VocabularyWordIds: null), cancellationToken);
         if (lease?.ActivityId is null || _disposed || !owner.IsActive(launch.UserId))
         {

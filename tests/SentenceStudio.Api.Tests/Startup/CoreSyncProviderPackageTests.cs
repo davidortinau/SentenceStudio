@@ -24,8 +24,8 @@ public sealed class CoreSyncProviderPackageTests
         using var assets = JsonDocument.Parse(File.ReadAllText(Path.Combine(
             root, "src", "SentenceStudio.Api", "obj", "project.assets.json")));
         var libraries = assets.RootElement.GetProperty("libraries");
-        var provider = Assert.Single(libraries.EnumerateObject().Where(
-            library => library.Name.StartsWith($"{ProviderId}/", StringComparison.OrdinalIgnoreCase)));
+        var provider = Assert.Single(libraries.EnumerateObject(),
+            library => library.Name.StartsWith($"{ProviderId}/", StringComparison.OrdinalIgnoreCase));
         Assert.Equal($"{ProviderId}/{ProviderVersion}", provider.Name);
         Assert.True(libraries.TryGetProperty("CoreSync/0.1.129", out _),
             "the stable HTTP and SQLite packages require the stable CoreSync base");

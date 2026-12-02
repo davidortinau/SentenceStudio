@@ -26,6 +26,8 @@ internal static class YouTubeImportView
 {
     internal const string ScrollId = "native.import.youtube.scroll";
     internal const string ContentId = "native.import.youtube.scroll.content";
+    internal const string TranscriptId = "native.import.youtube.transcript";
+    private const int TranscriptRows = 12;
 
     private static readonly SourceColorPair InfoBadge = new("#0DCAF0", "#0DCAF0");
     private static readonly SourceColorPair DarkBadgeText = new("#000000", "#000000");
@@ -219,7 +221,7 @@ internal static class YouTubeImportView
             if (state.HasTranscript)
             {
                 children.Add(NativeForm.Editor(style, text("Import_Transcript"), state.TranscriptText,
-                    "native.import.youtube.transcript", import.SetTranscriptText, rows: 12));
+                    TranscriptId, import.SetTranscriptText, rows: TranscriptRows));
                 var polishLabel = state.IsPolishing
                     ? Views.HStack(Views.IndeterminateProgress(text("Common_Loading")),
                         Views.Text(text("Import_PolishWithAI")))
@@ -304,6 +306,27 @@ internal static class YouTubeImportView
     /// with Retry is one line; under it there is no channel and Retry is on a second line.
     /// </summary>
     private static bool ShowsChannel(SourceUiStyle style) => style.ViewportWidth >= 768;
+
+    /// <summary>
+    /// The page's width changed with the page open. The transcript editor's least height is
+    /// in lines of the input font, which has another size above 768 points; the fonts follow
+    /// the width in place (SourceUiStyle.RefreshTypography), and this height is no font, so the
+    /// mounted editor under <paramref name="mounted"/> is given this width's here (issue 430:
+    /// a width change no longer draws the page again). With the import rows (ViewportChanged)
+    /// this is all of the page that the width shapes.
+    /// </summary>
+    internal static void WidthChanged(SwiftView mounted, SourceUiStyle style)
+    {
+        if (mounted.AccessibilityIdentifier == TranscriptId)
+        {
+            var height = NativeForm.EditorMinimumHeight(style, TranscriptRows);
+            if (mounted.MinimumHeight is not { } current || Math.Abs(current - height) >= 0.01)
+                mounted.WithMinimumHeight(height);
+            return;
+        }
+        foreach (var child in mounted.Children)
+            WidthChanged(child, style);
+    }
 
     /// <summary>
     /// The page's width crossed 768 points with the page open (an iPhone turned, an iPad's window
@@ -399,7 +422,11 @@ internal static class YouTubeImportView
                 .WithAccessibilityIdentifier($"{id}.channel"));
         if (row.CreatedAt is { } created)
             // Its own width, like the badge (StatusBadge): at the largest app text size the date
-            // is wider than its share of an iPhone's row and broke after the month.
+            // is wider than its share of an iPhone's row and broke after the month. The issue 277
+            // view case fails without this: a running import's row on one line (badge, title,
+            // date) is 44 points high instead of 40 at the largest text size, 330 and 303 points
+            // wide, in English and Korean, and a completed one's 44 instead of 27 at 303 (5 of
+            // the case's 100 drawings with a date, issue 413).
             trailing.Add(Caption(style, created.ToLocalTime().ToString("d", CultureInfo.CurrentCulture))
                 .WithFixedSize()
                 .WithAccessibilityIdentifier($"{id}.date"));
@@ -433,22 +460,39 @@ internal static class YouTubeImportView
     /// <summary>
     /// Source btn btn-sm btn-outline-warning: no fill, a warning border and text. The fill stays
     /// unset (the bridge's surface colors are opaque #RRGGBB only). Fixed-size, like the badge
-    /// beside it (StatusBadge says why). Its text is the source .btn's: 14px times the app's text
+    /// beside it (StatusBadge says why). No drawn row needs that (issue 413): with the fixed
+    /// size off, none of the issue 277 view case's 80 drawings of a row with Retry wraps (40 of
+    /// the import row, 40 of the channel's video row: English and Korean, the default and the
+    /// largest text size, rows of 303, 330 and 402 points on a phone, where Retry is on the
+    /// second line, and of 696 and 951 from 768 points, where it is one of five cells; the
+    /// channel's also in the room an iPhone's switch leaves). It is kept for the widths not
+    /// drawn, as the source .btn does not wrap. Its text is the source .btn's: 14px times the app's text
     /// size (app.css:569). The role is on the whole label, as on the app's other small buttons
     /// (SourceUiStyle.SourceButton), so the icon follows the text size with the words. Without it
     /// the label drew in the system font, the same at every app text size: 70 by 28 points at
     /// the default and at the largest (issue 354, drawn in the native view tests).
+    /// Its side padding and its height follow the page's width, as the source's phone rules do
+    /// (app.css, up to 767.98px: .btn has 16px each side, .btn-sm a minimum height of 36px): at
+    /// 8 points each side and no minimum at every width it was 75 by 31 points on an iPhone at
+    /// the default text size (issue 421). Both pages build the row again when the width
+    /// crosses 768 points (ViewportChanged), so an open row's Retry follows.
     /// </summary>
     internal static SwiftView OutlineWarningButton(SwiftView label, Action action, SourceUiStyle style)
     {
+        var side = style.Appearance.BootstrapSmallButtonHorizontalPadding(style.ViewportWidth);
         style.Text(label, SourceTextRole.Button)
             .WithForegroundColor(WarningOutline.Light, WarningOutline.Dark)
-            .WithPadding(4, 8, 4, 8);
-        return Views.Button(label, action)
+            .WithPadding(4, side, 4, side);
+        var button = Views.Button(label, action)
             .WithButtonStyle(SwiftButtonStyle.Plain)
             .WithButtonAppearance(null, null,
-                style.Appearance.Warning.Light, style.Appearance.Warning.Dark, 6)
-            .WithFixedSize();
+                style.Appearance.Warning.Light, style.Appearance.Warning.Dark, 6);
+        if (SourceUiAppearance.BootstrapSmallButtonMinimumHeight(style.ViewportWidth) is { } minimum)
+        {
+            label.WithMinimumHeight(minimum);
+            button.WithMinimumHeight(minimum);
+        }
+        return button.WithFixedSize();
     }
 
     /// <summary>Source RenderStatusBadge: the status's color, icon and text, with a spinner while it runs.</summary>
@@ -466,7 +510,12 @@ internal static class YouTubeImportView
             VideoImportStatus.Failed => (style.Appearance.Danger, LightBadgeText, "xmark.circle", text("Import_Failed")),
             _ => (style.Appearance.BootstrapSecondary, LightBadgeText, "questionmark.circle", text("Unknown"))
         };
-        var content = Views.HStack(Views.Image(symbol), style.Text(Views.Text(label), SourceTextRole.BadgeSmall));
+        // The badge's text colour goes on the words themselves and on the badge: style.Text gives
+        // a text its own colour (the page's), and the colour nearest a text is the one drawn, so
+        // set on the badge alone it reached only the icon (issue 420).
+        var content = Views.HStack(Views.Image(symbol),
+            style.Text(Views.Text(label), SourceTextRole.BadgeSmall)
+                .WithForegroundColor(foreground.Light, foreground.Dark));
         content.Spacing = 3;
         if (status >= VideoImportStatus.FetchingTranscript && status < VideoImportStatus.Completed)
             content.Add(Views.IndeterminateProgress(label).WithTintColor(foreground.Light, foreground.Dark));
@@ -474,7 +523,12 @@ internal static class YouTubeImportView
         // to one line, truncates. A row offers each item an equal share of its width first (73
         // points of an iPhone's row of four), and an item that can wrap takes no more: "Failed"
         // fits in that, "Generating..." with its spinner does not and broke at every letter
-        // (issue 277, drawn in the native view tests).
+        // (issue 277, drawn in the native view tests). Since issue 292 a row with Retry keeps
+        // only the badge and the title on its first line, so that row no longer shows it. The
+        // rows that do are the one-line ones (badge, title, date): without this, 5 of the issue
+        // 277 view case's 100 import rows wrap (issue 413), a running import's at the default
+        // text size in a 303-point row (44 points high instead of 40) and at the largest in 303
+        // and 330 (up to 68), and a completed one's at the largest in 303 (32 instead of 27).
         return content
             .WithPadding(4, 8, 4, 8)
             .WithRoundedSurface(fill.Light, fill.Dark, 6)

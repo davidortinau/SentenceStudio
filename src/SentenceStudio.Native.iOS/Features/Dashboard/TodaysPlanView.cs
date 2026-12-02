@@ -108,9 +108,8 @@ internal static class TodaysPlanView
                     items.Add(PlanCardView.Create(card, style, text, openQuiz));
                 break;
             default:
-                items.Add(style.Text(
-                        Views.Text(DashboardView.DashboardErrorText(state.ErrorKey, text)),
-                        SourceTextRole.Body1, SourceTextTone.Danger)
+                items.Add(style.InlineMessage(NativeMessageKind.Error,
+                        DashboardView.DashboardErrorText(state.ErrorKey, text), text)
                     .WithAccessibilityIdentifier("native.dashboard.status"));
                 if (state.Phase == NativePhase.Error && !busy)
                     items.Add(style.PrimaryButton(text(NativeText.Retry),

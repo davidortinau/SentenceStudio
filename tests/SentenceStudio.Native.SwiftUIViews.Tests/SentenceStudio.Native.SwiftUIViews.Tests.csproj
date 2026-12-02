@@ -41,6 +41,9 @@
              Link="Features/Import/YouTubeImportView.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Import/YouTubeChannelView.cs"
              Link="Features/Import/YouTubeChannelView.cs" />
+    <!-- The Import Content page's grids (issue 429: their columns when the width changes). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Import/ImportContentView.cs"
+             Link="Features/Import/ImportContentView.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/GlobalUsings.SharedFeatures.cs"
              Link="GlobalUsings.SharedFeatures.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Vocabulary/VocabularyWordEditView.cs"
@@ -93,12 +96,21 @@
              Link="Features/Activities/TranslationScreen.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/MinimalPairsScreen.cs"
              Link="Features/Activities/MinimalPairsScreen.cs" />
+    <!-- Number Drill, whose summary ends with a row of two buttons (issue 462). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/NumberDrillScreen.cs"
+             Link="Features/Activities/NumberDrillScreen.cs" />
     <!-- The Shadowing screen, whose waveform seeks on a touch (issue 489). -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/ShadowingScreen.cs"
              Link="Features/Activities/ShadowingScreen.cs" />
     <!-- The adapter that finds and plays a word's clip (issue 356: the word page's speaker). -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeQuizMedia.cs"
              Link="Platform/NativeQuizMedia.cs" />
+    <!-- Sam's settings and onboarding, whose rows of buttons issue 363 listed and did not draw
+         (issue 464). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Sam/SamSettingsView.cs"
+             Link="Features/SamSettingsView.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Onboarding/OnboardingView.cs"
+             Link="Features/Onboarding/OnboardingView.cs" />
     <!-- The fonts the flatly, vapor and sketchy themes name
          (SourceUiAppearance.FontPostScriptName). The iOS app bundles the same files and lists
          them in its Info.plist; this program registers them when it starts (Main.cs), so a

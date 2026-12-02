@@ -232,8 +232,10 @@ internal sealed class MinimalPairsScreen : IActivityScreen
             rows.Add(notices);
         if (state.Phase is NativePhase.Blocked or NativePhase.Error)
         {
-            rows.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeMinimalPairsText.Unavailable)),
-                    SourceTextRole.Body1, SourceTextTone.Danger)
+            rows.Add(style.InlineMessage(NativeMessageKind.Error,
+                    text(state.ErrorKey ?? NativeMinimalPairsText.Unavailable), text)
+                // A row of the list: the block is the row, with no row surface behind it.
+                .WithListRowBackgroundHidden()
                 .WithAccessibilityIdentifier(NativeMinimalPairsAccess.Error));
             rows.Add(style.SecondaryButton(text(NativeMinimalPairsText.GoBack), _host.Exit)
                 .WithAccessibilityIdentifier(NativeMinimalPairsAccess.GoBack));
@@ -663,7 +665,13 @@ internal sealed class MinimalPairsScreen : IActivityScreen
         var check = style.PrimaryButton(text(NativeMinimalPairsText.CheckAnswer), () => Fire(_presenter.CheckAnswerAsync))
             .WithAccessibilityIdentifier(NativeMinimalPairsAccess.CheckAnswer);
         SourceUiStyle.SetCustomButtonAvailability(check, appearance, SourceButtonRole.Primary, session.CanCheck);
-        var actions = Views.HStack(replay, check).WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center);
+        // Issue 463: a plain row offers each button an equal share first, so on a narrow phone
+        // at the largest text size a label wrapped (in Korean even where the two fit). The row
+        // is measured instead: side by side where both fit at their own widths, one under the
+        // other where they do not.
+        var actions = Views.HStack(replay, check)
+            .WithStackingWhenTooWide()
+            .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center);
         actions.Spacing = 12;
         items.Add(actions);
         return Page(items, style, NativeMinimalPairsAccess.Session);

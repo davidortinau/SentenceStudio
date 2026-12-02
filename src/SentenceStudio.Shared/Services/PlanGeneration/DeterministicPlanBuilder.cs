@@ -205,7 +205,7 @@ public class DeterministicPlanBuilder
                     {
                         ActivityType = "VocabularyReview",
                         ResourceId = null,  // VocabularyReview is vocabulary-driven, NOT resource-scoped
-                        SkillId = vocabReview.SkillId,
+                        SkillId = null,     // and carries no skill, as in the full plan below
                         EstimatedMinutes = Math.Min(vocabReview.EstimatedMinutes, sessionMinutes),
                         Priority = 1,
                         Rationale = GetVocabularyReviewRationale(vocabReview),
@@ -348,26 +348,11 @@ public class DeterministicPlanBuilder
             .FirstOrDefault();
 
         string? resourceId = null;
-        string? skillId = null;
 
         if (wordsByResource != null && wordsByResource.Count() >= MinimumDueVocabularyWords)
         {
             // Found a resource with significant vocab due - use it for contextual learning!
             resourceId = wordsByResource.Key;
-
-            // Get the skill associated with this resource (from recent activity or resource metadata)
-            using var scope = _serviceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            var recentSkill = await db.DailyPlanCompletions
-                .Where(c => c.UserProfileId == userProfileId
-                    && c.ResourceId == resourceId
-                    && !string.IsNullOrEmpty(c.SkillId))
-                .OrderByDescending(c => c.Date)
-                .Select(c => c.SkillId)
-                .FirstOrDefaultAsync(ct);
-
-            skillId = recentSkill;
 
             _logger.LogInformation("Contextual vocab review: {Count}/{Total} words from one resource",
                 wordsByResource.Count(), selectedWords.Count);
@@ -396,7 +381,6 @@ public class DeterministicPlanBuilder
             WordCount = selectedWords.Count,
             TotalDue = useBootstrap ? selectedWords.Count : dueWords.Count,
             ResourceId = resourceId,
-            SkillId = skillId,
             EstimatedMinutes = estimatedMinutes,
             IsContextual = !string.IsNullOrEmpty(resourceId),
             DueWords = selectedWords,
@@ -713,7 +697,13 @@ public class DeterministicPlanBuilder
             {
                 ActivityType = "VocabularyReview",
                 ResourceId = null,  // VocabularyReview is vocabulary-driven, NOT resource-scoped
-                SkillId = vocabReview.SkillId ?? skill?.Id,
+                // No skill either. The quiz never reads a skill; it only checks that the card's
+                // skill still exists and is the learner's, and refuses the card when it is not.
+                // The skill used to be copied from the practice history of the review's resource
+                // without that check, so a skill archived or deleted since came back on every
+                // day's card, the quiz refused it every day, and regenerating returned the same
+                // card (issue 529; the refusal was read from the phone's log, 2026-11-30).
+                SkillId = null,
                 EstimatedMinutes = vocabMinutes,
                 Priority = priority++,
                 Rationale = GetVocabularyReviewRationale(vocabReview),
@@ -1288,7 +1278,6 @@ public class VocabularyReviewBlock
     public int WordCount { get; set; }
     public int TotalDue { get; set; }
     public string? ResourceId { get; set; }
-    public string? SkillId { get; set; }
     public int EstimatedMinutes { get; set; }
     public bool IsContextual { get; set; }
     public bool IsBootstrap { get; set; }

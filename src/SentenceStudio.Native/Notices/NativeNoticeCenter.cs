@@ -7,8 +7,12 @@ using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Notices;
 
-/// <summary>What a notice is about. Sync is the first; feedback and updates are planned.</summary>
-public enum NativeNoticeKind { Sync }
+/// <summary>
+/// What a notice is about: sync, or a problem a screen did not expect (kept so its detail is not
+/// lost with the screen's message). Feedback and updates are planned. New kinds go at the end:
+/// the stored form is the number.
+/// </summary>
+public enum NativeNoticeKind { Sync, Problem }
 
 public enum NativeNoticeSeverity { Info, Warning }
 
@@ -160,6 +164,25 @@ public sealed class NativeNoticeCenter(
             };
             return (notices.Replace(existing, resolved), null);
         });
+    }
+
+    /// <summary>
+    /// Something happened on a screen that the learner was already told about there (an error
+    /// with Retry): kept in the history, unread, with its detail, and not announced again. The
+    /// same key replaces its earlier record, so a repeated problem is one entry with the latest
+    /// time. For the signed-in owner; nothing is kept without one.
+    /// </summary>
+    public void Record(string key, NativeNoticeKind kind, string titleKey, string? bodyKey,
+        string? argument = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentException.ThrowIfNullOrWhiteSpace(titleKey);
+        if (!TryCurrentOwner(out var owner))
+            return;
+        Mutate(owner, notices => (
+            Without(notices, key).Add(new NativeNotice(key, kind, NativeNoticeSeverity.Warning,
+                titleKey, bodyKey, argument, _time.GetUtcNow(), Active: false, Read: false, [])),
+            null));
     }
 
     /// <summary>The learner opened the notifications: nothing is unread any more.</summary>

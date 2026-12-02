@@ -614,7 +614,7 @@ public abstract class VocabularyWordOwnerIsolationScenarios
         Assert.True(await repository.SetPhraseConstituentsForLearnerAsync(
             "a-own", ["pear-a", "b-private", "pear-legacy"], UserA));
         var parts = await PhrasePartsAsync(database, "a-own");
-        Assert.Equal(["pear-a"], parts.Where(row => !hidden.Contains(row.Id)).Select(row => row.Part).ToArray());
+        Assert.Equal(["pear-a"], parts.Where(row => !hidden.Contains(row.Id)).Select(row => row.Part!).ToArray());
         Assert.All(hidden, id => Assert.Contains(parts, row => row.Id == id));
 
         // The phrase becomes a Word: only its visible parts go.
@@ -625,7 +625,7 @@ public abstract class VocabularyWordOwnerIsolationScenarios
         // Another learner's phrase, or no learner: nothing changes.
         Assert.False(await repository.SetPhraseConstituentsForLearnerAsync("b-private", [], UserA));
         Assert.False(await repository.SetPhraseConstituentsForLearnerAsync("a-own", ["a-other"], null));
-        Assert.Equal(["b-linked-by-a"], (await PhrasePartsAsync(database, "b-private")).Select(row => row.Part).ToArray());
+        Assert.Equal(["b-linked-by-a"], (await PhrasePartsAsync(database, "b-private")).Select(row => row.Part!).ToArray());
         Assert.Equal(hidden, (await PhrasePartsAsync(database, "a-own")).Select(row => row.Id)
             .Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(before, await SnapshotOfBAsync(database));

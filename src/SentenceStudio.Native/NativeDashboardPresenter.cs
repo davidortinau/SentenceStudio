@@ -101,6 +101,21 @@ public sealed partial class NativeDashboardPresenter(
         return NeedsSyncConfirmation(state) ? await RefreshAsync(cancellationToken) : state;
     }
 
+    /// <summary>
+    /// An action on this presenter failed with something it did not handle, and the head caught
+    /// it. The presenter's own state becomes that failure too (not only the head's copy), so a
+    /// later read cannot bring back the load that was in progress: the statistics already read
+    /// stay, nothing is left loading, and Retry starts from a known state.
+    /// </summary>
+    public NativeDashboardState ReportFailure(string errorKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorKey);
+        if (!TryCurrentUser(out var owner))
+            return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
+        return SetState(new(NativePhase.Error, ErrorKey: errorKey,
+            HasPendingSync: pendingWrites.IsPending(owner)), owner);
+    }
+
     internal static bool NeedsSyncConfirmation(NativeDashboardState state) =>
         state is { HasPendingSync: true, Phase: NativePhase.Ready or NativePhase.Empty };
 
@@ -409,6 +424,17 @@ public sealed partial class NativeDashboardPresenter(
             logger.LogWarning(ex, "Native dashboard read failed while offline.");
             return SetState(new(NativePhase.Error,
                 ErrorKey: NativeText.PlanNetworkError, HasPendingSync: true), owner);
+        }
+        catch (Exception ex) when (ex is not (DbUpdateException or DbException)
+            && NativeConnectionFailure.Is(ex, cancellationToken))
+        {
+            // A request cut off mid-way (the app was suspended, the connection dropped) is not
+            // an unexpected error. The statistics already read stay on screen (SetState keeps
+            // them) and nothing is left spinning. Never the message: it can carry request details.
+            logger.LogWarning(ex, "Native dashboard load was interrupted ({Failure}).",
+                NativeConnectionFailure.Describe(ex));
+            return SetState(new(NativePhase.Error,
+                ErrorKey: NativeText.ConnectionInterrupted, HasPendingSync: pendingSync), owner);
         }
         catch (Exception ex) when (ex is DbUpdateException or DbException)
         {

@@ -42,10 +42,8 @@ internal static class DashboardLearningProgressView
         else if (state.VocabSummary is { } summary)
             AddVocabularySummary(items, summary, style, text);
         else if (NativeDashboardPresenter.VocabularySectionErrorKey(state) is { } vocabError)
-            items.Add(style.BorderedCard(
-                    style.Text(Views.Text(DashboardView.DashboardErrorText(vocabError, text)),
-                            SourceTextRole.Body1, SourceTextTone.Danger)
-                        .WithPadding(SourceUiLayout.CardInset))
+            items.Add(style.InlineMessage(NativeMessageKind.Error,
+                    DashboardView.DashboardErrorText(vocabError, text), text)
                 .WithAccessibilityIdentifier("native.dashboard.vocab.error"));
         else
             items.Add(style.Card(
@@ -73,10 +71,7 @@ internal static class DashboardLearningProgressView
         }
         if (state.NumberErrorKey is { } errorKey)
         {
-            items.Add(style.BorderedCard(
-                    style.Text(Views.Text(text(errorKey)),
-                            SourceTextRole.Body1, SourceTextTone.Danger)
-                        .WithPadding(SourceUiLayout.CardInset))
+            items.Add(style.InlineMessage(NativeMessageKind.Error, text(errorKey), text)
                 .WithAccessibilityIdentifier("native.dashboard.numbers.error"));
             return;
         }

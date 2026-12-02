@@ -141,6 +141,12 @@ internal sealed class SourceUiAppearance
     internal double BootstrapSmallButtonHorizontalPadding(double viewportWidth) =>
         viewportWidth <= 767.98 ? 16
             : Selection.ThemeId == "brite" ? 12 : 8;
+    /// <summary>
+    /// Source app.css phone rule (max-width: 767.98px): .btn-sm { min-height: 36px }. Above
+    /// that width the source sets none.
+    /// </summary>
+    internal static double? BootstrapSmallButtonMinimumHeight(double viewportWidth) =>
+        viewportWidth <= 767.98 ? 36 : null;
     internal static double BootstrapCustomButtonHorizontalPadding(double viewportWidth) =>
         viewportWidth <= 767.98 ? 16 : 14;
     internal SourceButtonCornerRadii GroupCorners(
@@ -209,6 +215,12 @@ internal sealed class SourceUiAppearance
         new(LightColors.InfoAlert.Text, DarkColors.InfoAlert.Text);
     internal SourceColorPair InfoAlertBorder =>
         new(LightColors.InfoAlert.Border, DarkColors.InfoAlert.Border);
+    internal SourceColorPair WarningAlertFill =>
+        new(LightColors.WarningAlert.Fill, DarkColors.WarningAlert.Fill);
+    internal SourceColorPair WarningAlertText =>
+        new(LightColors.WarningAlert.Text, DarkColors.WarningAlert.Text);
+    internal SourceColorPair WarningAlertBorder =>
+        new(LightColors.WarningAlert.Border, DarkColors.WarningAlert.Border);
     internal double BootstrapRadius => Selection.ThemeId switch
     {
         "sketchy" => 25,

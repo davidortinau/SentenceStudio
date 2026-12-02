@@ -155,8 +155,8 @@ internal sealed class ShadowingScreen : IActivityScreen
             default:
                 // Empty, Blocked and Error offer only Go Back (source empty state).
                 var empty = state.Phase == NativePhase.Empty;
-                items.Add(style.Text(Views.Text(text(state.ErrorKey ?? NativeShadowingText.NoSentences)),
-                        SourceTextRole.Body1, empty ? SourceTextTone.Secondary : SourceTextTone.Danger)
+                items.Add(style.EmptyOrError(empty,
+                        text(state.ErrorKey ?? NativeShadowingText.NoSentences), text)
                     .WithAccessibilityIdentifier(empty ? NativeShadowingAccess.Empty : NativeShadowingAccess.Error));
                 items.Add(style.SecondaryButton(text(NativeShadowingText.GoBack), _host.Exit)
                     .WithAccessibilityIdentifier(NativeShadowingAccess.EmptyBack));
@@ -310,7 +310,12 @@ internal sealed class ShadowingScreen : IActivityScreen
         foreach (var button in new[] { previous, next, center.Children[0], center.Children[2] })
             Compact(button);
         // No flexible spacers: they would take width from the speed labels on a phone.
+        // Issue 463: on a narrow phone at the largest text size the five are wider than the
+        // footer, and a plain row squeezed them, which cut their one-line labels short. The
+        // row is measured instead (as Minimal Pairs' is): one row where Previous, the speeds
+        // around Play, and Next fit at their own widths, one under another where they do not.
         var row = Views.HStack(previous, center, next)
+            .WithStackingWhenTooWide()
             .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center);
         row.Spacing = 8;
         var counter = style.Text(Views.Text($"{state.Index + 1} / {state.Count}"),

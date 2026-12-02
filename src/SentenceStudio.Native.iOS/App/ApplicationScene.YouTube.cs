@@ -16,7 +16,6 @@ internal sealed partial class ApplicationScene
     private SwiftView? _youTubeOverlay;
     private long _renderedYouTubeVersion = -1;
     private SourceUiStyle? _renderedYouTubeStyle;
-    private double _renderedYouTubeWidth;
     private string? _renderedYouTubeOverlayKey;
     private SourceUiStyle? _renderedYouTubeOverlayStyle;
     private SwiftView? _youTubeChannelSlot;
@@ -63,8 +62,10 @@ internal sealed partial class ApplicationScene
         }
         else
         {
-            var reshaped = appearanceChanged || !ReferenceEquals(_renderedYouTubeStyle, _style)
-                || Math.Abs(_renderedYouTubeWidth - _style.ViewportWidth) >= 0.5;
+            // A width change alone is no reshape (issue 430): what the width shapes on this page
+            // follows it in place (ViewportChanged: the fonts, the import rows, the transcript
+            // editor's height), and the next draw's Sections are built for the new width.
+            var reshaped = appearanceChanged || !ReferenceEquals(_renderedYouTubeStyle, _style);
             if (reshaped || _renderedYouTubeVersion != _app.YouTubeImportVersion)
             {
                 var next = _app.RenderYouTubeImport(_style);
@@ -170,7 +171,6 @@ internal sealed partial class ApplicationScene
     {
         _renderedYouTubeVersion = _app.YouTubeImportVersion;
         _renderedYouTubeStyle = _style;
-        _renderedYouTubeWidth = _style.ViewportWidth;
     }
 
     private void UpdateYouTubeOverlay()

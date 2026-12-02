@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Api;
 using SentenceStudio.Services.LanguageSegmentation;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Services.Timer;
@@ -426,6 +427,142 @@ public sealed class VocabQuizSentenceShortcutTests
         AssertNothingPlayed(harness);
     }
 
+    /// <summary>
+    /// Issue 438: when no sentence could be graded (the grading call failed) the word is still
+    /// unanswered, so the card's header keeps Cancel, back to the same question, as the native
+    /// heads do (issue 359). "Continue quiz" would pass the word with no answer and no grade.
+    /// The harness's grading AI always fails, so the page's own submit makes the state.
+    /// </summary>
+    [Fact]
+    public async Task ACardWithNothingGraded_KeepsCancel_AndGoesBackToTheSameQuestion()
+    {
+        await using var harness = await OpenQuizAsync();
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        var turn = harness.Get<int>("currentTurnInRound");
+        await harness.DispatchAsync("OpenSentenceShortcut");
+
+        await SubmitUngradedSentenceAsync(harness, word);
+
+        var card = harness.Html();
+        card.Should().Contain("grade this sentence right now", "the sentence came back ungraded");
+        card.Should().NotContain("Continue quiz", "nothing was graded, so the word is not passed");
+        HeaderCancelButton(card).Should().NotBeEmpty("the card keeps its way back to the question");
+
+        // A Continue that still arrives (a click on a page drawn before the results) is refused.
+        await harness.DispatchAsync("ContinueAfterSentenceShortcut");
+        harness.Get<bool>("isSentenceShortcutMode").Should().BeTrue();
+        harness.Get<VocabularyQuizItem>("currentItem").Word.Id.Should().Be(word.Id);
+
+        await harness.DispatchAsync("CancelSentenceShortcut");
+        await harness.DispatchAsync("StateHasChanged");
+
+        harness.Get<bool>("isSentenceShortcutMode").Should().BeFalse();
+        harness.Get<VocabularyQuizItem>("currentItem").Word.Id.Should().Be(word.Id, "the same word is asked");
+        harness.Get<int>("currentTurnInRound").Should().Be(turn);
+        harness.Get<bool>("showAnswer").Should().BeFalse("the question is still unanswered");
+        harness.Get<IList>("sentenceShortcutResults").Count.Should().Be(0);
+        var question = harness.Html();
+        question.Should().Contain(word.NativeLanguageTerm, "the NativeToTarget question is drawn again")
+            .And.NotContain("vocabquiz-sentence-editor");
+        (await harness.WithDbAsync(db => db.VocabularyProgresses.CountAsync()))
+            .Should().Be(0, "an ungraded sentence records no progress");
+    }
+
+    /// <summary>
+    /// Issue 438: Continue is still the header's action once any sentence of the submission was
+    /// graded, alone or beside one that could not be.
+    /// </summary>
+    [Fact]
+    public async Task ACardWithAGradedSentence_KeepsContinue_AlsoBesideAnUngradedOne()
+    {
+        await using var harness = await OpenQuizAsync();
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        await harness.DispatchAsync("OpenSentenceShortcut");
+        await SubmitUngradedSentenceAsync(harness, word);
+
+        await ShowGradedResultAsync(harness, word.TargetLanguageTerm);
+
+        harness.Get<IList>("sentenceShortcutResults").Count.Should().Be(2);
+        var card = harness.Html();
+        card.Should().Contain("grade this sentence right now")
+            .And.Contain($"Graded: {word.TargetLanguageTerm}")
+            .And.Contain("Continue quiz");
+        HeaderCancelButton(card).Should().BeEmpty("a graded submission goes on, not back");
+    }
+
+    /// <summary>One sentence through the page's own submit; the harness's grading AI fails.</summary>
+    private static async Task SubmitUngradedSentenceAsync(ActivityPageHarness harness, VocabularyWord word)
+    {
+        harness.Set("sentenceShortcutInput", $"{word.TargetLanguageTerm} 좋아해요.");
+        await harness.DispatchAsync("SubmitSentenceShortcut");
+        await harness.DispatchAsync("StateHasChanged");
+        harness.Get<IList>("sentenceShortcutResults").Count.Should().Be(1);
+        harness.Get<int>("sentenceShortcutSuccessCount").Should().Be(0);
+    }
+
+    /// <summary>The sentence card's Cancel button (its start tag and label), or empty when it has none.</summary>
+    private static string HeaderCancelButton(string html) =>
+        Regex.Match(html, @"<button[^>]*>\s*<i class=""bi bi-x-lg me-1""></i>\s*Cancel\s*</button>").Value;
+
+    /// <summary>
+    /// Issue 437: a sentence whose grade was unavailable is not a turn. Sent while grading is
+    /// down and sent again once it is back, it is one turn with one correct, as the native
+    /// heads count it (NativeQuizPresenter.ApplySentenceReceipt).
+    /// </summary>
+    [Fact]
+    public async Task ASentenceThatCouldNotBeGraded_IsNotCountedAsATurn()
+    {
+        var ai = new ScriptedAiGateway { Respond = _ => throw new HttpRequestException("Grading is down.") };
+        ActivityPageHarness? opened = null;
+        await using var harness = await OpenQuizAsync(
+            beforeRender: created => opened = created,
+            configure: services =>
+            {
+                services.AddSingleton<IAiGatewayClient>(ai);
+                services.AddSingleton<IFileSystemService>(_ => new TemplateFiles(opened!.AppData.FullName));
+            });
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        var sentence = $"{word.TargetLanguageTerm} 좋아요.";
+        await harness.DispatchAsync("OpenSentenceShortcut");
+
+        harness.Set("sentenceShortcutInput", sentence);
+        await harness.DispatchAsync("SubmitSentenceShortcut");
+
+        ai.Prompts.Should().ContainSingle("the grade was asked for and failed");
+        harness.Html().Should().Contain("grade this sentence right now", "the learner is told the grade was unavailable");
+        harness.Get<int>("totalTurns").Should().Be(0, "a sentence that was not graded is not a turn");
+        harness.Get<int>("correctCount").Should().Be(0);
+
+        ai.Respond = _ => new GradeResponse
+        {
+            Accuracy = 90,
+            Fluency = 85,
+            VocabularyAnalysis =
+            [
+                new VocabularyAnalysis
+                {
+                    UsedForm = word.TargetLanguageTerm,
+                    DictionaryForm = word.TargetLanguageTerm,
+                    UsageCorrect = true,
+                    UsageExplanation = "Used correctly."
+                }
+            ]
+        };
+        harness.Set("sentenceShortcutInput", sentence);
+        await harness.DispatchAsync("SubmitSentenceShortcut");
+
+        harness.Get<int>("correctCount").Should().Be(1, "the graded sentence used the word correctly");
+        harness.Get<int>("totalTurns").Should().Be(1, "one sentence was graded, once");
+
+        // The round summary is where the learner reads the total.
+        harness.Set("showSessionSummary", true);
+        await harness.DispatchAsync("OnCultureChanged");
+        var total = Regex.Match(harness.Html(),
+            @"<div class=""ss-title2"">(?<count>\d+)</div>\s*<small[^>]*>Total</small>");
+        total.Success.Should().BeTrue("the summary shows the session's total");
+        total.Groups["count"].Value.Should().Be("1");
+    }
+
     private static void AssertTargetOnly(string html, VocabularyWord word)
     {
         html.Should().Contain(word.TargetLanguageTerm);
@@ -516,13 +653,18 @@ public sealed class VocabQuizSentenceShortcutTests
     /// so the English assertions hold on any machine, as the Coach tests pin it.
     /// </summary>
     internal static async Task<ActivityPageHarness> OpenQuizAsync(
-        bool canPlayLocally = true, bool autoPlay = false, Action<ActivityPageHarness>? beforeRender = null)
+        bool canPlayLocally = true, bool autoPlay = false, Action<ActivityPageHarness>? beforeRender = null,
+        Action<IServiceCollection>? configure = null)
     {
         var previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = new CultureInfo("en");
         try
         {
-            var harness = await ActivityPageHarness.CreateAsync(AddQuizServices);
+            var harness = await ActivityPageHarness.CreateAsync(services =>
+            {
+                AddQuizServices(services);
+                configure?.Invoke(services);
+            });
             harness.Audio.CanPlayLocally = canPlayLocally;
             var preferences = harness.Services.GetRequiredService<VocabularyQuizPreferences>();
             preferences.DisplayDirection = "NativeToTarget";

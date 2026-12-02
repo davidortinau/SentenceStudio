@@ -47,8 +47,8 @@ internal static class ChooseOwnView
         }
         if (choice.ErrorKey is { } selectionError)
         {
-            items.Add(style.Text(Views.Text(text(selectionError)),
-                    SourceTextRole.Body2, SourceTextTone.Danger)
+            items.Add(style.InlineMessage(NativeMessageKind.Error, text(selectionError), text,
+                    compact: true)
                 .WithAccessibilityIdentifier("native.dashboard.chooseown.error"));
             items.Add(Views.Button(text(NativeText.Retry), retryChooseOwn)
                 .WithAccessibilityIdentifier("native.dashboard.chooseown.retry"));

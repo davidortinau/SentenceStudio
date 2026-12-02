@@ -142,6 +142,49 @@ public sealed class NativeYouTubeImportContractTests
     }
 
     [Fact]
+    public void AWidthChangeAloneLeavesTheOpenImportPageToASectionSwap()
+    {
+        // Issue 430: the scene called any width change of half a point a reshape, and a reshaped
+        // page is replaced whole, so after a turn of the phone (or an iPad window a point wider)
+        // the next update lost the page's scroll position and built the Single Video tab's link
+        // field and transcript editor again. The width is written into the same style object,
+        // so without the comparison a width change alone leads to the Section swap.
+        var update = SourceSlice.Between(Source("App/ApplicationScene.YouTube.cs"),
+            "private void UpdateLibraryYouTube(", "private void UpdateYouTubeChannel(");
+        Assert.DoesNotContain("ViewportWidth", update);
+        Assert.Contains(
+            "var reshaped = appearanceChanged || !ReferenceEquals(_renderedYouTubeStyle, _style);\n", update);
+        Assert.Contains("if (reshaped || !TrySwapYouTubeScroll(_youTubeSlot, next))\n"
+            + "                    Replace(_youTubeSlot, next);", update);
+        Assert.Contains("_style.ViewportWidth = width;", Source("App/ApplicationScene.cs"));
+    }
+
+    [Fact]
+    public void AnOpenImportPagesTranscriptEditorTakesTheNewWidthsHeightInPlace()
+    {
+        // Issue 430: besides the import rows and the fonts, one thing on the page takes the
+        // width, the transcript editor's least height (twelve lines of the input font, which
+        // has another size above 768 points). The page is no longer drawn again for a width, so
+        // the scene gives the mounted editor its height at every width change: the font's
+        // breakpoint is above 768 and the scene's is from 768, so this is not left to the
+        // breakpoint block.
+        var scene = Source("App/ApplicationScene.cs");
+        var viewport = SourceSlice.Between(scene,
+            "private void ViewportChanged(",
+            "private static SwiftView? FindFocusedInput(");
+        var everyWidth = SourceSlice.Until(viewport, "if (crossedDesktopBreakpoint)");
+        Assert.Contains("if (_youTubeSlot is not null && _app.IsYouTubeImportOpen)\n"
+            + "            YouTubeImportView.WidthChanged(_youTubeSlot, _style);", everyWidth);
+        var view = Source("Features/Import/YouTubeImportView.cs");
+        // The editor and its refresh share one id, one count of lines and one height.
+        Assert.Contains("TranscriptId, import.SetTranscriptText, rows: TranscriptRows));", view);
+        Assert.Contains("var height = NativeForm.EditorMinimumHeight(style, TranscriptRows);", view);
+        var form = Source("Styling/NativeForm.cs");
+        Assert.Contains(".WithMinimumHeight(EditorMinimumHeight(style, rows))", form);
+        Assert.Contains("var font = SourceUiTypography.For(SourceTextRole.Input, style.ViewportWidth,", form);
+    }
+
+    [Fact]
     public void BadgesAndShortButtonsKeepTheirWidthBesideATruncatedTitle()
     {
         // Source badges are nowrap and the title truncates. A row offers each item an equal share

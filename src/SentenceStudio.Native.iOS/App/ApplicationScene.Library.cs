@@ -143,7 +143,8 @@ internal sealed partial class ApplicationScene
                 _app.LibraryPairCount, "native.library.row.minimal-pairs"),
         };
         if (_app.LibraryErrorText is { } error)
-            rows.Add(_style.Text(Views.Text(error), SourceTextRole.Body2, SourceTextTone.Danger)
+            rows.Add(_style.InlineMessage(NativeMessageKind.Error, error, _app.LocalizedText, compact: true)
+                .WithListRowBackgroundHidden()
                 .WithAccessibilityIdentifier("native.library.error"));
         if (QuickAddGrid() is { } quickAdd)
             rows.Add(quickAdd);

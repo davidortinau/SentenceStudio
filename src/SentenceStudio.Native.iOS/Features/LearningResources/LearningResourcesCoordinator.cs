@@ -457,8 +457,9 @@ internal sealed partial class LearningResourcesCoordinator : IDisposable
             style, _text);
         // A failed search, add or create says so here: the form under the sheet is hidden.
         if (state.ErrorKey is { } error)
-            rows = [style.Text(Views.Text(LearningResourceView.FormatError(error, _text)),
-                        SourceTextRole.Body2, SourceTextTone.Danger)
+            rows = [style.InlineMessage(NativeMessageKind.Error,
+                        LearningResourceView.FormatError(error, _text), _text, compact: true)
+                    .WithListRowBackgroundHidden()
                     .WithAccessibilityIdentifier("native.resources.edit.quick.error"),
                 .. rows];
         else if (rows.Length == 0 && _lastAddedTerm is { Length: > 0 } added)

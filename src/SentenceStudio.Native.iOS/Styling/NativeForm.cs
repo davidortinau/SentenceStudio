@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.SwiftUI;
+using SentenceStudio.Native.iOS.Platform;
 using Views = Microsoft.SwiftUI.SwiftUI;
 
 namespace SentenceStudio.Native.iOS.Styling;
@@ -50,6 +52,17 @@ internal static class NativeForm
                 .WithAccessibilityIdentifier(id)
             : Editor(style, label, value, id, changed, rows, placeholder));
 
+    /// <summary>
+    /// An editor's least height: <paramref name="rows"/> lines of the input font, which has
+    /// another size above 768 points, so a mounted editor's is set again when the width changes.
+    /// </summary>
+    internal static double EditorMinimumHeight(SourceUiStyle style, int rows)
+    {
+        var font = SourceUiTypography.For(SourceTextRole.Input, style.ViewportWidth,
+            style.Appearance.Selection.FontScale, style.Appearance.Selection.ThemeId);
+        return rows * font.Size * font.LineHeight;
+    }
+
     /// <summary>A multiline text editor row, at least <paramref name="rows"/> lines high.</summary>
     internal static SwiftView Editor(SourceUiStyle style, string label, string? value,
         string id, Action<string> changed, int rows = 3, string? placeholder = null)
@@ -60,10 +73,8 @@ internal static class NativeForm
             input.WithTextEditorPlaceholder(placeholder)
                 .WithPlaceholderColor(style.Appearance.TertiaryText.Light,
                     style.Appearance.TertiaryText.Dark);
-        var font = SourceUiTypography.For(SourceTextRole.Input, style.ViewportWidth,
-            style.Appearance.Selection.FontScale, style.Appearance.Selection.ThemeId);
         return input
-            .WithMinimumHeight(rows * font.Size * font.LineHeight)
+            .WithMinimumHeight(EditorMinimumHeight(style, rows))
             .WithAccessibilityLabel(label)
             .WithAccessibilityIdentifier(id);
     }
@@ -163,23 +174,16 @@ internal static class NativeForm
             .WithAccessibilityIdentifier(id);
 
     /// <summary>
-    /// A status or error row, for the form's first Section. An error is red with a warning
-    /// symbol before it, so it is not told apart from a status by color alone.
+    /// A status or error row, for the form's first Section. A status is plain secondary
+    /// text. An error is the message block (its icon names the kind), standing as its own
+    /// row with no row surface behind it.
     /// </summary>
     internal static SwiftView Notice(SourceUiStyle style, string message, string id,
-        bool error)
-    {
-        var text = style.Text(Views.Text(message), SourceTextRole.Body2,
-            error ? SourceTextTone.Danger : SourceTextTone.Secondary);
-        if (!error)
-            return text.WithAccessibilityIdentifier(id);
-        var row = Views.HStack(
-                Views.Image("exclamationmark.triangle.fill")
-                    .WithForegroundColor(style.Appearance.Danger.Light, style.Appearance.Danger.Dark),
-                text)
-            .WithAccessibilityLabel(message)
+        bool error) => error
+        ? style.InlineMessage(NativeMessageKind.Error, message,
+                key => NativeLocalizedText.Get(key, CultureInfo.CurrentUICulture), compact: true)
+            .WithListRowBackgroundHidden()
+            .WithAccessibilityIdentifier(id)
+        : style.Text(Views.Text(message), SourceTextRole.Body2, SourceTextTone.Secondary)
             .WithAccessibilityIdentifier(id);
-        row.Spacing = SourceUiLayout.ItemGap;
-        return row;
-    }
 }

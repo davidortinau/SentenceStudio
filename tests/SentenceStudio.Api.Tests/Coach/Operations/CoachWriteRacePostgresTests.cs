@@ -270,9 +270,52 @@ internal sealed class CoachLostClaimHold : DbCommandInterceptor
         return result;
     }
 
-    private static bool IsOperationUpdate(DbCommand command) =>
+    internal static bool IsOperationUpdate(DbCommand command) =>
         command.CommandText.TrimStart().StartsWith(
             "UPDATE \"CoachWriteOperation\"", StringComparison.Ordinal);
+}
+
+/// <summary>
+/// Makes a caller lose every claim it attempts, while nothing else is working on the row.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A claim's predicate carries the version the caller read, so it also loses when another writer
+/// moved the version and left the row <c>Proposed</c>. This sits on the caller's own connection
+/// and, before each of the ledger's conditional updates on the operation row is sent, has the
+/// test move the version. The caller's read saw the row as it was, its claim meets a row that
+/// has moved, and that happens again on its second attempt.
+/// </para>
+/// <para>
+/// It is how a test reaches the end of the re-reads. Real callers cannot be arranged to get
+/// there with certainty: once one of them wins, the row leaves <c>Proposed</c> and every other
+/// caller is answered by its next read, never by a second lost claim.
+/// </para>
+/// </remarks>
+internal sealed class CoachClaimSpoiler : DbCommandInterceptor
+{
+    private readonly Func<CancellationToken, Task> _moveVersion;
+    private int _spoiled;
+
+    public CoachClaimSpoiler(Func<CancellationToken, Task> moveVersion) => _moveVersion = moveVersion;
+
+    /// <summary>How many claims met a moved version. A test asserts on this.</summary>
+    public int Spoiled => Volatile.Read(ref _spoiled);
+
+    public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (CoachLostClaimHold.IsOperationUpdate(command))
+        {
+            await _moveVersion(cancellationToken).ConfigureAwait(false);
+            Interlocked.Increment(ref _spoiled);
+        }
+
+        return result;
+    }
 }
 
 /// <summary>
@@ -507,18 +550,44 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// <summary>
     /// A caller who loses the claim is refused, and its refusal names a state rather than data.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The loser is refused only while the winner is still in the handler; one that reads the row
+    /// after the winner has settled is answered with the winner's receipt, which is just as
+    /// correct (see <see cref="AssertLoserWasRefusedOrReplayedAsync"/>). So the winner is held in
+    /// the handler, with the row still <c>Executing</c>, until the other caller has been answered.
+    /// A dwell in the handler only made the refusal likely: a loser that was slower than the dwell
+    /// got the receipt, and the count of refusals below failed on a run that had done nothing
+    /// wrong.
+    /// </para>
+    /// <para>
+    /// The callers start together with no lock on the row, so which read turns the loser away is
+    /// left open: its first, when the winner has already claimed, or its second, after losing the
+    /// claim itself. Both find the row <c>Executing</c> and both refuse.
+    /// <see cref="A_confirmation_that_loses_the_claim_and_reads_again_while_the_winner_is_executing_is_refused"/>
+    /// pins the second.
+    /// </para>
+    /// </remarks>
     [PostgresFact]
     public async Task The_loser_of_a_confirmation_race_is_refused_without_reaching_the_handler()
     {
         var recorder = new CoachWriteExecutionRecorder();
         var skillId = await SeedSkillAsync("Race loser");
         var (operationId, secret) = await ProposeAndChallengeArchiveAsync(skillId);
+        var winnerInHandler = new CoachHandlerHold();
 
+        // No dwell: the hold is what keeps the winner in the handler, and it is let go by the
+        // loser's answer, not by a clock.
         var outcomes = await RaceAsync(
             2,
             recorder,
-            HandlerDwell,
-            (ledger, _) => ledger.ConfirmAsync(Conversation, operationId, secret));
+            TimeSpan.Zero,
+            (ledger, _) => ledger.ConfirmAsync(Conversation, operationId, secret),
+            handlerHold: winnerInHandler,
+            afterFirstOutcome: winnerInHandler.Release);
+
+        winnerInHandler.Entered.IsCompleted.Should().BeTrue(
+            "the winner went through the hold; otherwise nothing kept it from settling before the loser read");
 
         var refusal = outcomes.OfType<CoachToolException>().Should().ContainSingle().Subject;
 
@@ -910,8 +979,9 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// </para>
     /// <para>
     /// <see cref="The_loser_of_a_confirmation_race_is_refused_without_reaching_the_handler"/>
-    /// also ends in a refusal, but its loser starts late and is turned away by its first read; it
-    /// never reaches the claim.
+    /// also ends in a refusal on every run, by holding its winner the same way, but it does not
+    /// say which read gave it: its callers start together with no lock on the row, so the loser
+    /// may be turned away by its first read and never reach the claim.
     /// </para>
     /// </remarks>
     [PostgresTheory]
@@ -989,6 +1059,94 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// A confirmation that loses the claim on its last attempt too is told to try again, the
+    /// handler never runs, and the audit records one lost claim against the operation.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The tests above end at the second read: the winner has moved the row out of
+    /// <c>Proposed</c>, so the loser is answered from its status and never claims again. Here
+    /// nobody wins. The version moves under each of the caller's two claims and the row stays
+    /// <c>Proposed</c>, so the caller runs out of re-reads without ever seeing a settled row.
+    /// </para>
+    /// <para>
+    /// Three things are pinned, all at the ledger. The refusal's reason, which the API returns as
+    /// its problem's detail and the clients do not display: nothing is carrying the change out,
+    /// so it must not say that something is. What an operator can read: one audit row with
+    /// <see cref="CoachWriteFailureCodes.ClaimLost"/>, and neither of the codes that mean a write
+    /// may have happened. And that "try again" is true: the proposal is still open, and the same
+    /// secret confirms it once the row holds still.
+    /// </para>
+    /// </remarks>
+    [PostgresFact]
+    public async Task A_confirmation_that_loses_the_claim_on_every_attempt_is_told_to_try_again_and_audited_as_a_lost_claim()
+    {
+        var recorder = new CoachWriteExecutionRecorder();
+        var skillId = await SeedSkillAsync("Race lost on every attempt");
+        var (operationId, secret) = await ProposeAndChallengeArchiveAsync(skillId);
+
+        var spoiler = new CoachClaimSpoiler(_ => BumpOperationVersionAsync(operationId));
+
+        await using (var db = _harness.NewContext(spoiler))
+        await using (var appDb = NewAppContext())
+        {
+            var ledger = NewLedger(db, appDb, Owner, recorder, externalEffect: true);
+
+            var act = async () => await ledger.ConfirmAsync(Conversation, operationId, secret);
+            var refusal = (await act.Should().ThrowAsync<CoachToolException>()).Which;
+
+            refusal.Reason.Should().Be(
+                "This change could not be approved just now. Try again.",
+                "nothing is carrying the change out, so the reason does not say that something is");
+        }
+
+        spoiler.Spoiled.Should().Be(
+            2, "the caller claimed twice and lost both; otherwise the refusal came from somewhere else");
+
+        recorder.Executions.Should().Be(0, "a caller that never held the claim never reaches the handler");
+        recorder.ExternalEffects.Should().Be(0);
+
+        await using (var ledgerCheck = _harness.NewContext())
+        {
+            var stored = await ledgerCheck.CoachWriteOperations.AsNoTracking()
+                .SingleAsync(o => o.Id == operationId);
+
+            stored.Status.Should().Be(
+                CoachWriteOperationStatus.Proposed, "a lost claim changes nothing about the proposal");
+            stored.ConfirmationDigest.Should().NotBeNull("the secret was not spent");
+
+            var codes = await ledgerCheck.CoachWriteAudits.AsNoTracking()
+                .Where(a => a.OperationId == operationId && a.FailureCode != null)
+                .Select(a => a.FailureCode)
+                .ToListAsync();
+
+            codes.Should().Equal(
+                new[] { CoachWriteFailureCodes.ClaimLost },
+                "one refusal, recorded once, under the code that says no write was attempted");
+            codes.Should().NotContain(CoachWriteFailureCodes.ExecutionInDoubt);
+            codes.Should().NotContain(CoachWriteFailureCodes.ReceiptNotRecorded);
+        }
+
+        await using (var check = NewAppContext())
+        {
+            (await check.SkillProfiles.AsNoTracking().SingleAsync(s => s.Id == skillId))
+                .IsArchived.Should().BeFalse("nothing was carried out");
+        }
+
+        // Trying again is what the refusal asks for, so it has to work.
+        await using var laterDb = _harness.NewContext();
+        await using var laterApp = NewAppContext();
+        var later = NewLedger(laterDb, laterApp, Owner, recorder, externalEffect: true);
+
+        var receipt = await later.ConfirmAsync(Conversation, operationId, secret);
+
+        receipt.Status.Should().Be(CoachWriteOperationStatus.Executed);
+        recorder.Executions.Should().Be(1);
+        recorder.ExternalEffects.Should().Be(1);
+        await AssertSettledExactlyOnceAsync(operationId);
+    }
+
+    /// <summary>
     /// Two undos that have both read the executed operation reverse it once.
     /// </summary>
     /// <remarks>
@@ -1052,30 +1210,54 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// one thing this test may not assume.
     /// </para>
     /// </remarks>
+    /// <param name="handlerHold">Keeps whichever caller reaches the handler inside it until the test releases it.</param>
+    /// <param name="afterFirstOutcome">
+    /// Runs once the first caller has been answered, and also if the race fails before that, so a
+    /// test that holds one caller back can let it go when the other is done.
+    /// </param>
     private async Task<IReadOnlyList<object>> RaceAsync(
         int callers,
         CoachWriteExecutionRecorder recorder,
         TimeSpan handlerDwell,
         Func<CoachWriteOperationService, int, Task<CoachWriteReceipt>> approve,
-        bool externalEffect = false)
+        bool externalEffect = false,
+        CoachHandlerHold? handlerHold = null,
+        Action? afterFirstOutcome = null)
     {
         using var gate = new Barrier(callers);
         var contexts = new List<IAsyncDisposable>();
         var ledgers = new List<CoachWriteOperationService>();
+        var firstOutcomeSeen = false;
 
         try
         {
             for (var i = 0; i < callers; i++)
             {
-                ledgers.Add(await NewWarmLedgerAsync(contexts, recorder, handlerDwell, externalEffect)
+                ledgers.Add(await NewWarmLedgerAsync(
+                        contexts, recorder, handlerDwell, externalEffect, handlerHold: handlerHold)
                     .ConfigureAwait(false));
             }
 
             var running = StartAll(ledgers, ledger => approve(ledger, ledgers.IndexOf(ledger)), gate);
+
+            if (afterFirstOutcome is not null)
+            {
+                await Task.WhenAny(running).ConfigureAwait(false);
+                firstOutcomeSeen = true;
+                afterFirstOutcome();
+            }
+
             return await Task.WhenAll(running).ConfigureAwait(false);
         }
         finally
         {
+            // A race that failed before any caller answered still lets a held caller go: its
+            // context is disposed below, and it must not be left waiting on that connection.
+            if (!firstOutcomeSeen)
+            {
+                afterFirstOutcome?.Invoke();
+            }
+
             foreach (var context in contexts)
             {
                 await context.DisposeAsync().ConfigureAwait(false);
@@ -1270,14 +1452,30 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
     /// <para>
     /// A soft acceptance has no other answer here than a confirmation has. Both go through
     /// <c>ApproveAsync</c>, and with a handler that succeeds and a proposal that has not expired a
-    /// loser reaches only the replay, the refusal for a row still <c>Executing</c>, or the same
-    /// refusal after losing the claim on its last attempt.
+    /// loser reaches only the replay or the refusal for a row still <c>Executing</c>. It cannot
+    /// lose a second claim: once one caller has won, the row never reads <c>Proposed</c> again.
     /// </para>
     /// <para>
     /// A replayed receipt is told from a second write by the audit, not by counting receipts: the
     /// ledger writes one <c>Replayed</c> row for each receipt it hands out again, and
     /// <see cref="AssertSettledExactlyOnceAsync"/> holds the <c>Executed</c> rows at one. Two
     /// receipts with no replay behind the second would be two executions.
+    /// </para>
+    /// <para>
+    /// A refusal is held to the audit the same way, because its text alone would be the same if
+    /// the ledger had recorded nothing. Each of the two refusals above leaves one <c>Denied</c>
+    /// row against the operation. For a row read <c>Executing</c> it carries
+    /// <see cref="CoachWriteFailureCodes.ExecutionInDoubt"/> and is saved before the refusal is
+    /// thrown, so it is there whenever the caller was refused. For a claim lost on the last
+    /// attempt it carries <see cref="CoachWriteFailureCodes.ClaimLost"/>, and the ledger writes
+    /// that one best effort: a save that fails is logged and the caller is still refused. It is
+    /// counted on here all the same. What the ledger forgives is a database that cannot take the
+    /// row, and this one can, so a missing row in these tests is a refusal the ledger did not
+    /// record. The rows are counted across both codes because the two refusals read the same.
+    /// </para>
+    /// <para>
+    /// Both counts are of everything the audit holds for the operation, so a test that approves
+    /// again after its race calls this first.
     /// </para>
     /// </remarks>
     private async Task AssertLoserWasRefusedOrReplayedAsync(
@@ -1313,6 +1511,20 @@ public sealed class CoachWriteRacePostgresTests : IAsyncLifetime
         replays.Should().Be(
             receipts.Length - 1,
             "every receipt beyond the winner's is one the audit recorded as a replay");
+
+        var denials = await db.CoachWriteAudits.AsNoTracking()
+            .Where(a => a.OperationId == operationId && a.Event == CoachWriteAuditEvent.Denied)
+            .Select(a => a.FailureCode)
+            .ToListAsync();
+
+        denials.Should().HaveCount(
+            refusals.Length,
+            "every caller that was refused is one the audit recorded as denied, and nobody else is");
+        denials
+            .Where(code => code != CoachWriteFailureCodes.ExecutionInDoubt
+                           && code != CoachWriteFailureCodes.ClaimLost)
+            .Should().BeEmpty(
+                "a loser is refused because the claim is held or because it lost the claim, nothing else");
     }
 
     /// <summary>

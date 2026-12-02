@@ -70,10 +70,10 @@ public sealed class OwnerCheckedDeletesPostgresTests : IClassFixture<NativeOwner
         Assert.Contains(onTablet, item => IsDelete(item, "SceneImage", graph.Image));
         Assert.Contains(onTablet, item => IsDelete(item, "SkillProfile", graph.Skill));
         Assert.Contains(onTablet, item => IsDelete(item, "VocabularyLookup", graph.Lookup));
-        Assert.DoesNotContain(await otherPhone.DownloadAsync(), item => graph.Ids.Contains(Id(item)));
+        Assert.DoesNotContain(await otherPhone.DownloadAsync(), item => Id(item) is { } id && graph.Ids.Contains(id));
         // The device that deleted them is not sent its own deletes back.
         Assert.DoesNotContain(await phone.DownloadAsync(), item => item.ChangeType == ChangeType.Delete
-            && graph.Ids.Contains(Id(item)));
+            && Id(item) is { } id && graph.Ids.Contains(id));
     }
 
     /// <summary>
@@ -171,7 +171,7 @@ public sealed class OwnerCheckedDeletesPostgresTests : IClassFixture<NativeOwner
         var onPhone = await phone.DownloadAsync();
         Assert.Contains(onPhone, item => IsDelete(item, "LearningResource", graph.Resource));
         Assert.Contains(onPhone, item => IsDelete(item, "ResourceVocabularyMapping", graph.Mapping));
-        Assert.DoesNotContain(await otherPhone.DownloadAsync(), item => graph.Ids.Contains(Id(item)));
+        Assert.DoesNotContain(await otherPhone.DownloadAsync(), item => Id(item) is { } id && graph.Ids.Contains(id));
     }
 
     [ApplicationOperationPostgresFact]

@@ -301,7 +301,7 @@ The application includes [CoreSync](https://github.com/adospace/mauireactor-core
 - Review application logs for API error messages
 
 **Text-to-Speech Not Working**
-- Verify ElevenLabs API key configuration
+- Verify the API's ElevenLabs key (`ElevenLabsKey`, or `Parameters:elevenlabskey` under Aspire); the WebApp and the MAUI apps hold none
 - Check audio permissions on mobile devices
 - Ensure device audio output is functioning
 
