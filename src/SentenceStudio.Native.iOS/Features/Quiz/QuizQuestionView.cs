@@ -256,23 +256,31 @@ internal static class QuizQuestionView
                 SourceUiStyle.SetCustomButtonAvailability(submit, style.Appearance,
                     SourceButtonRole.Primary, CanSubmitNow(state, busy, answer));
             }
+            // Issue 443: the field outlives the page it was built for (a wrong answer turns
+            // it into the correction's, TurnIntoCorrection), so what it does when typed in or
+            // submitted is held beside it and can be handed over (the bridge lets a mounted
+            // field take another submit handler, but not another change handler).
+            var handlers = new AnswerFieldHandlers(
+                value =>
+                {
+                    answerChanged(value);
+                    // The page stays mounted through a busy action, so what is typed
+                    // meanwhile asks whether one runs now, not when it was built.
+                    if (submit is not null)
+                        SourceUiStyle.SetCustomButtonAvailability(
+                            submit, style.Appearance, SourceButtonRole.Primary,
+                            CanSubmitNow(state, busyNow?.Invoke() ?? busy, value));
+                },
+                correcting ? submitCorrection : submitText);
             var field = style.TextInput(Views.TextField(
                     text(correcting
                         ? NativeText.CorrectionRequired : NativeText.AnswerRequired),
-                    displayedAnswer, value =>
-                    {
-                        answerChanged(value);
-                        // Issue 443: the page stays mounted through a busy action, so what
-                        // is typed meanwhile asks whether one runs now, not when it was built.
-                        if (submit is not null)
-                            SourceUiStyle.SetCustomButtonAvailability(
-                                submit, style.Appearance, SourceButtonRole.Primary,
-                                CanSubmitNow(state, busyNow?.Invoke() ?? busy, value));
-                    }))
+                    displayedAnswer, value => handlers.Changed(value)))
                 .WithFlexibleWidth(500, SwiftHorizontalAlignment.Center)
                 .WithAccessibilityIdentifier(NativeAccess.QuizAnswer)
                 .OnSubmit(correcting ? submitCorrection : submitText)
                 .OnFocusChanged(answerFocusChanged);
+            FieldHandlers.Add(field, handlers);
             field.IsEnabled = !busy && (correcting
                 || state.Phase == NativePhase.Ready && state.CanSubmit);
             if (answerShouldFocus && field.IsEnabled)
@@ -328,6 +336,82 @@ internal static class QuizQuestionView
             && thumbnail.IsEnabled != showsPhoto)
             thumbnail.IsEnabled = showsPhoto;
     }
+
+    /// <summary>What a mounted answer field does when it is typed in and when it is submitted.</summary>
+    private sealed class AnswerFieldHandlers(Action<string> changed, Action submit)
+    {
+        internal Action<string> Changed { get; set; } = changed;
+        internal Action Submit { get; set; } = submit;
+    }
+
+    private static readonly System.Runtime.CompilerServices
+        .ConditionalWeakTable<SwiftView, AnswerFieldHandlers> FieldHandlers = new();
+
+    /// <summary>
+    /// Issue 443: a wrong typed answer asks for a correction in the field the learner is in.
+    /// A new page for it is a new field, which took the focus from the mounted one, so the
+    /// keyboard dipped and came back. The mounted content stack keeps its field and takes
+    /// everything else from <paramref name="nextContent"/>, the correction's page built as
+    /// usual: the rows before and after the field (the incorrect banner, the correction's
+    /// Submit, "I was correct"), and for the field itself the correction's placeholder, its
+    /// emptied text and what it does when typed in and submitted. False, with nothing
+    /// changed, when either stack is not a typed answer's.
+    /// </summary>
+    internal static bool TurnIntoCorrection(SwiftView mountedContent, SwiftView nextContent)
+    {
+        var field = mountedContent.Children.FirstOrDefault(IsAnswerField);
+        var nextField = nextContent.Children.FirstOrDefault(IsAnswerField);
+        if (field is null || nextField is null
+            || !FieldHandlers.TryGetValue(field, out var handlers)
+            || !FieldHandlers.TryGetValue(nextField, out var nextHandlers))
+            return false;
+        for (var index = mountedContent.Children.Count - 1; index >= 0; index--)
+        {
+            var row = mountedContent.Children[index];
+            if (ReferenceEquals(row, field))
+                continue;
+            mountedContent.RemoveAt(index);
+            row.Dispose();
+        }
+        var before = 0;
+        var pastField = false;
+        while (nextContent.Children.Count > 0)
+        {
+            var row = nextContent.Children[0];
+            nextContent.RemoveAt(0);
+            if (ReferenceEquals(row, nextField))
+                pastField = true;
+            else if (pastField)
+                mountedContent.Add(row);
+            else
+                mountedContent.Insert(before++, row);
+        }
+        handlers.Changed = nextHandlers.Changed;
+        handlers.Submit = nextHandlers.Submit;
+        field.OnSubmit(handlers.Submit);
+        field.Placeholder = nextField.Placeholder;
+        if (field.Text != nextField.Text)
+            field.Text = nextField.Text;
+        nextField.Dispose();
+        return true;
+    }
+
+    /// <summary>
+    /// What the answer field does now when <paramref name="value"/> is typed in it and, with
+    /// <paramref name="submit"/>, when Return is pressed. For the view tests: the bridge
+    /// cannot type in a field or press Return.
+    /// </summary>
+    internal static void ActOnAnswerField(SwiftView field, string value, bool submit = false)
+    {
+        if (!FieldHandlers.TryGetValue(field, out var handlers))
+            throw new ArgumentException("Not a quiz answer field.", nameof(field));
+        handlers.Changed(value);
+        if (submit)
+            handlers.Submit();
+    }
+
+    private static bool IsAnswerField(SwiftView view) =>
+        view.Kind == "textField" && view.AccessibilityIdentifier == NativeAccess.QuizAnswer;
 
     private static SwiftView? Find(SwiftView view, string id)
     {

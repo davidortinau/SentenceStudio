@@ -32,7 +32,8 @@ internal sealed record QuizPageSource(
     /// one shows it in place (<see cref="QuizQuestionView.ShowBusy"/>) and keeps its field, so
     /// the keyboard stays up through Submit's grading and the prompt's playback. A page that
     /// was mounted while busy has a disabled field and is never kept. Anything else (another
-    /// turn, a graded answer, the keyboard going to Sam, a theme or a size) is a new page.
+    /// turn, a graded answer, the keyboard going to Sam, a theme or a size) is a new page,
+    /// but for a wrong answer's correction (<see cref="AsksForCorrectionInPlace"/>).
     /// </summary>
     internal static bool KeepsMounted(
         QuizPageSource? mounted, QuizPageSource next, SwiftView? mountedAnswer)
@@ -55,5 +56,35 @@ internal sealed record QuizPageSource(
                 Busy = next.Inputs.Busy,
                 KeyboardVisible = next.Inputs.KeyboardVisible,
             } == next.Inputs;
+    }
+
+    /// <summary>
+    /// True when the learner is in the mounted page's answer field, the keyboard's, and
+    /// <paramref name="next"/> is the same turn graded wrong and asking for a correction in
+    /// that field (issue 443). The mounted page is then changed into the correction's in
+    /// place (<see cref="QuizView.CorrectInPlace"/>) and its field stays, so the keyboard
+    /// does. Anything that would draw the rest of the page differently (a theme, a size, a
+    /// culture, another turn, other counts in the footer) is a new page as before.
+    /// </summary>
+    internal static bool AsksForCorrectionInPlace(
+        QuizPageSource? mounted, QuizPageSource next, SwiftView? mountedAnswer)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        return mounted is not null
+            && mountedAnswer is { Kind: "textField", IsEnabled: true, FocusRequested: true }
+            && next.Inputs.AnswerShouldFocus
+            && mounted.State is { Phase: NativePhase.Ready, Mode: "Text", Sentence: null,
+                TurnId: not null }
+            && next.State is { Phase: NativePhase.Feedback, Mode: "Text", Sentence: null,
+                RequiresCorrection: true }
+            && mounted.State.TurnId == next.State.TurnId
+            && mounted.State.Overlay == next.State.Overlay
+            && mounted.State.CurrentTurn == next.State.CurrentTurn
+            && mounted.State.TurnsInRound == next.State.TurnsInRound
+            && mounted.State.CorrectCount == next.State.CorrectCount
+            && ReferenceEquals(mounted.Style, next.Style)
+            && mounted.ViewportWidth.Equals(next.ViewportWidth)
+            && mounted.DynamicType == next.DynamicType
+            && string.Equals(mounted.Culture, next.Culture, StringComparison.Ordinal);
     }
 }

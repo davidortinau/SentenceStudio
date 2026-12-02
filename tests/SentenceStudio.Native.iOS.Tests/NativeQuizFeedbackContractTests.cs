@@ -225,7 +225,8 @@ public sealed class NativeQuizFeedbackContractTests
         Assert.Contains(
             "KeyboardVisibleChanged: visible => _quizKeyboardVisible = visible", app);
 
-        // "I was correct" shares Submit's row, and only a correction's page opens at its end.
+        // "I was correct" shares Submit's row, and a correction's page opens at its end (since
+        // issue 443 the typed turn's page too, which the correction is drawn into).
         Assert.Contains("QuizFeedbackView.Override(style, text, overrideAsCorrect)", page);
         Assert.Contains("if (state.Phase == NativePhase.Feedback && besideSubmit is null)", page);
         Assert.Contains("Views.HStack(submit, besideSubmit)", question);

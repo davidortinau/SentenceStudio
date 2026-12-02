@@ -181,6 +181,67 @@ public sealed class NativeQuizMountedPageContractTests
         Assert.Contains("if (_disposed || _busy)", run);
     }
 
+    /// <summary>
+    /// Issue 443, the reported case: after a wrong typed answer the scene mounted a new page
+    /// for the correction, so the focused field left and a new one asked for the focus, and
+    /// the keyboard closed and opened again. The correction is now drawn into the mounted
+    /// page around the field the learner is in. What that page then shows runs in the view
+    /// tests ("Quiz typed answer: a busy action keeps the field the learner is in and dims
+    /// Submit in place").
+    /// </summary>
+    [Fact]
+    public void AWrongTypedAnswer_TurnsTheMountedFieldIntoTheCorrectionField()
+    {
+        var scene = ReadHead("App/ApplicationScene.cs");
+        var start = scene.IndexOf("private void UpdateQuiz()", StringComparison.Ordinal);
+        var end = scene.IndexOf("private void StartQuizProgressIfGraded()", StringComparison.Ordinal);
+        var update = scene[start..end];
+        var replace = update.IndexOf("Replace(_quizSlot,", StringComparison.Ordinal);
+        var asks = update.IndexOf(
+            "QuizPageSource.AsksForCorrectionInPlace(_quizPageSource, source,",
+            StringComparison.Ordinal);
+        var inPlace = update.IndexOf(
+            "QuizView.CorrectInPlace(_quizSlot.Children[0], next)", StringComparison.Ordinal);
+        Assert.True(asks >= 0 && inPlace > asks && replace > inPlace,
+            "A wrong typed answer mounts a new quiz page for the correction: the field the "
+            + "learner is in is taken away, a new one asks for the focus, and the keyboard "
+            + "closes and opens again.");
+        // The mounted page is replaced only when the correction could not be drawn into it,
+        // and the mounted photo cover is given up only with the page.
+        Assert.Contains("if (!(QuizPageSource.AsksForCorrectionInPlace(", update);
+        Assert.Contains("Replace(_quizSlot, next);", update);
+        Assert.DoesNotContain("out _quizPhotoCover", update[asks..]);
+        Assert.True(update.IndexOf("_quizPhotoCover = nextPhotoCover;", StringComparison.Ordinal) > replace);
+
+        // The page keeps the field and everything above it, and takes the rest.
+        var page = ReadHead("Features/Quiz/QuizView.cs");
+        var correct = Body(page, "internal static bool CorrectInPlace(SwiftView mounted, SwiftView next)");
+        Assert.Contains("QuizQuestionView.TurnIntoCorrection(mountedPath[^1], nextPath[^1])", correct);
+        var question = ReadHead("Features/Quiz/QuizQuestionView.cs");
+        var turn = Body(question,
+            "internal static bool TurnIntoCorrection(SwiftView mountedContent, SwiftView nextContent)");
+        Assert.Contains("field.Placeholder = nextField.Placeholder;", turn);
+        Assert.Contains("handlers.Submit = nextHandlers.Submit;", turn);
+        Assert.Contains("if (ReferenceEquals(row, field))", turn);
+
+        // The mounted scroll cannot take the bottom anchor in place (the bridge would build it
+        // and the field again), so the typed turn's page has it from the start, as the
+        // correction's own page does: the banner that comes in above the field leaves the
+        // field and its buttons above the keyboard on a short screen (issue 254).
+        Assert.Contains(
+            "Phase: NativePhase.Feedback, Mode: \"Text\", RequiresCorrection: true }\n"
+            + "                or { Phase: NativePhase.Ready, Mode: \"Text\", Sentence: null },",
+            page.ReplaceLineEndings("\n"));
+        Assert.Contains(".WithScrollAnchoredToBottom(keepEndVisible)", page);
+        Assert.DoesNotContain("WithScrollAnchoredToBottom", correct);
+
+        // The controller still empties the answer and keeps the focus for the correction.
+        var quiz = ReadHead("App/ApplicationController.Quiz.cs");
+        Assert.Contains(
+            "_answer = string.Empty;\n                        _quizInputFocused = true;",
+            quiz.ReplaceLineEndings("\n"));
+    }
+
     /// <summary>The member that starts with <paramref name="signature"/>, to the next member.</summary>
     private static string Body(string source, string signature)
     {

@@ -227,9 +227,13 @@ internal static class QuizView
         }
         // A correction is typed with the keyboard up: the page opens at its end and keeps the
         // field and its buttons in view when it is taller than the room above the keyboard.
+        // Issue 443: so does the typed turn's own page, because a wrong answer's correction is
+        // drawn into it (CorrectInPlace) and the bridge cannot turn the anchor on for a
+        // mounted scroll without building the scroll, and the field in it, again.
         return QuizPage(items, style, footer,
             keepEndVisible: state is {
-                Phase: NativePhase.Feedback, Mode: "Text", RequiresCorrection: true },
+                Phase: NativePhase.Feedback, Mode: "Text", RequiresCorrection: true }
+                or { Phase: NativePhase.Ready, Mode: "Text", Sentence: null },
             inputs.KeyboardVisible,
             // Only the counts leave for the keyboard; the summary's footer holds its buttons.
             countsFooter ? actions.KeyboardVisibleChanged : null);
@@ -285,6 +289,67 @@ internal static class QuizView
             .WithAccessibilityIdentifier("native.quiz.photo.cover");
         photoCover.IsPresented = isPhotoPresented;
         return photoCover;
+    }
+
+    /// <summary>
+    /// Issue 443: the page for a wrong typed answer's correction, drawn into the mounted page
+    /// so that the answer field the learner is in stays mounted with every view above it (the
+    /// bridge keeps a node's SwiftUI identity only under the same mounted parent), and the
+    /// keyboard stays up from Submit to the correction. <paramref name="next"/> is the
+    /// correction's page built as usual. Its content goes into the mounted content stack
+    /// around the kept field (<see cref="QuizQuestionView.TurnIntoCorrection"/>); a More menu
+    /// action the correction does not offer is dimmed where it is (a toolbar's actions cannot
+    /// be changed once mounted). The counts footer is the same for both and is left alone.
+    /// The scroll is left as it was mounted. Both pages keep their end in view
+    /// (WithScrollAnchoredToBottom; the typed turn's page is built with it for this): the
+    /// bridge (0.1.0-preview.77) draws that anchor through a branch, so turning it on here
+    /// would rebuild the scroll and the field. With it, the banner that comes in above the
+    /// field leaves the field and its buttons above the keyboard (issue 254). False, with
+    /// nothing changed, when the two pages are not built alike (then the caller mounts
+    /// <paramref name="next"/>); true when the mounted page now shows the correction, and
+    /// <paramref name="next"/> is disposed.
+    /// </summary>
+    internal static bool CorrectInPlace(SwiftView mounted, SwiftView next)
+    {
+        const string content = "native.quiz.scroll.content";
+        var mountedPath = PathTo(mounted, content);
+        var nextPath = PathTo(next, content);
+        if (mountedPath is null || nextPath is null)
+            return false;
+        var mountedToolbar = mountedPath.FirstOrDefault(view => view.Kind == "toolbar");
+        var nextToolbar = nextPath.FirstOrDefault(view => view.Kind == "toolbar");
+        var mountedActions = MenuActions(mountedToolbar);
+        var nextActions = MenuActions(nextToolbar).Select(action => action.AccessibilityIdentifier)
+            .ToHashSet(StringComparer.Ordinal);
+        // Built alike: the same views above the content, but for a toolbar the correction no
+        // longer needs, and no menu action the mounted toolbar does not already have.
+        if (!mountedPath.Where(view => view.Kind != "toolbar").Select(view => view.Kind)
+                .SequenceEqual(nextPath.Where(view => view.Kind != "toolbar").Select(view => view.Kind))
+            || !nextActions.IsSubsetOf(mountedActions.Select(action => action.AccessibilityIdentifier))
+            || !QuizQuestionView.TurnIntoCorrection(mountedPath[^1], nextPath[^1]))
+            return false;
+        foreach (var action in mountedActions)
+            if (!nextActions.Contains(action.AccessibilityIdentifier))
+                action.IsEnabled = false;
+        next.Dispose();
+        return true;
+    }
+
+    private static List<SwiftView> MenuActions(SwiftView? toolbar) =>
+        toolbar?.Children.Skip(1).Where(item => item.Kind == "menu")
+            .SelectMany(menu => menu.Children).Where(item => item.Kind == "button").ToList() ?? [];
+
+    private static List<SwiftView>? PathTo(SwiftView view, string id)
+    {
+        if (view.AccessibilityIdentifier == id)
+            return [view];
+        foreach (var child in view.Children)
+            if (PathTo(child, id) is { } path)
+            {
+                path.Insert(0, view);
+                return path;
+            }
+        return null;
     }
 
     private static SwiftView QuizPage(
