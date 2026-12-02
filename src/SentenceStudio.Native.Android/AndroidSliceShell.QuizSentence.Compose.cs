@@ -21,6 +21,10 @@ internal sealed partial class AndroidSliceShell
         Column viewport, NativeQuizState state, AndroidVisualPalette palette)
     {
         var sentence = state.Sentence!;
+        // Issue 485 (as issue 328 on iOS): the word is drawn, here and inside the lines
+        // below, without the white space it was stored with (a line break after it would
+        // break each line in two).
+        var shownTerm = NativeShownTerm.Of(sentence.TargetLanguageTerm);
         var results = state.SentenceResults.IsDefault
             ? ImmutableArray<VocabQuizSentenceGrade>.Empty
             : state.SentenceResults;
@@ -34,7 +38,7 @@ internal sealed partial class AndroidSliceShell
         badge.Color = palette.Primary;
         badge.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
         badge.FontWeight = FontWeight.SemiBold;
-        var term = Heading(sentence.TargetLanguageTerm, palette, 24,
+        var term = Heading(shownTerm, palette, 24,
             Modifier.TestTag("native.quiz.sentence.target-term")
                 .Semantics(semantics => semantics.Heading()));
         term.Color = palette.Primary;
@@ -69,10 +73,10 @@ internal sealed partial class AndroidSliceShell
         header.Add(action);
 
         var instruction = string.Format(CultureInfo.CurrentCulture,
-            Localize(sentence.InstructionKey), sentence.TargetLanguageTerm);
+            Localize(sentence.InstructionKey), shownTerm);
         // RenderSentence guarantees a usable target term.
         var placeholder = string.Format(CultureInfo.CurrentCulture,
-            Localize("VocabQuiz_SentencePlaceholder"), sentence.TargetLanguageTerm);
+            Localize("VocabQuiz_SentencePlaceholder"), shownTerm);
         var input = new OutlinedTextField(SentenceDraft, enabled: !busy,
             singleLine: false, minLines: 5)
         {
@@ -118,7 +122,7 @@ internal sealed partial class AndroidSliceShell
 
         viewport.Add(StatusAlert(string.Format(CultureInfo.CurrentCulture,
                 Localize("NativeVocabQuiz_SentenceResults"),
-                state.SentenceSuccessCount, results.Length, sentence.TargetLanguageTerm),
+                state.SentenceSuccessCount, results.Length, shownTerm),
             palette, success: state.SentenceSuccessCount > 0,
             automationId: "native.quiz.sentence.summary"));
         for (var index = 0; index < results.Length; index++)
@@ -146,7 +150,7 @@ internal sealed partial class AndroidSliceShell
                         ? result.UsageExplanation
                         : string.Format(CultureInfo.CurrentCulture,
                             Localize(NativeText.SentenceTargetUnconfirmed),
-                            sentence.TargetLanguageTerm)),
+                            shownTerm)),
                     palette, secondary: true));
             if (verified)
             {
