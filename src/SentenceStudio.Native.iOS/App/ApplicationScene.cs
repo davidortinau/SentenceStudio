@@ -556,17 +556,8 @@ internal sealed partial class ApplicationScene : IDisposable
                 if (!QuizPageSource.KeepsMounted(_quizPageSource, source,
                         Find(_quizSlot, NativeAccess.QuizAnswer)))
                 {
-                    var next = _app.RenderQuizContent(_style, out var nextPhotoCover);
-                    // Issue 443: a wrong typed answer's correction is drawn into the mounted
-                    // page around the field the learner is in, so the keyboard stays up. The
-                    // mounted photo cover stays with it: it is the same turn's.
-                    if (!(QuizPageSource.AsksForCorrectionInPlace(_quizPageSource, source,
-                                Find(_quizSlot, NativeAccess.QuizAnswer))
-                            && QuizView.CorrectInPlace(_quizSlot.Children[0], next)))
-                    {
-                        Replace(_quizSlot, next);
-                        _quizPhotoCover = nextPhotoCover;
-                    }
+                    Replace(_quizSlot,
+                        _app.RenderQuizContent(_style, out _quizPhotoCover));
                     _quizPageSource = source;
                 }
                 else

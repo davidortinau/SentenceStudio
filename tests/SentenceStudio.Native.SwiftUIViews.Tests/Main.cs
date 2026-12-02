@@ -315,92 +315,18 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         Assert(!submit.IsEnabled);
         field.Text = "four";
 
-        // A right answer is a new page: its field is done with and the keyboard goes.
+        // Still a new page, each for its own reason: the graded answer, and the correction it
+        // asks for (the controller empties the answer). Keeping the field there is its own task.
         var graded = question with {
             Phase = NativePhase.Feedback, CanSubmit = false, AnswerWasCorrect = true,
             SelectedAnswer = "four", CorrectAnswerAfterGrading = "four" };
-        var gradedSource = Source(graded, typing with { AnswerShouldFocus = false });
-        Assert(!QuizPageSource.KeepsMounted(mounted, gradedSource, field));
-        Assert(!QuizPageSource.AsksForCorrectionInPlace(mounted, gradedSource, field));
-
-        // A wrong answer asks for a correction (the controller empties the answer and keeps
-        // the focus). It is not the same page, and it is not a new one either: the scene draws
-        // it into the mounted page around the field the learner is in (the review of pull
-        // request 591), so the keyboard stays up from Submit to the correction.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(graded, typing with { AnswerShouldFocus = false }), field));
         var wrong = question with {
             Phase = NativePhase.Feedback, CanSubmit = false, AnswerWasCorrect = false,
             RequiresCorrection = true, SelectedAnswer = "four", CorrectAnswerAfterGrading = "net" };
-        var correctionInputs = typing with { Answer = string.Empty };
-        var answerTyped = "four";
-        var submittedAnswers = 0;
-        var submittedCorrections = 0;
-        var wired = QuizActionsThatDoNothing() with {
-            AnswerChanged = value => answerTyped = value,
-            SubmitText = () => submittedAnswers++,
-            SubmitCorrection = () => submittedCorrections++ };
-        SwiftView Mounted(NativeQuizState state, QuizViewInputs inputs, bool useInSentence) =>
-            QuizView.WithToolbarAndPhoto(QuizView.Page(style, state, inputs, Text, wired),
-                state, null, useInSentence, false, "Show text", "Photo", "Close", false, Text,
-                () => { }, () => { }, () => { }, (_, _) => { }, out _);
-        using var slot = Views.VStack(Mounted(question, typing, useInSentence: true));
-        var kept = Find(slot, NativeAccess.QuizAnswer)!;
-        var keptContent = Find(slot, "native.quiz.scroll.content")!;
-        var keptScreen = Find(slot, "native.quiz.screen")!;
-        var keptRoot = slot.Children[0];
-        Assert(kept.Placeholder == Text(NativeText.AnswerRequired)
-            && Find(slot, "native.quiz.submit") is { IsEnabled: true }
-            && Find(slot, "native.quiz.use-in-sentence") is { IsEnabled: true });
-        Assert(!QuizPageSource.KeepsMounted(mounted, Source(wrong, correctionInputs), kept));
-        Assert(QuizPageSource.AsksForCorrectionInPlace(
-            mounted, Source(wrong, correctionInputs), kept));
-        Assert(QuizView.CorrectInPlace(slot.Children[0],
-            Mounted(wrong, correctionInputs, useInSentence: false)));
-        // The same field under the same mounted views, enabled and still focused; emptied,
-        // and asking for the correction.
-        Assert(ReferenceEquals(Find(slot, NativeAccess.QuizAnswer), kept)
-            && ReferenceEquals(slot.Children[0], keptRoot)
-            && ReferenceEquals(Find(slot, "native.quiz.screen"), keptScreen)
-            && ReferenceEquals(Find(slot, "native.quiz.scroll.content"), keptContent)
-            && keptContent.Children.Contains(kept));
-        Assert(kept.IsEnabled && kept.FocusRequested && kept.Text == string.Empty
-            && kept.Placeholder == Text(NativeText.CorrectionRequired));
-        // Around it, what the correction's page shows: the incorrect banner with the answer
-        // above the field, the correction's Submit (nothing typed yet) and "I was correct"
-        // below it, no Submit of the first answer.
-        var rows = keptContent.Children.ToList();
-        var banner = Find(slot, NativeAccess.QuizFeedback);
-        var correctionRow = rows.FindIndex(row => Find(row, "native.quiz.correction") is not null);
-        Assert(banner is not null && rows.IndexOf(banner) >= 0
-            && rows.IndexOf(banner) < rows.IndexOf(kept) && rows.IndexOf(kept) < correctionRow);
-        Assert(Find(slot, "native.quiz.correction") is { IsEnabled: false }
-            && Find(slot, "native.quiz.override") is not null
-            && Find(slot, "native.quiz.submit") is null
-            && Find(slot, NativeAccess.QuizQuestion) is not null);
-        // The correction's page offers no "Use in a sentence": the mounted menu dims it.
-        Assert(Find(slot, "native.quiz.use-in-sentence") is { IsEnabled: false });
-        // The kept field now does what the correction's field does: typing makes the
-        // correction's Submit available, and Return submits the correction.
-        QuizQuestionView.ActOnAnswerField(kept, "net", submit: true);
-        Assert(answerTyped == "net" && submittedCorrections == 1 && submittedAnswers == 0
-            && Find(slot, "native.quiz.correction") is { IsEnabled: true });
-        // The correction's own busy update keeps this page too, as below.
-        Assert(QuizPageSource.KeepsMounted(Source(wrong, correctionInputs),
-            Source(wrong, correctionInputs with { Answer = "net", Busy = true }),
-            SetText(kept, "net")));
-        // Pages that are not built alike are left as they are, for the scene to mount the
-        // next one: here the next page has a menu action the mounted toolbar lacks.
-        using var bare = Views.VStack(Mounted(question, typing, useInSentence: false));
-        using var unlike = Mounted(wrong, correctionInputs, useInSentence: true);
-        var bareField = Find(bare, NativeAccess.QuizAnswer)!;
-        Assert(!QuizView.CorrectInPlace(bare.Children[0], unlike));
-        Assert(ReferenceEquals(Find(bare, NativeAccess.QuizAnswer), bareField)
-            && bareField.Text == "four" && Find(bare, "native.quiz.submit") is not null
-            && Find(unlike, "native.quiz.correction") is not null);
-        // Another turn, or the field out of focus, is never a correction in place.
-        Assert(!QuizPageSource.AsksForCorrectionInPlace(
-            mounted, Source(wrong with { TurnId = "t-2" }, correctionInputs), field));
-        Assert(!QuizPageSource.AsksForCorrectionInPlace(mounted,
-            Source(wrong, correctionInputs with { AnswerShouldFocus = false }), field));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(wrong, typing with { Answer = string.Empty }), field));
         // A page mounted while an action ran has a disabled field, and is drawn again after.
         using var mountedBusy = QuizView.Page(style, question, typing with { Busy = true },
             Text, QuizActionsThatDoNothing());
@@ -4472,12 +4398,6 @@ static string AllText(SwiftView node) =>
     (node.Text ?? string.Empty) + string.Concat(node.Children.Select(AllText));
 
 // Every quiz action, doing nothing: for a case that builds the whole page and presses nothing.
-static SwiftView SetText(SwiftView field, string text)
-{
-    field.Text = text;
-    return field;
-}
-
 static QuizActions QuizActionsThatDoNothing() => new(
     AnswerChanged: _ => { }, AnswerFocusChanged: _ => { }, SelectChoice: _ => { },
     PlayPrompt: () => { }, PlayChoiceAudio: _ => { }, SubmitText: () => { },
