@@ -19,8 +19,8 @@ checks.
   looking (allowed): source under src/ of a known kind, tests, and documents that are not
   the check's own instructions or the two release logs; added or changed, never removed or
   renamed; a test file that already existed only gains lines; a resource file (.resx) is
-  one that existed and gains no entry that names a file or a type (a build would read that
-  file into the app). That leaves out every script, workflow, project and build file,
+  one that existed and gains nothing but the lines of plain text entries (an entry that
+  names a file would have a build read that file into the app). That leaves out every script, workflow, project and build file,
   package configuration, migration, the AppHost (which azd runs on this Mac at a deploy) and
   the service-defaults projects, whatever the runner's own look at the diff said.
 - The reviewer's newest review, unedited, says "Merge" for the head commit, and the check
@@ -68,6 +68,7 @@ FEEDBACK_AUTO_MERGE=off in the job's environment stops it; so does the label `ho
 pull request. --running is the pull request a session is on; --handled the runner's file of
 answered requests; --appetite the job's (wide, bar or narrow; bar when not given).
 """
+import html
 import importlib.util
 import json
 import os
@@ -103,8 +104,10 @@ NEVER = re.compile(r"(^|/)(Migrations|[^/]*AppHost[^/]*|[^/]*ServiceDefaults[^/]
 # Documents that are instructions to a session, the reviewer or whoever deploys, and the two
 # logs a release reads to know what production and the phone run.
 RULES = re.compile(r"^docs/(admin-|pr-review|deploy-|app-install-log|engineering-guide|coach/)|(^|/)(AGENTS|CLAUDE)(\.local)?\.md$", re.I)
-# In a resource file: an entry that names a file to read in, or a type to make.
-RESX_READS = re.compile(r"ResXFileRef|\btype\s*=|\bmimetype\s*=", re.I)
+# In a resource file, the only lines a change may add: a text entry's own. Anything else
+# could be an entry that names a file for the build to read in, or a type to make.
+RESX_LINE = re.compile(r'<data name="[^"<>&]*"( xml:space="preserve")?>|<value>[^<>]*(</value>)?|[^<>]*</value>'
+                       r'|<comment>[^<>]*</comment>|</data>|[^<>]*')
 # How much of a pull request's record of who did what is read.
 WINDOW = 100
 
@@ -129,8 +132,10 @@ def allowed(files):
         if path.startswith("src/") and path.endswith(".resx"):
             # GitHub leaves the patch out of a change too big to show: then it cannot be read.
             patch = file.get("patch")
-            if status != "modified" or not isinstance(patch, str) or RESX_READS.search(patch):
-                return "it adds a resource file, or a resource entry that names a file or a type"
+            if status != "modified" or not isinstance(patch, str) or not all(
+                    RESX_LINE.fullmatch(html.unescape(line[1:]).strip())
+                    for line in patch.splitlines() if line.startswith("+") and not line.startswith("+++")):
+                return "it adds a resource file, or a resource entry that is not plain text"
             continue
         if path.startswith("src/") and path.endswith(SOURCE):
             continue
@@ -146,7 +151,8 @@ def allowed(files):
 
 def files_of(number):
     return pr.gh_lines("api", f"repos/{pr.REPO}/pulls/{number}/files?per_page=100", "--paginate", "--jq",
-                       ".[] | {filename, status, deletions, patch}")
+                       # The patch of a resource file only: it is the one that is read.
+                       '.[] | {filename, status, deletions, patch: (if (.filename | endswith(".resx")) then .patch else null end)}')
 
 
 def runner_checked(number, head):
@@ -381,7 +387,12 @@ def merge(item):
     try:
         # --admin: the rule on main lets only an administrator update it, and the runner's
         # login is the owner's. The head is named, so nothing pushed since is merged with it.
-        gh("pr", "merge", str(item["pr"]), "--repo", pr.REPO, "--squash", "--admin", "--match-head-commit", item["head"])
+        # The commit's message is the runner's own words: a pull request's title is the
+        # session's to write, and "[skip ci]" in a commit message on main would leave main
+        # with no checks, which stops every later merge and release.
+        gh("pr", "merge", str(item["pr"]), "--repo", pr.REPO, "--squash", "--admin", "--match-head-commit", item["head"],
+           "--subject", f"Feedback check: pull request #{item['pr']} for issue #{item['issue']} (#{item['pr']})",
+           "--body", "Merged by the feedback check itself (docs/admin-feedback-check.md, \"A merge with nobody asked\").")
     except pr.GitHubError:
         # A merge that failed leaves it open and his to merge, and then his merge is to
         # count as his. One that GitHub made and did not answer for stays the check's.
@@ -431,6 +442,10 @@ def main(args):
                 return note
             if merged or failed:
                 return "another was merged first; it is next" if merged else "another was tried first"
+            # main once more: the look takes minutes, and he may have merged something in them.
+            state = pr.main_ci()
+            if not state.startswith("MAIN CI: green"):
+                return f"`main`'s own checks are not green ({state.removeprefix('MAIN CI: ')[:80]})"
             said = as_it_is_now(item)
             if said:
                 return said

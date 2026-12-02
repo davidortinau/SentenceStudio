@@ -309,6 +309,8 @@ class StatusTests(unittest.TestCase):
 
     def test_a_release_that_is_running_is_said(self):
         self.assertIsNone(status.releasing())
+        (self.dir / "state" / "release-waiting").write_text("123\n", encoding="utf-8")
+        self.assertIn("A `/release` of yours has waited for `main`'s checks since ", status.releasing())
         (self.dir / "state" / "releasing").write_text("phone\n", encoding="utf-8")
         self.assertIn("Releasing `main` onto the phone since ", status.releasing())
 

@@ -399,12 +399,19 @@ def release_note(root=None):
 
 
 def releasing(path=None):
-    """The release running now, said in a line, or None."""
+    """The release running now, or waiting for main's checks, said in a line, or None."""
+    try:
+        waits = time.gmtime((OUT / "state" / "release-waiting").stat().st_mtime) if path is None else None
+    except OSError:
+        waits = None
     path = path or OUT / "state" / "releasing"
     try:
         what = path.read_text(encoding="utf-8").strip()
         since = time.gmtime(path.stat().st_mtime)
     except OSError:
+        if waits:
+            return (f"A `/release` of yours has waited for `main`'s checks since {local(waits)}. It starts when they are "
+                    "green. No session starts and nothing is merged by the check until then.")
         return None
     where = {"azure": "to production", "phone": "onto the phone"}.get(what, "to production and onto the phone")
     return f"Releasing `main` {where} since {local(since)}, at your `/release`. No session starts until it is done."

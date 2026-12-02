@@ -563,7 +563,8 @@ release_at_his_word() {
   issue="$(cat "$OUT/state/status-issue" 2>/dev/null)"
   case "$issue" in ""|*[!0-9]*) return 0 ;; esac
   # A request that waits is not answered: a pass that died while it looked may have left its
-  # id among the answered ones.
+  # id among the answered ones. The release script takes the mark away before its first step,
+  # so a pass that died during a release finds none and the release is not run again.
   id="$(cat "$RELEASE_WAITING" 2>/dev/null)"
   case "$id" in ""|*[!0-9]*) ;; *) grep -vx "$id" "$releases" > "$releases.tmp" 2>/dev/null; mv -f "$releases.tmp" "$releases" ;; esac
   found="$(run_here 120 python3 -I "$ROOT/scripts/admin-feedback-pr.py" release-request --issue "$issue" --handled "$releases" 2>/dev/null)" || return 0
@@ -589,7 +590,7 @@ release_at_his_word() {
         return 0
       fi ;;
     stale)
-      out="RELEASE: nothing was released: your \`/release\` was more than twelve hours old when the check read it. Comment it again."; code=1 ;;
+      out="RELEASE: nothing was released: your \`/release\` is more than twelve hours old and had not been run (the check was not running, or it waited that long for main's checks). Comment it again."; code=1 ;;
     *)
       out="RELEASE: nothing was released: the comment was not \`/release\`, \`/release azure\` or \`/release phone\` and nothing else, as you first wrote it. Comment one of those."; code=1 ;;
   esac
@@ -2039,7 +2040,10 @@ case "$MODE" in
     [ -f "$INFLIGHT" ] || release_at_his_word
     if [ -f "$RELEASE_WAITING" ] && [ ! -f "$INFLIGHT" ]; then
       # A release of his waits for main's checks: no session starts, so that the release is
-      # looked at again at the next start and not after a session's hour.
+      # looked at again at the next start and not after a session's hour. What this pass
+      # already did (a bridge version packed) is said, and the status issue says it waits.
+      [ "$BRIDGE_RELEASED" = no ] || finish
+      status
       rm -f "$RUN"
       exit "$IDLE"
     fi

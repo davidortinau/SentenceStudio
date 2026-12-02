@@ -200,6 +200,37 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("RELEASE: waiting: the checks on main's newest commit", said)
         self.assertEqual(self.steps(), [])
 
+    def test_what_only_has_to_pass_is_waited_for_a_while_and_then_answered(self):
+        state = self.dir / "check" / "state"
+        state.mkdir(parents=True)
+        (self.stub / "checks").write_text("", encoding="utf-8")
+        code, said = self.release("all")
+        self.assertEqual(code, 3)
+        self.assertIn("waiting: the checks on main's newest commit", said)
+        self.assertIn("cannot be read (no checks reported", said)
+        # The runner's mark, as old as the wait: after a quarter of an hour it is answered.
+        mark = state / "release-waiting"
+        mark.write_text("123\n", encoding="utf-8")
+        os.utime(mark, (mark.stat().st_atime, mark.stat().st_mtime - 16 * 60))
+        code, said = self.release("all")
+        self.assertEqual(code, 1)
+        self.assertIn("nothing was released: the checks on main's newest commit", said)
+        self.assertIn("lasted more than 15 minutes", said)
+        # Checks that are running are waited for however long the mark has been there.
+        self.green(None, "in_progress")
+        self.assertEqual(self.release("all")[0], 3)
+        self.assertEqual(self.steps(), [])
+
+    def test_once_a_step_may_start_the_request_no_longer_waits(self):
+        state = self.dir / "check" / "state"
+        state.mkdir(parents=True)
+        (state / "release-waiting").write_text("123\n", encoding="utf-8")
+        (self.stub / "deploy-fails").touch()
+        self.release("azure")
+        # A pass that dies during the release must not find the request waiting and run it again.
+        self.assertFalse((state / "release-waiting").exists())
+        self.assertEqual((state / "releasing").read_text(encoding="utf-8"), "azure\n")
+
     def test_a_deploy_that_made_no_revision_is_not_called_a_release(self):
         (self.stub / "deploy-ships-nothing").touch()
         code, said = self.release("azure")

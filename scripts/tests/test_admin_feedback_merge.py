@@ -101,7 +101,9 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(self.why(), "")
         with mock.patch("builtins.print") as printed:
             self.assertEqual(merge.main(["merge"]), 0)
-        self.assertEqual(self.wrote[0][0], ("pr", "merge", "671", "--repo", merge.pr.REPO, "--squash", "--admin", "--match-head-commit", HEAD))
+        self.assertEqual(self.wrote[0][0][:8], ("pr", "merge", "671", "--repo", merge.pr.REPO, "--squash", "--admin", "--match-head-commit"))
+        # The commit message on main is the runner's own: no title a session wrote.
+        self.assertEqual(self.wrote[0][0][8:12], (HEAD, "--subject", "Feedback check: pull request #671 for issue #471 (#671)", "--body"))
         self.assertEqual(self.wrote[1][0][:3], ("pr", "comment", "671"))
         self.assertIn("Merged by the feedback check itself, at aaaaaaaa", self.wrote[1][1])
         self.assertIn("MERGED: pull request #671 (issue #471) was merged by the check itself at aaaaaaaa", printed.call_args[0][0])
@@ -135,9 +137,14 @@ class MergeTests(unittest.TestCase):
                           (changed("src/SentenceStudio.UI/Pages/Quiz.razor", "renamed"), "a file is renamed")):
             self.assertEqual(merge.allowed(fine + [file]), why, file["filename"])
         # A resource file: one that existed, and no entry that makes a build read a file or make a type.
-        resx = "it adds a resource file, or a resource entry that names a file or a type"
+        resx = "it adds a resource file, or a resource entry that is not plain text"
         text = "src/SentenceStudio.Shared/Resources/Strings/AppResources.resx"
-        self.assertEqual(merge.allowed([changed(text, patch='+  <data name="Quiz_Done" xml:space="preserve">\n+    <value>Done</value>')]), "")
+        self.assertEqual(merge.allowed([changed(text, patch='@@ -10,3 +10,9 @@\n   </data>\n+  <data name="Quiz_Done" xml:space="preserve">\n'
+                                                         '+    <value>Done &amp; dusted</value>\n+    <comment>The quiz summary</comment>\n+  </data>\n'
+                                                         '+  <data name="Long" xml:space="preserve">\n+    <value>first line\n+second line</value>\n+  </data>\n'
+                                                         '-  <data name="Old" type="System.String">')]), "")
+        # Written around a search for the words: the attribute split over two lines, the name behind an entity.
+        self.assertEqual(merge.allowed([changed(text, patch='+  <data name="a" type\n+="System.Resources.ResXFile&#82;ef, System.Windows.Forms">')]), resx)
         for file in (changed("src/SentenceStudio.Native.iOS/X.resx", "added"), changed(text, patch=None),
                      changed(text, patch='+  <data name="a" type="System.Resources.ResXFileRef, System.Windows.Forms">'),
                      changed(text, patch='+  <data name="a" mimetype="application/x-microsoft.net.object.binary.base64">')):

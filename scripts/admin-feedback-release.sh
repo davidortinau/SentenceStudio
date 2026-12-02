@@ -22,8 +22,9 @@
 #      differs from it only in documents (a release pushes its own log lines to main, and
 #      their checks take half an hour; what is built is the same either way, so red on a
 #      documents-only commit over a green one does not stop it). Red otherwise: nothing is
-#      released. Anything else (still running, not reported yet, GitHub not answering):
-#      exit 3, and the runner asks again at its next pass.
+#      released. Still running: exit 3, and the runner asks again at its next pass, for as
+#      long as the request lasts. Not reported yet, or GitHub or git not answering: the
+#      same, for a quarter of an hour, and then the request is answered.
 #   3. azure: when production already runs everything on main but documents, nothing.
 #      Otherwise the database backup (scripts/prod-db-access.sh backup; every time, because
 #      nothing here can judge whether a deploy changes data), then scripts/prod-deploy.sh
@@ -84,6 +85,21 @@ LOGS="$OUT/release"
 mkdir -p "$LOGS"
 FAILED=no
 say() { echo "RELEASE: $*" | sed -E 's#/(Users|private|var|tmp)/[^ ,;:)]*#~#g'; }
+# The runner's mark that his request waits (scripts/admin-feedback-check.sh), with the time
+# it began to. Something that only has to pass (main's checks not reported yet, GitHub or
+# git not answering) is waited for this long and then answered; checks that are running are
+# waited for as long as the request lasts.
+WAITING="$OUT/state/release-waiting"
+WAIT_MINUTES=15
+# $1 what is in the way. Exit 3 to be asked again, or 1 when it has lasted too long.
+wait_for() {
+  if [ -n "$(find "$WAITING" -mmin +"$WAIT_MINUTES" 2>/dev/null)" ]; then
+    say "nothing was released: $1, and that has lasted more than $WAIT_MINUTES minutes. Comment \`/release\` again when it is put right."
+    exit 1
+  fi
+  say "waiting: $1. The release starts when the checks on main's newest commit are green, and not at all if they end red."
+  exit 3
+}
 kept_as() { echo "release/$STAMP-$1.log in the check's folder on Lilliput"; }
 his_time() { TZ="$FEEDBACK_TZ" date '+%Y-%m-%d %-I:%M %p %Z'; }
 # Runs a step in a process group of its own and ends the whole group when its time is up:
@@ -117,8 +133,7 @@ if [ -n "$(git status --porcelain -- "$DEPLOY_LOG" "$INSTALL_LOG" 2>/dev/null)" 
   git add "$DEPLOY_LOG" "$INSTALL_LOG" && git commit -q -m "docs(release): log lines an earlier release left uncommitted" 2> "$LOGS/$STAMP-push.log" \
     || { say "nothing was released: the release checkout holds log lines of an earlier release that could not be committed."; exit 1; }
 fi
-git fetch -q origin main 2>/dev/null \
-  || { say "nothing was released: origin/main could not be fetched."; exit 1; }
+git fetch -q origin main 2>/dev/null || wait_for "origin/main could not be fetched"
 if ! git merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
   # A log line an earlier release committed here and could not push: it goes to main first,
   # or it would be left behind by the checkout below.
@@ -157,13 +172,20 @@ if [ -z "$GREEN" ]; then
     "MAIN CI: red at $SHORT"*)
       say "nothing was released: main's own checks are not green (${CI#MAIN CI: }). Comment \`/release\` again when they are."
       exit 1 ;;
-    *)
-      # Still running, not reported yet in the seconds after a push, or GitHub not answering.
-      say "waiting: the checks on main's newest commit ($SHORT) have not finished. The release starts when they are green, and not at all if they end red."
+    "MAIN CI: running at $SHORT"*)
+      say "waiting: the checks on main's newest commit ($SHORT) are still running. The release starts when they are green, and not at all if they end red."
       exit 3 ;;
+    *)
+      # Not reported yet in the seconds after a push, or GitHub not answering.
+      wait_for "the checks on main's newest commit ($SHORT) cannot be read (${CI#MAIN CI: })" ;;
   esac
 fi
-[ "$DRY" = yes ] || echo "$WHAT" > "$OUT/state/releasing" 2>/dev/null
+if [ "$DRY" = no ]; then
+  # From here a step may start: the request no longer waits, so a pass that dies during the
+  # release does not have it asked for again, and the status issue says a release runs.
+  rm -f "$WAITING"
+  echo "$WHAT" > "$OUT/state/releasing" 2>/dev/null
+fi
 
 LAST_DEPLOY="$(grep -oE '`[0-9a-f]{40}`' "$DEPLOY_LOG" 2>/dev/null | tail -1 | tr -d '`')"
 LAST_INSTALL="$(grep -F "(phone \`$PHONE\`" "$INSTALL_LOG" 2>/dev/null | grep -oE '`[0-9a-f]{40}`' | tail -1 | tr -d '`')"

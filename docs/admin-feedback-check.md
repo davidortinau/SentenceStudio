@@ -263,7 +263,7 @@ keeps something out of `main` reads what the session and its App cannot write:
 | What | Read from |
 |---|---|
 | It is the open pull request of `feedback/issue-<n>` into `main`, not from a fork | GitHub |
-| It changes only source under `src/` (`.cs`, `.razor`, `.css`, and an existing `.resx` that gains no entry naming a file or a type), tests and plain documents; files added or changed, none removed or renamed; an existing test file only gains lines. No script, workflow, project or build file, package configuration, migration, nothing in a folder named for the AppHost or service defaults, and no document that instructs a session, the reviewer or a deploy, nor the two release logs | GitHub's own list of the pull request's files |
+| It changes only source under `src/` (`.cs`, `.razor`, `.css`, and an existing `.resx` that gains nothing but plain text entries), tests and plain documents; files added or changed, none removed or renamed; an existing test file only gains lines. No script, workflow, project or build file, package configuration, migration, nothing in a folder named for the AppHost or service defaults, and no document that instructs a session, the reviewer or a deploy, nor the two release logs | GitHub's own list of the pull request's files |
 | The reviewer's newest review, unedited, says Merge for the head commit, and its check says the same | the reviewer's login (GitHub Actions), which the sessions' App cannot post as |
 | Every workflow on the head has finished, no check failed or was cancelled, and `ci.yml` ran and passed | GitHub |
 | Nothing of his stands against it: a `hold` label he put on and nobody but he took off; any `/revise` of his on it, answered or not, and any review of his, whatever it says now (once he has asked for a change, the merge is his); a comment of his that someone else edited or deleted. The record is read 100 comments and 100 label events deep, and a pull request with more than that waits for him | GitHub's record of who did what on the pull request |
@@ -286,7 +286,10 @@ file, one had red checks, one had a list from before the bar).
 
 - The merge names the head commit (`--match-head-commit`), so a commit pushed after the
   tests were made is not merged with them. It passes `--admin`, because the rule on `main`
-  lets only an administrator update it.
+  lets only an administrator update it. The commit's message is the runner's own words
+  ("Feedback check: pull request #N for issue #M"), never the pull request's title: a
+  title is the session's to write, and `[skip ci]` in a commit message on `main` would
+  leave `main` without checks.
 - One at a look, and only on a green `main`: the next is tried against a `main` that holds
   this one and has passed with it, so two changes that each pass and break together do not
   both go in. That bounds it at about one merge for each run of `main`'s checks.
@@ -346,10 +349,13 @@ macOS user, from a checkout of its own (`~/work/copilot-worktrees/SentenceStudio
 2. The checks have to be green on `main`'s newest commit, or on an earlier one that differs
    from it only in documents (a release pushes its own log lines, and their checks take half
    an hour; what is built is the same, so red on a documents-only commit over a green one
-   does not stop it). While they have not finished, or GitHub does not say, nothing starts:
-   the reply says once that it is waiting, each pass asks again, no session starts and no
+   does not stop it). While they are running nothing starts: the reply says once that it
+   is waiting, the status issue says so, each pass asks again, no session starts and no
    pull request is merged by the check meanwhile, and the release starts when they are
-   green. Red otherwise: nothing is released.
+   green. Red otherwise: nothing is released. When the checks cannot be read at all (not
+   reported yet, GitHub or git not answering) it waits the same way for a quarter of an
+   hour and then answers that nothing was released. A request that has waited twelve hours
+   is answered as too old.
 3. The database backup (`scripts/prod-db-access.sh backup`), every time; a backup that fails
    stops the release before anything is deployed, and access to the database is closed again
    if the backup left it open.
@@ -369,8 +375,10 @@ group of its own and the whole group is ended at its time limit.
 
 Whose comment counts (`scripts/admin-feedback-pr.py`, `release_request`): his own, on the
 status issue, never edited (GitHub's record), not older than twelve hours, and once: its id
-is written to `state/handled-releases` before anything starts (and taken out again only when
-the checks were still running and nothing was started). Anything after `/release` but
+is written to `state/handled-releases` before anything starts, and taken out again only
+while the request waits and nothing has started: the release script removes the mark that
+it waits (`state/release-waiting`) before its first step, so a pass that dies during a
+release does not run it again. Anything after `/release` but
 `azure` or `phone` is not guessed at. No session can run the release or reach what it uses:
 the sessions' macOS user has no Azure sign-in and no phone. `main` holds what the check
 merged by itself, so a `/release` is also his acceptance of those merges: the status issue
