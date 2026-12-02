@@ -16,6 +16,7 @@ using SentenceStudio.Api.Admin;
 using SentenceStudio.Api.Admin.Persistence;
 using SentenceStudio.Api.Coach.Opportunities;
 using SentenceStudio.Api.Coach.Persistence;
+using SentenceStudio.Api.Coach.Persistence.Cleanup;
 using SentenceStudio.Api.Coach.Persistence.History;
 using SentenceStudio.Api.Coach.Reports;
 using SentenceStudio.Api.Feedback.Persistence;
@@ -106,6 +107,14 @@ internal sealed class AdminApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Database:SkipMigrateOnStartup", "true");
         builder.UseSetting("Auth:SeedDevTestAccounts", "false");
         builder.UseSetting("Auth:EnableDevAuthFallback", "false");
+
+        // No scheduled Coach cleanup. The product withholds the scheduler only in Testing, this
+        // host is Development, and the scheduler waits on the host's clock, which here is Time: a
+        // test that moves it would start real cleanup passes, each deleting from the Coach
+        // database whatever that clock calls expired (issue 406 counted 2,880 of them from one
+        // test that moves it 30 days). The pass itself is tested through CoachCleanupRunner.
+        builder.UseSetting($"{CoachCleanupOptions.SectionName}:Enabled", "false");
+
         builder.UseSetting("Jwt:SigningKey", TestJwtGenerator.TestSigningKeyValue);
         builder.UseSetting("Jwt:Issuer", TestJwtGenerator.TestIssuer);
         builder.UseSetting("Jwt:Audience", TestJwtGenerator.TestAudience);
