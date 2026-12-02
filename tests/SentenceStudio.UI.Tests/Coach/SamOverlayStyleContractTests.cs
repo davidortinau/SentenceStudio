@@ -232,7 +232,7 @@ public class SamOverlayStyleContractTests
     [Fact]
     public void NoSamSurfaceHardcodesAWhiteForeground()
     {
-        var samSection = Css[Css.IndexOf("Sam Overlay — persistent FAB", StringComparison.Ordinal)..];
+        var samSection = SourceSlice.From(Css, "Sam Overlay — persistent FAB");
         var end = samSection.IndexOf("Sam: proposed changes", StringComparison.Ordinal);
         samSection = end > 0 ? samSection[..end] : samSection;
 

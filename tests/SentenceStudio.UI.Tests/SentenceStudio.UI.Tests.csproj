@@ -36,6 +36,15 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
+    <Using Include="SentenceStudio.Native.iOS.Tests.SourceSlice" Alias="SourceSlice" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The marker slicer of the iOS contract tests, shared rather than copied: a test that
+         cuts source or prompt text at a marker fails by naming the marker when it is gone
+         (issue 416). The alias above is its only name from that project's namespace. -->
+    <Compile Include="..\SentenceStudio.Native.iOS.Tests\SourceSlice.cs"
+             Link="SourceSlice.cs" />
   </ItemGroup>
 
   <ItemGroup>

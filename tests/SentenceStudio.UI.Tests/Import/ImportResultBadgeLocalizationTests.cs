@@ -81,9 +81,9 @@ public sealed class ImportResultBadgeLocalizationTests
     public void TheVideoImportPagesStatusBadge_HasNoEnglishLiteralForAnUnknownStatus()
     {
         var source = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SentenceStudio.UI", "Pages", "MediaImport.razor"));
-        var start = source.IndexOf("RenderFragment RenderStatusBadge(", StringComparison.Ordinal);
-        start.Should().BeGreaterThan(-1, "the status badge helper is what this test reads");
-        var helper = source[start..source.IndexOf("};", start, StringComparison.Ordinal)];
+        // The status badge helper is what this test reads: from its signature to its closing brace.
+        var helper = SourceSlice.From(source, "RenderFragment RenderStatusBadge(");
+        helper = SourceSlice.Until(helper, "};");
 
         helper.Should().Contain("Localize[\"Vocabulary_Unknown\"]");
         helper.Should().NotMatchRegex("\"bi-[a-z-]+\",\\s*\"", "every arm's label is read from the resources");

@@ -108,10 +108,8 @@ public class CoachReplyReadsAsConversationTests
     public void TheInstructions_SayHowSamSounds()
     {
         var instructions = CoachInstructions.Instructions;
-        var start = instructions.IndexOf("HOW YOU SOUND", StringComparison.Ordinal);
-        start.Should().BeGreaterThan(0);
         var manner = OnOneLine(
-            instructions[start..instructions.IndexOf("CHOOSING THE KIND OF REPLY", StringComparison.Ordinal)]);
+            SourceSlice.Between(instructions, "HOW YOU SOUND", "CHOOSING THE KIND OF REPLY"));
 
         manner.Should().Contain("warm");
         manner.Should().Contain("conversational");
