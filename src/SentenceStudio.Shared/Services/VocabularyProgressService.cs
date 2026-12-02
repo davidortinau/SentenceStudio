@@ -579,18 +579,28 @@ public class VocabularyProgressService : IVocabularyProgressService
         if (vocabularyAnalysis == null || !vocabularyAnalysis.Any())
             return new List<VocabScoringResult>();
 
-        // Deduplicate by DictionaryForm — first occurrence wins
+        // Deduplicate by DictionaryForm — first occurrence wins. A form is compared without
+        // the white space around it, so the same form given twice, once with a trailing
+        // space, is still one attempt.
         var deduplicated = vocabularyAnalysis
-            .Where(v => !string.IsNullOrEmpty(v.DictionaryForm))
-            .DistinctBy(v => v.DictionaryForm)
+            .Where(v => !string.IsNullOrWhiteSpace(v.DictionaryForm))
+            .DistinctBy(v => v.DictionaryForm.Trim())
             .ToList();
 
         var results = new List<VocabScoringResult>();
 
         foreach (var vocabItem in deduplicated)
         {
+            // A word saved before issue 357 can hold a line break after its term or a space
+            // before it, and the grader names the clean form (issue 483). The word stored
+            // exactly as the grader wrote it is taken first, as it always was; failing that,
+            // the one whose term is the same once both lose their surrounding white space.
+            // Neither stored value is changed, and a word with no term matches nothing.
+            var dictionaryForm = vocabItem.DictionaryForm.Trim();
             var matched = userVocabulary.FirstOrDefault(v =>
-                v.TargetLanguageTerm.Equals(vocabItem.DictionaryForm, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(v.TargetLanguageTerm, vocabItem.DictionaryForm, StringComparison.OrdinalIgnoreCase))
+                ?? userVocabulary.FirstOrDefault(v =>
+                    string.Equals(v.TargetLanguageTerm?.Trim(), dictionaryForm, StringComparison.OrdinalIgnoreCase));
 
             if (matched == null)
                 continue;
@@ -605,8 +615,8 @@ public class VocabularyProgressService : IVocabularyProgressService
                 DifficultyWeight = difficultyWeight,
                 PenaltyOverride = penaltyOverride,
                 ContextType = "Application",
-                UserInput = vocabItem.UsedForm ?? vocabItem.DictionaryForm,
-                ExpectedAnswer = vocabItem.DictionaryForm
+                UserInput = vocabItem.UsedForm ?? dictionaryForm,
+                ExpectedAnswer = dictionaryForm
             };
 
             var updatedProgress = await RecordAttemptAsync(attempt);
