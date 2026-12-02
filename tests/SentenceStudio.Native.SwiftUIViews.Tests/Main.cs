@@ -4286,7 +4286,6 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // compared and that a squeeze on a surface is found.
     ("Rows: no row a page builds squeezes a child below its own width (issue 336)", () =>
     {
-        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
         SwiftView Quiz(SourceUiStyle look, Func<string, string> words)
         {
             var items = new List<SwiftView>();
@@ -4407,22 +4406,12 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         using var channel = new YouTubeChannelCoordinator(null!, null!,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeChannelCoordinator>.Instance);
         var opens = new YouTubeImportActions(_ => { }, null, null);
-        // The states of the issue 277 case, with a title that fits a row.
-        var history = new YouTubeImportState(true, false, YouTubeImportTab.History, "",
-            false, false, false, false, [], 0, "", null, null, false, [], false,
-            [
-                new("1", "Vlog one", true, null, VideoImportStatus.Failed, null, created, null, false),
-                new("2", "Vlog two", false, "Channel", VideoImportStatus.Completed, null, created, "res-1", false),
-                new("3", "Vlog three", false, null, VideoImportStatus.GeneratingVocabulary, null, created, null, true),
-            ], 3, null, []);
-        var videos = new YouTubeChannelState(true, false, false, false, false, false, null,
-            "https://www.youtube.com/@channel", "Korean", 24, true, true, true, null, false,
-            [
-                new("a", "Vlog one", "https://youtu.be/a", VideoImportStatus.Failed),
-                new("b", "Vlog two", "https://youtu.be/b", VideoImportStatus.Completed),
-                new("c", "Vlog three", "https://youtu.be/c", VideoImportStatus.CleaningTranscript),
-                new("d", "Vlog four", "https://youtu.be/d", null),
-            ], System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null, false, null, []);
+        // Issue 479: the two YouTube pages whole and loaded, from the app's own coordinators
+        // opened for an owner over an import service that answers from memory
+        // (Issue479YouTubePages.cs): two channels, three imports, a video link with its caption
+        // tracks and transcript, and the first channel's four videos. The two coordinators
+        // above have not opened: the pages built from them are the pages before they open.
+        using var youTube = Issue479YouTubePages.Open();
         var duplicateActions = new VocabularyDuplicateActions(() => { }, () => { }, _ => { }, _ => { });
         // Issue 396: the whole pages the test project compiles and can build from state.
         var quizPrompt = new NativeQuizPrompt("w-1", "맑아요", "Korean", null, null,
@@ -4443,28 +4432,6 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         var learningDetails = new NativeQuizLearningDetails(LearningStatus.Learning, 8, 6, 0.75f,
             3, 1, 2.5f, 0.4f, created.AddDays(3), 4, 2.5f, true, "Text", false,
             "NativeVocabQuiz_ModeFocusRecognition", 2);
-        // The sections of the two YouTube pages that a coordinator fills from what it loaded,
-        // built as the History and Discovery sections above are: the page's own private
-        // builder, given a state. The whole pages come from the coordinators as they are
-        // before they open.
-        var importChannels = history with
-        {
-            Tab = YouTubeImportTab.Channels,
-            Channels =
-            [
-                new("c-1", "Korean vlogs", "@koreanvlogs", "Korean", created, true),
-                new("c-2", null, "@handleonly", "Korean", null, false),
-            ],
-        };
-        var importVideo = history with
-        {
-            Tab = YouTubeImportTab.SingleVideo, VideoUrl = "https://youtu.be/a",
-            Tracks = [new(0, "ko", "Korean", false), new(1, "en", "English", true)],
-            SelectedTrack = 0, TranscriptText = "오늘은 날씨가 맑아요.",
-        };
-        SwiftView ImportSections(string builder, YouTubeImportState state, SourceUiStyle look, Func<string, string> words) => NativeForm.Page(look,
-            (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod(builder, flags)!
-                .Invoke(null, [import, state, look, words, opens])!, "form", "page");
         // Each page is built for the combination's page style and strings. A page with a width
         // of its own is drawn at that width only, once for each text size and language.
         var pages = new (string Name, double? Only, Func<SourceUiStyle, Func<string, string>, SwiftView> Build)[]
@@ -4481,12 +4448,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             ("Quiz correction", null, Quiz),
             ("Matching complete", null, (look, words) => VocabularyMatchingCompleteView.Render(
                 new NativeMatchingState(NativePhase.Summary, MatchedPairs: 6, TotalPairs: 6), look, words, () => { })),
-            ("YouTube import history", null, (look, words) => NativeForm.Page(look,
-                (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod("History", flags)!
-                    .Invoke(null, [import, history, look, words, opens])!, "form", "page")),
-            ("YouTube channel videos", null, (look, words) => NativeForm.Page(look,
-                [(SwiftView)typeof(YouTubeChannelView).GetMethod("Discovery", flags)!
-                    .Invoke(null, [channel, videos, look, words])!], "form", "page")),
+            // Issue 479: the whole pages, loaded. The import page has its toolbar and its tabs
+            // over each tab's rows; the channel page its Save, its form and its videos.
+            ("YouTube import page, Import History", null, (look, words) => youTube.ImportPage(YouTubeImportTab.History, look, words)),
+            ("YouTube channel page with its videos", null, (look, words) => youTube.ChannelPage(look, words)),
             // Issue 396.
             ("Quiz page, a typed question", null, (look, words) => QuizPage(new NativeQuizState(NativePhase.Ready,
                 NativeDestination.VocabularyQuiz, Prompt: quizPrompt, Mode: "Text", CanSubmit: true,
@@ -4523,16 +4488,30 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             ("Resources, wide", 1000, (look, words) => LearningResourcesView.Page(Resources(), null, look, words, ResourceActions())),
             ("Vocabulary editor, wide", 1000, (look, words) => VocabularyWordEditView.Page(WordState(history: true), look, words, WordActions())),
             ("YouTube import as it opens", null, (look, words) => YouTubeImportView.Page(import, look, words, opens)),
-            ("YouTube import channels", null, (look, words) => ImportSections("Channels", importChannels, look, words)),
-            ("YouTube import single video", null, (look, words) => ImportSections("SingleVideo", importVideo, look, words)),
+            ("YouTube import page, My Channels", null, (look, words) => youTube.ImportPage(YouTubeImportTab.Channels, look, words)),
+            ("YouTube import page, Single Video", null, (look, words) => youTube.ImportPage(YouTubeImportTab.SingleVideo, look, words)),
             ("YouTube channel as it opens", null, (look, words) => YouTubeChannelView.Page(channel, look, words)),
-            ("YouTube channel form", null, (look, words) => NativeForm.Page(look,
-                [(SwiftView)typeof(YouTubeChannelView).GetMethod("ChannelForm", flags)!
-                    .Invoke(null, [channel, videos, look, words, (Func<SwiftView?>)(() => null)])!], "form", "page")),
             // Sam's stream: SamView.cs is compiled in since issue 335.
             ("Sam, a reply", null, (look, words) => SamView.Stream(look, new NativeSamState(PersonaCulture: "en",
                 Entries: [SamReply()], ReportingAvailable: true), words, NoSamActions())),
         };
+        // Issue 479: what each loaded YouTube page has to hold every time it is built: what is
+        // around its rows (the toolbar's buttons, the tabs) and a row of what was loaded. A
+        // page without one was built before it loaded, and walking it would check nothing.
+        var loadedPages = new Dictionary<string, string[]>
+        {
+            ["YouTube import page, My Channels"] = ["native.import.youtube.menu.refresh", "native.import.youtube.add-channel",
+                "native.import.youtube.tabs", "native.import.youtube.channel.c-1", "native.import.youtube.channel.c-2"],
+            ["YouTube import page, Single Video"] = ["native.import.youtube.menu.refresh", "native.import.youtube.add-channel",
+                "native.import.youtube.tabs", "native.import.youtube.url", YouTubeImportView.TranscriptId, "native.import.youtube.save"],
+            ["YouTube import page, Import History"] = ["native.import.youtube.menu.refresh", "native.import.youtube.add-channel",
+                "native.import.youtube.tabs", "native.import.youtube.import.1", "native.import.youtube.import.2",
+                "native.import.youtube.import.3"],
+            ["YouTube channel page with its videos"] = ["native.import.youtube.channel.save", "native.import.youtube.channel.language",
+                "native.import.youtube.channel.check", "native.import.youtube.channel.video.0", "native.import.youtube.channel.video.3"],
+        };
+        if (loadedPages.Keys.Except(pages.Select(page => page.Name)).ToArray() is { Length: > 0 } notWalked)
+            throw new Exception($"The case no longer walks the loaded YouTube pages: {string.Join(", ", notWalked)}.");
         const int most = 8;
         var scales = new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale };
         var languages = new[] { "en", "ko" };
@@ -4596,6 +4575,9 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                     AppearanceSelection.Default.WithFontScale(scale)), wide);
                 var where = $"{name} ({language}, text size {scale:0.##}, {wide} points)";
                 using var page = build(look, Words);
+                if (loadedPages.TryGetValue(name, out var holds)
+                    && holds.Where(id => Find(page, id) is null).ToArray() is { Length: > 0 } absent)
+                    throw new Exception($"{where} is not the loaded page: it has no {string.Join(", ", absent)}.");
                 var rows = RowsNoChildFills(page);
                 var shapes = rows.GroupBy(Shape).Select(shape => shape.First()).ToArray();
                 var counts = new Dictionary<string, int>();
