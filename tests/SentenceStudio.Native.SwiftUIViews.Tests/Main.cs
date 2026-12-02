@@ -343,6 +343,101 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         look.ViewportWidth = 402;
         Assert(!QuizPageSource.KeepsMounted(next, Source(), newField));
     }),
+    // Issue 466, the review of pull request #641: the scene's update on a size change drew a
+    // new page under a learner typing sentences too, and a sentence page's new editor never
+    // asks for the keyboard (issue 444), so the draft stayed and the keyboard left. The
+    // scene now asks QuizPageSource.KeptThroughSystemTextSize first. This holds what the
+    // learner is left with: the same editor, its draft and its focus, on a page that later
+    // updates keep; and that an editor nobody is in, and a question's page, are drawn again.
+    ("Quiz sentence: a change of the system's text size keeps the editor the learner is in, with the draft and the focus (issue 466)", () =>
+    {
+        const string draft = "A sentence\nAnother sentence";
+        var size = SwiftDynamicTypeSize.Accessibility5;
+        var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 375);
+        var turn = new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,
+            Prompt: new NativeQuizPrompt("w-1", "Prompt", "Korean", null, null,
+                IsTargetLanguagePrompt: true, ShowWrittenPrompt: true,
+                CanPlayPromptAudio: false, ShowPhoto: false, TargetLanguageEngaged: true),
+            Mode: "Sentence", CurrentTurn: 1, TurnsInRound: 10,
+            Sentence: new NativeQuizSentencePrompt("w-1", "Word", "Korean"), TurnId: "t-1");
+        // What the controller has while the learner types in the editor.
+        var typing = new QuizViewInputs(string.Empty, CorrectionCompleted: false, Busy: false,
+            CanRetry: false, AnswerShouldFocus: true, SentenceInput: draft, KeyboardVisible: true);
+        QuizPageSource Source(NativeQuizState state, QuizViewInputs inputs) =>
+            new(look, look.ViewportWidth, look.DynamicType, "en-US", state, inputs);
+        SwiftView Page(NativeQuizState state, QuizViewInputs inputs) =>
+            QuizView.Page(look, state, inputs, QuizEnglish, QuizActionsThatDoNothing());
+
+        // The page as it is mounted at the default size. Its editor does not ask for the
+        // keyboard by itself, whatever the controller holds: the focus is the learner's tap,
+        // which the bridge writes back to the mounted editor.
+        using var page = Page(turn, typing);
+        var editor = Find(page, "native.quiz.sentence.input")!;
+        Assert(editor is { Kind: "textEditor", IsEnabled: true, FocusRequested: false });
+        Assert(editor.Text == draft);
+        editor.FocusRequested = true;
+        var mounted = Source(turn, typing);
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(turn, typing), editor));
+
+        // The size changes: the scene tells the style. An update from here would draw a new
+        // page (the source has the other size), and that page's editor has the draft and
+        // does not ask for the keyboard: what the learner was left with.
+        look.DynamicType = size;
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn, typing), editor));
+        using (var drawnAgain = Page(turn, typing))
+        {
+            var newEditor = Find(drawnAgain, "native.quiz.sentence.input")!;
+            Assert(newEditor.Text == draft && !newEditor.FocusRequested);
+        }
+
+        // What the scene does in its place: the page is kept, and its source takes the size.
+        var kept = QuizPageSource.KeptThroughSystemTextSize(mounted, editor, size);
+        Assert(kept is not null && kept.DynamicType == size);
+        Assert(kept == Source(turn, typing));
+        // The editor the learner is left with is the one they were in, with what they typed
+        // and the focus.
+        var resulting = Find(page, "native.quiz.sentence.input")!;
+        Assert(ReferenceEquals(resulting, editor));
+        Assert(resulting is { Kind: "textEditor", IsEnabled: true, FocusRequested: true });
+        Assert(resulting.Text == draft);
+        // The updates that follow at this size keep it too, also while the learner types on.
+        Assert(QuizPageSource.KeepsMounted(kept, Source(turn, typing), editor));
+        editor.Text = draft + "\nA third";
+        Assert(QuizPageSource.KeepsMounted(kept,
+            Source(turn, typing with { SentenceInput = editor.Text }), editor));
+        editor.Text = draft;
+        // And what would draw another page still does: Sam taking the keyboard (issue 262).
+        Assert(!QuizPageSource.KeepsMounted(kept,
+            Source(turn, typing with { AnswerShouldFocus = false }), editor));
+
+        // Nobody is in the editor (the learner put the keyboard away, or the page was drawn
+        // under an open Sam, whose editor never had it): the page is drawn again, and the
+        // new editor does not open the keyboard.
+        editor.FocusRequested = false;
+        Assert(QuizPageSource.KeptThroughSystemTextSize(mounted, editor, size) is null);
+        editor.FocusRequested = true;
+        // The sentences are being graded: the editor takes no typing.
+        editor.IsEnabled = false;
+        Assert(QuizPageSource.KeptThroughSystemTextSize(mounted, editor, size) is null);
+        editor.IsEnabled = true;
+        // No page is mounted, or the mounted page has no editor.
+        Assert(QuizPageSource.KeptThroughSystemTextSize(null, editor, size) is null);
+        Assert(QuizPageSource.KeptThroughSystemTextSize(mounted, null, size) is null);
+
+        // A correction's page is not kept: Submit needs the padding of the new size, and the
+        // new field asks for the focus (the case above).
+        look.DynamicType = SwiftDynamicTypeSize.Large;
+        var correction = QuizCorrection();
+        var correcting = new QuizViewInputs("sounds similar", CorrectionCompleted: false,
+            Busy: false, CanRetry: false, AnswerShouldFocus: true, SentenceInput: string.Empty,
+            KeyboardVisible: true);
+        using var correctionPage = Page(correction, correcting);
+        var field = Find(correctionPage, NativeAccess.QuizAnswer)!;
+        Assert(field is { Kind: "textField", IsEnabled: true, FocusRequested: true });
+        Assert(Find(correctionPage, "native.quiz.sentence.input") is null);
+        Assert(QuizPageSource.KeptThroughSystemTextSize(
+            Source(correction, correcting), field, size) is null);
+    }),
     ("Quiz sentence: an update that draws the same page keeps the editor the learner is in (issue 444)", () =>
     {
         var turn = new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,

@@ -38,12 +38,20 @@ public sealed class NativeQuizSystemTextSizeContractTests
             "if (systemTextSizeChanged && _quizSlot is not null && _app.IsQuizOpen)",
             update, StringComparison.Ordinal);
         Assert.True(guard >= 0);
-        // Inside an update the quiz waits for that update's next round, like Sam.
+        // Inside an update the quiz waits for that update's next round, like Sam. Before
+        // either, the page of a sentence turn whose editor the learner is in is kept (the
+        // review of pull request #641): a new page's editor never asks for the keyboard
+        // (issue 444), so drawing one there would take the keyboard from the typing. What
+        // KeptThroughSystemTextSize keeps runs in the view tests ("Quiz sentence: a change of
+        // the system's text size keeps the editor the learner is in, with the draft and the
+        // focus").
         var between = string.Join(' ', changed[guard..update]
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal(
             "if (systemTextSizeChanged && _quizSlot is not null && _app.IsQuizOpen) "
-            + "{ if (_updating) _updateRequested = true; else",
+            + "{ if (QuizPageSource.KeptThroughSystemTextSize(_quizPageSource, "
+            + "Find(_quizSlot, QuizSentenceView.InputId), dynamicType) is { } kept) "
+            + "_quizPageSource = kept; else if (_updating) _updateRequested = true; else",
             between);
 
         // The size is compared before the scene takes the new one, and the style is told

@@ -62,4 +62,24 @@ internal sealed record QuizPageSource(
                 KeyboardVisible = next.Inputs.KeyboardVisible,
             } == next.Inputs;
     }
+
+    /// <summary>
+    /// Issue 466: what the mounted page is drawn from once the system's text size has changed
+    /// under a learner who is in a sentence turn's editor, or null when the page is to be
+    /// drawn again at the new size. A question's page is drawn again: its Submit and Next
+    /// choose their padding by the size when they are built, and the new answer field asks
+    /// for the focus. A sentence turn's page has nothing that is chosen by the size when it is
+    /// built (its text follows where it is), and a new page there is a new editor that never
+    /// asks for the keyboard (issue 444): drawn again, the learner typing sentences would
+    /// lose the keyboard. So that page stays, with the editor, its draft and its focus, and
+    /// its source takes the new size, so that the next update that draws the same page keeps
+    /// it too (<see cref="KeepsMounted"/>). An editor nobody is in (the keyboard put away, or
+    /// given to Sam) or one that takes no typing has no focus to keep and is drawn again.
+    /// </summary>
+    internal static QuizPageSource? KeptThroughSystemTextSize(
+        QuizPageSource? mounted, SwiftView? mountedInput, SwiftDynamicTypeSize dynamicType) =>
+        mounted is { State.Sentence: not null }
+            && mountedInput is { Kind: "textEditor", IsEnabled: true, FocusRequested: true }
+                ? mounted with { DynamicType = dynamicType }
+                : null;
 }

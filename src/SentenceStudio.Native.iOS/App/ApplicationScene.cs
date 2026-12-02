@@ -885,10 +885,16 @@ internal sealed partial class ApplicationScene : IDisposable
         // does not wait for the next publish with a label wrapped inside the word. UpdateQuiz
         // finds the other size in the mounted page's source and replaces the page; the new
         // one takes the typed answer and the focus from the controller. A width alone draws
-        // nothing here.
+        // nothing here. Nor does a size under a learner who is in a sentence turn's editor:
+        // nothing on that page is chosen by the size when it is built, and a new editor
+        // never asks for the keyboard (issue 444), so the page stays with its draft and its
+        // focus, and its source takes the new size (QuizPageSource.KeptThroughSystemTextSize).
         if (systemTextSizeChanged && _quizSlot is not null && _app.IsQuizOpen)
         {
-            if (_updating)
+            if (QuizPageSource.KeptThroughSystemTextSize(_quizPageSource,
+                    Find(_quizSlot, QuizSentenceView.InputId), dynamicType) is { } kept)
+                _quizPageSource = kept;
+            else if (_updating)
                 _updateRequested = true;
             else
                 UpdateQuiz();
