@@ -52,6 +52,17 @@ internal static class NativeForm
                 .WithAccessibilityIdentifier(id)
             : Editor(style, label, value, id, changed, rows, placeholder));
 
+    /// <summary>
+    /// An editor's least height: <paramref name="rows"/> lines of the input font, which has
+    /// another size above 768 points, so a mounted editor's is set again when the width changes.
+    /// </summary>
+    internal static double EditorMinimumHeight(SourceUiStyle style, int rows)
+    {
+        var font = SourceUiTypography.For(SourceTextRole.Input, style.ViewportWidth,
+            style.Appearance.Selection.FontScale, style.Appearance.Selection.ThemeId);
+        return rows * font.Size * font.LineHeight;
+    }
+
     /// <summary>A multiline text editor row, at least <paramref name="rows"/> lines high.</summary>
     internal static SwiftView Editor(SourceUiStyle style, string label, string? value,
         string id, Action<string> changed, int rows = 3, string? placeholder = null)
@@ -62,10 +73,8 @@ internal static class NativeForm
             input.WithTextEditorPlaceholder(placeholder)
                 .WithPlaceholderColor(style.Appearance.TertiaryText.Light,
                     style.Appearance.TertiaryText.Dark);
-        var font = SourceUiTypography.For(SourceTextRole.Input, style.ViewportWidth,
-            style.Appearance.Selection.FontScale, style.Appearance.Selection.ThemeId);
         return input
-            .WithMinimumHeight(rows * font.Size * font.LineHeight)
+            .WithMinimumHeight(EditorMinimumHeight(style, rows))
             .WithAccessibilityLabel(label)
             .WithAccessibilityIdentifier(id);
     }

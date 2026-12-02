@@ -26,6 +26,8 @@ internal static class YouTubeImportView
 {
     internal const string ScrollId = "native.import.youtube.scroll";
     internal const string ContentId = "native.import.youtube.scroll.content";
+    internal const string TranscriptId = "native.import.youtube.transcript";
+    private const int TranscriptRows = 12;
 
     private static readonly SourceColorPair InfoBadge = new("#0DCAF0", "#0DCAF0");
     private static readonly SourceColorPair DarkBadgeText = new("#000000", "#000000");
@@ -219,7 +221,7 @@ internal static class YouTubeImportView
             if (state.HasTranscript)
             {
                 children.Add(NativeForm.Editor(style, text("Import_Transcript"), state.TranscriptText,
-                    "native.import.youtube.transcript", import.SetTranscriptText, rows: 12));
+                    TranscriptId, import.SetTranscriptText, rows: TranscriptRows));
                 var polishLabel = state.IsPolishing
                     ? Views.HStack(Views.IndeterminateProgress(text("Common_Loading")),
                         Views.Text(text("Import_PolishWithAI")))
@@ -304,6 +306,27 @@ internal static class YouTubeImportView
     /// with Retry is one line; under it there is no channel and Retry is on a second line.
     /// </summary>
     private static bool ShowsChannel(SourceUiStyle style) => style.ViewportWidth >= 768;
+
+    /// <summary>
+    /// The page's width changed with the page open. The transcript editor's least height is
+    /// in lines of the input font, which has another size above 768 points; the fonts follow
+    /// the width in place (SourceUiStyle.RefreshTypography), and this height is no font, so the
+    /// mounted editor under <paramref name="mounted"/> is given this width's here (issue 430:
+    /// a width change no longer draws the page again). With the import rows (ViewportChanged)
+    /// this is all of the page that the width shapes.
+    /// </summary>
+    internal static void WidthChanged(SwiftView mounted, SourceUiStyle style)
+    {
+        if (mounted.AccessibilityIdentifier == TranscriptId)
+        {
+            var height = NativeForm.EditorMinimumHeight(style, TranscriptRows);
+            if (mounted.MinimumHeight is not { } current || Math.Abs(current - height) >= 0.01)
+                mounted.WithMinimumHeight(height);
+            return;
+        }
+        foreach (var child in mounted.Children)
+            WidthChanged(child, style);
+    }
 
     /// <summary>
     /// The page's width crossed 768 points with the page open (an iPhone turned, an iPad's window
