@@ -9,8 +9,9 @@ report checks. A fix session uses `checks` after it pushes (docs/admin-feedback-
       The open issues waiting for a fix session, one line each: the number and where it came
       from (triage, app, github or follow-up). Oldest first, with the follow-ups after
       everything else: what the Captain or a learner filed is worked before what a session
-      left for later. --windows names the runner's record of when fix sessions ran. See "Which
-      issues wait".
+      left for later. Among the follow-ups, by what kind of thing each is (its label
+      follow-up:<kind>, FOLLOW_UP_ORDER) and then oldest first. --windows names the runner's
+      record of when fix sessions ran. See "Which issues wait".
 
   admin-feedback-pr.py pending [--handled FILE] [--all] [--kind request|review]
       The oldest open pull request on a branch feedback/issue-<n> that has a request waiting,
@@ -43,6 +44,15 @@ report checks. A fix session uses `checks` after it pushes (docs/admin-feedback-
       the commit the reviewer said "Merge" for. See "Red after a Merge". FILE remembers the
       commits already settled; the runner adds a commit to it once the reviewer has been
       asked, so each is asked about once.
+  admin-feedback-pr.py release-request --issue N --handled FILE
+      The oldest `/release` the owner has commented on the status issue N that has not been
+      answered, as one line: the comment's id and what it asks for (all, azure, phone, or
+      "unclear" and "stale" for one that is answered and not acted on). See "A release at
+      his word". FILE holds the ids already answered.
+  admin-feedback-pr.py rerun-cancelled --seen FILE
+      Starts again, once each, the workflow runs on the head of one of the check's own pull
+      requests that GitHub cancelled: see "A check that was cancelled". Prints a line for
+      each, beginning "RERUN:". FILE remembers the runs already started again.
 
 Whose words count: the repository is public, so anyone can comment on a pull request. Only a
 comment or review by the owner is a request, a pull request from a fork is never one of the
@@ -113,9 +123,30 @@ that commit says Merge, the reviewer is asked once more for that commit, unless:
 A commit is settled when its checks finished green, when the reviewer had seen every failure
 and none of them waits on main, or when the reviewer has been asked.
 
+A check that was cancelled (2026-12-02). GitHub cancels a job it could find no runner for
+after 15 minutes, with no step run: on 2026-12-01 and 2026-12-02 that happened to about half
+the runs of the macOS test workflow, and each showed as a red check beside a "Merge" on a
+change that had broken nothing. A cancelled check says nothing about the change, so the
+reviewer is not asked to read a commit again for it, and the commit is not settled while one
+is there. The runner starts a cancelled workflow run again instead, once (rerun-cancelled),
+under the owner's login: the sessions' App may not. A run cancelled a second time stays red
+for him to see.
+
 The reviewer already reads which test failed and whether main fails it too, and says "Fix
 first" when the change reaches it; from there "The reviewer's findings, by themselves" applies,
 with its count of rounds. Nothing here starts a session.
+
+A release at his word (Captain, 2026-12-02). A comment by the owner on the check's status
+issue that is `/release`, `/release azure` or `/release phone` and nothing else starts
+scripts/admin-feedback-release.sh: production, his phone, or both. It is the one request that
+reaches production, so it is read narrowly:
+
+- his own comment (author and association both), on the status issue and nowhere else;
+- exactly as he wrote it: GitHub's record says it was never edited (the sessions' App may
+  be able to edit a comment of his);
+- no older than RELEASE_FRESH: a machine that was off for a day does not release on waking;
+- once: its id goes into the runner's file before anything starts.
+Anything after `/release` but `azure` or `phone` is not guessed at: the reply asks.
 
 Before 2026-11-24 a fix session ran as the owner's macOS user and could reach his login, so an
 issue a misled session opened through it, or labelled feedback-check, would read as his. An
@@ -143,6 +174,12 @@ APP = "app/sentence-studio-feedback"
 QUEUED = "feedback-check"
 ATTEMPTED = "feedback-attempted"
 FOLLOW_UP = "feedback-follow-up"
+# What kind of thing a follow-up is, as scripts/admin-feedback-next.py labels the issue it
+# files (follow-up:<kind>), in the order the queue takes them: what is left of an issue the
+# Captain or a learner filed, a risk to data, something broken on main, a fault a learner
+# would meet. One with none of these labels (filed before 2026-12-02, or housekeeping he
+# asked for with /next) comes after them.
+FOLLOW_UP_ORDER = ("rest", "safety", "broken", "learner")
 GITHUB_FROM = "2026-11-19T02:00:00Z"
 WINDOW_SLACK = 300
 HOLD_LABELS = ("go:no", "go:needs-research", "type:spike", "type:epic")
@@ -196,6 +233,8 @@ REVIEW_TITLE = re.compile(r"^(?:Merge|Fix first: (\d{1,3}) to fix|Your call: (\d
 FIX_ROUNDS = 2
 FIX_FIRST = re.compile(r"fix first(?: \(\d{1,3} to fix\))?")
 GH_SECONDS = 120
+RELEASE = re.compile(r"^\s*/release\b(.*)$", re.DOTALL)
+RELEASE_FRESH = 12 * 3600
 
 
 class GitHubError(Exception):
@@ -296,23 +335,36 @@ def waiting_issues(windows=()):
         "issue", "list", "--repo", REPO, "--state", "open", "--limit", "1000",
         "--search", f"-label:{ATTEMPTED}",
         "--json", "number,author,labels,createdAt", "--jq", ".[]")
-    waiting = [(issue["number"], issue_source(issue, windows, lambda n: queued_by_owner(n, windows)))
-               for issue in found]
-    return sorted(((issue, source) for issue, source in waiting if source),
-                  key=lambda found: (found[1] == "follow-up", found[0]))
+    waiting = [(issue["number"], issue_source(issue, windows, lambda n: queued_by_owner(n, windows)),
+                follow_up_rank(issue)) for issue in found]
+    waiting.sort(key=lambda found: (found[1] == "follow-up", found[2] if found[1] == "follow-up" else 0, found[0]))
+    return [(issue, source) for issue, source, _ in waiting if source]
+
+
+def follow_up_rank(issue):
+    """Where a follow-up stands among the follow-ups: the place of its kind in
+    FOLLOW_UP_ORDER, and after all of those when it has no such label."""
+    labels = {label.get("name") for label in issue.get("labels") or []}
+    for place, kind in enumerate(FOLLOW_UP_ORDER):
+        if f"follow-up:{kind}" in labels:
+            return place
+    return len(FOLLOW_UP_ORDER)
 
 
 def own_pull_requests():
     found = gh_lines(
         "pr", "list", "--repo", REPO, "--state", "open", "--limit", "1000",
-        "--json", "number,headRefName,headRefOid,url,isCrossRepository,isDraft", "--jq", ".[]")
+        "--json", "number,headRefName,headRefOid,url,isCrossRepository,isDraft,baseRefName,mergeable,labels",
+        "--jq", ".[]")
     own = []
     for pr in found:
         match = BRANCH.match(pr.get("headRefName") or "")
         if match and not pr.get("isCrossRepository"):
             own.append({"pr": pr["number"], "issue": int(match.group(1)),
                         "branch": pr["headRefName"], "url": pr["url"], "head": pr.get("headRefOid") or "",
-                        "draft": bool(pr.get("isDraft"))})
+                        "draft": bool(pr.get("isDraft")), "base": pr.get("baseRefName") or "",
+                        "mergeable": pr.get("mergeable") or "",
+                        "labels": sorted(label.get("name") or "" for label in pr.get("labels") or [])})
     return sorted(own, key=lambda pr: pr["pr"])
 
 
@@ -904,10 +956,12 @@ def red_after_merge(seen, problems=None):
                 continue
             if on_main is None:
                 on_main = verdicts_for(gh_lines("api", f"repos/{REPO}/commits/main", "--jq", "{sha}")[0]["sha"])
-            held = [name for name in failed if on_main.get(name, {}).get("verdict") not in ("failed", "running")]
-            # A check main fails too, or still runs, is not held against the change for now.
-            # While there is one, the commit is not settled: a later look decides, when
-            # main's own run of the check has passed.
+            # A check GitHub cancelled never ran ("A check that was cancelled"), and a check
+            # main fails too, or still runs, is not held against the change for now. While
+            # there is one of either, the commit is not settled: a later look decides, when
+            # the run started again has finished or main's own run of the check has passed.
+            held = [name for name in failed if verdicts[name]["how"] != "cancelled"
+                    and on_main.get(name, {}).get("verdict") not in ("failed", "running")]
             waits = len(held) < len(failed)
             reviews = reviewers_reviews(item["pr"])
             posted = moment(reviews[-1].get("at")) if reviews else None
@@ -928,6 +982,77 @@ def red_after_merge(seen, problems=None):
         elif not waits:
             keep.add(key)
     return asks, keep
+
+
+def comment_unedited(node_id):
+    """Whether GitHub says the comment was never edited after it was posted."""
+    found = gh_lines(
+        "api", "graphql", "-f", f"id={node_id}", "-f",
+        "query=query($id: ID!) { node(id: $id) { ... on IssueComment { lastEditedAt includesCreatedEdit } } }",
+        "--jq", ".data.node")
+    return bool(found) and isinstance(found[0], dict) and found[0].get("lastEditedAt") is None \
+        and found[0].get("includesCreatedEdit") is False
+
+
+def release_request(issue, answered, clock=time.time):
+    """The oldest `/release` of the owner's on the status issue that has not been answered:
+    its id and what it asks for, or None. See "A release at his word"."""
+    comments = gh_lines(
+        "api", f"repos/{REPO}/issues/{issue}/comments", "--paginate", "--jq",
+        ".[] | {id, node_id, body, created_at, user: .user.login, assoc: .author_association}")
+    for comment in sorted(comments, key=lambda c: c["id"]):
+        found = RELEASE.match(comment.get("body") or "")
+        if not found or not owner_wrote(comment) or str(comment["id"]) in answered:
+            continue
+        made = moment(comment.get("created_at"))
+        if made is None or clock() - made.timestamp() > RELEASE_FRESH:
+            return str(comment["id"]), "stale"
+        if not comment_unedited(comment.get("node_id")):
+            return str(comment["id"]), "unclear"
+        asked = found.group(1).strip().strip(".!").lower()
+        return str(comment["id"]), {"": "all", "all": "all", "azure": "azure", "phone": "phone"}.get(asked, "unclear")
+    return None
+
+
+def seen_runs(path):
+    """The workflow runs already started again: one number a line."""
+    try:
+        with open(path, encoding="utf-8") as source:
+            return {word for word in source.read().split() if word.isdigit()}
+    except OSError:
+        return set()
+
+
+def cancelled_runs(seen, problems=None):
+    """The workflow runs GitHub cancelled on the head of one of the check's own pull requests,
+    that have not been started again before ("A check that was cancelled"): each as the pull
+    request, the run's number and the workflow's name. Only when every run on the head has
+    finished: GitHub starts nothing again in a run that is still going."""
+    found = []
+    for item in own_pull_requests():
+        if not item["head"]:
+            continue
+        try:
+            finished, _, bad, _ = workflows(item["head"])
+        except (GitHubError, KeyError, IndexError, TypeError, ValueError) as error:
+            if problems is not None:
+                problems.append(f"pull request #{item['pr']}: {type(error).__name__} {error}")
+            continue
+        if not finished:
+            continue
+        found += [{"pr": item["pr"], "run": str(run["id"]), "name": run.get("name") or str(run["id"])}
+                  for run in bad if run.get("conclusion") == "cancelled" and str(run["id"]) not in seen]
+    return found
+
+
+def rerun(run):
+    """Starts the jobs of a workflow run that did not pass again. Why it could not, or nothing."""
+    try:
+        done = subprocess.run(["gh", "run", "rerun", str(run), "--repo", REPO, "--failed"],
+                              capture_output=True, text=True, timeout=GH_SECONDS)
+    except subprocess.TimeoutExpired:
+        return f"gh did not answer in {GH_SECONDS} s"
+    return "" if done.returncode == 0 else ((done.stderr or done.stdout).strip()[:200] or f"gh ended with code {done.returncode}")
 
 
 def option(args, name):
@@ -1036,6 +1161,32 @@ def main(args):
                 os.replace(kept + ".tmp", kept)
             for ask in asks:
                 print(ask["pr"], ask["branch"], ask["head"][:8], "; ".join(ask["failed"]))
+            for problem in problems:
+                print(f"not read: {problem}", file=sys.stderr)
+            return 0
+        if mode == "release-request":
+            issue, kept = option(args, "--issue"), option(args, "--handled")
+            if not (issue or "").isdigit() or not kept:
+                print(__doc__)
+                return 2
+            found = release_request(int(issue), seen_runs(kept))
+            if found:
+                print(*found)
+            return 0
+        if mode == "rerun-cancelled":
+            kept = option(args, "--seen")
+            if not kept:
+                print(__doc__)
+                return 2
+            problems = []
+            for found in cancelled_runs(seen_runs(kept), problems):
+                # Remembered before it is started again, and whatever comes of that: a run
+                # GitHub will not start again is not asked about every ten minutes.
+                with open(kept, "a", encoding="utf-8") as target:
+                    target.write(f"{found['run']}\n")
+                why = rerun(found["run"])
+                print(f"RERUN: pull request #{found['pr']}: {found['name']} was cancelled before it ran"
+                      + (f", and could not be started again ({why})." if why else ", so it was started again."))
             for problem in problems:
                 print(f"not read: {problem}", file=sys.stderr)
             return 0

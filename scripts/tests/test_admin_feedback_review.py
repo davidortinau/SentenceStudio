@@ -696,9 +696,10 @@ echo "again=$REVIEW_AGAIN"
         passes = self.text[self.text.index("\n  --pass)\n"):self.text.index("\n  both)\n")]
         self.assertIn('[ -f "$INFLIGHT" ] || review_again_when_red\n    pass_gate', passes)
         self.assertEqual(self.text.count("review_again_when_red"), 2)
-        self.assertIn('[ "$NEXT_FILED" = no ] && [ "$REVIEW_AGAIN" = no ]; } || finish', self.stage("pass_gate"))
+        self.assertIn('[ "$NEXT_FILED" = no ] && [ "$REVIEW_AGAIN" = no ]', self.stage("pass_gate"))
+        self.assertIn('[ "$MERGED_SOME" = no ] && [ "$RERUN" = no ]; } || finish', self.stage("pass_gate"))
         # The line reaches the history, where the other things a pass did are.
-        self.assertIn("'^(BRIDGE|NEXT|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):'", self.stage("finish"))
+        self.assertIn("'^(BRIDGE|RELEASE|MERGED|NEXT|RERUN|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):'", self.stage("finish"))
         # It asks for a review and starts no session.
         look = self.stage("review_again_when_red")
         for word in ("fix_session", "follow_up_stage", "HANDLED", "session "):

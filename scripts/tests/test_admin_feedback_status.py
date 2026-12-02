@@ -33,6 +33,11 @@ class StatusTests(unittest.TestCase):
         zone = mock.patch.object(status, "ZONE", "America/Chicago")
         zone.start()
         self.addCleanup(zone.stop)
+        # Never this checkout's own deploy and install logs.
+        release = mock.patch.object(status, "release_note", return_value=[])
+        release.start()
+        self.addCleanup(release.stop)
+        self.release_note = release.temp_original
 
     def test_the_bridge_section_is_what_the_release_last_decided_and_absent_without_it(self):
         self.assertEqual(status.bridge_note(), ("", ""))
@@ -40,13 +45,13 @@ class StatusTests(unittest.TestCase):
         (self.dir / "state" / "bridge-release-note").write_text("released\nVersion 0.1.0-preview.68 was packed.\n", encoding="utf-8")
         self.assertEqual(status.bridge_note(), ("released", "Version 0.1.0-preview.68 was packed."))
         body = status.render("", None, [], [], [], [], 0, 12, bridge=status.bridge_note()[1])
-        self.assertIn("## SwiftUI bridge\n\nVersion 0.1.0-preview.68 was packed.\n\n## Pull requests waiting for you", body)
+        self.assertIn("## SwiftUI bridge\n\nVersion 0.1.0-preview.68 was packed.\n\n## Open pull requests", body)
 
     def test_while_the_bridge_is_packed_the_check_does_not_say_it_is_idle(self):
         said = {}
         with mock.patch.object(status, "gather", return_value=([], [], [])), \
              mock.patch.object(status, "print", create=True), \
-             mock.patch.object(status, "render", side_effect=lambda *a: said.update(running=a[1], bridge=a[9]) or "body\n"):
+             mock.patch.object(status, "render", side_effect=lambda *a, **more: said.update(running=a[1], bridge=a[9]) or "body\n"):
             (self.dir / "state" / "bridge-release-note").write_text("packing\nPacking version 0.1.0-preview.68.\n", encoding="utf-8")
             status.write(12, [], set(), "", show=True)
             self.assertIn("Packing a new version of the SwiftUI bridge", said["running"])
@@ -210,6 +215,85 @@ class StatusTests(unittest.TestCase):
         paused.write_text(f"{int(time.time()) - 1}\n", encoding="utf-8")
         self.assertEqual(status.paused_note(), "")
 
+    # ---- what needs him (2026-12-02)
+
+    def test_what_needs_him_comes_first_and_says_nothing_when_nothing_does(self):
+        body = status.render("", None, [], [], [], [], 0, 12)
+        self.assertIn("## Needs you\n\nNothing.\n\n## Now", body)
+        body = status.render("", None, [], ["- #9 for #8: ..."], ["- #7 Slider: the session ended stuck, with no pull request (2026-12-01)"],
+                             [], 0, 12, needs=["- #9 (issue #8): the reviewer leaves it to you (your call (2 to decide))"])
+        self.assertLess(body.index("## Needs you"), body.index("## Now"))
+        self.assertIn("- #9 (issue #8): the reviewer leaves it to you", body.split("## Now")[0])
+        self.assertIn("- #7 Slider: the session ended stuck", body.split("## Now")[0])
+        self.assertNotIn("Nothing.", body.split("## Now")[0])
+
+    def test_a_long_queue_is_counted_not_listed(self):
+        queue = [f"- #{n} (follow-up)" for n in range(100, 100 + status.QUEUE_SHOWN + 30)]
+        body = status.render("", None, queue, [], [], [], 0, 12)
+        self.assertIn(queue[status.QUEUE_SHOWN - 1], body)
+        self.assertNotIn(queue[status.QUEUE_SHOWN], body)
+        self.assertIn("- and 30 more, in the order the check takes them", body)
+
+    def test_why_a_pull_request_waits_for_him(self):
+        item = {"pr": 9, "issue": 8, "head": "965e004353007c3a", "draft": False, "mergeable": "MERGEABLE", "labels": []}
+        green = ["CHECKS: pull request #9 at 965e0043: 14 passed, 0 failed, 1 skipped"]
+        why = lambda words, lines=green, passing=(), running=None, **changes: status.needs_him(
+            {**item, **changes}, words, lines, set(passing), running)
+        # Not yet his: no review, checks still running, a session on it, a pass about to be, a draft.
+        self.assertEqual(why(""), "")
+        self.assertEqual(why("merge", ["CHECKS: pull request #9 at 965e0043: still running (5 passed, 0 failed, 8 not finished)"]), "")
+        self.assertEqual(why("your call (1 to decide)", running=9), "")
+        self.assertEqual(why("fix first (1 to fix)", passing=[9]), "")
+        self.assertEqual(why("your call (1 to decide)", draft=True), "")
+        self.assertIn("leaves it to you (your call (2 to decide))", why("your call (2 to decide)"))
+        self.assertIn("passes a review may start are used up", why("fix first (1 to fix)"))
+        self.assertIn("conflicts with `main`", why("merge", mergeable="CONFLICTING"))
+        red = ["CHECKS: pull request #9 at 965e0043: 12 passed, 2 failed, 1 skipped",
+               "- failed: Test (Api.Tests) (passes on main) https://example.invalid/1",
+               "- failed: Build WebApp (also fails on main) https://example.invalid/2"]
+        self.assertEqual(why("merge", red), "the reviewer says Merge, and checks are red: Test (Api.Tests)")
+        # Ready, and why the check did not merge it itself: the runner's own record, then the list.
+        self.assertIn("ready: the reviewer says Merge and the checks passed. It waits for your merge because "
+                      "the runner has not checked the proof and the diff of this head", why("merge"))
+        (self.dir / "state" / "verdicts.json").write_text(json.dumps({
+            "9": {"proof": "verified", "diff": "1 to look at", "head": "965e004353007c3a"}}), encoding="utf-8")
+        self.assertIn("because the diff has something to look at (1 to look at)", why("merge"))
+        (self.dir / "state" / "verdicts.json").write_text(json.dumps({
+            "9": {"proof": "verified", "diff": "clean", "head": "965e004353007c3a"}}), encoding="utf-8")
+        # Nothing in its way: the check merges it at its next look, so it does not need him.
+        self.assertEqual(why("merge"), "")
+        self.assertIn("because it is labelled `hold`", why("merge", labels=["hold"]))
+
+    def test_an_issue_left_open_says_what_became_of_it(self):
+        results = status.last_results([
+            {"stage": "fix", "issue": 254, "at": "2026-11-20T10:00:00Z", "result_line": "RESULT: pr https://github.com/davidortinau/SentenceStudio/pull/255"},
+            {"stage": "fix", "issue": 484, "at": "2026-12-02T15:28:00Z", "result_line": "RESULT: failed"},
+            {"stage": "triage", "issue": None, "at": "2026-12-02T15:28:00Z", "result_line": "RESULT: nothing-new"}])
+        self.assertEqual(status.left_open({"number": 254, "title": "Quiz text entry layout"}, results),
+                         "- #254 Quiz text entry layout: pull request #255 is merged or closed and the issue is still open")
+        self.assertEqual(status.left_open({"number": 484, "title": "Last screens"}, results),
+                         "- #484 Last screens: the session ended failed, with no pull request (2026-12-02)")
+        self.assertEqual(status.left_open({"number": 1, "title": "Old"}, results), "- #1 Old: worked, with no pull request")
+
+    def test_the_release_note_says_what_runs_and_how_to_release(self):
+        root = self.dir / "checkout"
+        (root / "docs").mkdir(parents=True)
+        (root / "docs" / "deploy-log.md").write_text(
+            "# Deploys\n- 2026-12-02 03:07 UTC `" + "a" * 40 + "` Merge (API revision `api--0000052`)\n", encoding="utf-8")
+        (root / "docs" / "app-install-log.md").write_text(
+            "- 2026-12-02 03:10 UTC `" + "b" * 40 + "` Merge (phone `Duotopia`)\n", encoding="utf-8")
+        done = mock.Mock(returncode=0, stdout="7\n")
+        with mock.patch.object(status.subprocess, "run", return_value=done):
+            said = self.release_note(root)
+        self.assertEqual(said[0], "Production runs aaaaaaaa; `main` is 7 commits on; The phone runs bbbbbbbb; `main` is 7 commits on.")
+        self.assertIn("`/release`", said[1])
+        self.assertEqual(self.release_note(self.dir / "nowhere"), [])
+
+    def test_a_release_that_is_running_is_said(self):
+        self.assertIsNone(status.releasing())
+        (self.dir / "state" / "releasing").write_text("phone\n", encoding="utf-8")
+        self.assertIn("Releasing `main` onto the phone since ", status.releasing())
+
     def test_a_pull_request_carries_what_the_runner_found(self):
         self.assertEqual(status.checked(257, "965e0043"), "")
         (self.dir / "state" / "verdicts.json").write_text(json.dumps({
@@ -239,7 +323,7 @@ class QueueTests(unittest.TestCase):
              mock.patch.object(status.pr, "waiting_issues", return_value=[(321, "app"), (320, "follow-up")]), \
              mock.patch.object(status.pr, "gh_lines", return_value=[]), \
              mock.patch.object(status, "in_flight_number", return_value=None):
-            queue, prs, waiting_on_you = status.gather([], set())
+            queue, prs, waiting_on_you, needs = status.gather([], set())
 
         # In the order the work is taken.
         self.assertEqual(queue, ["- `/revise` on #297 (issue #290)", "- #321 (app)",

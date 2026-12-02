@@ -291,8 +291,9 @@ Then:
     question.
   - With no such choice, write "None."
 - **"Next"**: the tasks this pull request leaves for later, one line each, in the order of
-  the file you wrote them to (see "Next" below). He does not pick from it: his merge starts
-  them. With none, write "Nothing."
+  the file you wrote them to (see "Next" below), each with its kind. His merge starts the
+  ones that clear the bar; housekeeping is noted and starts only at his word. With none,
+  write "Nothing.", which is the usual case and a good one.
 - **"Left undone"**: only what stays undone whoever merges. What only he can do (a look on
   his phone, a deploy, an Azure setting), each with what he would do; and what you judged not
   worth doing, each with why in a line. Work a session could do is not here: it is a task
@@ -388,6 +389,26 @@ narrow thing asked for.").
   still going wrong. What does not fit is a task under "Next": the list is how the work goes
   on, and each task gets a session and a pull request of its own.
 
+**Bar** (now, since 2026-12-02): everything under Wide still holds for the work you do in
+this pull request. What changed is what you leave for later. In one week the sessions filed
+262 follow-ups and worked 99; a third of the rest were tests of the test tools, some filed
+three and four times. The Captain: "should we raise the bar on what is automatically added to
+be worked? Perhaps there's very little benefit to some of these changes or they are YAGNI."
+So before you list a task, ask who would notice if it were never done:
+
+- **A learner would** (a wrong answer, a control that does nothing, text they cannot read,
+  data they lose): list it, with that kind (see "Next").
+- **`main` is broken now** (a check or test that fails there, a build that does not work):
+  list it.
+- **Nobody would** (another test for code that works, a warning, an unused key, a tidier
+  helper, a convenience for the sessions' own tools, the same check at one more size "to be
+  sure"): do not list it. If it is worth a line, it gets one under "Left undone", with why
+  it can wait. You may list it as housekeeping when you judge it worth the Captain's eye: it
+  is then shown to him and starts only if he asks.
+
+An empty list is the usual result of a fix, and a pull request whose list starts nothing can
+be merged without waiting for him.
+
 **Narrow**: fix the thing asked and nothing else. "Next" holds only what this fix needs to be
 complete; what you notice on the way gets one line under "Left undone".
 
@@ -395,18 +416,31 @@ Neither changes "Where you stop" or the hard limits.
 
 ## Next
 
-What your pull request leaves for later is a list of tasks, and the Captain does not pick from
-it. Under the wide appetite, merging the pull request files each task as an issue, and a
-session works it in a pull request of its own. Under narrow he asks for the ones he wants
-(`/next 1 3`). Either way a task runs only through him: the runner shows him the list in full,
+What your pull request leaves for later is a list of tasks. Under the bar (see "How wide to
+go"), merging the pull request files the tasks whose kind clears it, each as an issue that a
+session works in a pull request of its own; the rest are noted on the pull request and start
+only if he asks (`/next 2`). Under wide every task is filed; under narrow only the ones he
+asks for. Either way a task runs only through him: the runner shows him the list in full,
 exactly as it will be filed, and files nothing before he merges.
 
 - **The file.** Its path is in your prompt. A JSON list, most worth doing first, at most five:
 
   ```json
-  [{"title": "Voice pace menu: a menu's custom label keeps its own width",
+  [{"kind": "learner",
+    "title": "Voice pace menu: a menu's custom label keeps its own width",
     "body": "What is wrong, where, what to do, how it is known done."}]
   ```
+- **The kind** is one word, and it decides whether his merge starts the task:
+  - `rest`: this pull request does not fully fix its issue, and this is what is left. When
+    your fix is partial, the first task is this one. It is worked before any other follow-up.
+  - `safety`: a learner's data can be lost, or seen or changed by someone else.
+  - `broken`: a check or test that fails on `main` now, or a build that does not work. Say
+    which, and the command that shows it.
+  - `learner`: a fault a learner would meet in the app. Say on which screen and what they see.
+  - `housekeeping`: anything else. It does not start by itself. A task with no kind, or
+    another word, is taken as this.
+  The kind is your word and the Captain reads it beside the title: a test of the test tools
+  called `learner` is seen for what it is. When in doubt it is housekeeping.
 
   Write it before your final reply; `[]` when nothing is left. In a follow-up pass the file
   holds the list as the earlier passes left it: take out what you have now done, add what is
@@ -422,11 +456,13 @@ exactly as it will be filed, and files nothing before he merges.
   what is bigger. With more than five, list the five that matter most and name the rest in
   one line under "Left undone".
 - **Look first.** `gh issue list --state open --search "<words>"`: when an open issue already
-  covers it, name that issue in "Next" and leave the task off the file.
+  covers it, name that issue in "Next" and leave the task off the file. The runner also
+  leaves out a task whose title says the same as an open follow-up's, and while 40
+  follow-ups wait it files nothing but a `rest`.
 - **Not on the list**: what only the Captain can do or decide ("Left undone" or "Needs your
   answer"), and what is not worth doing ("Left undone", with why).
 - **In the description**, "Next" gives the same tasks in the same order, one line each: the
-  title, and why it matters. The runner's comment carries the full text and tells him how to
+  kind, the title, and who would notice if it were never done. The runner's comment carries the full text and tells him how to
   leave items out or have them done in this pull request; you do not repeat that.
 - The repository is public and the task is filed under his login: no profile id, name or
   email, and nothing you would not say to him. He reads each task as literal text, exactly
