@@ -146,7 +146,10 @@ internal static class PlanInsightView
                             .WithAccessibilityIdentifier(
                                 "native.plan.insight.pattern"));
                     }
-                    if (vocab.SampleStrugglingWords.Count > 0)
+                    // Each is a stored term: shown without the white space it was stored
+                    // with, which SwiftUI would draw in the middle of the list (issue 481).
+                    var sampleTerms = NativeShownTerm.Listed(vocab.SampleStrugglingWords);
+                    if (sampleTerms.Count > 0)
                     {
                         var hasStruggling = !state.StrugglingCategories.IsEmpty;
                         var sampleWords = Views.HStack(
@@ -160,7 +163,7 @@ internal static class PlanInsightView
                                 text(hasStruggling
                                     ? "Dashboard_WordsToReview"
                                     : "Dashboard_WordsToDiscover"),
-                                string.Join(", ", vocab.SampleStrugglingWords))),
+                                string.Join(", ", sampleTerms))),
                                 SourceTextRole.Small, SourceTextTone.Secondary))
                             .WithAccessibilityIdentifier(
                                 "native.plan.insight.sample-words");

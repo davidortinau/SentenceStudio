@@ -43,6 +43,21 @@ public sealed class AndroidDashboardFidelityContractTests
         Assert.DoesNotContain("CategoryInsight(", compose);
     }
 
+    /// <summary>
+    /// Issue 481: the plan's sample words are stored terms. The insight lists them through
+    /// the shared NativeShownTerm.Listed (covered by NativeShownTermTests), never as stored.
+    /// </summary>
+    [Fact]
+    public void InsightListsTheSampleWordsWithoutTheWhiteSpaceTheyWereStoredWith()
+    {
+        var compose = Source("AndroidSliceShell.Compose.cs");
+        Assert.Contains(
+            "var sampleTerms = NativeShownTerm.Listed(vocab.SampleStrugglingWords);", compose);
+        Assert.Contains("if (sampleTerms.Count > 0)", compose);
+        Assert.Contains("string.Join(\", \", sampleTerms)),", compose);
+        Assert.DoesNotContain("string.Join(\", \", vocab.SampleStrugglingWords)", compose);
+    }
+
     [Fact]
     public void NumbersAndVocabularySectionsHaveTheirOwnStates()
     {
