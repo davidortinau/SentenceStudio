@@ -297,9 +297,9 @@ internal static class QuizQuestionView
     }
 
     /// <summary>Whether Submit (or the correction's Submit) takes what is in the field.</summary>
-    internal static bool CanSubmitNow(NativeQuizState state, bool busy, string? typed) =>
+    internal static bool CanSubmitNow(NativeQuizState state, bool busy, string? value) =>
         !busy && (state.RequiresCorrection || state.CanSubmit)
-            && !string.IsNullOrWhiteSpace(typed);
+            && !string.IsNullOrWhiteSpace(value);
 
     /// <summary>
     /// Issue 443: a typed turn's page stays mounted while a busy action runs (Submit being

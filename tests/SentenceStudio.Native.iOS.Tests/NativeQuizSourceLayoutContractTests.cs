@@ -232,7 +232,9 @@ public sealed class NativeQuizSourceLayoutContractTests
             StringComparison.Ordinal);
         Assert.True(busyCleared >= 0 && nativePop > busyCleared
             && deferred > nativePop);
-        Assert.Contains("_tabs.IsEnabled = !_app.NavigationBlocked;", scene);
+        // Issue 443: the one exception is the kept quiz page's answer field.
+        Assert.Contains(
+            "_tabs.IsEnabled = !_app.NavigationBlocked || KeepsQuizFieldThroughAction();", scene);
         Assert.Contains("!_app.NavigationBlocked || _app.CanNavigateBackDuringQuizAudio",
             scene);
         Assert.DoesNotContain("PlayPrompt: () => Run(", app);

@@ -38,6 +38,13 @@ internal sealed partial class ApplicationController
     internal bool IsSamEntryVisible => IsSamAvailable && !SamState.IsOpen;
 
     /// <summary>
+    /// Whether a screen's Sam entry takes a press. Where the shell stays enabled through a
+    /// quiz action (issue 443) the entry is not: the disabled shell held it before, and Sam
+    /// opening would take the keyboard from the field the shell was kept enabled for.
+    /// </summary>
+    internal bool IsSamEntryEnabled => IsSamEntryVisible && !IsQuizActionAloneBlocking;
+
+    /// <summary>
     /// The review quiz opens over the Study tab's root, so an activity, the quiz, the
     /// History page pushed over Study, or an editor with unsaved edits on another tab
     /// (a resource, a word, a skill, a new minimal pair, the profile) must close first.

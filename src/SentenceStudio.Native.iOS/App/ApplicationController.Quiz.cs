@@ -507,7 +507,7 @@ internal sealed partial class ApplicationController
 
     private void ToggleQuizSentenceHints()
     {
-        if (_quiz is null || !_quizState.CanShowSentenceHints)
+        if (_quiz is null || _busy || !_quizState.CanShowSentenceHints)
             return;
         _quizState = _quiz.ToggleSentenceHints();
         Publish();
@@ -674,7 +674,8 @@ internal sealed partial class ApplicationController
 
     private void OpenQuizDetails()
     {
-        if (_quiz is null || !IsQuizOpen
+        // Refused while an action runs, as the disabled shell refused it before issue 443.
+        if (_quiz is null || _busy || !IsQuizOpen
             || _quizState.Phase is not (NativePhase.Ready or NativePhase.Feedback))
             return;
         _quizState = _quiz.OpenDetails();

@@ -90,6 +90,52 @@ public sealed class NativeQuizMountedPageContractTests
             .Split("actions.IsBusy").Length - 1);
     }
 
+    /// <summary>
+    /// Issue 443, from the review of its pull request: the kept page is inside the tab view,
+    /// and the scene disabled the whole tab view while an action ran. The bridge draws every
+    /// node with <c>.disabled(!node.isEnabled)</c>, so the kept field was disabled through
+    /// its ancestor whatever it said itself, and the keyboard still closed. The shell now
+    /// stays enabled around a kept field, and what the disabled shell used to refuse is
+    /// refused where it is asked for.
+    /// </summary>
+    [Fact]
+    public void ABusyAction_LeavesTheShellAroundTheKeptQuizFieldEnabled()
+    {
+        var scene = ReadHead("App/ApplicationScene.cs");
+        Assert.True(scene.Contains(
+                "_tabs.IsEnabled = !_app.NavigationBlocked || KeepsQuizFieldThroughAction();",
+                StringComparison.Ordinal),
+            "A busy action disables the tab view the quiz page is in, and the answer field "
+            + "with it: the kept field gives up the keyboard.");
+        var keeps = scene[scene.IndexOf(
+            "private bool KeepsQuizFieldThroughAction()", StringComparison.Ordinal)..];
+        keeps = keeps[..keeps.IndexOf("private void UpdateQuiz()", StringComparison.Ordinal)];
+        Assert.Contains("_app.IsQuizActionAloneBlocking", keeps);
+        Assert.Contains("QuizPageSource.KeepsMounted(_quizPageSource,", keeps);
+        // Back is still held by the stack while the action runs.
+        Assert.Contains("!_app.NavigationBlocked || _app.CanNavigateBackDuringQuizAudio", scene);
+
+        // Only a running action: any other block still disables the shell.
+        var app = ReadHead("App/ApplicationController.cs");
+        Assert.Contains(
+            "IsQuizActionAloneBlocking => _busy && IsQuizOpen && !_nativePopPending",
+            app);
+        Assert.Contains("&& !IsNavigationBlockedOffAction;", app);
+
+        // What had no guard but the disabled shell has one of its own.
+        var quiz = ReadHead("App/ApplicationController.Quiz.cs");
+        var details = quiz[quiz.IndexOf("private void OpenQuizDetails()", StringComparison.Ordinal)..];
+        Assert.Contains("if (_quiz is null || _busy || !IsQuizOpen",
+            details[..details.IndexOf("_quiz.OpenDetails()", StringComparison.Ordinal)]);
+        Assert.Contains("if (_quiz is null || _busy || !_quizState.CanShowSentenceHints)", quiz);
+        Assert.Contains("IsSamEntryEnabled => IsSamEntryVisible && !IsQuizActionAloneBlocking;",
+            ReadHead("App/ApplicationController.Sam.cs"));
+        var sam = ReadHead("App/ApplicationScene.Sam.cs");
+        Assert.Equal(2, sam.Split("_app.IsSamEntryEnabled").Length - 1);
+        Assert.DoesNotContain("IsEnabled = _app.IsSamEntryVisible", sam);
+        Assert.DoesNotContain("enabled = _app.IsSamEntryVisible", sam);
+    }
+
     private static string ReadHead(string file) => File.ReadAllText(
         Path.GetFullPath(Path.Combine(
             Path.GetDirectoryName(CurrentFile())!,

@@ -187,12 +187,24 @@ internal sealed partial class ApplicationController : IDisposable
         _dashboardState.Mode == NativeDashboardMode.TodaysPlan
         && _dashboardState.Phase == NativePhase.Ready && !_busy;
     internal bool NavigationBlocked => _busy
-        || _resources?.IsNavigationBlocked == true
+        || IsNavigationBlockedOffAction;
+    private bool IsNavigationBlockedOffAction =>
+        _resources?.IsNavigationBlocked == true
         || _skills?.IsPending == true
         || _vocabulary?.IsNavigationBlocked == true
         || IsImportNavigationBlocked
         || IsYouTubeImportNavigationBlocked
         || IsSamSlotCheckingShown;
+
+    /// <summary>
+    /// Issue 443: the quiz is open and nothing blocks navigation but a running action. The
+    /// scene then leaves the shell enabled around a kept answer field (a disabled shell
+    /// disables the field inside it, and the keyboard closes); every quiz action refuses a
+    /// second run itself, Back is held by the stack and Sam's entry by
+    /// <see cref="IsSamEntryEnabled"/>.
+    /// </summary>
+    internal bool IsQuizActionAloneBlocking => _busy && IsQuizOpen && !_nativePopPending
+        && !IsNavigationBlockedOffAction;
 
     private bool _launching = true;
 

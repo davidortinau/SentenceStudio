@@ -194,7 +194,9 @@ internal sealed partial class ApplicationScene : IDisposable
         if (_tabs is not null && _tabs.SelectedIndex != _app.SelectedTab)
             _tabs.SelectedIndex = _app.SelectedTab;
         if (_tabs is not null)
-            _tabs.IsEnabled = !_app.NavigationBlocked;
+            // Issue 443: a disabled shell disables the answer field inside it, whatever the
+            // field says itself, and a disabled field gives up the keyboard.
+            _tabs.IsEnabled = !_app.NavigationBlocked || KeepsQuizFieldThroughAction();
         // Before the pages are drawn again: a page field must not ask for the keyboard in the
         // update that presents Sam.
         BeginSamFocusHandoff();
@@ -510,6 +512,18 @@ internal sealed partial class ApplicationScene : IDisposable
         }
         _selectorSheet.IsPresented = _app.IsChooseOwnSelectorPresented;
     }
+
+    /// <summary>
+    /// Issue 443: the learner is in the mounted quiz page's answer field and the update for a
+    /// running action will keep that page (<see cref="UpdateQuiz"/> asks the same). The shell
+    /// then stays enabled, so the field does; the page shows the action in place and the
+    /// controller refuses every action while one runs.
+    /// </summary>
+    private bool KeepsQuizFieldThroughAction() =>
+        _app.IsQuizActionAloneBlocking && _quizSlot is not null
+        && _dashboardStack is { NavigationPath.Count: > 0 }
+        && QuizPageSource.KeepsMounted(_quizPageSource, _app.QuizPageSourceFor(_style),
+            Find(_quizSlot, NativeAccess.QuizAnswer));
 
     private void UpdateQuiz()
     {

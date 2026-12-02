@@ -93,7 +93,7 @@ internal sealed partial class ApplicationScene
     {
         _samToolbars.RemoveAll(entry => !entry.Path().Contains(entry.Route));
         var available = _app.IsSamAvailable;
-        var enabled = _app.IsSamEntryVisible;
+        var enabled = _app.IsSamEntryEnabled;
         var unread = _app.NoticeUnread;
         var label = SamView.EntryLabel(_app.SamState, _app.Localize);
         foreach (var entry in _samToolbars)
@@ -165,7 +165,7 @@ internal sealed partial class ApplicationScene
     private SwiftView SamToolbarHost()
     {
         var button = SamView.ToolbarEntry(_app.SamState, _app.Localize, _app.SamActions.Open);
-        button.IsEnabled = _app.IsSamEntryVisible;
+        button.IsEnabled = _app.IsSamEntryEnabled;
         return Views.Toolbar(Views.VStack(Views.Text(string.Empty)), button);
     }
 
