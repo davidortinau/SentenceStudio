@@ -578,6 +578,61 @@ public sealed class NativeReadingPresenterTests
         Assert.Equal(0, ai.Calls);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WordTap_APassageWordWithAnApostropheAfterIt_OpensTheCleanWordNotTheSameTermStoredWithWhiteSpace(
+        bool paddedFirst)
+    {
+        // Issue 482, the review of pull request 680: the tap's own lookup among the resource's
+        // words took the first word whose trimmed term matched, so a word stored with white
+        // space that came before a clean word with the same term gave its meaning where the
+        // clean word's had shown until then (and still shows for the word without the
+        // apostrophe). The clean word is the one opened, wherever the padded one comes.
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedReadingAsync(fixture, owner);
+        const string SecondId = "z-second-word";
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var resource = await db.LearningResources.SingleAsync(item => item.Id == fixture.ResourceId(owner));
+            resource.Transcript = "오늘은 날씨가' 좋아요.";
+            // A second resource word with the same term. Which of the two the resource lists
+            // first is not this test's to say, so each takes the padded term in turn.
+            db.VocabularyWords.Add(new VocabularyWord
+            {
+                Id = SecondId, TargetLanguageTerm = "placeholder", NativeLanguageTerm = "the second word's",
+                Language = "Korean", UserProfileId = owner
+            });
+            db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
+            {
+                Id = $"mapping-{SecondId}", ResourceId = fixture.ResourceId(owner), VocabularyWordId = SecondId
+            });
+            await db.SaveChangesAsync();
+            // Written past SaveChanges, which trims a term it writes (issue 357).
+            var paddedId = paddedFirst ? ReadingWordId(owner) : SecondId;
+            Assert.Equal(1, await db.VocabularyWords.Where(word => word.Id == SecondId)
+                .ExecuteUpdateAsync(set => set.SetProperty(word => word.TargetLanguageTerm, "날씨가")));
+            Assert.Equal(1, await db.VocabularyWords.Where(word => word.Id == paddedId)
+                .ExecuteUpdateAsync(set => set.SetProperty(word => word.TargetLanguageTerm, "날씨가\n")));
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslator("from the translator");
+        using var reading = Presenter(fixture, new ScratchAudioSource(), new ScratchPlayerFactory(), ai);
+        var state = await reading.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await reading.AudioTask;
+        var token = state.Sentences.SelectMany(sentence => sentence.Tokens)
+            .Single(item => item.Text == "날씨가'");
+        Assert.False(token.IsVocabulary);
+
+        state = await reading.TapWordAsync(token.Id);
+
+        var cleanMeaning = paddedFirst ? "the second word's" : "weather";
+        Assert.Equal(new NativeReadingWordPanel("날씨가", cleanMeaning, false, true, false), state.WordPanel);
+        Assert.Equal(0, ai.Calls);
+    }
+
     private static async Task SeedReadingAsync(NativeSliceFixture fixture, string owner)
     {
         await fixture.SeedAsync(owner, wordCount: 0);

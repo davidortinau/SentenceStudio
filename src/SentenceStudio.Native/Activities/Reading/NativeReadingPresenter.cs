@@ -493,10 +493,14 @@ public sealed class NativeReadingPresenter(
                     return PublishState();
                 }
                 cleanWord = token.Text.Trim().TrimEnd(TrailingPunctuation);
-                // Matched by the term without the white space it may be stored with (issue 482).
+                // The word whose stored term is the tapped word, as before; only when there is
+                // none, the one whose term equals it without the white space it may be stored
+                // with (issue 482). As in RebuildTokens, a word stored clean keeps its place.
                 local = _vocabulary.FirstOrDefault(word =>
-                    string.Equals(NativeShownTerm.Of(word.TargetLanguageTerm), cleanWord,
-                        StringComparison.OrdinalIgnoreCase));
+                        string.Equals(word.TargetLanguageTerm, cleanWord, StringComparison.OrdinalIgnoreCase))
+                    ?? _vocabulary.FirstOrDefault(word =>
+                        string.Equals(NativeShownTerm.Of(word.TargetLanguageTerm), cleanWord,
+                            StringComparison.OrdinalIgnoreCase));
                 lookup = ++_lookup;
                 if (local is not null && !string.IsNullOrEmpty(local.NativeLanguageTerm))
                 {
