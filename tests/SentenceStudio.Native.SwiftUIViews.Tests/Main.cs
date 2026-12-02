@@ -4502,9 +4502,19 @@ static void SayRowsInThemes(IEnumerable<(string Look, double Width, double Left,
         Console.WriteLine($"     {look.Key}: {look.Count()} rows of {look.Min(row => row.Width):0.#} to {look.Max(row => row.Width):0.#} points, paint at most {look.Max(row => Math.Max(-row.Left, row.Right - row.Width)):0.#} points past an edge, the title {look.Min(row => row.Title):0.#} to {look.Max(row => row.Title):0.#} points wide.");
 }
 
-// Registers every font file in the bundle's Fonts folder for this process, as UIAppFonts does
-// for the iOS app (the project file bundles the app's own files).
-static void RegisterAppFonts()
+// Registers for this process the font files the iOS app's Info.plist lists under UIAppFonts,
+// and only those. The app is given a font only when its file is listed there: a file that is
+// in Resources/Fonts and not in the list is bundled and never registered, so a text that names
+// its face is drawn in a fallback font, and when this program registered every file it found
+// no case could see that (issue 400). The project file bundles the app's Info.plist as
+// AppInfo.plist and the app's font files under Fonts, as the app's own project does; resources
+// is that folder, or one laid out like it.
+// Faults: what is wrong with the list (a file it names is not bundled, or does not register).
+// Unlisted: the bundled font files the list does not name, which are not registered here.
+// Faces: the faces in the listed files that registered, by PostScript name, read from the
+// files themselves. A face macOS finds by name and that is not among these comes from outside
+// the list (a font installed on this Mac), and the app does not have it.
+static (IReadOnlyList<string> Faults, IReadOnlyList<string> Unlisted, IReadOnlySet<string> Faces) RegisterAppFonts(string resources)
 {
     var listed = ListedFontPaths(Path.Combine(resources, "AppInfo.plist"));
     // By the names as they are written: the phone's file system tells Neucha.ttf from
