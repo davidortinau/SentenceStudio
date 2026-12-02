@@ -550,7 +550,14 @@ internal sealed class NumberDrillScreen : IActivityScreen
             .WithAccessibilityIdentifier(NativeNumberDrillAccess.AnotherRound);
         var done = style.SecondaryButton(text(NativeNumberDrillText.Done), _host.Exit, fullWidth: true)
             .WithAccessibilityIdentifier(NativeNumberDrillAccess.Done);
-        var buttons = Views.HStack(again, done);
+        // Issue 462: the two share the card's width, and on a phone at the largest text size
+        // a half is narrower than "Another round": squeezed side by side the label wrapped.
+        // The row is measured instead. Where both fit, they stand side by side, each as wide
+        // as its label needs, centered in the card; where they do not, one goes under the
+        // other and each fills the card's width.
+        var buttons = Views.HStack(again, done)
+            .WithStackingWhenTooWide()
+            .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center);
         buttons.Spacing = SourceUiLayout.ItemGap;
         rows.Add(buttons);
         var card = Views.VStack(rows.ToArray()).WithPadding(SourceUiLayout.LargeCardInset)

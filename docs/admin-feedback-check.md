@@ -274,7 +274,11 @@ A review agent on GitHub reads each pull request and recommends what to do with 
   jobs of the reviewer's own workflow, which GitHub hangs on `main`'s newest commit whichever
   pull request they read. A review that fails to run does not turn `MAIN CI` red. GitHub starts
   that workflow for every comment in the repository (most runs end at once, skipped), so a
-  commit's workflow runs are read page by page.
+  commit's workflow runs are read page by page. The same goes for the workflow that keeps
+  the reviewer's recommendation at the top of a pull request's description
+  (`.github/workflows/pr-recommendation.yml`, `docs/pr-review-agent.md`, "The recommendation in
+  the description"): it runs on every push to a pull request, and its job hangs on that pull
+  request's head.
 - **Fixing what it found.** The Captain comments `/revise review`. A request of his that
   names the review (`NAMES_REVIEW` in `scripts/admin-feedback-pr.py` lists the forms: "review"
   as its first word, "decision 1: yes", "the review", "the reviewer", "review comments") is

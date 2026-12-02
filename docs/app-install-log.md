@@ -58,3 +58,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-01 02:37 UTC (8:37 PM CST Nov 30) `1b50b792181f757c2265cb84854db09df75af3c2` Merge fix/study-interrupted-load: iOS app log file, themed message block, Study reloads after an interrupted load (phone `Duotopia`)
 - 2026-12-01 03:18 UTC (9:18 PM CST Nov 30) `c69e2d0d233919f897a580f25d6e53c26b9bb0be` Merge fix/vocab-review-no-skill: the Vocabulary Review card carries no skill (issue 529) (phone `Duotopia`)
 - 2026-12-01 05:17 UTC (11:17 PM CST Nov 30) `ad424958783e31ebb6d1958860d413efa954288a` Merge fix/quiz-done-pop: a page the app closes waits for the running action (Done on the quiz summary) (phone `Duotopia`)
+- 2026-12-02 03:10 UTC (9:10 PM CST Dec 1) `3b819927ef9316901432f4231a0336b489688fc5` Merge pull request #528 from davidortinau/feedback/issue-416 (phone `Duotopia`)

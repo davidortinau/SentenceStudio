@@ -207,6 +207,9 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         _scenario = scenario;
     }
 
+    private string Database => _connection.Database
+        ?? throw new InvalidOperationException("the startup-fence connection names no database");
+
     internal string Actor(string phase, string replica) => $"sf_{_runId:N}_{phase}_{replica}";
     internal StartupFenceDockerAttestation Docker => _docker;
     internal StartupFencePostgresScenario Scenario => _scenario;
@@ -713,7 +716,7 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         insert.Parameters.AddWithValue(_runId);
         insert.Parameters.AddWithValue(_clusterName);
         insert.Parameters.AddWithValue(identity.SystemIdentifier);
-        insert.Parameters.AddWithValue(_connection.Database);
+        insert.Parameters.AddWithValue(Database);
         insert.Parameters.AddWithValue(identity.PostmasterStartEpoch);
         if (await insert.ExecuteNonQueryAsync() != 1)
         {
@@ -746,7 +749,7 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
             }
         }
 
-        var expectedNames = new[] { _connection.Database, "postgres", "template0", "template1" };
+        var expectedNames = new[] { Database, "postgres", "template0", "template1" };
         if (discovered.Count != expectedNames.Length ||
             !discovered.Select(row => row.Name)
                 .OrderBy(name => name, StringComparer.Ordinal)

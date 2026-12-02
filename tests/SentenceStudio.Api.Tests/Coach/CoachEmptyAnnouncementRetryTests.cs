@@ -28,6 +28,10 @@ public class CoachEmptyAnnouncementRetryTests
     private const string Korean = "ko-KR";
     private const string Spanish = "es-ES";
     private const string Japanese = "ja-JP";
+    private const string French = "fr-FR";
+    private const string German = "de-DE";
+    private const string Chinese = "zh-CN";
+    private const string Italian = "it-IT";
 
     // The harness's own learner: the display language is English and Korean is studied.
     private static Task<(CoachConversationHarness Harness, IReadOnlyList<string> Shown)> TurnAsync(
@@ -133,6 +137,33 @@ public class CoachEmptyAnnouncementRetryTests
     [InlineData("다음은 예문 세 개입니다.", Spanish, English)]
     [InlineData("Aquí tienes tres frases de ejemplo:", Spanish, Korean)]
     [InlineData("Aquí tienes tres frases de ejemplo:", Spanish, English)]
+    // Issue 460: the five other first languages the app offers have phrases of their own. A
+    // learner who set no display language is written to in their first one, and each of these
+    // ends with a full stop: before, it was shown as it is. Japanese and Chinese put no space
+    // between words, so a phrase there follows the word before it directly.
+    [InlineData("Aquí tienes tres frases de ejemplo.", Spanish)]
+    [InlineData("¡Claro! Aquí están las tres frases que pediste.", Spanish)]
+    [InlineData("Te pongo tres frases de ejemplo a continuación.", Spanish)]
+    [InlineData("Aquí tienes tres frases de ejemplo.", Spanish, English)]
+    [InlineData("Voici trois phrases d'exemple.", French)]
+    [InlineData("Vous trouverez trois phrases d'exemple ci-dessous.", French)]
+    [InlineData("Hier sind drei Beispielsätze.", German)]
+    [InlineData("Die drei Beispielsätze lauten wie folgt.", German)]
+    [InlineData("以下は例文です。", Japanese)]
+    [InlineData("例文は以下の通りです。", Japanese)]
+    [InlineData("もちろんです！こちらが例文です。", Japanese)]
+    [InlineData("以下是三个例句。", Chinese)]
+    [InlineData("三个例句如下。", Chinese)]
+    [InlineData("好的！下面是三个例句。", Chinese)]
+    [InlineData("**Aquí tienes tres frases de ejemplo.**", Spanish)]
+    // 以下 where it bounds nothing is still "the following": after a clause mark, a colon or a
+    // Japanese particle, and inside emphasis.
+    [InlineData("例文を以下に示します。", Japanese)]
+    [InlineData("**以下は例文です。**", Japanese)]
+    [InlineData("好的，以下是三个例句。", Chinese)]
+    [InlineData("注意：以下是三个例句。", Chinese)]
+    // A display language that still has no phrases of its own reads what it read before.
+    [InlineData("Here are three example sentences that use it.", Italian)]
     public async Task An_announcement_with_nothing_after_it_is_asked_for_once_more_and_the_answer_is_shown(
         string announcement, string displayLanguageTag = English, string? studiedLanguageTag = null)
     {
@@ -265,6 +296,82 @@ public class CoachEmptyAnnouncementRetryTests
 
         shown.Should().Equal(reply);
         harness.Coach.RunCount.Should().Be(1);
+    }
+
+    // Issue 460: a complete reply in one of the five languages costs one call. It holds what it
+    // announces, after a colon or in the sentences that follow; the phrase is the tail of another
+    // word; the sentence that begins with the phrase is given inside quotation marks; or the
+    // phrase stands in a sentence before the last, which ends with a full-width mark.
+    [Theory]
+    [InlineData(Spanish, "차다 significa patear.")]
+    [InlineData(Spanish, "Aquí tienes un consejo: dilo con 공.")]
+    [InlineData(Spanish, "Aquí tienes tres frases. 공을 차요. 문을 찼어요. 세게 찼어요.")]
+    [InlineData(Spanish, "Esa frase es la continuación de la anterior.")]
+    [InlineData(Spanish, "Eso significa «Aquí tienes tu café».")]
+    [InlineData(Spanish, "Eso significa \"Aquí tienes tu café\".")]
+    [InlineData(French, "차다 veut dire donner un coup de pied.")]
+    [InlineData(French, "Voici un conseil : dites-le avec 공.")]
+    [InlineData(French, "Cela veut dire « Voici votre café ».")]
+    [InlineData(German, "차다 bedeutet treten.")]
+    [InlineData(German, "Hier ist ein Tipp: Sag es mit 공.")]
+    [InlineData(German, "Das bedeutet „Hier ist Ihr Kaffee“.")]
+    [InlineData(Japanese, "차다は「蹴る」という意味です。")]
+    [InlineData(Japanese, "以下は例文です：공을 차요。문을 찼어요。")]
+    [InlineData(Japanese, "それは「こちらがコーヒーです」という意味です。")]
+    [InlineData(Japanese, "こちらが答えです！차다は蹴るという意味です。")]
+    [InlineData(Chinese, "차다的意思是踢。")]
+    [InlineData(Chinese, "以下是三个例句：공을 차요。문을 찼어요。세게 찼어요。")]
+    [InlineData(Chinese, "下面是答案！차다的意思是踢。")]
+    [InlineData(Chinese, "例句如下吗？不是，这是一个动词。")]
+    // Only the display language's own phrases are added: the other four are not read, for a
+    // display language with phrases of its own or without.
+    [InlineData(German, "Aquí tienes tres frases de ejemplo.")]
+    [InlineData(Italian, "Aquí tienes tres frases de ejemplo.")]
+    public async Task A_complete_reply_in_a_display_language_with_phrases_of_its_own_costs_one_call(
+        string displayLanguageTag, string reply)
+    {
+        var (harness, shown) = await TurnAsync(
+            displayLanguageTag, Reply(reply), Reply("This second reply must never be asked for."));
+        using var _ = harness;
+
+        shown.Should().Equal(reply);
+        harness.Coach.RunCount.Should().Be(1);
+    }
+
+    // Issue 460, the review of pull request 595: 以下 after a level or a quantity is "at most",
+    // and the reply is a complete answer. Read as an announcement, it was asked for again and the
+    // second reply, here a blank one, was shown and stored in its place.
+    [Theory]
+    [InlineData(Japanese, "この表現はA2以下です。")]
+    [InlineData(Japanese, "この単語はN5 以下のレベルです。")]
+    [InlineData(Japanese, "答えは3文字以下です。")]
+    [InlineData(Japanese, "難しさはA2か、それ以下です。")]
+    [InlineData(Chinese, "这个词的难度是A2以下。")]
+    [InlineData(Chinese, "这个词的难度是 A2 以下。")]
+    [InlineData(Chinese, "这个词适合三级以下的学习者。")]
+    [InlineData(Chinese, "这个词的难度是 **A2 以下**。")]
+    public async Task A_level_or_a_quantity_given_with_the_word_for_at_most_is_shown_and_stored_as_written(
+        string displayLanguageTag, string reply)
+    {
+        using var harness = new CoachConversationHarness();
+        harness.App.Languages.Profile = new SentenceStudio.Api.Coach.Application.CoachLanguageProfile(
+            TargetLanguageTag: Korean,
+            DisplayLanguageTag: displayLanguageTag,
+            NativeLanguageTag: displayLanguageTag);
+        var conversationId = await harness.CreateConversationAsync();
+        harness.Coach.Script.Enqueue(Reply(reply));
+        harness.Coach.Script.Enqueue(Reply(string.Empty));
+
+        var turn = await harness.TurnAsync(conversationId, Ask);
+
+        turn.IsOk.Should().BeTrue(turn.Detail);
+        turn.Value!.Result!.Messages.Select(message => message.Text).Should().Equal(reply);
+        harness.Coach.RunCount.Should().Be(1);
+
+        var ledger = await harness.LedgerAsync(conversationId);
+        ledger.Select(message => (message.Role, message.Payload!.Text)).Should().Equal(
+            (CoachMessageRole.Learner, Ask),
+            (CoachMessageRole.Coach, reply));
     }
 
     // Issue 330, the cost of it: an announcement written in the other language is no longer read.

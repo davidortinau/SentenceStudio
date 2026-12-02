@@ -7,6 +7,7 @@ using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native.iOS.Features.Dashboard;
 using SentenceStudio.Native.iOS.Features.Import;
 using SentenceStudio.Native.iOS.Features.LearningResources;
+using SentenceStudio.Native.iOS.Features.Onboarding;
 using SentenceStudio.Native.iOS.Features.Quiz;
 using SentenceStudio.Native.iOS.Features.Sam;
 using SentenceStudio.Native.iOS.Features.Skills;
@@ -24,6 +25,7 @@ internal sealed partial class ApplicationScene : IDisposable
     private readonly SwiftView _root;
     private SwiftView? _signInSlot;
     private SwiftView? _onboardingSlot;
+    private OnboardingPageSource? _onboardingPageSource;
     private SwiftView? _tabs;
     private SwiftView? _starterOverlay;
     private SwiftView? _overlayCancel;
@@ -167,6 +169,7 @@ internal sealed partial class ApplicationScene : IDisposable
                     _signInSlot = _root.Children.Single();
                     return;
                 case RootKind.Onboarding:
+                    _onboardingPageSource = _app.OnboardingPageSourceFor(_style);
                     Install(Views.VStack(_app.RenderOnboarding(_style)), RootKind.Onboarding);
                     _onboardingSlot = _root.Children.Single();
                     return;
@@ -183,8 +186,25 @@ internal sealed partial class ApplicationScene : IDisposable
         }
         if (target == RootKind.Onboarding)
         {
-            // Suggested names can arrive while the learner types: keep the field focused.
-            var focusedId = FindFocusedInput(_onboardingSlot!)?.AccessibilityIdentifier;
+            // Issue 446: a new page is a new name field, and mounting one under the learner's
+            // typing closes the keyboard and opens it again. Suggested names arrive while the
+            // learner types: their rows change in the mounted page, and an update that would
+            // draw the same page changes nothing.
+            var focused = FindFocusedInput(_onboardingSlot!);
+            var source = _app.OnboardingPageSourceFor(_style);
+            var update = OnboardingPageSource.UpdateFor(_onboardingPageSource, source, focused);
+            if (update == OnboardingPageUpdate.Keep)
+                return;
+            _onboardingPageSource = source;
+            if (update == OnboardingPageUpdate.Suggestions
+                && _app.UpdateOnboardingSuggestions(_onboardingSlot!, _style))
+                return;
+            // A name chosen from the suggestions fills the field the learner is in.
+            if (update == OnboardingPageUpdate.Name
+                && _app.UpdateOnboardingName(_onboardingSlot!))
+                return;
+            // Any other change draws a new page; its field takes the focus the old one had.
+            var focusedId = focused?.AccessibilityIdentifier;
             Replace(_onboardingSlot!, _app.RenderOnboarding(_style));
             if (!string.IsNullOrEmpty(focusedId)
                 && Find(_onboardingSlot, focusedId) is { IsEnabled: true } focusedInput)

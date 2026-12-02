@@ -122,8 +122,9 @@ public sealed class CoachPostgresDataProtectionTests : IAsyncLifetime
         await using var db = _harness.NewContext();
         var page = await _harness.NewMessageStore(db).GetLatestAsync(CoachHistorySamples.Owner, conversationId, pageSize: 20);
 
-        page.Items.Should().ContainSingle()
-            .Which.Payload.Text.Should().Contain(CoachPersistenceSamples.LearnerSentinel);
+        var message = page.Items.Should().ContainSingle().Subject;
+        message.Payload.Should().NotBeNull();
+        message.Payload!.Text.Should().Contain(CoachPersistenceSamples.LearnerSentinel);
     }
 
     [PostgresFact]
@@ -153,8 +154,9 @@ public sealed class CoachPostgresDataProtectionTests : IAsyncLifetime
         await using var afterRestart = restarted.NewContext();
         var page = await restarted.NewMessageStore(afterRestart).GetLatestAsync(CoachHistorySamples.Owner, conversationId, pageSize: 20);
 
-        page.Items.Should().ContainSingle()
-            .Which.Payload.Text.Should().Contain(
+        var message = page.Items.Should().ContainSingle().Subject;
+        message.Payload.Should().NotBeNull();
+        message.Payload!.Text.Should().Contain(
                 CoachPersistenceSamples.LearnerSentinel,
                 "a key ring that is not persisted turns every restart into silent, permanent data "
                 + "loss for every conversation written before it");

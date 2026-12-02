@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
+using Microsoft.SwiftUI;
 using SentenceStudio.Native.iOS.Features.Onboarding;
+using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.App;
 
@@ -19,6 +21,26 @@ internal sealed partial class ApplicationController
         _onboardingStep == 3
             ? new(_onboardingNamesLoading, _onboardingNames, ChooseOnboardingName)
             : null;
+
+    /// <summary>What <see cref="RenderOnboarding"/> would draw the page from (issue 446).</summary>
+    internal OnboardingPageSource OnboardingPageSourceFor(SourceUiStyle style)
+    {
+        var suggestions = OnboardingSuggestions;
+        return new(style, style.ViewportWidth, style.DynamicType,
+            System.Globalization.CultureInfo.CurrentUICulture.Name,
+            _onboardingStep, _onboardingDraft, _onboardingErrorKey,
+            _authState.HasPendingSync, _busy, _onboardingStepsDone,
+            _onboardingCreatingStarter,
+            suggestions?.Loading ?? false, suggestions?.Names ?? []);
+    }
+
+    /// <summary>The suggested names of the mounted name step, changed in place.</summary>
+    internal bool UpdateOnboardingSuggestions(SwiftView page, SourceUiStyle style) =>
+        OnboardingView.ReplaceSuggestions(page, style, OnboardingSuggestions, _busy, Text);
+
+    /// <summary>A name chosen from the suggestions, written into the mounted name field.</summary>
+    internal bool UpdateOnboardingName(SwiftView page) =>
+        OnboardingView.ShowChosenName(page, _onboardingDraft, _busy);
 
     /// <summary>A suggested name fills the name field (source: name = sn).</summary>
     private void ChooseOnboardingName(string name)

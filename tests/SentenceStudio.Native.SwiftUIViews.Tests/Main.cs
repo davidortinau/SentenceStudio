@@ -20,6 +20,7 @@ using SentenceStudio.Native.iOS.Features.Browse;
 using SentenceStudio.Native.iOS.Features.Import;
 using SentenceStudio.Native.iOS.Features.LearningResources;
 using SentenceStudio.Native.iOS.Features.Lookups;
+using SentenceStudio.Native.iOS.Features.Onboarding;
 using SentenceStudio.Native.iOS.Features.Quiz;
 using SentenceStudio.Native.iOS.Features.Sam;
 using SentenceStudio.Native.iOS.Features.Vocabulary;
@@ -437,6 +438,151 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         Assert(Find(correctionPage, "native.quiz.sentence.input") is null);
         Assert(QuizPageSource.KeptThroughSystemTextSize(
             Source(correction, correcting), field, size) is null);
+    }),
+    ("Onboarding name step: suggested names arriving keep the field the learner is typing in (issue 446)", () =>
+    {
+        var draft = new NativeOnboardingDraft(string.Empty, "English", "Korean");
+        OnboardingPageSource Source(string name, bool loading, params string[] names) =>
+            new(style, style.ViewportWidth, style.DynamicType, "en-US", OnboardingView.NameStep,
+                draft with { Name = name }, ErrorKey: null, PendingSync: false, Busy: false,
+                ContentStepsDone: 0, CreatingStarter: false, loading, [.. names]);
+        // The name step as it opens: nothing typed, the names still loading.
+        SwiftView? nextButton = null;
+        using var page = OnboardingView.Page(style, OnboardingView.NameStep, draft,
+            errorKey: null, pendingSync: false, busy: false, contentStepsDone: 0,
+            creatingStarter: false, Text, changed: _ => { }, back: () => { }, next: () => { },
+            finish: _ => { }, signOut: () => { }, registerNext: button => nextButton = button,
+            suggestions: new(true, [], _ => { }));
+        SwiftView? Form(SwiftView node) => node.Kind == "form"
+            ? node : node.Children.Select(Form).FirstOrDefault(found => found is not null);
+        var form = Form(page)!;
+        int SectionOf(string id) => form.Children.ToList().FindIndex(
+            section => Find(section, id) is not null);
+        var field = Find(page, OnboardingView.NameFieldId)!;
+        var mounted = Source(string.Empty, loading: true);
+        Assert(Find(page, "native.onboarding.names.loading") is not null);
+
+        // Nobody is in the field: every update draws the page again, as before.
+        Assert(OnboardingPageSource.UpdateFor(mounted, Source(string.Empty, loading: true), null)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, Source(string.Empty, loading: true), field)
+            == OnboardingPageUpdate.Replace);
+
+        // The learner tapped it and typed; the bridge writes both back to the mounted field
+        // and the controller's draft has the name (typing on this step draws nothing).
+        field.FocusRequested = true;
+        field.Text = "Dav";
+        // A publish from elsewhere in the app: the same page.
+        Assert(OnboardingPageSource.UpdateFor(mounted, Source("Dav", loading: true), field)
+            == OnboardingPageUpdate.Keep);
+
+        // The names arrive: only their rows differ.
+        var arrived = Source("Dav", loading: false, "Minjun", "Seoyeon");
+        Assert(OnboardingPageSource.UpdateFor(mounted, arrived, field)
+            == OnboardingPageUpdate.Suggestions);
+        var sections = form.Children.Count;
+        var chosen = string.Empty;
+        Assert(OnboardingView.ReplaceSuggestions(page, style,
+            new(false, ["Minjun", "Seoyeon"], name => chosen = name), busy: false, Text));
+        // The field the learner is in is the one still mounted, with its focus and its text,
+        // and so is the Next button the controller enables as the learner types.
+        Assert(ReferenceEquals(Find(page, OnboardingView.NameFieldId), field));
+        Assert(field.FocusRequested && field.Text == "Dav");
+        Assert(ReferenceEquals(Find(page, "native.onboarding.next"), nextButton));
+        // The spinner's Section gave its place, right under the field's, to the names.
+        Assert(Find(page, "native.onboarding.names.loading") is null);
+        Assert(form.Children.Count == sections);
+        Assert(SectionOf("native.onboarding.names.0") == SectionOf(OnboardingView.NameFieldId) + 1);
+        Assert(SectionOf("native.onboarding.names.1") == SectionOf("native.onboarding.names.0"));
+        Assert(SectionOf("native.onboarding.back") == SectionOf("native.onboarding.names.0") + 1);
+        Assert(AllText(form.Children[SectionOf("native.onboarding.names.0")]).Contains("Seoyeon"));
+
+        // The learner taps a suggested name with the keyboard up: the row's own action reports
+        // it, and the controller puts it in the draft and publishes. The page was built before
+        // anything was typed, so its Next button is still as it was drawn (the controller
+        // enables it as the learner types, outside this page).
+        Find(page, "native.onboarding.names.1")!.InvokeAction();
+        Assert(chosen == "Seoyeon");
+        var picked = Source("Seoyeon", loading: false, "Minjun", "Seoyeon");
+        Assert(OnboardingPageSource.UpdateFor(arrived, picked, field) == OnboardingPageUpdate.Name);
+        Assert(!nextButton!.IsEnabled);
+        Assert(OnboardingView.ShowChosenName(page, draft with { Name = "Seoyeon" }, busy: false));
+        // The mounted field shows the name and keeps its focus, Next follows the name, and
+        // the names stay where they were: nothing was mounted anew.
+        Assert(ReferenceEquals(Find(page, OnboardingView.NameFieldId), field));
+        Assert(field.FocusRequested && field.Text == "Seoyeon");
+        Assert(ReferenceEquals(Find(page, OnboardingView.NextButtonId), nextButton));
+        Assert(nextButton.IsEnabled);
+        Assert(form.Children.Count == sections);
+        Assert(SectionOf("native.onboarding.names.1") == SectionOf(OnboardingView.NameFieldId) + 1);
+        // The update after it would draw the same page.
+        Assert(OnboardingPageSource.UpdateFor(arrived, picked, field) == OnboardingPageUpdate.Keep);
+        // A busy action leaves Next off whatever the name.
+        Assert(OnboardingView.ShowChosenName(page, draft with { Name = "Seoyeon" }, busy: true));
+        Assert(!nextButton.IsEnabled);
+        // The learner clears the name and types their own again.
+        field.Text = "Dav";
+
+        // The same names again (another publish): nothing to change.
+        Assert(OnboardingPageSource.UpdateFor(
+            arrived, Source("Dav", loading: false, "Minjun", "Seoyeon"), field)
+            == OnboardingPageUpdate.Keep);
+        // No names (the load failed, source: the step falls back to none): their Section goes
+        // and nothing else does.
+        Assert(OnboardingPageSource.UpdateFor(arrived, Source("Dav", loading: false), field)
+            == OnboardingPageUpdate.Suggestions);
+        Assert(OnboardingView.ReplaceSuggestions(page, style, new(false, [], _ => { }),
+            busy: false, Text));
+        Assert(form.Children.Count == sections - 1);
+        Assert(Find(page, "native.onboarding.names.0") is null);
+        Assert(SectionOf("native.onboarding.back") == SectionOf(OnboardingView.NameFieldId) + 1);
+        Assert(ReferenceEquals(Find(page, OnboardingView.NameFieldId), field));
+        // And a second time with none: still nothing else is taken out.
+        Assert(OnboardingView.ReplaceSuggestions(page, style, null, busy: false, Text));
+        Assert(form.Children.Count == sections - 1);
+
+        // Each of these draws something else, so the page is drawn again.
+        var typing = Source("Dav", loading: true);
+        Assert(OnboardingPageSource.UpdateFor(null, typing, field) == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { Step = 4 }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { Busy = true }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted,
+            typing with { ErrorKey = "NativeOnboarding_SaveFailed" }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { PendingSync = true }, field)
+            == OnboardingPageUpdate.Replace);
+        // The name and the names differ at once (no caller does both in one update).
+        Assert(OnboardingPageSource.UpdateFor(mounted,
+            Source("Minjun", loading: false, "Minjun", "Seoyeon"), field)
+            == OnboardingPageUpdate.Replace);
+        // A turn of the device, a text size, a theme (a new style) or a language.
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { ViewportWidth = 874 }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted,
+            typing with { DynamicType = SwiftDynamicTypeSize.Accessibility5 }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with {
+            Style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402) },
+            field) == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { Culture = "ko-KR" }, field)
+            == OnboardingPageUpdate.Replace);
+        // The field lost its focus (the learner put the keyboard away).
+        field.FocusRequested = false;
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing, field) == OnboardingPageUpdate.Replace);
+        // A name chosen with the keyboard down draws a new page, as before.
+        Assert(OnboardingPageSource.UpdateFor(arrived, picked, field) == OnboardingPageUpdate.Replace);
+
+        // A page of another step has no name field: nothing is changed in it.
+        using var welcome = OnboardingView.Page(style, 0, draft, errorKey: null,
+            pendingSync: false, busy: false, contentStepsDone: 0, creatingStarter: false, Text,
+            changed: _ => { }, back: () => { }, next: () => { }, finish: _ => { },
+            signOut: () => { }, registerNext: _ => { });
+        Assert(!OnboardingView.ReplaceSuggestions(welcome, style,
+            new(false, ["Minjun"], _ => { }), busy: false, Text));
+        Assert(Find(welcome, "native.onboarding.names.0") is null);
+        Assert(!OnboardingView.ShowChosenName(welcome, draft with { Name = "Minjun" }, busy: false));
     }),
     ("Quiz sentence: an update that draws the same page keeps the editor the learner is in (issue 444)", () =>
     {
@@ -1524,11 +1670,20 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         const double gap = 12, inset = 2 * (16 + 12), partSpacing = 4;
         var wrong = new List<string>();
         var (sideBySide, stacked) = (0, 0);
-        foreach (var theme in new[] { AppearanceSelection.Default.ThemeId, "brite" })
+        // Issue 401: flatly and vapor too, at the largest text size, in their own font (Lato).
+        // Not sketchy: there a link is 47.5 points high by itself, two of them one under the
+        // other come out a whole point over the sum this case judges by (198 against 197), and
+        // half a point is all it allows, so it cannot tell stacked links from a wrapped title.
+        // The issue 392 case below judges the row by its lines of ink, which does not depend
+        // on that sum: sketchy belongs there (issue 471).
+        var inThemes = new List<(string Look, bool OneRow, bool TwoRows, double High)>();
+        foreach (var theme in new[] { AppearanceSelection.Default.ThemeId, "brite", "flatly", "vapor" })
         foreach (var language in new[] { "en", "ko" })
         foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
         foreach (var screen in new[] { 402d, 375d, 330d })
         {
+            if (theme is "flatly" or "vapor" && scale != AppearanceSelection.MaxFontScale)
+                continue;
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
             string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
             var (copyTitle, reportTitle) = (Words("Coach_Copy"), Words("Coach_ReportResponse"));
@@ -1573,6 +1728,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             var twoRows = Math.Abs(both - inTwoRows) <= 0.5;
             if (Environment.GetEnvironmentVariable("ISSUE_335_DRAWN") is not null)
                 Console.WriteLine($"{at}: {(oneRow ? "one row" : twoRows ? "two rows" : "a title wraps")}; {drawn}");
+            inThemes.Add(($"{theme} at text size {scale:0.##}", oneRow, twoRows, both));
             if (!oneRow && !twoRows)
             {
                 wrong.Add($"{at}: a title wraps ({drawn})");
@@ -1598,6 +1754,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (needed >= room + 2 && !twoRows)
                 wrong.Add($"{at}: the two need {needed:0.#} of {room:0.#} points and are not stacked ({drawn})");
         }
+        foreach (var look in inThemes.GroupBy(bubble => bubble.Look))
+            Console.WriteLine($"     {look.Key}: {look.Count()} bubbles, the links in one row in {look.Count(bubble => bubble.OneRow)} and in two in {look.Count(bubble => bubble.TwoRows)}, a title wrapped in {look.Count(bubble => !bubble.OneRow && !bubble.TwoRows)}; the bubble is {look.Min(bubble => bubble.High):0.#} to {look.Max(bubble => bubble.High):0.#} points high.");
         if (wrong.Count > 0)
             throw new Exception(string.Join("; ", wrong) + ".");
         // Both arrangements must have been met, or the widths above no longer cover the fix.
@@ -1739,8 +1897,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         const double room = 1200;
         var wrong = new List<string>();
         var (stacked, sideBySide) = (0, 0);
+        // Issue 401: flatly, vapor and sketchy too, at the largest text size, in their own fonts.
+        var inThemes = new List<(string Look, double Submit, double Beside, bool Stacked)>();
         foreach (var language in new[] { "en", "ko" })
-        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (theme, scale) in RowLooks())
         foreach (var (page, width) in new[] { (330d, 330d), (402d, 402d), (951d, 951d), (375d, 343d), (402d, 370d) })
         {
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
@@ -1749,7 +1909,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (title == NativeText.QuizOverride || (language == "ko") != title.Any(letter => letter >= '가'))
                 throw new Exception($"The app's {language} strings were not read: the button beside Submit is \"{title}\".");
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), page);
+                RowSelection(theme, scale)), page);
             SwiftView SubmitRow(SwiftView? besideSubmit)
             {
                 var items = new List<SwiftView>();
@@ -1777,7 +1937,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             using var pairAgain = SubmitRow(QuizFeedbackView.Override(look, Words, () => { }));
             var rows = PaintedRows(pair, width, 600);
             var high = PaintedHeight(pairAgain, width, 600);
-            var at = $"{language}, text size {scale:0.##}, {width} points{(page == width ? "" : $" on a {page}-point screen")}";
+            var at = $"{theme}, {language}, text size {scale:0.##}, {width} points{(page == width ? "" : $" on a {page}-point screen")}";
+            inThemes.Add(($"{theme} at text size {scale:0.##}, {language}", submit.Width, beside.Width, oneRow > width));
             var drawn = $"painted {string.Join(" and ", rows.Select(row => $"{row.Right - row.Left:0.#} wide"))}, {high:0.#} high; Submit needs {submit.Width:0.#} by {submit.Height:0.#}, \"{title}\" {beside.Width:0.#} by {beside.Height:0.#}, one row {oneRow:0.#}";
             if (oneRow <= width)
             {
@@ -1798,6 +1959,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             else if (rows.Any(row => Math.Abs((row.Left + row.Right) / 2 - width / 2) > 2))
                 wrong.Add($"{at}: a stacked button is off the center ({drawn})");
         }
+        foreach (var look in inThemes.GroupBy(pair => pair.Look))
+            Console.WriteLine($"     {look.Key}: Submit is {look.Min(pair => pair.Submit):0.#} to {look.Max(pair => pair.Submit):0.#} points wide by itself and the button beside it {look.Min(pair => pair.Beside):0.#} to {look.Max(pair => pair.Beside):0.#}; stacked at {look.Count(pair => pair.Stacked)} of {look.Count()} widths.");
         if (wrong.Count > 0)
             throw new Exception($"{wrong.Count} drawings are wrong: {string.Join("; ", wrong)}.");
         if (stacked == 0 || sideBySide == 0)
@@ -3046,6 +3209,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 new("d", title, "https://youtu.be/d", null),
             ], System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null, false, null, []);
         var wrapped = new List<string>();
+        // Issue 401: flatly, vapor and sketchy too, at the largest text size, in their own fonts.
+        var inThemes = new List<(string Look, double High, double Roomy)>();
         // Issue 413: what each fixed-size item of these rows is for. Every row is also drawn
         // with that one item's fixed size taken off (WithFixedSize(false) on the page's own
         // row leaves the node as the view would build it without the call), and judged as
@@ -3068,7 +3233,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         var loosened = new Dictionary<string, int>();
         var measured = new List<string>();
         foreach (var language in new[] { "en", "ko" })
-        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (theme, scale) in RowLooks())
         // The page's width and its row's. The first three are drawn as before issue 413 (the row
         // as wide as the page it was built for); the last is the narrowest page whose import row
         // has all five cells on one line, with its Form row (768 less the margins and insets).
@@ -3081,7 +3246,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
                 throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), page);
+                RowSelection(theme, scale)), page);
             SwiftView ImportRow(int index) =>
                 (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
                     .Invoke(null, [import, history, history.DisplayedImports[index], look, (Func<string, string>)Words, opens])!;
@@ -3101,9 +3266,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 using var drawn = build();
                 using var withRoom = build();
                 var (high, roomy) = (height(drawn, width), height(withRoom, room));
+                inThemes.Add(($"{theme} at text size {scale:0.##}", high, roomy));
                 // Taller only: with room more of the title shows, and its letters can reach lower.
                 if (high - roomy > 2)
-                    wrapped.Add($"{what} ({language}, text size {scale:0.##}, {width} points) is {high:0.#} points high, and {roomy:0.#} when it is drawn {room} points wide, with room for every item at its own width");
+                    wrapped.Add($"{what} ({theme}, {language}, text size {scale:0.##}, {width} points) is {high:0.#} points high, and {roomy:0.#} when it is drawn {room} points wide, with room for every item at its own width");
             }
             // The row with one item's fixed size off, at its width and with room.
             void Without(string item, string what, Func<SwiftView> build, string id, double? at = null)
@@ -3119,7 +3285,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 loosened[item] = loosened.GetValueOrDefault(item) + 1;
                 if (high - roomy > 2)
                     needed[item] = needed.GetValueOrDefault(item) + 1;
-                measured.Add($"{item} off, {what} ({language}, text size {scale:0.##}, a {page}-point page, a {width}-point row): {high:0.#} points high, {roomy:0.#} with room{(high - roomy > 2 ? ": WRAPS" : "")}");
+                measured.Add($"{item} off, {what} ({theme}, {language}, text size {scale:0.##}, a {page}-point page, a {width}-point row): {high:0.#} points high, {roomy:0.#} with room{(high - roomy > 2 ? ": WRAPS" : "")}");
             }
             for (var index = 0; index < history.DisplayedImports.Length; index++)
             {
@@ -3154,6 +3320,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             NothingWraps("The import history in its Form", HistoryForm, (form, wide) => HeightOffCanvas(form, wide == room ? room : page, 700));
             NothingWraps("The channel's videos in their Form", DiscoveryForm, (form, wide) => HeightOffCanvas(form, wide == room ? room : page, 700));
         }
+        foreach (var look in inThemes.GroupBy(drawing => drawing.Look))
+            Console.WriteLine($"     {look.Key}: {look.Count()} rows and Forms at page widths of 330, 375, 402, 768 and 951 points, at most {look.Max(drawing => drawing.High - drawing.Roomy):0.#} points higher than with room for every item; {look.Count(drawing => drawing.High - drawing.Roomy > 2)} wrapped.");
         static string? FindEndingWith(SwiftView view, string ending)
         {
             if (view.AccessibilityIdentifier is { } id && id.EndsWith(ending, StringComparison.Ordinal))
@@ -3204,15 +3372,17 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         var (titled, blank) = (History(title), History(" "));
         var faults = new List<string>();
         var drawn = new List<string>();
+        // Issue 401: flatly, vapor and sketchy too, at the largest text size, in their own fonts.
+        var inThemes = new List<(string Look, double Width, double Left, double Right, double Title)>();
         foreach (var language in new[] { "en", "ko" })
-        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (theme, scale) in RowLooks())
         foreach (var page in new[] { 375d, 402d, 440d })
         {
             var width = page - 72;
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
             string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), page);
+                RowSelection(theme, scale)), page);
             bool[][] Draw(YouTubeImportState state, int index)
             {
                 var row = (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
@@ -3229,7 +3399,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 var (left, right) = (painted[0] / perPoint - margin, (painted[^1] + 1) / perPoint - margin);
                 var titleWidth = columns.Count(x => Enumerable.Range(0, with.Length).Any(y => with[y][x] != without[y][x])) / perPoint;
                 var lines = with.Count(line => line.Any(pixel => pixel)) / perPoint;
-                var what = $"The import row {titled.DisplayedImports[index].Status} ({language}, text size {scale:0.##}, a {page}-point page, a {width}-point row)";
+                inThemes.Add(($"{theme} at text size {scale:0.##}", width, left, right, titleWidth));
+                var what = $"The import row {titled.DisplayedImports[index].Status} ({theme}, {language}, text size {scale:0.##}, a {page}-point page, a {width}-point row)";
                 drawn.Add($"{what}: paint {left:0.#} to {right:0.#}, title {titleWidth:0.#}, {lines:0.#} high");
                 if (left < -1 || right > width + 1)
                     faults.Add($"{what} is painted from {left:0.#} to {right:0.#}, past its {width} points");
@@ -3240,6 +3411,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         }
         if (Environment.GetEnvironmentVariable("ISSUE_292_DRAWN") is not null)
             Console.WriteLine(string.Join(Environment.NewLine, drawn));
+        SayRowsInThemes(inThemes);
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count} rows: {string.Join("; ", faults)}.");
     }),
@@ -3293,8 +3465,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             throw new Exception($"This host's toggle is {hostToggle:0.#} points wide: not the checkbox this case allows for.");
         var faults = new List<string>();
         var drawn = new List<string> { $"This host's toggle is {hostToggle:0.#} points wide; an iPhone's switch is taken as {phoneSwitch}." };
+        // Issue 401: flatly, vapor and sketchy too, at the largest text size, in their own fonts.
+        var inThemes = new List<(string Look, double Width, double Left, double Right, double Title)>();
         foreach (var language in new[] { "en", "ko" })
-        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (theme, scale) in RowLooks())
         foreach (var page in new[] { 375d, 402d, 440d })
         {
             var width = Math.Floor(page - 72 - (phoneSwitch - hostToggle));
@@ -3303,7 +3477,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
                 throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
             var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
-                AppearanceSelection.Default.WithFontScale(scale)), page);
+                RowSelection(theme, scale)), page);
             bool[][] Draw(string name, int index)
             {
                 var state = Videos(name, kinds[index].Retrying);
@@ -3321,7 +3495,8 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 var (left, right) = (painted[0] / perPoint - margin, (painted[^1] + 1) / perPoint - margin);
                 var titleWidth = columns.Count(x => Enumerable.Range(0, with.Length).Any(y => with[y][x] != without[y][x])) / perPoint;
                 var lines = with.Count(line => line.Any(pixel => pixel)) / perPoint;
-                var what = $"The channel's video row {kinds[index].What} ({language}, text size {scale:0.##}, a {page}-point page, {width} points beside an iPhone's switch)";
+                inThemes.Add(($"{theme} at text size {scale:0.##}", width, left, right, titleWidth));
+                var what = $"The channel's video row {kinds[index].What} ({theme}, {language}, text size {scale:0.##}, a {page}-point page, {width} points beside an iPhone's switch)";
                 drawn.Add($"{what}: paint {left:0.#} to {right:0.#}, title {titleWidth:0.#}, {lines:0.#} high");
                 if (left < -1 || right > width + 1)
                     faults.Add($"{what} is painted from {left:0.#} to {right:0.#}, past its {width} points");
@@ -3332,6 +3507,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         }
         if (Environment.GetEnvironmentVariable("ISSUE_308_DRAWN") is not null)
             Console.WriteLine(string.Join(Environment.NewLine, drawn));
+        SayRowsInThemes(inThemes);
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count - 1} rows: {string.Join("; ", faults)}.");
     }),
@@ -4454,6 +4630,111 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 356, the word page's speaker: the real NativeQuizMedia finds and plays a clip kept
     // under the term as stored (Issue356AudioCases.cs).
     .. Issue356AudioCases.Cases(),
+    // Issue 462: the buttons an activity screen shows when a round ends, at a phone's width
+    // (330 and 402 points), at the default and the largest app text size, in English and
+    // Korean. Only Number Drill has a row of two (Another round, Done), both filling: the
+    // real NumberDrillScreen draws its summary here (the screen is given the summary's state
+    // without its presenter, which a round's numbers and audio would need), and the row is
+    // drawn at the width it has in that page (RoomInPage). Each button by itself with room is
+    // one line high; the row has to be one line high too, or one button under the other, each
+    // as high as it is by itself. Squeezed side by side, a label wrapped (issue 363's fault).
+    // The other five screens (Writing, Word Association, Cloze, Translation, Minimal Pairs)
+    // end with one button to a row: each is put together here from the same style call and
+    // the app's string, not taken from its screen (a summary there needs a played round), and
+    // must be no wider than a phone's page (the screen less its 12-point gutter on each side).
+    // ISSUE_462_DRAWN prints every width.
+    ("Round end buttons: Number Drill's Another round and Done are each on one line, side by side or one under the other, and the other activities' buttons fit a phone, at the largest text size, in English and Korean (issue 462)", () =>
+    {
+        var wrong = new List<string>();
+        var print = Environment.GetEnvironmentVariable("ISSUE_462_DRAWN") is not null;
+        var fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        (double Width, double Height, int Blocks) Box(SwiftView view, double width, double height)
+        {
+            var blocks = PaintedBlocks(PaintedAlone(view, width, height), height);
+            return (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
+                blocks[^1].Bottom - blocks[0].Top, blocks.Count);
+        }
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 330d, 402d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var another = Words(NativeNumberDrillText.AnotherRound);
+            if (another == NativeNumberDrillText.AnotherRound || (language == "ko") != another.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Another round is \"{another}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), screen);
+            var at = $"({language}, text size {scale:0.##}, {screen} points)";
+
+            // Number Drill: the real screen's summary.
+            var drill = (NumberDrillScreen)RuntimeHelpers.GetUninitializedObject(typeof(NumberDrillScreen));
+            typeof(NumberDrillScreen).GetField("_host", fields)!.SetValue(drill,
+                new ActivityScreenHost(null!, Words, () => { }, _ => { }, () => { }, null, CancellationToken.None));
+            typeof(NumberDrillScreen).GetField("_state", fields)!.SetValue(drill,
+                new NativeNumberDrillState(NativePhase.Ready, Stage: NativeNumberDrillStage.Summary,
+                    Summary: new NativeNumberDrillSummary(8, 10, 1200,
+                        System.Collections.Immutable.ImmutableArray<KeyValuePair<string, int>>.Empty)));
+            using (var page = drill.Render(look))
+            {
+                var row = Parent(page, NativeNumberDrillAccess.AnotherRound)
+                    ?? throw new Exception($"Number Drill's summary has no button {NativeNumberDrillAccess.AnotherRound}.");
+                if (row.Kind != "hstack" || row.Children.Count != 2
+                    || Find(row, NativeNumberDrillAccess.Done) is null)
+                    throw new Exception("Number Drill's Another round and Done are no longer a row of two; draw the row they are in now.");
+                var (room, insets) = RoomInPage(page, row, screen);
+                var own = row.Children.Select(child => Box(child, 1200, 400)).ToArray();
+                if (own.Any(button => button.Blocks != 1))
+                    throw new Exception($"Number Drill {at}: a button by itself is not painted as one block.");
+                // What each label needs: the same button without the filling width.
+                using var againAlone = look.PrimaryButton(another, () => { });
+                using var doneAlone = look.SecondaryButton(Words(NativeNumberDrillText.Done), () => { });
+                var needs = new[] { Box(againAlone, 1200, 400).Width, Box(doneAlone, 1200, 400).Width };
+                var drawn = PaintedBlocks(PaintedAlone(row, room, 900), 900);
+                var height = drawn[^1].Bottom - drawn[0].Top;
+                var oneLine = drawn.Count == 1 && Math.Abs(height - own.Max(button => button.Height)) <= 2;
+                var stacked = drawn.Count == 2
+                    && Math.Abs(drawn[0].Height - own[0].Height) <= 2 && Math.Abs(drawn[1].Height - own[1].Height) <= 2
+                    && Math.Abs(height - (own.Sum(button => button.Height) + row.Spacing)) <= 2;
+                var detail = $"painted {drawn.Max(block => block.Right) - drawn.Min(block => block.Left):0.#} wide and {height:0.#} high in {drawn.Count} block(s) in {room:0.#} points (the screen less {insets}); by itself each button is {own[0].Height:0.#} and {own[1].Height:0.#} high, and its label needs {needs[0]:0.#} and {needs[1]:0.#} wide, {needs.Sum() + row.Spacing:0.#} for one row";
+                if (print)
+                    Console.WriteLine($"     Number Drill, Another round and Done {at}: {(oneLine ? "one row" : stacked ? "stacked" : "squeezed")}; {detail}");
+                if (needs.Max() > room + 0.5)
+                    wrong.Add($"Number Drill, Another round and Done {at}: a button is wider than the row's room by itself ({detail})");
+                else if (!oneLine && !stacked)
+                    wrong.Add($"Number Drill, Another round and Done {at}: a label is squeezed onto more than one line ({detail})");
+            }
+
+            // The screens that end with one button to a row.
+            var page12 = screen - 2 * SourceUiLayout.PageGutter(screen);
+            var singles = new (string Name, string Key, bool Primary)[]
+            {
+                ("Writing, Continue practice", NativeWritingText.ContinuePractice, true),
+                ("Writing, Done", NativeWritingText.Done, false),
+                ("Word Association, Play again", NativeWordAssociationText.PlayAgain, true),
+                ("Word Association, Done", NativeWordAssociationText.Done, false),
+                ("Cloze, Continue practice", NativeClozeText.ContinuePractice, true),
+                ("Cloze, Done", NativeClozeText.Done, false),
+                ("Translation, Continue practice", NativeTranslationText.ContinuePractice, true),
+                ("Translation, Done", NativeTranslationText.Done, false),
+                ("Minimal Pairs, Done", NativeMinimalPairsText.Done, true),
+            };
+            foreach (var (name, key, primary) in singles)
+            {
+                var label = Words(key);
+                if (label == key)
+                    throw new Exception($"{name}: the app has no {language} string {key}.");
+                using var button = primary ? look.PrimaryButton(label, () => { }) : look.SecondaryButton(label, () => { });
+                var box = Box(button, 1200, 400);
+                if (print)
+                    Console.WriteLine($"     {name} {at}: \"{label}\" is {box.Width:0.#} by {box.Height:0.#} by itself; the page has {page12:0.#}");
+                if (box.Blocks != 1 || box.Width > page12 + 0.5)
+                    wrong.Add($"{name} {at}: the button is {box.Width:0.#} wide by itself and the page has {page12:0.#}");
+            }
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} of the round end buttons drawn are not as they should be:\n       " + string.Join("\n       ", wrong));
+    }),
     // Issue 489, Shadowing: a touch on the waveform seeks (Issue489ShadowingCases.cs).
     .. Issue489ShadowingCases.Cases(),
     // Issue 420, the YouTube rows' badges: the colour their words and icon are painted in, light
@@ -4499,6 +4780,10 @@ if (fontsFrom is not null)
 var failures = 0;
 foreach (var (name, test) in cases)
 {
+    // Issue 401: this program has no run loop, so nothing drains what AppKit and SwiftUI
+    // autorelease while a case draws, and it all stayed until the program ended. Each case
+    // gets a pool of its own, emptied when the case ends (see PaintedMask too).
+    using var pool = new NSAutoreleasePool();
     try
     {
         test();
@@ -4512,6 +4797,29 @@ foreach (var (name, test) in cases)
 }
 Console.WriteLine($"{cases.Length - failures} passed, {failures} failed.");
 return failures == 0 ? 0 : 1;
+
+// Issue 401: the looks a case that measures a row draws it in. The default theme at the default
+// and the largest app text size, as before, and at the largest size the three themes whose
+// fonts are not the system's: Lato in flatly and vapor, Neucha and Cabin Sketch in sketchy
+// (SourceUiAppearance.FontPostScriptName). Before issue 337 these were drawn in a fallback font.
+static (string Theme, double Scale)[] RowLooks() =>
+[
+    (AppearanceSelection.Default.ThemeId, AppearanceSelection.DefaultFontScale),
+    (AppearanceSelection.Default.ThemeId, AppearanceSelection.MaxFontScale),
+    ("flatly", AppearanceSelection.MaxFontScale),
+    ("vapor", AppearanceSelection.MaxFontScale),
+    ("sketchy", AppearanceSelection.MaxFontScale),
+];
+
+static AppearanceSelection RowSelection(string theme, double scale) =>
+    new(theme, AppearanceSelection.Default.Mode, scale);
+
+// Says, for each theme and text size, how far the rows' paint went and how much title showed.
+static void SayRowsInThemes(IEnumerable<(string Look, double Width, double Left, double Right, double Title)> rows)
+{
+    foreach (var look in rows.GroupBy(row => row.Look))
+        Console.WriteLine($"     {look.Key}: {look.Count()} rows of {look.Min(row => row.Width):0.#} to {look.Max(row => row.Width):0.#} points, paint at most {look.Max(row => Math.Max(-row.Left, row.Right - row.Width)):0.#} points past an edge, the title {look.Min(row => row.Title):0.#} to {look.Max(row => row.Title):0.#} points wide.");
+}
 
 // Registers for this process the font files the iOS app's Info.plist lists under UIAppFonts,
 // and only those. The app is given a font only when its file is listed there: a file that is
@@ -4906,7 +5214,7 @@ static List<(double Left, double Right)> PaintedRows(SwiftView root, double widt
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
@@ -4959,8 +5267,13 @@ static (double Width, double Height, int Blocks) Issue463Painted(bool[][] mask, 
 
 // Draws a view in a real SwiftUI host and returns, for each pixel row, which of its pixels
 // are painted (not transparent: the host has no background of its own).
+// Issue 401: each drawing has a pool of its own and gives its bitmap back when it has been
+// read (HostMask). Before, a host's bitmap and what drawing it autoreleased were kept until the
+// program ended: a case that draws hundreds of rows grew the program by gigabytes, and with
+// the themed rows of issue 401 it aborted partway (see the pull request for the measurements).
 static bool[][] PaintedMask(SwiftView root, double width, double height)
 {
+    using var pool = new NSAutoreleasePool();
     var host = SwiftUIHost.CreateView(root);
     try
     {
@@ -5241,7 +5554,7 @@ static bool[][] HostMask(NSView host, double width, double height)
 {
     host.Frame = new CGRect(0, 0, width, height);
     host.LayoutSubtreeIfNeeded();
-    var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+    using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
         ?? throw new Exception("The host has no bitmap to draw in.");
     host.CacheDisplay(host.Bounds, bitmap);
     if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
@@ -5265,12 +5578,13 @@ static bool[][] HostMask(NSView host, double width, double height)
 // The height in points of everything a view paints in a real SwiftUI host of the given size.
 static double PaintedHeight(SwiftView root, double width, double height)
 {
+    using var pool = new NSAutoreleasePool();
     var host = SwiftUIHost.CreateView(root);
     try
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
@@ -5310,7 +5624,7 @@ static List<(double Left, double Right)> InkRows(SwiftView root, double width, d
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8)
@@ -5379,7 +5693,7 @@ static ((double Width, double Height) Painted, (double Width, double Height)? On
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (!bitmap.HasAlpha || bitmap.IsPlanar || bitmap.BitsPerSample != 8 || bitmap.BitsPerPixel != 32)
@@ -5447,7 +5761,7 @@ static double HeightOffCanvas(SwiftView root, double width, double height)
     {
         host.Frame = new CGRect(0, 0, width, height);
         host.LayoutSubtreeIfNeeded();
-        var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
+        using var bitmap = host.BitmapImageRepForCachingDisplayInRect(host.Bounds)
             ?? throw new Exception("The host has no bitmap to draw in.");
         host.CacheDisplay(host.Bounds, bitmap);
         if (bitmap.IsPlanar || bitmap.BitsPerSample != 8)

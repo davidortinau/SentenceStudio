@@ -17,15 +17,18 @@ namespace SentenceStudio.Api.Coach.Application;
 /// </para>
 /// <para>
 /// It reads the model's own reply only, and decides one thing: whether the session service asks
-/// the model once more. It never changes or refuses a reply, so a wrong yes costs one model call
-/// and a wrong no shows the reply as before.
+/// the model once more. It never changes or refuses a reply itself. A wrong no shows the reply as
+/// before. A wrong yes costs one model call, and the second reply is then shown and stored in
+/// place of the first, so a complete answer read as an announcement can be lost.
 /// </para>
 /// </remarks>
 public static class CoachEmptyAnnouncement
 {
     /// <summary>
     /// Phrases that say content follows. Matched in the last sentence only, case-insensitively.
-    /// One list for each of the two display languages that have one, English and Korean.
+    /// One list for each language the app offers as a first language
+    /// (<c>LearnerProfileOptions.Languages</c>): a learner who set no display language is written
+    /// to in their first one (issue 460).
     /// </summary>
     private static readonly string[] EnglishAnnouncingPhrases =
     [
@@ -34,9 +37,63 @@ public static class CoachEmptyAnnouncement
 
     private static readonly string[] KoreanAnnouncingPhrases = ["다음은", "다음과 같", "아래는", "아래와 같"];
 
-    private static readonly string[] AnnouncingPhrases = [.. EnglishAnnouncingPhrases, .. KoreanAnnouncingPhrases];
+    // A phrase is matched from where it starts, so "aquí tiene" is "aquí tienes" and "aquí
+    // tienen" too, "aquí está" is "aquí están", and "folgende" is "folgenden" and "Folgendes".
+    private static readonly string[] SpanishAnnouncingPhrases =
+    [
+        "aquí tiene", "aquí está", "aquí van", "a continuación", "los siguientes", "las siguientes"
+    ];
 
-    private static readonly char[] SentenceEnds = ['.', '!', '?', '。', '\n'];
+    private static readonly string[] FrenchAnnouncingPhrases =
+        ["voici", "ci-dessous", "comme suit", "suivants", "suivantes"];
+
+    private static readonly string[] GermanAnnouncingPhrases =
+        ["hier sind", "hier ist", "hier findest", "hier finden", "folgende", "wie folgt"];
+
+    private static readonly string[] JapaneseAnnouncingPhrases =
+        ["以下", "下記", "次の通り", "次のとおり", "次のよう", "こちらが"];
+
+    private static readonly string[] ChineseAnnouncingPhrases =
+        ["以下", "下面是", "如下", "下列", "这里是", "这里有", "這裡是", "這裡有"];
+
+    /// <summary>
+    /// In both of those lists, and two words in one: "the following" (以下は例文です。) and, after
+    /// what it bounds, "at most" (この表現はA2以下です。, 这个词的难度是A2以下。). Only the first
+    /// announces, so it is read only where <see cref="StandsFree"/> says nothing is bounded.
+    /// </summary>
+    private const string FollowingOrAtMost = "以下";
+
+    /// <summary>
+    /// What a Japanese sentence puts in front of a free-standing word: 例文は以下の通りです。,
+    /// 例文を以下に示します。 A level or a quantity ends in none of them (A2, N5, 3文字, それ).
+    /// </summary>
+    private static readonly char[] JapaneseParticles = ['は', 'が', 'を', 'に', 'で'];
+
+    /// <summary>The lists by the language of a tag: "es" is "es", "es-ES" and "es_MX".</summary>
+    private static readonly (string Language, string[] Phrases)[] PhrasesByLanguage =
+    [
+        ("en", EnglishAnnouncingPhrases),
+        ("ko", KoreanAnnouncingPhrases),
+        ("es", SpanishAnnouncingPhrases),
+        ("fr", FrenchAnnouncingPhrases),
+        ("de", GermanAnnouncingPhrases),
+        ("ja", JapaneseAnnouncingPhrases),
+        ("zh", ChineseAnnouncingPhrases)
+    ];
+
+    /// <summary>
+    /// The two lists a reply falls back to when it is not written in the display language. They
+    /// are what was read for every other display language before it had a list of its own.
+    /// </summary>
+    private static readonly string[] EnglishAndKoreanAnnouncingPhrases =
+        [.. EnglishAnnouncingPhrases, .. KoreanAnnouncingPhrases];
+
+    /// <summary>Every list: what is read before the learner's languages are known.</summary>
+    private static readonly string[] AnnouncingPhrases =
+        [.. PhrasesByLanguage.SelectMany(list => list.Phrases).Distinct(StringComparer.Ordinal)];
+
+    // The full-width marks end a sentence in Japanese and Chinese.
+    private static readonly char[] SentenceEnds = ['.', '!', '?', '。', '！', '？', '\n'];
 
     private static readonly char[] ContentLeads = [':', '：', '—'];
 
@@ -142,20 +199,22 @@ public static class CoachEmptyAnnouncement
     /// <summary>True when <paramref name="message"/> ends by announcing content and stops there.</summary>
     /// <param name="message">The text the learner would be shown.</param>
     /// <param name="displayLanguageTag">
-    /// The learner's display language. An announcement is written in it, so only that language's
-    /// phrases are read (issue 330): for a learner who reads English and studies Korean,
-    /// "You can say it like this. 다음은 제 차례예요." ends with the sentence asked for, and 다음은
-    /// announces nothing. With no tag, or one that is neither English nor Korean, both lists are
-    /// read, less the one <paramref name="targetLanguageTag"/> takes out. A closing colon
-    /// announces in any language.
+    /// The learner's display language. An announcement is written in it, so for English and
+    /// Korean only that language's phrases are read (issue 330): for a learner who reads English
+    /// and studies Korean, "You can say it like this. 다음은 제 차례예요." ends with the sentence
+    /// asked for, and 다음은 announces nothing. French, German, Spanish, Japanese and Chinese
+    /// read their own phrases (issue 460) and, with them, what any other display language
+    /// reads: the English and Korean lists, less the one <paramref name="targetLanguageTag"/>
+    /// takes out. A closing colon announces in any language.
     /// </param>
     /// <param name="targetLanguageTag">
     /// The language the learner studies. It is read only when the display language is neither
     /// English nor Korean (issue 360): a learner who reads Spanish and studies Korean is given
     /// "Puedes decirlo así. 다음은 제 차례예요.", and that Korean sentence is the one asked for.
     /// The reply is not written in the language studied, so that language's list is left out and
-    /// the other is kept, for a reply that fell back to it. With no tag, or one that is neither
-    /// English nor Korean, both lists are kept.
+    /// the other is kept, for a reply that fell back to it. When it is neither English nor
+    /// Korean, both of those lists are kept. With no tag for either language, every list is
+    /// read: the session service reads a reply that way before it knows the learner's languages.
     /// </param>
     public static bool Announces(
         string? message, string? displayLanguageTag = null, string? targetLanguageTag = null)
@@ -189,9 +248,17 @@ public static class CoachEmptyAnnouncement
                 at >= sentenceStart;
                 at = at == 0 ? -1 : body.LastIndexOf(phrase, at - 1, StringComparison.OrdinalIgnoreCase))
             {
-                if (at > sentenceStart && char.IsLetter(body[at - 1]))
+                if (at > sentenceStart && char.IsLetter(body[at - 1]) && !IsWrittenWithoutSpaces(phrase[0]))
                 {
-                    // The tail of another word ("where is", "there are").
+                    // The tail of another word ("where is", "there are"). Japanese and Chinese
+                    // put no space between words, so a phrase there follows the word before it
+                    // directly: 例文は以下の通りです。
+                    continue;
+                }
+
+                if (phrase == FollowingOrAtMost && !StandsFree(body, sentenceStart, at))
+                {
+                    // A level or a quantity, not an announcement: この表現はA2以下です。
                     continue;
                 }
 
@@ -329,6 +396,9 @@ public static class CoachEmptyAnnouncement
                 '“' => '”',
                 '「' => '」',
                 '『' => '』',
+                // French and Spanish, and German: «Aquí tienes tu café», „Hier ist Ihr Kaffee.“
+                '«' => '»',
+                '„' => '“',
                 '‘' => '’',
                 // A straight single mark opens only in front of a word and not after one
                 // ("don't", "learners'").
@@ -365,29 +435,72 @@ public static class CoachEmptyAnnouncement
     }
 
     /// <summary>
-    /// The announcing phrases of one display language. When it is neither English nor Korean,
-    /// the phrases of both, less those of the language studied when that is one of the two: a
-    /// sentence in it is what the learner asked for.
+    /// The announcing phrases read for one learner. English and Korean read their own list
+    /// (issue 330). Any other display language reads its own list when it has one (issue 460),
+    /// and with it the English and Korean lists, for a reply that fell back to one of them, less
+    /// the list of the language studied when that is one of the two: a sentence in it is what
+    /// the learner asked for (issue 360). With no tag at all every list is read.
     /// </summary>
     private static string[] PhrasesFor(string? displayLanguageTag, string? targetLanguageTag)
     {
-        if (CoachLanguageProfile.IsLanguage(displayLanguageTag, "en"))
+        var own = OwnPhrases(displayLanguageTag);
+        if (ReferenceEquals(own, EnglishAnnouncingPhrases) || ReferenceEquals(own, KoreanAnnouncingPhrases))
         {
-            return EnglishAnnouncingPhrases;
+            return own!;
         }
 
-        if (CoachLanguageProfile.IsLanguage(displayLanguageTag, "ko"))
+        if (string.IsNullOrWhiteSpace(displayLanguageTag) && string.IsNullOrWhiteSpace(targetLanguageTag))
         {
-            return KoreanAnnouncingPhrases;
+            return AnnouncingPhrases;
         }
 
-        if (CoachLanguageProfile.IsLanguage(targetLanguageTag, "en"))
-        {
-            return KoreanAnnouncingPhrases;
-        }
+        var fallBack = CoachLanguageProfile.IsLanguage(targetLanguageTag, "en") ? KoreanAnnouncingPhrases
+            : CoachLanguageProfile.IsLanguage(targetLanguageTag, "ko") ? EnglishAnnouncingPhrases
+            : EnglishAndKoreanAnnouncingPhrases;
 
-        return CoachLanguageProfile.IsLanguage(targetLanguageTag, "ko") ? EnglishAnnouncingPhrases : AnnouncingPhrases;
+        return own is null ? fallBack : [.. own, .. fallBack];
     }
+
+    /// <summary>The list of the tag's own language, or none when it has no list.</summary>
+    private static string[]? OwnPhrases(string? languageTag)
+    {
+        foreach (var (language, phrases) in PhrasesByLanguage)
+        {
+            if (CoachLanguageProfile.IsLanguage(languageTag, language))
+            {
+                return phrases;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// True when the word at <paramref name="at"/> bounds nothing in front of it: it starts the
+    /// sentence, or follows a clause mark, a colon or a Japanese particle. After anything else
+    /// (a level, a number, a counter, a noun) <see cref="FollowingOrAtMost"/> is "at most" and
+    /// the sentence is complete. Spaces and emphasis marks in front are stepped over: Chinese and
+    /// Japanese text often sets a Latin level off with a space ("A2 以下"). A use in the middle
+    /// of a Chinese sentence (请看以下例句。) is not told from a quantity and is left unread: a
+    /// wrong no shows the reply as written, and a wrong yes can replace a complete answer.
+    /// </summary>
+    private static bool StandsFree(string body, int sentenceStart, int at)
+    {
+        var before = at - 1;
+        while (before >= sentenceStart && (char.IsWhiteSpace(body[before]) || body[before] is '*' or '_' or '`'))
+        {
+            before--;
+        }
+
+        return before < sentenceStart
+            || Array.IndexOf(ClauseEnds, body[before]) >= 0
+            || Array.IndexOf(ContentLeads, body[before]) >= 0
+            || Array.IndexOf(JapaneseParticles, body[before]) >= 0;
+    }
+
+    /// <summary>Kana and Chinese characters: scripts that put no space between words.</summary>
+    private static bool IsWrittenWithoutSpaces(char letter) =>
+        letter is (>= '\u3040' and <= '\u30FF') or (>= '\u3400' and <= '\u9FFF');
 
     private static bool IsLatinLetter(char letter) => letter < '\u0250' && char.IsLetter(letter);
 

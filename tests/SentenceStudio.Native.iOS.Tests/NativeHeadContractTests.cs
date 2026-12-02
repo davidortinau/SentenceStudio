@@ -210,18 +210,10 @@ public sealed class NativeHeadContractTests
     {
         var source = File.ReadAllText(Path.Combine(
             HeadPath, "App/ApplicationController.Quiz.cs"));
-        static string Slice(string text, string from, string to)
-        {
-            var start = text.IndexOf(from, StringComparison.Ordinal);
-            Assert.True(start >= 0, from);
-            var end = text.IndexOf(to, start, StringComparison.Ordinal);
-            Assert.True(end > start, to);
-            return text[start..end];
-        }
 
         // Committed advances run on the presenter lifetime, so NextAsync can
         // return normally after a cancel; the head must re-check afterwards.
-        var auto = Slice(source, "private async Task RunAutoAdvanceAsync(",
+        var auto = SourceSlice.FromTo(source, "private async Task RunAutoAdvanceAsync(",
             "private void CancelAutoAdvance()");
         var next = auto.IndexOf("await quiz.NextAsync(expectedTurnId", StringComparison.Ordinal);
         Assert.True(next >= 0);
@@ -231,7 +223,7 @@ public sealed class NativeHeadContractTests
         Assert.True(guard < auto.IndexOf("_quizState = state;", StringComparison.Ordinal));
         Assert.Contains("!ReferenceEquals(_quiz, quiz)", auto[guard..]);
 
-        var manual = Slice(source, "private async Task AdvanceQuizAsync()",
+        var manual = SourceSlice.FromTo(source, "private async Task AdvanceQuizAsync()",
             "private void PlayQuizAudio(");
         var awaited = manual.LastIndexOf("await quiz.NextAsync(", StringComparison.Ordinal);
         var manualGuard = manual.IndexOf(
@@ -294,18 +286,10 @@ public sealed class NativeHeadContractTests
     {
         var source = File.ReadAllText(Path.Combine(
             HeadPath, "App/ApplicationController.Quiz.cs"));
-        static string Slice(string text, string from, string to)
-        {
-            var start = text.IndexOf(from, StringComparison.Ordinal);
-            Assert.True(start >= 0, from);
-            var end = text.IndexOf(to, start, StringComparison.Ordinal);
-            Assert.True(end > start, to);
-            return text[start..end];
-        }
 
         // The answer is scoped to the Ready turn it was typed for: a new turn
         // id clears the text, focus, and correction flag so Submit is disabled.
-        var clear = Slice(source, "private void ClearQuizAnswerForNewTurn()",
+        var clear = SourceSlice.FromTo(source, "private void ClearQuizAnswerForNewTurn()",
             "private void AdvanceQuiz()");
         Assert.Contains("Phase: NativePhase.Ready, TurnId: { } turnId", clear);
         Assert.Contains("string.Equals(_quizAnswerTurnId, turnId", clear);
@@ -314,7 +298,7 @@ public sealed class NativeHeadContractTests
         Assert.Contains("_quizCorrectionCompleted = false;", clear);
 
         // Auto-advance (the reported carry-over) clears before publishing.
-        var auto = Slice(source, "private async Task RunAutoAdvanceAsync(",
+        var auto = SourceSlice.FromTo(source, "private async Task RunAutoAdvanceAsync(",
             "private void CancelAutoAdvance()");
         var assigned = auto.LastIndexOf("_quizState = state;", StringComparison.Ordinal);
         var cleared = auto.IndexOf("ClearQuizAnswerForNewTurn();", assigned,
@@ -322,13 +306,13 @@ public sealed class NativeHeadContractTests
         Assert.True(assigned >= 0 && cleared > assigned);
         Assert.True(cleared < auto.IndexOf("Publish();", assigned, StringComparison.Ordinal));
 
-        var manual = Slice(source, "private async Task AdvanceQuizAsync()",
+        var manual = SourceSlice.FromTo(source, "private async Task AdvanceQuizAsync()",
             "private void PlayQuizAudio(");
         Assert.Contains("ClearQuizAnswerForNewTurn();", manual);
 
         // Every render re-checks, so resume/retry/continue paths cannot carry
         // a previous answer into a new turn either.
-        var render = Slice(source, "internal SwiftView RenderQuiz(SourceUiStyle style)",
+        var render = SourceSlice.FromTo(source, "internal SwiftView RenderQuiz(SourceUiStyle style)",
             "new QuizViewInputs(_answer");
         Assert.Contains("ClearQuizAnswerForNewTurn();", render);
     }
@@ -338,12 +322,8 @@ public sealed class NativeHeadContractTests
     {
         var source = File.ReadAllText(Path.Combine(
             HeadPath, "App/ApplicationController.Quiz.cs"));
-        var start = source.IndexOf("private async Task BackFromQuizAsync()", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        var end = source.IndexOf("private async Task RetryQuizAsync()", start,
-            StringComparison.Ordinal);
-        Assert.True(end > start);
-        var back = source[start..end];
+        var back = SourceSlice.FromTo(source, "private async Task BackFromQuizAsync()",
+            "private async Task RetryQuizAsync()");
 
         Assert.DoesNotContain("NativePhase.ResumeChoice", back);
         Assert.Equal(1, back.Split("await _quiz.BackAsync(",
@@ -360,12 +340,8 @@ public sealed class NativeHeadContractTests
     {
         var feature = File.ReadAllText(Path.Combine(
             HeadPath, "Features", "Quiz", "QuizQuestionView.cs"));
-        var questionStart = feature.IndexOf(
-            "internal static void Add(", StringComparison.Ordinal);
-        var feedbackStart = feature.IndexOf(
-            "private static SwiftView QuizChoice(", StringComparison.Ordinal);
-        Assert.True(questionStart >= 0 && feedbackStart > questionStart);
-        var question = feature[questionStart..feedbackStart];
+        var question = SourceSlice.Between(feature, "internal static void Add(",
+            "private static SwiftView QuizChoice(");
 
         var term = question.IndexOf(
             "native.quiz.correct-answer", StringComparison.Ordinal);
@@ -388,11 +364,8 @@ public sealed class NativeHeadContractTests
             File.ReadAllText(Path.Combine(
                 HeadPath, "App/ApplicationController.Quiz.cs")));
         var app = File.ReadAllText(Path.Combine(HeadPath, "App/ApplicationController.Quiz.cs"));
-        var selectStart = app.IndexOf("SelectChoice: value =>", StringComparison.Ordinal);
-        var selectEnd = app.IndexOf("PlayPrompt:", selectStart, StringComparison.Ordinal);
-        Assert.True(selectStart >= 0 && selectEnd > selectStart);
         var selectChoice = System.Text.RegularExpressions.Regex.Replace(
-            app[selectStart..selectEnd], @"\s+", " ");
+            SourceSlice.FromTo(app, "SelectChoice: value =>", "PlayPrompt:"), @"\s+", " ");
         Assert.Contains(
             "if (_busy || _quizState.Phase != NativePhase.Ready || !_quizState.CanSubmit) return;",
             selectChoice);

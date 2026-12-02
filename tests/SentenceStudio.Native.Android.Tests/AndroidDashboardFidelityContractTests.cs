@@ -32,8 +32,7 @@ public sealed class AndroidDashboardFidelityContractTests
         var insight = Source("AndroidSliceShell.Dashboard.Insight.Compose.cs");
         Assert.Contains("new Icon(ResourceMediaIcon(resource.MediaType),", compose);
         foreach (var media in new[] { "\"Video\"", "\"Podcast\"", "\"Text\"", "\"Vocabulary List\"", "_ =>" })
-            Assert.Contains(media, insight[insight.IndexOf("ResourceMediaIcon(string? mediaType)",
-                StringComparison.Ordinal)..]);
+            Assert.Contains(media, SourceSlice.From(insight, "ResourceMediaIcon(string? mediaType)"));
         Assert.Contains("Localize(\"Dashboard_StrugglingWith\"), Icons.Default.Warning", compose);
         Assert.Contains("palette.WarningText, palette, \"struggling\"", compose);
         Assert.Contains("palette.SecondaryText, palette, \"new\"", compose);

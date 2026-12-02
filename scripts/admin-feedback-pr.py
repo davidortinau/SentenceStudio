@@ -154,6 +154,11 @@ POLL_SECONDS = 30
 # workflow on main's newest commit whichever pull request they read.
 REVIEW_CHECK = "Merge recommendation"
 REVIEW_WORKFLOW = ".github/workflows/pr-review.lock.yml"
+# The workflow that keeps the reviewer's recommendation at the top of a pull request's
+# description (scripts/admin-feedback-recommendation.py) runs on every push to a pull request
+# and hangs its job on that pull request's head. It is not CI either.
+DESCRIPTION_WORKFLOW = ".github/workflows/pr-recommendation.yml"
+NOT_CI = (REVIEW_WORKFLOW, DESCRIPTION_WORKFLOW)
 REVIEW_WORDS = {"success": "merge", "failure": "fix first", "action_required": "your call",
                 "neutral": "not reviewed"}
 # The reviewer posts its one review under GitHub Actions' own login, which neither a fix
@@ -615,7 +620,7 @@ SEEN_REVIEWS = {}
 
 def check_runs(ref, aside=()):
     """The CI checks on a commit. The reviewer's verdict is not one, and neither are the jobs of
-    the reviewer's own workflow (aside: their check suites, from workflows())."""
+    the workflows in NOT_CI (aside: their check suites, from workflows())."""
     runs = gh_lines(
         "api", f"repos/{REPO}/commits/{ref}/check-runs?per_page=100", "--paginate", "--jq",
         ".check_runs[] | {id, name, status, conclusion, url: .html_url, suite: .check_suite.id,"
@@ -752,9 +757,10 @@ def workflows(sha):
     # so one commit of main can collect more than a hundred runs in a few hours.
     runs = gh_lines("api", f"repos/{REPO}/actions/runs?head_sha={sha}&per_page=100", "--paginate", "--jq",
                     ".workflow_runs[] | {id, name, status, conclusion, url: .html_url, path, suite: .check_suite_id}")
-    # The reviewer's runs are left out, and their check suites named so their jobs can be too.
-    aside = {run["suite"] for run in runs if run.get("path") == REVIEW_WORKFLOW and run.get("suite")}
-    runs = [run for run in runs if run.get("path") != REVIEW_WORKFLOW]
+    # The reviewer's runs, and those of the workflow that writes its recommendation into the
+    # description, are left out, and their check suites named so their jobs can be too.
+    aside = {run["suite"] for run in runs if run.get("path") in NOT_CI and run.get("suite")}
+    runs = [run for run in runs if run.get("path") not in NOT_CI]
     finished = bool(runs) and all(run.get("status") == "completed" for run in runs)
     # A workflow can run more than once on a commit; its newest run is the one that counts.
     newest = {}

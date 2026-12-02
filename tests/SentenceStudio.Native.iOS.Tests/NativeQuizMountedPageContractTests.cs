@@ -17,10 +17,8 @@ public sealed class NativeQuizMountedPageContractTests
     public void AnUpdateOfTheOpenQuiz_DrawsANewPageOnlyWhenTheMountedOneIsNotKept()
     {
         var scene = ReadHead("App/ApplicationScene.cs");
-        var start = scene.IndexOf("private void UpdateQuiz()", StringComparison.Ordinal);
-        var end = scene.IndexOf("private void StartQuizProgressIfGraded()", StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start);
-        var update = scene[start..end];
+        var update = SourceSlice.Between(scene, "private void UpdateQuiz()",
+            "private void StartQuizProgressIfGraded()");
 
         var replace = update.IndexOf("Replace(_quizSlot,", StringComparison.Ordinal);
         Assert.True(replace >= 0);

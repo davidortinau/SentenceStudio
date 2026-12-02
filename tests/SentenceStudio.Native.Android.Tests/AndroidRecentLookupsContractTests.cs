@@ -18,7 +18,7 @@ public sealed class AndroidRecentLookupsContractTests
         Assert.Contains("if (IsRecentLookupsShown)\n            return RecentLookupsPage(palette);", vocabulary);
 
         var more = Source("AndroidSliceShell.More.cs");
-        var vocabularyBack = more[more.IndexOf("case MoreScreen.Vocabulary when", StringComparison.Ordinal)..];
+        var vocabularyBack = SourceSlice.From(more, "case MoreScreen.Vocabulary when");
         Assert.True(vocabularyBack.IndexOf("HandleRecentLookupsBack()", StringComparison.Ordinal)
             < vocabularyBack.IndexOf("vocabulary.IsFormOpen", StringComparison.Ordinal));
         Assert.Contains("CloseRecentLookups();", more);

@@ -32,6 +32,8 @@
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Sam/SamFloatingEntry.cs"
              Link="Features/SamFloatingEntry.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Quiz/*.cs" LinkBase="Features/Quiz" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Onboarding/*.cs"
+             LinkBase="Features/Onboarding" />
     <!-- The Sam stream (issue 335: the row of links under a reply), and the shared strings its persona reads. -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Sam/SamView.cs"
              Link="Features/SamView.cs" />
@@ -96,6 +98,9 @@
              Link="Features/Activities/TranslationScreen.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/MinimalPairsScreen.cs"
              Link="Features/Activities/MinimalPairsScreen.cs" />
+    <!-- Number Drill, whose summary ends with a row of two buttons (issue 462). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/NumberDrillScreen.cs"
+             Link="Features/Activities/NumberDrillScreen.cs" />
     <!-- The Shadowing screen, whose waveform seeks on a touch (issue 489). -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Activities/ShadowingScreen.cs"
              Link="Features/Activities/ShadowingScreen.cs" />
@@ -106,8 +111,6 @@
          (issue 464). -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Sam/SamSettingsView.cs"
              Link="Features/SamSettingsView.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Onboarding/OnboardingView.cs"
-             Link="Features/Onboarding/OnboardingView.cs" />
     <!-- The fonts the flatly, vapor and sketchy themes name
          (SourceUiAppearance.FontPostScriptName). The iOS app bundles the same files and lists
          them in its Info.plist; this program registers them when it starts (Main.cs), so a

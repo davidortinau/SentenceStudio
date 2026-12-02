@@ -79,6 +79,69 @@ public sealed class SourceSliceTests
     }
 
     [Fact]
+    public void FromTo_GivesWhatTheIndexVariablesGave_WithTheEndSearchedFromTheStart()
+    {
+        // "void " is also in the source before the start marker: the end is the one after it.
+        var start = Sample.IndexOf("Second(", StringComparison.Ordinal);
+        var end = Sample.IndexOf("}", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+
+        Assert.Equal(Sample[start..end], SourceSlice.FromTo(Sample, "Second(", "}"));
+        Assert.Equal("Second() { two(); ", SourceSlice.FromTo(Sample, "Second(", "}"));
+        // Where the end is only after the start, it is what Between gives.
+        Assert.Equal(SourceSlice.Between(Sample, "void First(", "void Second("),
+            SourceSlice.FromTo(Sample, "void First(", "void Second("));
+    }
+
+    [Fact]
+    public void FromTo_AMissingStartMarker_FailsByNamingTheMarkerAndTheSource()
+    {
+        var controller = Sample;
+
+        // The index variables threw here: IndexOf(end, -1) is an ArgumentOutOfRangeException.
+        var failure = Assert.ThrowsAny<XunitException>(
+            () => SourceSlice.FromTo(controller, "Task BackFromQuizAsync()", "void Second("));
+
+        Assert.Contains("start marker \"Task BackFromQuizAsync()\"", failure.Message);
+        Assert.Contains("was not found in 'controller'", failure.Message);
+    }
+
+    [Fact]
+    public void FromTo_AMissingEndMarker_FailsByNamingBothMarkersAndTheSource()
+    {
+        var controller = Sample;
+
+        var failure = Assert.ThrowsAny<XunitException>(
+            () => SourceSlice.FromTo(controller, "void First(", "Task RetryQuizAsync()"));
+
+        Assert.Contains("end marker \"Task RetryQuizAsync()\" was not found after the start marker "
+            + "\"void First(\" in 'controller'", failure.Message);
+        Assert.Contains("renamed, moved or removed", failure.Message);
+    }
+
+    [Fact]
+    public void FromTo_AnEndMarkerOnlyBeforeTheStartMarker_FailsBySayingTheCodeWasReordered()
+    {
+        var failure = Assert.ThrowsAny<XunitException>(
+            () => SourceSlice.FromTo(Sample, "void Second(", "void First("));
+
+        Assert.Contains("end marker \"void First(\" was not found after the start marker "
+            + "\"void Second(\" in 'Sample'", failure.Message);
+        Assert.Contains("only before the start marker", failure.Message);
+    }
+
+    [Fact]
+    public void FromTo_FailsWhenBothMarkersStartAtTheSamePlace_AsTheIndexVariablesDid()
+    {
+        // The slices this replaces asserted end > start, so an empty slice was a failure.
+        var failure = Assert.ThrowsAny<XunitException>(
+            () => SourceSlice.FromTo(Sample, "void First(", "void First() {"));
+
+        Assert.Contains("end marker \"void First() {\" begins where the start marker "
+            + "\"void First(\" does in 'Sample'", failure.Message);
+    }
+
+    [Fact]
     public void AMarkerWithALineBreak_IsShownOnOneLine()
     {
         var failure = Assert.ThrowsAny<XunitException>(
