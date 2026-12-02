@@ -102,6 +102,12 @@
     <!-- The adapter that finds and plays a word's clip (issue 356: the word page's speaker). -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeQuizMedia.cs"
              Link="Platform/NativeQuizMedia.cs" />
+    <!-- Sam's settings and onboarding, whose rows of buttons issue 363 listed and did not draw
+         (issue 464). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Sam/SamSettingsView.cs"
+             Link="Features/SamSettingsView.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Onboarding/OnboardingView.cs"
+             Link="Features/Onboarding/OnboardingView.cs" />
     <!-- The fonts the flatly, vapor and sketchy themes name
          (SourceUiAppearance.FontPostScriptName). The iOS app bundles the same files and lists
          them in its Info.plist; this program registers them when it starts (Main.cs), so a

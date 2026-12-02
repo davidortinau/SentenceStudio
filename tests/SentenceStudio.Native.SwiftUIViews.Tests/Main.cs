@@ -4318,6 +4318,9 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 429, the Import Content page: its type buttons and result filter take the new
     // width's columns when the phone turns (Issue429ImportCases.cs).
     .. Issue429ImportCases.Cases(PaintedMask, HostMask),
+    // Issue 464, the rows of buttons in Sam's settings and onboarding: each fits its Form row
+    // or goes one under another (Issue464ButtonRowCases.cs).
+    .. Issue464ButtonRowCases.Cases(Parent, ButtonRowFit),
 ];
 
 // Run by the case above against another folder: the fonts case and no other.
