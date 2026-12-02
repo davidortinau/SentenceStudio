@@ -33,9 +33,10 @@ public sealed class NativeOnboardingContractTests
         Assert.Contains("_ = LoadOnboardingNamesAsync(auth, targetLanguage, load);", onboarding);
         Assert.Contains("private async Task LoadOnboardingNamesAsync(", onboarding);
         Assert.Contains("_onboardingDraft = _onboardingDraft with { Name = name };", onboarding);
-        // Names arriving while the learner types keep the field focused.
-        Assert.Contains("var focusedId = FindFocusedInput(_onboardingSlot!)?.AccessibilityIdentifier;",
-            scene);
+        // Names arriving while the learner types keep the field itself (issue 446); a page
+        // that is drawn again for another reason gives its field the focus the old one had.
+        Assert.Contains("var focused = FindFocusedInput(_onboardingSlot!);", scene);
+        Assert.Contains("var focusedId = focused?.AccessibilityIdentifier;", scene);
 
         Assert.Contains("_auth.BeginOnboardingForMissingTargetLanguageAsync(_lifetime.Token)", onboarding);
         Assert.Contains("if (!await RouteToOnboardingForMissingTargetLanguageAsync())", app);

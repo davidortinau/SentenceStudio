@@ -20,6 +20,7 @@ using SentenceStudio.Native.iOS.Features.Browse;
 using SentenceStudio.Native.iOS.Features.Import;
 using SentenceStudio.Native.iOS.Features.LearningResources;
 using SentenceStudio.Native.iOS.Features.Lookups;
+using SentenceStudio.Native.iOS.Features.Onboarding;
 using SentenceStudio.Native.iOS.Features.Quiz;
 using SentenceStudio.Native.iOS.Features.Sam;
 using SentenceStudio.Native.iOS.Features.Vocabulary;
@@ -268,6 +269,151 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         // The field lost its focus (the learner put the keyboard away).
         field.FocusRequested = false;
         Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
+    }),
+    ("Onboarding name step: suggested names arriving keep the field the learner is typing in (issue 446)", () =>
+    {
+        var draft = new NativeOnboardingDraft(string.Empty, "English", "Korean");
+        OnboardingPageSource Source(string name, bool loading, params string[] names) =>
+            new(style, style.ViewportWidth, style.DynamicType, "en-US", OnboardingView.NameStep,
+                draft with { Name = name }, ErrorKey: null, PendingSync: false, Busy: false,
+                ContentStepsDone: 0, CreatingStarter: false, loading, [.. names]);
+        // The name step as it opens: nothing typed, the names still loading.
+        SwiftView? nextButton = null;
+        using var page = OnboardingView.Page(style, OnboardingView.NameStep, draft,
+            errorKey: null, pendingSync: false, busy: false, contentStepsDone: 0,
+            creatingStarter: false, Text, changed: _ => { }, back: () => { }, next: () => { },
+            finish: _ => { }, signOut: () => { }, registerNext: button => nextButton = button,
+            suggestions: new(true, [], _ => { }));
+        SwiftView? Form(SwiftView node) => node.Kind == "form"
+            ? node : node.Children.Select(Form).FirstOrDefault(found => found is not null);
+        var form = Form(page)!;
+        int SectionOf(string id) => form.Children.ToList().FindIndex(
+            section => Find(section, id) is not null);
+        var field = Find(page, OnboardingView.NameFieldId)!;
+        var mounted = Source(string.Empty, loading: true);
+        Assert(Find(page, "native.onboarding.names.loading") is not null);
+
+        // Nobody is in the field: every update draws the page again, as before.
+        Assert(OnboardingPageSource.UpdateFor(mounted, Source(string.Empty, loading: true), null)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, Source(string.Empty, loading: true), field)
+            == OnboardingPageUpdate.Replace);
+
+        // The learner tapped it and typed; the bridge writes both back to the mounted field
+        // and the controller's draft has the name (typing on this step draws nothing).
+        field.FocusRequested = true;
+        field.Text = "Dav";
+        // A publish from elsewhere in the app: the same page.
+        Assert(OnboardingPageSource.UpdateFor(mounted, Source("Dav", loading: true), field)
+            == OnboardingPageUpdate.Keep);
+
+        // The names arrive: only their rows differ.
+        var arrived = Source("Dav", loading: false, "Minjun", "Seoyeon");
+        Assert(OnboardingPageSource.UpdateFor(mounted, arrived, field)
+            == OnboardingPageUpdate.Suggestions);
+        var sections = form.Children.Count;
+        var chosen = string.Empty;
+        Assert(OnboardingView.ReplaceSuggestions(page, style,
+            new(false, ["Minjun", "Seoyeon"], name => chosen = name), busy: false, Text));
+        // The field the learner is in is the one still mounted, with its focus and its text,
+        // and so is the Next button the controller enables as the learner types.
+        Assert(ReferenceEquals(Find(page, OnboardingView.NameFieldId), field));
+        Assert(field.FocusRequested && field.Text == "Dav");
+        Assert(ReferenceEquals(Find(page, "native.onboarding.next"), nextButton));
+        // The spinner's Section gave its place, right under the field's, to the names.
+        Assert(Find(page, "native.onboarding.names.loading") is null);
+        Assert(form.Children.Count == sections);
+        Assert(SectionOf("native.onboarding.names.0") == SectionOf(OnboardingView.NameFieldId) + 1);
+        Assert(SectionOf("native.onboarding.names.1") == SectionOf("native.onboarding.names.0"));
+        Assert(SectionOf("native.onboarding.back") == SectionOf("native.onboarding.names.0") + 1);
+        Assert(AllText(form.Children[SectionOf("native.onboarding.names.0")]).Contains("Seoyeon"));
+
+        // The learner taps a suggested name with the keyboard up: the row's own action reports
+        // it, and the controller puts it in the draft and publishes. The page was built before
+        // anything was typed, so its Next button is still as it was drawn (the controller
+        // enables it as the learner types, outside this page).
+        Find(page, "native.onboarding.names.1")!.InvokeAction();
+        Assert(chosen == "Seoyeon");
+        var picked = Source("Seoyeon", loading: false, "Minjun", "Seoyeon");
+        Assert(OnboardingPageSource.UpdateFor(arrived, picked, field) == OnboardingPageUpdate.Name);
+        Assert(!nextButton!.IsEnabled);
+        Assert(OnboardingView.ShowChosenName(page, draft with { Name = "Seoyeon" }, busy: false));
+        // The mounted field shows the name and keeps its focus, Next follows the name, and
+        // the names stay where they were: nothing was mounted anew.
+        Assert(ReferenceEquals(Find(page, OnboardingView.NameFieldId), field));
+        Assert(field.FocusRequested && field.Text == "Seoyeon");
+        Assert(ReferenceEquals(Find(page, OnboardingView.NextButtonId), nextButton));
+        Assert(nextButton.IsEnabled);
+        Assert(form.Children.Count == sections);
+        Assert(SectionOf("native.onboarding.names.1") == SectionOf(OnboardingView.NameFieldId) + 1);
+        // The update after it would draw the same page.
+        Assert(OnboardingPageSource.UpdateFor(arrived, picked, field) == OnboardingPageUpdate.Keep);
+        // A busy action leaves Next off whatever the name.
+        Assert(OnboardingView.ShowChosenName(page, draft with { Name = "Seoyeon" }, busy: true));
+        Assert(!nextButton.IsEnabled);
+        // The learner clears the name and types their own again.
+        field.Text = "Dav";
+
+        // The same names again (another publish): nothing to change.
+        Assert(OnboardingPageSource.UpdateFor(
+            arrived, Source("Dav", loading: false, "Minjun", "Seoyeon"), field)
+            == OnboardingPageUpdate.Keep);
+        // No names (the load failed, source: the step falls back to none): their Section goes
+        // and nothing else does.
+        Assert(OnboardingPageSource.UpdateFor(arrived, Source("Dav", loading: false), field)
+            == OnboardingPageUpdate.Suggestions);
+        Assert(OnboardingView.ReplaceSuggestions(page, style, new(false, [], _ => { }),
+            busy: false, Text));
+        Assert(form.Children.Count == sections - 1);
+        Assert(Find(page, "native.onboarding.names.0") is null);
+        Assert(SectionOf("native.onboarding.back") == SectionOf(OnboardingView.NameFieldId) + 1);
+        Assert(ReferenceEquals(Find(page, OnboardingView.NameFieldId), field));
+        // And a second time with none: still nothing else is taken out.
+        Assert(OnboardingView.ReplaceSuggestions(page, style, null, busy: false, Text));
+        Assert(form.Children.Count == sections - 1);
+
+        // Each of these draws something else, so the page is drawn again.
+        var typing = Source("Dav", loading: true);
+        Assert(OnboardingPageSource.UpdateFor(null, typing, field) == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { Step = 4 }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { Busy = true }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted,
+            typing with { ErrorKey = "NativeOnboarding_SaveFailed" }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { PendingSync = true }, field)
+            == OnboardingPageUpdate.Replace);
+        // The name and the names differ at once (no caller does both in one update).
+        Assert(OnboardingPageSource.UpdateFor(mounted,
+            Source("Minjun", loading: false, "Minjun", "Seoyeon"), field)
+            == OnboardingPageUpdate.Replace);
+        // A turn of the device, a text size, a theme (a new style) or a language.
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { ViewportWidth = 874 }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted,
+            typing with { DynamicType = SwiftDynamicTypeSize.Accessibility5 }, field)
+            == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with {
+            Style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402) },
+            field) == OnboardingPageUpdate.Replace);
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing with { Culture = "ko-KR" }, field)
+            == OnboardingPageUpdate.Replace);
+        // The field lost its focus (the learner put the keyboard away).
+        field.FocusRequested = false;
+        Assert(OnboardingPageSource.UpdateFor(mounted, typing, field) == OnboardingPageUpdate.Replace);
+        // A name chosen with the keyboard down draws a new page, as before.
+        Assert(OnboardingPageSource.UpdateFor(arrived, picked, field) == OnboardingPageUpdate.Replace);
+
+        // A page of another step has no name field: nothing is changed in it.
+        using var welcome = OnboardingView.Page(style, 0, draft, errorKey: null,
+            pendingSync: false, busy: false, contentStepsDone: 0, creatingStarter: false, Text,
+            changed: _ => { }, back: () => { }, next: () => { }, finish: _ => { },
+            signOut: () => { }, registerNext: _ => { });
+        Assert(!OnboardingView.ReplaceSuggestions(welcome, style,
+            new(false, ["Minjun"], _ => { }), busy: false, Text));
+        Assert(Find(welcome, "native.onboarding.names.0") is null);
+        Assert(!OnboardingView.ShowChosenName(welcome, draft with { Name = "Minjun" }, busy: false));
     }),
     ("Quiz sentence: an update that draws the same page keeps the editor the learner is in (issue 444)", () =>
     {
