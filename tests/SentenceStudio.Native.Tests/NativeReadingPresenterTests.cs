@@ -460,6 +460,124 @@ public sealed class NativeReadingPresenterTests
         Assert.Equal(" weather\n", stored.NativeLanguageTerm);
     }
 
+    [Theory]
+    [InlineData("날씨가\n")]
+    [InlineData(" 날씨가")]
+    [InlineData("\t날씨가 \r\n")]
+    public async Task PassageWord_AResourceWordWhoseTermIsStoredWithWhiteSpace_IsMarkedAndOpensItsOwnMeaning(
+        string storedTerm)
+    {
+        // Issue 482: a passage word was matched to a resource word by the exact stored term, so
+        // a word stored with a line break after its term or a space before it was not marked as
+        // vocabulary, and its tap went to the lookup (the translator, which needs the network)
+        // where the resource's own meaning should open at once.
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedReadingAsync(fixture, owner);
+        using (var scope = fixture.Scope())
+        {
+            // Written past SaveChanges, which trims a term it writes (issue 357): this is a row
+            // from before that, or one that arrived another way.
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Equal(1, await db.VocabularyWords.Where(word => word.Id == ReadingWordId(owner))
+                .ExecuteUpdateAsync(set => set.SetProperty(word => word.TargetLanguageTerm, storedTerm)));
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslator("from the translator");
+        using var reading = Presenter(fixture, new ScratchAudioSource(), new ScratchPlayerFactory(), ai);
+        var state = await reading.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await reading.AudioTask;
+        var token = state.Sentences.SelectMany(sentence => sentence.Tokens)
+            .Single(item => item.Text == "날씨가");
+
+        Assert.True(token.IsVocabulary);
+        Assert.Equal(ReadingWordId(owner), token.VocabularyWordId);
+
+        state = await reading.TapWordAsync(token.Id);
+
+        Assert.Equal(new NativeReadingWordPanel("날씨가", "weather", false, true, false), state.WordPanel);
+        Assert.Equal(0, ai.Calls);
+
+        using var after = fixture.Scope();
+        var stored = await after.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .VocabularyWords.AsNoTracking().SingleAsync(word => word.Id == ReadingWordId(owner));
+        Assert.Equal(storedTerm, stored.TargetLanguageTerm);
+    }
+
+    [Fact]
+    public async Task PassageWord_ATermStoredCleanAndAgainWithWhiteSpace_IsTheCleanWords()
+    {
+        // Issue 482: a word stored clean keeps the token it had before; a second resource word
+        // with the same term stored with white space does not take it, whichever comes first.
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedReadingAsync(fixture, owner);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            foreach (var id in new[] { "a-padded-before", "z-padded-after" })
+            {
+                db.VocabularyWords.Add(new VocabularyWord
+                {
+                    Id = id, TargetLanguageTerm = "placeholder", NativeLanguageTerm = "padded",
+                    Language = "Korean", UserProfileId = owner
+                });
+                db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
+                {
+                    Id = $"mapping-{id}", ResourceId = fixture.ResourceId(owner), VocabularyWordId = id
+                });
+            }
+            await db.SaveChangesAsync();
+            Assert.Equal(2, await db.VocabularyWords.Where(word => word.NativeLanguageTerm == "padded")
+                .ExecuteUpdateAsync(set => set.SetProperty(word => word.TargetLanguageTerm, "날씨가\n")));
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslator("from the translator");
+        using var reading = Presenter(fixture, new ScratchAudioSource(), new ScratchPlayerFactory(), ai);
+        var state = await reading.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await reading.AudioTask;
+        var token = state.Sentences.SelectMany(sentence => sentence.Tokens)
+            .Single(item => item.Text == "날씨가");
+
+        Assert.Equal(ReadingWordId(owner), token.VocabularyWordId);
+        state = await reading.TapWordAsync(token.Id);
+        Assert.Equal("weather", state.WordPanel!.Definition);
+        Assert.Equal(0, ai.Calls);
+    }
+
+    [Fact]
+    public async Task WordTap_APassageWordWithAnApostropheAfterIt_OpensTheResourceWordStoredWithWhiteSpace()
+    {
+        // Issue 482, the second exact match: a passage word that ends in an apostrophe is not a
+        // resource word's token, and its tap looks the word without the apostrophe up among the
+        // resource's words before it goes to the lookup. That too compared the stored term.
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedReadingAsync(fixture, owner);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var resource = await db.LearningResources.SingleAsync(item => item.Id == fixture.ResourceId(owner));
+            resource.Transcript = "오늘은 날씨가' 좋아요.";
+            await db.SaveChangesAsync();
+            Assert.Equal(1, await db.VocabularyWords.Where(word => word.Id == ReadingWordId(owner))
+                .ExecuteUpdateAsync(set => set.SetProperty(word => word.TargetLanguageTerm, "날씨가\n")));
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslator("from the translator");
+        using var reading = Presenter(fixture, new ScratchAudioSource(), new ScratchPlayerFactory(), ai);
+        var state = await reading.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await reading.AudioTask;
+        var token = state.Sentences.SelectMany(sentence => sentence.Tokens)
+            .Single(item => item.Text == "날씨가'");
+        Assert.False(token.IsVocabulary);
+
+        state = await reading.TapWordAsync(token.Id);
+
+        Assert.Equal(new NativeReadingWordPanel("날씨가", "weather", false, true, false), state.WordPanel);
+        Assert.Equal(0, ai.Calls);
+    }
+
     private static async Task SeedReadingAsync(NativeSliceFixture fixture, string owner)
     {
         await fixture.SeedAsync(owner, wordCount: 0);
