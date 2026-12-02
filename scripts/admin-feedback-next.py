@@ -322,6 +322,16 @@ def record(number, issue, source, appetite):
         items, dropped = None, 0
         problem = f"The session's list of what is next could not be read ({error})"
     earlier = [{"title": item["title"], "body": item["body"], "kind": kind_of(item)} for item in kept["items"]] if kept else []
+    # A list that could not be read, or a first pass that left no file at all, may have held
+    # what is left of the issue: marked, so that the check does not merge the pull request
+    # itself (scripts/admin-feedback-merge.py, list_says). A list that was read takes the
+    # mark off, an empty one included.
+    folder().mkdir(parents=True, exist_ok=True)
+    unread = folder() / f"{int(number)}.unread"
+    if items is not None:
+        unread.unlink(missing_ok=True)
+    elif problem or not kept:
+        unread.touch()
     if items is not None and items != earlier:
         if not items:
             path_of(number).unlink(missing_ok=True)
@@ -576,9 +586,9 @@ def file_one(kept, appetite):
         # What to file: what he asked for by number, and what starts by itself. An item the
         # bar already set aside (a title an open follow-up has, or held at the ceiling) waits
         # for his word from then on, so a list with nothing to file asks GitHub nothing more.
+        aside = lambda item: appetite == "bar" and (item.get("same_as") or item.get("held"))
         todo = [(n, item) for n, item in waiting(kept)
-                if n in start or (not asked and by_itself(item, appetite)
-                                  and not item.get("same_as") and not item.get("held"))]
+                if n in start or (not asked and by_itself(item, appetite) and not aside(item))]
         if todo:
             # The comment that showed him the list has to be as the check posted it.
             if not as_posted(kept):

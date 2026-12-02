@@ -600,6 +600,33 @@ class NextTests(unittest.TestCase):
         self.assertEqual([title for title, _ in self.github.issues()], ["Task 1", "Task 2"])
         self.assertIsNone(nxt.load(267))
 
+    def test_a_list_that_could_not_be_read_or_was_never_written_is_marked(self):
+        mark = self.dir / "state" / "next" / "267.unread"
+        self.listed("{not json")
+        self.assertTrue(mark.exists())
+        # A list that was read takes the mark off, an empty one included.
+        self.listed("[]")
+        self.assertFalse(mark.exists())
+        # No file at all on a first pass: what it held is not known.
+        nxt.record("267", "260", str(self.dir / "no-such-file.json"), "bar")
+        self.assertTrue(mark.exists())
+        self.listed([item(1)])
+        self.assertFalse(mark.exists())
+        # With a list on record, a later pass that leaves no file leaves that list standing.
+        nxt.record("267", "260", str(self.dir / "no-such-file.json"), "bar")
+        self.assertFalse(mark.exists())
+
+    def test_an_item_set_aside_under_the_bar_is_filed_under_wide(self):
+        self.github.existing = [{"number": 250, "title": "Task 1", "labels": []}]
+        self.listed([item(1, "learner")], appetite="bar")
+        self.merged()
+        nxt.file_all("bar")
+        self.assertEqual(self.github.issues(), [])
+        self.wait()
+        nxt.file_all("wide")
+        self.assertEqual([title for title, _ in self.github.issues()], ["Task 1"])
+        self.assertIsNone(nxt.load(267))
+
     def test_a_list_posted_before_the_bar_starts_nothing_and_he_is_told_once(self):
         self.listed([item(1), item(2)])
         kept = nxt.load(267)

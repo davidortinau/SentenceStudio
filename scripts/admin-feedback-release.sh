@@ -20,8 +20,10 @@
 #      put back; a log line an earlier release could not push is pushed first.
 #   2. The checks have to be green: on main's newest commit, or on an earlier one that
 #      differs from it only in documents (a release pushes its own log lines to main, and
-#      their checks take half an hour). Still running: exit 3, and the runner asks again at
-#      its next pass. Red: nothing is released.
+#      their checks take half an hour; what is built is the same either way, so red on a
+#      documents-only commit over a green one does not stop it). Red otherwise: nothing is
+#      released. Anything else (still running, not reported yet, GitHub not answering):
+#      exit 3, and the runner asks again at its next pass.
 #   3. azure: when production already runs everything on main but documents, nothing.
 #      Otherwise the database backup (scripts/prod-db-access.sh backup; every time, because
 #      nothing here can judge whether a deploy changes data), then scripts/prod-deploy.sh
@@ -38,8 +40,10 @@
 #   5. The log lines are committed and pushed to main, so a reader finds what runs where.
 #
 # It prints one line for each thing it did or could not do, beginning "RELEASE:". Those
-# lines are posted on a public issue, so they name no folder of this Mac: each step's full
-# output is in the check's folder under release/, named by the run's stamp. Exit 0 when
+# lines are posted on a public issue, so a folder of this Mac in one (a tool's own message
+# can carry one) is cut to "~": each step's full output is in the check's folder under
+# release/, named by the run's stamp. Once past the checks it writes state/releasing, which
+# the status issue reads; the runner removes it. Exit 0 when
 # everything asked for was done, 1 when a step failed, 2 for a wrong call, 3 when the checks
 # are still running and nothing was started.
 #
@@ -79,7 +83,7 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOGS="$OUT/release"
 mkdir -p "$LOGS"
 FAILED=no
-say() { echo "RELEASE: $*"; }
+say() { echo "RELEASE: $*" | sed -E 's#/(Users|private|var|tmp)/[^ ,;:)]*#~#g'; }
 kept_as() { echo "release/$STAMP-$1.log in the check's folder on Lilliput"; }
 his_time() { TZ="$FEEDBACK_TZ" date '+%Y-%m-%d %-I:%M %p %Z'; }
 # Runs a step in a process group of its own and ends the whole group when its time is up:
@@ -137,8 +141,8 @@ same_but_docs() { [ -n "$1" ] && git cat-file -e "$1^{commit}" 2>/dev/null && [ 
 
 # ---------------------------------------------------------------- 2. the checks
 
-ci_at() { python3 -I "$ROOT/scripts/admin-feedback-pr.py" main-ci ${1:+--at "$1"} 2>/dev/null; }
-CI="$(ci_at)"
+ci_at() { python3 -I "$ROOT/scripts/admin-feedback-pr.py" main-ci --at "$1" 2>/dev/null; }
+CI="$(ci_at "$COMMIT")"
 GREEN=""
 case "$CI" in "MAIN CI: green at $SHORT"*) GREEN="$COMMIT" ;; esac
 if [ -z "$GREEN" ]; then
@@ -150,14 +154,16 @@ if [ -z "$GREEN" ]; then
 fi
 if [ -z "$GREEN" ]; then
   case "$CI" in
-    "MAIN CI: running at $SHORT"*)
-      say "waiting: the checks on main's newest commit ($SHORT) are still running. The release starts by itself when they are green, and not at all if they end red."
-      exit 3 ;;
-    *)
+    "MAIN CI: red at $SHORT"*)
       say "nothing was released: main's own checks are not green (${CI#MAIN CI: }). Comment \`/release\` again when they are."
       exit 1 ;;
+    *)
+      # Still running, not reported yet in the seconds after a push, or GitHub not answering.
+      say "waiting: the checks on main's newest commit ($SHORT) have not finished. The release starts when they are green, and not at all if they end red."
+      exit 3 ;;
   esac
 fi
+[ "$DRY" = yes ] || echo "$WHAT" > "$OUT/state/releasing" 2>/dev/null
 
 LAST_DEPLOY="$(grep -oE '`[0-9a-f]{40}`' "$DEPLOY_LOG" 2>/dev/null | tail -1 | tr -d '`')"
 LAST_INSTALL="$(grep -F "(phone \`$PHONE\`" "$INSTALL_LOG" 2>/dev/null | grep -oE '`[0-9a-f]{40}`' | tail -1 | tr -d '`')"

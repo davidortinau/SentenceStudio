@@ -51,12 +51,12 @@ report checks. A fix session uses `checks` after it pushes (docs/admin-feedback-
       answered, as one line: the comment's id and what it asks for (all, azure, phone, or
       "unclear" and "stale" for one that is answered and not acted on). See "A release at
       his word". FILE holds the ids already answered.
-  admin-feedback-pr.py settle-follow-ups
+  admin-feedback-pr.py settle-follow-ups --seen FILE
       Closes each follow-up issue that a session worked, that is still open, and whose pull
       request the owner's login merged into main: the work it asked for is on main, and what
       that pull request left is on its own list. Prints a line for each, beginning
-      "SETTLED:". Only issues the runner filed itself (labelled feedback-follow-up, by the
-      owner's login); an issue the Captain or a learner filed is never closed here.
+      "SETTLED:". Only issues labelled feedback-follow-up that the owner's login opened, and
+      each once (FILE): one he reopens is his to close.
   admin-feedback-pr.py rerun-cancelled --seen FILE
       Starts again, once each, the workflow runs on the head of one of the check's own pull
       requests that GitHub cancelled: see "A check that was cancelled". Prints a line for
@@ -1025,7 +1025,7 @@ def release_request(issue, answered, clock=time.time):
     return None
 
 
-def merged_follow_ups():
+def merged_follow_ups(seen=()):
     """The follow-up issues to settle, each with its merged pull request: open, worked once
     (feedback-attempted), filed by the runner, with no open pull request and with one the
     owner's login merged into main from this repository's own branch feedback/issue-<n>."""
@@ -1036,7 +1036,7 @@ def merged_follow_ups():
     found = []
     for issue in issues:
         number = issue["number"]
-        if (issue.get("author") or {}).get("login") != owner or number in open_for:
+        if (issue.get("author") or {}).get("login") != owner or number in open_for or str(number) in seen:
             continue
         merged = gh_lines("pr", "list", "--repo", REPO, "--state", "merged", "--head", f"feedback/issue-{number}",
                           "--json", "number,mergedBy,baseRefName,isCrossRepository,headRefName", "--jq", ".[]")
@@ -1238,7 +1238,14 @@ def main(args):
                 print(*found)
             return 0
         if mode == "settle-follow-ups":
-            for issue, pull in merged_follow_ups():
+            kept = option(args, "--seen")
+            if not kept:
+                print(__doc__)
+                return 2
+            for issue, pull in merged_follow_ups(seen_runs(kept)):
+                # Remembered first: settled once, whatever comes of the closing.
+                with open(kept, "a", encoding="utf-8") as target:
+                    target.write(f"{issue}\n")
                 why = settle(issue, pull)
                 if why:
                     print(f"follow-up #{issue} could not be closed: {why}", file=sys.stderr)

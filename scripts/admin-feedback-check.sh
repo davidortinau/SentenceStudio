@@ -347,9 +347,10 @@ record_next() {
     --appetite "$APPETITE" > "$said" 2> "$why"
   code=$?
   # A list that could not be taken may have held what is left of the issue: the pull request
-  # is then not merged by the check itself (scripts/admin-feedback-merge.py, list_says).
-  mkdir -p "$OUT/state/next"
-  if [ "$code" = 0 ]; then rm -f "$OUT/state/next/$1.unread"; else : > "$OUT/state/next/$1.unread"; fi
+  # is then not merged by the check itself (scripts/admin-feedback-merge.py, list_says; the
+  # script marks a list it could not read itself). Not for exit 6: that pull request is
+  # another issue's, and nothing of it is touched.
+  case "$code" in 0|6) ;; *) mkdir -p "$OUT/state/next" && : > "$OUT/state/next/$1.unread" ;; esac
   if [ "$code" = 0 ]; then
     if [ -s "$said" ]; then
       # The comment's address is what `posted` reads its time and its text back from.
@@ -508,13 +509,14 @@ rerun_cancelled() {
 # A follow-up a session worked whose pull request is merged is closed (2026-12-02;
 # scripts/admin-feedback-pr.py settle-follow-ups): 14 such issues sat open with nobody told,
 # because a session writes "Fixes" only when it holds its fix to be whole. Only issues the
-# runner filed itself. What it closed is said in a summary the pass writes anyway; it makes
-# none of its own.
+# runner filed itself, and each once: one he reopens stays open. What it closed is said in a
+# summary when the pass writes one for another reason; a pass with nothing else to do writes
+# none, and the closing comment on the issue is the record.
 settle_follow_ups() {
   local lines look="$OUT/state/last-settle-look"
   [ "$(seconds_since "$look")" -ge "$RED_EVERY" ] || return 0
   date +%s > "$look" || return 0
-  lines="$(run_here 300 python3 -I "$ROOT/scripts/admin-feedback-pr.py" settle-follow-ups 2>/dev/null)" || return 0
+  lines="$(run_here 300 python3 -I "$ROOT/scripts/admin-feedback-pr.py" settle-follow-ups --seen "$OUT/state/settled-follow-ups" 2>/dev/null)" || return 0
   [ -n "$lines" ] || return 0
   { echo "$lines"; echo; } >> "$RUN"
 }
@@ -560,6 +562,10 @@ release_at_his_word() {
   local issue found id what out code lines releases="$OUT/state/handled-releases" said="$OUT/state/release-$STAMP.md"
   issue="$(cat "$OUT/state/status-issue" 2>/dev/null)"
   case "$issue" in ""|*[!0-9]*) return 0 ;; esac
+  # A request that waits is not answered: a pass that died while it looked may have left its
+  # id among the answered ones.
+  id="$(cat "$RELEASE_WAITING" 2>/dev/null)"
+  case "$id" in ""|*[!0-9]*) ;; *) grep -vx "$id" "$releases" > "$releases.tmp" 2>/dev/null; mv -f "$releases.tmp" "$releases" ;; esac
   found="$(run_here 120 python3 -I "$ROOT/scripts/admin-feedback-pr.py" release-request --issue "$issue" --handled "$releases" 2>/dev/null)" || return 0
   [ -n "$found" ] || { rm -f "$RELEASE_WAITING"; return 0; }
   read -r id what <<< "$found"
@@ -567,9 +573,9 @@ release_at_his_word() {
   printf '%s\n' "$id" >> "$releases" || return 0
   case "$what" in
     all|azure|phone)
-      # The status issue says that a release is running from its next rewrite on.
-      printf '%s\n' "$what" > "$OUT/state/releasing"
-      status; keep_status
+      # The script writes state/releasing once it is past the checks and starts a step, and
+      # the keeper's next rewrite of the status issue says so. Nothing is said while it waits.
+      keep_status
       out="$(/bin/bash "$ROOT/scripts/admin-feedback-release.sh" "$what" 2>&1)"; code=$?
       rm -f "$OUT/state/releasing"
       if [ "$code" = 3 ]; then
@@ -2031,6 +2037,12 @@ case "$MODE" in
     # still be running on it (the fix stage settles that one first).
     [ -f "$INFLIGHT" ] || ready_again
     [ -f "$INFLIGHT" ] || release_at_his_word
+    if [ -f "$RELEASE_WAITING" ] && [ ! -f "$INFLIGHT" ]; then
+      # A release of his waits for main's checks: no session starts, so that the release is
+      # looked at again at the next start and not after a session's hour.
+      rm -f "$RUN"
+      exit "$IDLE"
+    fi
     # Before the lists are filed: a pull request merged here is settled in the same pass.
     [ -f "$INFLIGHT" ] || auto_merge
     next_on_merge

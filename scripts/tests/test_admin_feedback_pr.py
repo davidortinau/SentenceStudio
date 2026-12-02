@@ -1632,8 +1632,12 @@ class SettleFollowUpTests(unittest.TestCase):
         self.assertEqual(pr_script.merged_follow_ups(), [])
 
     def test_what_was_closed_is_said(self):
-        with mock.patch.object(pr_script, "settle", return_value="") as closed, mock.patch("builtins.print") as printed:
-            self.assertEqual(pr_script.main(["settle-follow-ups"]), 0)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pr_script, "settle", return_value="") as closed, \
+             mock.patch("builtins.print") as printed:
+            kept = str(Path(folder) / "settled")
+            self.assertEqual(pr_script.main(["settle-follow-ups", "--seen", kept]), 0)
+            # He reopens it and its second try ends with no pull request: it stays open.
+            self.assertEqual(pr_script.main(["settle-follow-ups", "--seen", kept]), 0)
         closed.assert_called_once_with(464, 634)
         self.assertEqual(printed.call_args[0][0], "SETTLED: follow-up #464 was closed: pull request #634, which worked it, is merged.")
 

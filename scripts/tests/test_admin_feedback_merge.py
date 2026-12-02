@@ -23,8 +23,8 @@ def pull(number=671, **changes):
             "draft": False, "base": "main", "mergeable": "", "labels": [], "url": "u", **changes}
 
 
-def changed(path, status="modified", deletions=0):
-    return {"filename": path, "status": status, "deletions": deletions}
+def changed(path, status="modified", deletions=0, patch="@@ -1 +1 @@\n+a line"):
+    return {"filename": path, "status": status, "deletions": deletions, "patch": patch}
 
 
 def event(kind, who="davidortinau", label=None, **more):
@@ -52,7 +52,7 @@ class MergeTests(unittest.TestCase):
         self.requests = ([], set(), [])
         self.files = [changed("src/SentenceStudio.Native/NativeShownTerm.cs", deletions=3),
                       changed("tests/SentenceStudio.Native.Tests/NativeShownTermTests.cs", "added")]
-        self.record = {"comments": [], "events": []}
+        self.record = {"comments": [], "events": [], "all_comments": 0, "all_events": 0}
         self.pulls = [pull()]
         self.now = {"state": "OPEN", "isDraft": False, "headRefOid": HEAD, "baseRefName": "main",
                     "mergeable": "MERGEABLE", "isCrossRepository": False}
@@ -65,7 +65,6 @@ class MergeTests(unittest.TestCase):
                       mock.patch.object(merge.pr, "check_runs", lambda head, aside: self.checks),
                       mock.patch.object(merge.pr, "gh_lines", lambda *args: [self.now] if args[:2] == ("pr", "view") else self.runs),
                       mock.patch.object(merge.pr, "requests_on", lambda number: self.requests),
-                      mock.patch.object(merge.pr, "reviewers_reviews", lambda number: [{"id": 900, "at": REVIEWED}]),
                       mock.patch.object(merge, "files_of", lambda number: self.files),
                       mock.patch.object(merge, "record_of", lambda number: self.record),
                       mock.patch.object(merge.pr, "main_ci", lambda: self.main_ci),
@@ -125,6 +124,8 @@ class MergeTests(unittest.TestCase):
                           (changed(".github/workflows/ci.yml"), runs), (changed("src/SentenceStudio.Api/SentenceStudio.Api.csproj"), not_a_fix),
                           (changed("src/Directory.Build.targets", "added"), not_a_fix), (changed("src/NuGet.config"), not_a_fix),
                           (changed("src/SentenceStudio.AppHost/Program.cs"), runs), (changed("src/SentenceStudio.Shared/Migrations/20261202_X.cs", "added"), runs),
+                          (changed("src/SentenceStudio.WebServiceDefaults/Extensions.cs"), runs), (changed("src/SentenceStudio.MauiServiceDefaults/X.cs"), runs),
+                          (changed("docs/app-install-log.md"), not_a_fix), (changed("docs/deploy-log.md"), not_a_fix),
                           (changed("src/SentenceStudio.Api/Dockerfile"), not_a_fix), (changed(".config/dotnet-tools.json"), runs),
                           (changed("AGENTS.md"), not_a_fix), (changed("docs/admin-feedback-fix.md"), not_a_fix),
                           (changed("docs/deploy-runbook.md"), not_a_fix), (changed("src/.claude/settings.json"), runs),
@@ -133,6 +134,14 @@ class MergeTests(unittest.TestCase):
                           (changed("tests/SentenceStudio.UI.Tests/OldTests.cs", "removed"), "a file is removed"),
                           (changed("src/SentenceStudio.UI/Pages/Quiz.razor", "renamed"), "a file is renamed")):
             self.assertEqual(merge.allowed(fine + [file]), why, file["filename"])
+        # A resource file: one that existed, and no entry that makes a build read a file or make a type.
+        resx = "it adds a resource file, or a resource entry that names a file or a type"
+        text = "src/SentenceStudio.Shared/Resources/Strings/AppResources.resx"
+        self.assertEqual(merge.allowed([changed(text, patch='+  <data name="Quiz_Done" xml:space="preserve">\n+    <value>Done</value>')]), "")
+        for file in (changed("src/SentenceStudio.Native.iOS/X.resx", "added"), changed(text, patch=None),
+                     changed(text, patch='+  <data name="a" type="System.Resources.ResXFileRef, System.Windows.Forms">'),
+                     changed(text, patch='+  <data name="a" mimetype="application/x-microsoft.net.object.binary.base64">')):
+            self.assertEqual(merge.allowed([file]), resx, file)
         self.assertEqual(merge.allowed([]), "GitHub lists no changed file")
         self.assertIn("it changes 61 files", merge.allowed([changed(f"src/A{n}.cs") for n in range(61)]))
         # Whatever the runner's own look at the diff said: that look is made in the session's checkout.
@@ -140,14 +149,16 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(self.why(), not_a_fix)
 
     def test_what_is_his_stands_whatever_the_sessions_app_did_after(self):
-        said = lambda **record: self.record.update({"comments": [], "events": [], **record}) or self.why()
+        def said(comments=(), events=()):
+            self.record = {"comments": list(comments), "events": list(events),
+                           "all_comments": len(comments), "all_events": len(events)}
+            return self.why()
+        self.assertEqual(said(), "")
         self.assertEqual(said(events=[event("LabeledEvent", label="hold")]), "he labelled it hold")
         # The App took the label off: it is still his hold. He took it off: it is not.
         self.assertEqual(said(events=[event("LabeledEvent", label="hold"), event("UnlabeledEvent", "ss-fix-agent", label="hold")]), "he labelled it hold")
         self.assertEqual(said(events=[event("LabeledEvent", label="hold"), event("UnlabeledEvent", label="hold")]), "")
         self.assertEqual(said(events=[event("LabeledEvent", "ss-fix-agent", label="hold"), event("LabeledEvent", label="bug")]), "")
-        self.assertEqual(said(events=[event("ConvertToDraftEvent"), event("ReadyForReviewEvent", "ss-fix-agent")]), "he made it a draft")
-        self.assertEqual(said(events=[event("ConvertToDraftEvent"), event("ReadyForReviewEvent")]), "")
         self.assertEqual(said(events=[event("CommentDeletedEvent", "ss-fix-agent", deletedCommentAuthor={"login": "davidortinau"})]),
                          "a comment of his was deleted by someone else")
         self.assertEqual(said(events=[event("CommentDeletedEvent", deletedCommentAuthor={"login": "davidortinau"})]), "")
@@ -156,33 +167,52 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(said(comments=[{**his, "editor": {"login": "davidortinau"}}, {"author": {"login": "ss-fix-agent"},
                                         "lastEditedAt": "x", "editor": {"login": "ss-fix-agent"}}]), "")
 
-    def test_a_change_he_asked_for_after_the_review_holds_it_answered_or_not(self):
-        # Its pass failed or was declined: the head, the review and the runner's record are as they were.
-        self.requests = ([{"id": "41", "created_at": "2026-12-02T10:30:00Z"}], {"41"}, [])
-        self.assertEqual(self.why(), "he asked for a change after the review of this head")
-        # One the reviewer read after is done with.
+    def test_a_record_longer_than_was_read_is_not_vouched_for(self):
+        # The App adds and removes labels until his hold is out of the window: then it waits for him.
+        flood = [event("LabeledEvent", "ss-fix-agent", label="bug")] * merge.WINDOW
+        more = "more has happened on it than the check reads (over 100 comments or label events)"
+        self.record = {"comments": [], "events": flood, "all_comments": 0, "all_events": merge.WINDOW + 2}
+        self.assertEqual(self.why(), more)
+        self.record = {"comments": [], "events": [], "all_comments": merge.WINDOW + 1, "all_events": 0}
+        self.assertEqual(self.why(), more)
+        self.record = {"comments": [], "events": flood, "all_comments": 0, "all_events": merge.WINDOW}
+        self.assertEqual(self.why(), "")
+        # A record GitHub did not count is not one with nothing on it.
+        self.record = {"comments": [], "events": []}
+        self.assertEqual(self.why(), more)
+    def test_once_he_has_asked_for_a_change_or_reviewed_it_the_merge_is_his(self):
+        # Answered or not, before the review or after: a pass that failed or was declined leaves
+        # the head, the review and the runner's record as they were.
+        asked = "he has asked for a change on it, so the merge is his"
         self.requests = ([{"id": "41", "created_at": "2026-12-02T09:30:00Z"}], {"41"}, [])
+        self.assertEqual(self.why(), asked)
+        self.assertEqual(self.why(handled={"41"}), asked)
+        # A review of his, whatever became of it: dismissed, or its text edited away.
+        for state in ("CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "APPROVED"):
+            self.requests = ([], set(), [{"user": "davidortinau", "assoc": "OWNER", "state": state, "created_at": "2026-12-02T09:30:00Z"}])
+            self.assertEqual(self.why(), "he has reviewed it, so the merge is his", state)
+        self.requests = ([], set(), [{"user": "github-actions[bot]", "assoc": "NONE", "state": "COMMENTED"},
+                                     {"user": "someone-else", "assoc": "NONE", "state": "CHANGES_REQUESTED"}])
         self.assertEqual(self.why(), "")
-        theirs = {"user": "davidortinau", "assoc": "OWNER", "state": "CHANGES_REQUESTED", "created_at": "2026-12-02T10:30:00Z"}
-        self.requests = ([], set(), [theirs])
-        self.assertEqual(self.why(), "a review of his asks for changes")
-        self.requests = ([], set(), [{**theirs, "user": "someone-else", "assoc": "NONE"}])
-        self.assertEqual(self.why(), "")
-
     def test_it_is_read_again_by_itself_as_the_last_thing(self):
         # The list does not say whether one merges cleanly: only a look at that one does.
-        self.assertEqual(self.why(mergeable=""), "")
-        with mock.patch.object(merge.time, "sleep"):
+        self.assertEqual(merge.as_it_is_now(pull()), "")
+        with mock.patch.object(merge.time, "sleep") as waited:
             with mock.patch.dict(self.now, {"mergeable": "UNKNOWN"}):
-                self.assertIn("does not say it merges cleanly (unknown)", self.why())
+                self.assertIn("does not say it merges cleanly (unknown)", merge.as_it_is_now(pull()))
+        waited.assert_called_once()
         for change, why in (({"mergeable": "CONFLICTING"}, "does not say it merges cleanly (conflicting)"),
                             ({"headRefOid": "c" * 40}, "its head moved while it was read"),
                             ({"state": "MERGED"}, "no longer an open pull request into main that is ready"),
                             ({"isDraft": True}, "no longer an open pull request into main that is ready"),
                             ({"baseRefName": "other"}, "no longer an open pull request into main that is ready")):
             with mock.patch.dict(self.now, change):
-                self.assertIn(why, self.why(), change)
-
+                self.assertIn(why, merge.as_it_is_now(pull()), change)
+                # And then it is not merged, though everything else was in order.
+                self.assertEqual(self.why(), "")
+                self.assertEqual(merge.main(["merge"]), 0)
+                self.assertEqual(self.wrote, [])
+                self.assertIn(why, self.looked()["pulls"]["671"]["why"])
     def test_the_runners_own_proof_of_this_head_has_to_be_verified_and_the_diff_clean(self):
         for said, why in (({"proof": "none", "diff": "clean"}, "the proof is not verified (none)"),
                           ({"proof": "same", "diff": "clean"}, "the proof is not verified (same)"),
@@ -221,10 +251,6 @@ class MergeTests(unittest.TestCase):
         self.runs = [{**CI_RUN, "id": 4}, {**CI_RUN, "id": 9, "conclusion": "failure"}]
         self.assertIn("has not passed on this head", self.why())
 
-    def test_a_request_of_his_that_waits_keeps_it(self):
-        self.requests = ([{"id": "41", "created_at": "2026-12-02T09:00:00Z"}], set(), [])
-        self.assertEqual(self.why(), "a request of his waits on it")
-        self.assertEqual(self.why(handled={"41"}), "")
 
     def test_a_list_that_would_start_work_waits_for_his_merge(self):
         self.listed([{"title": "T", "body": "B", "kind": "housekeeping"}, {"title": "U", "body": "B"}])

@@ -183,7 +183,7 @@ a `/revise` line for each item he wanted, waited a pass for each, and held the m
   kinds start when he merges: `rest` (what is left of the issue the pull request is for),
   `safety` (a risk to a learner's data), `broken` (something that fails on `main` now) and
   `learner` (a fault a learner would meet). Anything else is `housekeeping`: shown to him on
-  the pull request, started only by his `/next`, dropped after 3 days. Three more stops:
+  the pull request, started only by his `/next`, dropped after 3 days. And:
   - a task with the same title as an open follow-up (letters and digits compared) is not
     filed again;
   - while 40 follow-ups wait (`FEEDBACK_FOLLOW_UP_CEILING`), nothing but a `rest` is filed
@@ -263,14 +263,14 @@ keeps something out of `main` reads what the session and its App cannot write:
 | What | Read from |
 |---|---|
 | It is the open pull request of `feedback/issue-<n>` into `main`, not from a fork | GitHub |
-| It changes only source under `src/` (`.cs`, `.razor`, `.resx`, `.css`), tests and plain documents; files added or changed, none removed or renamed; an existing test file only gains lines. No script, workflow, project or build file, package configuration, migration, AppHost or service defaults, and no document that instructs a session, the reviewer or a deploy | GitHub's own list of the pull request's files |
+| It changes only source under `src/` (`.cs`, `.razor`, `.css`, and an existing `.resx` that gains no entry naming a file or a type), tests and plain documents; files added or changed, none removed or renamed; an existing test file only gains lines. No script, workflow, project or build file, package configuration, migration, nothing in a folder named for the AppHost or service defaults, and no document that instructs a session, the reviewer or a deploy, nor the two release logs | GitHub's own list of the pull request's files |
 | The reviewer's newest review, unedited, says Merge for the head commit, and its check says the same | the reviewer's login (GitHub Actions), which the sessions' App cannot post as |
 | Every workflow on the head has finished, no check failed or was cancelled, and `ci.yml` ran and passed | GitHub |
-| Nothing of his stands against it: a `hold` label he put on and nobody but he took off; a draft he made that nobody but he made ready; a `/revise` of his, or a review of his asking for changes, newer than the reviewer's review of this head, answered or not; a comment of his that someone else edited or deleted | GitHub's record of who did what on the pull request |
+| Nothing of his stands against it: a `hold` label he put on and nobody but he took off; any `/revise` of his on it, answered or not, and any review of his, whatever it says now (once he has asked for a change, the merge is his); a comment of his that someone else edited or deleted. The record is read 100 comments and 100 label events deep, and a pull request with more than that waits for him | GitHub's record of who did what on the pull request |
 | Merging would start no work: nothing on its list would be filed by his merge under the appetite, the list's comment is as the runner posted it, it was not posted before the bar, and it is not one the runner failed to take | `state/next/` |
 | No session is on it | the runner's own state |
-| Read once more by itself, last: open, ready, the same head, and GitHub says it merges cleanly | GitHub |
 | `main`'s own checks are green on its newest commit: not red, not still running | GitHub |
+| Read once more by itself, last: open, ready, the same head, and GitHub says it merges cleanly. The first one found ready is merged then, before the others are looked at | GitHub |
 
 Two more tests are a measure of the work and not a lock, because they are made in the
 session's own checkout, which is the session user's to change: the runner's run of the proof
@@ -307,7 +307,11 @@ file, one had red checks, one had a list from before the bar).
 
 What it rests on, said plainly: the tests in the pull request are the session's own code, so
 "every check passed" is only as good as the reviewer's reading. An existing test can be made
-to prove nothing by lines added to it. A change that is wrong and passes the reviewer and the
+to prove nothing by lines added to it, or by a new test file. A draft is not a veto (the
+sessions' App can mark one ready, and the runner makes drafts itself): `hold` is. Two
+independent reviews of this gate each found ways round an earlier form of it, which is why
+its tests now read only GitHub's own record and stop when that record is longer than they
+read. A change that is wrong and passes the reviewer and the
 checks reaches `main` without him. It does not reach production without him.
 
 ### A check that was cancelled
@@ -341,9 +345,11 @@ macOS user, from a checkout of its own (`~/work/copilot-worktrees/SentenceStudio
    environment is copied afresh.
 2. The checks have to be green on `main`'s newest commit, or on an earlier one that differs
    from it only in documents (a release pushes its own log lines, and their checks take half
-   an hour). While they are still running nothing starts: the reply says it is waiting, each
-   pass asks again, no pull request is merged by the check meanwhile, and the release starts
-   by itself when they are green. Red: nothing is released.
+   an hour; what is built is the same, so red on a documents-only commit over a green one
+   does not stop it). While they have not finished, or GitHub does not say, nothing starts:
+   the reply says once that it is waiting, each pass asks again, no session starts and no
+   pull request is merged by the check meanwhile, and the release starts when they are
+   green. Red otherwise: nothing is released.
 3. The database backup (`scripts/prod-db-access.sh backup`), every time; a backup that fails
    stops the release before anything is deployed, and access to the database is closed again
    if the backup left it open.
@@ -356,7 +362,7 @@ macOS user, from a checkout of its own (`~/work/copilot-worktrees/SentenceStudio
 6. The log lines are committed and pushed to `main`.
 
 The reply is a comment on the status issue, a line for each thing done or not done. The
-issue is public, so the reply names no folder of the Mac: each step's output is kept in
+issue is public, so a folder of the Mac in a line is cut to `~`: each step's output is kept in
 `~/sstudio-feedback-check/release/`, named by the run's stamp. When what runs already holds
 everything on `main` but documents, that half does nothing. Each step runs in a process
 group of its own and the whole group is ended at its time limit.
@@ -382,9 +388,9 @@ why (the reviewer leaves a decision to him; still "Fix first" after the passes a
 start; checks red beside a Merge; conflicts with `main`; ready, and not merged by the check
 because of the reason the merge's last look kept), and the issues a session worked and left
 open, each with what became of it (a pull request that was merged or closed while the issue
-stayed open; a session that ended diagnosed, stuck or failed). A follow-up the runner filed
-is closed by the runner once the pull request that worked it is merged
-(`settle-follow-ups`); an issue he or a learner filed is never closed by it. The queue below it shows its first 15 lines
+stayed open; a session that ended diagnosed, stuck or failed). An issue labelled
+`feedback-follow-up` that his login opened is closed by the runner, once, when the pull
+request that worked it is merged (`settle-follow-ups`); one he reopens stays open. The queue below it shows its first 15 lines
 and counts the rest; a run's summary names the first ten issues waiting.
 
 ## The review

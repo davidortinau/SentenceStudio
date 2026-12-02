@@ -17,22 +17,25 @@ checks.
 - No session is working on it.
 - The files it changes, as GitHub lists them, are all of a kind a fix may change with nobody
   looking (allowed): source under src/ of a known kind, tests, and documents that are not
-  the check's own instructions; added or changed, never removed or renamed; a test file that
-  already existed only gains lines. That leaves out every script, workflow, project and
-  build file, package configuration, migration and the AppHost (which azd runs on this Mac
-  at a deploy), whatever the runner's own look at the diff said.
+  the check's own instructions or the two release logs; added or changed, never removed or
+  renamed; a test file that already existed only gains lines; a resource file (.resx) is
+  one that existed and gains no entry that names a file or a type (a build would read that
+  file into the app). That leaves out every script, workflow, project and build file,
+  package configuration, migration, the AppHost (which azd runs on this Mac at a deploy) and
+  the service-defaults projects, whatever the runner's own look at the diff said.
 - The reviewer's newest review, unedited, says "Merge" for the head commit, and the check
   `Merge recommendation` on that commit says the same (scripts/admin-feedback-pr.py,
   review_of).
 - Every workflow on the head commit has finished, none of its checks failed or was
   cancelled, and the workflow REQUIRED (ci.yml, the one that builds and tests) ran on it and
   passed. A check main fails too still counts against it here: it waits.
-- Nothing of his stands against it, read from GitHub's record of who did what (guards): the
-  label HOLD ("hold") that he put on and nobody but he took off; a draft he made that nobody
-  but he made ready; a `/revise` of his, or a review of his asking for changes, newer than
-  the reviewer's review of this head, answered or not (a pass that failed or was declined
-  leaves the head, and so the review, as they were); a comment of his that someone else
-  edited or deleted.
+- Nothing of his stands against it, read from GitHub's record of who did what (guards):
+  the label HOLD ("hold") that he put on and nobody but he took off; any `/revise` of his on
+  it, answered or not, and any review of his, whatever it says now (once he has asked for a
+  change the merge is his: a pass that failed or was declined leaves everything else as it
+  was); a comment of his that someone else edited or deleted. The record is read 100
+  comments and 100 events deep, and a pull request with more than that on it waits for him:
+  what was not read cannot be vouched for, and the App could add events to push his out.
 - Merging it would start no work: its list of what is next (scripts/admin-feedback-next.py)
   is as the runner posted it and holds nothing his merge would file under the appetite. A
   list from before the bar (its items name no kind), one that could not be taken, or one he
@@ -41,11 +44,12 @@ checks.
   the diff found "nothing to look at" (scripts/admin-feedback-verify.py). These two are a
   measure of the work and not a lock: they are made in the session's own checkout, which is
   the session user's to change. The locks are the ones above.
-- Read once more, by itself, as the last thing: still open, ready, into main, the same head,
-  and GitHub says it merges cleanly.
 - main's own checks are green on its newest commit: not red, and not still running. One
   pull request is merged at a look, so the next is tried against a main that holds this one
   and has passed with it.
+- Read once more, by itself, as the last thing before the merge: still open, ready, into
+  main, the same head, and GitHub says it merges cleanly. The first pull request found
+  ready is merged then and there, before the others are looked at.
 
 It is merged by squashing, with the head commit named, so a commit pushed after these tests
 were made is not merged with it. The pull request's number goes into state/auto-merged
@@ -95,9 +99,14 @@ MOST_FILES = 60
 # Source a fix may change: what is compiled into the apps and the server, and their texts.
 SOURCE = (".cs", ".razor", ".resx", ".css")
 # Never, wherever they are: run on this Mac at a build or a deploy, or the database's shape.
-NEVER = re.compile(r"(^|/)(Migrations|SentenceStudio\.AppHost|SentenceStudio\.ServiceDefaults|MauiServiceDefaults)(/|$)", re.I)
-# Documents that are instructions to a session, the reviewer or whoever deploys.
-RULES = re.compile(r"^docs/(admin-|pr-review|deploy-|engineering-guide|coach/)|(^|/)(AGENTS|CLAUDE)(\.local)?\.md$", re.I)
+NEVER = re.compile(r"(^|/)(Migrations|[^/]*AppHost[^/]*|[^/]*ServiceDefaults[^/]*)(/|$)", re.I)
+# Documents that are instructions to a session, the reviewer or whoever deploys, and the two
+# logs a release reads to know what production and the phone run.
+RULES = re.compile(r"^docs/(admin-|pr-review|deploy-|app-install-log|engineering-guide|coach/)|(^|/)(AGENTS|CLAUDE)(\.local)?\.md$", re.I)
+# In a resource file: an entry that names a file to read in, or a type to make.
+RESX_READS = re.compile(r"ResXFileRef|\btype\s*=|\bmimetype\s*=", re.I)
+# How much of a pull request's record of who did what is read.
+WINDOW = 100
 
 
 def enabled():
@@ -117,6 +126,12 @@ def allowed(files):
             return f"a file is {status}"
         if NEVER.search(path) or any(part.startswith(".") for part in path.split("/")):
             return "it changes a file a build or a deploy runs, or the database's shape"
+        if path.startswith("src/") and path.endswith(".resx"):
+            # GitHub leaves the patch out of a change too big to show: then it cannot be read.
+            patch = file.get("patch")
+            if status != "modified" or not isinstance(patch, str) or RESX_READS.search(patch):
+                return "it adds a resource file, or a resource entry that names a file or a type"
+            continue
         if path.startswith("src/") and path.endswith(SOURCE):
             continue
         if path.startswith("tests/") and path.endswith(".cs"):
@@ -131,7 +146,7 @@ def allowed(files):
 
 def files_of(number):
     return pr.gh_lines("api", f"repos/{pr.REPO}/pulls/{number}/files?per_page=100", "--paginate", "--jq",
-                       ".[] | {filename, status, deletions}")
+                       ".[] | {filename, status, deletions, patch}")
 
 
 def runner_checked(number, head):
@@ -176,59 +191,57 @@ def checks_say(head):
 
 
 def record_of(number):
-    """GitHub's record of who did what on the pull request: who last edited each comment, and
-    its labelling, draft and deleted-comment events, oldest first."""
+    """GitHub's record of who did what on the pull request: who last edited each of its
+    newest WINDOW comments, its newest WINDOW label and deleted-comment events, and how many
+    of each there are in all."""
     owner, name = pr.REPO.split("/")
     return pr.gh_lines(
         "api", "graphql", "-F", f"owner={owner}", "-F", f"name={name}", "-F", f"number={number}", "-f",
         "query=query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) {"
         " pullRequest(number: $number) {"
-        " comments(last: 100) { nodes { author { login } editor { login } lastEditedAt } }"
-        " timelineItems(last: 250, itemTypes: [LABELED_EVENT, UNLABELED_EVENT, CONVERT_TO_DRAFT_EVENT,"
-        " READY_FOR_REVIEW_EVENT, COMMENT_DELETED_EVENT]) { nodes { __typename"
+        f" comments(last: {WINDOW}) {{ totalCount nodes {{ author {{ login }} editor {{ login }} lastEditedAt }} }}"
+        f" timelineItems(last: {WINDOW}, itemTypes: [LABELED_EVENT, UNLABELED_EVENT, COMMENT_DELETED_EVENT]) {{"
+        # filteredCount: how many of these kinds there are. totalCount counts every kind of event.
+        " filteredCount nodes { __typename"
         " ... on LabeledEvent { actor { login } label { name } }"
         " ... on UnlabeledEvent { actor { login } label { name } }"
-        " ... on ConvertToDraftEvent { actor { login } }"
-        " ... on ReadyForReviewEvent { actor { login } }"
         " ... on CommentDeletedEvent { actor { login } deletedCommentAuthor { login } } } } } } }",
-        "--jq", ".data.repository.pullRequest | {comments: .comments.nodes, events: .timelineItems.nodes}")[0]
+        "--jq", ".data.repository.pullRequest | {comments: .comments.nodes, all_comments: .comments.totalCount,"
+                " events: .timelineItems.nodes, all_events: .timelineItems.filteredCount}")[0]
 
 
 def login(found):
     return (found or {}).get("login")
 
 
-def guards(number, reviewed_at, requests, reviews):
+def guards(number, requests, reviews):
     """Why something of the Captain's stands against a merge with nobody asked, or nothing.
-    reviewed_at: when the reviewer posted its review of this head. requests: his `/revise`
-    comments and reviews; reviews: every review sent."""
+    requests: his `/revise` comments and reviews, answered or not; reviews: every review."""
+    if requests:
+        return "he has asked for a change on it, so the merge is his"
+    if any(review.get("user") == OWNER for review in reviews):
+        return "he has reviewed it, so the merge is his"
     record = record_of(number)
-    held = drafted = False
-    for event in record.get("events") or []:
+    comments, events = record.get("comments") or [], record.get("events") or []
+    # What was not read cannot be vouched for.
+    if not isinstance(record.get("all_comments"), int) or not isinstance(record.get("all_events"), int) \
+            or record["all_comments"] > len(comments) or record["all_events"] > len(events):
+        return f"more has happened on it than the check reads (over {WINDOW} comments or label events)"
+    held = False
+    for event in events:
         kind, his = event.get("__typename"), login(event.get("actor")) == OWNER
         label = (event.get("label") or {}).get("name")
         if kind == "LabeledEvent" and label == HOLD and his:
             held = True
         elif kind == "UnlabeledEvent" and label == HOLD and his:
             held = False
-        elif kind == "ConvertToDraftEvent" and his:
-            drafted = True
-        elif kind == "ReadyForReviewEvent" and his:
-            drafted = False
         elif kind == "CommentDeletedEvent" and login(event.get("deletedCommentAuthor")) == OWNER and not his:
             return "a comment of his was deleted by someone else"
     if held:
         return f"he labelled it {HOLD}"
-    if drafted:
-        return "he made it a draft"
-    for comment in record.get("comments") or []:
+    for comment in comments:
         if login(comment.get("author")) == OWNER and comment.get("lastEditedAt") and login(comment.get("editor")) != OWNER:
             return "a comment of his was edited by someone else"
-    if any((request.get("created_at") or "") > reviewed_at for request in requests):
-        return "he asked for a change after the review of this head"
-    if any(pr.owner_wrote(review) and review.get("state") == "CHANGES_REQUESTED"
-           and (review.get("created_at") or "") > reviewed_at for review in reviews):
-        return "a review of his asks for changes"
     return ""
 
 
@@ -293,24 +306,23 @@ def why_not(item, handled, running, appetite="bar"):
     said = checks_say(head)
     if said:
         return said
-    requests, answered, reviews = pr.requests_on(item["pr"])
-    if any(request["id"] not in answered | handled for request in requests):
-        return "a request of his waits on it"
-    theirs = pr.reviewers_reviews(item["pr"])
-    said = guards(item["pr"], (theirs[-1].get("at") or "") if theirs else "", requests, reviews)
-    if said:
-        return said
-    return list_says(item["pr"], appetite) or as_it_is_now(item)
+    requests, _, reviews = pr.requests_on(item["pr"])
+    return guards(item["pr"], requests, reviews) or list_says(item["pr"], appetite)
 
 
-def looked(handled, running, appetite="bar"):
-    """Each open pull request of the check's with why it is not merged by itself ("" = it is)."""
+def looked(handled, running, appetite="bar", ready=None):
+    """Each open pull request of the check's with why it is not merged by itself ("" = it is).
+    ready(item) is called for one found ready, at once, before the next is looked at, and
+    says what became of it."""
     found = []
     for item in pr.own_pull_requests():
         try:
-            found.append((item, why_not(item, handled, running, appetite)))
+            why = why_not(item, handled, running, appetite)
+            if not why and ready is not None:
+                why = ready(item)
         except (pr.GitHubError, KeyError, IndexError, TypeError, ValueError) as error:
-            found.append((item, f"it could not be read ({type(error).__name__} {str(error)[:120]})"))
+            why = f"it could not be read ({type(error).__name__} {str(error)[:120]})"
+        found.append((item, why))
     return found
 
 
@@ -398,35 +410,45 @@ def main(args):
     appetite = pr.option(args, "--appetite")
     appetite = appetite if appetite in ("wide", "bar", "narrow") else "bar"
     try:
-        found = looked(handled, running, appetite)
         if mode == "ready":
-            for item, why in found:
+            for item, why in looked(handled, running, appetite, lambda item: as_it_is_now(item)):
                 print(item["pr"], f"no: {why}" if why else "yes")
             return 0
-        ready = [item for item, why in found if not why]
+        # Whether anything may be merged at this look, asked once and before the pull
+        # requests are read: what is read last is the pull request itself.
         note = ""
-        if ready and not enabled():
+        if not enabled():
             note = "merging with nobody asked is turned off (FEEDBACK_AUTO_MERGE=off)"
-        elif ready:
+        else:
             state = pr.main_ci()
             if not state.startswith("MAIN CI: green"):
-                # Not a line of the summary: it would be said at every look while it lasts.
                 note = f"`main`'s own checks are not green ({state.removeprefix('MAIN CI: ')[:80]})"
-        if not ready or note:
-            keep_looked([(item, why or note) for item, why in found], note)
-            return 0
-        item = ready[0]
-        try:
-            merge(item)
-        except pr.GitHubError as error:
-            print(f"pull request #{item['pr']} could not be merged: {error}", file=sys.stderr)
-            keep_looked([(other, why or ("GitHub refused the merge" if other is item else "another was tried first"))
-                         for other, why in found])
-            return 3
-        keep_looked([(other, why or "another was merged first; it is next") for other, why in found if other is not item])
-        print(f"MERGED: pull request #{item['pr']} (issue #{item['issue']}) was merged by the check itself at "
-              f"{item['head'][:8]}: review Merge, checks green, only source, tests and documents changed, proof verified.")
-        return 0
+        merged, failed = [], []
+
+        def ready(item):
+            """One found ready: merged then and there, when anything may be and none was yet."""
+            if note:
+                return note
+            if merged or failed:
+                return "another was merged first; it is next" if merged else "another was tried first"
+            said = as_it_is_now(item)
+            if said:
+                return said
+            try:
+                merge(item)
+            except pr.GitHubError as error:
+                print(f"pull request #{item['pr']} could not be merged: {error}", file=sys.stderr)
+                failed.append(item)
+                return "GitHub refused the merge"
+            merged.append(item)
+            return ""
+
+        found = looked(handled, running, appetite, ready)
+        keep_looked([(item, why) for item, why in found if item not in merged], note)
+        for item in merged:
+            print(f"MERGED: pull request #{item['pr']} (issue #{item['issue']}) was merged by the check itself at "
+                  f"{item['head'][:8]}: review Merge, checks green, only source, tests and documents changed, proof verified.")
+        return 3 if failed else 0
     except (pr.GitHubError, KeyError, IndexError, TypeError, ValueError, OSError) as error:
         print(f"STOP: GitHub could not be read: {error}", file=sys.stderr)
         return 3
