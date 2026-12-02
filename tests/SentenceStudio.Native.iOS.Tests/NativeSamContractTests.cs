@@ -403,8 +403,11 @@ public sealed class NativeSamContractTests
         Assert.True(begin < core.IndexOf("_app.RenderDashboardContent(_style)", StringComparison.Ordinal));
         Assert.True(begin < core.IndexOf("UpdateQuiz();", StringComparison.Ordinal));
         Assert.True(begin < core.IndexOf("UpdateSam();", StringComparison.Ordinal));
-        Assert.Contains("internal void YieldInputFocusToSam() => _quizInputFocused = false;",
-            Source("App/ApplicationController.Quiz.cs"));
+        // The answer field's focus, and since issue 444 the sentence editor's too.
+        var handoffClears = SourceSlice.FromTo(Source("App/ApplicationController.Quiz.cs"),
+            "internal void YieldInputFocusToSam()", "internal QuizPageSource QuizPageSourceFor(");
+        Assert.Contains("_quizInputFocused = false;", handoffClears);
+        Assert.Contains("_sentenceInputFocused = false;", handoffClears);
     }
 
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
