@@ -4602,7 +4602,15 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 464, the rows of buttons in Sam's settings and onboarding: each fits its Form row
     // or goes one under another (Issue464ButtonRowCases.cs).
     .. Issue464ButtonRowCases.Cases(Parent, ButtonRowFit),
+    // Issue 478, the buttons with a glyph beside their title: each is as high with any glyph
+    // the app gives it as with its title alone (Issue478GlyphButtonCases.cs).
+    .. Issue478GlyphButtonCases.Cases(PaintedHeight),
 ];
+
+// Issue 478: one case by itself, by its exact name, for a session that is working on it. The
+// whole program takes minutes; nothing else reads this variable.
+if (Environment.GetEnvironmentVariable("VIEW_TESTS_ONLY") is { Length: > 0 } only)
+    cases = [.. cases.Where(one => one.Name == only)];
 
 // Run by the case above against another folder: the fonts case and no other.
 if (fontsFrom is not null)
