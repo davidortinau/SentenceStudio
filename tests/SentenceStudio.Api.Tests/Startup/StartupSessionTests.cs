@@ -1,5 +1,6 @@
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Builder;
@@ -817,6 +818,7 @@ public sealed class StartupSessionTests
         public string? LastIdentitySql { get; set; }
         public int IdentityReadCount { get; private set; }
         public Action<int>? OnIdentityRead { get; set; }
+        [AllowNull]
         public override string ConnectionString { get; set; } = string.Empty;
         public override string Database => "unused";
         public override string DataSource => "test";
@@ -850,6 +852,7 @@ public sealed class StartupSessionTests
 
     private sealed class StubCommand(DbConnection connection) : DbCommand
     {
+        [AllowNull]
         public override string CommandText { get; set; } = string.Empty;
         public override int CommandTimeout { get; set; }
         public override CommandType CommandType { get; set; }
@@ -865,7 +868,7 @@ public sealed class StartupSessionTests
         public override void Prepare() => throw new NotSupportedException();
         protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
         {
-            var stub = (StubConnection)connection;
+            var stub = (StubConnection)DbConnection!;
             stub.LastIdentitySql = CommandText;
             stub.RecordIdentityRead();
             if (stub.QueryError is not null)

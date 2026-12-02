@@ -51,11 +51,11 @@ public sealed class AndroidLaunchContractTests
         // Before any shell content, so Sign In is never drawn first.
         Assert.True(compose.IndexOf("if (_launching)", StringComparison.Ordinal)
             < compose.IndexOf("var content = new Column", StringComparison.Ordinal));
-        var start = shell.IndexOf("private async Task InitializeNormalAsync(", StringComparison.Ordinal);
-        var initialize = shell[start..shell.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        var initialize = SourceSlice.From(shell, "private async Task InitializeNormalAsync(");
+        initialize = SourceSlice.Until(initialize, "\n    }\n");
         Assert.Matches(new Regex(@"finally\s*\{[^}]*Publish\(EndLaunch\);", RegexOptions.Singleline), initialize);
-        var from = shell.IndexOf("private async Task HandleAuthAsync(", StringComparison.Ordinal);
-        var handle = shell[from..shell.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
+        var handle = SourceSlice.From(shell, "private async Task HandleAuthAsync(");
+        handle = SourceSlice.Until(handle, "\n    }\n");
         Assert.True(handle.IndexOf("Destination = AndroidRoutePolicy.AfterAuth(state);", StringComparison.Ordinal)
             < handle.IndexOf("EndLaunch();", StringComparison.Ordinal));
         var launch = Text("AndroidSliceShell.Launch.cs");

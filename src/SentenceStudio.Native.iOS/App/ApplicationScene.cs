@@ -5,6 +5,7 @@ using Microsoft.SwiftUI;
 using SentenceStudio.Native.iOS.Features.Browse;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native.iOS.Features.Dashboard;
+using SentenceStudio.Native.iOS.Features.Import;
 using SentenceStudio.Native.iOS.Features.LearningResources;
 using SentenceStudio.Native.iOS.Features.Onboarding;
 using SentenceStudio.Native.iOS.Features.Quiz;
@@ -553,10 +554,12 @@ internal sealed partial class ApplicationScene : IDisposable
             {
                 // Issue 431: a new page is a new answer field, and mounting one under the
                 // learner's typing closes the keyboard and opens it again. The mounted page
-                // stays when the next one would draw the same.
+                // stays when the next one would draw the same. Issue 444: so does the page
+                // of a sentence turn, whose editor would lose the keyboard for good.
                 var source = _app.QuizPageSourceFor(_style);
                 if (!QuizPageSource.KeepsMounted(_quizPageSource, source,
-                        Find(_quizSlot, NativeAccess.QuizAnswer)))
+                        Find(_quizSlot, NativeAccess.QuizAnswer)
+                        ?? Find(_quizSlot, QuizSentenceView.InputId)))
                 {
                     Replace(_quizSlot,
                         _app.RenderQuizContent(_style, out _quizPhotoCover));
@@ -892,6 +895,11 @@ internal sealed partial class ApplicationScene : IDisposable
         _dynamicType = dynamicType;
         _style.DynamicType = dynamicType;
         SourceUiStyle.RefreshTypography(_root, _app.Appearance, width);
+        // Word Association's Next or Finish round keeps its own width only up to the system's
+        // default text size (issue 463). An open round's button is changed where it is: the
+        // bar is not drawn again, so the clue being typed and its focus stay.
+        if (_activitySlot is not null)
+            Features.Activities.WordAssociationScreen.SystemTextSizeChanged(_activitySlot, _style);
         Find(_dashboardSlot, "native.dashboard.scroll.content")?.WithPadding(
             SourceUiLayout.PageGutter(width));
         // A browse page's column is either the padded stack or a native List (its own insets).
@@ -917,6 +925,15 @@ internal sealed partial class ApplicationScene : IDisposable
                 _app.VocabularyPageWidth ?? width, _style.TextScale));
         if (Find(_dashboardSlot, "native.dashboard.chooseown.grid") is { } activityGrid)
             activityGrid.GridColumns = SourceUiLayout.ActivityColumns(width, _style.TextScale);
+        // The open YouTube import page is not drawn again for a width (issue 430): its
+        // transcript editor's height follows here, at every width, because the input font it
+        // counts lines of changes above 768 points and the breakpoint below is from 768.
+        if (_youTubeSlot is not null && _app.IsYouTubeImportOpen)
+            YouTubeImportView.WidthChanged(_youTubeSlot, _style);
+        // The Import page's type buttons and result filter choose their columns at 520 points,
+        // which no redraw below marks: the open page's grids take them in place (issue 429).
+        if (_importContentSlot is not null)
+            Features.Import.ImportContentView.ViewportChanged(_importContentSlot, _style);
         if (crossedDesktopBreakpoint)
         {
             if (_app.IsVocabularyFilterPresented)

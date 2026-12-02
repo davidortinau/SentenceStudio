@@ -1,3 +1,4 @@
+#nullable enable
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 
@@ -13,9 +14,9 @@ namespace SentenceStudio.Services
         private readonly IFileSystemService _fileSystem;
         private readonly ILogger<TeacherService> _logger;
         
-        private List<VocabularyWord> _words;
+        private List<VocabularyWord>? _words;
 
-        public List<VocabularyWord> Words {
+        public List<VocabularyWord>? Words {
             get {
                 return _words;
             }
@@ -32,7 +33,7 @@ namespace SentenceStudio.Services
             _logger = logger;
         }
 
-        public async Task<List<Challenge>> GetChallenges(string resourceID, int numberOfSentences, string skillProfileID)
+        public async Task<List<Challenge>?> GetChallenges(string resourceID, int numberOfSentences, string skillProfileID)
         {
             var watch = new Stopwatch();
             watch.Start();
@@ -93,7 +94,7 @@ namespace SentenceStudio.Services
             }
         }
 
-        public async Task<string> SaveChallenges(Challenge item)
+        public async Task<string?> SaveChallenges(Challenge item)
         {
             using var scope = _serviceProvider.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

@@ -166,7 +166,7 @@ public class CoachPersonaCopyGuardTests
 
         legitimatePairs.Should().HaveCountGreaterThan(10,
             "if these ever disappear this test is no longer proving the scope is needed");
-        legitimatePairs.Should().Contain("MinimalPairsTitle");
+        legitimatePairs.Should().Contain("Activity_MinimalPairs");
 
         // And the rule genuinely discriminates. Run it over a purpose-built set rather than the
         // real file, so this proves scope rather than re-proving that the file is currently clean —

@@ -12,12 +12,8 @@ public sealed class NativeQuizSourceLayoutContractTests
         var source = File.ReadAllText(Path.GetFullPath(Path.Combine(
             Path.GetDirectoryName(CurrentFile())!,
             "../../src/SentenceStudio.UI/Pages/VocabQuiz.razor")));
-        var promptStart = source.IndexOf(
-            "<div class=\"d-flex justify-content-center gap-3 mb-2\">",
-            StringComparison.Ordinal);
-        var promptEnd = source.IndexOf("</div>", promptStart, StringComparison.Ordinal);
-        Assert.True(promptStart >= 0 && promptEnd > promptStart);
-        var sourceRow = source[promptStart..promptEnd];
+        var sourceRow = SourceSlice.FromTo(source,
+            "<div class=\"d-flex justify-content-center gap-3 mb-2\">", "</div>");
         Assert.Equal(4, Regex.Matches(sourceRow,
             "style=\"width: 44px; height: 44px;\"").Count);
         Assert.Equal(44, SourceUiLayout.QuizPromptButtonDiameter);
@@ -26,12 +22,8 @@ public sealed class NativeQuizSourceLayoutContractTests
             * SentenceStudio.Contracts.Theme.AppearanceSelection.MaxFontScale);
 
         var feature = Read("Features/Quiz/QuizQuestionView.cs");
-        var rowStart = feature.IndexOf("var actions = new List<SwiftView>();",
-            StringComparison.Ordinal);
-        var rowEnd = feature.IndexOf("if (actions.Count > 0)", rowStart,
-            StringComparison.Ordinal);
-        Assert.True(rowStart >= 0 && rowEnd > rowStart);
-        var row = feature[rowStart..rowEnd];
+        var row = SourceSlice.FromTo(feature, "var actions = new List<SwiftView>();",
+            "if (actions.Count > 0)");
         Assert.Equal(4, Regex.Matches(row, "style.QuizPromptIconButton\\(").Count);
         Assert.Contains("\"speaker.wave.2\", playPrompt", row);
         Assert.Contains("\"info.circle\", openDetails", row);

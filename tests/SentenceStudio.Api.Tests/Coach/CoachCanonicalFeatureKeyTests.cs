@@ -79,20 +79,20 @@ public class CoachCanonicalFeatureKeyTests
     [Theory]
     [InlineData(RetiredFlatHistoryKey)]
     [InlineData(RetiredFlatMemoryKey)]
-    public void TheRetiredFlatKeyAlone_FailsStartupValidation(string flatKey)
+    public async Task TheRetiredFlatKeyAlone_FailsStartupValidation(string flatKey)
     {
         // Not enabling is necessary but not sufficient. An operator who set the flat key believes
         // the feature is on; starting quietly with it off is its own incident.
-        var act = () => ValidateStartup(new Dictionary<string, string?> { [flatKey] = "true" });
+        var act = () => ValidateStartupAsync(new Dictionary<string, string?> { [flatKey] = "true" });
 
-        act.Should().Throw<OptionsValidationException>();
+        await act.Should().ThrowAsync<OptionsValidationException>();
     }
 
     [Fact]
-    public void TheValidationFailure_NamesTheKeyToChange()
+    public async Task TheValidationFailure_NamesTheKeyToChange()
     {
-        var error = Record.Exception(() =>
-            ValidateStartup(new Dictionary<string, string?> { [RetiredFlatHistoryKey] = "true" }))!;
+        var error = (await Record.ExceptionAsync(() =>
+            ValidateStartupAsync(new Dictionary<string, string?> { [RetiredFlatHistoryKey] = "true" })))!;
 
         error.Message.Should().Contain(RetiredFlatHistoryKey);
         error.Message.Should().Contain(CanonicalHistoryKey,
@@ -102,7 +102,7 @@ public class CoachCanonicalFeatureKeyTests
     }
 
     [Fact]
-    public void BothSpellingsAtOnce_StillFailsRatherThanPickingAWinner()
+    public async Task BothSpellingsAtOnce_StillFailsRatherThanPickingAWinner()
     {
         var settings = new Dictionary<string, string?>
         {
@@ -110,14 +110,14 @@ public class CoachCanonicalFeatureKeyTests
             [CanonicalHistoryKey] = "true"
         };
 
-        var act = () => ValidateStartup(settings);
+        var act = () => ValidateStartupAsync(settings);
 
-        act.Should().Throw<OptionsValidationException>(
+        await act.Should().ThrowAsync<OptionsValidationException>(
             "silently preferring one spelling is how the original mismatch survived review");
     }
 
     [Fact]
-    public void ARealMemorySection_DoesNotTripTheFlatKeyCheck()
+    public async Task ARealMemorySection_DoesNotTripTheFlatKeyCheck()
     {
         // Coach:Memory is a legitimate section with children. Only a *value* at that path is the
         // retired flat spelling, and the validator has to tell those apart.
@@ -127,17 +127,17 @@ public class CoachCanonicalFeatureKeyTests
             ["Coach:Memory:MaxContextFacts"] = "3"
         };
 
-        var act = () => ValidateStartup(settings);
+        var act = () => ValidateStartupAsync(settings);
 
-        act.Should().NotThrow();
+        await act.Should().NotThrowAsync();
     }
 
     [Fact]
-    public void NoFlagsAtAll_PassesValidation()
+    public async Task NoFlagsAtAll_PassesValidation()
     {
-        var act = () => ValidateStartup([]);
+        var act = () => ValidateStartupAsync([]);
 
-        act.Should().NotThrow();
+        await act.Should().NotThrowAsync();
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class CoachCanonicalFeatureKeyTests
     /// Runs the same <c>ValidateOnStart</c> pass the host runs, so a passing test here means a
     /// booting host would have thrown.
     /// </summary>
-    private static void ValidateStartup(Dictionary<string, string?> settings)
+    private static async Task ValidateStartupAsync(Dictionary<string, string?> settings)
     {
         var configuration = Build(settings);
 
@@ -241,7 +241,7 @@ public class CoachCanonicalFeatureKeyTests
         services.AddCoachRuntime(configuration);
 
         using var provider = services.BuildServiceProvider();
-        provider.GetRequiredService<IStartupValidator>().Validate();
+        await CoachStartupValidation.RunAsync(provider);
     }
 
     private sealed class StubEnvironment(string environmentName) : IHostEnvironment

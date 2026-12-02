@@ -395,9 +395,8 @@ public sealed class AdminSyncHealthTests : IDisposable
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO __core_sync_remote_anchor (id) VALUES ({0})",
             $"sentencestudio:native-store:v1:{store:N}:{owner:N}");
-        await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO __core_sync_remote_anchor (id, local_version, remote_version) VALUES ({0}, {1}, {2})",
-            cursor, local, remote);
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO __core_sync_remote_anchor (id, local_version, remote_version) VALUES ({cursor}, {local}, {remote})");
     }
 
     private async Task<(ApplicationUser Admin, ApplicationUser A, ApplicationUser B)> SeedAdminAndTwoLearnersAsync()

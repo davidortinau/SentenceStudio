@@ -83,7 +83,7 @@ internal static class QuizView
             case NativePhase.Loading when state.Sentence is not null:
                 QuizSentenceView.Add(items, state, sentenceInput, busy, style, text,
                     sentenceChanged, submitSentence, cancelSentence,
-                    continueAfterSentence);
+                    continueAfterSentence, actions.SentenceFocusChanged);
                 break;
             case NativePhase.ResumeChoice:
                 var resumeContent = new List<SwiftView>
@@ -109,7 +109,7 @@ internal static class QuizView
                 {
                     QuizSentenceView.Add(items, state, sentenceInput, busy, style, text,
                         sentenceChanged, submitSentence, cancelSentence,
-                        continueAfterSentence);
+                        continueAfterSentence, actions.SentenceFocusChanged);
                     break;
                 }
                 // Issue 254 (Captain, 2026-11-20): "I was correct" shares Submit's row, so the
@@ -133,7 +133,7 @@ internal static class QuizView
             case NativePhase.Error when state.Sentence is not null:
                 QuizSentenceView.Add(items, state, sentenceInput, busy, style, text,
                     sentenceChanged, submitSentence, cancelSentence,
-                    continueAfterSentence);
+                    continueAfterSentence, actions.SentenceFocusChanged);
                 if (canRetry)
                     items.Add(style.PrimaryButton(text(NativeText.Retry), retry)
                         .WithAccessibilityIdentifier("native.quiz.sentence.retry"));

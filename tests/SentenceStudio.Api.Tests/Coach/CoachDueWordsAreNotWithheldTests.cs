@@ -49,9 +49,8 @@ public class CoachDueWordsAreNotWithheldTests
     public void TheInstructions_SayHowToDeflectAnOffTopicMessage()
     {
         var instructions = CoachInstructions.Instructions;
-        var start = instructions.IndexOf("- OffTopic is a message about neither language learning nor this app", StringComparison.Ordinal);
-        start.Should().BeGreaterThan(0);
-        var guidance = instructions[start..instructions.IndexOf("- The plan kinds are only", start, StringComparison.Ordinal)];
+        var guidance = SourceSlice.From(instructions, "- OffTopic is a message about neither language learning nor this app");
+        guidance = SourceSlice.Until(guidance, "- The plan kinds are only");
         guidance.Should().Contain("Do not answer the question.");
         guidance.Should().Contain("good-humoured");
         guidance.Should().Contain("in your own words");

@@ -64,7 +64,7 @@ public sealed class VocabularyLookupSyncPostgresTests : IClassFixture<NativeOwne
         // B's own new lookup.
         // (CoreSync sends one item per logged operation on the row; each carries its current values.)
         var toB = await DownloadAsync(client, owner, storeB);
-        Assert.NotEmpty(toB.Where(item => Id(item) == id));
+        Assert.Contains(toB, item => Id(item) == id);
         Assert.All(toB.Where(item => Id(item) == id), row =>
         {
             Assert.Equal("water (B)", row.Values["Translation"].Value?.ToString());
@@ -82,7 +82,7 @@ public sealed class VocabularyLookupSyncPostgresTests : IClassFixture<NativeOwne
         Assert.Equal(Day.AddMinutes(30), merged.LastLookedUpAt);
         Assert.Equal(Day.AddHours(-1), merged.FirstLookedUpAt);
         var toC = await DownloadAsync(client, owner, storeC);
-        Assert.NotEmpty(toC.Where(item => Id(item) == id));
+        Assert.Contains(toC, item => Id(item) == id);
         Assert.All(toC.Where(item => Id(item) == id), row =>
         {
             Assert.Equal("water (B)", row.Values["Translation"].Value?.ToString());

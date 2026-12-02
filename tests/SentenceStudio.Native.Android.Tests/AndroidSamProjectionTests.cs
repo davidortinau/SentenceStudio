@@ -205,7 +205,7 @@ public sealed class AndroidSamProjectionTests
         Assert.Contains("    /// Source SamFab: the one entry, bottom trailing, round and icon only, named \"Ask {name}\".\n", compose);
         Assert.Contains("    /// </summary>\n    private ComposableNode RenderSamFab(", compose);
         Assert.Equal(1, compose.Split("private ComposableNode WithSam(").Length - 1);
-        var withSam = compose[..compose.IndexOf("private ComposableNode WithSam(", StringComparison.Ordinal)];
+        var withSam = SourceSlice.Until(compose, "private ComposableNode WithSam(");
         var lastSummary = withSam.LastIndexOf("/// <summary>", StringComparison.Ordinal);
         Assert.DoesNotContain("Source SamFab", withSam[lastSummary..]);
     }

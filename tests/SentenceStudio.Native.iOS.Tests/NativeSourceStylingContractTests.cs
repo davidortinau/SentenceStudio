@@ -143,12 +143,8 @@ public sealed class NativeSourceStylingContractTests
     public void Insight_OnlyTheHeaderIsTheButton_StoryRemainsIndependent()
     {
         var feature = Source("Features/Dashboard/PlanInsightView.cs");
-        var insightStart = feature.IndexOf("if (state.Narrative is { } narrative)",
-            StringComparison.Ordinal);
-        var fallback = feature.IndexOf("else if (!string.IsNullOrWhiteSpace(state.Rationale))",
-            insightStart, StringComparison.Ordinal);
-        Assert.True(insightStart >= 0 && fallback > insightStart);
-        var insight = feature[insightStart..fallback];
+        var insight = SourceSlice.FromTo(feature, "if (state.Narrative is { } narrative)",
+            "else if (!string.IsNullOrWhiteSpace(state.Rationale))");
         Assert.Contains("Views.Button(insightHeader, toggleInsight)", insight);
         Assert.Contains(".WithAccessibilityIdentifier(\"native.plan.insight.toggle\")", insight);
         Assert.True(insight.IndexOf("Views.Button(insightHeader, toggleInsight)",

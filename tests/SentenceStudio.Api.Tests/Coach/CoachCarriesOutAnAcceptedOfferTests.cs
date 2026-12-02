@@ -49,7 +49,19 @@ public class CoachCarriesOutAnAcceptedOfferTests
     private static string Context(CoachAgentTurnRequest request) => ApplicationLines(CoachInstructions.BuildTurnMessage(request));
 
     private static string ApplicationLines(string message) =>
-        message[..message.IndexOf("Data blocks below are delimited", StringComparison.Ordinal)];
+        SourceSlice.Until(message, "Data blocks below are delimited");
+
+    [Fact]
+    public void A_message_without_the_data_block_line_fails_by_naming_that_line()
+    {
+        // Issue 416. Every test here reads the application's lines through ApplicationLines. If
+        // the line that opens the data blocks is reworded, each must fail by naming it; the index
+        // slice this replaced failed with an ArgumentOutOfRangeException that named nothing.
+        var act = () => ApplicationLines("The learner wrote: yes\nNo data blocks follow.");
+
+        act.Should().Throw<Xunit.Sdk.XunitException>()
+            .WithMessage("*end marker \"Data blocks below are delimited\" was not found in 'message'*");
+    }
 
     [Theory]
     [InlineData("yes")]

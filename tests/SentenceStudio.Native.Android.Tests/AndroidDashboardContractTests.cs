@@ -15,8 +15,8 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains("new TopAppBar", visual);
         // Tab shell trial: Study's header has History, Regenerate and Refresh (no More menu);
         // Sign out is the Settings tab's last row.
-        var start = visual.IndexOf("private ComposableNode DashboardAppBar(", StringComparison.Ordinal);
-        var header = visual[start..visual.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        var header = SourceSlice.From(visual, "private ComposableNode DashboardAppBar(");
+        header = SourceSlice.Until(header, "\n    }\n");
         Assert.DoesNotContain("PopupMenu(", header);
         Assert.True(header.IndexOf("\"native.study.history\"", StringComparison.Ordinal)
             < header.IndexOf("\"native.dashboard.regenerate\"", StringComparison.Ordinal));
@@ -90,11 +90,9 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains("viewport.Add(RenderNewLearner(palette))",
             compose[start..modes]);
         Assert.Contains("return new Column", compose[start..modes]);
-        var welcome = compose[compose.IndexOf(
+        var welcome = SourceSlice.Between(compose,
             "private ComposableNode RenderNewLearner(",
-            StringComparison.Ordinal)..compose.IndexOf(
-            "private ComposableNode SelectedPlanMode()",
-            StringComparison.Ordinal)];
+            "private ComposableNode SelectedPlanMode()");
         Assert.Contains("Dashboard_NewUserTitle", welcome);
         Assert.Contains("Dashboard_NewUserDescription", welcome);
         Assert.Contains("Dashboard_QuickStart", welcome);

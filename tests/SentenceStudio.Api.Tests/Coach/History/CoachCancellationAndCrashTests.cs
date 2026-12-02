@@ -56,9 +56,11 @@ public sealed class CoachCancellationAndCrashTests
         var ledger = await harness.LedgerAsync(conversationId);
         ledger.Should().HaveCount(2);
         ledger[0].Role.Should().Be(CoachMessageRole.Learner);
-        ledger[0].Payload.Text.Should().Be("Half a thought", "withdrawing a turn does not unsay it");
+        ledger[0].Payload.Should().NotBeNull();
+        ledger[0].Payload!.Text.Should().Be("Half a thought", "withdrawing a turn does not unsay it");
         ledger[1].Role.Should().Be(CoachMessageRole.Coach);
-        ledger[1].Payload.Kind.Should().Be(CoachMessagePayloadKind.Notice);
+        ledger[1].Payload.Should().NotBeNull();
+        ledger[1].Payload!.Kind.Should().Be(CoachMessagePayloadKind.Notice);
     }
 
     [Fact]
@@ -226,7 +228,7 @@ public sealed class CoachCancellationAndCrashTests
         var ledger = await harness.LedgerAsync(conversationId);
         ledger.Count(m => m.Role == CoachMessageRole.Learner)
             .Should().Be(1, "a retried turn says the learner's line once, not twice");
-        ledger.Count(m => m.Payload.Kind == CoachMessagePayloadKind.CoachText)
+        ledger.Count(m => m.Payload!.Kind == CoachMessagePayloadKind.CoachText)
             .Should().Be(1, "and it produces one answer, not one per attempt");
     }
 

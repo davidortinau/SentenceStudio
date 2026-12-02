@@ -1,3 +1,4 @@
+#nullable enable
 using SentenceStudio.Contracts.Plans;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Services.PlanGeneration;

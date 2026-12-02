@@ -86,9 +86,11 @@ public class CoachLimitationWiringContractTests
             "the mount is gated on a limitation being present, not rendered unconditionally");
         // Bounded to the refusal region: the pane legitimately uses role="alert" elsewhere for
         // real failures, so a pane-wide exclusion would be asserting the wrong thing.
-        var start = pane.IndexOf("<section class=\"coach-refusal", StringComparison.Ordinal);
-        start.Should().BeGreaterThan(-1, "the refusal region must exist to be checked");
-        var region = pane[start..pane.IndexOf(">", pane.IndexOf("<CoachLimitationCard", start), StringComparison.Ordinal)];
+        // The refusal region must exist to be checked: from its section to the end of the
+        // card's opening tag.
+        var refusal = SourceSlice.From(pane, "<section class=\"coach-refusal");
+        var cardTag = SourceSlice.From(refusal, "<CoachLimitationCard");
+        var region = SourceSlice.Until(refusal, "<CoachLimitationCard") + SourceSlice.Until(cardTag, ">");
 
         region.Should().Contain("role=\"status\"",
             "a withheld answer is announced politely; it is not an error");
@@ -133,8 +135,8 @@ public class CoachLimitationWiringContractTests
     {
         var card = File.ReadAllText(CardPath());
 
-        var markup = card[card.IndexOf("@if (Limitation is not null)", StringComparison.Ordinal)..];
-        markup = markup[..markup.IndexOf("@code {", StringComparison.Ordinal)];
+        var markup = SourceSlice.From(card, "@if (Limitation is not null)");
+        markup = SourceSlice.Until(markup, "@code {");
 
         // Strip the tags. What is left is what a learner reads, plus Razor control flow.
         var textNodes = System.Text.RegularExpressions.Regex

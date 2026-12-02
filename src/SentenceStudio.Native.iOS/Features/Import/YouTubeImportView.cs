@@ -26,6 +26,8 @@ internal static class YouTubeImportView
 {
     internal const string ScrollId = "native.import.youtube.scroll";
     internal const string ContentId = "native.import.youtube.scroll.content";
+    internal const string TranscriptId = "native.import.youtube.transcript";
+    private const int TranscriptRows = 12;
 
     private static readonly SourceColorPair InfoBadge = new("#0DCAF0", "#0DCAF0");
     private static readonly SourceColorPair DarkBadgeText = new("#000000", "#000000");
@@ -219,7 +221,7 @@ internal static class YouTubeImportView
             if (state.HasTranscript)
             {
                 children.Add(NativeForm.Editor(style, text("Import_Transcript"), state.TranscriptText,
-                    "native.import.youtube.transcript", import.SetTranscriptText, rows: 12));
+                    TranscriptId, import.SetTranscriptText, rows: TranscriptRows));
                 var polishLabel = state.IsPolishing
                     ? Views.HStack(Views.IndeterminateProgress(text("Common_Loading")),
                         Views.Text(text("Import_PolishWithAI")))
@@ -304,6 +306,27 @@ internal static class YouTubeImportView
     /// with Retry is one line; under it there is no channel and Retry is on a second line.
     /// </summary>
     private static bool ShowsChannel(SourceUiStyle style) => style.ViewportWidth >= 768;
+
+    /// <summary>
+    /// The page's width changed with the page open. The transcript editor's least height is
+    /// in lines of the input font, which has another size above 768 points; the fonts follow
+    /// the width in place (SourceUiStyle.RefreshTypography), and this height is no font, so the
+    /// mounted editor under <paramref name="mounted"/> is given this width's here (issue 430:
+    /// a width change no longer draws the page again). With the import rows (ViewportChanged)
+    /// this is all of the page that the width shapes.
+    /// </summary>
+    internal static void WidthChanged(SwiftView mounted, SourceUiStyle style)
+    {
+        if (mounted.AccessibilityIdentifier == TranscriptId)
+        {
+            var height = NativeForm.EditorMinimumHeight(style, TranscriptRows);
+            if (mounted.MinimumHeight is not { } current || Math.Abs(current - height) >= 0.01)
+                mounted.WithMinimumHeight(height);
+            return;
+        }
+        foreach (var child in mounted.Children)
+            WidthChanged(child, style);
+    }
 
     /// <summary>
     /// The page's width crossed 768 points with the page open (an iPhone turned, an iPad's window
@@ -448,17 +471,28 @@ internal static class YouTubeImportView
     /// (SourceUiStyle.SourceButton), so the icon follows the text size with the words. Without it
     /// the label drew in the system font, the same at every app text size: 70 by 28 points at
     /// the default and at the largest (issue 354, drawn in the native view tests).
+    /// Its side padding and its height follow the page's width, as the source's phone rules do
+    /// (app.css, up to 767.98px: .btn has 16px each side, .btn-sm a minimum height of 36px): at
+    /// 8 points each side and no minimum at every width it was 75 by 31 points on an iPhone at
+    /// the default text size (issue 421). Both pages build the row again when the width
+    /// crosses 768 points (ViewportChanged), so an open row's Retry follows.
     /// </summary>
     internal static SwiftView OutlineWarningButton(SwiftView label, Action action, SourceUiStyle style)
     {
+        var side = style.Appearance.BootstrapSmallButtonHorizontalPadding(style.ViewportWidth);
         style.Text(label, SourceTextRole.Button)
             .WithForegroundColor(WarningOutline.Light, WarningOutline.Dark)
-            .WithPadding(4, 8, 4, 8);
-        return Views.Button(label, action)
+            .WithPadding(4, side, 4, side);
+        var button = Views.Button(label, action)
             .WithButtonStyle(SwiftButtonStyle.Plain)
             .WithButtonAppearance(null, null,
-                style.Appearance.Warning.Light, style.Appearance.Warning.Dark, 6)
-            .WithFixedSize();
+                style.Appearance.Warning.Light, style.Appearance.Warning.Dark, 6);
+        if (SourceUiAppearance.BootstrapSmallButtonMinimumHeight(style.ViewportWidth) is { } minimum)
+        {
+            label.WithMinimumHeight(minimum);
+            button.WithMinimumHeight(minimum);
+        }
+        return button.WithFixedSize();
     }
 
     /// <summary>Source RenderStatusBadge: the status's color, icon and text, with a spinner while it runs.</summary>

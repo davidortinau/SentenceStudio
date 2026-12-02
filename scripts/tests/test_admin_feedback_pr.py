@@ -729,6 +729,15 @@ class MainCiTests(GitHubTestCase):
 
         self.assertEqual(pr_script.main_ci(), "MAIN CI: green at bbbbbbbb (1 check)")
 
+    def test_the_job_that_writes_the_recommendation_into_a_description_is_not_ci(self):
+        # It runs on every push to a pull request and hangs on that pull request's head.
+        writer = {"id": 6, "name": "PR recommendation", "status": "completed", "conclusion": "failure",
+                  "path": pr_script.DESCRIPTION_WORKFLOW, "suite": 78}
+        self.github.workflow_runs[MAIN_HEAD] = FINISHED + [writer]
+        self.github.check_runs[MAIN_HEAD] = [run("Build Api"), {**run("description", "failure"), "suite": 78}]
+
+        self.assertEqual(pr_script.main_ci(), "MAIN CI: green at bbbbbbbb (1 check)")
+
     def test_a_review_still_running_does_not_keep_main_from_green(self):
         review = {"id": 5, "name": "PR review", "status": "in_progress", "conclusion": None,
                   "path": pr_script.REVIEW_WORKFLOW, "suite": 77}

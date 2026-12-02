@@ -384,6 +384,77 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             new(false, ["Minjun"], _ => { }), busy: false, Text));
         Assert(Find(welcome, "native.onboarding.names.0") is null);
     }),
+    ("Quiz sentence: an update that draws the same page keeps the editor the learner is in (issue 444)", () =>
+    {
+        var turn = new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,
+            Prompt: new NativeQuizPrompt("w-1", "Prompt", "Korean", null, null,
+                IsTargetLanguagePrompt: true, ShowWrittenPrompt: true,
+                CanPlayPromptAudio: false, ShowPhoto: false, TargetLanguageEngaged: true),
+            Mode: "Sentence", CurrentTurn: 1, TurnsInRound: 10,
+            Sentence: new NativeQuizSentencePrompt("w-1", "Word", "Korean"), TurnId: "t-1");
+        // The page as the sentence turn opened: nothing typed, nobody in the editor.
+        var opened = new QuizViewInputs(string.Empty, CorrectionCompleted: false, Busy: false,
+            CanRetry: false, AnswerShouldFocus: false, SentenceInput: string.Empty);
+        QuizPageSource Source(NativeQuizState state, QuizViewInputs inputs) =>
+            new(style, style.ViewportWidth, style.DynamicType, "en-US", state, inputs);
+        using var page = QuizView.Page(style, turn, opened, Text, QuizActionsThatDoNothing());
+        var editor = Find(page, "native.quiz.sentence.input")!;
+        Assert(editor.Kind == "textEditor");
+        var mounted = Source(turn, opened);
+        // What the controller has once the learner tapped the editor and typed.
+        var typing = opened with {
+            SentenceInput = "A sentence", AnswerShouldFocus = true, KeyboardVisible = true };
+
+        // Nobody is in the editor: every update draws the page again, as before.
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn, opened), editor));
+
+        // The learner tapped it and typed; the bridge writes both back to the mounted editor.
+        editor.FocusRequested = true;
+        editor.Text = "A sentence";
+        // A publish from elsewhere in the app (Sam, the dashboard, a sync): the same page.
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(turn, typing), editor));
+        // (Every state the presenter sets carries a later elapsed time; the page does not draw it.)
+        Assert(QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { Elapsed = TimeSpan.FromSeconds(3) }, typing), editor));
+
+        // Each of these draws something else, so the page is drawn again.
+        Assert(!QuizPageSource.KeepsMounted(null, Source(turn, typing), editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { TurnId = "t-2" }, typing), editor));
+        // The sentences were sent for grading, and then graded.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { IsSentenceSubmitting = true }, typing), editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn with {
+            SentenceResults = [new SentenceStudio.Shared.Models.VocabQuizSentenceGrade(
+                "A sentence", true, "", null, null, "", "", "", "")],
+            SentenceSuccessCount = 1 }, typing), editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { ErrorKey = NativeText.SaveFailed }, typing), editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing with { Busy = true }), editor));
+        // The controller changed what the editor holds (Cancel clears it, a draft is restored).
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing with { SentenceInput = string.Empty }), editor));
+        // The turn went back to its question: the typed answer field is another page.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn with { Sentence = null }, typing), editor));
+        // Sam took the keyboard (issue 262): the next page's editor must not hold it.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing with { AnswerShouldFocus = false }), editor));
+        // A turn of the device, a text size, a theme (a new style) or a language.
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing) with { ViewportWidth = 874 }, editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing) with { DynamicType = SwiftDynamicTypeSize.Accessibility5 }, editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn, typing) with {
+            Style = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 402) },
+            editor));
+        Assert(!QuizPageSource.KeepsMounted(mounted,
+            Source(turn, typing) with { Culture = "ko-KR" }, editor));
+        // The editor lost its focus (the learner put the keyboard away).
+        editor.FocusRequested = false;
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn, typing), editor));
+    }),
     ("Quiz footer: its rows leave while the keyboard is up and return after (issue 254)", () =>
     {
         var footer = Views.VStack(Views.Divider(), Views.Text("1 / 10"));
@@ -3444,6 +3515,50 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count} turns: {string.Join("; ", faults)}.");
     }),
+    // Issue 430: the scene no longer draws the open import page again for a width, so what the
+    // width shapes on it has to follow in place. Besides the history rows (the case above) and
+    // the fonts, that is the Single Video tab's transcript editor: its least height is twelve
+    // lines of the input font, which is 16 points up to 768 and 14 above. The tab is built at
+    // one width, the width changes as ApplicationScene.ViewportChanged makes it, and the
+    // mounted editor must then have the least height of one built fresh at the new width.
+    // 768 itself is on the list: the font changes above it and the scene's breakpoint is from
+    // it. The page's method is looked up by name, so that this case builds against the code
+    // from before the method was there and fails on the height.
+    ("YouTube import page: a width change gives the open Single Video tab's transcript editor the new width's height, both ways (issue 430)", () =>
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        using var import = new YouTubeImportCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeImportCoordinator>.Instance);
+        var opens = new YouTubeImportActions(_ => { }, null, null);
+        var video = new YouTubeImportState(true, false, YouTubeImportTab.SingleVideo, "https://youtu.be/a",
+            false, false, false, false, [new(0, "ko", "Korean", false)], 0, "오늘은 날씨가 맑아요.", null, null,
+            false, [], false, [], 0, null, []);
+        var changed = typeof(YouTubeImportView).GetMethod("WidthChanged", flags);
+        var faults = new List<string>();
+        var turns = 0;
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var (from, to) in new[] { (375d, 844d), (844d, 375d), (768d, 1024d), (1024d, 768d), (375d, 768d) })
+        {
+            turns++;
+            var appearance = SourceUiAppearance.FromSelection(AppearanceSelection.Default.WithFontScale(scale));
+            SwiftView Tab(SourceUiStyle look) =>
+                Views.VStack([.. (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod("SingleVideo", flags)!
+                    .Invoke(null, [import, video, look, (Func<string, string>)(key => key), opens])!]);
+            double? Height(SwiftView tab) => (Find(tab, "native.import.youtube.transcript")
+                ?? throw new Exception("The Single Video tab has no transcript editor.")).MinimumHeight;
+            var look = new SourceUiStyle(appearance, from);
+            using var mounted = Tab(look);
+            var before = Height(mounted);
+            look.ViewportWidth = to;
+            SourceUiStyle.RefreshTypography(mounted, appearance, to);
+            changed?.Invoke(null, [mounted, look]);
+            using var fresh = Tab(new SourceUiStyle(appearance, to));
+            if (Height(mounted) is not { } after || Height(fresh) is not { } wanted || Math.Abs(after - wanted) > 0.01)
+                faults.Add($"at text size {scale:0.##}, from {from} to {to} points the editor is at least {Height(mounted):0.#} high ({before:0.#} before); one built at {to} is {Height(fresh):0.#}");
+        }
+        if (faults.Count > 0)
+            throw new Exception($"{faults.Count} of {turns} width changes: {string.Join("; ", faults)}.");
+    }),
     // Issue 354: Retry's label was a Text with no role, so it drew in the system font at the
     // system's size whatever the app's text size was (the source button is btn-sm, whose text
     // follows the page). This takes Retry out of the pages' own rows (the import row and the
@@ -3527,16 +3642,254 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             var (small, large) = (Retry(AppearanceSelection.DefaultFontScale), Retry(AppearanceSelection.MaxFontScale));
             var what = $"Retry of the {which}{(retrying ? ", its retry running" : "")} ({language}, a {page}-point page)";
             drawn.Add($"{what}: {small.Wide:0.#} by {small.High:0.#} at text size {AppearanceSelection.DefaultFontScale:0.##}, {large.Wide:0.#} by {large.High:0.#} at {AppearanceSelection.MaxFontScale:0.##}");
+            // Issue 421: on a phone 16 more points of the width are padding, which does not grow,
+            // and the height starts from the source's floor of 36 points, which the text at the
+            // default size does not reach: there the width less those 16 points must be a
+            // quarter larger, and the button higher than the floor.
+            var phone = page < 768;
             var grew = retrying
                 ? large.Wide >= small.Wide + 15 && large.High >= small.High
-                : large.Wide >= small.Wide * 1.25 && large.High >= small.High * 1.25;
+                : phone
+                    ? large.Wide - 16 >= (small.Wide - 16) * 1.25 && large.High >= small.High + 3
+                    : large.Wide >= small.Wide * 1.25 && large.High >= small.High * 1.25;
             if (!grew)
-                faults.Add($"{what} is {small.Wide:0.#} by {small.High:0.#} points at the default text size and {large.Wide:0.#} by {large.High:0.#} at the largest: {(retrying ? "not 15 points wider" : "not a quarter larger each way")}");
+                faults.Add($"{what} is {small.Wide:0.#} by {small.High:0.#} points at the default text size and {large.Wide:0.#} by {large.High:0.#} at the largest: {(retrying ? "not 15 points wider" : phone ? "not a quarter wider without its phone padding, or not 3 points higher" : "not a quarter larger each way")}");
         }
         if (Environment.GetEnvironmentVariable("ISSUE_354_DRAWN") is not null)
             Console.WriteLine(string.Join(Environment.NewLine, drawn));
         if (faults.Count > 0)
             throw new Exception($"{faults.Count} of {drawn.Count} buttons: {string.Join("; ", faults)}.");
+    }),
+    // Issue 421: the source's phone rules (app.css, up to 767.98px) give every .btn 16px of
+    // padding each side and .btn-sm a minimum height of 36px, and Retry had 8 points each side
+    // and no minimum at every width: 75 by 31 points on an iPhone at the default text size. This
+    // takes Retry out of the pages' own rows as the issue 354 case does (the import row and the
+    // channel's video row, in English and Korean, resting and with its spinner) and draws it
+    // alone at the default text size for a 402-point page and a 1000-point one. On the phone it
+    // must be at least 36 points high and 16 points wider than on the wide page (8 more each
+    // side), within a point of drawing. ISSUE_421_DRAWN prints every measurement.
+    ("YouTube rows: on a phone Retry has the source's small-button height and side padding (issue 421)", () =>
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        var created = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
+        using var import = new YouTubeImportCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeImportCoordinator>.Instance);
+        using var channel = new YouTubeChannelCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeChannelCoordinator>.Instance);
+        var opens = new YouTubeImportActions(_ => { }, null, null);
+        YouTubeImportState History(bool retrying) => new(true, false, YouTubeImportTab.History, "",
+            false, false, false, false, [], 0, "", null, null, false, [], false,
+            [new("1", "A video", true, null, VideoImportStatus.Failed, null, created, null, false)],
+            1, retrying ? "1" : null, []);
+        YouTubeChannelState Videos(bool retrying) => new(true, false, false, false, false, false, null,
+            "https://www.youtube.com/@channel", "Korean", 24, true, true, true, null, false,
+            [new YouTubeDiscoveredVideo("v0", "A video", "https://youtu.be/v0", VideoImportStatus.Failed)],
+            System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null,
+            retrying, retrying ? "v0" : null, []);
+        static (SwiftView Parent, int Index)? Place(SwiftView node, SwiftView wanted)
+        {
+            for (var index = 0; index < node.Children.Count; index++)
+                if (ReferenceEquals(node.Children[index], wanted))
+                    return (node, index);
+                else if (Place(node.Children[index], wanted) is { } below)
+                    return below;
+            return null;
+        }
+        var faults = new List<string>();
+        var drawn = new List<string>();
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var retrying in new[] { false, true })
+        foreach (var which in new[] { "import row", "channel's video row" })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
+            (double Wide, double High) Retry(double page)
+            {
+                var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), page);
+                SwiftView row;
+                if (which == "import row")
+                {
+                    var state = History(retrying);
+                    row = (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
+                        .Invoke(null, [import, state, state.DisplayedImports[0], look, (Func<string, string>)Words, opens])!;
+                }
+                else
+                {
+                    var state = Videos(retrying);
+                    row = (SwiftView)typeof(YouTubeChannelView).GetMethod("VideoRow", flags)!
+                        .Invoke(null, [channel, state, state.Videos[0], 0, look, (Func<string, string>)Words])!;
+                }
+                using (row)
+                {
+                    var id = $"{row.AccessibilityIdentifier}.retry";
+                    var retry = Find(row, id) ?? throw new Exception($"The {which} has no Retry ({id}).");
+                    var (parent, index) = Place(row, retry) ?? throw new Exception($"The {which}'s Retry has no place in it.");
+                    parent.RemoveAt(index);
+                    using var alone = Views.HStack(retry);
+                    var mask = PaintedMask(alone, 400, 160);
+                    var perPoint = mask[0].Length / 400d;
+                    var columns = Enumerable.Range(0, mask[0].Length).Where(x => mask.Any(line => line[x])).ToArray();
+                    var lines = Enumerable.Range(0, mask.Length).Where(y => mask[y].Any(pixel => pixel)).ToArray();
+                    return ((columns[^1] + 1 - columns[0]) / perPoint, (lines[^1] + 1 - lines[0]) / perPoint);
+                }
+            }
+            var (phone, wide) = (Retry(402), Retry(1000));
+            var what = $"Retry of the {which}{(retrying ? ", its retry running" : "")} ({language}, the default text size)";
+            drawn.Add($"{what}: {phone.Wide:0.#} by {phone.High:0.#} on a 402-point page, {wide.Wide:0.#} by {wide.High:0.#} on a 1000-point page");
+            if (phone.High < 36 - 1)
+                faults.Add($"{what} is {phone.High:0.#} points high on a 402-point page, under the source's 36");
+            if (phone.Wide < wide.Wide + 16 - 1)
+                faults.Add($"{what} is {phone.Wide:0.#} points wide on a 402-point page and {wide.Wide:0.#} on a 1000-point page: not the 16 points wider that 16 points of padding each side in place of 8 make it");
+        }
+        if (Environment.GetEnvironmentVariable("ISSUE_421_DRAWN") is not null)
+            Console.WriteLine(string.Join(Environment.NewLine, drawn));
+        if (faults.Count > 0)
+            throw new Exception($"{faults.Count} of {drawn.Count} buttons: {string.Join("; ", faults)}.");
+    }),
+    // Issue 422: the issue 354 case builds a fresh Retry at each app text size. An open page is not
+    // built again by the refresh the app runs on its mounted views: ApplicationScene.UpdateCore
+    // (a new text size or theme) and ApplicationScene.ViewportChanged (a new width) call
+    // SourceUiStyle.RefreshTypography, which gives every node that SourceUiStyle.Text tagged
+    // with a role that role's font at the new size, in place. Retry's label has carried the
+    // Button role since issue 354, which was read in the code and never drawn. This mounts the
+    // pages' own rows once, in a host that stays (a failed import's row and the channel's
+    // failed video's row, on an iPhone and at iPad width, in English and Korean, resting and
+    // with the retry running), does that refresh with the other text size, and draws the same
+    // host again: from the default to the largest and back. Retry's own paint is what differs
+    // between the row and a twin whose Retry has no opacity, so it is measured where the page
+    // puts it and not taken out of its row. After the refresh the mounted Retry must be as wide
+    // and as high as one built fresh at the new size, the row must be as high and reach as far
+    // as a fresh one, and between the two sizes Retry must differ as the issue 354 case asks (a
+    // quarter each way resting on wide pages, with the phone padding and minimum height
+    // allowed for; 15 points wider and no lower with its spinner, which keeps its size on
+    // this host). ISSUE_422_DRAWN prints every measurement.
+    ("YouTube rows: a mounted row's Retry takes a new app text size when the fonts are refreshed, as one built fresh (issue 422)", () =>
+    {
+        const double margin = 100;
+        const double high = 240;
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        var created = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
+        using var import = new YouTubeImportCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeImportCoordinator>.Instance);
+        using var channel = new YouTubeChannelCoordinator(null!, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<YouTubeChannelCoordinator>.Instance);
+        var opens = new YouTubeImportActions(_ => { }, null, null);
+        YouTubeImportState History(bool retrying) => new(true, false, YouTubeImportTab.History, "",
+            false, false, false, false, [], 0, "", null, null, false, [], false,
+            [new("1", "A video", true, null, VideoImportStatus.Failed, null, created, null, false)],
+            1, retrying ? "1" : null, []);
+        YouTubeChannelState Videos(bool retrying) => new(true, false, false, false, false, false, null,
+            "https://www.youtube.com/@channel", "Korean", 24, true, true, true, null, false,
+            [new YouTubeDiscoveredVideo("v0", "A video", "https://youtu.be/v0", VideoImportStatus.Failed)],
+            System.Collections.Immutable.ImmutableHashSet<string>.Empty, false, false, true, null,
+            retrying, retrying ? "v0" : null, []);
+        var faults = new List<string>();
+        var drawn = new List<string>();
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var page in new[] { 402d, 1000d })
+        foreach (var retrying in new[] { false, true })
+        foreach (var which in new[] { "import row", "channel's video row" })
+        foreach (var (from, to) in new[] { (AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale),
+            (AppearanceSelection.MaxFontScale, AppearanceSelection.DefaultFontScale) })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            if (Words("Import_Retry") == "Import_Retry" || (language == "ko") != Words("Import_Retry").Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Retry is \"{Words("Import_Retry")}\".");
+            // The Form row of a page that wide (the page less its margins and the row's insets).
+            var rowWidth = page - 72;
+            SourceUiAppearance At(double scale) =>
+                SourceUiAppearance.FromSelection(AppearanceSelection.Default.WithFontScale(scale));
+            // The page's own row at that text size, in a column of the row's width; its twin
+            // has a Retry that takes its room and paints nothing.
+            SwiftView Row(double scale, bool retryShows)
+            {
+                var look = new SourceUiStyle(At(scale), page);
+                SwiftView row;
+                if (which == "import row")
+                {
+                    var state = History(retrying);
+                    row = (SwiftView)typeof(YouTubeImportView).GetMethod("ImportRow", flags)!
+                        .Invoke(null, [import, state, state.DisplayedImports[0], look, (Func<string, string>)Words, opens])!;
+                }
+                else
+                {
+                    var state = Videos(retrying);
+                    row = (SwiftView)typeof(YouTubeChannelView).GetMethod("VideoRow", flags)!
+                        .Invoke(null, [channel, state, state.Videos[0], 0, look, (Func<string, string>)Words])!;
+                }
+                var id = $"{row.AccessibilityIdentifier}.retry";
+                var retry = Find(row, id) ?? throw new Exception($"The {which} has no Retry ({id}).");
+                if (!retryShows)
+                    retry.WithOpacity(0);
+                return Views.VStack(row).WithFixedWidth(rowWidth);
+            }
+            // Retry's paint (what the row paints and its twin does not), how far the row's paint
+            // reaches on either side of the row, and how high the row is painted.
+            (double Wide, double High, double Left, double Right, double RowHigh) Measure(bool[][] with, bool[][] without)
+            {
+                var perPoint = with[0].Length / (rowWidth + 2 * margin);
+                var columns = Enumerable.Range(0, with[0].Length).ToArray();
+                var lines = Enumerable.Range(0, with.Length).ToArray();
+                var retryColumns = columns.Where(x => lines.Any(y => with[y][x] != without[y][x])).ToArray();
+                var retryLines = lines.Where(y => columns.Any(x => with[y][x] != without[y][x])).ToArray();
+                if (retryColumns.Length == 0)
+                    throw new Exception($"The {which}'s Retry paints nothing its twin without it does not: this is the measuring, not the row.");
+                var painted = columns.Where(x => with.Any(line => line[x])).ToArray();
+                var paintedLines = lines.Where(y => with[y].Any(pixel => pixel)).ToArray();
+                return ((retryColumns[^1] + 1 - retryColumns[0]) / perPoint, (retryLines[^1] + 1 - retryLines[0]) / perPoint,
+                    painted[0] / perPoint - margin, (painted[^1] + 1) / perPoint - margin,
+                    (paintedLines[^1] + 1 - paintedLines[0]) / perPoint);
+            }
+            using var shown = Row(from, true);
+            using var twin = Row(from, false);
+            var (shownHost, twinHost) = (SwiftUIHost.CreateView(shown), SwiftUIHost.CreateView(twin));
+            (double Wide, double High, double Left, double Right, double RowHigh) before, after, fresh;
+            try
+            {
+                before = Measure(HostMask(shownHost, rowWidth + 2 * margin, high),
+                    HostMask(twinHost, rowWidth + 2 * margin, high));
+                // The new text size, as ApplicationScene.UpdateCore gives it to what is mounted.
+                foreach (var mounted in new[] { shown, twin })
+                    SourceUiStyle.RefreshTypography(mounted, At(to), page);
+                // SwiftUI applies a mounted view's changes on the run loop.
+                Foundation.NSRunLoop.Current.RunUntil(Foundation.NSDate.FromTimeIntervalSinceNow(0.05));
+                after = Measure(HostMask(shownHost, rowWidth + 2 * margin, high),
+                    HostMask(twinHost, rowWidth + 2 * margin, high));
+            }
+            finally
+            {
+                SwiftUIHost.DetachView(shown, shownHost);
+                SwiftUIHost.DetachView(twin, twinHost);
+            }
+            using (var freshShown = Row(to, true))
+            using (var freshTwin = Row(to, false))
+                fresh = Measure(PaintedMask(freshShown, rowWidth + 2 * margin, high),
+                    PaintedMask(freshTwin, rowWidth + 2 * margin, high));
+            var what = $"Retry in the mounted {which}{(retrying ? ", its retry running" : "")} ({language}, a {page}-point page), text size {from:0.##} refreshed to {to:0.##}";
+            drawn.Add($"{what}: {before.Wide:0.#} by {before.High:0.#} before, {after.Wide:0.#} by {after.High:0.#} after, built fresh at {to:0.##} {fresh.Wide:0.#} by {fresh.High:0.#}; the row {before.RowHigh:0.#} high before, {after.RowHigh:0.#} high and painted {after.Left:0.#} to {after.Right:0.#} after, fresh {fresh.RowHigh:0.#} high and {fresh.Left:0.#} to {fresh.Right:0.#}");
+            var (small, large) = to > from ? (before, after) : (after, before);
+            var phone = page < 768;
+            var differs = retrying
+                ? large.Wide >= small.Wide + 15 && large.High >= small.High
+                : phone
+                    ? large.Wide - 16 >= (small.Wide - 16) * 1.25 && large.High >= small.High + 3
+                    : large.Wide >= small.Wide * 1.25 && large.High >= small.High * 1.25;
+            if (!differs)
+                faults.Add($"{what} is {before.Wide:0.#} by {before.High:0.#} points before and {after.Wide:0.#} by {after.High:0.#} after: {(retrying ? "not 15 points apart in width" : phone ? "not a quarter apart in width without its phone padding, or not 3 points apart in height" : "not a quarter apart each way")}");
+            else if (Math.Abs(after.Wide - fresh.Wide) > 1 || Math.Abs(after.High - fresh.High) > 1)
+                faults.Add($"{what} is {after.Wide:0.#} by {after.High:0.#} points; one built at {to:0.##} is {fresh.Wide:0.#} by {fresh.High:0.#}");
+            else if (Math.Abs(after.RowHigh - fresh.RowHigh) > 1 || Math.Abs(after.Left - fresh.Left) > 1 || Math.Abs(after.Right - fresh.Right) > 1)
+                faults.Add($"{what}: the row is {after.RowHigh:0.#} points high and painted from {after.Left:0.#} to {after.Right:0.#}; one built at {to:0.##} is {fresh.RowHigh:0.#} high and painted from {fresh.Left:0.#} to {fresh.Right:0.#}");
+            else if (after.Left < -1 || after.Right > rowWidth + 1)
+                faults.Add($"{what}: the row is painted from {after.Left:0.#} to {after.Right:0.#}, past its {rowWidth} points");
+        }
+        if (Environment.GetEnvironmentVariable("ISSUE_422_DRAWN") is not null)
+            Console.WriteLine(string.Join(Environment.NewLine, drawn));
+        if (faults.Count > 0)
+            throw new Exception($"{faults.Count} of {drawn.Count} refreshes: {string.Join("; ", faults)}.");
     }),
     // Issue 336 (from issue 278): since bridge 0.1.0-preview.67 a row gives each child its own
     // width unless a frame is put directly around the row, and pull request 284 read and drew
@@ -3548,8 +3901,11 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // height frame, and that frame would squeeze both drawings alike). When the row with its
     // children at their ideal widths fits the page, the row as it is must be painted as high
     // and no narrower; if not, a child was given less than it measured. The case first shows
-    // that this finds the known squeeze: the quiz's two buttons with a minimum height on
-    // their row.
+    // that this finds a known squeeze. Until bridge 0.1.0-preview.71 that was the quiz's two
+    // buttons with a minimum height on their plain row; the bridge mended that row, so it is
+    // now one the comparison must keep, and the known squeeze is the same two buttons in a
+    // plain row of their own with a fixed width 40 points less than they need (issue 398;
+    // issues 436 and 445 are the old check failing on the mended bridge).
     // Issue 395: a frame that squeezes a row shows most when the row is nearly full, so every
     // page is built and its rows drawn at the default and the largest app text size, in the
     // app's own English and Korean strings, and 330, 402 and 951 points wide (a small iPhone,
@@ -4044,11 +4400,147 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 356, the word page's speaker: the real NativeQuizMedia finds and plays a clip kept
     // under the term as stored (Issue356AudioCases.cs).
     .. Issue356AudioCases.Cases(),
+    // Issue 462: the buttons an activity screen shows when a round ends, at a phone's width
+    // (330 and 402 points), at the default and the largest app text size, in English and
+    // Korean. Only Number Drill has a row of two (Another round, Done), both filling: the
+    // real NumberDrillScreen draws its summary here (the screen is given the summary's state
+    // without its presenter, which a round's numbers and audio would need), and the row is
+    // drawn at the width it has in that page (RoomInPage). Each button by itself with room is
+    // one line high; the row has to be one line high too, or one button under the other, each
+    // as high as it is by itself. Squeezed side by side, a label wrapped (issue 363's fault).
+    // The other five screens (Writing, Word Association, Cloze, Translation, Minimal Pairs)
+    // end with one button to a row: each is put together here from the same style call and
+    // the app's string, not taken from its screen (a summary there needs a played round), and
+    // must be no wider than a phone's page (the screen less its 12-point gutter on each side).
+    // ISSUE_462_DRAWN prints every width.
+    ("Round end buttons: Number Drill's Another round and Done are each on one line, side by side or one under the other, and the other activities' buttons fit a phone, at the largest text size, in English and Korean (issue 462)", () =>
+    {
+        var wrong = new List<string>();
+        var print = Environment.GetEnvironmentVariable("ISSUE_462_DRAWN") is not null;
+        var fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        (double Width, double Height, int Blocks) Box(SwiftView view, double width, double height)
+        {
+            var blocks = PaintedBlocks(PaintedAlone(view, width, height), height);
+            return (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
+                blocks[^1].Bottom - blocks[0].Top, blocks.Count);
+        }
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 330d, 402d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var another = Words(NativeNumberDrillText.AnotherRound);
+            if (another == NativeNumberDrillText.AnotherRound || (language == "ko") != another.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: Another round is \"{another}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                AppearanceSelection.Default.WithFontScale(scale)), screen);
+            var at = $"({language}, text size {scale:0.##}, {screen} points)";
+
+            // Number Drill: the real screen's summary.
+            var drill = (NumberDrillScreen)RuntimeHelpers.GetUninitializedObject(typeof(NumberDrillScreen));
+            typeof(NumberDrillScreen).GetField("_host", fields)!.SetValue(drill,
+                new ActivityScreenHost(null!, Words, () => { }, _ => { }, () => { }, null, CancellationToken.None));
+            typeof(NumberDrillScreen).GetField("_state", fields)!.SetValue(drill,
+                new NativeNumberDrillState(NativePhase.Ready, Stage: NativeNumberDrillStage.Summary,
+                    Summary: new NativeNumberDrillSummary(8, 10, 1200,
+                        System.Collections.Immutable.ImmutableArray<KeyValuePair<string, int>>.Empty)));
+            using (var page = drill.Render(look))
+            {
+                var row = Parent(page, NativeNumberDrillAccess.AnotherRound)
+                    ?? throw new Exception($"Number Drill's summary has no button {NativeNumberDrillAccess.AnotherRound}.");
+                if (row.Kind != "hstack" || row.Children.Count != 2
+                    || Find(row, NativeNumberDrillAccess.Done) is null)
+                    throw new Exception("Number Drill's Another round and Done are no longer a row of two; draw the row they are in now.");
+                var (room, insets) = RoomInPage(page, row, screen);
+                var own = row.Children.Select(child => Box(child, 1200, 400)).ToArray();
+                if (own.Any(button => button.Blocks != 1))
+                    throw new Exception($"Number Drill {at}: a button by itself is not painted as one block.");
+                // What each label needs: the same button without the filling width.
+                using var againAlone = look.PrimaryButton(another, () => { });
+                using var doneAlone = look.SecondaryButton(Words(NativeNumberDrillText.Done), () => { });
+                var needs = new[] { Box(againAlone, 1200, 400).Width, Box(doneAlone, 1200, 400).Width };
+                var drawn = PaintedBlocks(PaintedAlone(row, room, 900), 900);
+                var height = drawn[^1].Bottom - drawn[0].Top;
+                var oneLine = drawn.Count == 1 && Math.Abs(height - own.Max(button => button.Height)) <= 2;
+                var stacked = drawn.Count == 2
+                    && Math.Abs(drawn[0].Height - own[0].Height) <= 2 && Math.Abs(drawn[1].Height - own[1].Height) <= 2
+                    && Math.Abs(height - (own.Sum(button => button.Height) + row.Spacing)) <= 2;
+                var detail = $"painted {drawn.Max(block => block.Right) - drawn.Min(block => block.Left):0.#} wide and {height:0.#} high in {drawn.Count} block(s) in {room:0.#} points (the screen less {insets}); by itself each button is {own[0].Height:0.#} and {own[1].Height:0.#} high, and its label needs {needs[0]:0.#} and {needs[1]:0.#} wide, {needs.Sum() + row.Spacing:0.#} for one row";
+                if (print)
+                    Console.WriteLine($"     Number Drill, Another round and Done {at}: {(oneLine ? "one row" : stacked ? "stacked" : "squeezed")}; {detail}");
+                if (needs.Max() > room + 0.5)
+                    wrong.Add($"Number Drill, Another round and Done {at}: a button is wider than the row's room by itself ({detail})");
+                else if (!oneLine && !stacked)
+                    wrong.Add($"Number Drill, Another round and Done {at}: a label is squeezed onto more than one line ({detail})");
+            }
+
+            // The screens that end with one button to a row.
+            var page12 = screen - 2 * SourceUiLayout.PageGutter(screen);
+            var singles = new (string Name, string Key, bool Primary)[]
+            {
+                ("Writing, Continue practice", NativeWritingText.ContinuePractice, true),
+                ("Writing, Done", NativeWritingText.Done, false),
+                ("Word Association, Play again", NativeWordAssociationText.PlayAgain, true),
+                ("Word Association, Done", NativeWordAssociationText.Done, false),
+                ("Cloze, Continue practice", NativeClozeText.ContinuePractice, true),
+                ("Cloze, Done", NativeClozeText.Done, false),
+                ("Translation, Continue practice", NativeTranslationText.ContinuePractice, true),
+                ("Translation, Done", NativeTranslationText.Done, false),
+                ("Minimal Pairs, Done", NativeMinimalPairsText.Done, true),
+            };
+            foreach (var (name, key, primary) in singles)
+            {
+                var label = Words(key);
+                if (label == key)
+                    throw new Exception($"{name}: the app has no {language} string {key}.");
+                using var button = primary ? look.PrimaryButton(label, () => { }) : look.SecondaryButton(label, () => { });
+                var box = Box(button, 1200, 400);
+                if (print)
+                    Console.WriteLine($"     {name} {at}: \"{label}\" is {box.Width:0.#} by {box.Height:0.#} by itself; the page has {page12:0.#}");
+                if (box.Blocks != 1 || box.Width > page12 + 0.5)
+                    wrong.Add($"{name} {at}: the button is {box.Width:0.#} wide by itself and the page has {page12:0.#}");
+            }
+        }
+        if (wrong.Count > 0)
+            throw new Exception($"{wrong.Count} of the round end buttons drawn are not as they should be:\n       " + string.Join("\n       ", wrong));
+    }),
     // Issue 489, Shadowing: a touch on the waveform seeks (Issue489ShadowingCases.cs).
     .. Issue489ShadowingCases.Cases(),
     // Issue 420, the YouTube rows' badges: the colour their words and icon are painted in, light
     // and dark (Issue420BadgeCases.cs).
     .. Issue420BadgeCases.Cases(),
+    // Issue 463, the activity screens: the rows of buttons a round shows, at a phone's widths
+    // and the largest app text size (Issue463ActivityRowCases.cs).
+    .. Issue463ActivityRowCases.Cases((view, width, height) =>
+        Issue463Painted(PaintedAlone(view, width, height), height),
+    (root, use) =>
+    {
+        var host = SwiftUIHost.CreateView(root);
+        try
+        {
+            use((width, height) =>
+            {
+                // SwiftUI applies a mounted view's changes on the run loop: the size changed
+                // above the view, the report of it, and what the report's handler changed.
+                Foundation.NSRunLoop.Current.RunUntil(Foundation.NSDate.FromTimeIntervalSinceNow(0.1));
+                host.Frame = new CGRect(0, 0, width, height);
+                host.LayoutSubtreeIfNeeded();
+                Foundation.NSRunLoop.Current.RunUntil(Foundation.NSDate.FromTimeIntervalSinceNow(0.2));
+                return Issue463Painted(HostMask(host, width, height), height);
+            });
+        }
+        finally
+        {
+            SwiftUIHost.DetachView(root, host);
+        }
+    }),
+    // Issue 429, the Import Content page: its type buttons and result filter take the new
+    // width's columns when the phone turns (Issue429ImportCases.cs).
+    .. Issue429ImportCases.Cases(PaintedMask, HostMask),
+    // Issue 464, the rows of buttons in Sam's settings and onboarding: each fits its Form row
+    // or goes one under another (Issue464ButtonRowCases.cs).
+    .. Issue464ButtonRowCases.Cases(Parent, ButtonRowFit),
 ];
 
 // Run by the case above against another folder: the fonts case and no other.
@@ -4504,6 +4996,16 @@ static List<(double Left, double Right)> PaintedRows(SwiftView root, double widt
     {
         SwiftUIHost.DetachView(root, host);
     }
+}
+
+// Issue 463: everything painted in a mask as one box, and how many blocks it is in.
+static (double Width, double Height, int Blocks) Issue463Painted(bool[][] mask, double height)
+{
+    var blocks = PaintedBlocks(mask, height);
+    return blocks.Count == 0
+        ? (0, 0, 0)
+        : (blocks.Max(block => block.Right) - blocks.Min(block => block.Left),
+            blocks[^1].Bottom - blocks[0].Top, blocks.Count);
 }
 
 // Draws a view in a real SwiftUI host and returns, for each pixel row, which of its pixels
