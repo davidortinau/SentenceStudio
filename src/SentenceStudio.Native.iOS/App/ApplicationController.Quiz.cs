@@ -53,7 +53,10 @@ internal sealed partial class ApplicationController
 
     internal void OpenQuizSentence()
     {
-        if (_quiz is null || !CanOpenQuizSentence)
+        // Issue 443: the shell stays enabled around a kept answer field, so the More menu
+        // can be opened while the prompt plays or an answer is graded. The shortcut changes
+        // the state at once; it waits for the running action like every other quiz action.
+        if (_quiz is null || _busy || !CanOpenQuizSentence)
             return;
         CancelAutoAdvance();
         CancelQuizAutoPlay();
@@ -482,7 +485,7 @@ internal sealed partial class ApplicationController
     /// <summary>The toolbar's Mark Known: the word is marked and the quiz moves to the next one.</summary>
     private void MarkQuizWordKnown()
     {
-        if (_quiz is not { } quiz || !IsQuizOpen || !_quizState.CanMarkKnown)
+        if (_quiz is not { } quiz || _busy || !IsQuizOpen || !_quizState.CanMarkKnown)
             return;
         CancelAutoAdvance();
         CancelQuizAutoPlay();

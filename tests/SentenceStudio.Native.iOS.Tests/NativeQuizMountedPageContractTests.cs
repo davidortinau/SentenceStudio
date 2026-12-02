@@ -136,6 +136,60 @@ public sealed class NativeQuizMountedPageContractTests
         Assert.DoesNotContain("enabled = _app.IsSamEntryVisible", sam);
     }
 
+    /// <summary>
+    /// Issue 443, from the second review of its pull request: with the shell enabled around a
+    /// kept field, the quiz's More menu can be opened while the prompt plays or an answer is
+    /// graded, and "Use in a sentence" had no guard of its own. It changed the presenter to
+    /// the sentence card at once; the playback's end then drew the question again and the
+    /// card was gone. Every action of the menu now refuses while an action runs, before it
+    /// changes anything, so the question and the field stay through the playback and the
+    /// shortcut works after it.
+    /// </summary>
+    [Fact]
+    public void ABusyAction_IsNotCutAcrossByTheQuizMenu()
+    {
+        var quiz = ReadHead("App/ApplicationController.Quiz.cs");
+        // The three actions the toolbar's menu is given.
+        Assert.Contains(
+            "OpenQuizSentence, ToggleQuizPhotoText, DismissQuizPhoto,", quiz);
+        Assert.Contains("OnQuizPhotoFailed, out photoCover, MarkQuizWordKnown);", quiz);
+
+        var sentence = Body(quiz, "internal void OpenQuizSentence()");
+        var opens = sentence.IndexOf("_quiz.OpenSentenceShortcut()", StringComparison.Ordinal);
+        var guard = sentence.IndexOf(
+            "if (_quiz is null || _busy || !CanOpenQuizSentence)", StringComparison.Ordinal);
+        Assert.True(guard >= 0 && opens > guard,
+            "Use in a sentence, chosen while the prompt plays, puts the sentence card over "
+            + "the question; the playback's end draws the question again and the card is gone.");
+        // Nothing of the turn is cancelled or changed before the refusal.
+        Assert.True(sentence.IndexOf("CancelQuizAutoPlay()", StringComparison.Ordinal) > guard
+            && sentence.IndexOf("CancelAutoAdvance()", StringComparison.Ordinal) > guard);
+
+        var known = Body(quiz, "private void MarkQuizWordKnown()");
+        var knownGuard = known.IndexOf(
+            "if (_quiz is not { } quiz || _busy || !IsQuizOpen", StringComparison.Ordinal);
+        Assert.True(knownGuard >= 0
+            && known.IndexOf("CancelQuizAutoPlay()", StringComparison.Ordinal) > knownGuard);
+
+        // The photo's text toggle changes nothing itself: it runs as an action, and an action
+        // is refused while one runs.
+        var photoText = Body(quiz, "internal void ToggleQuizPhotoText()");
+        Assert.Contains("Run(async () => _quizState = await _quiz.SetPhotoTextVisibleAsync(",
+            photoText);
+        Assert.DoesNotContain("Publish()", photoText);
+        var run = Body(ReadHead("App/ApplicationController.cs"), "private void Run(Func<Task> action)");
+        Assert.Contains("if (_disposed || _busy)", run);
+    }
+
+    /// <summary>The member that starts with <paramref name="signature"/>, to the next member.</summary>
+    private static string Body(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{signature} is not in the source.");
+        var end = source.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+        return end < 0 ? source[start..] : source[start..end];
+    }
+
     private static string ReadHead(string file) => File.ReadAllText(
         Path.GetFullPath(Path.Combine(
             Path.GetDirectoryName(CurrentFile())!,
