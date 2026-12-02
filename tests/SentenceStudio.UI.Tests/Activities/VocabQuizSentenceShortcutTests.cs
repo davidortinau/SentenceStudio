@@ -428,6 +428,83 @@ public sealed class VocabQuizSentenceShortcutTests
     }
 
     /// <summary>
+    /// Issue 438: when no sentence could be graded (the grading call failed) the word is still
+    /// unanswered, so the card's header keeps Cancel, back to the same question, as the native
+    /// heads do (issue 359). "Continue quiz" would pass the word with no answer and no grade.
+    /// The harness's grading AI always fails, so the page's own submit makes the state.
+    /// </summary>
+    [Fact]
+    public async Task ACardWithNothingGraded_KeepsCancel_AndGoesBackToTheSameQuestion()
+    {
+        await using var harness = await OpenQuizAsync();
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        var turn = harness.Get<int>("currentTurnInRound");
+        await harness.DispatchAsync("OpenSentenceShortcut");
+
+        await SubmitUngradedSentenceAsync(harness, word);
+
+        var card = harness.Html();
+        card.Should().Contain("grade this sentence right now", "the sentence came back ungraded");
+        card.Should().NotContain("Continue quiz", "nothing was graded, so the word is not passed");
+        HeaderCancelButton(card).Should().NotBeEmpty("the card keeps its way back to the question");
+
+        // A Continue that still arrives (a click on a page drawn before the results) is refused.
+        await harness.DispatchAsync("ContinueAfterSentenceShortcut");
+        harness.Get<bool>("isSentenceShortcutMode").Should().BeTrue();
+        harness.Get<VocabularyQuizItem>("currentItem").Word.Id.Should().Be(word.Id);
+
+        await harness.DispatchAsync("CancelSentenceShortcut");
+        await harness.DispatchAsync("StateHasChanged");
+
+        harness.Get<bool>("isSentenceShortcutMode").Should().BeFalse();
+        harness.Get<VocabularyQuizItem>("currentItem").Word.Id.Should().Be(word.Id, "the same word is asked");
+        harness.Get<int>("currentTurnInRound").Should().Be(turn);
+        harness.Get<bool>("showAnswer").Should().BeFalse("the question is still unanswered");
+        harness.Get<IList>("sentenceShortcutResults").Count.Should().Be(0);
+        var question = harness.Html();
+        question.Should().Contain(word.NativeLanguageTerm, "the NativeToTarget question is drawn again")
+            .And.NotContain("vocabquiz-sentence-editor");
+        (await harness.WithDbAsync(db => db.VocabularyProgresses.CountAsync()))
+            .Should().Be(0, "an ungraded sentence records no progress");
+    }
+
+    /// <summary>
+    /// Issue 438: Continue is still the header's action once any sentence of the submission was
+    /// graded, alone or beside one that could not be.
+    /// </summary>
+    [Fact]
+    public async Task ACardWithAGradedSentence_KeepsContinue_AlsoBesideAnUngradedOne()
+    {
+        await using var harness = await OpenQuizAsync();
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        await harness.DispatchAsync("OpenSentenceShortcut");
+        await SubmitUngradedSentenceAsync(harness, word);
+
+        await ShowGradedResultAsync(harness, word.TargetLanguageTerm);
+
+        harness.Get<IList>("sentenceShortcutResults").Count.Should().Be(2);
+        var card = harness.Html();
+        card.Should().Contain("grade this sentence right now")
+            .And.Contain($"Graded: {word.TargetLanguageTerm}")
+            .And.Contain("Continue quiz");
+        HeaderCancelButton(card).Should().BeEmpty("a graded submission goes on, not back");
+    }
+
+    /// <summary>One sentence through the page's own submit; the harness's grading AI fails.</summary>
+    private static async Task SubmitUngradedSentenceAsync(ActivityPageHarness harness, VocabularyWord word)
+    {
+        harness.Set("sentenceShortcutInput", $"{word.TargetLanguageTerm} 좋아해요.");
+        await harness.DispatchAsync("SubmitSentenceShortcut");
+        await harness.DispatchAsync("StateHasChanged");
+        harness.Get<IList>("sentenceShortcutResults").Count.Should().Be(1);
+        harness.Get<int>("sentenceShortcutSuccessCount").Should().Be(0);
+    }
+
+    /// <summary>The sentence card's Cancel button (its start tag and label), or empty when it has none.</summary>
+    private static string HeaderCancelButton(string html) =>
+        Regex.Match(html, @"<button[^>]*>\s*<i class=""bi bi-x-lg me-1""></i>\s*Cancel\s*</button>").Value;
+
+    /// <summary>
     /// Issue 437: a sentence whose grade was unavailable is not a turn. Sent while grading is
     /// down and sent again once it is back, it is one turn with one correct, as the native
     /// heads count it (NativeQuizPresenter.ApplySentenceReceipt).
