@@ -4164,6 +4164,54 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         SwiftView ImportSections(string builder, YouTubeImportState state, SourceUiStyle look, Func<string, string> words) => NativeForm.Page(look,
             (IEnumerable<SwiftView>)typeof(YouTubeImportView).GetMethod(builder, flags)!
                 .Invoke(null, [import, state, look, words, opens])!, "form", "page");
+        // Issue 480: what Sam's other pages are built from. An open conversation that can write
+        // (a proposal's card is drawn only then), a protected change waiting for its
+        // confirmation, a refusal, a goal Sam asks to remember, an activity Sam offers and a
+        // plan suggestion.
+        var samOpen = new NativeSamState(IsVisible: true, IsOpen: true, Status: NativeSamStatus.Ready,
+            PersonaCulture: "en", ConversationId: "c-1", HasLearnerSpoken: true, ReportingAvailable: true,
+            IsDurableHistoryAvailable: true, SamWriteAvailable: true);
+        var samWrite = new SentenceStudio.Contracts.Coach.CoachWriteOperationDto
+        {
+            OperationId = "w-1", ConversationId = "c-1",
+            ChangeKind = SentenceStudio.Contracts.Coach.CoachWriteChangeKind.VocabularyEdit,
+            RiskClass = SentenceStudio.Contracts.Coach.CoachWriteRiskClass.WriteHard,
+            Status = SentenceStudio.Contracts.Coach.CoachWriteStatus.Proposed, ApprovalMode = "confirm",
+            Summary = "Change the meaning of 맑아요 to \"it is clear\"", Lines = ["맑아요: it is clear"],
+            ExpiresAtUtc = new DateTime(2099, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            RequiresConfirmation = true, IsReversible = false,
+        };
+        var samLimitation = new SentenceStudio.Contracts.Coach.CoachLimitationDto
+        {
+            AffectedCount = 412,
+            Alternatives = [SentenceStudio.Contracts.Coach.CoachAlternativeCode.RemoveOneListAtATime,
+                SentenceStudio.Contracts.Coach.CoachAlternativeCode.TakeAShorterSession],
+            ShorterSession = new SentenceStudio.Contracts.Coach.CoachShorterSessionOfferDto(5, 10, true),
+        };
+        var samGoal = new SentenceStudio.Contracts.LearnerMemory.CoachMemoryFactDto("f-1",
+            SentenceStudio.Contracts.LearnerMemory.CoachMemoryKind.PersistentStudyGoal,
+            SentenceStudio.Contracts.LearnerMemory.CoachMemoryStatus.Candidate,
+            SentenceStudio.Contracts.LearnerMemory.CoachMemoryScope.TargetLanguage, "ko",
+            new SentenceStudio.Contracts.LearnerMemory.CoachMemoryValueDto(), "Pass TOPIK II",
+            SentenceStudio.Contracts.LearnerMemory.CoachMemoryProvenance.UserExplicit,
+            1, created, created, null, null, null, null, 1);
+        var samActivity = new SentenceStudio.Contracts.Coach.CoachActivityLaunchDto
+        {
+            Activity = SentenceStudio.Contracts.Coach.CoachActivityKind.Conversation,
+            Language = "Korean", ScenarioName = "Asking for Directions",
+        };
+        var samSuggestion = new SentenceStudio.Contracts.Coach.PendingCoachSuggestionDto
+        {
+            SuggestionId = "s-1", Delta = new SentenceStudio.Contracts.Coach.CoachConstraintDeltaDto(),
+            Rationale = "A shorter plan for today, with more review.",
+            Preview = new SentenceStudio.Contracts.Coach.CoachPlanDiffDto
+            {
+                BeforePlanVersion = "1", AfterPlanVersion = "2", IsPreview = true,
+                AddedItemCount = 1, RemovedItemCount = 2, EstimatedMinutesBefore = 30, EstimatedMinutesAfter = 20,
+            },
+            AcceptLabel = "Accept", RejectLabel = "Reject", CreatedAtUtc = created,
+            ExpiresAtUtc = new DateTime(2099, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
         // Each page is built for the combination's page style and strings. A page with a width
         // of its own is drawn at that width only, once for each text size and language.
         var pages = new (string Name, double? Only, Func<SourceUiStyle, Func<string, string>, SwiftView> Build)[]
@@ -4231,6 +4279,48 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             // Sam's stream: SamView.cs is compiled in since issue 335.
             ("Sam, a reply", null, (look, words) => SamView.Stream(look, new NativeSamState(PersonaCulture: "en",
                 Entries: [SamReply()], ReportingAvailable: true), words, NoSamActions())),
+            // Issue 480: the rest of Sam's screen that builds from a state. The header's
+            // actions (SamView.HeaderActions) are left out: they are the toolbar's items, which
+            // the system lays out, and no row a page builds.
+            ("Sam, the composer", null, (look, words) => SamView.Composer(look,
+                samOpen with { Draft = "맑아요 is it clear today" }, SamView.Persona(samOpen), words, NoSamActions(),
+                out _, out _, out _)),
+            ("Sam, two conversations and one being deleted", null, (look, words) => SamView.Conversations(look, samOpen with
+            {
+                Conversations =
+                [
+                    new("c-1", "Travel", false, created, 12, IsClosed: false, IsSelected: true),
+                    new("c-2", "Ordering at a restaurant", false, created.AddDays(-2), 4, IsClosed: true, IsSelected: false),
+                ],
+                ConversationDialog = new NativeSamConversationDialog(NativeSamConversationDialogKind.Delete, "c-2", "Ordering at a restaurant"),
+            }, words, NoSamActions())),
+            ("Sam, a proposal to confirm and a limitation", null, (look, words) => SamView.Stream(look, samOpen with
+            {
+                Entries =
+                [
+                    SamReply() with { Write = samWrite },
+                    SamReply() with { Id = "m-2", Sequence = 2, Limitation = samLimitation },
+                ],
+                ActiveWriteId = samWrite.OperationId, ConfirmingWriteId = samWrite.OperationId,
+                ConfirmationExpiresAtUtc = created.AddMinutes(5),
+            }, words, NoSamActions())),
+            ("Sam, a memory card, an activity offer and a suggestion", null, (look, words) => SamView.Stream(look, samOpen with
+            {
+                Entries = [SamReply()], MemoryCandidate = samGoal, ActivityLaunch = samActivity, Suggestion = samSuggestion,
+            }, words, NoSamActions())),
+            ("Sam, a memory card being edited", null, (look, words) => SamView.Stream(look, samOpen with
+            {
+                Entries = [SamReply()], MemoryCandidate = samGoal, MemoryCandidateEdit = "Pass TOPIK II next spring",
+            }, words, NoSamActions())),
+            // SamSettingsView.cs is compiled in since issue 464.
+            ("Sam's settings, what Sam remembers", null, (look, words) => NativeForm.Page(look,
+                SamSettingsView.Sections(look, samOpen with
+                {
+                    Settings = new NativeSamSettingsState(IsAvailable: true),
+                    Memory = new NativeSamMemoryState(NativeSamMemoryAvailability.Available, Active: [samGoal], Candidates: [samGoal]),
+                }, words, new SamSettingsActions(() => { }, () => { }, () => { }, _ => { }, _ => { }, _ => { },
+                    _ => { }, _ => { }, _ => { }, () => { }, () => { }, () => { }, () => { }, () => { })),
+                "native.settings.form", "native.settings.screen")),
         };
         const int most = 8;
         var scales = new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale };
