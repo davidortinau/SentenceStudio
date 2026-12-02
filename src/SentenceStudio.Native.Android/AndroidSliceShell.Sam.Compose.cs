@@ -659,7 +659,7 @@ internal sealed partial class AndroidSliceShell
         if (state.ClarifyingQuestion is { } question)
             rows.Add(Body(question, palette, modifier: Modifier.TestTag("native.sam.suggestion.clarification")));
         rows.Add(SamButtonPair(Localize("Coach_Accept"), "native.sam.suggestion.accept", AcceptSamSuggestion,
-            Localize("Coach_Reject"), "native.sam.suggestion.reject", RejectSamSuggestion, !state.Busy), palette));
+            Localize("Coach_Reject"), "native.sam.suggestion.reject", RejectSamSuggestion, !state.Busy, palette));
         return SamCard(palette, "native.sam.suggestion", SamCardStyle.Sam, rows, spacing: 6);
     }
 
@@ -744,7 +744,7 @@ internal sealed partial class AndroidSliceShell
             Localize(state.VocabularySetBusy ? "NativeSam_VocabularySetSaving" : "NativeSam_VocabularySetApprove"),
             "native.sam.vocabset.approve", ApproveSamSet,
             Localize("NativeSam_VocabularySetDecline"), "native.sam.vocabset.decline", DeclineSamSet,
-            !state.VocabularySetBusy), palette));
+            !state.VocabularySetBusy, palette));
         return SamCard(palette, "native.sam.vocabset", SamCardStyle.Sam, rows);
     }
 
