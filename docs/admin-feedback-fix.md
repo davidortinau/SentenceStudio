@@ -406,8 +406,9 @@ So before you list a task, ask who would notice if it were never done:
   it can wait. You may list it as housekeeping when you judge it worth the Captain's eye: it
   is then shown to him and starts only if he asks.
 
-An empty list is the usual result of a fix, and a pull request whose list starts nothing can
-be merged without waiting for him.
+An empty list is the usual result of a fix. A pull request that changes only source, tests
+and plain documents, whose list starts nothing, that the reviewer says to merge and whose
+checks pass, is merged without waiting for him.
 
 **Narrow**: fix the thing asked and nothing else. "Next" holds only what this fix needs to be
 complete; what you notice on the way gets one line under "Left undone".
@@ -456,9 +457,10 @@ exactly as it will be filed, and files nothing before he merges.
   what is bigger. With more than five, list the five that matter most and name the rest in
   one line under "Left undone".
 - **Look first.** `gh issue list --state open --search "<words>"`: when an open issue already
-  covers it, name that issue in "Next" and leave the task off the file. The runner also
-  leaves out a task whose title says the same as an open follow-up's, and while 40
-  follow-ups wait it files nothing but a `rest`.
+  covers it, name that issue in "Next" and leave the task off the file. Under the bar the
+  runner also does not file a task with the same title as an open follow-up, and while 40
+  follow-ups wait it files nothing but a `rest`; a task stopped either way starts only if
+  the Captain asks.
 - **Not on the list**: what only the Captain can do or decide ("Left undone" or "Needs your
   answer"), and what is not worth doing ("Left undone", with why).
 - **In the description**, "Next" gives the same tasks in the same order, one line each: the

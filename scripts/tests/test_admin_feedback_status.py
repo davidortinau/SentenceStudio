@@ -260,9 +260,24 @@ class StatusTests(unittest.TestCase):
         self.assertIn("because the diff has something to look at (1 to look at)", why("merge"))
         (self.dir / "state" / "verdicts.json").write_text(json.dumps({
             "9": {"proof": "verified", "diff": "clean", "head": "965e004353007c3a"}}), encoding="utf-8")
-        # Nothing in its way: the check merges it at its next look, so it does not need him.
+        # Nothing known in its way and not looked at yet with this head: it does not need him yet.
         self.assertEqual(why("merge"), "")
-        self.assertIn("because it is labelled `hold`", why("merge", labels=["hold"]))
+        # What the merge's last look found is said, unless it passes by itself.
+        looked = lambda reason, head="965e004353007c3a": (self.dir / "state" / "merge-looked.json").write_text(
+            json.dumps({"pulls": {"9": {"head": head, "why": reason}}}), encoding="utf-8")
+        looked("he labelled it hold")
+        self.assertIn("It waits for your merge because he labelled it hold", why("merge"))
+        looked("it changes a file that is not source, a test or a plain document")
+        self.assertIn("because it changes a file that is not source", why("merge"))
+        for passing in ("", "another was merged first; it is next", "`main`'s own checks are not green (running at bbbbbbbb)",
+                        "its checks have not finished"):
+            looked(passing)
+            self.assertEqual(why("merge"), "", passing)
+        looked("`main`'s own checks are not green (red at bbbbbbbb: Test (Api.Tests))")
+        self.assertIn("`main`'s own checks are not green (red", why("merge"))
+        # A look at an earlier head says nothing of this one.
+        looked("he labelled it hold", head="0" * 40)
+        self.assertEqual(why("merge"), "")
 
     def test_an_issue_left_open_says_what_became_of_it(self):
         results = status.last_results([

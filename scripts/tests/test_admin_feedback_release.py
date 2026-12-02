@@ -21,7 +21,7 @@ GH = """#!/bin/bash
 case "$*" in
   *"/commits/main "*) echo "{\\"sha\\": \\"$(cat "$STUB/main")\\"}" ;;
   *"/actions/runs"*) echo '{"id": 1, "name": "CI", "status": "completed", "conclusion": "success", "url": "u", "path": ".github/workflows/ci.yml", "suite": 5}' ;;
-  *"/check-runs"*) cat "$STUB/checks" ;;
+  *"/check-runs"*) sha="${*#*/commits/}"; sha="${sha%%/*}"; cat "$STUB/checks-$sha" 2>/dev/null || cat "$STUB/checks" ;;
   *) echo "unexpected gh call: $*" >&2; exit 1 ;;
 esac
 """
@@ -31,17 +31,21 @@ echo "$*" >> "$STUB/xcrun.log"
 case "$*" in
   *"info details"*) [ -f "$STUB/phone-away" ] && exit 1; exit 0 ;;
   *"info processes"*) [ -f "$STUB/app-running" ] && echo "4242   /private/var/containers/Bundle/SentenceStudio.Native.iOS.app/SentenceStudio.Native.iOS"; echo "17   /usr/libexec/SentenceStudio.Maui"; exit 0 ;;
-  *"process terminate"*) rm -f "$STUB/app-running"; exit 0 ;;
+  *"process terminate"*) [ -f "$STUB/app-suspended" ] || rm -f "$STUB/app-running"; exit 0 ;;
+  *"process signal"*) rm -f "$STUB/app-running"; exit 0 ;;
 esac
 """
 BACKUP = """#!/bin/bash
 echo "backup $*" >> "$STUB/steps.log"
+[ "$1" = close ] && { rm -f "$STUB/access/rule"; exit 0; }
 [ -f "$STUB/backup-fails" ] && { echo "FAIL: the dump failed; do not deploy a migration or data change"; exit 1; }
 echo "backup: /tmp/sstudio-prod-backup/sentencestudio.dump (11M), 75 of 75 tables"
 """
 DEPLOY = """#!/bin/bash
 echo "deploy $* at $(git rev-parse HEAD)" >> "$STUB/steps.log"
+ls .azure >> "$STUB/azure-seen.log"
 [ -f "$STUB/deploy-fails" ] && { echo "FAIL: revision api--0000053 is not Healthy"; exit 1; }
+[ -f "$STUB/deploy-ships-nothing" ] && { echo "note: already in the log"; exit 0; }
 echo "- 2026-12-02 20:00 UTC \\`$(git rev-parse HEAD)\\` $(git log -1 --format=%s) (API revision \\`api--0000053\\`)" >> docs/deploy-log.md
 """
 PHONE = """#!/bin/bash
@@ -107,12 +111,14 @@ class ReleaseTests(unittest.TestCase):
     def head(self):
         return git(self.root, "rev-parse", "origin/main")
 
-    def green(self, conclusion="success"):
+    def green(self, conclusion="success", status="completed", at=None):
+        """What the checks say: for every commit, or (at) for one."""
         git(self.root, "fetch", "-q", "origin")
         (self.stub / "main").write_text(self.head(), encoding="utf-8")
-        (self.stub / "checks").write_text(
-            '{"id": 1, "name": "Test (Api.Tests)", "status": "completed", "conclusion": "%s", "url": "u", "suite": 5, '
-            '"app": "github-actions", "title": null, "ended": null}\n' % conclusion, encoding="utf-8")
+        (self.stub / (f"checks-{at}" if at else "checks")).write_text(
+            '{"id": 1, "name": "Test (Api.Tests)", "status": "%s", "conclusion": %s, "url": "u", "suite": 5, '
+            '"app": "github-actions", "title": null, "ended": null}\n' % (status, f'"{conclusion}"' if conclusion else "null"),
+            encoding="utf-8")
 
     def commit(self, path, text, subject):
         git(self.root, "pull", "-q", "--ff-only", "origin", "main")
@@ -126,6 +132,7 @@ class ReleaseTests(unittest.TestCase):
         env = {**os.environ, "STUB": str(self.stub), "FEEDBACK_RELEASE_PATH": str(self.stub / "bin"),
                "FEEDBACK_CHECK_DIR": str(self.dir / "check"), "FEEDBACK_RELEASE_TREE": str(self.tree),
                "FEEDBACK_AZD_ENV": str(self.stub / "azure"), "FEEDBACK_NUGET_CONFIG": str(self.stub / "mirror.config"),
+               "FEEDBACK_DB_ACCESS": str(self.stub / "access"),
                "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
                "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
         done = subprocess.run(["/bin/bash", str(self.root / "scripts" / "admin-feedback-release.sh"), *args],
@@ -149,7 +156,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.steps(), ["backup backup", f"deploy deploy at {released}", "phone Duotopia", "phone Duotopia --yes --no-build"])
         self.assertIn(f"RELEASE: production runs {released[:8]} since ", said)
         self.assertIn("API revision api--0000053", said)
-        self.assertIn("Backup: /tmp/sstudio-prod-backup/sentencestudio.dump (11M), 75 of 75 tables.", said)
+        self.assertIn("A backup was taken first (11M), 75 of 75 tables.", said)
+        # The reply goes on a public issue: no folder of this Mac is in it.
+        self.assertNotIn(str(self.dir), said)
+        self.assertNotIn("/tmp/", said)
         self.assertIn(f"RELEASE: Duotopia runs {released[:8]} since ", said)
         self.assertIn("RELEASE: the log lines are on main", said)
         self.assertIn(f"`{released}`", self.on_main("deploy-log.md"))
@@ -160,9 +170,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(git(self.root, "show", "origin/main:src/NuGet.config"), "<tracked/>")
         self.assertTrue((self.tree / ".azure" / "sstudio-prod-biz").is_dir())
 
-    def test_the_log_commit_is_no_reason_to_release_again_and_a_real_change_is(self):
+    def test_the_log_commit_is_no_reason_to_release_again_or_to_wait_and_a_real_change_is(self):
+        released = self.head()
         self.release("all")
+        # The log lines are main's newest commit now, and its checks are still running.
         self.green()
+        self.green(None, "in_progress", at=self.head())
+        self.assertNotEqual(self.head(), released)
         (self.stub / "steps.log").unlink()
         code, said = self.release("all")
         self.assertEqual(code, 0, said)
@@ -171,10 +185,36 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("Duotopia already runs everything on main but documents", said)
         self.commit("src/App.cs", "// the app, changed\n", "A change to the app")
         changed = self.head()
+        (self.stub / "azure" / "set-since").touch()
         code, said = self.release("azure")
         self.assertEqual(code, 0, said)
         self.assertEqual(self.steps(), ["backup backup", f"deploy deploy at {changed}"])
         self.assertNotIn("Duotopia", said)
+        # The azd environment is copied afresh for each release.
+        self.assertIn("set-since", (self.stub / "azure-seen.log").read_text(encoding="utf-8").split())
+
+    def test_checks_still_running_on_a_change_start_nothing_and_say_wait(self):
+        self.green(None, "in_progress")
+        code, said = self.release("all")
+        self.assertEqual(code, 3)
+        self.assertIn("RELEASE: waiting: the checks on main's newest commit", said)
+        self.assertEqual(self.steps(), [])
+
+    def test_a_deploy_that_made_no_revision_is_not_called_a_release(self):
+        (self.stub / "deploy-ships-nothing").touch()
+        code, said = self.release("azure")
+        self.assertEqual(code, 1)
+        self.assertIn("ended without a new line in docs/deploy-log.md, so production is not known to run it", said)
+        self.assertNotIn("production runs", said)
+
+    def test_a_backup_that_left_access_open_has_it_closed(self):
+        (self.stub / "backup-fails").touch()
+        (self.stub / "access").mkdir()
+        (self.stub / "access" / "rule").touch()
+        code, said = self.release("azure")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.steps(), ["backup backup", "backup close"])
+        self.assertIn("Access to the database, which it had left open, was closed again.", said)
 
     def test_nothing_is_released_while_mains_checks_are_not_green(self):
         self.green("failure")
@@ -182,7 +222,6 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("nothing was released: main's own checks are not green (red at ", said)
         self.assertEqual(self.steps(), [])
-        self.assertFalse(self.tree.exists())
 
     def test_a_backup_that_fails_stops_the_deploy_and_leaves_the_phone_as_it_is(self):
         (self.stub / "backup-fails").touch()
@@ -200,6 +239,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("did not pass (FAIL: revision api--0000053 is not Healthy)", said)
         self.assertEqual(self.on_main("deploy-log.md"), "# Deploys")
 
+    def test_a_suspended_app_that_does_not_end_when_asked_is_ended_by_force(self):
+        (self.stub / "app-running").touch()
+        (self.stub / "app-suspended").touch()
+        code, said = self.release("phone")
+        self.assertEqual(code, 0, said)
+        log = (self.stub / "xcrun.log").read_text(encoding="utf-8")
+        self.assertIn("process signal --device", log)
+        self.assertIn("--pid 4242 --signal SIGKILL", log)
+        self.assertNotIn("--pid 17", log)
+
     def test_the_app_running_on_the_phone_is_ended_and_only_the_native_one(self):
         (self.stub / "app-running").touch()
         code, said = self.release("phone")
@@ -216,8 +265,10 @@ class ReleaseTests(unittest.TestCase):
         code, said = self.release("all")
         self.assertEqual(code, 1)
         self.assertIn("RELEASE: production runs ", said)
-        self.assertIn("Duotopia was not updated: STOP: Duotopia is not reachable", said)
+        # Found before the build, which takes half an hour.
+        self.assertIn("Duotopia was not updated: it does not answer.", said)
         self.assertIn("`/release phone`", said)
+        self.assertEqual([step for step in self.steps() if step.startswith("phone")], [])
         self.assertIn("api--0000053", self.on_main("deploy-log.md"))
         self.assertEqual(self.on_main("app-install-log.md"), "# Installs")
 
@@ -229,13 +280,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("phone: would build", said)
         self.assertEqual(self.steps(), [])
 
-    def test_a_checkout_left_with_changes_is_not_released_from(self):
+    def test_a_file_a_build_left_changed_is_put_back_and_a_log_line_left_behind_is_pushed(self):
         self.release("all", "--dry-run")
-        (self.tree / "src" / "App.cs").write_text("// changed by hand\n", encoding="utf-8")
-        code, said = self.release("all")
-        self.assertEqual(code, 1)
-        self.assertIn("holds changes nobody committed", said)
-        self.assertEqual(self.steps(), [])
+        (self.tree / "src" / "App.cs").write_text("// cut short by a build\n", encoding="utf-8")
+        with open(self.tree / "docs" / "deploy-log.md", "a", encoding="utf-8") as log:
+            log.write("- 2026-12-01 03:07 UTC `" + "c" * 40 + "` An earlier release (API revision `api--0000052`)\n")
+        code, said = self.release("azure")
+        self.assertEqual(code, 0, said)
+        self.assertEqual((self.tree / "src" / "App.cs").read_text(encoding="utf-8"), "// the app\n")
+        log = self.on_main("deploy-log.md")
+        self.assertIn("c" * 40, log)
+        self.assertIn("api--0000053", log)
 
     def test_anything_but_all_azure_or_phone_is_a_wrong_call(self):
         self.assertEqual(self.release("everything")[0], 2)

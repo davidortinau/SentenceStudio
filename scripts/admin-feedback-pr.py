@@ -36,8 +36,10 @@ report checks. A fix session uses `checks` after it pushes (docs/admin-feedback-
       fails it too. With --wait, waits until every workflow has finished; with --head, also
       until GitHub shows that commit as the head. Exit 0 when all passed, 1 when one failed or
       was cancelled, 2 when they were still running, 3 when GitHub could not be read.
-  admin-feedback-pr.py main-ci
+  admin-feedback-pr.py main-ci [--at SHA]
       One line: whether the checks on main's newest commit are green, red or still running.
+      With --at, the same for that commit (a release asks about an earlier commit of main
+      that differs from the newest only in documents).
   admin-feedback-pr.py red-after-merge --seen FILE
       The pull requests the reviewer should read again, one line each (pull request, branch,
       the head's first eight characters, then the failed checks): its checks finished red on
@@ -111,7 +113,8 @@ in the runner's file of answered requests.
 "Your call" never starts anything: those decisions are his. A request of his goes first, on
 whichever pull request it is. What bounds the harm of a review that was talked into a false
 finding (by the pull request it read, or by the learner's own words in the issue): the session
-works on a branch nothing merges but him, the reviewer reads the result again, and the rounds
+works on a branch that is merged by him, or by the runner only under the tests of
+scripts/admin-feedback-merge.py, the reviewer reads the result again, and the rounds
 are counted. A draft is a convenience and not a guard: the App can make one ready.
 
 Red after a Merge (Captain, 2026-11-27, from dotnet/maui's autopilot: not done until the tests
@@ -894,8 +897,8 @@ def checks(pr, wait, expect_head=None, sleep=time.sleep, clock=time.monotonic):
     return lines, (2 if still_running else 1 if failed else 0)
 
 
-def main_ci():
-    sha = gh_lines("api", f"repos/{REPO}/commits/main", "--jq", "{sha}")[0]["sha"]
+def main_ci(sha=None):
+    sha = sha or gh_lines("api", f"repos/{REPO}/commits/main", "--jq", "{sha}")[0]["sha"]
     finished, _, bad, aside = workflows(sha)
     verdicts = with_workflows(by_name(check_runs(sha, aside)), bad)
     failed = sorted(name if v["how"] == "failure" else f"{name} [{v['how']}]"
@@ -1076,7 +1079,15 @@ def cancelled_runs(seen, problems=None):
     that says cancelled, and the run of the same check suite. Only when every run on the head
     has finished: GitHub starts nothing again in a run that is still going."""
     found = []
-    for item in own_pull_requests():
+    # main's own newest commit too: a job cancelled there makes main read red, and then
+    # nothing is merged with nobody asked and nothing is released.
+    try:
+        heads = [{"pr": "main", "head": gh_lines("api", f"repos/{REPO}/commits/main", "--jq", "{sha}")[0]["sha"]}]
+    except (GitHubError, KeyError, IndexError, TypeError) as error:
+        heads = []
+        if problems is not None:
+            problems.append(f"main: {type(error).__name__} {error}")
+    for item in heads + own_pull_requests():
         if not item["head"]:
             continue
         try:
@@ -1195,7 +1206,11 @@ def main(args):
             print("\n".join(lines))
             return code
         if mode == "main-ci":
-            print(main_ci())
+            at = option(args, "--at")
+            if at is not None and not re.fullmatch(r"[0-9a-f]{7,40}", at):
+                print(__doc__)
+                return 2
+            print(main_ci(at))
             return 0
         if mode == "red-after-merge":
             kept = option(args, "--seen")
@@ -1242,8 +1257,9 @@ def main(args):
                 with open(kept, "a", encoding="utf-8") as target:
                     target.write(f"{found['run']}\n")
                 why = rerun(found["run"])
-                print(f"RERUN: pull request #{found['pr']}: {found['name']} was cancelled before it ran"
-                      + (f", and could not be started again ({why})." if why else ", so it was started again."))
+                where = "main" if found["pr"] == "main" else f"pull request #{found['pr']}"
+                print(f"RERUN: {where}: {found['name']} had a job GitHub cancelled"
+                      + (f", and could not be started again ({why})." if why else ", so what did not pass in it was started again."))
             for problem in problems:
                 print(f"not read: {problem}", file=sys.stderr)
             return 0

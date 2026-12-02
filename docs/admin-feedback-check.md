@@ -184,9 +184,14 @@ a `/revise` line for each item he wanted, waited a pass for each, and held the m
   `safety` (a risk to a learner's data), `broken` (something that fails on `main` now) and
   `learner` (a fault a learner would meet). Anything else is `housekeeping`: shown to him on
   the pull request, started only by his `/next`, dropped after 3 days. Three more stops:
-  - a task whose title says the same as an open follow-up's is not filed again;
+  - a task with the same title as an open follow-up (letters and digits compared) is not
+    filed again;
   - while 40 follow-ups wait (`FEEDBACK_FOLLOW_UP_CEILING`), nothing but a `rest` is filed
     by itself;
+  - a task stopped by either waits for his `/next` from then on; it does not start later
+    by itself. Neither stop applies under `wide`;
+  - a list posted before the bar (its tasks name no kind) starts nothing by itself: the
+    runner says so on the pull request when he merges, and `/next` starts what he names;
   - the queue takes follow-ups by kind (`rest`, `safety`, `broken`, `learner`, then the
     rest), oldest first within a kind. The issue carries the label `follow-up:<kind>`.
   The kind is the session's word. What holds it to that word is that he reads it beside the
@@ -247,45 +252,63 @@ job was running. "YES, I want all that."
 ### A merge with nobody asked
 
 `scripts/admin-feedback-merge.py merge`, from `auto_merge` in a pass, at most every ten
-minutes, never while a session runs, at most three pull requests a look. The runner merges a
-pull request of the check's own, under the Captain's login and by squashing, when every one
-of these holds. Each is read from something a fix session cannot write:
+minutes, never while a session runs or a release waits, one pull request a look. The runner
+merges a pull request of the check's own, under the Captain's login and by squashing, when
+every one of these holds.
+
+A fix session reads what learners wrote and may be misled, and its GitHub App can push to its
+branch, edit any comment, set and remove labels and mark a draft ready. So each test that
+keeps something out of `main` reads what the session and its App cannot write:
 
 | What | Read from |
 |---|---|
-| It is the open pull request of `feedback/issue-<n>` into `main`, not a draft, not from a fork, not labelled `hold`, and merges cleanly | GitHub |
-| No session is on it, and no `/revise` of his waits | the runner's own state; his comments |
+| It is the open pull request of `feedback/issue-<n>` into `main`, not from a fork | GitHub |
+| It changes only source under `src/` (`.cs`, `.razor`, `.resx`, `.css`), tests and plain documents; files added or changed, none removed or renamed; an existing test file only gains lines. No script, workflow, project or build file, package configuration, migration, AppHost or service defaults, and no document that instructs a session, the reviewer or a deploy | GitHub's own list of the pull request's files |
 | The reviewer's newest review, unedited, says Merge for the head commit, and its check says the same | the reviewer's login (GitHub Actions), which the sessions' App cannot post as |
 | Every workflow on the head has finished, no check failed or was cancelled, and `ci.yml` ran and passed | GitHub |
-| The runner's own run of the proof on this head was "verified", and the diff had "nothing to look at" | `state/verdicts.json`, written by the runner after the session's processes were ended |
-| Merging would start no work: nothing on its list clears the bar, and the list's comment is as the runner posted it | `state/next/<pr>.json` |
-| `main`'s own checks are not red | GitHub |
+| Nothing of his stands against it: a `hold` label he put on and nobody but he took off; a draft he made that nobody but he made ready; a `/revise` of his, or a review of his asking for changes, newer than the reviewer's review of this head, answered or not; a comment of his that someone else edited or deleted | GitHub's record of who did what on the pull request |
+| Merging would start no work: nothing on its list would be filed by his merge under the appetite, the list's comment is as the runner posted it, it was not posted before the bar, and it is not one the runner failed to take | `state/next/` |
+| No session is on it | the runner's own state |
+| Read once more by itself, last: open, ready, the same head, and GitHub says it merges cleanly | GitHub |
+| `main`'s own checks are green on its newest commit: not red, not still running | GitHub |
 
-"Nothing to look at" already leaves out a change to a workflow, to the check's own scripts
-and instructions, to a migration, to build or package configuration, and to an existing test.
-So what is merged this way is a change with a test that fails without it, that touches no
-rule and no existing test, that an independent reviewer read, and that leaves nothing behind.
-In the two weeks before, 94 of 211 pull request passes had a clean diff and 135 a verified
-proof.
+Two more tests are a measure of the work and not a lock, because they are made in the
+session's own checkout, which is the session user's to change: the runner's run of the proof
+on this head was "verified", and its look at the diff found "nothing to look at"
+(`state/verdicts.json`). A session that forged them would gain nothing the table above does
+not already refuse.
+
+So what is merged this way is a change to source and tests with a test that fails without
+it, that an independent reviewer read, that every check passed on, and that leaves nothing
+behind. It is narrow on purpose: on the day it was built none of the 19 open pull requests
+met it (8 had no proof, 8 had something in the diff to look at, one changed a project
+file, one had red checks, one had a list from before the bar).
 
 - The merge names the head commit (`--match-head-commit`), so a commit pushed after the
-  tests were made is not merged with them.
+  tests were made is not merged with them. It passes `--admin`, because the rule on `main`
+  lets only an administrator update it.
+- One at a look, and only on a green `main`: the next is tried against a `main` that holds
+  this one and has passed with it, so two changes that each pass and break together do not
+  both go in. That bounds it at about one merge for each run of `main`'s checks.
 - The number is written to `state/auto-merged` before the merge, and
   `scripts/admin-feedback-next.py` files nothing by itself from the list of a pull request
-  recorded there: no merge of his accepted it. That is a second lock: the first is that a
-  pull request whose list would start anything is not merged here at all.
+  recorded there: no merge of his accepted it. A merge GitHub made without answering stays
+  recorded; one that failed with the pull request still open is taken off again.
 - A comment on the pull request says it was merged by the check and why; the run's summary
   and `history.log` carry a `MERGED:` line.
 - Nothing is deployed by a merge. Production and the phone change at his `/release`.
 - `FEEDBACK_AUTO_MERGE=off` in the job's environment stops it; the label `hold` keeps one
   pull request out; `scripts/admin-feedback-merge.py ready` prints, for every open pull
   request of the check's, whether it would be merged and why not.
-- What is not merged this way is on the status issue under "Needs you", with the reason.
+- Why each open pull request was not merged is kept in `state/merge-looked.json` at every
+  look, and the status issue says it under "Needs you" for the ones the reviewer says to
+  merge (not the reasons that pass by themselves: checks still running, another merged
+  first).
 
 What it rests on, said plainly: the tests in the pull request are the session's own code, so
-"every check passed" is only as good as the reviewer's reading and the runner's proof. A
-change that is wrong and passes all three reaches `main` without him. It does not reach
-production without him.
+"every check passed" is only as good as the reviewer's reading. An existing test can be made
+to prove nothing by lines added to it. A change that is wrong and passes the reviewer and the
+checks reaches `main` without him. It does not reach production without him.
 
 ### A check that was cancelled
 
@@ -300,9 +323,11 @@ red after a Merge. Three things changed:
 - A cancelled check is not a reason to ask the reviewer again
   (`scripts/admin-feedback-pr.py`, `red_after_merge`), and the commit is not settled while
   one is there.
-- The runner starts a cancelled workflow run again, once, under his login
-  (`rerun-cancelled`, `state/rerun-cancelled`; a `RERUN:` line in the summary). The
-  sessions' App may not start a run again.
+- The runner starts a workflow run that had a cancelled job again, once, under his login
+  (`rerun-cancelled`, `state/rerun-cancelled`; a `RERUN:` line in the summary), on the head
+  of each of its pull requests and on `main`'s newest commit. The sessions' App may not
+  start a run again. A run with a cancelled job ends as "failure", so it is found by its
+  checks; what is started again is everything in it that did not pass.
 
 ### A release at his word
 
@@ -311,39 +336,55 @@ and installs the app built from the same commit on Duotopia; `/release azure` an
 `/release phone` do one of the two. `scripts/admin-feedback-release.sh` does it, as his own
 macOS user, from a checkout of its own (`~/work/copilot-worktrees/SentenceStudio/release`):
 
-1. `main`'s checks have to be green on the commit released; otherwise nothing is released.
-2. The database backup (`scripts/prod-db-access.sh backup`), every time; a backup that fails
-   stops the release before anything is deployed.
-3. `scripts/prod-deploy.sh deploy`: its checks, the deploy, its validation, the log line.
-4. `scripts/ios-phone.sh Duotopia`: build, end the app if it is running there (the native
-   app only), install over it keeping its data, the log line. When both were asked for and
+1. The checkout is brought to `origin/main`; a tracked file a build left changed is put
+   back, a log line an earlier release could not push is pushed first, and the azd
+   environment is copied afresh.
+2. The checks have to be green on `main`'s newest commit, or on an earlier one that differs
+   from it only in documents (a release pushes its own log lines, and their checks take half
+   an hour). While they are still running nothing starts: the reply says it is waiting, each
+   pass asks again, no pull request is merged by the check meanwhile, and the release starts
+   by itself when they are green. Red: nothing is released.
+3. The database backup (`scripts/prod-db-access.sh backup`), every time; a backup that fails
+   stops the release before anything is deployed, and access to the database is closed again
+   if the backup left it open.
+4. `scripts/prod-deploy.sh deploy`: its checks, the deploy, its validation, the log line.
+   "Production runs" is said only when the deploy log gained a line for this commit.
+5. The phone, when it answers: `scripts/ios-phone.sh Duotopia` builds; the native app is
+   ended if it is running there, by force if it is suspended; the app is installed over the
+   one there, keeping its data; the log line is written. When both were asked for and
    production was not deployed, the phone is left as it is.
-5. The log lines are committed and pushed to `main`.
+6. The log lines are committed and pushed to `main`.
 
-The reply is a comment on the status issue, a line for each thing done or not done; each
-step's output is kept in `~/sstudio-feedback-check/release/`. When what runs already holds
-everything on `main` but documents, that half does nothing.
+The reply is a comment on the status issue, a line for each thing done or not done. The
+issue is public, so the reply names no folder of the Mac: each step's output is kept in
+`~/sstudio-feedback-check/release/`, named by the run's stamp. When what runs already holds
+everything on `main` but documents, that half does nothing. Each step runs in a process
+group of its own and the whole group is ended at its time limit.
 
 Whose comment counts (`scripts/admin-feedback-pr.py`, `release_request`): his own, on the
 status issue, never edited (GitHub's record), not older than twelve hours, and once: its id
-is written to `state/handled-releases` before anything starts. Anything after `/release` but
+is written to `state/handled-releases` before anything starts (and taken out again only when
+the checks were still running and nothing was started). Anything after `/release` but
 `azure` or `phone` is not guessed at. No session can run the release or reach what it uses:
 the sessions' macOS user has no Azure sign-in and no phone. `main` holds what the check
 merged by itself, so a `/release` is also his acceptance of those merges: the status issue
 says how many commits `main` is ahead of production.
 
-The first `/release` after 2026-12-02 is the first time the steps run unattended end to end.
-Watch it. If a step fails the reply says which, and each step is the script the runbook
-names, so it can be finished by hand.
+Not yet run for real: the first `/release` after 2026-12-02 is the first time the steps run
+unattended end to end. The script's tests run it against stand-ins for Azure, the phone and
+GitHub. If a step fails the reply says which, and each step is the script the runbook names,
+so it can be finished by hand.
 
 ### What needs him
 
 The status issue opens with "Needs you": the open pull requests that wait for him, each with
 why (the reviewer leaves a decision to him; still "Fix first" after the passes a review may
 start; checks red beside a Merge; conflicts with `main`; ready, and not merged by the check
-because of the reason given), and the issues a session worked and left open, each with what
-became of it (a pull request that was merged or closed while the issue stayed open; a
-session that ended diagnosed, stuck or failed). The queue below it shows its first 15 lines
+because of the reason the merge's last look kept), and the issues a session worked and left
+open, each with what became of it (a pull request that was merged or closed while the issue
+stayed open; a session that ended diagnosed, stuck or failed). A follow-up the runner filed
+is closed by the runner once the pull request that worked it is merged
+(`settle-follow-ups`); an issue he or a learner filed is never closed by it. The queue below it shows its first 15 lines
 and counts the rest; a run's summary names the first ten issues waiting.
 
 ## The review

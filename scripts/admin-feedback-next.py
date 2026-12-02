@@ -74,10 +74,16 @@ each item says what kind of thing it is, and only four kinds start by themselves
 Everything else is housekeeping (more tests for code that works, warnings, unused code,
 tidying, conveniences for the sessions' own tools), and so is an item that names no kind. Two
 more stops, for what clears the bar:
-- An open follow-up whose title says the same (SAME) is not filed again.
+- An open follow-up with the same title (letters and digits compared) is not filed again.
 - While CEILING follow-ups are waiting (FEEDBACK_FOLLOW_UP_CEILING), nothing but a "rest" is
-  filed by itself: the item waits for his `/next`, as a noted one does.
-His `/next` starts any item, whatever its kind and whatever the queue holds. The issue filed
+  filed by itself.
+An item stopped by either waits for his `/next` from then on, as a noted one does: it does
+not start later by itself when the queue is shorter. Neither stop applies under wide.
+His `/next` starts any item, whatever its kind and whatever the queue holds.
+
+A list posted before the bar (its items name no kind) told him that his merge files all of
+it. Under the bar nothing on it starts by itself; the runner says so on the pull request
+when he merges, once, and his `/next` starts what he names. The issue filed
 is labelled follow-up:<kind>, which is the order the queue takes follow-ups in
 (scripts/admin-feedback-pr.py, FOLLOW_UP_ORDER).
 
@@ -95,7 +101,6 @@ request and asks for a `/next`.
 """
 
 import calendar
-import difflib
 import hashlib
 import html
 import importlib.util
@@ -126,8 +131,6 @@ MAX_ITEMS = 5
 KINDS = ("rest", "safety", "broken", "learner", "housekeeping")
 STARTS = KINDS[:4]
 CEILING = 40
-# How alike two titles are, letters and digits only, for one to be the other said again.
-SAME = 0.9
 # How long an item that did not start by itself waits for his /next after the merge.
 NOTED_DAYS = 3
 LOOK_EVERY = 900
@@ -242,11 +245,12 @@ def plain(title):
 
 
 def same_as(title, issues):
-    """The open follow-up whose title says the same as this one, or None."""
+    """The open follow-up with this title, letters and digits compared, or None. Only the
+    same words: "... on iPad" and "... on iPhone" are two tasks, and what was seen in the
+    queue on 2026-12-02 was one title filed three and four times over."""
     mine = plain(title)
     for issue in issues:
-        theirs = plain(issue.get("title") or "")
-        if mine and theirs and difflib.SequenceMatcher(None, mine, theirs).ratio() >= SAME:
+        if mine and plain(issue.get("title") or "") == mine:
             return issue["number"]
     return None
 
@@ -555,51 +559,59 @@ def file_one(kept, appetite):
     late = (state.get("mergedAt") or "") < kept["posted_at"]
     skip, start, unclear = orders(number, kept)
     # So is he when something he wrote about the list was not understood: he meant to steer
-    # it, and filing first and saying so after would go against his word. And when the check
-    # merged the pull request itself: no merge of his accepted the list.
+    # it, and filing first and saying so after would go against his word. When the check
+    # merged the pull request itself: no merge of his accepted the list. And, under the bar,
+    # when the list was posted before the bar (its items name no kind): the comment he read
+    # said that his merge files everything, which is no longer so, and he is told.
     automatic = merged_by_the_check(number)
-    asked = appetite == "narrow" or late or bool(unclear) or automatic
+    before_bar = appetite == "bar" and any("kind" not in item for _, item in waiting(kept))
+    asked = appetite == "narrow" or late or bool(unclear) or automatic or before_bar
     filed, left_out, doubles, held, problem = [], [], [], [], None
     try:
-        known = open_now = None
         for n, item in waiting(kept):
             if n in skip and n not in start:
                 item["skipped"] = True
                 left_out.append(n)
                 save(kept)
-                continue
-            wanted = n in start
-            if not wanted and (asked or not by_itself(item, appetite)):
-                continue
-            if known is None:
-                # The comment that showed him the list has to be as the check posted it,
-                # read once before the first item is filed.
-                if not as_posted(kept):
-                    why = "the comment that shows its list of what is next was changed after the feedback check posted it"
-                    say_on(number, [f"Nothing more is filed from this pull request's list: {why}. "
-                                    "If something on it should still be done, file it as an issue."])
-                    settle(kept, f"merged, nothing more filed: {why}")
-                    return f"NEXT: pull request #{number} was merged, and nothing was filed from its list: {why}.", None
-                # Once per batch; --force makes an existing label no error.
-                gh("label", "create", pr.FOLLOW_UP, "--repo", pr.REPO, "--force", "--color", "C5DEF5",
-                   "--description", "Listed by a fix session in a pull request; filed when the Captain merged it")
-                known = filed_before(kept)
-                open_now = open_follow_ups()
-            if not known.get(n) and not wanted:
-                twin = same_as(item["title"], open_now)
-                if twin:
-                    item["skipped"] = True
-                    item["same_as"] = twin
-                    doubles.append((n, twin))
-                    save(kept)
-                    continue
-                if kind_of(item) != "rest" and sum(1 for issue in open_now if issue["waits"]) >= ceiling():
-                    held.append(n)
-                    continue
-            item["filed"] = known.get(n) or open_issue(kept, n, item)
-            open_now.append({"number": item["filed"], "title": item["title"], "waits": True})
-            filed.append((n, item))
-            save(kept)
+        # What to file: what he asked for by number, and what starts by itself. An item the
+        # bar already set aside (a title an open follow-up has, or held at the ceiling) waits
+        # for his word from then on, so a list with nothing to file asks GitHub nothing more.
+        todo = [(n, item) for n, item in waiting(kept)
+                if n in start or (not asked and by_itself(item, appetite)
+                                  and not item.get("same_as") and not item.get("held"))]
+        if todo:
+            # The comment that showed him the list has to be as the check posted it.
+            if not as_posted(kept):
+                why = "the comment that shows its list of what is next was changed after the feedback check posted it"
+                say_on(number, [f"Nothing more is filed from this pull request's list: {why}. "
+                                "If something on it should still be done, file it as an issue."])
+                settle(kept, f"merged, nothing more filed: {why}")
+                return f"NEXT: pull request #{number} was merged, and nothing was filed from its list: {why}.", None
+            # Once per batch; --force makes an existing label no error.
+            gh("label", "create", pr.FOLLOW_UP, "--repo", pr.REPO, "--force", "--color", "C5DEF5",
+               "--description", "Listed by a fix session in a pull request; filed when the Captain merged it")
+            known = filed_before(kept)
+            # The two stops of the bar, for what starts by itself: neither under wide, and
+            # neither against his own word.
+            stops = appetite == "bar" and any(n not in start for n, _ in todo)
+            open_now = open_follow_ups() if stops else []
+            for n, item in todo:
+                if stops and n not in start and not known.get(n):
+                    twin = same_as(item["title"], open_now)
+                    if twin:
+                        item["same_as"] = twin
+                        doubles.append((n, twin))
+                        save(kept)
+                        continue
+                    if kind_of(item) != "rest" and sum(1 for issue in open_now if issue["waits"]) >= ceiling():
+                        item["held"] = True
+                        held.append(n)
+                        save(kept)
+                        continue
+                item["filed"] = known.get(n) or open_issue(kept, n, item)
+                open_now.append({"number": item["filed"], "title": item["title"], "waits": True})
+                filed.append((n, item))
+                save(kept)
     except pr.GitHubError as error:
         # What was filed is recorded and said; the rest is tried by the next look.
         problem = str(error)
@@ -611,13 +623,18 @@ def file_one(kept, appetite):
     if left_out:
         lines += ["", f"Left out at your word: {', '.join(str(n) for n in left_out)}."]
     if doubles:
-        lines += ["", "Not filed, because an open follow-up already says the same: "
-                      + ", ".join(f"{n} (#{twin})" for n, twin in doubles) + "."]
+        lines += ["", "Not filed, because an open follow-up has the same title: "
+                      + ", ".join(f"{n} (#{twin})" for n, twin in doubles) + f". `/next {doubles[0][0]}` files it all the same."]
     told = kept.setdefault("told", [])
-    if held and "held" not in told:
+    if held:
         lines += ["", f"The queue of follow-ups is at its ceiling ({ceiling()} waiting), so "
-                      f"{', '.join(str(n) for n in held)} did not start by itself. `/next {held[0]}` starts it all the same."]
-        told.append("held")
+                      f"{', '.join(str(n) for n in held)} did not start, and will not by itself. `/next {held[0]}` starts it."]
+    if before_bar and not late and not unclear and not automatic and waiting(kept) and not problem and "before the bar" not in told:
+        lines += ["", "This list was posted before 2026-12-02, when a merge filed everything on a list. Since then a "
+                      "merge files only what is left of the issue, a risk to a learner's data, something broken on "
+                      "`main` or a fault a learner would meet, and this list's items do not say which they are. So "
+                      f"nothing on it started by itself. To start some, comment `/next 1 3` or `/next all`, within {NOTED_DAYS} days."]
+        told.append("before the bar")
     fresh = [note for note in unclear if note not in told]
     for note in fresh:
         lines += ["", f"Your {note}."]
@@ -633,13 +650,14 @@ def file_one(kept, appetite):
     # What waits for his word waits so long: a list he was asked about, as long as it ever
     # did; an item the bar noted, or the ceiling held, a few days.
     keep = KEEP_DAYS if (appetite == "narrow" or late or unclear) else NOTED_DAYS
-    expired = bool(still) and not problem and days_since(state.get("mergedAt")) > keep
+    # Under wide nothing is left waiting but what he was asked about, as before the bar.
+    expired = bool(still) and not problem and (asked or appetite == "bar") and days_since(state.get("mergedAt")) > keep
     if not problem and (not still or expired):
         settle(kept, "merged")
     elif path_of(number).exists():
         kept["merged_at"] = state.get("mergedAt")
-        if not problem:
-            kept["looked"] = seconds()
+        # Also after a look that failed: it is tried again at the next look, not every minute.
+        kept["looked"] = seconds()
         save(kept)
     said = []
     if filed:
@@ -647,8 +665,8 @@ def file_one(kept, appetite):
     if left_out:
         said.append(f"left out {', '.join(str(n) for n in left_out)} at the Captain's word")
     if doubles:
-        said.append(f"left out {len(doubles)} an open follow-up already covers")
-    if held and not again:
+        said.append(f"did not file {len(doubles)} an open follow-up has the title of")
+    if held:
         said.append(f"held {len(held)} at the queue's ceiling")
     if expired:
         said.append(f"dropped {len(still)} nobody asked for in {keep} days")

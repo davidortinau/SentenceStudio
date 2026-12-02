@@ -346,6 +346,10 @@ record_next() {
   python3 -I "$ROOT/scripts/admin-feedback-next.py" record --pr "$1" --issue "$2" --file "$copy" \
     --appetite "$APPETITE" > "$said" 2> "$why"
   code=$?
+  # A list that could not be taken may have held what is left of the issue: the pull request
+  # is then not merged by the check itself (scripts/admin-feedback-merge.py, list_says).
+  mkdir -p "$OUT/state/next"
+  if [ "$code" = 0 ]; then rm -f "$OUT/state/next/$1.unread"; else : > "$OUT/state/next/$1.unread"; fi
   if [ "$code" = 0 ]; then
     if [ -s "$said" ]; then
       # The comment's address is what `posted` reads its time and its text back from.
@@ -518,17 +522,21 @@ settle_follow_ups() {
 # A pull request of the check's own that needs nothing from the Captain is merged by the
 # runner, under his login (2026-12-02; scripts/admin-feedback-merge.py says when: the
 # reviewer's Merge for the head, every check passed, the runner's proof verified, nothing in
-# the diff to look at, and nothing on its list that his merge would start). Looked for at most
-# every MERGE_EVERY seconds and never while a session runs. What it could not read or merge
-# is in state/merge.err until a look goes through.
+# the diff to look at, and nothing on its list that his merge would start), one at a look and
+# only while main's own checks are green. Looked for at most every MERGE_EVERY seconds and
+# never while a session runs. What it could not read or merge is in state/merge.err until a
+# look goes through; why each open pull request waits is in state/merge-looked.json, which
+# the status issue reads.
 MERGED_SOME=no
 MERGE_EVERY=600
 auto_merge() {
   local lines look="$OUT/state/last-merge-look" err="$OUT/state/merge.err"
-  [ "${FEEDBACK_AUTO_MERGE:-on}" != off ] || return 0
+  # Not while a release of his waits for main's checks: a merge would start them again.
+  [ ! -f "$RELEASE_WAITING" ] || return 0
   [ "$(seconds_since "$look")" -ge "$MERGE_EVERY" ] || return 0
   date +%s > "$look" || return 0
-  lines="$(run_here 600 python3 -I "$ROOT/scripts/admin-feedback-merge.py" merge --handled "$HANDLED" 2> "$err")"
+  # Also when it is turned off: the look is what tells the status issue why each one waits.
+  lines="$(run_here 600 python3 -I "$ROOT/scripts/admin-feedback-merge.py" merge --handled "$HANDLED" --appetite "$APPETITE" 2> "$err")"
   [ -s "$err" ] || rm -f "$err"
   [ -n "$lines" ] || return 0
   { echo "$lines"; echo; } >> "$RUN"
@@ -542,13 +550,18 @@ auto_merge() {
 # session runs. The comment's id is recorded before anything starts, so it is answered once
 # whatever comes of it. The result is said in the summary and as a comment on the status
 # issue. A release that fails is not a failed pass: two failed passes would pause the loop.
+# While main's checks are still running nothing is started (the script's exit 3): the
+# request stays unanswered, he is told once that it waits, each pass asks again, and no pull
+# request is merged by the check meanwhile ($RELEASE_WAITING holds the comment's id). A
+# request that waits longer than twelve hours is answered as too old.
 RELEASED=no
+RELEASE_WAITING="$OUT/state/release-waiting"
 release_at_his_word() {
   local issue found id what out code lines releases="$OUT/state/handled-releases" said="$OUT/state/release-$STAMP.md"
   issue="$(cat "$OUT/state/status-issue" 2>/dev/null)"
   case "$issue" in ""|*[!0-9]*) return 0 ;; esac
   found="$(run_here 120 python3 -I "$ROOT/scripts/admin-feedback-pr.py" release-request --issue "$issue" --handled "$releases" 2>/dev/null)" || return 0
-  [ -n "$found" ] || return 0
+  [ -n "$found" ] || { rm -f "$RELEASE_WAITING"; return 0; }
   read -r id what <<< "$found"
   case "$id" in ""|*[!0-9]*) return 0 ;; esac
   printf '%s\n' "$id" >> "$releases" || return 0
@@ -558,7 +571,17 @@ release_at_his_word() {
       printf '%s\n' "$what" > "$OUT/state/releasing"
       status; keep_status
       out="$(/bin/bash "$ROOT/scripts/admin-feedback-release.sh" "$what" 2>&1)"; code=$?
-      rm -f "$OUT/state/releasing" ;;
+      rm -f "$OUT/state/releasing"
+      if [ "$code" = 3 ]; then
+        # Nothing was started: the request is not answered yet. Said once, on the issue only.
+        grep -vx "$id" "$releases" > "$releases.tmp"; mv -f "$releases.tmp" "$releases"
+        if [ "$(cat "$RELEASE_WAITING" 2>/dev/null)" != "$id" ]; then
+          printf '%s\n' "$id" > "$RELEASE_WAITING"
+          printf '%s\n' "$out" | grep '^RELEASE: ' | sed 's/^RELEASE: waiting: /Your `\/release`: /' \
+            | gh issue comment "$issue" --repo "$REPO" --body-file - >/dev/null 2>&1
+        fi
+        return 0
+      fi ;;
     stale)
       out="RELEASE: nothing was released: your \`/release\` was more than twelve hours old when the check read it. Comment it again."; code=1 ;;
     *)
@@ -570,7 +593,7 @@ release_at_his_word() {
   { echo "Your \`/release\`, answered at $(his_time):"; echo; printf '%s\n' "$lines" | sed 's/^RELEASE: /- /'; } > "$said"
   gh issue comment "$issue" --repo "$REPO" --body-file "$said" >/dev/null 2>&1 \
     || { echo "What came of the release could not be posted on the status issue; it is in this summary."; echo; } >> "$RUN"
-  rm -f "$said"
+  rm -f "$said" "$RELEASE_WAITING"
   RELEASED=yes; NOTIFY=yes
 }
 
@@ -2001,6 +2024,8 @@ case "$MODE" in
   --triage-only) triage_and_stamp; main_ci; read_waiting ;;
   --fix-only) keep_status; fix_stage ;;
   --pass)
+    # Left by a pass that died during a release: this pass holds the lock, so none runs.
+    rm -f "$OUT/state/releasing"
     bridge_release
     # A pull request an earlier pass could not make ready again; never while a session may
     # still be running on it (the fix stage settles that one first).

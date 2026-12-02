@@ -1566,7 +1566,17 @@ class CancelledRunTests(GitHubTestCase):
             self.assertEqual(Path(kept).read_text(encoding="utf-8"), "7\n")
         started.assert_called_once_with("7")
         self.assertEqual([call[0][0] for call in printed.call_args_list],
-                         ["RERUN: pull request #231: Unit Tests was cancelled before it ran, so it was started again."])
+                         ["RERUN: pull request #231: Unit Tests had a job GitHub cancelled, so what did not pass in it was started again."])
+
+    def test_mains_own_newest_commit_is_looked_at_too(self):
+        self.github.pull_requests = []
+        self.github.workflow_runs[MAIN_HEAD] = [{"id": 70, "name": "Unit Tests", "status": "completed", "conclusion": "failure", "suite": 77}]
+        self.github.check_runs[MAIN_HEAD] = [{**run("Api Tests", "cancelled"), "suite": 77}]
+        self.assertEqual(pr_script.cancelled_runs(set()), [{"pr": "main", "run": "70", "name": "Unit Tests"}])
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pr_script, "rerun", return_value=""), \
+             mock.patch("builtins.print") as printed:
+            pr_script.main(["rerun-cancelled", "--seen", str(Path(folder) / "seen")])
+        self.assertTrue(printed.call_args[0][0].startswith("RERUN: main: Unit Tests had a job GitHub cancelled"))
 
     def test_one_that_cannot_be_started_again_is_said_and_not_tried_every_look(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(pr_script, "rerun", return_value="HTTP 403") as started, \

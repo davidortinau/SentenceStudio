@@ -313,14 +313,30 @@ def needs_him(item, words, lines, passing, running):
         return f"the reviewer says Merge, and checks are red: {', '.join(red)[:160]}"
     if words != "merge" or " 0 failed" not in lines[0]:
         return ""
-    merging.OUT = OUT
-    try:
-        why = merging.runner_checked(item["pr"], item.get("head") or "") or merging.list_says(item["pr"])
-    except pr.GitHubError:
-        why = ""
-    if merging.HOLD in (item.get("labels") or []):
-        why = f"it is labelled `{merging.HOLD}`"
+    why = not_merged(item)
     return f"ready: the reviewer says Merge and the checks passed. It waits for your merge because {why}" if why else ""
+
+
+# Why a look of the merge found a pull request not ready, when the reason passes by itself.
+PASSING = ("another was merged first", "another was tried first", "its checks have not finished", "its head moved",
+           "`main`'s own checks are not green (running", "a session is working on it")
+
+
+def not_merged(item, path=None):
+    """Why the check did not merge a pull request the reviewer says to merge, from what its
+    last look found (scripts/admin-feedback-merge.py keeps it; this asks GitHub nothing), or
+    nothing when it is about to, or the reason passes by itself."""
+    merging.OUT = OUT
+    head = item.get("head") or ""
+    try:
+        found = (json.loads((path or OUT / "state" / "merge-looked.json").read_text(encoding="utf-8")).get("pulls") or {}).get(str(item["pr"])) or {}
+    except (OSError, ValueError, AttributeError):
+        found = {}
+    if not head or found.get("head") != head:
+        # Not looked at yet with this head: the runner's own record is on this Mac.
+        return merging.runner_checked(item["pr"], head)
+    why = str(found.get("why") or "")
+    return "" if why.startswith(PASSING) else why
 
 
 def last_results(records):

@@ -311,6 +311,7 @@ class NextTests(unittest.TestCase):
         self.assertEqual(nxt.file_all("wide"), ([], True))
         self.assertEqual(nxt.left(267), 1)
         self.github.comment_read_fails = None
+        self.wait()
         lines, failed = nxt.file_all("wide")
         self.assertEqual((lines, failed), (["NEXT: pull request #267 was merged: filed #300 from its list."], False))
 
@@ -428,6 +429,7 @@ class NextTests(unittest.TestCase):
         self.assertIn("- #300: 1. Task 1", self.github.said()[0])
         self.assertEqual(nxt.left(267), 2)
         self.github.fail_at_issue = None
+        self.wait()
         lines, failed = nxt.file_all("wide")
         self.assertEqual((lines, failed), (["NEXT: pull request #267 was merged: filed #301, #302 from its list."], False))
         # Asked for: 1, then 2 (which failed), then 2 again and 3. Task 1 was not filed twice.
@@ -539,10 +541,25 @@ class NextTests(unittest.TestCase):
         self.listed([item(1, "broken"), item(2, "broken")], appetite="bar")
         self.merged()
         lines, _ = nxt.file_all("bar")
-        self.assertEqual(lines, ["NEXT: pull request #267 was merged: filed #300 from its list; left out 1 an open follow-up already covers."])
+        self.assertEqual(lines, ["NEXT: pull request #267 was merged: filed #300 from its list; did not file 1 an open follow-up "
+                                 "has the title of; 1 noted, not started."])
         self.assertEqual([title for title, _ in self.github.issues()], ["Task 2"])
-        self.assertIn("already says the same: 1 (#250)", self.github.said()[0])
+        self.assertIn("has the same title: 1 (#250). `/next 1` files it all the same.", self.github.said()[0])
+        # It waits for his word, and a later look neither files it nor says it again.
+        self.wait()
+        self.assertEqual(nxt.file_all("bar"), ([], False))
+        self.assertEqual(len(self.github.said()), 1)
+        self.comment("/next 1")
+        self.wait()
+        nxt.file_all("bar")
+        self.assertEqual([title for title, _ in self.github.issues()], ["Task 2", "Task 1"])
         self.assertIsNone(nxt.load(267))
+
+    def test_only_the_same_title_is_the_same_task(self):
+        open_now = [{"number": 250, "title": "Play Again is not centered on iPad"}]
+        self.assertIsNone(nxt.same_as("Play Again is not centered on iPhone", open_now))
+        self.assertEqual(nxt.same_as("play again is NOT centered, on iPad.", open_now), 250)
+        self.assertIsNone(nxt.same_as("...", [{"number": 1, "title": "!!!"}]))
 
     def test_at_the_ceiling_only_what_is_left_of_the_issue_starts_by_itself(self):
         self.github.existing = [{"number": 100 + n, "title": f"Another thing altogether, number {n}", "labels": []}
@@ -552,9 +569,12 @@ class NextTests(unittest.TestCase):
         lines, _ = nxt.file_all("bar")
         self.assertEqual(lines, ["NEXT: pull request #267 was merged: filed #300 from its list; held 1 at the queue's ceiling; 1 noted, not started."])
         self.assertEqual([title for title, _ in self.github.issues()], ["Task 2"])
-        self.assertIn(f"at its ceiling ({nxt.CEILING} waiting), so 1 did not start by itself", self.github.said()[0])
-        # One a session already has is not waiting, so it does not count toward the ceiling.
-        self.github.existing[0]["labels"] = [{"name": "feedback-attempted"}]
+        self.assertIn(f"at its ceiling ({nxt.CEILING} waiting), so 1 did not start, and will not by itself", self.github.said()[0])
+        # The queue drains: what was held still waits for his word, and GitHub is asked no more about it.
+        self.github.existing = []
+        self.wait()
+        self.assertEqual(nxt.file_all("bar"), ([], False))
+        self.assertEqual([title for title, _ in self.github.issues()], ["Task 2"])
         self.comment("/next 1")
         self.wait()
         nxt.file_all("bar")
@@ -572,11 +592,54 @@ class NextTests(unittest.TestCase):
         nxt.file_all("bar")
         self.assertEqual([title for title, _ in self.github.issues()], ["Task 1"])
 
-    def test_wide_still_files_everything(self):
+    def test_wide_still_files_everything_whatever_the_queue_holds(self):
+        self.github.existing = [{"number": 100 + n, "title": f"Task {n}", "labels": []} for n in range(nxt.CEILING + 5)]
         self.listed([item(1), item(2, "housekeeping")])
         self.merged()
         nxt.file_all("wide")
         self.assertEqual([title for title, _ in self.github.issues()], ["Task 1", "Task 2"])
+        self.assertIsNone(nxt.load(267))
+
+    def test_a_list_posted_before_the_bar_starts_nothing_and_he_is_told_once(self):
+        self.listed([item(1), item(2)])
+        kept = nxt.load(267)
+        for entry in kept["items"]:
+            del entry["kind"]
+        nxt.save(kept)
+        self.merged()
+        self.assertEqual(nxt.file_all("bar"), ([], False))
+        self.assertEqual(self.github.issues(), [])
+        self.assertEqual(len(self.github.said()), 1)
+        self.assertIn("This list was posted before 2026-12-02", self.github.said()[0])
+        self.wait()
+        nxt.file_all("bar")
+        self.assertEqual(len(self.github.said()), 1)
+        self.comment("/next 2")
+        self.wait()
+        nxt.file_all("bar")
+        self.assertEqual([title for title, _ in self.github.issues()], ["Task 2"])
+
+    def test_under_wide_a_list_posted_before_the_bar_is_filed_as_it_always_was(self):
+        self.listed([item(3)])
+        kept = nxt.load(267)
+        del kept["items"][0]["kind"]
+        nxt.save(kept)
+        self.merged()
+        nxt.file_all("wide")
+        self.assertEqual([title for title, _ in self.github.issues()], ["Task 3"])
+        self.assertEqual(len(self.github.said()), 1)
+        self.assertNotIn("before 2026-12-02", self.github.said()[0])
+
+    def test_a_look_that_failed_is_tried_again_at_the_next_look_not_every_pass(self):
+        self.listed([item(1, "learner"), item(2, "learner")], appetite="bar")
+        self.merged()
+        self.github.fail_at_issue = 301
+        self.assertEqual(nxt.file_all("bar")[1], True)
+        self.github.fail_at_issue = None
+        self.assertEqual(nxt.file_all("bar"), ([], False))
+        self.wait()
+        nxt.file_all("bar")
+        self.assertEqual([title for title, _ in self.github.issues()], ["Task 1", "Task 2", "Task 2"])
 
 
 GH = """#!/bin/bash
