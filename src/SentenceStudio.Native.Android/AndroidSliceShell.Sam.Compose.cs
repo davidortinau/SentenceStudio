@@ -659,18 +659,22 @@ internal sealed partial class AndroidSliceShell
         if (state.ClarifyingQuestion is { } question)
             rows.Add(Body(question, palette, modifier: Modifier.TestTag("native.sam.suggestion.clarification")));
         rows.Add(SamButtonPair(Localize("Coach_Accept"), "native.sam.suggestion.accept", AcceptSamSuggestion,
-            Localize("Coach_Reject"), "native.sam.suggestion.reject", RejectSamSuggestion, !state.Busy));
+            Localize("Coach_Reject"), "native.sam.suggestion.reject", RejectSamSuggestion, !state.Busy), palette));
         return SamCard(palette, "native.sam.suggestion", SamCardStyle.Sam, rows, spacing: 6);
     }
 
+    /// <summary>
+    /// A primary and a secondary button, each as wide as its title, in a row that wraps: side by
+    /// side where both fit, the second under the first where they do not. Not a Row of two halves:
+    /// a half is narrower than a title on a phone, and the title wrapped (issue 465).
+    /// </summary>
     private static ComposableNode SamButtonPair(string primary, string primaryTag, Action primaryAction,
-        string secondary, string secondaryTag, Action secondaryAction, bool enabled) =>
-        new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth(),
-            new Box { Modifier.Weight(1f), Action(primary, primaryTag, primaryAction, enabled) },
-            new Box { Modifier.Weight(1f), Action(secondary, secondaryTag, secondaryAction, enabled, primary: false) },
-        };
+        string secondary, string secondaryTag, Action secondaryAction, bool enabled,
+        AndroidVisualPalette palette) =>
+        SamButtonRow([
+            SamButton(primary, primaryTag, primaryAction, enabled, AndroidSamButtonStyle.Primary, palette),
+            SamButton(secondary, secondaryTag, secondaryAction, enabled, AndroidSamButtonStyle.Secondary, palette),
+        ]);
 
     /// <summary>Source CoachChangeReceipt: what changed and what was kept, with Undo on the latest.</summary>
     private ComposableNode SamReceipt(NativeSamState state, CoachChangeReceiptDto receipt,
@@ -740,7 +744,7 @@ internal sealed partial class AndroidSliceShell
             Localize(state.VocabularySetBusy ? "NativeSam_VocabularySetSaving" : "NativeSam_VocabularySetApprove"),
             "native.sam.vocabset.approve", ApproveSamSet,
             Localize("NativeSam_VocabularySetDecline"), "native.sam.vocabset.decline", DeclineSamSet,
-            !state.VocabularySetBusy));
+            !state.VocabularySetBusy), palette));
         return SamCard(palette, "native.sam.vocabset", SamCardStyle.Sam, rows);
     }
 
@@ -816,10 +820,11 @@ internal sealed partial class AndroidSliceShell
                 message.Color = palette.Danger;
             rows.Add(message);
         }
-        var buttons = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth(),
-        };
+        // One button has the row's whole width. Two or more do not share it in equal parts (a half
+        // is narrower than a title on a phone, and the title wrapped): each is as wide as its title
+        // in a row that wraps, so one goes under another where they do not fit (issues 465 and 473).
+        var alone = status.Actions.Length == 1;
+        var buttons = new List<ComposableNode>();
         foreach (var action in status.Actions)
         {
             var (label, tag, command, primary) = action switch
@@ -833,10 +838,15 @@ internal sealed partial class AndroidSliceShell
                     DismissSamNotice, false),
                 _ => (Localize("Coach_StartNew"), "native.sam.startnew", NewSamConversation, true),
             };
-            buttons.Add(new Box { Modifier.Weight(1f), Action(label, tag, command, true, primary) });
+            buttons.Add(alone
+                ? Action(label, tag, command, true, primary)
+                : SamButton(label, tag, command, true,
+                    primary ? AndroidSamButtonStyle.Primary : AndroidSamButtonStyle.Secondary, palette));
         }
-        if (!status.Actions.IsEmpty)
-            rows.Add(buttons);
+        if (alone)
+            rows.Add(buttons[0]);
+        else if (buttons.Count > 1)
+            rows.Add(SamButtonRow(buttons));
         if (state.Busy || state.Status is NativeSamStatus.Opening or NativeSamStatus.Resuming)
         {
             var plain = new Column(Arrangement.SpacedBy(6))

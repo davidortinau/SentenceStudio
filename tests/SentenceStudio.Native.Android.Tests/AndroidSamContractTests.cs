@@ -88,6 +88,70 @@ public sealed class AndroidSamContractTests
         Assert.Contains("row.Add(SamReportedCaption(", actions);
     }
 
+    /// <summary>
+    /// Issue 465: a vocabulary set's Approve and Decline, and a suggestion's two buttons, are each
+    /// as wide as their titles in a row that wraps (SamButtonRow, a FlowRow). They were two halves
+    /// of a Row, and a half is narrower than "Approve complete set" on a phone at the default text
+    /// size. This reads the source; it does not draw the row.
+    /// </summary>
+    [Theory]
+    [InlineData("private ComposableNode SamVocabularySet(", "native.sam.vocabset.approve", "native.sam.vocabset.decline")]
+    [InlineData("private ComposableNode SamSuggestion(", "native.sam.suggestion.accept", "native.sam.suggestion.reject")]
+    public void APairOfSamButtonsWrapsInsteadOfSharingTheRowInHalves(string card, string first, string second)
+    {
+        var compose = Code("AndroidSliceShell.Sam.Compose.cs");
+        var body = Between(compose, card, "\n    }");
+        Assert.Contains("rows.Add(SamButtonPair(", body);
+        Assert.Contains($"\"{first}\"", body);
+        Assert.Contains($"\"{second}\"", body);
+        var pair = Between(compose, "private static ComposableNode SamButtonPair(", ";\n");
+        Assert.Contains("SamButtonRow([", pair);
+        Assert.Contains("SamButton(primary, primaryTag, primaryAction, enabled, AndroidSamButtonStyle.Primary", pair);
+        Assert.Contains("SamButton(secondary, secondaryTag, secondaryAction, enabled, AndroidSamButtonStyle.Secondary", pair);
+        Assert.DoesNotContain("new Row(", pair);
+        Assert.DoesNotContain("Weight(", pair);
+    }
+
+    /// <summary>
+    /// Issues 465 and 473: under a turn's status, Reload plan and Keep chatting (and any other two
+    /// or three actions) are in a row that wraps, each as wide as its title. They were equal parts
+    /// of a Row. One action alone keeps the row's whole width. This reads the source.
+    /// </summary>
+    [Fact]
+    public void TheStatusActionsWrapInsteadOfSharingTheRowInEqualParts()
+    {
+        var status = Between(Code("AndroidSliceShell.Sam.Compose.cs"),
+            "private ComposableNode SamStatus(", "\n    }");
+        Assert.Contains("\"native.sam.reloadplan\"", status);
+        Assert.Contains("\"native.sam.keepchatting\"", status);
+        Assert.Contains("rows.Add(SamButtonRow(buttons));", status);
+        Assert.Contains("? Action(label, tag, command, true, primary)", status);
+        Assert.Contains(": SamButton(label, tag, command, true,", status);
+        Assert.DoesNotContain("Weight(", status);
+        Assert.DoesNotContain("new Row(Arrangement.SpacedBy(8)", status);
+    }
+
+    /// <summary>
+    /// Issue 465: the report panel's Submit and Cancel and a conversation dialog's Cancel and
+    /// confirm were already in a row that wraps before that issue; this keeps them there.
+    /// </summary>
+    [Theory]
+    [InlineData("private ComposableNode SamReportPanel(", "native.sam.report.submit", "native.sam.report.cancel")]
+    [InlineData("private ComposableNode SamConversationDialog(", "native.sam.conversations.dialog.cancel",
+        "native.sam.conversations.dialog.confirm")]
+    public void TheReportPanelsAndAConversationDialogsButtonsWrap(string card, string first, string second)
+    {
+        var cards = Code("AndroidSliceShell.Sam.Cards.Compose.cs");
+        var body = Between(cards, card, "\n    }");
+        var row = body[body.IndexOf("SamButtonRow([", StringComparison.Ordinal)..];
+        Assert.Contains($"SamButton(Localize(", row);
+        Assert.Contains($"\"{first}\"", row);
+        Assert.Contains($"\"{second}\"", row);
+        Assert.DoesNotContain("Weight(", body);
+        Assert.Contains("var row = new FlowRow { Modifier.FillMaxWidth() };",
+            Between(cards, "private static ComposableNode SamButtonRow(", "\n    }"));
+    }
+
     private static string Between(string text, string start, string end)
     {
         var from = text.IndexOf(start, StringComparison.Ordinal);
