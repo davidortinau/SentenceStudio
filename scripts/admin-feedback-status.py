@@ -2,9 +2,11 @@
 """The feedback check's status issue on GitHub, and how many fix sessions ran today.
 
 scripts/admin-feedback-check.sh keeps one pinned issue (labelled STATUS_LABEL) whose body says
-what the check is doing: the session running now, the queue, the pull requests (with their
-checks and what the runner itself found of the proof and the diff) and issues waiting for the
-Captain, and the last passes. It is rewritten only when what it says changes.
+what the check is doing: first what needs the Captain (2026-12-02: the pull requests that wait
+for his merge or his decision, each with why the check did not merge it itself, and the issues
+a session worked and left open), then the session running now, what production and his phone
+run, the queue, every open pull request (with its checks and what the runner itself found of
+the proof and the diff), and the last passes. It is rewritten only when what it says changes.
 The repository is public, so the body holds numbers, results and times, never what a learner
 wrote or a run's summary.
 
@@ -55,6 +57,7 @@ def sibling(name):
 pr = sibling("admin-feedback-pr")
 verify = sibling("admin-feedback-verify")
 later = sibling("admin-feedback-next")
+merging = sibling("admin-feedback-merge")
 
 OUT = Path(os.environ.get("FEEDBACK_CHECK_DIR") or os.path.expanduser("~/sstudio-feedback-check"))
 STATUS_LABEL = "feedback-status"
@@ -67,6 +70,8 @@ SPARE_FRACTION = 0.2
 TITLE = "Feedback check: status"
 FIX_STAGES = ("fix", "fix follow-up")
 PASSES_SHOWN = 10
+# How many of the queue's lines the issue shows; the rest are counted.
+QUEUE_SHOWN = 15
 
 
 def now():
@@ -209,21 +214,31 @@ def bridge_note(path=None):
     return state.strip(), " ".join(text.split())
 
 
-def render(note, running, queue, prs, waiting_on_you, recent, today, cap, every="regularly", bridge=""):
+def render(note, running, queue, prs, waiting_on_you, recent, today, cap, every="regularly", bridge="",
+           needs=(), release=()):
     lines = [f"_Kept by the feedback check on Lilliput (docs/admin-feedback-check.md). Last changed {local()}._", ""]
     if note:
         lines += [f"**{note}**", ""]
+    lines += ["## Needs you", ""]
+    if needs:
+        lines += ["Pull requests the check did not merge itself, each with why:", "", *needs, ""]
+    if waiting_on_you:
+        lines += ["Issues a session worked and left open. Close one, or say on it what is left and remove the "
+                  "label `feedback-attempted` to have it worked again:", "", *waiting_on_you, ""]
+    if not needs and not waiting_on_you:
+        lines += ["Nothing.", ""]
     lines += ["## Now", "", running or f"Idle: it looks for work {every} and runs passes back to back while there is some.",
-              "", f"Fix sessions today: {today} of {cap}. The count starts again at {clock(cap_day_ends())}.", "", "## Queue", ""]
-    lines += queue or ["Nothing waiting."]
+              "", f"Fix sessions today: {today} of {cap}. The count starts again at {clock(cap_day_ends())}."]
+    if release:
+        lines += ["", "## Release", "", *release]
+    lines += ["", "## Queue", ""]
+    lines += queue[:QUEUE_SHOWN] or ["Nothing waiting."]
+    if len(queue) > QUEUE_SHOWN:
+        lines += [f"- and {len(queue) - QUEUE_SHOWN} more, in the order the check takes them"]
     if bridge:
         lines += ["", "## SwiftUI bridge", "", bridge]
-    lines += ["", "## Pull requests waiting for you", ""]
+    lines += ["", "## Open pull requests", ""]
     lines += prs or ["None."]
-    lines += ["", "## Issues waiting on you", "",
-              "Worked once and left open without a pull request: diagnosed, stuck or failed. "
-              "Remove the label `feedback-attempted` to have one worked again.", ""]
-    lines += waiting_on_you or ["None."]
     lines += ["", f"## Last {PASSES_SHOWN} passes", ""]
     lines += recent or ["None yet."]
     return "\n".join(lines) + "\n"
@@ -252,17 +267,154 @@ def head_in(line):
     return found.group(1) if found else ""
 
 
-def review_note(head, number):
-    """What the reviewer on GitHub recommends for the pull request's head commit
-    (docs/pr-review-agent.md), put first on its line because it is what he acts on."""
+def review_words(head, number):
+    """What the reviewer on GitHub recommends for the pull request's head commit, in its few
+    words; nothing when it has not looked; None when GitHub could not be read."""
     if not head:
         return ""
     try:
-        words = pr.review_of(head, number, OUT / "state" / "reviews-borne-out.json")
+        return pr.review_of(head, number, OUT / "state" / "reviews-borne-out.json")
     except pr.GitHubError:
+        return None
+
+
+def review_note(head, number, words=...):
+    """The recommendation (docs/pr-review-agent.md), put first on the pull request's line
+    because it is what he acts on."""
+    if words is ...:
+        words = review_words(head, number)
+    if words is None:
         # Said, not left out: while it lasts, no pass starts on the reviewer's findings either.
         return "**Review: could not be read.** "
     return f"**Review: {words}.** " if words else ""
+
+
+def needs_him(item, words, lines, passing, running):
+    """Why an open pull request of the check's waits for the Captain, in a line, or nothing
+    when it does not yet: a session is on it, a pass is about to be, or its review and checks
+    are still to come. passing: the pull requests a pass waits to start on."""
+    if item["pr"] == running or item.get("draft") or item["pr"] in passing:
+        return ""
+    if item.get("mergeable") == "CONFLICTING":
+        return "it conflicts with `main`: `/revise merge main in` has a session do it"
+    words = words or ""
+    if words.startswith("your call"):
+        return f"the reviewer leaves it to you ({words})"
+    if words.startswith("fix first"):
+        return ("the reviewer still says Fix first and the passes a review may start are used up: "
+                "`/revise review` for one more, or merge or close it")
+    if not words.startswith("merge") or "still running" in lines[0] or "not known" in lines[0]:
+        return ""
+    # A check line is "- failed: <name>[ [how]] (<how main does>) <address>"; a name can hold brackets.
+    failed = [re.match(r"- failed: (.*?)(?: \[\w+\])? \((passes on main|not run on main|also fails on main|still running on main)\)", line)
+              for line in lines[1:]]
+    red = [found.group(1) for found in failed if found and found.group(2) in ("passes on main", "not run on main")]
+    if red:
+        return f"the reviewer says Merge, and checks are red: {', '.join(red)[:160]}"
+    if words != "merge" or " 0 failed" not in lines[0]:
+        return ""
+    why = not_merged(item)
+    return f"ready: the reviewer says Merge and the checks passed. It waits for your merge because {why}" if why else ""
+
+
+# Why a look of the merge found a pull request not ready, when the reason passes by itself.
+PASSING = ("another was merged first", "another was tried first", "its checks have not finished", "its head moved",
+           "`main`'s own checks are not green (running", "a session is working on it")
+
+
+def not_merged(item, path=None):
+    """Why the check did not merge a pull request the reviewer says to merge, from what its
+    last look found (scripts/admin-feedback-merge.py keeps it; this asks GitHub nothing), or
+    nothing when it is about to, or the reason passes by itself."""
+    merging.OUT = OUT
+    head = item.get("head") or ""
+    try:
+        found = (json.loads((path or OUT / "state" / "merge-looked.json").read_text(encoding="utf-8")).get("pulls") or {}).get(str(item["pr"])) or {}
+    except (OSError, ValueError, AttributeError):
+        found = {}
+    if not head or found.get("head") != head:
+        # Not looked at yet with this head: the runner's own record is on this Mac.
+        return merging.runner_checked(item["pr"], head)
+    why = str(found.get("why") or "")
+    return "" if why.startswith(PASSING) else why
+
+
+def last_results(records):
+    """What the last fix session on each issue ended with: its result's first word, the pull
+    request it named if any, and the day."""
+    found = {}
+    for record in records:
+        if record.get("stage") in FIX_STAGES and record.get("issue"):
+            # Only a pull request of this repository: a session can name one of the bridge's.
+            said = re.match(r"RESULT: (\w[\w-]*)(?: https://github\.com/" + re.escape(pr.REPO) + r"/pull/(\d+))?",
+                            str(record.get("result_line") or ""))
+            found[record["issue"]] = (said.group(1) if said else "failed", said.group(2) if said else None,
+                                      str(record.get("at") or "")[:10])
+    return found
+
+
+def left_open(issue, results):
+    """What became of an issue a session worked that is still open with no open pull request."""
+    result, number, day = results.get(issue["number"], ("", None, ""))
+    if result == "pr" and number:
+        what = f"pull request #{number} is merged or closed and the issue is still open"
+    elif result == "pr":
+        what = f"its pull request is in another repository and the issue is still open ({day})"
+    elif result:
+        what = f"the session ended {result}, with no pull request ({day})"
+    else:
+        what = "worked, with no pull request"
+    return f"- #{issue['number']} {issue['title']}: {what}"
+
+
+def release_note(root=None):
+    """What production and the phone run, from the logs on main in the check's own checkout,
+    and how he releases. Nothing when the logs cannot be read."""
+    root = root or HERE.parent
+    def last(log, mark=""):
+        try:
+            lines = [line for line in (root / "docs" / log).read_text(encoding="utf-8").splitlines()
+                     if re.search(r"`[0-9a-f]{40}`", line) and mark in line]
+        except OSError:
+            return None
+        return re.search(r"`([0-9a-f]{40})`", lines[-1]).group(1) if lines else None
+    def behind(commit):
+        try:
+            done = subprocess.run(["git", "-C", str(root), "rev-list", "--count", f"{commit}..HEAD"],
+                                  capture_output=True, text=True, timeout=20)
+            return int(done.stdout.strip()) if done.returncode == 0 else None
+        except (OSError, ValueError, TypeError, AttributeError, subprocess.TimeoutExpired):
+            return None
+    said = []
+    for what, commit in (("Production", last("deploy-log.md")), ("The phone", last("app-install-log.md", "(phone `"))):
+        if commit:
+            count = behind(commit)
+            said.append(f"{what} runs {commit[:8]}" + ("" if count is None else
+                        ", which is `main`" if count == 0 else f" (`main` is {count} commit{'' if count == 1 else 's'} on)") + ".")
+    if not said:
+        return []
+    return [" ".join(said),
+            "A comment here that says only `/release` deploys `main` to production and installs it on the phone, "
+            "when `main`'s checks are green; `/release azure` and `/release phone` do one of the two."]
+
+
+def releasing(path=None):
+    """The release running now, or waiting for main's checks, said in a line, or None."""
+    try:
+        waits = time.gmtime((OUT / "state" / "release-waiting").stat().st_mtime) if path is None else None
+    except OSError:
+        waits = None
+    path = path or OUT / "state" / "releasing"
+    try:
+        what = path.read_text(encoding="utf-8").strip()
+        since = time.gmtime(path.stat().st_mtime)
+    except OSError:
+        if waits:
+            return (f"A `/release` of yours has waited for `main`'s checks since {local(waits)}. It starts when they are "
+                    "green. No session starts and nothing is merged by the check until then.")
+        return None
+    where = {"azure": "to production", "phone": "onto the phone"}.get(what, "to production and onto the phone")
+    return f"Releasing `main` {where} since {local(since)}, at your `/release`. No session starts until it is done."
 
 
 def fingerprint(body):
@@ -291,20 +443,26 @@ def gather(windows, handled):
     queue += [f"- #{number} ({source})" for number, source in issues if source != "follow-up"]
     queue += [f"- the reviewer's findings on #{found['pr']} (issue #{found['issue']})" for found in by_review]
     queue += [f"- #{number} ({source})" for number, source in issues if source == "follow-up"]
-    prs = []
+    prs, needs = [], []
+    passing = {found["pr"] for found in waiting}
     for item in own:
         lines, _ = pr.checks(item["pr"], 0)
-        prs.append(f"- #{item['pr']} for #{item['issue']}: {review_note(head_in(lines[0]), item['pr'])}"
+        words = review_words(head_in(lines[0]), item["pr"])
+        prs.append(f"- #{item['pr']} for #{item['issue']}: {review_note(head_in(lines[0]), item['pr'], words)}"
                    f"{lines[0].removeprefix('CHECKS: ')}"
                    f"{checked(item['pr'], head_in(lines[0]))}{next_note(item['pr'])}")
+        why = needs_him(item, words, lines, passing, running)
+        if why:
+            needs.append(f"- #{item['pr']} (issue #{item['issue']}): {why}")
     with_pr = {item["issue"] for item in own}
     attempted = pr.gh_lines(
         "issue", "list", "--repo", pr.REPO, "--state", "open", "--limit", "200",
         "--label", pr.ATTEMPTED, "--json", "number,title,labels", "--jq", ".[]")
-    waiting_on_you = [f"- #{issue['number']} {issue['title']}" for issue in attempted
-                      if issue["number"] not in with_pr
+    results = last_results(usage())
+    waiting_on_you = [left_open(issue, results) for issue in attempted
+                      if issue["number"] not in with_pr and issue["number"] != running
                       and STATUS_LABEL not in {label.get("name") for label in issue.get("labels") or []}]
-    return queue, prs, waiting_on_you
+    return queue, prs, waiting_on_you, needs
 
 
 def gh(*args):
@@ -405,13 +563,16 @@ def write(cap, windows, handled, note, show=False):
     capped = (f"The daily cap of {cap} fix sessions is reached; work waiting starts after {clock(cap_day_ends())}."
               if today >= cap else "")
     note = " ".join(part for part in (paused_note(), capped, note) if part)
-    queue, prs, waiting_on_you = gather(windows, handled)
+    queue, prs, waiting_on_you, *more = gather(windows, handled)
     packing, bridge = bridge_note()
-    # No session runs while a version of the bridge is packed, and the check is not idle.
-    running = in_flight() or ("Packing a new version of the SwiftUI bridge (below); sessions start when it is done."
-                              if packing == "packing" and bridge else None)
+    # No session runs while a version of the bridge is packed or a release runs, and the check
+    # is not idle.
+    running = in_flight() or releasing() or (
+        "Packing a new version of the SwiftUI bridge (below); sessions start when it is done."
+        if packing == "packing" and bridge else None)
     body = render(note, running, queue, prs, waiting_on_you,
-                  passes(OUT / "history.log", records), today, cap, looks_every(), bridge)
+                  passes(OUT / "history.log", records), today, cap, looks_every(), bridge,
+                  needs=more[0] if more else (), release=release_note())
     if show:
         print(body, end="")
         return

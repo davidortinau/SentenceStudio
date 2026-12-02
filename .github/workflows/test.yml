@@ -1,11 +1,14 @@
 name: Unit Tests
 
+# Started by hand only (2026-12-02). These three jobs run the same three test projects that
+# ci.yml runs on ubuntu-latest for every push and pull request (Test (UnitTests), Test
+# (Api.Tests), Test (UI.Tests)), and here they need a macOS runner. GitHub had none to give
+# for about half of the runs on 2026-12-01 and 2026-12-02: each job was cancelled after 15
+# minutes with no step run ("The job was not acquired by Runner of type hosted"), which
+# showed as red checks on changes that had broken nothing. Run it from the Actions tab when
+# the suites should be seen passing on macOS.
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
-  workflow_dispatch: # Allow manual trigger
+  workflow_dispatch:
 
 jobs:
   test:
