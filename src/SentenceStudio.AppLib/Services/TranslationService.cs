@@ -175,10 +175,9 @@ namespace SentenceStudio.Services
 
                 // Convert TranslationDto objects to Challenge objects and link vocabulary
                 _logger.LogTrace("Converting {SentenceCount} TranslationDto objects to Challenge objects", reply.Sentences.Count);
-                var vocabularyByTargetTerm = words
-                    .Where(FocusVocabularySelection.IsUsableVocabularyWord)
-                    .GroupBy(word => word.TargetLanguageTerm!, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+                // A saved word keeps its identity when its stored term carries white space
+                // around it (issue 483): without that its use is graded but never recorded.
+                var savedWordByTerm = FocusVocabularySelection.BuildSavedWordLookup(words);
                 var challenges = new List<Challenge>();
 
                 foreach (var translationDto in reply.Sentences)
@@ -193,9 +192,8 @@ namespace SentenceStudio.Services
                         SentenceText = translationDto.SentenceText,
                         RecommendedTranslation = translationDto.RecommendedTranslation,
                         Vocabulary = translationDto.TranslationVocabulary.Select(word =>
-                            vocabularyByTargetTerm.TryGetValue(word, out var existingWord)
-                                ? existingWord
-                                : new VocabularyWord
+                            savedWordByTerm(word)
+                                ?? new VocabularyWord
                                 {
                                     TargetLanguageTerm = word,
                                     NativeLanguageTerm = "",

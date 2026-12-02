@@ -79,6 +79,29 @@ public static class FocusVocabularySelection
         && !string.IsNullOrWhiteSpace(word.TargetLanguageTerm)
         && !string.IsNullOrWhiteSpace(word.NativeLanguageTerm);
 
+    /// <summary>
+    /// Finds the saved word a generated sentence names by its term. A word saved before issue
+    /// 357 can hold a line break after its term or a space before it, and the generator names
+    /// the clean term (issue 483). The word stored exactly as named is taken first, as it
+    /// always was; failing that, the one whose term is the same once both lose their
+    /// surrounding white space. The words are returned as stored, never changed, and only the
+    /// words given are searched, so the caller's owner filter stands.
+    /// </summary>
+    public static Func<string, VocabularyWord?> BuildSavedWordLookup(IEnumerable<VocabularyWord> words)
+    {
+        var usable = words.Where(IsUsableVocabularyWord).ToList();
+        var exact = usable
+            .GroupBy(word => word.TargetLanguageTerm!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var trimmed = usable
+            .GroupBy(word => word.TargetLanguageTerm!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+
+        return term => exact.TryGetValue(term, out var word) || trimmed.TryGetValue(term.Trim(), out word)
+            ? word
+            : null;
+    }
+
     private static void AddWords(
         IEnumerable<VocabularyWord> words,
         List<VocabularyWord> selected,
