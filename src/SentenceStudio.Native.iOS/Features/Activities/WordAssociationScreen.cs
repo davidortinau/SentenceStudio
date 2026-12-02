@@ -324,11 +324,50 @@ internal sealed class WordAssociationScreen : IActivityScreen
             SourceUiStyle.SetCustomButtonAvailability(advance, style.Appearance,
                 SourceButtonRole.FilledSecondary, state.CanAdvance);
         }
+        // Issue 463: the row offers each child an equal share first, and Finish round is wider
+        // than a third of a narrow phone at the largest text size, so its label wrapped while
+        // the position beside it had room to spare. The button keeps its own width at the
+        // system's default text size and below, where the three fit a phone at the app's
+        // largest text size. Above it the label alone can be wider than the bar (at the
+        // accessibility sizes it is), and a button that keeps its own width would run out of
+        // the bar: there the row is as it was, and the label wraps inside it.
+        if (AdvanceKeepsItsWidth(style))
+            advance.WithFixedSize();
         rows.Add(Views.HStack(previous, position, advance).WithFlexibleWidth());
 
         var bar = Views.VStack(rows.ToArray());
         bar.Spacing = 8;
         return style.DockedBar(bar);
+    }
+
+    private static bool AdvanceKeepsItsWidth(SourceUiStyle style) =>
+        style.DynamicType <= SwiftDynamicTypeSize.Large;
+
+    /// <summary>
+    /// The system's text size changed under an open round (the scene's ViewportChanged, after
+    /// it told the style). The bar was built for the size before, and its Next or Finish round
+    /// button keeps its own width only up to the default size (InputBar): the mounted button
+    /// is given the sizing a bar built now would have. Nothing is drawn again, so the clue
+    /// being typed and its focus stay. A page without the button (another activity, the
+    /// summary) is left as it is.
+    /// </summary>
+    internal static void SystemTextSizeChanged(SwiftView mounted, SourceUiStyle style)
+    {
+        var advance = Find(mounted, NativeWordAssociationAccess.Next)
+            ?? Find(mounted, NativeWordAssociationAccess.Finish);
+        var keeps = AdvanceKeepsItsWidth(style);
+        if (advance is not null && advance.FixedHorizontalSize != keeps)
+            advance.WithFixedSize(horizontal: keeps);
+    }
+
+    private static SwiftView? Find(SwiftView view, string id)
+    {
+        if (view.AccessibilityIdentifier == id)
+            return view;
+        foreach (var child in view.Children)
+            if (Find(child, id) is { } found)
+                return found;
+        return null;
     }
 
     private void UpdateAvailability(SourceUiStyle style, string? draft)
