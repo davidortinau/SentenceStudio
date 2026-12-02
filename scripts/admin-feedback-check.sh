@@ -185,7 +185,7 @@ finish() {
     [ -n "${FEEDBACK_CHECK_UPDATE:-}" ] && echo "$FEEDBACK_CHECK_UPDATE"
   } >> "$RUN"
   cp "$RUN" "$OUT/latest.md"
-  printf '%s  %s\n' "$STAMP" "$(grep -E '^(BRIDGE|RELEASE|MERGED|NEXT|RERUN|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):' "$RUN" | tr '\n' ' ' | cut -c1-600)" >> "$OUT/history.log"
+  printf '%s  %s\n' "$STAMP" "$(grep -E '^(BRIDGE|RELEASE|MERGED|NEXT|SETTLED|RERUN|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):' "$RUN" | tr '\n' ' ' | cut -c1-600)" >> "$OUT/history.log"
   # A run that fails before status is defined (a missing script) cannot write the status issue.
   declare -F status >/dev/null && { stop_keeping_status; status; }
   [ "$NOTIFY" = yes ] && notify "$(grep -E '^(BRIDGE|RELEASE|MERGED|NEXT|RESULT|FIX RESULT):|^MAIN CI: red|^CHECKS: .* [1-9][0-9]* failed' "$RUN" | cut -c1-110 | tr '\n' ' ' | cut -c1-220)"
@@ -499,6 +499,20 @@ rerun_cancelled() {
   [ -n "$lines" ] || return 0
   { echo "$lines"; echo; } >> "$RUN"
   RERUN=yes
+}
+
+# A follow-up a session worked whose pull request is merged is closed (2026-12-02;
+# scripts/admin-feedback-pr.py settle-follow-ups): 14 such issues sat open with nobody told,
+# because a session writes "Fixes" only when it holds its fix to be whole. Only issues the
+# runner filed itself. What it closed is said in a summary the pass writes anyway; it makes
+# none of its own.
+settle_follow_ups() {
+  local lines look="$OUT/state/last-settle-look"
+  [ "$(seconds_since "$look")" -ge "$RED_EVERY" ] || return 0
+  date +%s > "$look" || return 0
+  lines="$(run_here 300 python3 -I "$ROOT/scripts/admin-feedback-pr.py" settle-follow-ups 2>/dev/null)" || return 0
+  [ -n "$lines" ] || return 0
+  { echo "$lines"; echo; } >> "$RUN"
 }
 
 # A pull request of the check's own that needs nothing from the Captain is merged by the
@@ -1995,6 +2009,7 @@ case "$MODE" in
     # Before the lists are filed: a pull request merged here is settled in the same pass.
     [ -f "$INFLIGHT" ] || auto_merge
     next_on_merge
+    settle_follow_ups
     [ -f "$INFLIGHT" ] || rerun_cancelled
     [ -f "$INFLIGHT" ] || review_again_when_red
     pass_gate

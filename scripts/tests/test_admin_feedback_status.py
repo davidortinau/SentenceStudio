@@ -268,11 +268,14 @@ class StatusTests(unittest.TestCase):
         results = status.last_results([
             {"stage": "fix", "issue": 254, "at": "2026-11-20T10:00:00Z", "result_line": "RESULT: pr https://github.com/davidortinau/SentenceStudio/pull/255"},
             {"stage": "fix", "issue": 484, "at": "2026-12-02T15:28:00Z", "result_line": "RESULT: failed"},
+            {"stage": "fix", "issue": 266, "at": "2026-11-25T15:28:00Z", "result_line": "RESULT: pr https://github.com/davidortinau/Microsoft.SwiftUI/pull/5"},
             {"stage": "triage", "issue": None, "at": "2026-12-02T15:28:00Z", "result_line": "RESULT: nothing-new"}])
         self.assertEqual(status.left_open({"number": 254, "title": "Quiz text entry layout"}, results),
                          "- #254 Quiz text entry layout: pull request #255 is merged or closed and the issue is still open")
         self.assertEqual(status.left_open({"number": 484, "title": "Last screens"}, results),
                          "- #484 Last screens: the session ended failed, with no pull request (2026-12-02)")
+        self.assertEqual(status.left_open({"number": 266, "title": "Bridge"}, results),
+                         "- #266 Bridge: its pull request is in another repository and the issue is still open (2026-11-25)")
         self.assertEqual(status.left_open({"number": 1, "title": "Old"}, results), "- #1 Old: worked, with no pull request")
 
     def test_the_release_note_says_what_runs_and_how_to_release(self):
@@ -285,7 +288,7 @@ class StatusTests(unittest.TestCase):
         done = mock.Mock(returncode=0, stdout="7\n")
         with mock.patch.object(status.subprocess, "run", return_value=done):
             said = self.release_note(root)
-        self.assertEqual(said[0], "Production runs aaaaaaaa; `main` is 7 commits on; The phone runs bbbbbbbb; `main` is 7 commits on.")
+        self.assertEqual(said[0], "Production runs aaaaaaaa (`main` is 7 commits on). The phone runs bbbbbbbb (`main` is 7 commits on).")
         self.assertIn("`/release`", said[1])
         self.assertEqual(self.release_note(self.dir / "nowhere"), [])
 

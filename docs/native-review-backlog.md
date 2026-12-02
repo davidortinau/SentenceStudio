@@ -708,3 +708,87 @@ activity over a resource opened from Study); fixed in the same branch. Left as t
   progress, the quiz's return) each date from early November or before.
 - **No test draws it.** The proof is the pure rule, the source contract and one simulator
   round; nothing runs a quiz to Done against a real stack in a test.
+
+## Follow-ups closed in the 2026-12-02 prune
+
+The feedback check's queue of follow-ups was growing faster than it was worked (262 filed and 99 worked
+between 2026-11-25 and 2026-12-02), so the 126 that waited were read against the bar that now decides
+what is filed (docs/admin-feedback-check.md, "The bar"). 53 stayed open, labelled `follow-up:<kind>`.
+The 65 below were closed as housekeeping, not done; reopening one puts it back in the queue.
+
+- #486 A report from the native app says which commit the app was built from
+- #487 The script tests' git fixtures commit with an identity that is not an email address
+- #488 scripts/ios-phone.sh names the commit the app was built from when it describes the app, not the checkout's HEAD
+- #491 Writing on iOS: a view test draws the vocabulary row and shows the shuffle button is there to tap
+- #531 Quiz (iOS): the fresh-words summary is run in the app and what it shows is recorded
+- #533 SwiftUI bridge: a named font is drawn in the face its name picks, whatever weight is passed with it
+- #534 Sketchy on iOS: body text at weight 700 is known to be drawn as the web app draws it, or is changed to be
+- #535 iOS font contract test: every font file in Resources/Fonts is in the provenance list and UIAppFonts, so none ships unlis
+- #536 View test program runs only the cases named on its command line
+- #539 The session simulator script can show the app's standard output, where SwiftUI prints its warnings
+- #540 Profile and the Settings page titles on iOS are drawn in the theme's font in sketchy, flatly and vapor, or it is written
+- #541 It is known who asks CoreText for the font ".SFCompact" in the iOS app, and the app does not if it is the app
+- #552 Quiz (native): a plan card with a word left out is tested to its end
+- #554 session-bridge.sh where: names the branch that holds the pinned bridge version when that version has no tag yet
+- #556 Plan freshness: the tests run ProgressService, not a copy of its rule written in the test
+- #558 Time zone capture: a capture that fails is logged, not swallowed
+- #563 Word edit page (web): its encoding strength label is shown by a rendered test, in Korean and in English
+- #565 Native lists read the encoding label's key from the one shared mapping, not from three copies
+- #566 The unread-key baseline lists only keys that are still in AppResources.resx and still unread, and a stale line fails a t
+- #567 One test, with one rule, says whether a resource key has a reader
+- #568 The resource key Write, which nothing reads, is removed from both AppResources files
+- #571 DeterministicPlanBuilder builds without its 23 nullable warnings
+- #572 The rest of SentenceStudio.Shared builds without nullable warnings
+- #573 SentenceStudio.Shared builds without CS0618: each use of an obsolete column is moved or marked as meant
+- #574 View tests: the issue 277 case is seen to fail with the import badge's and the date's fixed size really taken out of the
+- #575 View tests: one case can be run alone by name
+- #576 Coach write tests: a test pins what a proposal is told, and what the audit records, when it keeps losing its slot
+- #599 Resource keys with no prefix that a source names but never reads are removed from both AppResources files
+- #600 ResourceParityTests: the untranslated baseline is empty, so a key with no Korean value fails
+- #601 The localize agent's instructions name the resource files and the lookup the code has now
+- #602 YouTube pages: a view test measures Retry itself after the open page's width crosses 768 points
+- #603 View tests: the issue 354 and issue 421 cases measure Retry through one helper
+- #604 scripts/session-sim.sh rotate turns the session's simulator, so a fix session can cross 768 points with a page open
+- #605 Secrets template, README, handoff and Settings model no longer ask for a Syncfusion key or a HuggingFace token that noth
+- #607 The four scenario conversation templates are rendered in a test with a scenario, from the files the app ships
+- #612 SentenceStudio.AppLib builds with no warnings of its own (19 left after the nullable ones)
+- #613 TeacherService, StorytellerService and ClozureService lose the members nothing calls
+- #622 Web quiz: the page splits sentences with the shared rule, not its own copy
+- #623 Quiz on iOS: it is known from a run whether an update closes the sentence editor's keyboard without issue 444's fix
+- #624 Quiz on iOS: a sentence editor drawn again for a real change keeps the keyboard, shown by a run and pinned by tests
+- #625 Quiz on iOS: a contract test pins the sentence editor's part in keeping the mounted page
+- #626 View tests: the row test learns whether a row paints a surface from a bridge getter, not the private field _native
+- #627 Library list and import word page: a view test shows the mounted page takes a new app text size as one built fresh
+- #628 Native iOS: a Release build on a simulator is shown sending its warnings to a local listener, offline and after
+- #632 Native iOS: a failed API call's line in Application Insights can be matched to the server's record of the request
+- #633 Word editor (native iOS): Card builds its Section itself, without the CardWithHeaderAction helper nothing else calls
+- #636 The fourteen resource keys that only a test reads are removed with their test lines, or get a reader
+- #638 View tests: the activity rows that fit are taken from the real screens, and Cloze, Scene and How do you say are compiled
+- #642 Admin portal: a page shows the counts Sam's ledger keeps about its own turns
+- #643 Admin counts: the ledger rows the server recorded for one-by-one review are counted too
+- #644 Admin report tests: the older cases write no addresses either
+- #646 Message layers over a page: a toast or banner showing while the width crosses 768 points takes the new page gutter
+- #651 CoreSyncProviderPackageTests passes in a worktree whose src/NuGet.config is the machine's own copy
+- #652 SentenceStudio.Api builds without the eight warnings from its own code
+- #654 View tests: Number Drill's Another round and Done are drawn where they go one under the other
+- #655 View tests: the buttons the Writing, Word Association, Translation and Minimal Pairs summaries end with are taken from t
+- #657 iOS forms: decide whether a Form's buttons follow the app's text size, and make them if they should
+- #659 iOS contract tests: an order check on source markers fails by naming the marker that is missing or out of order
+- #660 iOS contract tests: the two private Method helpers become one shared helper that names the signature
+- #661 Android contract tests: a slice through index variables fails by naming the marker that moved
+- #662 Web, API and unit tests: a slice through index variables fails by naming the marker that moved
+- #663 View tests: the quiz correction at the system's accessibility text sizes and the two-button rows of issue 363 are drawn
+- #664 The view test program runs only the cases whose names are asked for, so one case can be checked in seconds
+- #665 A session can compile the Android head's C# on Lilliput, so a call that does not compile fails before the push
+- #666 Android outside Sam: no row of titled buttons that share a width in equal parts wraps a title at 320 dp at the largest t
+
+Eight more were closed as the same task as one that stays open:
+
+- #510 is #610: The 12 SentenceStudio.Native.Tests that fail on main pass (a term stored with white space is shown without it)
+- #606 is #653: MessagePack, Microsoft.OpenApi, the OpenTelemetry exporter and System.Security.Cryptography.Pkcs and Xml are on versions
+- #611 is #653: MessagePack, Microsoft.OpenApi, the OpenTelemetry exporter and System.Security.Cryptography.Pkcs and Xml are on versions
+- #618 is #616: iOS contract tests: Coordinator_IsTheSharedBrowserWithStoreWorkOffTheMainThread passes again, or says what changed
+- #620 is #648: Web quiz: a sentence that could not be graded says so on its row, not "Needs another try" with 0% scores
+- #621 is #650: Web quiz: the sentence card's summary line and score line are in the learner's language
+- #647 is #616: iOS contract tests: Coordinator_IsTheSharedBrowserWithStoreWorkOffTheMainThread passes again, or says what changed
+- #658 is #616: iOS contract tests: Coordinator_IsTheSharedBrowserWithStoreWorkOffTheMainThread passes again, or says what changed

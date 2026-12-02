@@ -49,6 +49,12 @@ report checks. A fix session uses `checks` after it pushes (docs/admin-feedback-
       answered, as one line: the comment's id and what it asks for (all, azure, phone, or
       "unclear" and "stale" for one that is answered and not acted on). See "A release at
       his word". FILE holds the ids already answered.
+  admin-feedback-pr.py settle-follow-ups
+      Closes each follow-up issue that a session worked, that is still open, and whose pull
+      request the owner's login merged into main: the work it asked for is on main, and what
+      that pull request left is on its own list. Prints a line for each, beginning
+      "SETTLED:". Only issues the runner filed itself (labelled feedback-follow-up, by the
+      owner's login); an issue the Captain or a learner filed is never closed here.
   admin-feedback-pr.py rerun-cancelled --seen FILE
       Starts again, once each, the workflow runs on the head of one of the check's own pull
       requests that GitHub cancelled: see "A check that was cancelled". Prints a line for
@@ -334,9 +340,11 @@ def waiting_issues(windows=()):
     found = gh_lines(
         "issue", "list", "--repo", REPO, "--state", "open", "--limit", "1000",
         "--search", f"-label:{ATTEMPTED}",
-        "--json", "number,author,labels,createdAt", "--jq", ".[]")
+        "--json", "number,author,labels,createdAt,state", "--jq", ".[]")
+    # GitHub's list of open issues can go on naming one for minutes after it was closed (seen
+    # on 2026-12-02, after 73 were closed at once), with the issue itself saying closed.
     waiting = [(issue["number"], issue_source(issue, windows, lambda n: queued_by_owner(n, windows)),
-                follow_up_rank(issue)) for issue in found]
+                follow_up_rank(issue)) for issue in found if (issue.get("state") or "OPEN").upper() == "OPEN"]
     waiting.sort(key=lambda found: (found[1] == "follow-up", found[2] if found[1] == "follow-up" else 0, found[0]))
     return [(issue, source) for issue, source, _ in waiting if source]
 
@@ -1014,6 +1022,43 @@ def release_request(issue, answered, clock=time.time):
     return None
 
 
+def merged_follow_ups():
+    """The follow-up issues to settle, each with its merged pull request: open, worked once
+    (feedback-attempted), filed by the runner, with no open pull request and with one the
+    owner's login merged into main from this repository's own branch feedback/issue-<n>."""
+    owner = REPO.split("/")[0]
+    issues = gh_lines("issue", "list", "--repo", REPO, "--state", "open", "--limit", "200",
+                      "--label", FOLLOW_UP, "--label", ATTEMPTED, "--json", "number,author", "--jq", ".[]")
+    open_for = {item["issue"] for item in own_pull_requests()}
+    found = []
+    for issue in issues:
+        number = issue["number"]
+        if (issue.get("author") or {}).get("login") != owner or number in open_for:
+            continue
+        merged = gh_lines("pr", "list", "--repo", REPO, "--state", "merged", "--head", f"feedback/issue-{number}",
+                          "--json", "number,mergedBy,baseRefName,isCrossRepository,headRefName", "--jq", ".[]")
+        theirs = [pull["number"] for pull in merged
+                  if pull.get("headRefName") == f"feedback/issue-{number}" and not pull.get("isCrossRepository")
+                  and pull.get("baseRefName") == "main" and (pull.get("mergedBy") or {}).get("login") == owner]
+        if theirs:
+            found.append((number, max(theirs)))
+    return found
+
+
+def settle(issue, pull):
+    """Closes a follow-up whose pull request is on main. Why it could not, or nothing."""
+    try:
+        done = subprocess.run(
+            ["gh", "issue", "close", str(issue), "--repo", REPO, "--reason", "completed", "--comment",
+             f"Closed by the feedback check: pull request #{pull}, which worked this follow-up, is merged. If it left "
+             "part of this undone, that part is on that pull request's list of what is next. Reopen this issue, and "
+             "remove the label `feedback-attempted`, to have it worked again."],
+            capture_output=True, text=True, timeout=GH_SECONDS)
+    except subprocess.TimeoutExpired:
+        return f"gh did not answer in {GH_SECONDS} s"
+    return "" if done.returncode == 0 else ((done.stderr or done.stdout).strip()[:200] or f"gh ended with code {done.returncode}")
+
+
 def seen_runs(path):
     """The workflow runs already started again: one number a line."""
     try:
@@ -1024,24 +1069,28 @@ def seen_runs(path):
 
 
 def cancelled_runs(seen, problems=None):
-    """The workflow runs GitHub cancelled on the head of one of the check's own pull requests,
-    that have not been started again before ("A check that was cancelled"): each as the pull
-    request, the run's number and the workflow's name. Only when every run on the head has
-    finished: GitHub starts nothing again in a run that is still going."""
+    """The workflow runs with a job GitHub cancelled, on the head of one of the check's own pull
+    requests, that have not been started again before ("A check that was cancelled"): each as
+    the pull request, the run's number and the workflow's name. A run whose jobs were all
+    cancelled for want of a runner ends as "failure", so it is found by its jobs: a check
+    that says cancelled, and the run of the same check suite. Only when every run on the head
+    has finished: GitHub starts nothing again in a run that is still going."""
     found = []
     for item in own_pull_requests():
         if not item["head"]:
             continue
         try:
-            finished, _, bad, _ = workflows(item["head"])
+            finished, _, bad, aside = workflows(item["head"])
+            if not finished or not bad:
+                continue
+            suites = {run.get("suite") for run in check_runs(item["head"], aside) if run.get("conclusion") == "cancelled"}
         except (GitHubError, KeyError, IndexError, TypeError, ValueError) as error:
             if problems is not None:
                 problems.append(f"pull request #{item['pr']}: {type(error).__name__} {error}")
             continue
-        if not finished:
-            continue
         found += [{"pr": item["pr"], "run": str(run["id"]), "name": run.get("name") or str(run["id"])}
-                  for run in bad if run.get("conclusion") == "cancelled" and str(run["id"]) not in seen]
+                  for run in bad if str(run["id"]) not in seen
+                  and (run.get("conclusion") == "cancelled" or (run.get("suite") and run.get("suite") in suites))]
     return found
 
 
@@ -1172,6 +1221,14 @@ def main(args):
             found = release_request(int(issue), seen_runs(kept))
             if found:
                 print(*found)
+            return 0
+        if mode == "settle-follow-ups":
+            for issue, pull in merged_follow_ups():
+                why = settle(issue, pull)
+                if why:
+                    print(f"follow-up #{issue} could not be closed: {why}", file=sys.stderr)
+                else:
+                    print(f"SETTLED: follow-up #{issue} was closed: pull request #{pull}, which worked it, is merged.")
             return 0
         if mode == "rerun-cancelled":
             kept = option(args, "--seen")

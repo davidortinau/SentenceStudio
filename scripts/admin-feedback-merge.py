@@ -9,7 +9,8 @@ Each test reads what a fix session cannot write: the reviewer's review and check
 checks, and the runner's own record of the proof it ran.
 
 - It is the open pull request of a branch feedback/issue-<n> into main, not from a fork, not a
-  draft, with no label HOLD ("hold"), and GitHub says it merges cleanly.
+  draft, with no label HOLD ("hold"), and GitHub says it merges cleanly: read for that one
+  pull request at that moment, with its head, which has to be the head every other test read.
 - No session is working on it, and no request of his (`/revise`) waits on it.
 - The reviewer's newest review, unedited, says "Merge" for the head commit, and the check
   `Merge recommendation` on that commit says the same (scripts/admin-feedback-pr.py,
@@ -128,6 +129,22 @@ def list_says(number):
     return f"merging it would start {count} follow-up{'' if count == 1 else 's'}: your merge accepts those" if count else ""
 
 
+def as_it_is_now(item):
+    """Why the pull request, read by itself this moment, is not the one the list showed, or
+    does not merge cleanly; nothing when it is and does. GitHub's list of pull requests does
+    not say whether one merges cleanly (it answers "unknown" until someone asks about that
+    one), and a list can be a minute old."""
+    now = pr.gh_lines("pr", "view", str(item["pr"]), "--repo", pr.REPO, "--json",
+                      "state,isDraft,headRefOid,baseRefName,mergeable,isCrossRepository", "--jq", ".")[0]
+    if now.get("state") != "OPEN" or now.get("isDraft") or now.get("isCrossRepository") or now.get("baseRefName") != "main":
+        return "it is no longer an open pull request into main that is ready"
+    if now.get("headRefOid") != item.get("head"):
+        return "its head moved while it was read"
+    if now.get("mergeable") != "MERGEABLE":
+        return f"GitHub does not say it merges cleanly ({(now.get('mergeable') or 'unknown').lower()})"
+    return ""
+
+
 def why_not(item, handled, running):
     """Why this pull request of the check's is not merged by itself, or nothing when it is to
     be. The cheap tests first: most pull requests stop at one of them."""
@@ -140,9 +157,10 @@ def why_not(item, handled, running):
         return f"labelled {HOLD}"
     if item["pr"] == running:
         return "a session is working on it"
-    if item.get("mergeable") != "MERGEABLE":
-        return f"GitHub does not say it merges cleanly ({(item.get('mergeable') or 'unknown').lower()})"
     said = runner_checked(item["pr"], head)
+    if said:
+        return said
+    said = as_it_is_now(item)
     if said:
         return said
     words = pr.review_of(head, item["pr"])
@@ -203,7 +221,9 @@ def forget(number):
 def merge(item):
     remember(item["pr"])
     try:
-        gh("pr", "merge", str(item["pr"]), "--repo", pr.REPO, "--squash", "--match-head-commit", item["head"])
+        # --admin: the rule on main lets only an administrator update it, and the runner's
+        # login is the owner's. The head is named, so nothing pushed since is merged with it.
+        gh("pr", "merge", str(item["pr"]), "--repo", pr.REPO, "--squash", "--admin", "--match-head-commit", item["head"])
     except pr.GitHubError:
         # Still open, so still his to merge: his merge is to count as his.
         forget(item["pr"])

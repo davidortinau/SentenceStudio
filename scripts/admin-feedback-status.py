@@ -329,7 +329,9 @@ def last_results(records):
     found = {}
     for record in records:
         if record.get("stage") in FIX_STAGES and record.get("issue"):
-            said = re.match(r"RESULT: (\w[\w-]*)(?: https://github\.com/\S+/pull/(\d+))?", str(record.get("result_line") or ""))
+            # Only a pull request of this repository: a session can name one of the bridge's.
+            said = re.match(r"RESULT: (\w[\w-]*)(?: https://github\.com/" + re.escape(pr.REPO) + r"/pull/(\d+))?",
+                            str(record.get("result_line") or ""))
             found[record["issue"]] = (said.group(1) if said else "failed", said.group(2) if said else None,
                                       str(record.get("at") or "")[:10])
     return found
@@ -340,6 +342,8 @@ def left_open(issue, results):
     result, number, day = results.get(issue["number"], ("", None, ""))
     if result == "pr" and number:
         what = f"pull request #{number} is merged or closed and the issue is still open"
+    elif result == "pr":
+        what = f"its pull request is in another repository and the issue is still open ({day})"
     elif result:
         what = f"the session ended {result}, with no pull request ({day})"
     else:
@@ -370,10 +374,10 @@ def release_note(root=None):
         if commit:
             count = behind(commit)
             said.append(f"{what} runs {commit[:8]}" + ("" if count is None else
-                        ", which is `main`" if count == 0 else f"; `main` is {count} commit{'' if count == 1 else 's'} on"))
+                        ", which is `main`" if count == 0 else f" (`main` is {count} commit{'' if count == 1 else 's'} on)") + ".")
     if not said:
         return []
-    return ["; ".join(said) + ".",
+    return [" ".join(said),
             "A comment here that says only `/release` deploys `main` to production and installs it on the phone, "
             "when `main`'s checks are green; `/release azure` and `/release phone` do one of the two."]
 

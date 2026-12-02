@@ -260,6 +260,11 @@ class WaitingIssueTests(GitHubTestCase):
 
         self.assertEqual([number for number, _ in pr_script.waiting_issues()], [276, 277, 273, 274, 272, 271, 275, 270])
 
+    def test_an_issue_the_list_still_names_after_it_was_closed_does_not_wait(self):
+        self.github.issues = [issue(272), {**issue(273), "state": "CLOSED"}, {**issue(274), "state": "OPEN"}]
+
+        self.assertEqual(pr_script.waiting_issues(), [(272, "github"), (274, "github")])
+
     def test_the_follow_up_label_makes_nobody_elses_issue_wait(self):
         self.github.issues = [
             issue(270, author="someone-else", labels=["feedback-follow-up"]),
@@ -1533,14 +1538,21 @@ class CancelledRunTests(GitHubTestCase):
     def setUp(self):
         super().setUp()
         self.github.pull_requests = [pull_request(231, "feedback/issue-230")]
+        # As GitHub had it on 2026-12-02: the run ended "failure", and its jobs "cancelled".
         self.github.workflow_runs[PR_HEAD] = [
-            {"id": 1, "name": "CI", "status": "completed", "conclusion": "success"},
-            {"id": 7, "name": "Unit Tests", "status": "completed", "conclusion": "cancelled"},
-            {"id": 8, "name": "Squad CI", "status": "completed", "conclusion": "failure"}]
+            {"id": 1, "name": "CI", "status": "completed", "conclusion": "success", "suite": 51},
+            {"id": 7, "name": "Unit Tests", "status": "completed", "conclusion": "failure", "suite": 57},
+            {"id": 8, "name": "Squad CI", "status": "completed", "conclusion": "failure", "suite": 58}]
+        self.github.check_runs[PR_HEAD] = [{**run("Api Tests", "cancelled"), "suite": 57},
+                                           {**run("Squad lint", "failure"), "suite": 58}, {**run("Build Api"), "suite": 51}]
 
     def test_only_a_cancelled_run_on_a_finished_head_is_found_and_only_once(self):
         self.assertEqual(pr_script.cancelled_runs(set()), [{"pr": 231, "run": "7", "name": "Unit Tests"}])
         self.assertEqual(pr_script.cancelled_runs({"7"}), [])
+        # A run GitHub itself calls cancelled is one too.
+        self.github.workflow_runs[PR_HEAD].append({"id": 10, "name": "Docs", "status": "completed", "conclusion": "cancelled", "suite": 60})
+        self.assertEqual([found["run"] for found in pr_script.cancelled_runs({"7"})], ["10"])
+        self.github.workflow_runs[PR_HEAD].pop()
         # While another workflow still runs on the head, GitHub starts nothing again.
         self.github.workflow_runs[PR_HEAD].append({"id": 9, "name": "Docs", "status": "in_progress", "conclusion": None})
         self.assertEqual(pr_script.cancelled_runs(set()), [])
@@ -1564,6 +1576,56 @@ class CancelledRunTests(GitHubTestCase):
             pr_script.main(["rerun-cancelled", "--seen", kept])
         self.assertEqual(started.call_count, 1)
         self.assertIn("and could not be started again (HTTP 403).", printed.call_args_list[0][0][0])
+
+
+class SettleFollowUpTests(unittest.TestCase):
+    """A follow-up a session worked is closed once its pull request is merged."""
+
+    def setUp(self):
+        self.issues = [{"number": 464, "author": {"login": "davidortinau"}}]
+        self.open = []
+        self.merged = {464: [{"number": 634, "mergedBy": {"login": "davidortinau"}, "baseRefName": "main",
+                              "isCrossRepository": False, "headRefName": "feedback/issue-464"}]}
+        def gh(*args):
+            if args[:2] == ("issue", "list"):
+                self.assertIn("feedback-follow-up", args)
+                self.assertIn("feedback-attempted", args)
+                return self.issues
+            if args[:2] == ("pr", "list") and "merged" in args:
+                return self.merged.get(int(args[args.index("--head") + 1].rsplit("-", 1)[1]), [])
+            if args[:2] == ("pr", "list"):
+                return self.open
+            raise AssertionError(f"unexpected gh call: {args}")
+        patch = mock.patch.object(pr_script, "gh_lines", gh)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_one_whose_pull_request_he_merged_into_main_is_settled(self):
+        self.assertEqual(pr_script.merged_follow_ups(), [(464, 634)])
+
+    def test_one_that_still_has_an_open_pull_request_or_no_merged_one_is_left(self):
+        self.open = [pull_request(700, "feedback/issue-464")]
+        self.assertEqual(pr_script.merged_follow_ups(), [])
+        self.open = []
+        self.merged = {}
+        self.assertEqual(pr_script.merged_follow_ups(), [])
+
+    def test_a_merge_that_is_not_his_into_main_from_this_repository_does_not_count(self):
+        for change in ({"mergedBy": {"login": "someone-else"}}, {"baseRefName": "other"}, {"isCrossRepository": True},
+                       {"headRefName": "someone:feedback/issue-464"}):
+            self.merged[464] = [{"number": 634, "mergedBy": {"login": "davidortinau"}, "baseRefName": "main",
+                                 "isCrossRepository": False, "headRefName": "feedback/issue-464", **change}]
+            self.assertEqual(pr_script.merged_follow_ups(), [], change)
+
+    def test_an_issue_the_runner_did_not_file_is_never_closed_here(self):
+        self.issues = [{"number": 464, "author": {"login": "app/sentence-studio-feedback"}}]
+        self.assertEqual(pr_script.merged_follow_ups(), [])
+
+    def test_what_was_closed_is_said(self):
+        with mock.patch.object(pr_script, "settle", return_value="") as closed, mock.patch("builtins.print") as printed:
+            self.assertEqual(pr_script.main(["settle-follow-ups"]), 0)
+        closed.assert_called_once_with(464, 634)
+        self.assertEqual(printed.call_args[0][0], "SETTLED: follow-up #464 was closed: pull request #634, which worked it, is merged.")
 
 
 class ReleaseRequestTests(GitHubTestCase):

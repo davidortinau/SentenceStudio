@@ -40,6 +40,8 @@ class MergeTests(unittest.TestCase):
         self.runs = [CI_RUN]
         self.requests = ([], set(), [])
         self.pulls = [pull()]
+        self.now = {"state": "OPEN", "isDraft": False, "headRefOid": HEAD, "baseRefName": "main",
+                    "mergeable": "MERGEABLE", "isCrossRepository": False}
         self.wrote = []
         self.main_ci = "MAIN CI: green at bbbbbbbb (14 checks)"
         for patch in (mock.patch.object(merge, "OUT", self.dir),
@@ -47,7 +49,7 @@ class MergeTests(unittest.TestCase):
                       mock.patch.object(merge.pr, "review_of", lambda head, number: self.review),
                       mock.patch.object(merge.pr, "workflows", lambda head: self.workflows),
                       mock.patch.object(merge.pr, "check_runs", lambda head, aside: self.checks),
-                      mock.patch.object(merge.pr, "gh_lines", lambda *args: self.runs),
+                      mock.patch.object(merge.pr, "gh_lines", lambda *args: [self.now] if args[:2] == ("pr", "view") else self.runs),
                       mock.patch.object(merge.pr, "requests_on", lambda number: self.requests),
                       mock.patch.object(merge.pr, "main_ci", lambda: self.main_ci),
                       mock.patch.object(merge.later, "as_posted", lambda kept: self.as_posted),
@@ -80,7 +82,7 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(self.why(), "")
         with mock.patch("builtins.print") as printed:
             self.assertEqual(merge.main(["merge"]), 0)
-        self.assertEqual(self.wrote[0][0], ("pr", "merge", "671", "--repo", merge.pr.REPO, "--squash", "--match-head-commit", HEAD))
+        self.assertEqual(self.wrote[0][0], ("pr", "merge", "671", "--repo", merge.pr.REPO, "--squash", "--admin", "--match-head-commit", HEAD))
         self.assertEqual(self.wrote[1][0][:3], ("pr", "comment", "671"))
         self.assertIn("Merged by the feedback check itself, at aaaaaaaa", self.wrote[1][1])
         self.assertIn("MERGED: pull request #671 (issue #471) was merged by the check itself at aaaaaaaa", printed.call_args[0][0])
@@ -92,8 +94,18 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(self.why(base="release"), "not into main")
         self.assertEqual(self.why(labels=["hold"]), "labelled hold")
         self.assertEqual(self.why(running=671), "a session is working on it")
-        self.assertIn("does not say it merges cleanly (conflicting)", self.why(mergeable="CONFLICTING"))
-        self.assertIn("does not say it merges cleanly (unknown)", self.why(mergeable="UNKNOWN"))
+
+    def test_it_is_read_again_by_itself_before_anything_else_is_believed(self):
+        # The list does not say whether one merges cleanly: only a look at that one does.
+        self.assertEqual(self.why(mergeable=""), "")
+        for change, why in (({"mergeable": "CONFLICTING"}, "does not say it merges cleanly (conflicting)"),
+                            ({"mergeable": "UNKNOWN"}, "does not say it merges cleanly (unknown)"),
+                            ({"headRefOid": "c" * 40}, "its head moved while it was read"),
+                            ({"state": "MERGED"}, "no longer an open pull request into main that is ready"),
+                            ({"isDraft": True}, "no longer an open pull request into main that is ready"),
+                            ({"baseRefName": "other"}, "no longer an open pull request into main that is ready")):
+            with mock.patch.dict(self.now, change):
+                self.assertIn(why, self.why(), change)
 
     def test_the_runners_own_proof_of_this_head_has_to_be_verified_and_the_diff_clean(self):
         for said, why in (({"proof": "none", "diff": "clean"}, "the proof is not verified (none)"),
