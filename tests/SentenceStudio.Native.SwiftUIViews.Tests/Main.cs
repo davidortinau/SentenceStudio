@@ -1825,7 +1825,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (copy.Bottom - copy.Top < SourceUiLayout.MinimumTouchHeight - 0.5
                 || report.Bottom - report.Top < SourceUiLayout.MinimumTouchHeight - 0.5)
                 wrong.Add($"{at}: a link's box is lower than the touch height ({drawn})");
-            if (sideBySide && Math.Abs(report.Left - copy.Right - gap) > 1)
+            // Side by side the two are 12 apart; where a theme draws a border around a link
+            // (sketchy's is 2 points, outside the label), the labels' boxes are that much more.
+            var apart = report.Left - copy.Right - gap;
+            if (sideBySide && (apart < -1 || apart > (theme == AppearanceSelection.Default.ThemeId ? 1 : 5)))
                 wrong.Add($"{at}: side by side, the two boxes are not {gap} apart ({drawn})");
             if (!stacked)
                 continue;
