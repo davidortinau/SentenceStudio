@@ -904,83 +904,107 @@ public sealed class CoachSessionService : ICoachSessionService
                 CancellationToken.None).ConfigureAwait(false);
         }
 
-        // Stage boundary: the model has answered, nothing has been applied. A cancel recorded on
-        // another replica is only actionable here, and acting on it here is what keeps a cancelled
-        // turn free of plan effects instead of merely fast.
-        if (context.IsCancelRequested is { } cancelProbe
-            && await cancelProbe(cancellationToken).ConfigureAwait(false))
+        // The model's tokens are charged from here on, so the run is in the run metrics however
+        // the turn ends, once: answered, cancelled at the stage boundary (issue 370), or ended by
+        // an exception from the cancel check or from applying the reply (issue 475).
+        var runRecorded = false;
+        void RecordRun(CoachTurnStatus status, CoachStopReason stopReason)
         {
-            // A second call was counted above, beside the charge (issues 333 and 369).
-            var cancelled = CoachOperationResult<CoachTurnResponse>.Problem(
-                CoachOperationStatus.RunCancelled,
-                CoachProblemTypes.RunCancelled,
-                "That turn was cancelled.");
-
-            // The run metric goes with the charge too (issue 370): the model was called and its
-            // tokens were charged just above, so the run is counted, under the pair a cancel
-            // inside the model call already produces (IncompleteAsync). Synchronous and
-            // content-free, so it cannot change how the cancelled turn ends either.
+            runRecorded = true;
             _telemetry.RecordRunCompleted(
                 activity: null,
                 _coach.Implementation,
-                CoachTurnStatus.Incomplete,
-                CoachStopReason.Cancelled,
+                status,
+                stopReason,
                 stopwatch.Elapsed,
                 modelIterations: modelCalls,
                 toolCalls: 0,
                 agentResult.Usage);
-
-            return cancelled;
         }
 
-        var modelIntentWasReplaced = false;
-        if (agentResult.Outcome == CoachAgentOutcome.Completed && agentResult.Intent is { } modelIntent)
+        CoachOperationResult<CoachTurnResponse> result;
+        try
         {
-            // Packaging slips (an empty placeholder answer, one part per list item) are repaired
-            // before any gate reads the intent; every bound is still enforced afterwards.
-            var repair = CoachAnswerShapeRepair.Repair(modelIntent);
-            if (repair.Changed)
+            // Stage boundary: the model has answered, nothing has been applied. A cancel recorded on
+            // another replica is only actionable here, and acting on it here is what keeps a cancelled
+            // turn free of plan effects instead of merely fast.
+            if (context.IsCancelRequested is { } cancelProbe
+                && await cancelProbe(cancellationToken).ConfigureAwait(false))
             {
-                _logger.LogInformation(
-                    "[Coach] Session {SessionId}: repaired the answer shape. Kind={IntentKind} "
-                    + "DroppedEmptySpans={DroppedEmptySpans} DroppedEmptyBlocks={DroppedEmptyBlocks} "
-                    + "FoldedBlocks={FoldedBlocks} DroppedEmptyAnswer={DroppedEmptyAnswer} "
-                    + "AnswerFromMessage={AnswerFromMessage} GeneralAnswerWithParts={GeneralAnswerWithParts} "
-                    + "FoldedFollowUpQuestion={FoldedFollowUpQuestion}",
-                    session.Id, modelIntent.Kind, repair.DroppedEmptySpans, repair.DroppedEmptyBlocks,
-                    repair.FoldedBlocks, repair.DroppedEmptyAnswer, repair.AnswerFromMessage,
-                    repair.GeneralAnswerWithParts, repair.FoldedFollowUpQuestion);
+                // A second call was counted above, beside the charge (issues 333 and 369).
+                var cancelled = CoachOperationResult<CoachTurnResponse>.Problem(
+                    CoachOperationStatus.RunCancelled,
+                    CoachProblemTypes.RunCancelled,
+                    "That turn was cancelled.");
+
+                // The run metric goes with the charge too (issue 370): the model was called and its
+                // tokens were charged just above, so the run is counted, under the pair a cancel
+                // inside the model call already produces (IncompleteAsync). Synchronous and
+                // content-free, so it cannot change how the cancelled turn ends either.
+                RecordRun(CoachTurnStatus.Incomplete, CoachStopReason.Cancelled);
+
+                return cancelled;
             }
 
-            var effectiveIntent = NormalizeExplicitVocabularyReview(request, modelIntent);
-            modelIntentWasReplaced = !ReferenceEquals(effectiveIntent, modelIntent);
-            if (modelIntentWasReplaced)
+            var modelIntentWasReplaced = false;
+            if (agentResult.Outcome == CoachAgentOutcome.Completed && agentResult.Intent is { } modelIntent)
             {
-                // Keep the application-owned route on the turn result itself. The reducer is not
-                // the last observer: opportunity telemetry runs after it, and must not see the
-                // discarded model destination question as the intent that produced this response.
-                agentResult = agentResult with { Intent = effectiveIntent };
+                // Packaging slips (an empty placeholder answer, one part per list item) are repaired
+                // before any gate reads the intent; every bound is still enforced afterwards.
+                var repair = CoachAnswerShapeRepair.Repair(modelIntent);
+                if (repair.Changed)
+                {
+                    _logger.LogInformation(
+                        "[Coach] Session {SessionId}: repaired the answer shape. Kind={IntentKind} "
+                        + "DroppedEmptySpans={DroppedEmptySpans} DroppedEmptyBlocks={DroppedEmptyBlocks} "
+                        + "FoldedBlocks={FoldedBlocks} DroppedEmptyAnswer={DroppedEmptyAnswer} "
+                        + "AnswerFromMessage={AnswerFromMessage} GeneralAnswerWithParts={GeneralAnswerWithParts} "
+                        + "FoldedFollowUpQuestion={FoldedFollowUpQuestion}",
+                        session.Id, modelIntent.Kind, repair.DroppedEmptySpans, repair.DroppedEmptyBlocks,
+                        repair.FoldedBlocks, repair.DroppedEmptyAnswer, repair.AnswerFromMessage,
+                        repair.GeneralAnswerWithParts, repair.FoldedFollowUpQuestion);
+                }
+
+                var effectiveIntent = NormalizeExplicitVocabularyReview(request, modelIntent);
+                modelIntentWasReplaced = !ReferenceEquals(effectiveIntent, modelIntent);
+                if (modelIntentWasReplaced)
+                {
+                    // Keep the application-owned route on the turn result itself. The reducer is not
+                    // the last observer: opportunity telemetry runs after it, and must not see the
+                    // discarded model destination question as the intent that produced this response.
+                    agentResult = agentResult with { Intent = effectiveIntent };
+                }
             }
+
+            result = await ReduceAgentResultAsync(
+                    userProfileId,
+                    session,
+                    request,
+                    agentResult,
+                    modelIntentWasReplaced,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!runRecorded)
+        {
+            // Only the metric is added: the exception goes on to the caller exactly as before.
+            // A token cancelled while the reply is applied is the pair every other cancel
+            // produces; anything else is a failed run. No new tag name or value.
+            if (ex is OperationCanceledException)
+            {
+                RecordRun(CoachTurnStatus.Incomplete, CoachStopReason.Cancelled);
+            }
+            else
+            {
+                RecordRun(CoachTurnStatus.Failed, CoachStopReason.Failed);
+            }
+
+            throw;
         }
 
-        var result = await ReduceAgentResultAsync(
-                userProfileId,
-                session,
-                request,
-                agentResult,
-                modelIntentWasReplaced,
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        _telemetry.RecordRunCompleted(
-            activity: null,
-            _coach.Implementation,
+        RecordRun(
             result.Value?.Status ?? CoachTurnStatus.Failed,
-            result.Value?.StopReason ?? CoachStopReason.Failed,
-            stopwatch.Elapsed,
-            modelIterations: modelCalls,
-            toolCalls: 0,
-            agentResult.Usage);
+            result.Value?.StopReason ?? CoachStopReason.Failed);
 
         if (result.IsOk && result.Value is not null && !context.BypassProcessIdempotency)
         {
