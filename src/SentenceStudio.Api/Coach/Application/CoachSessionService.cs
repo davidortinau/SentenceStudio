@@ -4542,14 +4542,7 @@ public sealed class CoachSessionService : ICoachSessionService
                 "The coach model is not configured on this server.");
         }
 
-        var stopReason = agentResult.Outcome switch
-        {
-            CoachAgentOutcome.Timeout => CoachStopReason.Timeout,
-            CoachAgentOutcome.Cancelled => CoachStopReason.Cancelled,
-            CoachAgentOutcome.InvalidOutput => CoachStopReason.ValidationFailed,
-            CoachAgentOutcome.OutputLimitReached => CoachStopReason.OutputTokenLimit,
-            _ => CoachStopReason.Failed
-        };
+        var stopReason = agentResult.Outcome.ToIncompleteStopReason();
 
         var message = stopReason switch
         {
