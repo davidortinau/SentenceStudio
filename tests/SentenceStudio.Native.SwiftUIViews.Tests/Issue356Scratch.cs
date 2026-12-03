@@ -88,7 +88,7 @@ sealed class Issue356Scratch : IDisposable
                     });
                 }
                 seed?.Invoke(db, Stored);
-                db.SaveChanges();
+                SaveAsWritten(db);
             }
             preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
             userScope.SetActiveUser(Owner);
@@ -99,6 +99,32 @@ sealed class Issue356Scratch : IDisposable
             provider.Dispose();
             Directory.Delete(directory, recursive: true);
             throw;
+        }
+    }
+
+    // Issue 500: saves what a case added, and then writes each new word's two terms as the case
+    // gave them. Since issue 357 a save trims the terms of a word it writes
+    // (ApplicationDbContext.VocabularyOwnership.cs), so a word a case meant to store with white
+    // space was stored clean, and every issue 356 case compared a clean word with itself. A row
+    // can still hold white space (that save leaves a row it does not write as it is), and such
+    // a row is what these cases draw. ExecuteUpdate is one UPDATE that the save's hook does not
+    // see. The read after it is what keeps this true: if the terms ever stop being stored as
+    // written, the case fails here and says so.
+    public static void SaveAsWritten(ApplicationDbContext db)
+    {
+        var written = db.ChangeTracker.Entries<VocabularyWord>()
+            .Where(entry => entry.State == EntityState.Added)
+            .Select(entry => (entry.Entity.Id, Target: entry.Entity.TargetLanguageTerm, Native: entry.Entity.NativeLanguageTerm))
+            .ToList();
+        db.SaveChanges();
+        foreach (var (id, target, native) in written)
+        {
+            db.VocabularyWords.Where(word => word.Id == id).ExecuteUpdate(set => set
+                .SetProperty(word => word.TargetLanguageTerm, target)
+                .SetProperty(word => word.NativeLanguageTerm, native));
+            var stored = db.VocabularyWords.AsNoTracking().Single(word => word.Id == id);
+            if (stored.TargetLanguageTerm != target || stored.NativeLanguageTerm != native)
+                throw new Exception($"The scratch database does not hold the word {id} as this case wrote it: its terms are {stored.TargetLanguageTerm?.Length} and {stored.NativeLanguageTerm?.Length} characters, not the {target?.Length} and {native?.Length} written.");
         }
     }
 

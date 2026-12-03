@@ -5412,7 +5412,7 @@ static (NativeVocabularyCatalog Catalog, NativeVocabularyDetail Phrase, NativeVo
             });
             db.PhraseConstituents.Add(new PhraseConstituent { Id = "part-0", PhraseWordId = "w-phrase", ConstituentWordId = "w-0" });
             db.PhraseConstituents.Add(new PhraseConstituent { Id = "part-1", PhraseWordId = "w-phrase", ConstituentWordId = "w-1" });
-            db.SaveChanges();
+            Issue356Scratch.SaveAsWritten(db);
         }
         preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
         userScope.SetActiveUser(owner);

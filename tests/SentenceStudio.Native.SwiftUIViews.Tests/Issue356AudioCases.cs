@@ -92,7 +92,7 @@ static class Issue356AudioCases
                     {
                         Id = $"map-{WordId}", ResourceId = "view-test-resource", VocabularyWordId = WordId
                     });
-                    db.SaveChanges();
+                    Issue356Scratch.SaveAsWritten(db);
                 }
                 preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
                 userScope.SetActiveUser(Owner);
