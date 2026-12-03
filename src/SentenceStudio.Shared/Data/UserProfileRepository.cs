@@ -184,6 +184,10 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         if (!hasColumn)
             return; // Column doesn't exist yet — skip backfill
 
+        // Every interpolation in the statements below is q("..."), which only quotes a table or
+        // column name written in this method; a name cannot be a SQL parameter, and no value
+        // is inserted.
+#pragma warning disable EF1002
         // Assign unowned SkillProfiles by matching Language → UserProfile.TargetLanguage
         await db.Database.ExecuteSqlRawAsync($@"
             UPDATE {q("SkillProfile")} SET {q("UserProfileId")} = (
@@ -207,6 +211,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
             UPDATE {q("UserActivity")} SET {q("UserProfileId")} = (
                 SELECT {q("Id")} FROM {q("UserProfile")} ORDER BY {q("Id")} LIMIT 1
             ) WHERE {q("UserProfileId")} IS NULL");
+#pragma warning restore EF1002
 
         // Backfill VocabularyWord.Language from associated LearningResources
         bool hasLangCol;
@@ -224,6 +229,8 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         }
         if (hasLangCol)
         {
+            // As above: q("...") only quotes names written here, and no value is inserted.
+#pragma warning disable EF1002
             await db.Database.ExecuteSqlRawAsync($@"
                 UPDATE {q("VocabularyWord")} SET {q("Language")} = (
                     SELECT LR.{q("Language")} FROM {q("ResourceVocabularyMapping")} RVM
@@ -232,6 +239,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
                     AND LR.{q("Language")} IS NOT NULL AND LR.{q("Language")} != ''
                     LIMIT 1
                 ) WHERE {q("Language")} IS NULL OR {q("Language")} = ''");
+#pragma warning restore EF1002
         }
     }
 
@@ -268,14 +276,19 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
             {
                 // Column exists — check if migration is already recorded
                 string q(string id) => isSqlite ? id : $"\"{id}\"";
+                // The migration id is the parameter {0}. What is still interpolated is q("..."),
+                // which only quotes a table or column name written here; a name cannot be a SQL
+                // parameter.
+#pragma warning disable EF1002
                 var applied = await db.Database.SqlQueryRaw<string>(
-                    $"SELECT {q("MigrationId")} FROM {q("__EFMigrationsHistory")} WHERE {q("MigrationId")} = '{migrationId}'").ToListAsync();
+                    $"SELECT {q("MigrationId")} FROM {q("__EFMigrationsHistory")} WHERE {q("MigrationId")} = {{0}}", migrationId).ToListAsync();
                 if (applied.Count == 0)
                 {
                     // Column exists but migration not recorded — mark it as applied
                     await db.Database.ExecuteSqlRawAsync(
-                        $"INSERT INTO {q("__EFMigrationsHistory")} ({q("MigrationId")}, {q("ProductVersion")}) VALUES ('{migrationId}', '10.0.2')");
+                        $"INSERT INTO {q("__EFMigrationsHistory")} ({q("MigrationId")}, {q("ProductVersion")}) VALUES ({{0}}, '10.0.2')", migrationId);
                 }
+#pragma warning restore EF1002
             }
         }
         catch { /* __EFMigrationsHistory may not exist yet on fresh databases */ }

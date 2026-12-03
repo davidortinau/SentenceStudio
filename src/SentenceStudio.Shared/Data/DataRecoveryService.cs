@@ -294,10 +294,15 @@ public class DataRecoveryService
     {
         try
         {
+            // The table and column are names from this class's own lists (UserIdTables,
+            // UserProfileIdTables) or the literal "UserProfile"/"Id" its one caller passes; a
+            // name cannot be a SQL parameter. The one value, the owner id, is the parameter {0}.
+#pragma warning disable EF1003
             var ids = await db.Database.SqlQueryRaw<string>(
                 $"SELECT DISTINCT \"{column}\" FROM \"{table}\" " +
                 $"WHERE \"{column}\" IS NOT NULL AND \"{column}\" != '' AND \"{column}\" != {{0}}",
                 newId).ToListAsync();
+#pragma warning restore EF1003
 
             foreach (var id in ids)
                 orphanIds.Add(id);
@@ -318,10 +323,15 @@ public class DataRecoveryService
     {
         try
         {
+            // The table and column are names from this class's own lists (UserIdTables,
+            // UserProfileIdTables), which is all its one caller passes; a name cannot be a SQL
+            // parameter. The one value, the owner id, is the parameter {0}.
+#pragma warning disable EF1003
             int count = await db.Database.ExecuteSqlRawAsync(
                 $"UPDATE \"{table}\" SET \"{column}\" = {{0}} " +
                 $"WHERE \"{column}\" IS NOT NULL AND \"{column}\" != '' AND \"{column}\" != {{0}}",
                 newId);
+#pragma warning restore EF1003
 
             if (count > 0)
                 _logger.LogInformation("[OrphanRecovery] Re-tagged {Count} rows in {Table}", count, table);
