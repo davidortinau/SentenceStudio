@@ -5,6 +5,7 @@ using Azure.Core.Pipeline;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Native.Diagnostics;
+using SentenceStudio.Telemetry;
 
 namespace SentenceStudio.Native.Tests;
 
@@ -200,21 +201,21 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
     [Theory]
     [InlineData("Count", 3, "3")]
     [InlineData("Destination", "Dashboard", "Dashboard")]
-    [InlineData("Term", "사과", NativeTelemetryScrub.Withheld)]
-    [InlineData("Email", "a@b.co", NativeTelemetryScrub.Withheld)]
+    [InlineData("Term", "사과", TelemetryScrub.Withheld)]
+    [InlineData("Email", "a@b.co", TelemetryScrub.Withheld)]
     [InlineData("Status", "sent to a@b.co", "sent to [email]")]
     public void AValueGoesOutOnlyWhenItCannotBeLearnerContent(string name, object value, string expected) =>
-        Assert.Equal(expected, NativeTelemetryScrub.Value(name, value));
+        Assert.Equal(expected, TelemetryScrub.Value(name, value));
 
     [Fact]
     public void ALineWithNoTemplate_GoesOutWithoutItsText()
     {
-        var (message, values) = NativeTelemetryScrub.Line("free text with a row in it");
-        Assert.Equal(NativeTelemetryScrub.NoTemplate, message);
+        var (message, values) = TelemetryScrub.Line("free text with a row in it");
+        Assert.Equal(TelemetryScrub.NoTemplate, message);
         Assert.Empty(values);
     }
 
-    private sealed class Recorder : HttpMessageHandler
+    internal sealed class Recorder : HttpMessageHandler
     {
         private readonly List<string> _bodies = [];
 
