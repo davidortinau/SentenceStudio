@@ -105,9 +105,14 @@ sealed class Issue356Scratch : IDisposable
     // Issue 500: saves what a case added, and then writes each new word's two terms as the case
     // gave them. Since issue 357 a save trims the terms of a word it writes
     // (ApplicationDbContext.VocabularyOwnership.cs), so a word a case meant to store with white
-    // space was stored clean, and every issue 356 case compared a clean word with itself. A row
+    // space was stored clean, and every issue 356 case that reads its words from the
+    // VocabularyWords rows was given clean words both times: the ones that check what is stored
+    // failed, and the others compared a clean word with itself. The Flashcards case was not one
+    // of them. Its cards are the preview words of the stored plan, which Issue356FlashcardCases
+    // writes into DailyPlan.NarrativeFacts as JSON; the save's hook does not touch that, so the
+    // case drew terms with white space all along and this method changes nothing it draws. A row
     // can still hold white space (that save leaves a row it does not write as it is), and such
-    // a row is what these cases draw. ExecuteUpdate is one UPDATE that the save's hook does not
+    // a row is what the other cases draw. ExecuteUpdate is one UPDATE that the save's hook does not
     // see. The read after it is what keeps this true: if the terms ever stop being stored as
     // written, the case fails here and says so.
     public static void SaveAsWritten(ApplicationDbContext db)
