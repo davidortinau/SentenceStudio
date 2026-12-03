@@ -1023,11 +1023,15 @@ public sealed class VocabularyWordCleanupTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             AddWord(db, fixture, UserA, "pad-a-1", "죽다", "to die", 1);
-            AddWord(db, fixture, UserA, "pad-a-2", " 죽다\n", "  to die\n", 2);
+            AddWord(db, fixture, UserA, "pad-a-2", "죽다", "to die", 2);
             // Another learner's copies are not the owner's to see.
             AddWord(db, fixture, UserB, "pad-b-1", "죽다", "to die", 1);
-            AddWord(db, fixture, UserB, "pad-b-2", " 죽다\n", "  to die\n", 2);
+            AddWord(db, fixture, UserB, "pad-b-2", "죽다", "to die", 2);
             await db.SaveChangesAsync();
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): these are rows from before that.
+            foreach (var id in new[] { "pad-a-2", "pad-b-2" })
+                await NativeSliceFixture.StoreTermsPastTheSaveAsync(db, id, " 죽다\n", "  to die\n");
         }
         fixture.Activate(UserA);
         var store = fixture.Provider.GetRequiredService<INativeResourceStore>();

@@ -70,12 +70,16 @@ public sealed class NativeVocabularyStoreShownTermTests
                 db.VocabularyWords.Add(new VocabularyWord
                 {
                     Id = id, UserProfileId = owner,
-                    TargetLanguageTerm = StoredTarget, NativeLanguageTerm = StoredNative,
+                    TargetLanguageTerm = "죽다", NativeLanguageTerm = "to die",
                     Language = "Korean", LexicalUnitType = LexicalUnitType.Word,
                     CreatedAt = new DateTime(2026, 11, 1, 9, 0, 0, DateTimeKind.Utc),
                     UpdatedAt = new DateTime(2026, 11, 1, 9, 0, 0, DateTimeKind.Utc)
                 });
             await db.SaveChangesAsync();
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): these are rows from before that.
+            foreach (var id in new[] { ownId, foreignId })
+                await NativeSliceFixture.StoreTermsPastTheSaveAsync(db, id, StoredTarget, StoredNative);
         }
         fixture.Activate(UserA);
         var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
@@ -99,10 +103,7 @@ public sealed class NativeVocabularyStoreShownTermTests
     {
         using var scope = fixture.Scope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var word = await db.VocabularyWords.SingleAsync(item => item.Id == wordId);
-        word.TargetLanguageTerm = StoredTarget;
-        word.NativeLanguageTerm = StoredNative;
-        await db.SaveChangesAsync();
+        await NativeSliceFixture.StoreTermsPastTheSaveAsync(db, wordId, StoredTarget, StoredNative);
     }
 
     private static async Task AssertStoredUnchangedAsync(NativeSliceFixture fixture, string wordId)

@@ -167,10 +167,11 @@ public sealed class VocabularyBrowserStoredTermAudioTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var word = await db.VocabularyWords.SingleAsync(item => item.Id == wordId);
-            word.TargetLanguageTerm = StoredTerm;
-            word.NativeLanguageTerm = "to die";
             word.Language = "Korean";
             await db.SaveChangesAsync();
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): this is a row from before that.
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(db, wordId, StoredTerm, "to die");
         }
         fixture.Activate(UserA);
         var voices = fixture.Provider.GetRequiredService<SpeechVoicePreferences>();

@@ -452,13 +452,12 @@ public sealed class NativeWordAssociationPresenterTests
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            foreach (var word in await db.VocabularyWords
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): these are rows from before that.
+            foreach (var word in await db.VocabularyWords.AsNoTracking()
                          .Where(item => item.UserProfileId == NativeSliceFixture.UserA).ToListAsync())
-            {
-                word.TargetLanguageTerm = $" {word.TargetLanguageTerm}\n";
-                word.NativeLanguageTerm = $"{word.NativeLanguageTerm}\n";
-            }
-            await db.SaveChangesAsync();
+                await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                    db, word.Id, $" {word.TargetLanguageTerm}\n", $"{word.NativeLanguageTerm}\n");
         }
         await SignInAsync(fixture, NativeSliceFixture.EmailA);
         using var round = Presenter(fixture, new FakeAi());
