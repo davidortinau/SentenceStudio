@@ -16,7 +16,7 @@ namespace SentenceStudio.UnitTests.Data;
 /// <summary>
 /// Issue 570: linking and unlinking a word and a resource caught every exception and returned
 /// false with nothing in the log, so a save that failed left no trace of why. The repository
-/// still answers false (its callers act on that), and now logs the exception.
+/// still answers false, as before, and now logs the exception.
 /// </summary>
 public sealed class ResourceVocabularyLinkFailureLoggingTests : IDisposable
 {
@@ -35,8 +35,7 @@ public sealed class ResourceVocabularyLinkFailureLoggingTests : IDisposable
         var services = new ServiceCollection();
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlite(_connection)
-                .AddInterceptors(_failingSave)
-                .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
+                .AddInterceptors(_failingSave));
 
         var preferences = new Mock<IPreferencesService>();
         preferences.Setup(p => p.Get("active_profile_id", It.IsAny<string>())).Returns(UserId);

@@ -1064,8 +1064,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // False is how this method reports a failure, and its callers act on it (a toast, a
-            // refused Sam operation); the log is the only place the cause is kept.
+            // False is how this method reports a failure. Not every caller checks it, so the
+            // log is the only place the cause is sure to be kept.
             _logger.LogError(ex, "Adding vocabulary word {WordId} to resource {ResourceId} failed.", vocabularyWordId, resourceId);
             return false;
         }
