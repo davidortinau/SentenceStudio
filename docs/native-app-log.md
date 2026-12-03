@@ -72,7 +72,9 @@ Insights resource the API, the web app, the workers and the MAUI apps use.
   - When every message in an exception may go, it goes whole, in `exceptions`, with the
     line's own message in `customDimensions.OriginalFormat`.
   - Otherwise it goes in `traces`, as text under the line's message: each exception in it
-    as `<type>: <message or [withheld]>` and its stack. So does one whose text holds an
+    as `<type>: <message or [withheld]>` and its stack, down to the last cause however many
+    wrappers are around it. One that is in the chain twice is written once and is
+    `<type>: [shown above]` the second time. So does one whose text holds an
     email address or an id, with those taken out. Most exceptions the app throws itself are
     therefore in `traces`, not in `exceptions`; the full message is in the file on the phone.
 - **Offline.** A batch that could not be sent is kept in `Library/Caches/SentenceStudio/Telemetry`

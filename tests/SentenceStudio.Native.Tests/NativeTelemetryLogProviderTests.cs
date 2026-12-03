@@ -304,6 +304,57 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
 
     private sealed class AppOwnException(string message) : Exception(message);
 
+    /// <summary>
+    /// The cause is what a chain is read for. Ten exceptions deep it was once cut off: the
+    /// text stopped one above it, and its type and stack went nowhere (pull request 691).
+    /// </summary>
+    [Fact]
+    public void ACauseUnderNineWrappers_GoesOutWithItsTypeAndItsStack_WithoutItsMessage()
+    {
+        var sent = new Recorder();
+        using var provider = NativeTelemetryLogProvider.TryCreate(Options(sent))!;
+        var logger = provider.CreateLogger("SentenceStudio.Native.Activities.Writing");
+
+        var chain = Caught(ThrowTheDeepestCause);
+        for (var layer = 1; layer <= 9; layer++)
+        {
+            var inner = chain;
+            var words = $"Layer {layer} failed on '{Sentence}'.";
+            chain = Caught(() => throw new InvalidOperationException(words, inner));
+        }
+        logger.LogError(chain, "Native writing grade failed under nine layers.");
+        Assert.True(provider.Flush(TimeSpan.FromSeconds(10)));
+
+        var payload = sent.Payload();
+        Assert.Contains("Native writing grade failed under nine layers.", payload);
+        // The cause: its type and the method that threw it.
+        Assert.Contains(nameof(DeepestCauseException) + ": [withheld]", payload);
+        Assert.Contains(nameof(ThrowTheDeepestCause), payload);
+        // All ten, each without its message.
+        Assert.Equal(10, payload.Split("[withheld]").Length - 1);
+        Assert.DoesNotContain("grandmother", payload);
+        Assert.DoesNotContain("The cause quoted", payload);
+        Assert.DoesNotContain("failed on", payload);
+    }
+
+    [Fact]
+    public void AnExceptionMetTwiceInOneChain_IsDescribedOnce()
+    {
+        var twice = Thrown("The app's own words.");
+
+        var text = NativeTelemetryScrub.ExceptionAsText(new AggregateException(twice, twice))!;
+
+        Assert.Equal(2, text.Split("System.InvalidOperationException: ").Length - 1);
+        Assert.Equal(1, text.Split(nameof(Thrown)).Length - 1);
+        Assert.EndsWith("System.InvalidOperationException: [shown above]", text);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void ThrowTheDeepestCause() =>
+        throw new DeepestCauseException($"The cause quoted '{Sentence}'.");
+
+    private sealed class DeepestCauseException(string message) : Exception(message);
+
     [Fact]
     public void WithNoConnectionString_NothingIsRegistered()
     {

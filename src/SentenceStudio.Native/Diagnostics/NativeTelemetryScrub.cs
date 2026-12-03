@@ -199,31 +199,52 @@ internal static partial class NativeTelemetryScrub
         : exception.InnerException is { } inner ? [inner]
         : [];
 
-    // Deeper than any chain the app has shown; a chain that loops must still end.
-    private const int DeepestInner = 8;
+    /// <summary>
+    /// Stands for an exception met a second time in the same chain. Each one is described
+    /// once, so a chain that loops still ends, and one that does not is described to its
+    /// last cause however many wrappers are around it.
+    /// </summary>
+    internal const string ShownAbove = "[shown above]";
 
-    private static bool EveryMessageMayLeave(Exception exception, int depth = 0)
+    private static bool EveryMessageMayLeave(Exception exception)
     {
-        if (depth > DeepestInner || !MessageMayLeave(exception))
-            return false;
-        foreach (var inner in Inner(exception))
-            if (!EveryMessageMayLeave(inner, depth + 1))
+        var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<Exception>();
+        pending.Push(exception);
+        while (pending.TryPop(out var current))
+        {
+            // One met twice may be a chain that loops, whose own ToString() would not end:
+            // such an exception goes as text, where it is described once.
+            if (!seen.Add(current) || !MessageMayLeave(current))
                 return false;
+            foreach (var inner in Inner(current))
+                pending.Push(inner);
+        }
         return true;
     }
 
-    private static void Describe(Exception exception, StringBuilder text, int depth)
+    // Every exception in the chain, outermost first and an aggregate's in their order. A loop
+    // and not a recursion, so that a long chain costs no stack.
+    private static void Describe(Exception exception, StringBuilder text)
     {
-        text.Append(exception.GetType().FullName).Append(": ")
-            .Append(MessageMayLeave(exception) ? exception.Message : Withheld);
-        if (exception.StackTrace is { Length: > 0 } stack)
-            text.Append('\n').Append(stack);
-        if (depth >= DeepestInner)
-            return;
-        foreach (var inner in Inner(exception))
+        var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
+        var pending = new Stack<Exception>();
+        pending.Push(exception);
+        while (pending.TryPop(out var current))
         {
-            text.Append("\n ---> ");
-            Describe(inner, text, depth + 1);
+            if (text.Length > 0)
+                text.Append("\n ---> ");
+            text.Append(current.GetType().FullName).Append(": ");
+            if (!seen.Add(current))
+            {
+                text.Append(ShownAbove);
+                continue;
+            }
+            text.Append(MessageMayLeave(current) ? current.Message : Withheld);
+            if (current.StackTrace is { Length: > 0 } stack)
+                text.Append('\n').Append(stack);
+            foreach (var inner in Inner(current).Reverse())
+                pending.Push(inner);
         }
     }
 
@@ -241,7 +262,7 @@ internal static partial class NativeTelemetryScrub
         if (EveryMessageMayLeave(exception) && !HasIdentity(exception.ToString()))
             return null;
         var text = new StringBuilder();
-        Describe(exception, text, depth: 0);
+        Describe(exception, text);
         return Text(text.ToString());
     }
 }
