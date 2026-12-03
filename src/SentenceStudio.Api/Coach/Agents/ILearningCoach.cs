@@ -181,6 +181,24 @@ public enum CoachAgentOutcome
     OutputLimitReached
 }
 
+/// <summary>How a <see cref="CoachAgentOutcome"/> is reported as a <see cref="CoachStopReason"/>.</summary>
+public static class CoachAgentOutcomeExtensions
+{
+    /// <summary>
+    /// The stop reason a run that did not produce an intent is reported under: on the turn the
+    /// learner sees, on the stored session and on the run's span. One mapping, so that a trace
+    /// and a turn cannot name the same ending differently.
+    /// </summary>
+    public static CoachStopReason ToIncompleteStopReason(this CoachAgentOutcome outcome) => outcome switch
+    {
+        CoachAgentOutcome.Timeout => CoachStopReason.Timeout,
+        CoachAgentOutcome.Cancelled => CoachStopReason.Cancelled,
+        CoachAgentOutcome.InvalidOutput => CoachStopReason.ValidationFailed,
+        CoachAgentOutcome.OutputLimitReached => CoachStopReason.OutputTokenLimit,
+        _ => CoachStopReason.Failed
+    };
+}
+
 /// <summary>The result of one coach agent turn.</summary>
 public sealed record CoachAgentTurnResult
 {

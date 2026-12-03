@@ -183,7 +183,7 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
     internal SwiftView OutlineButton(SwiftView label, Action action,
         bool fullWidth = false,
         SourceButtonGroupPosition groupPosition = SourceButtonGroupPosition.None) =>
-        SourceButton(label, action, SourceButtonRole.OutlineSecondary,
+        SourceButton(SizeGlyphsBesideTitle(label), action, SourceButtonRole.OutlineSecondary,
             fullWidth: fullWidth, verticalPadding: 6, horizontalPadding: 16,
             groupPosition: groupPosition);
 
@@ -191,7 +191,7 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
     internal SwiftView LabelButton(SwiftView label, Action action, SourceButtonRole role,
         double? horizontalPadding = null, bool fullWidth = false,
         SourceButtonGroupPosition groupPosition = SourceButtonGroupPosition.None) =>
-        SourceButton(label, action, role, fullWidth: fullWidth,
+        SourceButton(SizeGlyphsBesideTitle(label), action, role, fullWidth: fullWidth,
             horizontalPadding: horizontalPadding, groupPosition: groupPosition);
 
     internal SwiftView QuizPrimaryButton(string title, string symbol, Action action,
@@ -498,6 +498,31 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
             or SourceButtonRole.BootstrapLoginPrimary)
             WithBriteHardShadow(button);
         return fullWidth ? button.WithFlexibleWidth() : button;
+    }
+
+    /// <summary>
+    /// For the labels handed to <see cref="OutlineButton"/> and <see cref="LabelButton"/>: a
+    /// glyph that shares the label's row with its title is drawn at the title's font size. A
+    /// bare image takes the large image scale of the label's font, and there a tall glyph is
+    /// higher than the title's line and raises the button: at the largest text size Preview
+    /// vocabulary (square.stack) was 49 points high where its title needs 44, and the diary's
+    /// Save (square.and.arrow.down) 55 where it needs 52 (issue 478, as issue 394 found for
+    /// <see cref="TextLinkButton"/>). A label that is a glyph alone keeps its size. The size
+    /// is set on every glyph in the row, so such a row does not size its own glyphs. The
+    /// quiz's buttons (<see cref="QuizPrimaryButton"/>, <see cref="SuccessOutlineSmallButton"/>)
+    /// are not raised by the glyphs they have and keep them as they were: their widths are
+    /// what the quiz's row was measured with (issues 334 and 365).
+    /// </summary>
+    private SwiftView SizeGlyphsBesideTitle(SwiftView label)
+    {
+        if (label.Kind != "hstack" || label.Children.Count < 2)
+            return label;
+        var fontSize = SourceUiTypography.For(SourceTextRole.Button,
+            ViewportWidth, appearance.Selection.FontScale, appearance.Selection.ThemeId).Size;
+        foreach (var part in label.Children)
+            if (part.Kind == "image")
+                part.WithFixedSymbolSize(fontSize);
+        return label;
     }
 
     internal SwiftView Input(SwiftView field)

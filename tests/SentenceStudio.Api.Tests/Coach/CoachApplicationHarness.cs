@@ -597,7 +597,14 @@ internal sealed class FakePlanService : IPlanService
 
     public void SetItems(IEnumerable<PlanSnapshotItem> items) => _items = items.ToList();
 
-    public Task<PlanSnapshot> GetTodaySnapshotAsync(CancellationToken ct = default) => Task.FromResult(Current);
+    /// <summary>
+    /// When set, reading today's plan fails with this. A test sets it while the model is in its
+    /// call, so the read that fails is the one made while the reply is applied.
+    /// </summary>
+    public Exception? SnapshotFault { get; set; }
+
+    public Task<PlanSnapshot> GetTodaySnapshotAsync(CancellationToken ct = default) =>
+        SnapshotFault is { } fault ? Task.FromException<PlanSnapshot>(fault) : Task.FromResult(Current);
 
     /// <summary>The focus identifiers the last preview was given, in order.</summary>
     public IReadOnlyList<string>? LastPreviewFocusIds { get; private set; }
@@ -893,8 +900,22 @@ internal sealed class StubLanguageResolver : ICoachLanguageResolver
 {
     public CoachLanguageProfile Profile { get; set; } = new("ko-KR", "en-US", "en-US");
 
-    public Task<CoachLanguageProfile> ResolveAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Profile);
+    /// <summary>
+    /// Thrown by the next read, once, and then cleared: the read of the learner's languages is a
+    /// database read in production, so it can be cancelled or fail mid-turn.
+    /// </summary>
+    public Exception? ThrowOnNextResolve { get; set; }
+
+    public Task<CoachLanguageProfile> ResolveAsync(CancellationToken cancellationToken = default)
+    {
+        if (ThrowOnNextResolve is { } fault)
+        {
+            ThrowOnNextResolve = null;
+            return Task.FromException<CoachLanguageProfile>(fault);
+        }
+
+        return Task.FromResult(Profile);
+    }
 }
 
 /// <summary>
