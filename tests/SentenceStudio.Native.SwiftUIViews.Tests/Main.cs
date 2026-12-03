@@ -1892,6 +1892,138 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
             if (arrangements.GetValueOrDefault((reported, stacked)) == 0)
                 throw new Exception($"The row {(reported ? "after a report" : "before a report")} was never drawn {(stacked ? "stacked" : "side by side")}.");
     }),
+    // Issue 472: how wide a link under a reply is to a tap where the row has stacked, which the
+    // ink above cannot say (a link's ink is its glyph and title wherever its bounds end). The
+    // column offers each link the whole width (the bridge's FittingStackLayout). Read in the
+    // bridge's source at 0.1.0-preview.76, what takes that width is the frame the link's
+    // button node is given (SourceUiStyle.TextLinkButton: button.WithFlexibleWidth(), or in
+    // brite and sketchy the row around the button), which is drawn around the Button, and the
+    // Button takes a tap on its label's bounds (buttonLabel: contentShape(Rectangle()) on the
+    // label). So this case paints those two boxes and reads them: each link's label is given
+    // one background colour and its button node another, in the reply SamView.Stream builds.
+    // The label's box is the link's own width (what it is alone, with room) at the leading
+    // edge, never the bubble's width, and at least the touch height high; in the default
+    // theme the button node's box is the whole row, which is why the link is at the leading
+    // edge and not in the middle. It is paint, not a touch: this program has no way to tap.
+    ("Sam reply: where Copy and the report link stack, each link's own box (what takes a tap) is as wide as its glyph and title at the leading edge, not as wide as the bubble, in English and Korean (issue 472)", () =>
+    {
+        const double gap = 12;
+        var wrong = new List<string>();
+        var (stackedDrawn, sideBySideDrawn, narrowerThanRoom) = (0, 0, 0);
+        foreach (var theme in new[] { AppearanceSelection.Default.ThemeId, "brite", "sketchy" })
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 402d, 375d, 330d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var (copyTitle, reportTitle) = (Words("Coach_Copy"), Words("Coach_ReportResponse"));
+            if (copyTitle == "Coach_Copy" || reportTitle == "Coach_ReportResponse"
+                || (language == "ko") != reportTitle.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: the links are \"{copyTitle}\" and \"{reportTitle}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                new AppearanceSelection(theme, AppearanceSelection.Default.Mode, scale)), screen);
+            // The box of every pixel that is mostly one colour (a background shows through
+            // around the glyph and the letters drawn over it), in points.
+            (double Left, double Right, double Top, double Bottom)? Box(
+                (byte R, byte G, byte B, byte A)[][] pixels, double width, Func<(byte R, byte G, byte B, byte A), bool> isColour)
+            {
+                var perPoint = pixels[0].Length / width;
+                (int Left, int Right, int Top, int Bottom)? box = null;
+                for (var y = 0; y < pixels.Length; y++)
+                for (var x = 0; x < pixels[y].Length; x++)
+                    if (isColour(pixels[y][x]))
+                        box = box is { } b
+                            ? (Math.Min(b.Left, x), Math.Max(b.Right, x), Math.Min(b.Top, y), Math.Max(b.Bottom, y))
+                            : (x, x, y, y);
+                return box is { } found
+                    ? (found.Left / perPoint, (found.Right + 1) / perPoint, found.Top / perPoint, (found.Bottom + 1) / perPoint)
+                    : null;
+            }
+            static bool Red((byte R, byte G, byte B, byte A) p) => p.A == 255 && p.R > 200 && p.G < 60 && p.B < 60;
+            static bool Blue((byte R, byte G, byte B, byte A) p) => p.A == 255 && p.B > 200 && p.R < 60 && p.G < 60;
+            static bool Green((byte R, byte G, byte B, byte A) p) => p.A == 255 && p.G > 200 && p.R < 60 && p.B < 60;
+            // A link's label is its button's only child (SourceUiStyle.TextLinkButton).
+            SwiftView Label(SwiftView link, string id)
+            {
+                var button = Find(link, id) ?? throw new Exception($"The link {id} is not in what was built.");
+                if (button.Kind != "button" || button.Children.Count != 1)
+                    throw new Exception($"The link {id} is no longer a button around one label: paint its label where it is now.");
+                return button.Children[0];
+            }
+            // The link's own width: its label's box when it is drawn by itself, with room.
+            double Own(string title, string symbol)
+            {
+                using var alone = look.TextLinkButton(title, symbol, () => { }, "link", fillsWidth: false);
+                Label(alone, "link").WithBackgroundColor("#FF0000");
+                var box = Box(Issue420BadgeCases.Colors(alone, 1200, 400, dark: false), 1200, Red)
+                    ?? throw new Exception($"\"{title}\" alone was not painted.");
+                return box.Right - box.Left;
+            }
+            var (copyOwn, reportOwn) = (Own(copyTitle, "doc.on.doc"), Own(reportTitle, "flag"));
+            (double Left, double Right, double Top, double Bottom) copy, report;
+            (double Left, double Right, double Top, double Bottom)? copyFrame;
+            using (var stream = SamView.Stream(look, new NativeSamState(PersonaCulture: language,
+                       Entries: [SamReply()], ReportingAvailable: true), Words, NoSamActions()))
+            {
+                Label(stream, "native.sam.copy.0").WithBackgroundColor("#FF0000");
+                Label(stream, "native.sam.report.0").WithBackgroundColor("#0000FF");
+                // The button node's own box: behind its label, so the red covers part of it.
+                Find(stream, "native.sam.copy.0")!.WithBackgroundColor("#00FF00");
+                var pixels = Issue420BadgeCases.Colors(stream, screen, 800, dark: false);
+                copy = Box(pixels, screen, Red) ?? throw new Exception("Copy's label was not painted.");
+                report = Box(pixels, screen, Blue) ?? throw new Exception("The report link's label was not painted.");
+                copyFrame = Box(pixels, screen, Green);
+            }
+            var at = $"{theme}, {language}, text size {scale:0.##}, {screen} points";
+            var drawn = $"\"{copyTitle}\" is {copyOwn:0.#} wide alone and its box is {copy.Left:0.#}-{copy.Right:0.#} by {copy.Top:0.#}-{copy.Bottom:0.#}; \"{reportTitle}\" is {reportOwn:0.#} wide alone and its box is {report.Left:0.#}-{report.Right:0.#} by {report.Top:0.#}-{report.Bottom:0.#}; Copy's button node is painted {(copyFrame is { } f ? $"{f.Left:0.#}-{f.Right:0.#}" : "nowhere outside its label")}";
+            if (Environment.GetEnvironmentVariable("ISSUE_472_DRAWN") is not null)
+                Console.WriteLine($"     {at}: {drawn}");
+            var stacked = report.Top >= copy.Bottom - 0.5;
+            var sideBySide = report.Left >= copy.Right - 0.5 && Math.Abs(report.Top - copy.Top) <= 1;
+            if (stacked == sideBySide)
+            {
+                wrong.Add($"{at}: the two links are neither side by side nor one under the other ({drawn})");
+                continue;
+            }
+            stackedDrawn += stacked ? 1 : 0;
+            sideBySideDrawn += sideBySide ? 1 : 0;
+            // Either way a link's box is its own width, to a point, and the touch height high.
+            if (Math.Abs(copy.Right - copy.Left - copyOwn) > 1 || Math.Abs(report.Right - report.Left - reportOwn) > 1)
+                wrong.Add($"{at}: a link's box is not as wide as the link is alone ({drawn})");
+            if (copy.Bottom - copy.Top < SourceUiLayout.MinimumTouchHeight - 0.5
+                || report.Bottom - report.Top < SourceUiLayout.MinimumTouchHeight - 0.5)
+                wrong.Add($"{at}: a link's box is lower than the touch height ({drawn})");
+            // Side by side the two are 12 apart; where a theme draws a border around a link
+            // (sketchy's is 2 points, outside the label), the labels' boxes are that much more.
+            var apart = report.Left - copy.Right - gap;
+            if (sideBySide && (apart < -1 || apart > (theme == AppearanceSelection.Default.ThemeId ? 1 : 5)))
+                wrong.Add($"{at}: side by side, the two boxes are not {gap} apart ({drawn})");
+            if (!stacked)
+                continue;
+            // Stacked, both start at one leading edge.
+            if (Math.Abs(report.Left - copy.Left) > 1)
+                wrong.Add($"{at}: stacked, the two boxes do not start at one leading edge ({drawn})");
+            // What takes the column's width, in the themes that draw no border around a link, is
+            // the button node's frame: it reaches past the label's box by all the room there is.
+            if (theme == AppearanceSelection.Default.ThemeId)
+            {
+                // The label's red covers the frame's green from the leading edge, so the green
+                // that shows starts where the label ends and runs to the frame's trailing edge.
+                if (copyFrame is not { } frame || Math.Abs(frame.Left - copy.Right) > 1
+                    || frame.Right < report.Right - 1)
+                    wrong.Add($"{at}: stacked, Copy's button node is not a frame that runs on from its label at least as far as the wider link ({drawn})");
+                else if (frame.Right - copy.Right > 40)
+                    narrowerThanRoom++;
+            }
+        }
+        if (wrong.Count > 0)
+            throw new Exception(string.Join("; ", wrong) + ".");
+        Console.WriteLine($"     {stackedDrawn} rows stacked and {sideBySideDrawn} side by side; in {narrowerThanRoom} stacked rows of the default theme Copy's box ends 40 points or more before its frame does.");
+        // Both arrangements must have been met, and a stacked link with room beside it.
+        if (stackedDrawn == 0 || sideBySideDrawn == 0 || narrowerThanRoom == 0)
+            throw new Exception($"{stackedDrawn} stacked, {sideBySideDrawn} side by side, {narrowerThanRoom} stacked with room beside Copy: each was to be drawn.");
+    }),
     ("Quiz correction: at the largest text size Submit and I was correct stack on a phone when they do not fit one row, in English and Korean (issue 279)", () =>
     {
         const double room = 1200;
