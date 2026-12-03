@@ -60,6 +60,8 @@
              Link="Startup\StartupGateCrossServiceProof.cs" />
     <Compile Include="..\StartupCrossServiceReadiness\ObservedApiVersionHttpStandIn.cs"
              Link="Startup\ObservedApiVersionHttpStandIn.cs" />
+    <Compile Include="..\StartupCrossServiceReadiness\ManualClock.cs"
+             Link="Startup\ManualClock.cs" />
   </ItemGroup>
 
 </Project>
