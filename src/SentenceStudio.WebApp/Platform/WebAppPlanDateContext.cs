@@ -8,7 +8,8 @@ namespace SentenceStudio.WebApp.Platform;
 /// <summary>
 /// Webapp <see cref="IPlanDateContext"/> that resolves the user's timezone from
 /// their persisted <c>UserProfile.IanaTimeZoneId</c>. Falls back to UTC when:
-///   (a) no authenticated user in the current circuit/request, or
+///   (a) no authenticated user in the current circuit/request (a blank profile id counts as
+///       none, and the database is not asked), or
 ///   (b) the user has not yet captured their timezone (IanaTimeZoneId is null).
 ///
 /// Logging carries only the SHAPE of the resolution — whether a profile was found and which
@@ -33,28 +34,30 @@ public sealed class WebAppPlanDateContext : IPlanDateContext
         IServiceProvider serviceProvider,
         ILogger<WebAppPlanDateContext> logger)
     {
-        // Resolve user profile id from circuit state or HttpContext
+        // Resolve user profile id from circuit state or HttpContext. A blank id (null, empty or
+        // only white space) is an absent owner in both places: it is never looked up.
         string? userProfileId = null;
 
         var circuitState = serviceProvider.GetService<CircuitUserStateAccessor>();
-        if (circuitState?.Current?.UserProfileId is { Length: > 0 } profileId)
+        var circuitProfileId = circuitState?.Current?.UserProfileId;
+        if (!string.IsNullOrWhiteSpace(circuitProfileId))
         {
-            userProfileId = profileId;
+            userProfileId = circuitProfileId;
         }
         else
         {
             // Fallback: try HttpContext (SSR prerender)
             var httpAccessor = serviceProvider.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>();
             var claim = httpAccessor?.HttpContext?.User?.FindFirst(SentenceStudio.Contracts.AuthClaimTypes.UserProfileId);
-            if (claim?.Value is { Length: > 0 } claimValue)
+            if (!string.IsNullOrWhiteSpace(claim?.Value))
             {
-                userProfileId = claimValue;
+                userProfileId = claim.Value;
             }
         }
 
         TimeZoneInfo zone = TimeZoneInfo.Utc;
 
-        if (!string.IsNullOrEmpty(userProfileId))
+        if (!string.IsNullOrWhiteSpace(userProfileId))
         {
             try
             {
