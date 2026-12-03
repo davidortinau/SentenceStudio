@@ -186,7 +186,9 @@ public sealed class AndroidQuizTurnPolicyTests
         var sentence = File.ReadAllText(Path.Combine(
             headRoot, "AndroidSliceShell.QuizSentence.Compose.cs"));
 
-        Assert.Contains("Heading(sentence.TargetLanguageTerm", sentence);
+        // Issue 485: the heading draws the target word without the white space it was stored with.
+        Assert.Contains("var shownTerm = NativeShownTerm.Of(sentence.TargetLanguageTerm);", sentence);
+        Assert.Contains("Heading(shownTerm", sentence);
         Assert.DoesNotContain("NativeLanguage", sentence);
         Assert.DoesNotContain("native.quiz.sentence.gloss", sentence);
     }

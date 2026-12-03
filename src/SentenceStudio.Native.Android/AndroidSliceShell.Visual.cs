@@ -256,8 +256,13 @@ internal sealed partial class AndroidSliceShell
             : selected ? palette.Primary : palette.Border;
         var caption = correct ? $" - {Localize(NativeText.QuizCorrect)}"
             : selectedWrong ? $" - {Localize(NativeText.QuizIncorrect)}" : string.Empty;
-        var label = (letter ?? choice.Text) + caption;
-        var accessibleName = (letter is null ? choice.Text
+        // Issue 485 (as issue 328 on iOS): a term can be stored with white space around it,
+        // and a line break after it put the option's result on a line of its own. Only what
+        // is shown and read out is trimmed; the option still answers with the stored term,
+        // which the turn is graded and saved by.
+        var shown = NativeShownTerm.Of(choice.Text);
+        var label = (letter ?? shown) + caption;
+        var accessibleName = (letter is null ? shown
             : string.Format(CultureInfo.CurrentCulture,
                 Localize("NativeVocabQuiz_ChooseChoice"), letter)) + caption;
         var button = new ComposeButton(() => answer(choice.Text), enabled: enabled)

@@ -810,10 +810,12 @@ internal sealed partial class AndroidSliceShell
                         ? result.ReadyToRotateOut
                             ? "VocabQuiz_Mastered" : NativeText.QuizCorrect
                         : NativeText.QuizIncorrect;
+                // Issue 485: the row draws the word and its meaning without the white space
+                // they were stored with, as the iOS summary does (issue 328).
                 viewport.Add(Card(palette, id,
-                    Heading(result.TargetLanguageTerm, palette, 20,
+                    Heading(NativeShownTerm.Of(result.TargetLanguageTerm), palette, 20,
                         Modifier.TestTag($"{id}.word")),
-                    Body(result.NativeLanguageTerm, palette,
+                    Body(NativeShownTerm.Of(result.NativeLanguageTerm), palette,
                         modifier: Modifier.TestTag($"{id}.meaning")),
                     Body(Localize(statusKey),
                         palette, modifier: Modifier.TestTag($"{id}.status"))));
@@ -875,8 +877,12 @@ internal sealed partial class AndroidSliceShell
         NativeQuizState state, NativeQuizPrompt prompt, AndroidVisualPalette palette)
     {
         var isQuestion = state.Phase == NativePhase.Ready;
-        var question = prompt.ShowWrittenPrompt && !string.IsNullOrEmpty(prompt.PromptText)
-            ? prompt.PromptText
+        // Issue 485 (as issue 328 on iOS): a term can be stored with white space around it
+        // (a line break after it, a space before it). The prompt and the answer line draw it
+        // without; the turn is still graded and saved by the stored term.
+        var written = NativeShownTerm.Of(prompt.PromptText);
+        var question = prompt.ShowWrittenPrompt && written.Length > 0
+            ? written
             : prompt.ShowPhoto && prompt.CanPlayPromptAudio
                 ? Localize("VocabQuiz_ListenLookAnswer")
                 : prompt.ShowPhoto
@@ -904,16 +910,18 @@ internal sealed partial class AndroidSliceShell
         if (state.Phase == NativePhase.Feedback)
         {
             if (!string.IsNullOrWhiteSpace(state.CorrectAnswerAfterGrading))
-                answerSlot.Add(Heading(state.CorrectAnswerAfterGrading, palette, 22));
+                answerSlot.Add(Heading(
+                    NativeShownTerm.Of(state.CorrectAnswerAfterGrading), palette, 22));
         }
         viewport.Add(answerSlot);
         if (state.Phase == NativePhase.Feedback)
         {
             var feedback = Localize(state.FeedbackKey ?? NativeText.QuizIncorrect);
-            if (state.AnswerWasCorrect == true
-                && !string.IsNullOrWhiteSpace(state.CompleteForm))
+            // The full form is the stored answer (FuzzyMatcher), so it is trimmed as shown.
+            var fullForm = NativeShownTerm.Of(state.CompleteForm);
+            if (state.AnswerWasCorrect == true && fullForm.Length > 0)
                 feedback += " " + string.Format(CultureInfo.CurrentCulture,
-                    Localize("NativeVocabQuiz_FullForm"), state.CompleteForm);
+                    Localize("NativeVocabQuiz_FullForm"), fullForm);
             viewport.Add(StatusAlert(feedback, palette,
                 error: state.AnswerWasCorrect == false,
                 success: state.AnswerWasCorrect == true,
