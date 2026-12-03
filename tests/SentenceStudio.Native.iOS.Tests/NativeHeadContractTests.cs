@@ -276,8 +276,15 @@ public sealed class NativeHeadContractTests
         Assert.Contains("private bool QuizAnswerShouldFocus => _quizInputFocused\n"
             + "        || (_quizState.RequiresCorrection && !IsSamPresented);",
             source.ReplaceLineEndings("\n"));
-        Assert.Contains("canRetry, QuizAnswerShouldFocus, _sentenceInput, _quizKeyboardVisible)",
-            source);
+        // A sentence turn's one input is its editor, with a focus flag of its own (issue 444);
+        // every other turn's field, a correction's among them, still asks through
+        // QuizAnswerShouldFocus.
+        var inputs = SourceSlice.FromTo(source, "private QuizViewInputs QuizInputs()",
+            "internal SwiftView RenderQuiz(SourceUiStyle style)").ReplaceLineEndings("\n");
+        Assert.Contains("var inputShouldFocus = _quizState.Sentence is not null\n"
+            + "            ? _sentenceInputFocused : QuizAnswerShouldFocus;", inputs);
+        Assert.Contains("canRetry, inputShouldFocus, _sentenceInput, _quizKeyboardVisible)",
+            inputs);
         Assert.DoesNotContain("_quizState.RequiresCorrection || _quizInputFocused", source);
     }
 
@@ -311,10 +318,15 @@ public sealed class NativeHeadContractTests
         Assert.Contains("ClearQuizAnswerForNewTurn();", manual);
 
         // Every render re-checks, so resume/retry/continue paths cannot carry
-        // a previous answer into a new turn either.
-        var render = SourceSlice.FromTo(source, "internal SwiftView RenderQuiz(SourceUiStyle style)",
+        // a previous answer into a new turn either. The inputs are built in QuizInputs since
+        // issue 431 (the scene asks for them before it decides to draw): it clears before it
+        // reads the answer, and the page is built from what it returns.
+        var inputs = SourceSlice.FromTo(source, "private QuizViewInputs QuizInputs()",
             "new QuizViewInputs(_answer");
-        Assert.Contains("ClearQuizAnswerForNewTurn();", render);
+        Assert.Contains("ClearQuizAnswerForNewTurn();", inputs);
+        var render = SourceSlice.FromTo(source, "internal SwiftView RenderQuiz(SourceUiStyle style)",
+            "return QuizView.Page(style, QuizViewState, inputs,");
+        Assert.Contains("var inputs = QuizInputs();", render);
     }
 
     [Fact]
