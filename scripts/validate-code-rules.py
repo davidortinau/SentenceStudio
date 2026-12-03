@@ -10,6 +10,10 @@ Rules:
                log it (AGENTS.md, Errors and logging).
   emoji        An emoji in source: UI text, log messages and comments carry none
                (AGENTS.md, Native UI rules).
+  async-void   An `async void` method in a Razor file that the file does not subscribe to an
+               event with `+=`: an exception in it ends the circuit or the app. Return Task;
+               Blazor's @onclick, EventCallback and @bind:after all take one. (C# files have
+               the AsyncFixer03 analyzer; it does not see Razor.)
 
 A deliberate exception is marked in the code, so it is visible where it is:
   `code-rules: allow <rule>` on the line or the line above, or a block between
@@ -35,11 +39,15 @@ EMPTY_CATCH = re.compile(
     r"catch(\s*\(\s*(System\.)?Exception(\s+\w+)?\s*\))?\s*\{(\s|//[^\n]*\n|/\*.*?\*/)*\}",
     re.S,
 )
-EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿⬀-⯿]")
+EMOJI = re.compile(
+    "[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F"
+    "\u23E9-\u23FA\u231A\u231B\u2328\u23CF\u25B6\u25C0\u25AA\u25AB\u25FB-\u25FE]")
+RAZOR_ASYNC_VOID = re.compile(r"async\s+void\s+(\w+)\s*\(")
 
 MESSAGES = {
     "empty-catch": "an empty catch of every exception hides the failure; catch the specific exception, or log it",
     "emoji": "no emoji in UI text, logs or comments; use words",
+    "async-void": "async void outside an event handler; return Task (Blazor handlers accept one)",
 }
 
 
@@ -59,10 +67,17 @@ def allowed_lines(lines, rule):
     return allowed
 
 
-def check_text(text):
+def check_text(text, razor=False):
     """Findings in one file's text, as (line, rule) pairs."""
     lines = text.splitlines()
     findings = []
+    if razor:
+        allowed = allowed_lines(lines, "async-void")
+        for match in RAZOR_ASYNC_VOID.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            subscribed = re.search(rf"\+=\s*{re.escape(match[1])}\b", text)
+            if not subscribed and line not in allowed:
+                findings.append((line, "async-void"))
     allowed = allowed_lines(lines, "empty-catch")
     for match in EMPTY_CATCH.finditer(text):
         line = text.count("\n", 0, match.start()) + 1
@@ -87,7 +102,7 @@ def findings_by_file(root):
     found = {}
     for path in sorted(source_files(root)):
         text = path.read_text(encoding="utf-8-sig", errors="replace")
-        for line, rule in check_text(text):
+        for line, rule in check_text(text, razor=path.suffix == ".razor"):
             found.setdefault(str(path.relative_to(root)), {}).setdefault(rule, []).append(line)
     return found
 

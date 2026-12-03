@@ -16,7 +16,10 @@ public partial class ShareViewController : SLComposeServiceViewController
 
     public override bool IsContentValid() => true;
 
-    public override void DidSelectPost() => _ = CaptureAndCompleteAsync();
+    public override void DidSelectPost() =>
+        CaptureAndCompleteAsync().ContinueWith(
+            t => Console.WriteLine($"[ShareExtension] capture failed: {t.Exception!.GetBaseException()}"),
+            TaskContinuationOptions.OnlyOnFaulted);
 
     private async Task CaptureAndCompleteAsync()
     {

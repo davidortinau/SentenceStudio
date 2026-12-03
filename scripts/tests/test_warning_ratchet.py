@@ -17,10 +17,10 @@ Build succeeded.
 
 
 class CountTests(unittest.TestCase):
-    def test_each_warning_is_counted_once_per_project_and_code(self):
+    def test_each_warning_is_counted_once_per_project_and_code_and_nuget_is_left_out(self):
         self.assertEqual(ratchet.counts(LOG), {
             "SentenceStudio.Shared": {"CS0618": 1},
-            "SentenceStudio.Api": {"CS8602": 1, "NU1903": 1},
+            "SentenceStudio.Api": {"CS8602": 1},
         })
 
     def test_a_rise_and_a_new_code_fail_a_fall_passes(self):

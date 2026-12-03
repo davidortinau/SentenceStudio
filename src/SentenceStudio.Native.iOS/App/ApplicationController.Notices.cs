@@ -274,7 +274,8 @@ internal sealed partial class ApplicationController
     /// said on the card; a confirmed sync resolves the notice, which moves to Earlier as
     /// "Synced", and Study is refreshed so what came down is shown.
     /// </summary>
-    private void RunNoticeSync() => _ = RunNoticeSyncAsync();
+    private void RunNoticeSync() =>
+        RunNoticeSyncAsync().Observe(ex => _logger?.LogError(ex, "Sync now failed after the sync."));
 
     private async Task RunNoticeSyncAsync()
     {

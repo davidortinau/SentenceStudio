@@ -9,10 +9,9 @@ dotnet_diagnostic.RS0030.severity = error
 dotnet_diagnostic.CA2254.severity = error
 # async void outside an event handler: an exception in it ends the app.
 dotnet_diagnostic.AsyncFixer03.severity = error
-dotnet_diagnostic.AsyncFixer01.severity = none
-dotnet_diagnostic.AsyncFixer02.severity = none
-dotnet_diagnostic.AsyncFixer04.severity = none
-dotnet_diagnostic.AsyncFixer05.severity = none
+# The other AsyncFixer rules stay warnings (held by the warning ratchet); an unneeded
+# async/await is only a suggestion.
+dotnet_diagnostic.AsyncFixer01.severity = suggestion
 # An empty catch of every exception is caught by scripts/validate-code-rules.py (no analyzer
 # flags a bare `catch { }`).
 

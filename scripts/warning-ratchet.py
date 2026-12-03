@@ -9,6 +9,11 @@ BUILD names one CI build (the ci.yml build matrix's `project`). BUILD_LOG is the
 .csproj a warning names) and warning code, and compared with scripts/warning-baseline.json.
 A count above its baseline fails, and so does a code or project the baseline does not have.
 A count below it passes and says so: record it then, so the ratchet holds the gain.
+
+NuGet's own warnings (NU...) are not counted: restore and audit results change with the network
+and with advisories published elsewhere, not with the code. CI's SDKs float, so a new SDK or
+analyzer release can add warnings with no code change; then, and only then, the baseline is
+recorded again, in a commit of its own that names the SDK change.
 """
 import json
 import pathlib
@@ -37,7 +42,7 @@ def counts(log_text):
     seen, result = set(), {}
     for line in log_text.splitlines():
         match = WARNING.match(line.strip())
-        if not match:
+        if not match or match["code"].upper().startswith("NU"):
             continue
         project = pathlib.PurePosixPath(match["proj"].replace("\\", "/")).stem
         key = (relative(match["file"]), match["pos"] or "", match["code"], project)

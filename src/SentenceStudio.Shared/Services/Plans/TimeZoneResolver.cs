@@ -27,6 +27,8 @@ public static class TimeZoneResolver
         }
         catch (TimeZoneNotFoundException) { }
         catch (InvalidTimeZoneException) { }
+        catch (System.Security.SecurityException) { }
+        catch (ArgumentException) { }
 
         // Windows ↔ IANA cross-mapping (works in both directions on .NET 8+).
         if (TimeZoneInfo.TryConvertWindowsIdToIanaId(id, out var iana))
@@ -38,6 +40,8 @@ public static class TimeZoneResolver
             }
             catch (TimeZoneNotFoundException) { }
             catch (InvalidTimeZoneException) { }
+            catch (System.Security.SecurityException) { }
+            catch (ArgumentException) { }
         }
 
         if (TimeZoneInfo.TryConvertIanaIdToWindowsId(id, out var windows))
@@ -49,6 +53,8 @@ public static class TimeZoneResolver
             }
             catch (TimeZoneNotFoundException) { }
             catch (InvalidTimeZoneException) { }
+            catch (System.Security.SecurityException) { }
+            catch (ArgumentException) { }
         }
 
         resolved = TimeZoneInfo.Utc;

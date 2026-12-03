@@ -194,7 +194,7 @@ these rules (decision history, quotes, longer explanations, the review checklist
   errors; a cleanup failure must not block an independent data operation. (Templates, `ILogger<T>`
   over `Debug`, and no empty catch-alls are gates.)
 - **Async:** follow `.squad/skills/single-flight-async/SKILL.md`; no fire-and-forget persistence,
-  no singleton EF contexts. (`async void` is a gate.)
+  no singleton EF contexts. (`async void`, in C# and Razor, is a gate.)
 
 ## Publishing
 

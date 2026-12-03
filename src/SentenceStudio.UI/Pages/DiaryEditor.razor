@@ -293,7 +293,7 @@
         Preferences.Set(PromptCollapsedPrefKey, isPromptCollapsed);
     }
 
-    private async void GoBack()
+    private async Task GoBack()
     {
         await SaveNow(silent: true);
         NavManager.NavigateTo("/diary");

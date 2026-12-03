@@ -228,7 +228,9 @@ internal sealed partial class AndroidSliceShell
             _samDraft.Value = AndroidX.Compose.ComposeExtensions.NewTextFieldValue(draft);
     }
 
-    private void RunSam(Func<NativeSamPresenter, Task> action) => _ = RunSamAsync(action);
+    private void RunSam(Func<NativeSamPresenter, Task> action) =>
+        RunSamAsync(action).Observe(ex => global::Android.Util.Log.Error("SentenceStudio.Native",
+            $"Android Sam action failed after its work ({ex.GetType().Name})."));
 
     private async Task RunSamAsync(Func<NativeSamPresenter, Task> action)
     {

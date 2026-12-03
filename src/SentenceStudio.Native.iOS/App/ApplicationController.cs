@@ -204,7 +204,8 @@ internal sealed partial class ApplicationController : IDisposable
     /// </summary>
     internal bool IsLaunching => _launching;
 
-    internal void Start() => _ = StartAsync();
+    internal void Start() =>
+        StartAsync().Observe(ex => _logger?.LogError(ex, "Native iOS SwiftUI startup failed after its handler."));
 
     private async Task StartAsync()
     {

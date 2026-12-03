@@ -165,7 +165,7 @@ public class TimestampedAudioManager : IDisposable
             // Don't advance charArrayPos for them, as they consume zero characters
             if (sentence == "PARAGRAPH_BREAK")
             {
-                _logger.LogTrace("⏭PARAGRAPH_BREAK marker encountered, adding placeholder range without advancing position");
+                _logger.LogTrace("PARAGRAPH_BREAK marker encountered, adding placeholder range without advancing position");
                 ranges.Add((-1, -1)); // Placeholder range that won't be used for timing
                 continue;
             }
@@ -220,7 +220,7 @@ public class TimestampedAudioManager : IDisposable
             // CRITICAL: Skip PARAGRAPH_BREAK markers - they have invalid char ranges
             if (sentenceIdx < _sentences.Count && _sentences[sentenceIdx] == "PARAGRAPH_BREAK")
             {
-                _logger.LogTrace("⏭Skipping PARAGRAPH_BREAK at index {Index} in timing calculation", sentenceIdx);
+                _logger.LogTrace("Skipping PARAGRAPH_BREAK at index {Index} in timing calculation", sentenceIdx);
                 continue;
             }
             
@@ -229,7 +229,7 @@ public class TimestampedAudioManager : IDisposable
             // Skip invalid ranges (from PARAGRAPH_BREAK placeholders)
             if (startCharIdx < 0 || endCharIdx < 0)
             {
-                _logger.LogTrace("⏭Skipping invalid range at index {Index}: ({Start}, {End})", sentenceIdx, startCharIdx, endCharIdx);
+                _logger.LogTrace("Skipping invalid range at index {Index}: ({Start}, {End})", sentenceIdx, startCharIdx, endCharIdx);
                 continue;
             }
 
@@ -496,7 +496,7 @@ public class TimestampedAudioManager : IDisposable
             // CRITICAL: Skip PARAGRAPH_BREAK markers - they're not real sentences
             if (_sentences[newSentenceIndex] == "PARAGRAPH_BREAK")
             {
-                _logger.LogTrace("⏭Skipping PARAGRAPH_BREAK marker at index {Index}", newSentenceIndex);
+                _logger.LogTrace("Skipping PARAGRAPH_BREAK marker at index {Index}", newSentenceIndex);
                 _currentSentenceIndex = newSentenceIndex; // Update internal index but don't fire event
                 return;
             }

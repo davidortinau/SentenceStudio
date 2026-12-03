@@ -49,5 +49,27 @@ class EmojiTests(unittest.TestCase):
         self.assertEqual(rules.check_text(text), [])
 
 
+class RazorAsyncVoidTests(unittest.TestCase):
+    def test_async_void_not_subscribed_is_found(self):
+        text = "@code {\n    private async void Save() { await x; }\n}\n"
+        self.assertEqual(rules.check_text(text, razor=True), [(2, "async-void")])
+
+    def test_async_void_subscribed_to_an_event_is_an_event_handler(self):
+        text = "@code {\n    void Init() { Svc.Changed += OnChanged; }\n    private async void OnChanged() { await x; }\n}\n"
+        self.assertEqual(rules.check_text(text, razor=True), [])
+
+    def test_csharp_files_are_left_to_the_analyzer(self):
+        self.assertEqual(rules.check_text("private async void Save() { }\n"), [])
+
+
+class MoreEmojiTests(unittest.TestCase):
+    def test_media_glyphs_used_as_emoji_are_found(self):
+        for glyph in ("\u25b6", "\u25c0", "\u23ed", "\u2705\ufe0f"):
+            self.assertEqual(rules.check_text(f'Trace("{glyph}Start");\n'), [(1, "emoji")], glyph)
+
+    def test_plain_bullets_and_shapes_are_not(self):
+        self.assertEqual(rules.check_text('var s = "\u2022 \u25cf \u25a0";\n'), [])
+
+
 if __name__ == "__main__":
     unittest.main()

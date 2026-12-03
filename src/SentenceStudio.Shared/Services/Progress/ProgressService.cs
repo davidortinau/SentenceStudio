@@ -635,7 +635,7 @@ public class ProgressService : IProgressService
 
         // Only mark complete when accumulated time meets the estimated duration
         var isNowComplete = totalMinutesForItem >= item.EstimatedMinutes;
-        _logger.LogDebug("⏱Time: previous={Previous} + this={This} = {Total} / {Estimated} min → complete={Complete}",
+        _logger.LogDebug("Time: previous={Previous} + this={This} = {Total} / {Estimated} min → complete={Complete}",
             item.MinutesSpent, minutesSpent, totalMinutesForItem, item.EstimatedMinutes, isNowComplete);
 
         // Mark in database
@@ -961,7 +961,7 @@ public class ProgressService : IProgressService
                 }
                 catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true)
                 {
-                    _logger.LogDebug("⏭Duplicate record detected for '{PlanItemId}' — likely concurrent save, safe to ignore", planItemId);
+                    _logger.LogDebug("Duplicate record detected for '{PlanItemId}' — likely concurrent save, safe to ignore", planItemId);
                 }
             }
             else

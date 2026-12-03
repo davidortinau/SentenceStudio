@@ -148,7 +148,8 @@ public static class MacOSAppMenu
         // Uniform reset: always clear auth + return to the login screen. Robust regardless of
         // the tracked title, and lands on login even from pages that aren't [Authorize]-gated
         // (e.g. onboarding) or behind a sync overlay.
-        OnMainThread(() => _ = SignOutAndShowLoginAsync());
+        OnMainThread(() => SignOutAndShowLoginAsync().Observe(ex =>
+            Logger?.LogError(ex, "Logout from the Account menu failed.")));
     }
 
     private static async Task SignOutAndShowLoginAsync()

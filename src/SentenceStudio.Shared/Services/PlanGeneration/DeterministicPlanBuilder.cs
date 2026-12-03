@@ -305,7 +305,7 @@ public class DeterministicPlanBuilder
 
             if (unseenWords.Count == 0)
             {
-                _logger.LogDebug("⏭Skipping vocab review - only {Count} words due (need {Minimum}+), and no unseen mapped words available",
+                _logger.LogDebug("Skipping vocab review - only {Count} words due (need {Minimum}+), and no unseen mapped words available",
                     dueWords.Count, MinimumDueVocabularyWords);
                 return null;
             }

@@ -305,7 +305,8 @@ internal sealed partial class ApplicationController
         ResetNoticesForAccountBoundary();
     }
 
-    private void RunSam(Func<NativeSamPresenter, Task> action) => _ = RunSamAsync(action);
+    private void RunSam(Func<NativeSamPresenter, Task> action) =>
+        RunSamAsync(action).Observe(ex => _logger?.LogError(ex, "Native iOS Sam action failed after its work."));
 
     private async Task RunSamAsync(Func<NativeSamPresenter, Task> action)
     {

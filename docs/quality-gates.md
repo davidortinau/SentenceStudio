@@ -10,14 +10,18 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 |---|---|---|
 | Banned APIs (`RS0030`, `BannedSymbols.txt`) | every build | `Debug.Write*`, `Debug.Print`, `Trace.Write*`: log through `ILogger<T>` |
 | `CA2254` | every build | a log message that is not a constant template (interpolated or built) |
-| `AsyncFixer03` | every build | `async void` outside an event handler: make it `async Task` and have the caller discard the task (`_ = RunAsync();`) |
-| `scripts/validate-code-rules.py` | CI job `code-rules` | an empty catch of every exception (`catch { }`, `catch (Exception) { }`, comments only), and emoji in source |
+| `AsyncFixer03` | every build | `async void` outside an event handler: make it `async Task`; a synchronous callback that starts it calls `RunAsync().Observe(ex => logger.LogError(...))` (`TaskFaults`), never a bare `_ =`, so a fault is logged when it happens |
+| `scripts/validate-code-rules.py` | CI job `code-rules` | an empty catch of every exception (`catch { }`, `catch (Exception) { }`, comments only); emoji in source; `async void` in a Razor file that is not subscribed to an event there (the analyzer does not see Razor) |
 | `scripts/warning-ratchet.py` | CI build matrix | a build with more compiler warnings, per project and code, than `scripts/warning-baseline.json` |
 | `scripts/validate-migration-attributes.sh` | CI job `migration-guard` | a migration EF would not find |
 | `scripts/validate-platform-neutral-dependencies.py` | CI job | a MAUI or Comet package reaching a platform-neutral project's actual restore or build |
 
 The analyzers come from `Directory.Packages.props` (`GlobalPackageReference`, every project) and
-`Directory.Build.props`; their severities are in the root `.editorconfig`.
+`Directory.Build.props`; their severities are in the root `.editorconfig`. `lib/` holds vendored
+code with its own `Directory.Build.props` (HelpKit); the gates do not reach it.
+
+AsyncFixer's other rules stay warnings (blocking calls in async code, fire-and-forget inside a
+`using`), so the ratchet holds their count; AsyncFixer01 (an unneeded async/await) is a suggestion.
 
 ## Baselines only go down
 
