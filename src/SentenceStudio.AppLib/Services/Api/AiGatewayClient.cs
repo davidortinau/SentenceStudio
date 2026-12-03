@@ -75,8 +75,10 @@ public sealed class AiGatewayClient(IAiApiClient aiApiClient, ILogger<AiGatewayC
         }
         catch (JsonException ex)
         {
-            _logger.LogError(ex, "Failed to deserialize AI gateway response to {ResponseType}. Response: {Response}",
-                typeof(T).FullName, json.Length > 200 ? json[..200] + "..." : json);
+            // The reply is the learner's content (their sentence, graded): only its size is
+            // logged, because this line is exported to Application Insights (issue 631).
+            _logger.LogError(ex, "Failed to deserialize AI gateway response to {ResponseType}. Response length: {ResponseLength}",
+                typeof(T).FullName, json.Length);
             return default;
         }
     }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
+using SentenceStudio.Telemetry;
 
 namespace SentenceStudio.Native.Diagnostics;
 
@@ -38,7 +39,7 @@ internal sealed record NativeTelemetryOptions(
 /// </summary>
 /// <remarks>
 /// <para>Beside the file log, not in place of it. The file keeps every line whole on the
-/// phone; this sends each line as <see cref="NativeTelemetryScrub"/> allows, so no row of the
+/// phone; this sends each line as <see cref="TelemetryScrub"/> allows, so no row of the
 /// learner's data, email address or profile id leaves the device. No user id is attached, and
 /// scopes are not read.</para>
 /// <para>The exporter is the same one the MAUI apps and the server use
@@ -168,8 +169,8 @@ internal sealed class NativeTelemetryLogProvider : ILoggerProvider
     {
         if (_disposed || _pipeline.Value is not { } pipeline)
             return;
-        var (message, values) = NativeTelemetryScrub.Line(state);
-        var exceptionText = NativeTelemetryScrub.ExceptionAsText(exception);
+        var (message, values) = TelemetryScrub.Line(state);
+        var exceptionText = TelemetryScrub.ExceptionAsText(exception);
         if (exceptionText is not null)
             message = $"{message}\n{exceptionText}";
 

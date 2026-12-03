@@ -2,12 +2,14 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace SentenceStudio.Native.Diagnostics;
+namespace SentenceStudio.Telemetry;
 
 /// <summary>
 /// What of a log line may leave the device (issue 545). The file log keeps every line whole,
 /// on the phone; a line sent to Application Insights must not carry a row of the learner's
-/// data, an email address or a profile id.
+/// data, an email address or a profile id. The native apps apply it in their own log
+/// provider and the MAUI apps through <see cref="TelemetryScrubLogProcessor"/> (issue 631),
+/// which is why it lives in the one project every sender references.
 /// </summary>
 /// <remarks>
 /// The rule is by construction, not a list of known lines: about a thousand Warning-or-above
@@ -18,18 +20,18 @@ namespace SentenceStudio.Native.Diagnostics;
 /// text or object is replaced by <see cref="Withheld"/>. What is left is then searched for
 /// email addresses and ids.
 /// </remarks>
-internal static partial class NativeTelemetryScrub
+public static partial class TelemetryScrub
 {
-    internal const string Withheld = "[withheld]";
-    internal const string Email = "[email]";
-    internal const string Id = "[id]";
-    internal const string NoTemplate = "[A line with no template: its text is only in the app's log file.]";
+    public const string Withheld = "[withheld]";
+    public const string Email = "[email]";
+    public const string Id = "[id]";
+    public const string NoTemplate = "[A line with no template: its text is only in the app's log file.]";
 
     /// <summary>
     /// Placeholder names whose text is one of the app's own words (a screen, a phase, a
     /// table, an outcome), never something the learner wrote or an identity.
     /// </summary>
-    internal static readonly IReadOnlySet<string> SafeTextNames = new HashSet<string>(StringComparer.Ordinal)
+    public static readonly IReadOnlySet<string> SafeTextNames = new HashSet<string>(StringComparer.Ordinal)
     {
         "Destination", "Tab", "StudyPhase", "ScenePhase", "Phase", "Status", "FailureType",
         "Table", "Column", "Operation", "OperationName", "ActivityType", "Outcome",
@@ -41,7 +43,7 @@ internal static partial class NativeTelemetryScrub
     /// The sync library's own fixed phrases. Its message arrives as one text with the row it
     /// is about, so only the phrase goes out: "Skip conflict" and not what was skipped.
     /// </summary>
-    internal static readonly string[] KnownPhrases =
+    public static readonly string[] KnownPhrases =
     [
         "Skip conflict",
         "Force write on conflict occurred",
@@ -60,17 +62,17 @@ internal static partial class NativeTelemetryScrub
     private static partial Regex Placeholder();
 
     /// <summary>Email addresses and ids (a profile id is one) taken out of a text.</summary>
-    internal static string Text(string text) =>
+    public static string Text(string text) =>
         IdPattern().Replace(EmailPattern().Replace(text, Email), Id);
 
-    internal static bool HasIdentity(string text) =>
+    public static bool HasIdentity(string text) =>
         EmailPattern().IsMatch(text) || IdPattern().IsMatch(text);
 
     /// <summary>
     /// The line as it may be sent: the template with the values that are safe, and those
     /// values by name. A state with no template gives <see cref="NoTemplate"/>.
     /// </summary>
-    internal static (string Message, IReadOnlyList<KeyValuePair<string, string>> Values) Line(object? state)
+    public static (string Message, IReadOnlyList<KeyValuePair<string, string>> Values) Line(object? state)
     {
         if (state is not IReadOnlyList<KeyValuePair<string, object?>> pairs)
             return (NoTemplate, []);
@@ -106,7 +108,7 @@ internal static partial class NativeTelemetryScrub
         return (Text(message), values);
     }
 
-    internal static string Value(string name, object? value, string? format = null) => value switch
+    public static string Value(string name, object? value, string? format = null) => value switch
     {
         null => "(null)",
         bool flag => flag ? "True" : "False",
@@ -132,7 +134,7 @@ internal static partial class NativeTelemetryScrub
     /// an id. Then it cannot go as an exception, whose message the exporter reads itself: its
     /// text is sent with those taken out, under the line's message.
     /// </summary>
-    internal static string? ExceptionAsText(Exception? exception)
+    public static string? ExceptionAsText(Exception? exception)
     {
         if (exception is null)
             return null;

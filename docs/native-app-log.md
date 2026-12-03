@@ -55,7 +55,7 @@ Insights resource the API, the web app, the workers and the MAUI apps use.
   `cloud_RoleInstance` is a random id made each run, not the phone's name.
 - **What stays only in the file.** The file keeps every line whole. A sent line is its
   template with only the values that cannot be learner content
-  (`SentenceStudio.Native/Diagnostics/NativeTelemetryScrub.cs`): numbers, booleans, enums and
+  (`SentenceStudio.ServiceDefaults/Telemetry/TelemetryScrub.cs`): numbers, booleans, enums and
   times, and text under a placeholder name that only holds the app's own words (a screen, a
   tab, a phase, a table, an HTTP status). Any other text or object is sent as `[withheld]`;
   email addresses and ids left in what remains become `[email]` and `[id]`. So the sync
