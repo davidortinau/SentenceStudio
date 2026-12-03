@@ -44,6 +44,8 @@ NSApplication.Init();
 // OutsideFontVariable a font file registered before the list is read, as a font installed on
 // the Mac is there whatever the list says.
 const string FontsCase = "Fonts: a themed text is drawn in the font its theme names, without SwiftUI's weight warning (issue 337)";
+// The case after it, named here so that the case of the one-case switch can run it alone.
+const string FontsLeftOutCase = "Fonts: a face whose file UIAppFonts leaves out fails the fonts case, with a copy of it elsewhere on this Mac too (issue 400)";
 const string FontsFromVariable = "VIEW_TESTS_FONTS_FROM";
 const string OutsideFontVariable = "VIEW_TESTS_OUTSIDE_FONT";
 var fontsFrom = Environment.GetEnvironmentVariable(FontsFromVariable) is { Length: > 0 } folder ? folder : null;
@@ -2903,7 +2905,7 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // first, as a font installed on the Mac would be: macOS then finds the face by name, and
     // the app still does not have it. A program that registers every font file it finds, as
     // this one did, passes all three and fails here. The app's own Info.plist is only read.
-    ("Fonts: a face whose file UIAppFonts leaves out fails the fonts case, with a copy of it elsewhere on this Mac too (issue 400)", () =>
+    (FontsLeftOutCase, () =>
     {
         const string left = "Fonts/Neucha.ttf";
         var resources = NSBundle.MainBundle.ResourcePath
@@ -4890,11 +4892,34 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // (Issue467QuizButtonCases.cs).
     .. Issue467QuizButtonCases.Cases((view, width, height) =>
         PaintedBlocks(PaintedAlone(view, width, height), height)),
+    // Issue 478, the buttons with a glyph beside their title: each is as high with any glyph
+    // the app gives it as with its title alone (Issue478GlyphButtonCases.cs).
+    .. Issue478GlyphButtonCases.Cases(PaintedHeight),
+    // Issue 478, the switch below that runs one case alone: it runs the case it names, the
+    // font omission case with its three runs too, and fails for a name no case has
+    // (Issue478OneCaseAloneCases.cs).
+    .. Issue478OneCaseAloneCases.Cases(FontsLeftOutCase),
 ];
 
-// Run by the case above against another folder: the fonts case and no other.
+// Run by the font omission case against another folder: the fonts case and no other. That
+// run is a process the omission case starts, so it inherits the one-case switch below when the
+// omission case was itself run alone; the folder decides, and the switch is not read then.
+// (Read after it, the two picked different cases, the run drew nothing and ended with exit 0,
+// and the omission case failed for want of the fonts case's PASS line.)
 if (fontsFrom is not null)
     cases = [.. cases.Where(one => one.Name == FontsCase)];
+// Issue 478: one case by itself, by its exact name, for a session that is working on it. The
+// whole program takes minutes. A name no case has is a fault said with an exit code of its
+// own: it ran nothing, and "0 passed, 0 failed." with exit 0 read as a green run.
+else if (Environment.GetEnvironmentVariable(Issue478OneCaseAloneCases.Variable) is { Length: > 0 } only)
+{
+    cases = [.. cases.Where(one => one.Name == only)];
+    if (cases.Length == 0)
+    {
+        Console.WriteLine($"{Issue478OneCaseAloneCases.NoCaseNamed} \"{only}\" ({Issue478OneCaseAloneCases.Variable}): nothing was run. A case's name is what this program prints after PASS or FAIL, up to the colon that follows it on a FAIL line.");
+        return Issue478OneCaseAloneCases.NoCaseExit;
+    }
+}
 
 var failures = 0;
 foreach (var (name, test) in cases)
