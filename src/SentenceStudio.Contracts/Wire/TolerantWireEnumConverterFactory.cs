@@ -55,6 +55,9 @@ public sealed class TolerantWireEnumConverterFactory : JsonConverterFactory
     /// <inheritdoc />
     public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
     {
+        if (TolerantWireEnumRegistry.TryCreate(typeToConvert, out var registered))
+            return registered!;
+
         var underlying = Nullable.GetUnderlyingType(typeToConvert);
 
         var converterType = underlying is null

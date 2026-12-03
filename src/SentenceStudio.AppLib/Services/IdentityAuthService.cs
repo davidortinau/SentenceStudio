@@ -16,7 +16,7 @@ namespace SentenceStudio.Services;
 /// Auth service that authenticates against the API's ASP.NET Identity endpoints
 /// using email/password credentials and JWT tokens.
 /// </summary>
-public sealed class IdentityAuthService : IAuthService
+public sealed partial class IdentityAuthService : IAuthService
 {
     private const string JwtKey = AuthTokenStore.JwtKey;
     private const string RefreshKey = AuthTokenStore.RefreshKey;
@@ -233,7 +233,8 @@ public sealed class IdentityAuthService : IAuthService
                 _http.BaseAddress, AuthLogRedaction.MaskEmail(email));
 
             using var response = await _http.PostAsJsonAsync(
-                "/api/auth/login", new { Email = email, Password = password });
+                "/api/auth/login", new LoginRequest(email, password),
+                AuthJsonContext.Default.LoginRequest);
 
             if (response.StatusCode is System.Net.HttpStatusCode.BadRequest
                 or System.Net.HttpStatusCode.Unauthorized
@@ -245,7 +246,8 @@ public sealed class IdentityAuthService : IAuthService
             }
             response.EnsureSuccessStatusCode();
 
-            var authResponse = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
+            var authResponse = await response.Content.ReadFromJsonAsync(
+                AuthJsonContext.Default.AuthResponseDto);
             if (authResponse is null)
                 throw new InvalidOperationException("Login succeeded without an auth response.");
 
@@ -282,12 +284,9 @@ public sealed class IdentityAuthService : IAuthService
             return new(AuthRegistrationOutcome.Rejected);
         try
         {
-            using var response = await _http.PostAsJsonAsync("/api/auth/register", new
-            {
-                Email = email,
-                Password = password,
-                DisplayName = displayName
-            }, cancellationToken);
+            using var response = await _http.PostAsJsonAsync("/api/auth/register",
+                new RegisterRequest(email, password, displayName),
+                AuthJsonContext.Default.RegisterRequest, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -305,8 +304,7 @@ public sealed class IdentityAuthService : IAuthService
             if (root.TryGetProperty("token", out _)
                 || root.TryGetProperty("Token", out _))
             {
-                var issued = root.Deserialize<AuthResponseDto>(
-                    new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                var issued = root.Deserialize(AuthJsonContext.Default.AuthResponseDto);
                 if (issued is null || string.IsNullOrWhiteSpace(issued.Token)
                     || string.IsNullOrWhiteSpace(issued.RefreshToken)
                     || string.IsNullOrWhiteSpace(issued.UserProfileId)
@@ -377,7 +375,8 @@ public sealed class IdentityAuthService : IAuthService
         try
         {
             using var response = await _http.PostAsJsonAsync(
-                "/api/auth/forgot-password", new { Email = email }, cancellationToken);
+                "/api/auth/forgot-password", new ForgotPasswordRequest(email),
+                AuthJsonContext.Default.ForgotPasswordRequest, cancellationToken);
             return response.IsSuccessStatusCode
                 ? new(AuthPasswordRecoveryOutcome.Accepted)
                 : new(AuthPasswordRecoveryOutcome.Rejected);
@@ -510,7 +509,8 @@ public sealed class IdentityAuthService : IAuthService
         try
         {
             var response = await _http.PostAsJsonAsync("/api/auth/change-password",
-                new { CurrentPassword = currentPassword, NewPassword = newPassword });
+                new ChangePasswordRequest(currentPassword, newPassword),
+                AuthJsonContext.Default.ChangePasswordRequest);
 
             if (response.IsSuccessStatusCode)
             {
@@ -602,7 +602,7 @@ public sealed class IdentityAuthService : IAuthService
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             response = await _http.PostAsJsonAsync("/api/auth/refresh",
-                new { RefreshToken = refreshToken }, cts.Token);
+                new RefreshRequest(refreshToken), AuthJsonContext.Default.RefreshRequest, cts.Token);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
@@ -656,7 +656,8 @@ public sealed class IdentityAuthService : IAuthService
         // Success — reset the consecutive failure counter
         _consecutiveAuthFailures = 0;
 
-        var authResponse = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var authResponse = await response.Content.ReadFromJsonAsync(
+            AuthJsonContext.Default.AuthResponseDto);
         if (authResponse is null)
             return null;
 
@@ -992,4 +993,21 @@ public sealed class IdentityAuthService : IAuthService
         DateTime ExpiresAt,
         string? UserName,
         string? UserProfileId);
+
+    private sealed record LoginRequest(string Email, string Password);
+    private sealed record RegisterRequest(string Email, string Password, string DisplayName);
+    private sealed record ForgotPasswordRequest(string Email);
+    private sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+    private sealed record RefreshRequest(string RefreshToken);
+
+    // Source-generated, so NativeAOT heads can sign in: reflection-based JSON fails there.
+    // Web defaults match the camelCase names the anonymous request objects used.
+    [System.Text.Json.Serialization.JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(LoginRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(RegisterRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(ForgotPasswordRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(ChangePasswordRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(RefreshRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(AuthResponseDto))]
+    private sealed partial class AuthJsonContext : System.Text.Json.Serialization.JsonSerializerContext;
 }

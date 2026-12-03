@@ -217,6 +217,31 @@ public class CoachWireEnumPolicyTests
     }
 
     [Fact]
+    public void Every_annotated_enum_has_a_converter_that_does_not_need_MakeGenericType()
+    {
+        // NativeAOT cannot make TolerantWireEnumConverter<T> at run time for a value type the
+        // compiler did not see. The registry creates each converter directly; a new annotated
+        // enum that is not in it would read correctly here (JIT) and fail only on the AOT heads.
+        var annotated = WireAssembly.GetTypes()
+            .Where(t => t.IsEnum && WireEnumFallback.IsAnnotated(t))
+            .ToList();
+
+        annotated.Should().NotBeEmpty();
+        annotated.Except(TolerantWireEnumRegistry.RegisteredEnums)
+            .Select(t => t.FullName).Should().BeEmpty();
+        TolerantWireEnumRegistry.RegisteredEnums.Except(annotated)
+            .Select(t => t.FullName).Should().BeEmpty();
+
+        var factory = new TolerantWireEnumConverterFactory();
+        foreach (var enumType in annotated)
+        {
+            factory.CreateConverter(enumType, WireJson.Client).Type.Should().Be(enumType);
+            var nullable = typeof(Nullable<>).MakeGenericType(enumType);
+            factory.CreateConverter(nullable, WireJson.Client).Type.Should().Be(nullable);
+        }
+    }
+
+    [Fact]
     public void No_reachable_enum_has_two_members_that_differ_only_in_case()
     {
         // The tolerant converter reads names case-insensitively, so a proxy that lower-cased a

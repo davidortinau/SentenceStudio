@@ -75,7 +75,7 @@ public sealed class NativeProfileAuthService(
         identity.RequestPasswordRecoveryAsync(email, cancellationToken);
 }
 
-public sealed class NativeProfileBootstrap(
+public sealed partial class NativeProfileBootstrap(
     IHttpClientFactory clients,
     IServiceScopeFactory scopes,
     ILogger<NativeProfileBootstrap> logger,
@@ -115,7 +115,7 @@ public sealed class NativeProfileBootstrap(
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 throw new UnauthorizedAccessException("The server refused the profile for this account.");
             response.EnsureSuccessStatusCode();
-            var profile = await response.Content.ReadFromJsonAsync<NativeApiProfile>()
+            var profile = await response.Content.ReadFromJsonAsync(ProfileJsonContext.Default.NativeApiProfile)
                 ?? throw new InvalidOperationException("The API returned an empty profile.");
             if (!string.Equals(owner, profile.Id, StringComparison.Ordinal))
                 throw new UnauthorizedAccessException("The API profile does not match the signed-in owner.");
@@ -148,4 +148,9 @@ public sealed class NativeProfileBootstrap(
         string DisplayLanguage,
         string TargetCefrLevel,
         int PreferredSessionMinutes);
+
+    // Source-generated: reflection-based JSON fails in the NativeAOT app.
+    [System.Text.Json.Serialization.JsonSourceGenerationOptions(System.Text.Json.JsonSerializerDefaults.Web)]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(NativeApiProfile))]
+    private sealed partial class ProfileJsonContext : System.Text.Json.Serialization.JsonSerializerContext;
 }
