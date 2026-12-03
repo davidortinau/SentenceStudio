@@ -470,19 +470,17 @@ public sealed class NativeTranslationPresenter(
             if (reply?.Sentences is not { Count: > 0 } generated)
                 return LoadOutcome.Empty;
 
-            var byTerm = words.Where(FocusVocabularySelection.IsUsableVocabularyWord)
-                .GroupBy(word => word.TargetLanguageTerm!, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.First(),
-                    StringComparer.OrdinalIgnoreCase);
+            // A saved word keeps its identity when its stored term carries white space around
+            // it (issue 483): without that its use is graded but never recorded.
+            var savedWordByTerm = FocusVocabularySelection.BuildSavedWordLookup(words);
             foreach (var dto in generated)
                 content.Sentences.Add(new Challenge
                 {
                     SentenceText = dto.SentenceText,
                     RecommendedTranslation = dto.RecommendedTranslation,
                     Vocabulary = (dto.TranslationVocabulary ?? []).Select(term =>
-                        byTerm.TryGetValue(term, out var existing)
-                            ? existing
-                            : new VocabularyWord
+                        savedWordByTerm(term)
+                            ?? new VocabularyWord
                             {
                                 TargetLanguageTerm = term,
                                 NativeLanguageTerm = string.Empty,

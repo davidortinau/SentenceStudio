@@ -521,6 +521,55 @@ public sealed class NativeTranslationPresenterTests
             .UserActivities.AnyAsync());
     }
 
+    [Fact]
+    public async Task Grade_CreditsTheSavedWordsWhoseStoredTermsCarryWhiteSpace()
+    {
+        // Issue 483: a word saved before issue 357 can hold a line break after its term or a
+        // space before it. The generator and the grader name the clean term. The sentence must
+        // still link to the saved word, or its use is graded and never recorded.
+        using var fixture = new NativeSliceFixture();
+        await SeedSkillAsync(fixture, NativeSliceFixture.UserA, wordCount: 3);
+        var wordIds = new[] { fixture.WordId(NativeSliceFixture.UserA, 0), fixture.WordId(NativeSliceFixture.UserA, 1) };
+        var storedTerms = new[] { $"target-{NativeSliceFixture.UserA}-0\n", $" target-{NativeSliceFixture.UserA}-1" };
+        using (var scope = fixture.Scope())
+        {
+            // Written past the save hook, which trims since issue 357.
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            for (var i = 0; i < wordIds.Length; i++)
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE VocabularyWord SET TargetLanguageTerm = {storedTerms[i]} WHERE Id = {wordIds[i]}");
+        }
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslationAi(NativeSliceFixture.UserA);
+        using var translation = Presenter(fixture, ai);
+        await translation.OpenAsync(Launch(fixture, NativeSliceFixture.UserA));
+        await translation.StartAsync();
+
+        translation.SetInput("가고 싶어요");
+        var state = await translation.GradeAsync();
+
+        Assert.IsType<NativeTranslationFeedback>(state.Feedback);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var attempts = await db.VocabularyLearningContexts.AsNoTracking()
+                .Where(context => context.Activity == NativeTranslationPresenter.AttemptActivity)
+                .Join(db.VocabularyProgresses, context => context.VocabularyProgressId,
+                    progress => progress.Id, (context, progress) => new { context, progress })
+                .ToListAsync();
+            for (var i = 0; i < wordIds.Length; i++)
+            {
+                // Exactly one attempt, on the original word, whose stored term is as it was.
+                var attempt = Assert.Single(attempts, row => row.progress.VocabularyWordId == wordIds[i]);
+                Assert.Equal(NativeSliceFixture.UserA, attempt.progress.UserId);
+                Assert.Equal(1, attempt.progress.TotalAttempts);
+                Assert.Equal(storedTerms[i], await db.VocabularyWords.AsNoTracking()
+                    .Where(word => word.Id == wordIds[i]).Select(word => word.TargetLanguageTerm).SingleAsync());
+            }
+            Assert.Equal(2, attempts.Count);
+        }
+    }
+
     private static NativeTranslationPresenter Presenter(NativeSliceFixture fixture, INativeTranslationAi ai) =>
         ActivatorUtilities.CreateInstance<NativeTranslationPresenter>(fixture.Provider, ai);
 

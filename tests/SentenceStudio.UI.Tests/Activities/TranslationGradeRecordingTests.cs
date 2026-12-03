@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.WebUI.Services;
 using TranslationPage = SentenceStudio.WebUI.Pages.Translation;
@@ -96,6 +99,34 @@ public sealed class TranslationGradeRecordingTests
     }
 
     [Fact]
+    public async Task Grade_CreditsTheSavedWordWhoseStoredTermCarriesWhiteSpace()
+    {
+        // Issue 483: a word saved before issue 357 can hold a line break after its term. The
+        // generator and the grader name the clean term. The sentence must still link to the
+        // saved word, or its use is graded and never recorded.
+        const string storedTerm = "바다\n";
+        await using var fixture = await ActivityPageFixture.CreateAsync();
+        var page = await OpenWithSentencesAsync(fixture, storedTerm);
+        var word = (await fixture.RowsAsync<VocabularyWord>()).Should().ContainSingle().Subject;
+        word.TargetLanguageTerm.Should().Be(storedTerm, "the test's word is stored untrimmed");
+        fixture.Ai.Respond = _ => Grade(88, "바다", "파래요");
+        await SetInputAsync(fixture, page, "The sea is blue.");
+
+        await fixture.Renderer.InvokeAsync(page, "GradeMe");
+
+        fixture.Toasts.Should().Contain(t => t.Text == "Graded! Accuracy: 88%" && t.Type == ToastType.Success);
+        var progress = (await fixture.RowsAsync<VocabularyProgress>()).Should().ContainSingle(
+            "the saved word is scored, and 파래요 is a block the AI suggested").Subject;
+        progress.VocabularyWordId.Should().Be(word.Id, "the attempt belongs to the original word");
+        progress.UserId.Should().Be(ActivityPageFixture.OwnerA);
+        progress.TotalAttempts.Should().Be(1, "one use is one attempt");
+        (await fixture.RowsAsync<VocabularyLearningContext>()).Should().ContainSingle()
+            .Which.VocabularyProgressId.Should().Be(progress.Id);
+        (await fixture.RowsAsync<VocabularyWord>()).Should().ContainSingle()
+            .Which.TargetLanguageTerm.Should().Be(storedTerm, "the stored term is left as it is");
+    }
+
+    [Fact]
     public async Task Grade_InFlight_NextAndPreviousDoNotMove_SoTheGradeLandsOnItsSentence()
     {
         await using var fixture = await ActivityPageFixture.CreateAsync();
@@ -181,9 +212,18 @@ public sealed class TranslationGradeRecordingTests
     }
 
     /// <summary>Opens the page on the owner's focus word, so the real load generates two sentences.</summary>
-    private static async Task<TranslationPage> OpenWithSentencesAsync(ActivityPageFixture fixture)
+    private static async Task<TranslationPage> OpenWithSentencesAsync(
+        ActivityPageFixture fixture, string? storedTerm = null)
     {
         var (_, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        if (storedTerm is not null)
+        {
+            // Written past the save hook, which trims since issue 357.
+            await using var scope = fixture.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
+                .ExecuteSqlInterpolatedAsync(
+                    $"UPDATE VocabularyWord SET TargetLanguageTerm = {storedTerm} WHERE Id = {words[0].Id}");
+        }
         var (_, page) = await fixture.Renderer.RenderAsync<TranslationPage>();
         fixture.Ai.Respond = type => type == typeof(TranslationResponse) ? Sentences() : null;
         await fixture.Renderer.Dispatcher.InvokeAsync(() =>
