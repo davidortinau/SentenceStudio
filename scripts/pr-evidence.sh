@@ -28,34 +28,39 @@ trap cleanup EXIT
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 names=()
+n=0
 for image in "$@"; do
+  n=$((n + 1))
   base="$(basename "$image")"; base="${base%.*}"
-  names+=("issue-$ISSUE/$stamp-$(printf '%s' "$base" | tr -c 'A-Za-z0-9._-' '-').jpg")
+  names+=("issue-$ISSUE/$stamp-$n-$(printf '%s' "$base" | tr -c 'A-Za-z0-9._-' '-').jpg")
 done
 
+# Every step must work; a failure ends the attempt (it runs as an `if` condition, where `set -e`
+# does not apply). Git's own messages go to stderr, never into the Markdown printed on stdout.
 attempt() {
   git -C "$ROOT" worktree remove --force "$TREE" >/dev/null 2>&1 || true
-  if git -C "$ROOT" fetch -q origin "$BRANCH" 2>/dev/null; then
-    git -C "$ROOT" worktree add -q --detach "$TREE" FETCH_HEAD
+  if git -C "$ROOT" fetch -q origin "$BRANCH" >&2 2>/dev/null; then
+    git -C "$ROOT" worktree add -q --detach "$TREE" FETCH_HEAD >&2 || return 1
   else
-    git -C "$ROOT" worktree add -q --detach "$TREE" HEAD
-    git -C "$TREE" checkout -q --orphan "evidence-new-$$"
-    git -C "$TREE" rm -rfq --ignore-unmatch . >/dev/null
+    git -C "$ROOT" worktree add -q --detach "$TREE" HEAD >&2 || return 1
+    git -C "$TREE" checkout -q --orphan "evidence-new-$$" >&2 || return 1
+    git -C "$TREE" rm -rfq --ignore-unmatch . >&2 || return 1
   fi
   local i=0
   for image in "$@"; do
     local target="$TREE/${names[$i]}"
-    mkdir -p "$(dirname "$target")"
+    mkdir -p "$(dirname "$target")" || return 1
     if command -v sips >/dev/null 2>&1; then
-      sips -Z 1400 -s format jpeg -s formatOptions 70 "$image" --out "$target" >/dev/null
+      sips -Z 1400 -s format jpeg -s formatOptions 70 "$image" --out "$target" >&2 || return 1
     else
-      cp "$image" "$target"
+      cp "$image" "$target" || return 1
     fi
+    [ -s "$target" ] || { echo "no image made from $image" >&2; return 1; }
     i=$((i + 1))
   done
-  git -C "$TREE" add -A
-  git -C "$TREE" commit -q -m "Evidence for issue $ISSUE"
-  git -C "$TREE" push -q origin "HEAD:refs/heads/$BRANCH"
+  git -C "$TREE" add -A >&2 || return 1
+  git -C "$TREE" commit -q -m "Evidence for issue $ISSUE" >&2 || return 1
+  git -C "$TREE" push -q origin "HEAD:refs/heads/$BRANCH" >&2 || return 1
 }
 
 pushed=no
@@ -66,6 +71,6 @@ done
 
 sha="$(git -C "$TREE" rev-parse HEAD)"
 for name in "${names[@]}"; do
-  label="$(basename "$name" .jpg | sed -E 's/^[0-9TZ]+-//')"
+  label="$(basename "$name" .jpg | sed -E 's/^[0-9TZ]+-[0-9]+-//')"
   echo "![$label](https://raw.githubusercontent.com/$SLUG/$sha/$name)"
 done

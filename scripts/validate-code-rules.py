@@ -67,8 +67,8 @@ MESSAGES = {
 }
 
 CS_PATTERNS = {
-    "raw-ddl": re.compile(r"\"[^\"\n]*\b(CREATE|ALTER|DROP)\s+TABLE\b", re.I),
-    "pending-model-changes": re.compile(r"Ignore\(\s*[\w.]*PendingModelChangesWarning"),
+    # Ignored, or logged instead of thrown: either way the missing migration ships.
+    "pending-model-changes": re.compile(r"\b(Ignore|Log)\([^;]*?PendingModelChangesWarning", re.S),
     "singleton-dbcontext": re.compile(r"AddSingleton<\s*\w*DbContext\s*>"),
     "data-recovery-on": re.compile(r"\"enable_automatic_data_recovery\"\s*[,:]\s*true"),
 }
@@ -90,11 +90,27 @@ def allowed_lines(lines, rule):
     return allowed
 
 
+# C# string literals: raw ("""..."""), verbatim (@"...", $@"...", @$"..."), regular and
+# interpolated ("...", $"..."). Table DDL inside any of them is a schema change at run time.
+STRING_LITERAL = re.compile(
+    r'\$*"""[\s\S]*?"""'
+    r'|(?:\$@|@\$|@)"(?:[^"]|"")*"'
+    r'|\$?"(?:[^"\\\n]|\\.)*"'
+)
+TABLE_DDL = re.compile(r"\b(CREATE|ALTER|DROP)\s+TABLE\b", re.I)
+
+
 def check_text(text, razor=False, csharp=False):
     """Findings in one file's text, as (line, rule) pairs."""
     lines = text.splitlines()
     findings = []
     if csharp:
+        allowed = allowed_lines(lines, "raw-ddl")
+        for literal in STRING_LITERAL.finditer(text):
+            for ddl in TABLE_DDL.finditer(literal.group(0)):
+                number = text.count("\n", 0, literal.start() + ddl.start()) + 1
+                if number not in allowed:
+                    findings.append((number, "raw-ddl"))
         for rule, pattern in CS_PATTERNS.items():
             allowed = allowed_lines(lines, rule)
             for match in pattern.finditer(text):

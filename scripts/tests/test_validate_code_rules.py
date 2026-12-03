@@ -78,6 +78,19 @@ class CSharpRuleTests(unittest.TestCase):
     def test_raw_ddl_in_a_string_is_found(self):
         self.assertEqual(self.check('cmd.CommandText = $"ALTER TABLE \\"{t}\\" ADD COLUMN x";\n'), ["raw-ddl"])
 
+    def test_raw_ddl_in_a_verbatim_or_raw_string_is_found(self):
+        verbatim = 'cmd.CommandText = @"\n    ALTER TABLE ""Word"" ADD COLUMN x";\n'
+        raw = 'var sql = """\n    CREATE TABLE IF NOT EXISTS t (x int)\n    """;\n'
+        self.assertEqual(self.check(verbatim), ["raw-ddl"])
+        self.assertEqual(self.check(raw), ["raw-ddl"])
+
+    def test_ddl_words_outside_a_string_are_not(self):
+        self.assertEqual(self.check("// we never ALTER TABLE here\nvar x = 1;\n"), [])
+
+    def test_logging_the_drift_warning_instead_of_throwing_is_found(self):
+        self.assertEqual(self.check("o.ConfigureWarnings(w => w.Log(CoreEventId.X, RelationalEventId.PendingModelChangesWarning));\n"),
+                         ["pending-model-changes"])
+
     def test_ignoring_the_drift_warning_is_found(self):
         self.assertEqual(self.check("o.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));\n"),
                          ["pending-model-changes"])

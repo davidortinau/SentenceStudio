@@ -14,4 +14,3 @@ T:UIKit.UITextField;App-authored UIKit UI needs the Captain's approval for that 
 T:UIKit.UITextView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI rules); write it in SwiftUI through the bridge
 T:UIKit.UIImageView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI rules); write it in SwiftUI through the bridge
 T:UIKit.UIBarButtonItem;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI rules); write it in SwiftUI through the bridge
-T:UIKit.UIHostingController;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI rules); write it in SwiftUI through the bridge

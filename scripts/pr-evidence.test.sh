@@ -16,7 +16,7 @@ cp "$HERE/../src/SentenceStudio.Native.iOS/Resources/Assets.xcassets/AppIcon.app
   || printf '\x89PNG\r\n\x1a\n' > "$T/shot.png"
 
 out="$("$HERE/pr-evidence.sh" add 42 "$T/shot.png")"
-echo "$out" | grep -qE '^!\[shot\]\(https://raw.githubusercontent.com/owner/repo/[0-9a-f]{40}/issue-42/[0-9TZ]+-shot\.jpg\)$' \
+echo "$out" | grep -qE '^!\[shot\]\(https://raw.githubusercontent.com/owner/repo/[0-9a-f]{40}/issue-42/[0-9TZ]+-1-shot\.jpg\)$' \
   || { echo "FAIL: link: $out"; exit 1; }
 git -C "$T/origin.git" log --oneline evidence | grep -q "Evidence for issue 42" || { echo "FAIL: no evidence commit"; exit 1; }
 [ "$(git -C "$T/origin.git" rev-list --count evidence)" = 1 ] || { echo "FAIL: evidence shares history"; exit 1; }
@@ -27,4 +27,16 @@ git -C "$T/origin.git" merge-base main evidence >/dev/null 2>&1 && { echo "FAIL:
 [ "$(git -C "$T/clone" worktree list | wc -l | tr -d " ")" = 1 ] || { echo "FAIL: worktree left"; exit 1; }
 
 "$HERE/pr-evidence.sh" add x "$T/shot.png" >/dev/null 2>&1 && { echo "FAIL: accepted a bad issue number"; exit 1; }
+
+# Two files with one name both arrive, under different names.
+mkdir -p "$T/before" "$T/after"; cp "$T/shot.png" "$T/before/quiz.png"; cp "$T/shot.png" "$T/after/quiz.png"
+two="$("$HERE/pr-evidence.sh" add 44 "$T/before/quiz.png" "$T/after/quiz.png")"
+[ "$(printf '%s\n' "$two" | sort -u | wc -l | tr -d ' ')" = 2 ] || { echo "FAIL: same-name files collided: $two"; exit 1; }
+
+# A file that is not an image (on a Mac, where sips converts) fails, and prints no link.
+if command -v sips >/dev/null 2>&1; then
+  echo "not an image" > "$T/bad.png"
+  if bad="$("$HERE/pr-evidence.sh" add 45 "$T/bad.png" 2>/dev/null)"; then echo "FAIL: a bad image passed: $bad"; exit 1; fi
+  [ -z "$bad" ] || { echo "FAIL: printed a link for a bad image: $bad"; exit 1; }
+fi
 echo "ok: pr-evidence"

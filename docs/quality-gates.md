@@ -12,7 +12,7 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | `CA2254` | every build | a log message that is not a constant template (interpolated or built) |
 | `AsyncFixer03` | every build | `async void` outside an event handler: make it `async Task`; a synchronous callback that starts it calls `RunAsync().Observe(ex => logger.LogError(...))` (`TaskFaults`), never a bare `_ =`, so a fault is logged when it happens |
 | `scripts/validate-code-rules.py` | CI job `code-rules` | an empty catch of every exception (`catch { }`, `catch (Exception) { }`, comments only); emoji in source; `async void` in a Razor file that is not subscribed to an event there (the analyzer does not see Razor) |
-| Native banned types (`BannedSymbols.Native*.txt`) | builds of `SentenceStudio.Native*` | the MAUI UI stack in native code; UIKit views and controllers in the iOS head; Android widgets, AppCompat and `View` in the Android head (the Captain's approval gate) |
+| Native banned types (`BannedSymbols.Native*.txt`) | builds of `SentenceStudio.Native*` | the MAUI UI stack in native code; UIKit views and controllers in the iOS head; Android widgets and AppCompat in the Android head (the Captain's approval gate) |
 | `scripts/validate-code-rules.py` (C#) | CI job `code-rules` | raw `CREATE`/`ALTER`/`DROP TABLE` outside a migration; ignoring `PendingModelChangesWarning`; a singleton `DbContext`; turning on `enable_automatic_data_recovery`; a committed `global.json` |
 | `ResourceKoreanParityTests` | CI unit tests | an English string without its Korean one, or the reverse |
 | `.claude/settings.json` | every Claude session in the repo | denied: force-push, amend, `reset --hard`, rebase, bare `git stash`; asked first: `az`, `azd`, the production deploy and database scripts, a phone install with `--yes` |
@@ -34,9 +34,9 @@ AsyncFixer's other rules stay warnings (blocking calls in async code, fire-and-f
 Two gates arrived with findings already in the code. They fail on new findings and list the old
 ones:
 
-- `scripts/code-rules-baseline.json`: what the code-rules found when they arrived (51 in 41 files:
-  41 empty catch-alls, 7 ignores of `PendingModelChangesWarning`, 3 raw `ALTER`/`DROP TABLE` in
-  `SyncService`).
+- `scripts/code-rules-baseline.json`: what the code-rules found when they arrived (95 in 41 files:
+  41 empty catch-alls, 7 ignores of `PendingModelChangesWarning`, and 47 lines of table DDL in
+  strings, 44 of them in `SyncService` and 3 in the MAUI builder).
   Clear one (catch the specific exception, or log it), then run
   `scripts/validate-code-rules.py --update-baseline`.
 - `scripts/warning-baseline.json`: compiler warnings per CI build. After fixing warnings, record the

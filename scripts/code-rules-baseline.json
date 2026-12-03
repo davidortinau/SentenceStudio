@@ -24,7 +24,8 @@
     "empty-catch": 1
   },
   "src/SentenceStudio.MauiCompatibility/Setup/SentenceStudioAppBuilder.cs": {
-    "pending-model-changes": 1
+    "pending-model-changes": 1,
+    "raw-ddl": 3
   },
   "src/SentenceStudio.Native/Diagnostics/NativeTelemetryLogProvider.cs": {
     "empty-catch": 2
@@ -51,7 +52,7 @@
     "empty-catch": 1
   },
   "src/SentenceStudio.Shared/Services/SyncService.cs": {
-    "raw-ddl": 3
+    "raw-ddl": 44
   },
   "src/SentenceStudio.Sharing/FileSystemSharedIngestQueue.cs": {
     "empty-catch": 1

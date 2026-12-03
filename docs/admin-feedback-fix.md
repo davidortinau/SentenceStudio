@@ -62,8 +62,8 @@ check's own GitHub App, never the Captain's login. Never go around that: do not 
 keychain. The app cannot push to `main` or change workflows; if a fix needs a workflow change,
 make the rest and describe that part in the pull request. For the same reason, a push that
 brings in commits from `main` that change `.github/workflows` is refused: on a follow-up pass,
-do not merge or rebase onto `main` unless the Captain asks, and if he does and the push is
-refused, say so in your result.
+do not merge `main` in unless the Captain asks (never rebase: history is not rewritten), and if
+he does and the push is refused, say so in your result.
 
 When the issue names report ids, the runner has read each report's codes for you (when it
 failed, how the turn ended, which tools ran) and your prompt names the file they are in: it is
@@ -286,7 +286,8 @@ Then:
   simulator, put there with `scripts/pr-evidence.sh` (it prints the lines to paste). Only
   screenshots of your own stack with the test accounts: the repository is public and nothing
   pushed to it can be taken back. When nothing on screen changed (an identifier, a refactor),
-  write one line instead: `Evidence: none - <why nothing on screen changed>`. Run
+  the section holds one line instead: `## Evidence`, then `Evidence: none - <why nothing on
+  screen changed>`. Run
   `scripts/validate-pr-evidence.py <pull request number>` after opening it: the automatic merge
   asks the same question and waits for the Captain when it fails.
 - **"Choices made for you" is a record, not a list of questions.** (Captain, 2026-11-24: the

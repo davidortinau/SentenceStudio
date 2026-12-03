@@ -35,5 +35,22 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("no screenshot", evidence.says(body, ["src/SentenceStudio.UI/Shared/Toast.razor"]))
 
 
+class WiderPathTests(unittest.TestCase):
+    def test_code_behind_styles_and_native_files_count_as_ui(self):
+        for path in ("src/SentenceStudio.UI/Pages/Quiz.razor.cs",
+                     "src/SentenceStudio.WebApp/Components/Layout/MainLayout.razor.css",
+                     "src/SentenceStudio.Native.Android/AndroidSamCards.cs",
+                     "src/SentenceStudio.Native.iOS/Features/Sam/SamScreen.cs"):
+            self.assertEqual(evidence.ui_files([path]), [path], path)
+
+    def test_ios_platform_services_do_not(self):
+        self.assertEqual(evidence.ui_files(["src/SentenceStudio.Native.iOS/Platform/NativeKeychain.cs",
+                                            "src/SentenceStudio.Native.iOS/Program.cs"]), [])
+
+    def test_a_heading_with_words_after_it_counts(self):
+        body = "## Evidence (screenshots)\n\nEvidence: none - only the automation ID changed\n"
+        self.assertEqual(evidence.says(body, ["src/SentenceStudio.UI/Pages/Index.razor"]), "")
+
+
 if __name__ == "__main__":
     unittest.main()

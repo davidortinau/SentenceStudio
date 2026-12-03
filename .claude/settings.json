@@ -12,7 +12,18 @@
       "Bash(git rebase *)",
       "Bash(git stash)",
       "Bash(git stash pop *)",
-      "Bash(git stash pop)"
+      "Bash(git stash pop)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)",
+      "Bash(git -C * push * --force*)",
+      "Bash(git -C * reset --hard*)",
+      "Bash(git -C * commit --amend*)",
+      "Bash(git -C * rebase *)",
+      "Bash(git checkout -- .)",
+      "Bash(git restore .)",
+      "Bash(git clean *)"
     ],
     "ask": [
       "Bash(az *)",

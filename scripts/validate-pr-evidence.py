@@ -20,17 +20,19 @@ import sys
 
 REPO = "davidortinau/SentenceStudio"
 
+# What a learner sees: the shared and web Razor UI with its code-behind, styles and scripts; every
+# C# file of the native heads but their platform services; the native presenters; the strings.
 UI_PATHS = re.compile(
     r"^src/("
-    r"SentenceStudio\.UI/.*\.(razor|css|js)"
-    r"|SentenceStudio\.WebApp/(Components/.*\.razor|wwwroot/.*\.(css|js))"
-    r"|SentenceStudio\.Native\.iOS/(Features|App|Styling)/.*\.cs"
-    r"|SentenceStudio\.Native\.Android/.*\.Compose\.cs"
+    r"SentenceStudio\.UI/.*\.(razor|razor\.cs|razor\.css|css|js)"
+    r"|SentenceStudio\.WebApp/(Components/.*\.(razor|razor\.cs|razor\.css)|wwwroot/.*\.(css|js))"
+    r"|SentenceStudio\.Native\.iOS/(?!Platform/)(?!Program\.cs).*\.cs"
+    r"|SentenceStudio\.Native\.Android/.*\.cs"
     r"|SentenceStudio\.Native/.*Presenter[^/]*\.cs"
     r"|SentenceStudio\.Shared/Resources/Strings/AppResources[^/]*\.resx"
     r")$"
 )
-SECTION = re.compile(r"^##\s+Evidence\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
+SECTION = re.compile(r"^##\s+Evidence\b[^\n]*$(.*?)(?=^##\s|\Z)", re.M | re.S)
 IMAGE = re.compile(r"!\[[^\]]*\]\(https://raw\.githubusercontent\.com/" + re.escape(REPO) + r"/[0-9a-f]{40}/[^)\s]+\)")
 NONE = re.compile(r"^\s*Evidence:\s*none\s*[-—:]\s*(.{12,})$", re.M | re.I)
 
