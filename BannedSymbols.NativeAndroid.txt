@@ -1,0 +1,3 @@
+N:Android.Widget;Android View or AppCompat UI needs the Captain's approval for that exact use (AGENTS.md, Native UI rules); write it in Compose
+N:AndroidX.AppCompat;Android View or AppCompat UI needs the Captain's approval for that exact use (AGENTS.md, Native UI rules); write it in Compose
+T:Android.Views.View;Android View or AppCompat UI needs the Captain's approval for that exact use (AGENTS.md, Native UI rules); write it in Compose

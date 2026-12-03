@@ -10,6 +10,15 @@ Rules:
                log it (AGENTS.md, Errors and logging).
   emoji        An emoji in source or in the learning content (lib/content): UI text, log
                messages and comments carry none (AGENTS.md, Native UI rules).
+  raw-ddl      CREATE, ALTER or DROP TABLE in a string outside a migration: schema changes go
+               through EF migrations for both providers (AGENTS.md, Migrations and sync).
+  pending-model-changes  Ignoring PendingModelChangesWarning: the check that a model change has
+               its migration (AGENTS.md, Migrations and sync).
+  singleton-dbcontext  A DbContext registered as a singleton (AGENTS.md, Async).
+  data-recovery-on  enable_automatic_data_recovery set to true: read
+               .squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md
+               first (AGENTS.md, Owner scoping).
+  global-json  A committed global.json: it is developer-specific (AGENTS.md, Build and run).
   async-void   An `async void` method in a Razor file that the file does not subscribe to an
                event with `+=`: an exception in it ends the circuit or the app. Return Task;
                Blazor's @onclick, EventCallback and @bind:after all take one. (C# files have
@@ -28,6 +37,7 @@ Prints one line for each failing finding as path:line: rule: what to do, and exi
 is one.
 """
 import json
+import subprocess
 import pathlib
 import re
 import sys
@@ -49,6 +59,18 @@ MESSAGES = {
     "empty-catch": "an empty catch of every exception hides the failure; catch the specific exception, or log it",
     "emoji": "no emoji in UI text, logs or comments; use words",
     "async-void": "async void outside an event handler; return Task (Blazor handlers accept one)",
+    "raw-ddl": "a schema change outside a migration; write an EF migration for both providers",
+    "pending-model-changes": "do not ignore PendingModelChangesWarning; add the missing migration",
+    "singleton-dbcontext": "a DbContext is scoped or made by a factory, never a singleton",
+    "data-recovery-on": "automatic data recovery stays off (the cross-tenant incident); ask the Captain",
+    "global-json": "global.json is developer-specific; remove it from git (it is in .gitignore)",
+}
+
+CS_PATTERNS = {
+    "raw-ddl": re.compile(r"\"[^\"\n]*\b(CREATE|ALTER|DROP)\s+TABLE\b", re.I),
+    "pending-model-changes": re.compile(r"Ignore\(\s*[\w.]*PendingModelChangesWarning"),
+    "singleton-dbcontext": re.compile(r"AddSingleton<\s*\w*DbContext\s*>"),
+    "data-recovery-on": re.compile(r"\"enable_automatic_data_recovery\"\s*[,:]\s*true"),
 }
 
 
@@ -68,10 +90,17 @@ def allowed_lines(lines, rule):
     return allowed
 
 
-def check_text(text, razor=False):
+def check_text(text, razor=False, csharp=False):
     """Findings in one file's text, as (line, rule) pairs."""
     lines = text.splitlines()
     findings = []
+    if csharp:
+        for rule, pattern in CS_PATTERNS.items():
+            allowed = allowed_lines(lines, rule)
+            for match in pattern.finditer(text):
+                number = text.count("\n", 0, match.start()) + 1
+                if number not in allowed:
+                    findings.append((number, rule))
     if razor:
         allowed = allowed_lines(lines, "async-void")
         for match in RAZOR_ASYNC_VOID.finditer(text):
@@ -107,8 +136,13 @@ def findings_by_file(root):
     found = {}
     for path in sorted(source_files(root)):
         text = path.read_text(encoding="utf-8-sig", errors="replace")
-        for line, rule in check_text(text, razor=path.suffix == ".razor"):
+        for line, rule in check_text(text, razor=path.suffix == ".razor", csharp=path.suffix == ".cs"):
             found.setdefault(str(path.relative_to(root)), {}).setdefault(rule, []).append(line)
+    for name in ("global.json", "src/global.json"):
+        tracked = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", name],
+                                 capture_output=True).returncode == 0
+        if tracked:
+            found.setdefault(name, {}).setdefault("global-json", []).append(1)
     return found
 
 

@@ -26,10 +26,11 @@ these rules (decision history, quotes, longer explanations, the review checklist
 
 - All iOS feature UI and navigation is authored **and rendered** in SwiftUI; all Android UI in
   Compose (including dialogs, selectors, pickers that render UI). Native navigation means
-  SwiftUI `NavigationStack` or Compose navigation, never `UINavigationController`.
-- **Approval gate:** any app-authored UIKit on iOS, or Android widget/AppCompat/View UI, needs
-  the Captain's explicit approval for that exact use first (show necessity, alternatives,
-  sources, data impact). Non-UI platform services are fine.
+  SwiftUI `NavigationStack` or Compose navigation.
+- **Approval gate:** app-authored UIKit on iOS, or Android widget/AppCompat/View UI, needs the
+  Captain's explicit approval for that exact use first (show necessity, alternatives, sources,
+  data impact). The view types are banned in the native heads (`BannedSymbols.Native*.txt`); an
+  approved use is a `#pragma` naming the approval's issue. Non-UI platform services are fine.
 - Do not build a custom renderer that translates declarations into UIKit (like
   `NativeVisualViewController`).
 - **Bridge standing approval:** when an approved feature is blocked by the SwiftUI bridge, add
@@ -38,9 +39,9 @@ these rules (decision history, quotes, longer explanations, the review checklist
   (Comet in `~/work/maui-labs`, read-only), add tests, keep the build/review/running-app
   gates. This does not cover new dependencies, architecture changes, upstream publishing or
   UIKit.
-- No MAUI UI stack in native code (`Microsoft.Maui.Controls*`, XAML, Shell, handlers,
-  MauiReactor, MAUI Community Toolkit UI, BlazorWebView, Comet). Non-UI `Microsoft.Maui.*`
-  packages such as Essentials are allowed after checking their dependency closure.
+- No MAUI UI stack in native code (banned, and the platform-neutral guard checks packages).
+  Non-UI `Microsoft.Maui.*` packages such as Essentials are allowed after checking their
+  dependency closure.
 - Native code lives under `src/SentenceStudio.Native/`. Shared native projects hold state,
   workflows, navigation destinations, validation, text keys and service interfaces, with no
   platform UI types. Reuse the existing domain, sync, grading, progress, localization and AI
@@ -49,8 +50,8 @@ these rules (decision history, quotes, longer explanations, the review checklist
 - Compose: Material 3, stable test tags, verify Debug and Release/R8.
 - iPhone/iPad layouts adapt; macOS behaves like a desktop app.
 - Every control has a role, accessible name, state and stable automation ID. Do not use color
-  alone. Lists virtualize. Safe areas are handled once. No emoji in UI, logs or text (a gate for
-  source; data such as Number Drill icons is not checked).
+  alone. Lists virtualize. Safe areas are handled once. No emoji in UI, logs or text (a gate
+  over source and `lib/content`).
 
 ## Scope
 
@@ -119,13 +120,13 @@ these rules (decision history, quotes, longer explanations, the review checklist
 - "Merge to main" or "ship it" means merge directly to `main`, no PR unless asked.
 - Autonomous cloud issue work still delivers through a PR.
 - Never rewrite history, force-push, amend, discard uncommitted changes, or use a bare
-  `git stash`.
+  `git stash` (`.claude/settings.json` denies the commands).
 
 ## Build and run
 
 - Check the SDK once per session (`global.json`, `dotnet --list-sdks`, `dotnet workload list`)
   and read `.squad/skills/dotnet-sdk-detection/SKILL.md` if anything is unexpected. The local
-  `global.json` is developer-specific: never commit or replace it.
+  `global.json` is developer-specific: never replace it (committing it is a gate).
 - API and server shared code is `net10.0`; WebApp and native follow their project files.
   Minimums: Android API 36, iOS 26, macOS 26.
 - Name the real project and target framework in builds. Do not run concurrent builds that
@@ -158,8 +159,9 @@ these rules (decision history, quotes, longer explanations, the review checklist
   that turn, and prefer a non-destructive option.
 - Cloud sync is not a backup. Preserve unsynced rows, CoreSync state, preferences, media,
   keychain entries, migration history and WAL/SHM files.
-- Azure: no commands or deploys without the Captain's go. Production database queries are
-  read-only unless he approves a write. Schema changes need approval.
+- Azure: no commands or deploys without the Captain's go (`.claude/settings.json` asks before
+  `az`, `azd` and the production scripts). Production database queries are read-only unless he
+  approves a write. Schema changes need approval.
 
 ## Owner scoping
 
@@ -167,17 +169,19 @@ these rules (decision history, quotes, longer explanations, the review checklist
   resolves the owner from the trusted user scope. An absent owner means no data and no write,
   logged; never an unfiltered query, never a guessed owner. Prove two-user isolation with real
   database tests.
-- Do not run automatic orphan recovery or enable `enable_automatic_data_recovery` without
-  reading `.squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md`.
+- Do not run automatic orphan recovery. Turning on `enable_automatic_data_recovery` is a gate:
+  read `.squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md` and
+  ask the Captain.
 
 ## Migrations and sync
 
 - Shared schema changes need both PostgreSQL and SQLite migrations; follow
   `.squad/skills/ef-dual-provider-migrations/SKILL.md` and run
   `scripts/validate-migration-attributes.sh` and `scripts/validate-mobile-migrations.sh`.
-  Prove the migration in `__EFMigrationsHistory` on scratch SQLite. Never use raw `ALTER
-  TABLE`, suppress `PendingModelChangesWarning`, reset a database, or backfill ownership by
-  guessing. Never validate against the Captain's live database.
+  Prove the migration in `__EFMigrationsHistory` on scratch SQLite. Never reset a database or
+  backfill ownership by guessing, and never validate against the Captain's live database. (Raw
+  table DDL and ignoring `PendingModelChangesWarning` are gates; the cases that predate them are
+  listed in `scripts/code-rules-baseline.json`.)
 - Keep CoreSync owner-scoped. API startup migrations, backfills, seeding and CoreSync
   provisioning stay fenced by the same lock-owning PostgreSQL session.
 
@@ -187,14 +191,14 @@ these rules (decision history, quotes, longer explanations, the review checklist
   defaults, hints, audio, photos or empty states pass `.squad/skills/learning-value-gate/SKILL.md`.
   No state may be native-language prompt plus native-language response.
 - **Localization:** use existing resources; test English and Korean (including Korean input);
-  keep user text out of platform code where it can be shared.
+  keep user text out of platform code where it can be shared. (Korean parity is a test.)
 - **Microsoft.Extensions.AI:** `[Description]` on structured-output DTOs, let MEAI serialize,
   no hand-written JSON schemas in prompts, test without live network calls.
 - **Errors and logging:** never catch and return success or empty data; surface user-actionable
   errors; a cleanup failure must not block an independent data operation. (Templates, `ILogger<T>`
   over `Debug`, and no empty catch-alls are gates.)
-- **Async:** follow `.squad/skills/single-flight-async/SKILL.md`; no fire-and-forget persistence,
-  no singleton EF contexts. (`async void`, in C# and Razor, is a gate.)
+- **Async:** follow `.squad/skills/single-flight-async/SKILL.md`; no fire-and-forget persistence.
+  (`async void` in C# and Razor, and a singleton `DbContext`, are gates.)
 
 ## Publishing
 

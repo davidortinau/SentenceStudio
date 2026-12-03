@@ -5,6 +5,12 @@
   "src/SentenceStudio.Api/Coach/Persistence/Cleanup/ICoachCleanupLease.cs": {
     "empty-catch": 1
   },
+  "src/SentenceStudio.Api/Program.cs": {
+    "pending-model-changes": 1
+  },
+  "src/SentenceStudio.Api/Startup/StartupDbContextFactory.cs": {
+    "pending-model-changes": 1
+  },
   "src/SentenceStudio.AppLib/Services/Numbers/NumberAudioCache.cs": {
     "empty-catch": 1
   },
@@ -17,11 +23,20 @@
   "src/SentenceStudio.MacOS/MacOSAppMenu.cs": {
     "empty-catch": 1
   },
+  "src/SentenceStudio.MauiCompatibility/Setup/SentenceStudioAppBuilder.cs": {
+    "pending-model-changes": 1
+  },
   "src/SentenceStudio.Native/Diagnostics/NativeTelemetryLogProvider.cs": {
     "empty-catch": 2
   },
   "src/SentenceStudio.Shared/Data/AppOperations/EfApplicationOperationMaintenance.cs": {
     "empty-catch": 1
+  },
+  "src/SentenceStudio.Shared/Data/ApplicationDbContext.cs": {
+    "pending-model-changes": 1
+  },
+  "src/SentenceStudio.Shared/Data/ServiceCollectionExtensions.cs": {
+    "pending-model-changes": 1
   },
   "src/SentenceStudio.Shared/Data/UserProfileRepository.cs": {
     "empty-catch": 1
@@ -34,6 +49,9 @@
   },
   "src/SentenceStudio.Shared/Services/SharedIngestNotifier.cs": {
     "empty-catch": 1
+  },
+  "src/SentenceStudio.Shared/Services/SyncService.cs": {
+    "raw-ddl": 3
   },
   "src/SentenceStudio.Sharing/FileSystemSharedIngestQueue.cs": {
     "empty-catch": 1
@@ -97,5 +115,11 @@
   },
   "src/SentenceStudio.WebApp/Components/TimeZoneCapture.razor": {
     "empty-catch": 1
+  },
+  "src/SentenceStudio.WebApp/Program.cs": {
+    "pending-model-changes": 1
+  },
+  "src/SentenceStudio.Workers/Program.cs": {
+    "pending-model-changes": 1
   }
 }

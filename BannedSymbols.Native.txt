@@ -1,0 +1,3 @@
+N:Microsoft.Maui.Controls;No MAUI UI stack in native code (AGENTS.md, Native UI rules)
+N:CommunityToolkit.Maui;No MAUI UI stack in native code (AGENTS.md, Native UI rules)
+N:MauiReactor;No MAUI UI stack in native code (AGENTS.md, Native UI rules)

@@ -4,4 +4,15 @@
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Visible="false" />
   </ItemGroup>
+  <!-- The native heads and their shared project: no MAUI UI stack; the platform UI each head may
+       not use without the Captain's approval (AGENTS.md, Native UI rules). -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'SentenceStudio.Native' or '$(MSBuildProjectName)' == 'SentenceStudio.Native.iOS' or '$(MSBuildProjectName)' == 'SentenceStudio.Native.Android'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Native.txt" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'SentenceStudio.Native.iOS'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.NativeiOS.txt" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'SentenceStudio.Native.Android'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.NativeAndroid.txt" Visible="false" />
+  </ItemGroup>
 </Project>

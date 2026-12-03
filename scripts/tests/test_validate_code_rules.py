@@ -71,5 +71,24 @@ class MoreEmojiTests(unittest.TestCase):
         self.assertEqual(rules.check_text('var s = "\u2022 \u25cf \u25a0";\n'), [])
 
 
+class CSharpRuleTests(unittest.TestCase):
+    def check(self, text):
+        return [rule for _, rule in rules.check_text(text, csharp=True)]
+
+    def test_raw_ddl_in_a_string_is_found(self):
+        self.assertEqual(self.check('cmd.CommandText = $"ALTER TABLE \\"{t}\\" ADD COLUMN x";\n'), ["raw-ddl"])
+
+    def test_ignoring_the_drift_warning_is_found(self):
+        self.assertEqual(self.check("o.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));\n"),
+                         ["pending-model-changes"])
+
+    def test_singleton_context_is_found(self):
+        self.assertEqual(self.check("services.AddSingleton<ApplicationDbContext>();\n"), ["singleton-dbcontext"])
+
+    def test_turning_recovery_on_is_found_and_reading_it_is_not(self):
+        self.assertEqual(self.check('prefs.Set("enable_automatic_data_recovery", true);\n'), ["data-recovery-on"])
+        self.assertEqual(self.check('prefs.Get("enable_automatic_data_recovery", false);\n'), [])
+
+
 if __name__ == "__main__":
     unittest.main()
