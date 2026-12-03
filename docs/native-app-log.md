@@ -61,9 +61,20 @@ Insights resource the API, the web app, the workers and the MAUI apps use.
   email addresses and ids left in what remains become `[email]` and `[id]`. So the sync
   library's "Skip conflict for Insert on ..." goes out as `Sync: Skip conflict [withheld]`,
   without the row. Information lines, scopes and user ids are never sent.
-- **Exceptions** go out whole (type, message, stack), in `exceptions`, with the line's own
-  message in `customDimensions.OriginalFormat`. One whose text holds an email address or an
-  id goes out in `traces` instead, as text with those taken out.
+- **Exceptions.** An exception's type and stack always go. Its **message** goes only when
+  the app cannot have written it and it cannot quote data (issue 629): the type is one of
+  `NativeTelemetryScrub.SafeMessageTypes` (the runtime's, EF Core's and the SQLite
+  provider's own, without the ones that quote a value: a missing or duplicate key, text that
+  would not parse, a path, JSON) **and** the stack shows that `System.` or `Microsoft.` code
+  threw it. A message the app's own code built, any other library's, or one of an exception
+  that was made and never thrown where it was made, is sent as `[withheld]`: the app's throw
+  sites can put a term, a sentence, a title, an AI reply or a server's answer in it.
+  - When every message in an exception may go, it goes whole, in `exceptions`, with the
+    line's own message in `customDimensions.OriginalFormat`.
+  - Otherwise it goes in `traces`, as text under the line's message: each exception in it
+    as `<type>: <message or [withheld]>` and its stack. So does one whose text holds an
+    email address or an id, with those taken out. Most exceptions the app throws itself are
+    therefore in `traces`, not in `exceptions`; the full message is in the file on the phone.
 - **Offline.** A batch that could not be sent is kept in `Library/Caches/SentenceStudio/Telemetry`
   (kept between runs, never in a backup; the system may clear it when the phone is short of
   space) and sent by the exporter later. Its own default folder is the temporary one. The
@@ -125,7 +136,12 @@ traces
 | where cloud_RoleName == "SentenceStudio.Native.iOS"
 | project timestamp, severityLevel, message, customDimensions
 
-// Its exceptions, with the line that logged each
+// The exceptions whose message was withheld, by type (they are text in traces)
+traces
+| where cloud_RoleName == "SentenceStudio.Native.iOS" and message has "[withheld]" and message has "   at "
+| project timestamp, severityLevel, message
+
+// Its exceptions that went whole, with the line that logged each
 exceptions
 | where cloud_RoleName == "SentenceStudio.Native.iOS"
 | project timestamp, type, outerMessage, logged = tostring(customDimensions.OriginalFormat),

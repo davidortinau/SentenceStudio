@@ -128,17 +128,120 @@ internal static partial class NativeTelemetryScrub
     }
 
     /// <summary>
-    /// An exception goes out whole (type, message, stack) unless its text holds an email or
-    /// an id. Then it cannot go as an exception, whose message the exporter reads itself: its
-    /// text is sent with those taken out, under the line's message.
+    /// Exception types whose message the runtime, EF Core or the SQLite provider writes
+    /// without quoting the data it was working on. Not here, on purpose: the ones that quote
+    /// a value (a missing or duplicate key, text that would not parse, a path, JSON), and
+    /// <see cref="AggregateException"/>, whose message repeats those of the exceptions in it.
+    /// </summary>
+    internal static readonly IReadOnlySet<string> SafeMessageTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "System.InvalidOperationException", "System.NullReferenceException",
+        "System.ObjectDisposedException", "System.NotSupportedException",
+        "System.NotImplementedException", "System.PlatformNotSupportedException",
+        "System.InvalidCastException", "System.IndexOutOfRangeException",
+        "System.ArgumentNullException", "System.DivideByZeroException",
+        "System.OperationCanceledException", "System.Threading.Tasks.TaskCanceledException",
+        "System.TimeoutException", "System.Net.Http.HttpRequestException",
+        "System.Net.Sockets.SocketException", "System.Security.Authentication.AuthenticationException",
+        "System.TypeInitializationException", "System.Reflection.TargetInvocationException",
+        "System.TypeLoadException", "System.MissingMethodException", "System.DllNotFoundException",
+        "System.EntryPointNotFoundException", "Microsoft.Data.Sqlite.SqliteException",
+        "Microsoft.EntityFrameworkCore.DbUpdateException",
+        "Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException",
+    };
+
+    /// <summary>
+    /// Whose code may have written a message that goes out: the runtime and Microsoft's
+    /// libraries. The app's own code, and every other library's, may have built its message
+    /// from a term, a sentence, a title, an AI reply or a server's answer.
+    /// </summary>
+    private static readonly string[] FrameworkNamespaces = ["System.", "Microsoft."];
+
+    /// <summary>
+    /// The code that throws an exception someone else made (an awaited task, a captured
+    /// exception). When the stack starts there, it does not say who wrote the message.
+    /// </summary>
+    private static readonly string[] RethrowNamespaces =
+    [
+        "System.Runtime.ExceptionServices.", "System.Runtime.CompilerServices.", "System.Threading.Tasks.",
+    ];
+
+    [GeneratedRegex(@"^\s*at\s+(?<method>\S+)")]
+    private static partial Regex FirstFrame();
+
+    /// <summary>
+    /// Whether this exception's own message may leave the device (issue 629): only when its
+    /// type is one of <see cref="SafeMessageTypes"/> <em>and</em> its stack shows that the
+    /// framework threw it. An exception that was never thrown has no stack, so nothing says
+    /// who wrote its message, and it does not go.
+    /// </summary>
+    internal static bool MessageMayLeave(Exception exception)
+    {
+        if (!SafeMessageTypes.Contains(exception.GetType().FullName ?? string.Empty))
+            return false;
+        var frame = FirstFrame().Match(exception.StackTrace ?? string.Empty);
+        if (!frame.Success)
+            return false;
+        var method = frame.Groups["method"].Value;
+        return StartsWithAny(method, FrameworkNamespaces) && !StartsWithAny(method, RethrowNamespaces);
+    }
+
+    private static bool StartsWithAny(string text, string[] prefixes)
+    {
+        foreach (var prefix in prefixes)
+            if (text.StartsWith(prefix, StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
+    private static IEnumerable<Exception> Inner(Exception exception) =>
+        exception is AggregateException many ? many.InnerExceptions
+        : exception.InnerException is { } inner ? [inner]
+        : [];
+
+    // Deeper than any chain the app has shown; a chain that loops must still end.
+    private const int DeepestInner = 8;
+
+    private static bool EveryMessageMayLeave(Exception exception, int depth = 0)
+    {
+        if (depth > DeepestInner || !MessageMayLeave(exception))
+            return false;
+        foreach (var inner in Inner(exception))
+            if (!EveryMessageMayLeave(inner, depth + 1))
+                return false;
+        return true;
+    }
+
+    private static void Describe(Exception exception, StringBuilder text, int depth)
+    {
+        text.Append(exception.GetType().FullName).Append(": ")
+            .Append(MessageMayLeave(exception) ? exception.Message : Withheld);
+        if (exception.StackTrace is { Length: > 0 } stack)
+            text.Append('\n').Append(stack);
+        if (depth >= DeepestInner)
+            return;
+        foreach (var inner in Inner(exception))
+        {
+            text.Append("\n ---> ");
+            Describe(inner, text, depth + 1);
+        }
+    }
+
+    /// <summary>
+    /// An exception goes out whole (type, message, stack) only when every message in it may
+    /// leave (<see cref="MessageMayLeave"/>) and its text holds no email or id. Otherwise it
+    /// cannot go as an exception, whose message the exporter reads itself: it is sent as
+    /// text under the line's message, each exception in it with its type and its stack, and
+    /// with its message only where that one may leave; emails and ids are taken out.
     /// </summary>
     internal static string? ExceptionAsText(Exception? exception)
     {
         if (exception is null)
             return null;
-        var text = exception.ToString();
-        return HasIdentity(text)
-            ? new StringBuilder(exception.GetType().FullName).Append(": ").Append(Text(text)).ToString()
-            : null;
+        if (EveryMessageMayLeave(exception) && !HasIdentity(exception.ToString()))
+            return null;
+        var text = new StringBuilder();
+        Describe(exception, text, depth: 0);
+        return Text(text.ToString());
     }
 }

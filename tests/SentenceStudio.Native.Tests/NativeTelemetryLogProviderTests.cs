@@ -47,6 +47,31 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
         }
     }
 
+    private static Exception ThrownByTheFramework()
+    {
+        try
+        {
+            return new InvalidOperationException(Array.Empty<int>().First().ToString());
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ex;
+        }
+    }
+
+    private static Exception Caught(Action act)
+    {
+        try
+        {
+            act();
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+        throw new InvalidOperationException("The action was expected to throw.");
+    }
+
     [Fact]
     public void AWarningWithItsException_GoesOutWithTheRoleTheBuildAndTheStack()
     {
@@ -54,7 +79,9 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
         using var provider = NativeTelemetryLogProvider.TryCreate(Options(sent))!;
         var logger = provider.CreateLogger("SentenceStudio.Native.Dashboard");
 
-        logger.LogWarning(Thrown("The connection was lost."),
+        // Thrown by the framework, whose message quotes nothing: only such a message goes
+        // out (issue 629). One the app wrote does not; see the tests further down.
+        logger.LogWarning(ThrownByTheFramework(),
             "Native dashboard load was interrupted at {Destination} after {Attempt} tries.", "Dashboard", 2);
         Assert.True(provider.Flush(TimeSpan.FromSeconds(10)));
 
@@ -62,9 +89,11 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
         Assert.Contains("\"ai.cloud.role\":\"" + Role + "\"", payload);
         Assert.Contains("Native dashboard load was interrupted at Dashboard after 2 tries.", payload);
         Assert.Contains("System.InvalidOperationException", payload);
-        Assert.Contains("The connection was lost.", payload);
-        // The stack: the method that threw.
-        Assert.Contains(nameof(Thrown), payload);
+        Assert.Contains("Sequence contains no elements", payload);
+        // As an exception record, not as text.
+        Assert.Contains("\"baseType\":\"ExceptionData\"", payload);
+        // The stack: the method it was thrown under.
+        Assert.Contains(nameof(ThrownByTheFramework), payload);
         Assert.Contains("\"app.version\":\"1.2.3\"", payload);
         Assert.Contains("\"app.build\":\"45\"", payload);
         Assert.Contains("\"app.commit\":\"abc1234\"", payload);
@@ -109,7 +138,9 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
         var payload = sent.Payload();
         Assert.Contains("Sync: Skip conflict [withheld]", payload);
         Assert.Contains("A background task failed and nothing observed it.", payload);
-        Assert.Contains("No profile for [email] ([id]).", payload);
+        // The app wrote that exception's message, so none of it goes (issue 629): its type does.
+        Assert.Contains("System.InvalidOperationException: [withheld]", payload);
+        Assert.DoesNotContain("No profile for", payload);
         Assert.DoesNotContain("learner@example.com", payload);
         Assert.DoesNotContain("example.com", payload);
         Assert.DoesNotContain(profile, payload);
@@ -117,6 +148,161 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
         Assert.DoesNotContain("UserProfile (", payload);
         Assert.DoesNotContain("row 3 says hello", payload);
     }
+
+    // Issue 629. A learner's sentence, with a part in plain letters: the payload is JSON and
+    // may write Hangul as escapes, which a search for the Hangul alone would not find.
+    private const string Sentence = "My grandmother lives in Busan 할머니는 부산에 살아요";
+
+    [Fact]
+    public void AnExceptionTheAppThrew_GoesOutWithItsTypeAndItsStack_WithoutItsMessage()
+    {
+        var sent = new Recorder();
+        using var provider = NativeTelemetryLogProvider.TryCreate(Options(sent))!;
+        var logger = provider.CreateLogger("SentenceStudio.Native.Activities.Writing");
+
+        logger.LogError(Thrown($"The AI could not grade '{Sentence}' for the resource Family Letters."),
+            "Native writing grade failed after {Attempt} tries.", 2);
+        Assert.True(provider.Flush(TimeSpan.FromSeconds(10)));
+
+        var payload = sent.Payload();
+        Assert.DoesNotContain("grandmother", payload);
+        Assert.DoesNotContain("Busan", payload);
+        Assert.DoesNotContain("할머니", payload);
+        Assert.DoesNotContain("Family Letters", payload);
+        Assert.DoesNotContain("could not grade", payload);
+        // What still goes: the line, the exception's type and where it was thrown.
+        Assert.Contains("Native writing grade failed after 2 tries.", payload);
+        Assert.Contains("System.InvalidOperationException: [withheld]", payload);
+        Assert.Contains(nameof(Thrown), payload);
+    }
+
+    [Fact]
+    public void AnExceptionTheAppWrappedAroundTheFrameworks_KeepsOnlyTheFrameworksMessage()
+    {
+        var sent = new Recorder();
+        using var provider = NativeTelemetryLogProvider.TryCreate(Options(sent))!;
+        var logger = provider.CreateLogger("SentenceStudio.Shared.Services.TranscriptFormattingService");
+
+        var wrapped = Caught(() =>
+        {
+            try
+            {
+                Array.Empty<int>().First();
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new Exception($"Failed to polish '{Sentence}': {ex.Message}", ex);
+            }
+        });
+        logger.LogError(wrapped, "Transcript polish failed.");
+        Assert.True(provider.Flush(TimeSpan.FromSeconds(10)));
+
+        var payload = sent.Payload();
+        Assert.Contains("System.Exception: [withheld]", payload);
+        Assert.Contains("System.InvalidOperationException: Sequence contains no elements", payload);
+        Assert.DoesNotContain("grandmother", payload);
+        Assert.DoesNotContain("Failed to polish", payload);
+    }
+
+    /// <summary>
+    /// The framework's own messages that quote the value they failed on: a missing key, a
+    /// key added twice, text that is not a number, a value no enum has.
+    /// </summary>
+    [Fact]
+    public void AFrameworkMessageThatQuotesAValue_DoesNotGoOut()
+    {
+        var sent = new Recorder();
+        using var provider = NativeTelemetryLogProvider.TryCreate(Options(sent))!;
+        var logger = provider.CreateLogger("SentenceStudio.Native.Vocabulary");
+        const string term = "grandmother-term";
+        var byTerm = new Dictionary<string, int> { [term + "-held"] = 1 };
+
+        logger.LogError(Caught(() => _ = byTerm[term + "-missing"]), "A lookup failed.");
+        logger.LogError(Caught(() => byTerm.Add(term + "-held", 2)), "An add failed.");
+        logger.LogError(Caught(() => int.Parse(term + "-number")), "A parse failed.");
+        logger.LogError(Caught(() => Enum.Parse<LogLevel>(term + "-enum")), "An enum parse failed.");
+        Assert.True(provider.Flush(TimeSpan.FromSeconds(10)));
+
+        var payload = sent.Payload();
+        Assert.DoesNotContain(term, payload);
+        Assert.Contains("A lookup failed.", payload);
+        Assert.Contains("System.Collections.Generic.KeyNotFoundException: [withheld]", payload);
+        Assert.Contains("System.ArgumentException: [withheld]", payload);
+        Assert.Contains("System.FormatException: [withheld]", payload);
+    }
+
+    [Fact]
+    public async Task AnExceptionThatWasMadeAndNeverThrownWhereItWasMade_DoesNotSendItsMessage()
+    {
+        var sent = new Recorder();
+        using var provider = NativeTelemetryLogProvider.TryCreate(Options(sent))!;
+        var logger = provider.CreateLogger("SentenceStudio.Native.Vocabulary");
+
+        // Never thrown: no stack says who wrote the message.
+        logger.LogError(new InvalidOperationException($"Made, not thrown: {Sentence}"), "The first line.");
+        // Thrown only by the task that carried it: the stack starts in the framework.
+        Exception? awaited = null;
+        try
+        {
+            await Task.FromException(new InvalidOperationException($"Carried by a task: {Sentence}"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            awaited = ex;
+        }
+        logger.LogError(awaited, "The second line.");
+        // One of several in a background task nobody observed.
+        logger.LogError(new AggregateException(Thrown($"In a task: {Sentence}"), ThrownByTheFramework()),
+            "A background task failed and nothing observed it.");
+        Assert.True(provider.Flush(TimeSpan.FromSeconds(10)));
+
+        var payload = sent.Payload();
+        Assert.Contains("The first line.", payload);
+        Assert.Contains("The second line.", payload);
+        Assert.Contains("System.AggregateException: [withheld]", payload);
+        Assert.Contains("System.InvalidOperationException: Sequence contains no elements", payload);
+        Assert.DoesNotContain("grandmother", payload);
+    }
+
+    [Fact]
+    public void AFrameworkMessageWithAnIdInIt_GoesOutAsTextWithoutTheId()
+    {
+        var sent = new Recorder();
+        using var provider = NativeTelemetryLogProvider.TryCreate(Options(sent))!;
+        var logger = provider.CreateLogger("SentenceStudio.Native.Dashboard");
+        const string id = "7f1c1d0e5b7a4a529d0c2f6f3b1a9e11";
+
+        logger.LogError(
+            Caught(() => Type.GetType($"No.Such.Type_{id}, System.Private.CoreLib", throwOnError: true)),
+            "A type could not be loaded.");
+        Assert.True(provider.Flush(TimeSpan.FromSeconds(10)));
+
+        var payload = sent.Payload();
+        Assert.Contains("System.TypeLoadException: Could not", payload);
+        Assert.Contains("No.Such.Type_[id]", payload);
+        Assert.DoesNotContain(id, payload);
+    }
+
+    [Fact]
+    public void AMessageMayLeave_OnlyFromAListedTypeTheFrameworkThrew()
+    {
+        // Whole, as an exception: nothing to send as text.
+        Assert.Null(NativeTelemetryScrub.ExceptionAsText(ThrownByTheFramework()));
+        // The app threw it.
+        Assert.StartsWith("System.InvalidOperationException: [withheld]",
+            NativeTelemetryScrub.ExceptionAsText(Thrown("The app's own words.")));
+        // Never thrown.
+        Assert.Equal("System.InvalidOperationException: [withheld]",
+            NativeTelemetryScrub.ExceptionAsText(new InvalidOperationException("Made, not thrown.")));
+        // The framework threw it, and its type quotes the value it failed on.
+        Assert.StartsWith("System.FormatException: [withheld]",
+            NativeTelemetryScrub.ExceptionAsText(Caught(() => int.Parse("not a number"))));
+        // A type of the app's own, whatever it says.
+        Assert.Contains("AppOwnException: [withheld]",
+            NativeTelemetryScrub.ExceptionAsText(Caught(() => throw new AppOwnException("A title."))));
+    }
+
+    private sealed class AppOwnException(string message) : Exception(message);
 
     [Fact]
     public void WithNoConnectionString_NothingIsRegistered()
