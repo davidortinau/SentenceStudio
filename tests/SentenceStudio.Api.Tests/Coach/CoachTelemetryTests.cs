@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Api.Coach.Agents;
 using SentenceStudio.Api.Coach.Runtime;
 using SentenceStudio.Api.Coach.Telemetry;
@@ -381,6 +384,381 @@ public class CoachTelemetryTests
         turn.Status.Should().Be(SentenceStudio.Api.Coach.Application.CoachOperationStatus.RunCancelled);
         capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle()
             .Which.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle()
+            .Which.Value.Should().Be(700);
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle()
+            .Which.Value.Should().Be(90);
+    }
+
+    // ------------------------------------------------- the run's own span (issue 476)
+
+    [Fact]
+    public async Task A_run_that_completed_says_so_on_its_span_with_its_tool_calls_and_tokens()
+    {
+        using var capture = new TelemetryCapture();
+        using var telemetry = new CoachTelemetry();
+        var coach = RunSpanCoach(telemetry, new RunSpanChatClient(
+            ToolCall(CoachToolNames.GetPracticeBalance, inputTokens: 400, outputTokens: 20),
+            Answer(NoChangeJson, inputTokens: 500, outputTokens: 60)));
+
+        var result = await coach.RunTurnAsync(RunSpanRequest());
+
+        result.Outcome.Should().Be(CoachAgentOutcome.Completed);
+        result.Usage.Should().Be(new CoachRunUsage(900, 80, 0m));
+
+        var run = capture.Activities.Should()
+            .ContainSingle(a => a.OperationName == CoachTelemetry.RunActivityName).Subject;
+        run.GetTagItem(CoachTelemetryTags.Implementation).Should().Be(nameof(CoachImplementation.Baseline));
+        run.GetTagItem(CoachTelemetryTags.StopReason).Should().Be(nameof(CoachStopReason.Completed));
+        run.GetTagItem(CoachTelemetryTags.ToolCalls).Should().Be(1);
+        run.GetTagItem(CoachTelemetryTags.InputTokens).Should().Be(900L);
+        run.GetTagItem(CoachTelemetryTags.OutputTokens).Should().Be(80L);
+        run.GetTagItem(CoachTelemetryTags.DurationMs).Should().BeOfType<long>();
+        run.Status.Should().Be(ActivityStatusCode.Ok);
+
+        // Nothing prices a run yet, and a span that said 0 would read as a run that was free.
+        run.GetTagItem(CoachTelemetryTags.EstimatedCostUsd).Should().BeNull();
+
+        capture.ActivityTagNames.Should().BeSubsetOf(CoachTelemetryTags.AllowedActivityTags);
+        capture.TagValues.Should().OnlyContain(v => IsLowCardinalityValue(v));
+
+        // The span is the run's. The run metrics are the turn's and stay with the session
+        // service, once per turn: a run on its own records none of them.
+        capture.Measurements.Select(m => m.Instrument).Should().NotContain(
+            new[] { "coach.runs", "coach.run.duration", "coach.tokens.input", "coach.tokens.output" });
+    }
+
+    [Theory]
+    [InlineData("this is not json", false, nameof(CoachStopReason.ValidationFailed))]
+    [InlineData("", true, nameof(CoachStopReason.OutputTokenLimit))]
+    public async Task A_run_whose_answer_could_not_be_read_says_why_on_its_span_with_what_it_spent(
+        string text, bool stoppedAtTheCap, string expectedStopReason)
+    {
+        using var capture = new TelemetryCapture();
+        using var telemetry = new CoachTelemetry();
+        var answer = Answer(text, inputTokens: 700, outputTokens: 90);
+        answer.FinishReason = stoppedAtTheCap ? ChatFinishReason.Length : ChatFinishReason.Stop;
+        var coach = RunSpanCoach(telemetry, new RunSpanChatClient(answer));
+
+        var result = await coach.RunTurnAsync(RunSpanRequest());
+
+        result.Intent.Should().BeNull();
+        var run = capture.Activities.Should()
+            .ContainSingle(a => a.OperationName == CoachTelemetry.RunActivityName).Subject;
+        run.GetTagItem(CoachTelemetryTags.StopReason).Should().Be(expectedStopReason);
+        run.GetTagItem(CoachTelemetryTags.ToolCalls).Should().Be(0);
+        run.GetTagItem(CoachTelemetryTags.InputTokens).Should().Be(700L);
+        run.GetTagItem(CoachTelemetryTags.OutputTokens).Should().Be(90L);
+        run.Status.Should().Be(ActivityStatusCode.Error);
+        capture.ActivityTagNames.Should().BeSubsetOf(CoachTelemetryTags.AllowedActivityTags);
+    }
+
+    [Fact]
+    public async Task A_run_that_was_cancelled_says_so_on_its_span()
+    {
+        using var capture = new TelemetryCapture();
+        using var telemetry = new CoachTelemetry();
+        var coach = RunSpanCoach(telemetry, new RunSpanChatClient(Answer(NoChangeJson, 1, 1)));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        var result = await coach.RunTurnAsync(RunSpanRequest(), cancelled.Token);
+
+        result.Outcome.Should().Be(CoachAgentOutcome.Cancelled);
+        var run = capture.Activities.Should()
+            .ContainSingle(a => a.OperationName == CoachTelemetry.RunActivityName).Subject;
+        run.GetTagItem(CoachTelemetryTags.StopReason).Should().Be(nameof(CoachStopReason.Cancelled));
+        run.GetTagItem(CoachTelemetryTags.InputTokens).Should().Be(0L);
+        run.GetTagItem(CoachTelemetryTags.OutputTokens).Should().Be(0L);
+        run.Status.Should().Be(ActivityStatusCode.Error);
+    }
+
+    [Fact]
+    public async Task A_run_that_ran_out_of_time_says_so_on_its_span()
+    {
+        using var capture = new TelemetryCapture();
+        using var telemetry = new CoachTelemetry();
+        var coach = RunSpanCoach(
+            telemetry,
+            new RunSpanChatClient { NeverAnswers = true },
+            new CoachOptions { Enabled = true, RequestTimeoutSeconds = 1 });
+
+        var result = await coach.RunTurnAsync(RunSpanRequest());
+
+        result.Outcome.Should().Be(CoachAgentOutcome.Timeout);
+        var run = capture.Activities.Should()
+            .ContainSingle(a => a.OperationName == CoachTelemetry.RunActivityName).Subject;
+        run.GetTagItem(CoachTelemetryTags.StopReason).Should().Be(nameof(CoachStopReason.Timeout));
+        run.Status.Should().Be(ActivityStatusCode.Error);
+    }
+
+    [Fact]
+    public async Task A_run_whose_tool_call_failed_still_counts_the_call_on_its_span()
+    {
+        using var capture = new TelemetryCapture();
+        using var telemetry = new CoachTelemetry();
+        var coach = RunSpanCoach(
+            telemetry,
+            new RunSpanChatClient(
+                ToolCall(CoachToolNames.GetPracticeBalance, inputTokens: 400, outputTokens: 20),
+                Answer(NoChangeJson, inputTokens: 500, outputTokens: 60)),
+            toolFails: true);
+
+        var result = await coach.RunTurnAsync(RunSpanRequest());
+
+        // The model is told that the read failed and answers without it, so the run completes.
+        // The count is of calls made, whether or not they answered.
+        result.Outcome.Should().Be(CoachAgentOutcome.Completed);
+        var run = capture.Activities.Should()
+            .ContainSingle(a => a.OperationName == CoachTelemetry.RunActivityName).Subject;
+        run.GetTagItem(CoachTelemetryTags.StopReason).Should().Be(nameof(CoachStopReason.Completed));
+        run.GetTagItem(CoachTelemetryTags.ToolCalls).Should().Be(1);
+        run.GetTagItem(CoachTelemetryTags.InputTokens).Should().Be(900L);
+        capture.ActivityTagNames.Should().BeSubsetOf(CoachTelemetryTags.AllowedActivityTags);
+    }
+
+    [Fact]
+    public async Task A_run_that_was_not_made_because_its_saved_session_could_not_be_read_claims_no_ending_on_its_span()
+    {
+        using var capture = new TelemetryCapture();
+        using var telemetry = new CoachTelemetry();
+        var client = new RunSpanChatClient(Answer(NoChangeJson, 1, 1));
+        var coach = RunSpanCoach(telemetry, client);
+
+        var result = await coach.RunTurnAsync(RunSpanRequest() with { AgentSessionJson = "not a session" });
+
+        // The turn goes back to be rebuilt from the ledger and is run again, under a span of
+        // its own. This one made no model call, so it has no stop reason and no verdict.
+        result.RequiresRebuild.Should().BeTrue();
+        client.CallCount.Should().Be(0);
+        var run = capture.Activities.Should()
+            .ContainSingle(a => a.OperationName == CoachTelemetry.RunActivityName).Subject;
+        run.GetTagItem(CoachTelemetryTags.RebuildReason).Should().Be("deserialization_fallback");
+        run.GetTagItem(CoachTelemetryTags.StopReason).Should().BeNull();
+        run.Status.Should().Be(ActivityStatusCode.Unset);
+        capture.ActivityTagNames.Should().BeSubsetOf(CoachTelemetryTags.AllowedActivityTags);
+    }
+
+    private const string NoChangeJson = """{"Kind":"NoChange","CoachMessage":"ok"}""";
+
+    /// <summary>
+    /// The plain-agent arm over a scripted model, as <see cref="BaselineLearningCoachTests"/>
+    /// builds it, but on the telemetry instance the test listens to.
+    /// </summary>
+    private static BaselineLearningCoach RunSpanCoach(
+        CoachTelemetry telemetry, IChatClient chatClient, CoachOptions? coachOptions = null, bool toolFails = false)
+    {
+        var provider = new ServiceCollection().AddSingleton(chatClient).BuildServiceProvider();
+        var options = new TestOptionsMonitor<CoachOptions>(coachOptions ?? new CoachOptions { Enabled = true });
+
+        return new BaselineLearningCoach(
+            new CoachAgentFactory(provider, options, NullLoggerFactory.Instance),
+            new RunSpanToolFactory(toolFails),
+            options,
+            telemetry,
+            NullLogger<BaselineLearningCoach>.Instance);
+    }
+
+    private static CoachAgentTurnRequest RunSpanRequest() => new()
+    {
+        SessionId = "session-1",
+        LearnerText = "hello",
+        ActiveConstraints = new CoachConstraintSetDto
+        {
+            AvailableMinutes = 20,
+            AudioAllowed = true,
+            SpeechAllowed = true,
+            TypingAllowed = true,
+            EnergyLevel = CoachEnergyLevel.Normal
+        },
+        ClarificationsRemaining = 2,
+        UserLocalDate = new DateOnly(2026, 8, 14)
+    };
+
+    private static ChatResponse Answer(string text, long inputTokens, long outputTokens) =>
+        new(new ChatMessage(ChatRole.Assistant, text))
+        {
+            Usage = new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = outputTokens }
+        };
+
+    private static ChatResponse ToolCall(string toolName, long inputTokens, long outputTokens) =>
+        new(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call-1", toolName)]))
+        {
+            FinishReason = ChatFinishReason.ToolCalls,
+            Usage = new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = outputTokens }
+        };
+
+    /// <summary>A model that gives its scripted responses in order, each with its token usage.</summary>
+    private sealed class RunSpanChatClient(params ChatResponse[] script) : IChatClient
+    {
+        private readonly Queue<ChatResponse> _script = new(script);
+
+        public int CallCount { get; private set; }
+
+        /// <summary>Waits for the run's own timeout instead of answering.</summary>
+        public bool NeverAnswers { get; init; }
+
+        public async Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            CallCount++;
+            if (NeverAnswers)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+
+            return _script.Dequeue();
+        }
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("The coach never streams in version 1.");
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    /// <summary>The production tool names with no data access; each call answers or fails as told.</summary>
+    private sealed class RunSpanToolFactory(bool fails) : SentenceStudio.Api.Coach.Tools.ICoachToolFactory
+    {
+        public IReadOnlyList<AIFunction> CreateTools() =>
+            SentenceStudio.Api.Coach.Tools.CoachToolNames.All
+                .Select(name => AIFunctionFactory.Create(
+                    () => fails
+                        ? throw new SentenceStudio.Api.Coach.Tools.CoachToolException(
+                            SentenceStudio.Api.Coach.Tools.CoachToolFailureKind.DataAccess, name, "The read failed.")
+                        : "stub",
+                    new AIFunctionFactoryOptions { Name = name, Description = $"Reads {name}." }))
+                .ToList();
+    }
+
+    // ------------------------------- a turn that fails after the model answered (issue 475)
+
+    [Fact]
+    public async Task A_turn_that_fails_while_the_reply_is_applied_is_recorded_once_as_a_failed_run_with_its_tokens()
+    {
+        using var harness = new CoachConversationHarness();
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(
+            Reply("Nothing to change.", inputTokens: 1_200, outputTokens: 340, estimatedCostUsd: 0.0125m));
+
+        // The plan cannot be read from the moment the model is in its call: the model answers,
+        // its tokens are charged, and the read made while the reply is applied throws.
+        harness.Coach.OnRun = _ =>
+        {
+            harness.App.PlanService.SnapshotFault = new InvalidOperationException("The plan could not be read.");
+            return Task.CompletedTask;
+        };
+        using var capture = new TelemetryCapture();
+
+        var act = () => harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = "Is there anything to change?" },
+            new SentenceStudio.Api.Coach.Application.CoachTurnExecutionContext { BypassProcessIdempotency = true },
+            CancellationToken.None);
+
+        // The turn ends as it did before: the exception reaches the caller.
+        (await act.Should().ThrowAsync<InvalidOperationException>())
+            .WithMessage("The plan could not be read.");
+        harness.Coach.RunCount.Should().Be(2);
+
+        var run = capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle().Subject;
+        run.Value.Should().Be(1);
+        run.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+        run.Tags[CoachTelemetryTags.Outcome].Should().Be(nameof(CoachTurnStatus.Failed));
+        run.Tags[CoachTelemetryTags.Implementation].Should().Be(nameof(CoachImplementation.Baseline));
+
+        capture.Measurements.Where(m => m.Instrument == "coach.run.duration").Should().ContainSingle()
+            .Which.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+
+        var input = capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle().Subject;
+        input.Value.Should().Be(1_200);
+        input.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+
+        var output = capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle().Subject;
+        output.Value.Should().Be(340);
+        output.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+
+        var cost = capture.Measurements.Where(m => m.Instrument == "coach.cost.estimated").Should().ContainSingle().Subject;
+        cost.Value.Should().Be(0.0125);
+        cost.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+
+        capture.MetricTagNames.Should().BeSubsetOf(CoachTelemetryTags.AllowedMetricTags);
+    }
+
+    [Fact]
+    public async Task A_turn_whose_token_is_cancelled_while_the_reply_is_applied_is_recorded_once_as_a_cancelled_run_with_its_tokens()
+    {
+        // The cancel check says no and the turn's token is cancelled just after it (the worker
+        // loses its lease between the check and the first write), so applying the reply throws.
+        using var harness = new CoachConversationHarness();
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(Reply("Nothing to change.", inputTokens: 700, outputTokens: 90, estimatedCostUsd: 0m));
+        using var lease = new CancellationTokenSource();
+        using var capture = new TelemetryCapture();
+
+        var act = () => harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = "Is there anything to change?" },
+            new SentenceStudio.Api.Coach.Application.CoachTurnExecutionContext
+            {
+                BypassProcessIdempotency = true,
+                IsCancelRequested = _ =>
+                {
+                    lease.Cancel();
+                    return new ValueTask<bool>(false);
+                }
+            },
+            lease.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+
+        var run = capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle().Subject;
+        run.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+        run.Tags[CoachTelemetryTags.Outcome].Should().Be(nameof(CoachTurnStatus.Incomplete));
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle()
+            .Which.Value.Should().Be(700);
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle()
+            .Which.Value.Should().Be(90);
+    }
+
+    [Fact]
+    public async Task A_turn_whose_cancel_check_fails_after_the_model_answered_is_recorded_once_as_a_failed_run_with_its_tokens()
+    {
+        // The cancel check reads the database, after the charge: it can fail too.
+        using var harness = new CoachConversationHarness();
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(Reply("Nothing to change.", inputTokens: 700, outputTokens: 90, estimatedCostUsd: 0m));
+        using var capture = new TelemetryCapture();
+
+        var act = () => harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = "Is there anything to change?" },
+            new SentenceStudio.Api.Coach.Application.CoachTurnExecutionContext
+            {
+                BypassProcessIdempotency = true,
+                IsCancelRequested = _ => ValueTask.FromException<bool>(
+                    new InvalidOperationException("The cancel request could not be read."))
+            },
+            CancellationToken.None);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>())
+            .WithMessage("The cancel request could not be read.");
+
+        var run = capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle().Subject;
+        run.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+        run.Tags[CoachTelemetryTags.Outcome].Should().Be(nameof(CoachTurnStatus.Failed));
         capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle()
             .Which.Value.Should().Be(700);
         capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle()

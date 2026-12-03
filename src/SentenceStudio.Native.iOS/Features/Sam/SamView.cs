@@ -399,6 +399,17 @@ internal static class SamView
     /// every phone the English titles wrapped to two lines. Where the two do not fit one row
     /// (a 330-point screen in English, the largest text) the report link goes under Copy, so
     /// neither title wraps.
+    /// <para>
+    /// Issue 472: where the row has stacked, each link is at the leading edge, not in the
+    /// middle, and takes a tap only on its own glyph and title, as the web's links do. The
+    /// column (the bridge's FittingStackLayout) offers each child the whole width and centres
+    /// it. What takes that width is not the link's button but the frame around it
+    /// (SourceUiStyle.TextLinkButton gives the button, or in brite and sketchy the row around
+    /// it, a leading flexible width); the button inside stays as wide as its label, and the
+    /// bridge takes a button's tap on its label's bounds. The caption after a report is a
+    /// text with no such frame, so it is given a leading flexible width here (issue 392).
+    /// The view test named for issue 472 pins both boxes.
+    /// </para>
     /// </remarks>
     private static IEnumerable<SwiftView> MessageActions(SourceUiStyle style, NativeSamState state,
         NativeSamEntry entry, int index, Func<string, string> text, SamMessageActions actions)

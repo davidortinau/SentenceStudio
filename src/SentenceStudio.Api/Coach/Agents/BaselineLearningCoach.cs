@@ -82,7 +82,7 @@ public sealed class BaselineLearningCoach : ILearningCoach
 
         // The turn body is shared with the harness arm so the two arms cannot drift.
         var result = await CoachAgentTurnRunner
-            .RunAsync(agent, request, _options.CurrentValue, Implementation, _telemetry, _logger, cancellationToken)
+            .RunAsync(agent, request, _options.CurrentValue, Implementation, toolBudget, _telemetry, _logger, cancellationToken)
             .ConfigureAwait(false);
 
         // Logged rather than measured: the approved metric dimensions are a closed set, and a

@@ -895,10 +895,30 @@ internal sealed partial class ApplicationScene : IDisposable
             _app.ForgetVocabularyPageWidth();
             _app.ForgetResourcesPageWidth();
         }
+        var systemTextSizeChanged = _dynamicType != dynamicType;
         _style.ViewportWidth = width;
         _dynamicType = dynamicType;
         _style.DynamicType = dynamicType;
         SourceUiStyle.RefreshTypography(_root, _app.Appearance, width);
+        // Submit and Next choose their padding by the system's text size when they are built
+        // (issue 365), so the open quiz page is drawn again at the new size (issue 466) and
+        // does not wait for the next publish with a label wrapped inside the word. UpdateQuiz
+        // finds the other size in the mounted page's source and replaces the page; the new
+        // one takes the typed answer and the focus from the controller. A width alone draws
+        // nothing here. Nor does a size under a learner who is in a sentence turn's editor:
+        // nothing on that page is chosen by the size when it is built, and a new editor
+        // never asks for the keyboard (issue 444), so the page stays with its draft and its
+        // focus, and its source takes the new size (QuizPageSource.KeptThroughSystemTextSize).
+        if (systemTextSizeChanged && _quizSlot is not null && _app.IsQuizOpen)
+        {
+            if (QuizPageSource.KeptThroughSystemTextSize(_quizPageSource,
+                    Find(_quizSlot, QuizSentenceView.InputId), dynamicType) is { } kept)
+                _quizPageSource = kept;
+            else if (_updating)
+                _updateRequested = true;
+            else
+                UpdateQuiz();
+        }
         // Word Association's Next or Finish round keeps its own width only up to the system's
         // default text size (issue 463). An open round's button is changed where it is: the
         // bar is not drawn again, so the clue being typed and its focus stay.

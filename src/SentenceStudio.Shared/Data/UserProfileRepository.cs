@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -615,29 +614,5 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
             _logger.LogError(ex, "Error occurred in DeleteAsync");
             return -1;
         }
-    }
-
-    public async Task SaveDisplayCultureAsync(string culture)
-    {
-        // Map culture code to display language
-        string displayLanguage = culture.StartsWith("en") ? "English" : "Korean";
-
-        var profile = await GetAsync();
-        if (profile is null)
-        {
-            profile = new UserProfile
-            {
-                DisplayLanguage = displayLanguage
-            };
-        }
-        else
-        {
-            profile.DisplayLanguage = displayLanguage;
-        }
-
-        await SaveAsync(profile);
-
-        // Also update the LocalizationManager to reflect changes immediately
-        LocalizationManager.Instance.SetCulture(new CultureInfo(culture));
     }
 }
