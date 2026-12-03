@@ -577,10 +577,12 @@ public sealed class NativeWritingPresenterTests
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            foreach (var word in await db.VocabularyWords
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): these are rows from before that.
+            foreach (var word in await db.VocabularyWords.AsNoTracking()
                          .Where(item => item.UserProfileId == NativeSliceFixture.UserA).ToListAsync())
-                word.TargetLanguageTerm = $" {word.TargetLanguageTerm}\n";
-            await db.SaveChangesAsync();
+                await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                    db, word.Id, $" {word.TargetLanguageTerm}\n", word.NativeLanguageTerm!);
         }
         await SignInAsync(fixture, NativeSliceFixture.EmailA);
         using var writing = Presenter(fixture, new FakeWritingAi());
@@ -612,27 +614,37 @@ public sealed class NativeWritingPresenterTests
                 new VocabularyWord
                 {
                     Id = "shown-by-target", TargetLanguageTerm = "죽다",
-                    NativeLanguageTerm = "  to die\n ", Language = "Korean", UserProfileId = owner
+                    NativeLanguageTerm = "to die", Language = "Korean", UserProfileId = owner
                 },
                 new VocabularyWord
                 {
-                    Id = "shown-by-meaning", TargetLanguageTerm = " 부엌\n",
+                    Id = "shown-by-meaning", TargetLanguageTerm = "부엌",
                     NativeLanguageTerm = "kitchen", Language = "Korean", UserProfileId = owner
                 },
                 // Another learner's words with the same terms are never the ones shown.
                 new VocabularyWord
                 {
                     Id = "other-by-target", TargetLanguageTerm = "죽다",
-                    NativeLanguageTerm = " theirs\n", Language = "Korean",
+                    NativeLanguageTerm = "theirs", Language = "Korean",
                     UserProfileId = NativeSliceFixture.UserB
                 },
                 new VocabularyWord
                 {
-                    Id = "other-by-meaning", TargetLanguageTerm = " theirs\n",
+                    Id = "other-by-meaning", TargetLanguageTerm = "theirs",
                     NativeLanguageTerm = "kitchen", Language = "Korean",
                     UserProfileId = NativeSliceFixture.UserB
                 });
             await db.SaveChangesAsync();
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): these are rows from before that.
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, "shown-by-target", "죽다", "  to die\n ");
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, "shown-by-meaning", " 부엌\n", "kitchen");
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, "other-by-target", "죽다", " theirs\n");
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, "other-by-meaning", " theirs\n", "kitchen");
         }
         await SignInAsync(fixture, NativeSliceFixture.EmailA);
         var ai = new FakeWritingAi();

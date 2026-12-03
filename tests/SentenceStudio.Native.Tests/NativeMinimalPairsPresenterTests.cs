@@ -85,10 +85,9 @@ public sealed class NativeMinimalPairsPresenterTests
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var word = await db.VocabularyWords.SingleAsync(item => item.Id == wordId);
-            word.TargetLanguageTerm = " 죽다\n";
-            word.NativeLanguageTerm = "  to die\n";
-            await db.SaveChangesAsync();
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): this is a row from before that.
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(db, wordId, " 죽다\n", "  to die\n");
         }
         var pairId = await InsertPairAsync(fixture, UserA, 0, 1);
         // Another learner's pair is not listed.
