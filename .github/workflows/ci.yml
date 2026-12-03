@@ -367,6 +367,62 @@ jobs:
           path: test-results/**/*.trx
           reporter: dotnet-trx
 
+  test-reflection-free-json:
+    name: Test (ReflectionFreeJson.Tests)
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # This project sets JsonSerializerIsReflectionEnabledByDefault=false, as the
+      # NativeAOT heads do, and runs the real auth and sync-resend request paths.
+      - name: Setup .NET 11 preview SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: 'preview'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-reflfree-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-reflfree-
+            ${{ runner.os }}-nuget-
+
+      - name: Disable dev-only local NuGet source
+        run: dotnet nuget disable source localnugets --configfile src/NuGet.config
+
+      - name: Restore & build reflection-free JSON tests
+        run: |
+          dotnet restore tests/SentenceStudio.ReflectionFreeJson.Tests/SentenceStudio.ReflectionFreeJson.Tests.csproj --configfile src/NuGet.config -p:IncludeMobileTargets=false -p:Configuration=Release
+          dotnet build tests/SentenceStudio.ReflectionFreeJson.Tests/SentenceStudio.ReflectionFreeJson.Tests.csproj --no-restore -c Release -p:IncludeMobileTargets=false
+
+      - name: Run reflection-free JSON tests
+        run: >
+          dotnet test tests/SentenceStudio.ReflectionFreeJson.Tests/SentenceStudio.ReflectionFreeJson.Tests.csproj
+          --no-build -c Release
+          -p:IncludeMobileTargets=false
+          --logger "trx;LogFileName=reflection-free-json-tests.trx"
+          --results-directory ./test-results
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-reflection-free-json
+          path: test-results/
+
+      - name: Publish test report
+        uses: dorny/test-reporter@v1
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: Reflection-Free JSON Test Results
+          path: test-results/**/*.trx
+          reporter: dotnet-trx
+
   test-webapp:
     name: Test (WebApp.Tests)
     runs-on: ubuntu-latest

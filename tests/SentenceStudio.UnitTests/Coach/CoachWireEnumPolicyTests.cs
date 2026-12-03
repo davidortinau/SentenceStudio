@@ -242,6 +242,27 @@ public class CoachWireEnumPolicyTests
     }
 
     [Fact]
+    public void An_annotated_enum_missing_from_the_registry_is_refused_on_every_head()
+    {
+        // The old MakeGenericType fallback made this pass under JIT and fail only on NativeAOT.
+        var factory = new TolerantWireEnumConverterFactory();
+
+        factory.CanConvert(typeof(UnregisteredWireEnum)).Should().BeTrue();
+        factory.Invoking(f => f.CreateConverter(typeof(UnregisteredWireEnum), WireJson.Client))
+            .Should().Throw<NotSupportedException>();
+        factory.Invoking(f => f.CreateConverter(typeof(UnregisteredWireEnum?), WireJson.Client))
+            .Should().Throw<NotSupportedException>();
+    }
+
+    [WireEnumFallback(nameof(Unknown), WireEnumFallbackKind.SafeZero,
+        "Test-only enum that is deliberately not in the registry.")]
+    public enum UnregisteredWireEnum
+    {
+        Unknown = 0,
+        Known = 1
+    }
+
+    [Fact]
     public void No_reachable_enum_has_two_members_that_differ_only_in_case()
     {
         // The tolerant converter reads names case-insensitively, so a proxy that lower-cased a

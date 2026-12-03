@@ -58,13 +58,11 @@ public sealed class TolerantWireEnumConverterFactory : JsonConverterFactory
         if (TolerantWireEnumRegistry.TryCreate(typeToConvert, out var registered))
             return registered!;
 
-        var underlying = Nullable.GetUnderlyingType(typeToConvert);
-
-        var converterType = underlying is null
-            ? typeof(TolerantWireEnumConverter<>).MakeGenericType(typeToConvert)
-            : typeof(NullableTolerantWireEnumConverter<>).MakeGenericType(underlying);
-
-        return (JsonConverter)Activator.CreateInstance(converterType)!;
+        // No MakeGenericType fallback: NativeAOT cannot make the converter for an enum it did not
+        // see, so an unregistered enum must fail on every head, not only on the AOT heads.
+        throw new NotSupportedException(
+            $"{typeToConvert} is annotated with {nameof(WireEnumFallbackAttribute)} but is not in "
+            + $"{nameof(TolerantWireEnumRegistry)}. Add it there.");
     }
 }
 

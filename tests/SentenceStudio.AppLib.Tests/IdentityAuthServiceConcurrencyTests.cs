@@ -81,7 +81,7 @@ public class IdentityAuthServiceConcurrencyTests
     /// <summary>
     /// In-memory stub for ISecureStorageService.
     /// </summary>
-    internal sealed class InMemorySecureStorageService : ISecureStorageService
+    private class InMemorySecureStorageService : ISecureStorageService
     {
         private readonly Dictionary<string, string> _store = new();
 
