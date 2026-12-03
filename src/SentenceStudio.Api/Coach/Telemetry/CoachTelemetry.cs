@@ -93,7 +93,8 @@ public sealed class CoachTelemetry : IDisposable
     }
 
     /// <summary>
-    /// Starts the span for one coach run. Returns null when nothing is listening.
+    /// Starts the span for one coach run. Returns null when nothing is listening. How the run
+    /// ended is written on it by <see cref="RecordRunSpan"/>.
     /// </summary>
     public Activity? StartRun(CoachImplementation implementation)
     {
@@ -178,6 +179,52 @@ public sealed class CoachTelemetry : IDisposable
     }
 
     /// <summary>
+    /// Writes how one model run ended on its own span: why it stopped, how long it took, the
+    /// tool calls it made and the tokens it spent, with the status Ok for a run that completed
+    /// and Error for any other.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The span only. The run metrics belong to the turn and are recorded once per turn by
+    /// <see cref="RecordRunCompleted"/>, which also counts a second model call into the same
+    /// run; recording them here as well would count every run twice.
+    /// </para>
+    /// <para>
+    /// The stop reason is the run's, not the turn's: a run that completed can still become a
+    /// turn that asked a question or failed validation, and that is what the metrics say. For
+    /// the same reason there is no <see cref="CoachTelemetryTags.Outcome"/> here, which is the
+    /// turn's status. The cost is written only when there is one, so that a run nothing priced
+    /// does not read as a run that was free.
+    /// </para>
+    /// </remarks>
+    public void RecordRunSpan(
+        Activity? activity,
+        CoachStopReason stopReason,
+        TimeSpan duration,
+        int toolCalls,
+        CoachRunUsage usage)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        SetActivityTag(activity, CoachTelemetryTags.StopReason, stopReason);
+        SetActivityTag(activity, CoachTelemetryTags.DurationMs, (long)duration.TotalMilliseconds);
+        SetActivityTag(activity, CoachTelemetryTags.ToolCalls, toolCalls);
+        SetActivityTag(activity, CoachTelemetryTags.InputTokens, usage.InputTokens);
+        SetActivityTag(activity, CoachTelemetryTags.OutputTokens, usage.OutputTokens);
+
+        if (usage.EstimatedCostUsd > 0m)
+        {
+            SetActivityTag(activity, CoachTelemetryTags.EstimatedCostUsd, usage.EstimatedCostUsd);
+        }
+
+        activity.SetStatus(
+            stopReason == CoachStopReason.Completed ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
+    }
+
+    /// <summary>
     /// Records a run that never started because a budget or concurrency limit refused it.
     /// </summary>
     public void RecordRunDenied(CoachImplementation implementation, CoachStopReason stopReason)
@@ -255,14 +302,20 @@ public sealed class CoachTelemetry : IDisposable
 
     /// <summary>
     /// Records a session restoration event with a low-cardinality rebuild reason.
-    /// Content-free — no conversation, learner, or session identifiers.
+    /// Content-free — no conversation, learner, or session identifiers. Given the span of the
+    /// run that met it, the reason is written there too.
     /// </summary>
-    public void RecordSessionRestoration(string rebuildReason)
+    public void RecordSessionRestoration(string rebuildReason, Activity? activity = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rebuildReason);
         _sessionRestorations.Add(
             1,
             CoachTelemetryTags.MetricTag(CoachTelemetryTags.RebuildReason, rebuildReason));
+
+        if (activity is not null)
+        {
+            SetActivityTag(activity, CoachTelemetryTags.RebuildReason, rebuildReason);
+        }
     }
 
     /// <summary>Sets one allow-listed tag on a span.</summary>

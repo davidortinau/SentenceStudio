@@ -5,6 +5,7 @@ using Microsoft.Extensions.AI;
 using SentenceStudio.Api.Coach.Runtime;
 using SentenceStudio.Api.Coach.Telemetry;
 using SentenceStudio.Api.Coach.Tools;
+using SentenceStudio.Contracts.Coach;
 using SentenceStudio.Contracts.Coach.Intent;
 
 namespace SentenceStudio.Api.Coach.Agents;
@@ -33,11 +34,16 @@ public static class CoachAgentTurnRunner
     public static JsonSerializerOptions IntentSerializerOptions { get; } = new(AIJsonUtilities.DefaultOptions);
 
     /// <summary>Runs exactly one turn against an already-built agent.</summary>
+    /// <param name="toolBudget">
+    /// The budget the arm wrapped this turn's tools in. The runner only reads its count, for the
+    /// run's span.
+    /// </param>
     public static async Task<CoachAgentTurnResult> RunAsync(
         AIAgent agent,
         CoachAgentTurnRequest request,
         CoachOptions options,
         CoachImplementation implementation,
+        CoachToolCallBudget toolBudget,
         CoachTelemetry telemetry,
         ILogger logger,
         CancellationToken cancellationToken)
@@ -45,6 +51,7 @@ public static class CoachAgentTurnRunner
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(toolBudget);
         ArgumentNullException.ThrowIfNull(telemetry);
         ArgumentNullException.ThrowIfNull(logger);
 
@@ -54,9 +61,42 @@ public static class CoachAgentTurnRunner
         using var activity = telemetry.StartRun(implementation);
         var stopwatch = Stopwatch.StartNew();
 
+        var result = await RunCoreAsync(
+                agent, request, telemetry, logger, activity, stopwatch, timeoutSource.Token, cancellationToken)
+            .ConfigureAwait(false);
+
+        // A turn sent back to be rebuilt made no model call: its span has the rebuild reason
+        // and claims no ending. Every other result is how a run ended, and the span says so
+        // here, once, whichever return or catch below produced it. Until this was written the
+        // span carried its implementation and nothing else (issue 476).
+        if (!result.RequiresRebuild)
+        {
+            telemetry.RecordRunSpan(
+                activity,
+                result.Outcome == CoachAgentOutcome.Completed
+                    ? CoachStopReason.Completed
+                    : result.Outcome.ToIncompleteStopReason(),
+                stopwatch.Elapsed,
+                toolBudget.Used,
+                result.Usage);
+        }
+
+        return result;
+    }
+
+    private static async Task<CoachAgentTurnResult> RunCoreAsync(
+        AIAgent agent,
+        CoachAgentTurnRequest request,
+        CoachTelemetry telemetry,
+        ILogger logger,
+        Activity? activity,
+        Stopwatch stopwatch,
+        CancellationToken timeoutToken,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            var (session, deserializationFailed) = await ResumeOrCreateSessionAsync(agent, request.AgentSessionJson, timeoutSource.Token)
+            var (session, deserializationFailed) = await ResumeOrCreateSessionAsync(agent, request.AgentSessionJson, timeoutToken)
                 .ConfigureAwait(false);
 
             // A malformed AgentSession with no prior messages means the model would run
@@ -64,7 +104,7 @@ public static class CoachAgentTurnRunner
             // context from the conversation ledger and retry exactly once.
             if (deserializationFailed && request.PriorMessages.Count == 0)
             {
-                telemetry.RecordSessionRestoration("deserialization_fallback");
+                telemetry.RecordSessionRestoration("deserialization_fallback", activity);
                 logger.LogWarning(
                     "[Coach] Session {SessionId}: AgentSession deserialization failed and no prior messages available. Signalling RequiresRebuild.",
                     request.SessionId);
@@ -77,7 +117,7 @@ public static class CoachAgentTurnRunner
 
             if (deserializationFailed)
             {
-                telemetry.RecordSessionRestoration("deserialization_fallback");
+                telemetry.RecordSessionRestoration("deserialization_fallback", activity);
             }
 
             var response = await agent
@@ -86,11 +126,11 @@ public static class CoachAgentTurnRunner
                     session,
                     IntentSerializerOptions,
                     options: null,
-                    cancellationToken: timeoutSource.Token)
+                    cancellationToken: timeoutToken)
                 .ConfigureAwait(false);
 
             var usage = ToUsage(response.Usage);
-            var serialized = await SerializeSessionAsync(agent, session, timeoutSource.Token).ConfigureAwait(false);
+            var serialized = await SerializeSessionAsync(agent, session, timeoutToken).ConfigureAwait(false);
 
             if (!TryReadIntent(response, out var intent))
             {
