@@ -493,8 +493,14 @@ public sealed class NativeReadingPresenter(
                     return PublishState();
                 }
                 cleanWord = token.Text.Trim().TrimEnd(TrailingPunctuation);
+                // The word whose stored term is the tapped word, as before; only when there is
+                // none, the one whose term equals it without the white space it may be stored
+                // with (issue 482). As in RebuildTokens, a word stored clean keeps its place.
                 local = _vocabulary.FirstOrDefault(word =>
-                    string.Equals(word.TargetLanguageTerm, cleanWord, StringComparison.OrdinalIgnoreCase));
+                        string.Equals(word.TargetLanguageTerm, cleanWord, StringComparison.OrdinalIgnoreCase))
+                    ?? _vocabulary.FirstOrDefault(word =>
+                        string.Equals(NativeShownTerm.Of(word.TargetLanguageTerm), cleanWord,
+                            StringComparison.OrdinalIgnoreCase));
                 lookup = ++_lookup;
                 if (local is not null && !string.IsNullOrEmpty(local.NativeLanguageTerm))
                 {
@@ -846,9 +852,21 @@ public sealed class NativeReadingPresenter(
     private void RebuildTokens()
     {
         var byTerm = new Dictionary<string, VocabularyWord>(StringComparer.OrdinalIgnoreCase);
+        // A passage word is a resource word's when it equals that word's term without the white
+        // space the term may be stored with (a line break after it, a space before it): keyed by
+        // the stored term, such a word was never marked and its tap went to the lookup
+        // (issue 482). A word stored clean keeps the token it had; one stored with white space
+        // takes only a token no other word has. The stored word is not changed.
         foreach (var word in _vocabulary)
-            if (!string.IsNullOrEmpty(word.TargetLanguageTerm))
-                byTerm[word.TargetLanguageTerm] = word;
+        {
+            var term = NativeShownTerm.Of(word.TargetLanguageTerm);
+            if (term.Length == 0)
+                continue;
+            if (term.Length == word.TargetLanguageTerm!.Length)
+                byTerm[term] = word;
+            else
+                byTerm.TryAdd(term, word);
+        }
         var id = 0;
         var sentences = ImmutableArray.CreateBuilder<NativeReadingSentence>(_sentenceTexts.Count);
         for (var index = 0; index < _sentenceTexts.Count; index++)
