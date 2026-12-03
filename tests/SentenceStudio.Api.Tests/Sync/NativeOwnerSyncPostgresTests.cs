@@ -184,6 +184,120 @@ public sealed class NativeOwnerSyncPostgresTests : IClassFixture<NativeOwnerSync
         Assert.Equal([linkId], links);
     }
 
+    // Issue 506, review of pull request 687: the fixed ID makes a refill and an upload write the
+    // same row. Daily Review needs two words; the refill reads the list with neither link, then a
+    // phone's upload stores the first word's link, then the refill saves. Its save fails on that
+    // link's key and writes nothing, so the refill must take the link as made and save the other:
+    // it completes, with one link for each word.
+    [ApplicationOperationPostgresFact]
+    public async Task SmartListRefill_WhenAnUploadStoresOneOfItsLinksFirst_StillAddsTheOthers()
+    {
+        var (owner, _) = await _fixture.SeedOwnersAsync();
+        var listId = SyncIds.SmartResource(owner, SmartResourceService.SmartResourceType_DailyReview);
+        var lessonId = Guid.NewGuid().ToString();
+        var uploadedWord = Guid.NewGuid().ToString();
+        var otherWord = Guid.NewGuid().ToString();
+        await using (var db = _fixture.NewContext())
+        {
+            db.LearningResources.AddRange(
+                new LearningResource
+                {
+                    Id = listId, UserProfileId = owner, Title = "Daily Review", IsSmartResource = true,
+                    SmartResourceType = SmartResourceService.SmartResourceType_DailyReview,
+                    CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+                },
+                new LearningResource
+                {
+                    Id = lessonId, UserProfileId = owner, Title = "Lesson",
+                    CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+                });
+            foreach (var wordId in new[] { uploadedWord, otherWord })
+            {
+                db.VocabularyWords.Add(new VocabularyWord { Id = wordId, TargetLanguageTerm = "Due word", UserProfileId = owner });
+                db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
+                {
+                    Id = Guid.NewGuid().ToString(), ResourceId = lessonId, VocabularyWordId = wordId
+                });
+                db.VocabularyProgresses.Add(new VocabularyProgress
+                {
+                    Id = Guid.NewGuid().ToString(), VocabularyWordId = wordId, UserId = owner, MasteryScore = 0.3f,
+                    TotalAttempts = 5, CorrectAttempts = 2, NextReviewDate = DateTime.UtcNow.AddDays(-2),
+                    CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        // The upload runs through the real route, at the refill's first save of a link: after
+        // the refill read the list, before its insert reaches the database.
+        var uploadedLink = SyncIds.SmartResourceLink(listId, uploadedWord);
+        var upload = new BeforeTheFirstSaveOfALink(async () =>
+        {
+            using var uploaded = await _fixture.UploadAsync(owner, new SyncItem(
+                "ResourceVocabularyMapping", ChangeType.Insert, new Dictionary<string, object?>
+                {
+                    ["Id"] = uploadedLink, ["ResourceId"] = listId, ["VocabularyWordId"] = uploadedWord
+                }));
+            Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        });
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<ApplicationDbContext>(options => options
+            .UseNpgsql(_fixture.ConnectionString)
+            .ConfigureWarnings(ApplicationOperationPostgresHarness.IgnoreKnownLegacyTimestampDrift)
+            .AddInterceptors(upload));
+        services.AddSingleton<SentenceStudio.Abstractions.IFileSystemService, RefillFileSystem>();
+        services.AddSingleton<ISyncService, NoOpSyncService>();
+        services.AddSingleton<LearningResourceRepository>();
+        services.AddSingleton<VocabularyProgressRepository>();
+        services.AddSingleton<SmartResourceService>();
+        services.AddScoped<SentenceStudio.Services.Plans.IPlanDateContext>(
+            _ => new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
+        await using var app = services.BuildServiceProvider();
+
+        var refilled = await app.GetRequiredService<SmartResourceService>()
+            .RefreshSmartResourceAsync(listId, owner);
+
+        Assert.True(upload.Ran, "the upload ran between the refill's read and its save");
+        Assert.True(refilled);
+        await using var verified = _fixture.NewContext();
+        var links = await verified.ResourceVocabularyMappings.AsNoTracking()
+            .Where(link => link.ResourceId == listId)
+            .Select(link => new { link.VocabularyWordId, link.Id })
+            .ToListAsync();
+        Assert.Equal(
+            new[] { (uploadedWord, uploadedLink), (otherWord, SyncIds.SmartResourceLink(listId, otherWord)) }.Order(),
+            links.Select(link => (link.VocabularyWordId, link.Id)).Order());
+    }
+
+    /// <summary>Runs another writer once, as a context is about to save a new link.</summary>
+    private sealed class BeforeTheFirstSaveOfALink(Func<Task> otherWriter)
+        : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        private int _ran;
+
+        public bool Ran => Volatile.Read(ref _ran) == 1;
+
+        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var savesALink = eventData.Context!.ChangeTracker.Entries<ResourceVocabularyMapping>()
+                .Any(entry => entry.State == EntityState.Added);
+            if (savesALink && Interlocked.Exchange(ref _ran, 1) == 0)
+                await otherWriter();
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class RefillFileSystem : SentenceStudio.Abstractions.IFileSystemService
+    {
+        public string AppDataDirectory => AppContext.BaseDirectory;
+
+        public Task<Stream> OpenAppPackageFileAsync(string filename) => Task.FromResult<Stream>(new MemoryStream());
+    }
+
     // A word recorded to this owner that another learner also links and practises (legacy data):
     // the owner's progress, its new context and the owner's edit of their own word apply; the
     // other learner's progress is untouched.

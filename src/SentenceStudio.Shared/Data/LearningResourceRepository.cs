@@ -1775,6 +1775,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 .Where(vw => vocabularyWordIds.Contains(vw.Id))
                 .ToListAsync();
 
+            var smartLinks = new List<ResourceVocabularyMapping>();
             foreach (var word in vocabularyWords)
             {
                 if (resource.Vocabulary.Contains(word))
@@ -1787,12 +1788,14 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                     // Every client refills a smart list from the learner's progress. The link's
                     // ID comes from the list and the word, so two clients that add the same word
                     // before they sync make one row, not two for the pair.
-                    db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
+                    var link = new ResourceVocabularyMapping
                     {
                         Id = SentenceStudio.Services.SyncIds.SmartResourceLink(resource.Id, word.Id),
                         ResourceId = resource.Id,
                         VocabularyWordId = word.Id
-                    });
+                    };
+                    smartLinks.Add(link);
+                    db.ResourceVocabularyMappings.Add(link);
                 }
                 else
                 {
@@ -1800,7 +1803,14 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 }
             }
 
-            await db.SaveChangesAsync();
+            if (smartLinks.Count > 0)
+            {
+                await SaveSmartLinksAsync(db, smartLinks);
+            }
+            else
+            {
+                await db.SaveChangesAsync();
+            }
 
             _syncService?.TriggerSyncAsync().ConfigureAwait(false);
 
@@ -1810,6 +1820,62 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         {
             _logger.LogError(ex, "Associating words with resource {ResourceId} failed.", resourceId);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Saves a smart list's new links, which are all the context has to save. A link's ID is
+    /// fixed by the list and the word, so another writer (a sync upload on the server, a
+    /// download on a device) can store the same row after the list was read and before this
+    /// save. The save then fails on that row's key and writes nothing: the link is already
+    /// there, so it is left out and the others are saved. A failure with no such row behind it
+    /// is thrown as it was.
+    /// </summary>
+    private static async Task SaveSmartLinksAsync(
+        ApplicationDbContext db, List<ResourceVocabularyMapping> smartLinks)
+    {
+        var pending = smartLinks;
+        while (true)
+        {
+            try
+            {
+                await db.SaveChangesAsync();
+                return;
+            }
+            catch (DbUpdateException)
+            {
+                var ids = pending.Select(link => link.Id).ToList();
+                var stored = await db.ResourceVocabularyMappings.AsNoTracking()
+                    .Where(link => ids.Contains(link.Id))
+                    .Select(link => new { link.Id, link.ResourceId, link.VocabularyWordId })
+                    .ToListAsync();
+                // Only the same list and word under that ID is this link already made.
+                var left = pending
+                    .Where(link => !stored.Any(row => row.Id == link.Id
+                        && row.ResourceId == link.ResourceId
+                        && row.VocabularyWordId == link.VocabularyWordId))
+                    .ToList();
+                if (left.Count == pending.Count)
+                {
+                    throw;
+                }
+
+                // New instances, tracked alone: the failed ones are tied to the tracked list
+                // and words, which a detached link would leave in the list's collection.
+                db.ChangeTracker.Clear();
+                pending = left
+                    .Select(link => new ResourceVocabularyMapping
+                    {
+                        Id = link.Id, ResourceId = link.ResourceId, VocabularyWordId = link.VocabularyWordId
+                    })
+                    .ToList();
+                if (pending.Count == 0)
+                {
+                    return;
+                }
+
+                db.ResourceVocabularyMappings.AddRange(pending);
+            }
         }
     }
 
