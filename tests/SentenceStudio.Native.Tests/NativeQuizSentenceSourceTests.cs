@@ -542,6 +542,65 @@ public sealed class NativeQuizSentenceSourceTests
         Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
     }
 
+    /// <summary>
+    /// Issue 485: when the verdict brings no explanation of its own, the grader writes one that
+    /// names the word, and both native heads draw it as it is. A word stored with a line break
+    /// after it is named without it there; the prompt that is graded keeps the stored word.
+    /// </summary>
+    [Theory]
+    [InlineData(true, NativeText.SentenceMeaningful)]
+    [InlineData(false, NativeText.SentenceUnclear)]
+    public async Task VerifiedUseWithoutAnExplanation_NamesTheWordWithoutItsStoredWhiteSpace(
+        bool usageCorrect, string textKey)
+    {
+        using var fixture = new NativeSliceFixture(sentenceGradingEnabled: true);
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.Activate(NativeSliceFixture.UserA);
+        VocabularyWord word;
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            // A row from before a save trimmed a word's terms (issue 357): written past the save.
+            var id = fixture.WordId(NativeSliceFixture.UserA, 0);
+            await db.VocabularyWords.Where(item => item.Id == id).ExecuteUpdateAsync(set => set
+                .SetProperty(item => item.TargetLanguageTerm, "to die\n")
+                .SetProperty(item => item.Language, "English"));
+            word = await db.VocabularyWords.AsNoTracking().SingleAsync(item => item.Id == id);
+        }
+        Assert.Equal("to die\n", word.TargetLanguageTerm);
+        fixture.SentenceGateway.Response = new GradeResponse
+        {
+            Accuracy = 87,
+            Fluency = 91,
+            VocabularyAnalysis =
+            [
+                new VocabularyAnalysis
+                {
+                    DictionaryForm = "to die",
+                    UsedForm = "die",
+                    UsageCorrect = usageCorrect,
+                    UsageExplanation = ""
+                }
+            ]
+        };
+
+        var grade = await fixture.Provider.GetRequiredService<INativeQuizSentenceGrader>()
+            .GradeAsync(NativeSliceFixture.UserA, "I don't want to die.",
+                word, "English", "Korean", CancellationToken.None);
+
+        Assert.True(grade.HasVerifiedTargetUse);
+        Assert.Equal("die", grade.TargetUsedForm);
+        Assert.Equal(usageCorrect, grade.UsageCorrect);
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture,
+                LocalizationManager.Instance.GetString(textKey, CultureInfo.CurrentUICulture),
+                "to die"),
+            grade.UsageExplanation);
+        Assert.DoesNotContain('\n', grade.UsageExplanation);
+        // What is graded is the word as stored.
+        Assert.Contains("\"to die\n\"", Assert.Single(fixture.SentenceGateway.Prompts));
+    }
+
     [Fact]
     public void LegacySentenceFeedback_WithClaimedUsedForm_DefaultsToUnverified()
     {
@@ -672,6 +731,8 @@ internal sealed class ScratchSentenceGateway : IOwnerBoundNativeSentenceGateway
     public bool? ForcedUsageCorrect { get; set; }
     public string? UsedFormOverride { get; set; }
     public bool FalsePraise { get; set; }
+    /// <summary>When set, the verdict the grader gets, whatever the prompt says.</summary>
+    public GradeResponse? Response { get; set; }
 
     public Task<GradeResponse?> GradeAsync(
         string userId, string renderedSourcePrompt, CancellationToken cancellationToken)
@@ -680,6 +741,8 @@ internal sealed class ScratchSentenceGateway : IOwnerBoundNativeSentenceGateway
         if (Offline)
             throw new HttpRequestException("Synthetic sentence grader offline.");
         Prompts.Add(renderedSourcePrompt);
+        if (Response is not null)
+            return Task.FromResult<GradeResponse?>(Response);
         var target = Regex.Match(renderedSourcePrompt,
             "The target word to evaluate is \"([^\"]+)\"").Groups[1].Value;
         var usageCorrect = ForcedUsageCorrect ?? renderedSourcePrompt.Contains(

@@ -73,9 +73,11 @@ public sealed class NativeQuizSentenceGrader(
             var key = !formVerified
                 ? NativeText.SentenceTargetUnconfirmed
                 : correct ? NativeText.SentenceMeaningful : NativeText.SentenceUnclear;
+            // This sentence is shown, so it names the term without the white space it may be
+            // stored with (issue 485). The prompt above and the checks keep the stored term.
             explanation = string.Format(CultureInfo.CurrentCulture,
                 LocalizationManager.Instance.GetString(key, CultureInfo.CurrentUICulture),
-                word.TargetLanguageTerm);
+                NativeShownTerm.Of(word.TargetLanguageTerm));
         }
         var verifiedGrade = formVerified ? grade : null;
         return new VocabQuizSentenceGrade(
