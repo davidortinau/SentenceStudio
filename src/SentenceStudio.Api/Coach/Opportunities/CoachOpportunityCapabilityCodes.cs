@@ -115,6 +115,13 @@ public static class CoachOpportunityCapabilityCodes
     /// </summary>
     public const string EmptyAnnouncementSecondCallFailed = "empty_announcement_second_call_failed";
 
+    /// <summary>
+    /// A reply announced content and held none; the second call completed, and the turn threw
+    /// while its reply was being checked, so what it held is not known and nothing was shown
+    /// (issue 468).
+    /// </summary>
+    public const string EmptyAnnouncementSecondReplyUnchecked = "empty_announcement_second_reply_unchecked";
+
     // ---------------------------------------------------------------- tool execution
 
     /// <summary>The planner could produce no feasible plan for the constraints given.</summary>
@@ -247,6 +254,7 @@ public static class CoachOpportunityCapabilityCodes
         EmptyAnnouncementSecondReplyHeldContent,
         EmptyAnnouncementSecondReplyEmpty,
         EmptyAnnouncementSecondCallFailed,
+        EmptyAnnouncementSecondReplyUnchecked,
         NoFeasiblePlan,
         ToolDataAccess,
         TurnToolFailureFallback,
