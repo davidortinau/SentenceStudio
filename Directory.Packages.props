@@ -21,7 +21,9 @@
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.0-rc.1.26425.128" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.5" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.2" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.1" />
+    <!-- 10.0.11 is the first that asks for Microsoft.OpenApi 2.7.5, the first 2.x without
+         GHSA-v5pm-xwqc-g5wc (high; issue 653). 10.0.1 through 10.0.10 ask for 2.0.0. -->
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
 
     <!-- Entity Framework Core -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.11" />
@@ -69,10 +71,14 @@
          key ring, which is per-machine and ephemeral in a container: every restart or scale-out
          makes previously protected coach content permanently unreadable.
          Blobs persists the key ring; Keys wraps it with a Key Vault key so the blob alone is
-         not sufficient to decrypt. Versions are the lowest that avoid the vulnerable
-         System.Security.Cryptography.Xml 8.0.2 that earlier 1.5.x/1.6.x builds drag in. -->
-    <PackageVersion Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" Version="1.5.3" />
-    <PackageVersion Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.3" />
+         not sufficient to decrypt. Versions are the lowest that ask for
+         Microsoft.AspNetCore.DataProtection 10.0.13, and through it
+         System.Security.Cryptography.Xml and Pkcs 10.0.13: the first 10.0 builds without the
+         advisories NuGet reported on 10.0.7 (issue 653). 1.5.3/1.6.3 ask for 10.0.7 and
+         1.5.4/1.6.4 for 10.0.10. The API takes Data Protection from the ASP.NET Core shared
+         framework, so these two only reach a project without it (the API tests). -->
+    <PackageVersion Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" Version="1.5.5" />
+    <PackageVersion Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.5" />
     <PackageVersion Include="Microsoft.Agents.AI" Version="1.17.0" />
     <PackageVersion Include="Microsoft.Agents.AI.Harness" Version="1.17.0" />
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.9.0" />
@@ -126,10 +132,13 @@
 
     <!-- OpenTelemetry -->
     <PackageVersion Include="Azure.Monitor.OpenTelemetry.Exporter" Version="1.7.0" />
-    <PackageVersion Include="OpenTelemetry" Version="1.15.1" />
-    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.15.1" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.1" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.15.1" />
+    <!-- 1.15.3 is the first without the advisories on the OTLP exporter (GHSA-4625-4j76-fww9,
+         GHSA-mr8r-92fq-pj8p, GHSA-q834-8qmm-v933) and on OpenTelemetry.Api, which arrives
+         through these (GHSA-g94r-2vxg-569j). Keep the four on one version (issue 653). -->
+    <PackageVersion Include="OpenTelemetry" Version="1.15.3" />
+    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.15.3" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.3" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.15.3" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.15.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.15.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.12.0" />
@@ -164,6 +173,13 @@
          device's own (B87, docs/progress-count-repair-2026-11-13.md). Built from
          davidortinau/CoreSync fix/sqlite-cascade-src; without 0.1.132's dependency upgrades. -->
     <PackageVersion Include="CoreSync.Sqlite" Version="[0.1.129-local4]" />
+    <!-- CoreSync.Http 0.1.129 asks for MessagePack 2.5.187, which has two high and ten moderate
+         advisories; 2.5.303 is the first 2.5 build without any of them (2.5.301 fixes eleven,
+         2.5.303 the twelfth, GHSA-qhrr-8q5h-9q3h). Transitive pinning is off, so this line
+         only takes effect through the explicit reference in SentenceStudio.Shared, the project
+         that brings CoreSync.Http.Client to every client and the API. Stays on 2.5: CoreSync
+         0.1.132 moved to MessagePack 3, and that is a CoreSync upgrade, not this (issue 653). -->
+    <PackageVersion Include="MessagePack" Version="2.5.303" />
 
     <!-- Audio / Media -->
     <PackageVersion Include="Plugin.Maui.Audio" Version="4.0.0" />
