@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using Azure.Core.Pipeline;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Native.Diagnostics;
 
@@ -157,6 +158,34 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
             : [];
         Assert.NotEmpty(kept);
         Assert.Contains(kept, file => File.ReadAllText(file).Contains("Unable to load plan."));
+    }
+
+    /// <summary>
+    /// Issue 630: the Android head makes a service host each time its activity is made, in
+    /// one process, and hands every host the one provider. A host must not close a provider
+    /// it was handed, or the second activity's warnings would go nowhere.
+    /// </summary>
+    [Fact]
+    public void AProviderHandedToAServiceHost_StillSendsAfterThatHostIsDisposed()
+    {
+        var sent = new Recorder();
+        using var provider = NativeTelemetryLogProvider.TryCreate(Options(sent))!;
+
+        using (var first = Host(provider))
+            first.GetRequiredService<ILogger<NativeTelemetryLogProviderTests>>()
+                .LogWarning("A line from the first activity.");
+        using var second = Host(provider);
+        second.GetRequiredService<ILogger<NativeTelemetryLogProviderTests>>()
+            .LogWarning("A line from the second activity.");
+        Assert.True(provider.Flush(TimeSpan.FromSeconds(10)));
+
+        var payload = sent.Payload();
+        Assert.Contains("A line from the first activity.", payload);
+        Assert.Contains("A line from the second activity.", payload);
+
+        static ServiceProvider Host(NativeTelemetryLogProvider export) => new ServiceCollection()
+            .AddLogging(logging => logging.AddProvider(export))
+            .BuildServiceProvider();
     }
 
     [Fact]

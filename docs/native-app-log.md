@@ -75,7 +75,49 @@ Insights resource the API, the web app, the workers and the MAUI apps use.
 - **A failure to send** never reaches the app: nothing is thrown to a caller or shown, and
   the exporter is built on a background thread.
 
-Queries (Logs, in the Application Insights resource):
+### From the Android app
+
+Added for issue 630. The native Android head sends the same lines through the same provider
+(`SentenceStudio.Native/Diagnostics/NativeTelemetryLogProvider.cs`), so what is sent and
+what is withheld is as above. Its wiring is `src/SentenceStudio.Native.Android/AndroidTelemetry.cs`.
+What differs:
+
+- **Who sends.** Only a Release build whose `NativeAndroidApiUrl` is the production API's
+  address: `SentenceStudio.Native.Android.csproj` reads that address and the connection
+  string from the same `appsettings.Production.json`, with the same lines as the iOS project.
+  A Debug build, and a Release build against any other API, registers nothing.
+  `-p:NativeTelemetryConnectionString=<one>` on a Release build replaces it.
+- **Told apart by** `cloud_RoleName == "SentenceStudio.Native.Android"`. `app.version` is the
+  package's version name, `app.build` its version code, `os.version` reads
+  `Android 16 (API 36)`.
+- **Beside logcat.** Android has no log file yet: `AndroidLogProvider` still writes every
+  line from Information up to logcat, and a line that was not sent is only there.
+- **Offline.** An unsent batch waits in `SentenceStudio/Telemetry` under the app's cache
+  directory (`Context.CacheDir`: kept between runs, not in a backup, cleared by the system
+  when the device is short of space). The provider names the managed handler
+  (`SocketsHttpHandler`) for both heads, so the exporter's rule (it keeps a batch only for a
+  failure raised by `System.Net.Http`) is met the same way on Android; the platform's own
+  handler is not used for the export.
+- **Before the app stops.** What is waiting is sent when the activity stops
+  (`MainActivity.OnStop`), off the main thread, and (for up to two seconds) when an
+  unhandled exception is ending the app. That handler is new with this change: before it,
+  the Android head logged nothing of its own when an exception went uncaught. It writes
+  `An unhandled exception is ending the app` (Critical) and
+  `A background task failed and nothing observed it` (Error), to logcat as well.
+- **One export for the process.** The activity can be made again in the same process, each
+  time with a service host of its own; every host is handed the one provider.
+- **Not yet seen running.** The session that wrote this had no Android SDK (the build stops
+  at XA5300), so the Android head was not built with it, in Debug or Release. What was
+  checked: `AndroidTelemetry.cs` compiles against the Android reference assemblies
+  (Microsoft.Android.Ref 37.2.31) in both configurations, MSBuild evaluates the project's
+  condition as said above, and a source contract test (`AndroidTelemetryContractTests`)
+  pins the wiring. R8 shrinks Java and Kotlin code and the exporter has none, so R8 itself
+  has nothing of it to remove; the managed linker is the open question, and no Release
+  build has been installed and seen to send a line. Until one has, treat "the exporter
+  survives trimming on Android" as unproven.
+
+Queries (Logs, in the Application Insights resource; use `SentenceStudio.Native.Android` for
+the Android app):
 
 ```kusto
 // A phone's warnings and errors
@@ -129,7 +171,7 @@ Times are the phone's local time with its offset.
 
 ## Not done
 
-- Android writes to logcat (`AndroidLogProvider`) and has no file yet, and sends nothing to
-  Application Insights. `NativeTelemetryLogProvider` is shared, so it needs only its head's wiring.
+- Android writes to logcat (`AndroidLogProvider`) and has no file yet. Its warnings and
+  errors do go to Application Insights (above).
 - The file is not attached to feedback sent from the app. That would send exception messages
   and some of the learner's data off the device and needs its own decision.

@@ -60,7 +60,13 @@ internal sealed class AndroidServiceHost : IDisposable
             : "sentence-studio-native.sqlite");
 
         var services = new ServiceCollection();
-        services.AddLogging(logging => logging.AddProvider(new AndroidLogProvider()));
+        services.AddLogging(logging =>
+        {
+            logging.AddProvider(new AndroidLogProvider());
+            // Beside logcat, never in place of it: Warning and above, from a production
+            // Release build only, without the learner's data (issue 630).
+            AndroidTelemetry.AddTo(logging, context);
+        });
         services.AddSingleton<IPreferencesService>(new AndroidPreferences(context, preview));
         if (!preview)
             services.AddSingleton<ISecureStorageService>(new AndroidSecureStorage(context));
@@ -175,8 +181,10 @@ internal sealed class AndroidServiceHost : IDisposable
                 NativeQuizSentenceGrader>());
         }
 
-        return new AndroidServiceHost(services.BuildServiceProvider(
-            new ServiceProviderOptions { ValidateScopes = true }), databasePath, preview);
+        var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true });
+        AndroidTelemetry.WatchUnhandled(provider.GetRequiredService<ILogger<AndroidServiceHost>>());
+        return new AndroidServiceHost(provider, databasePath, preview);
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
