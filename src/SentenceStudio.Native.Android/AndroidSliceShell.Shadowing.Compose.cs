@@ -199,12 +199,25 @@ internal sealed partial class AndroidSliceShell
             ShadowingCommand((presenter, token) => presenter.SeekAsync(at, token));
     }
 
+    /// <summary>
+    /// A screen reader's adjustment of the bars (TalkBack's increase and decrease, or a set
+    /// value): moves the play head to the value it names, a fraction of the clip.
+    /// </summary>
+    private bool AdjustShadowingPosition(float value)
+    {
+        if (!float.IsFinite(value))
+            return false;
+        ShadowingCommand((presenter, token) => presenter.SeekAsync(Math.Clamp(value, 0f, 1f), token));
+        return true;
+    }
+
     private ComposableNode ShadowingWaveform(NativeShadowingState state,
         AndroidVisualPalette palette)
     {
         var elapsed = NativeShadowingWaveform.FormatTime(state.Position * state.DurationSeconds);
         var total = NativeShadowingWaveform.FormatTime(state.DurationSeconds);
-        var seekLabel = $"{Localize(NativeShadowingText.Position)}: {elapsed} / {total}";
+        var seekLabel = Localize(NativeShadowingText.Position);
+        var seekValue = NativeShadowingWaveform.PositionValue(state);
         var bars = new BoxWithConstraints(layout =>
         {
             var density = activity.Resources?.DisplayMetrics?.Density ?? 1f;
@@ -230,7 +243,15 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.FillMaxWidth().Height(60)
                 .DetectTapGestures(onTap: location => SeekShadowing(location.X), key: "shadowing-seek")
                 .TestTag(NativeShadowingAccess.Seek)
-                .Semantics(semantics => semantics.ContentDescription(seekLabel)),
+                .Semantics(semantics =>
+                {
+                    // One adjustable control to a screen reader: name, current value, range and
+                    // the set-progress action (the facade keeps these members for R8).
+                    semantics.ContentDescription(seekLabel);
+                    semantics.StateDescription(seekValue);
+                    semantics.Progress((float)Math.Clamp(state.Position, 0, 1), new FloatRange(0f, 1f),
+                        AdjustShadowingPosition, NativeShadowingWaveform.AdjustStepCount);
+                }),
         };
         var surface = new Surface
         {

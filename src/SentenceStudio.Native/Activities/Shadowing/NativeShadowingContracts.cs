@@ -127,6 +127,16 @@ public static class NativeShadowingWaveform
             ? Math.Clamp(x / width, 0, 1)
             : null;
 
+    /// <summary>
+    /// Screen-reader steps between the two ends of the clip: a tenth of the clip for each
+    /// adjustment, as the iOS screen steps it.
+    /// </summary>
+    public const int AdjustStepCount = 9;
+
+    /// <summary>What a screen reader reads as the play head's value: elapsed / total, as the times under the bars.</summary>
+    public static string PositionValue(NativeShadowingState state) =>
+        $"{FormatTime(state.Position * state.DurationSeconds)} / {FormatTime(state.DurationSeconds)}";
+
     /// <summary>Source FormatTime: m:ss.f (h:mm:ss.f from one hour).</summary>
     public static string FormatTime(double seconds)
     {

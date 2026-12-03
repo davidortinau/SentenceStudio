@@ -217,6 +217,34 @@ public sealed class NativeShadowingPresenterTests
         Assert.Equal(1, state.Position);
     }
 
+    // Issue 497: the Android waveform is one adjustable control to TalkBack. Its set-progress
+    // action seeks to the value it names; the value a reader hears follows the play head.
+    [Fact]
+    public async Task ScreenReaderAdjustment_MovesThePlayHeadAndTheValueItReads()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
+        await SignInAsync(fixture);
+        var (presenter, _, player) = Create(fixture);
+        using var owned = presenter;
+        var state = await Settled(presenter, presenter.OpenAsync(ChooseOwnLaunch(fixture)));
+        Assert.Equal("0:00.0 / 0:04.0", NativeShadowingWaveform.PositionValue(state));
+
+        // Paused: one adjustment step from the start is a tenth of the four-second clip.
+        var step = 1d / (NativeShadowingWaveform.AdjustStepCount + 1);
+        state = await presenter.SeekAsync(step);
+        Assert.Equal(0.4, player.PositionSeconds, 3);
+        Assert.Equal("0:00.4 / 0:04.0", NativeShadowingWaveform.PositionValue(state));
+
+        // Playing: the same action moves the head and playback goes on.
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.True(state.IsPlaying);
+        state = await presenter.SeekAsync(5 * step);
+        Assert.True(state.IsPlaying);
+        Assert.Equal(2, player.PositionSeconds, 3);
+        Assert.Equal("0:02.0 / 0:04.0", NativeShadowingWaveform.PositionValue(state));
+    }
+
     [Fact]
     public async Task Controls_FollowTheSourceTranslationSpeedPlaybackAndNavigationRules()
     {

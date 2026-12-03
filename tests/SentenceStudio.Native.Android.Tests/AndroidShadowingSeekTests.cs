@@ -20,4 +20,18 @@ public sealed class AndroidShadowingSeekTests
         // Offsets are pixels and the layout width is dp: the fraction needs the density.
         Assert.Contains("DisplayMetrics?.Density", screen);
     }
+
+    // Issue 497 review: a pointer gesture alone leaves the control out of TalkBack's reach.
+    [Fact]
+    public void WaveformIsOneAdjustableControlWithItsRangeValueAndSetProgressAction()
+    {
+        var screen = Screen();
+        Assert.Contains("semantics.Progress(", screen);
+        Assert.Contains("new FloatRange(0f, 1f)", screen);
+        Assert.Contains("NativeShadowingWaveform.AdjustStepCount", screen);
+        Assert.Contains("semantics.StateDescription(seekValue)", screen);
+        Assert.Contains("NativeShadowingWaveform.PositionValue(state)", screen);
+        // The action is the same shared seek the touch uses.
+        Assert.Contains("presenter.SeekAsync(Math.Clamp(value, 0f, 1f), token)", screen);
+    }
 }
