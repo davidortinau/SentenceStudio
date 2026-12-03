@@ -8,7 +8,8 @@
 #
 # --loop is what launchd starts, every minute. It runs admin-feedback-check.sh --pass,
 # bringing the checkout to origin/main before each pass, until a pass finds nothing to do (exit
-# 10), two passes in a row fail, or MAX_PASSES have run. After two failures it waits an hour
+# 10; also when a session hit the account's usage limit, after the pass wrote when it resets
+# into state/loop-paused-until), two passes in a row fail, or MAX_PASSES have run. After two failures it waits an hour
 # (state/loop-paused-until) before passing again, so a broken setup is not retried every
 # minute. launchd never starts the job again while it is still running.
 #
@@ -34,7 +35,7 @@ main() {
   mkdir -p "$state"
   until="$(cat "$state/loop-paused-until" 2>/dev/null)"
   case "$until" in ""|*[!0-9]*) ;; *) [ "$(date +%s)" -lt "$until" ] && exit 0 ;; esac
-  rm -f "$state/loop-paused-until"
+  rm -f "$state/loop-paused-until" "$state/loop-paused-why"
   while [ "$passes" -lt "$MAX_PASSES" ]; do
     update
     FEEDBACK_CHECK_UPDATE="$note" /bin/bash "$root/scripts/admin-feedback-check.sh" --pass
@@ -47,6 +48,7 @@ main() {
         failures=$((failures + 1))
         if [ "$failures" -ge 2 ]; then
           echo $(( $(date +%s) + 3600 )) > "$state/loop-paused-until"
+          rm -f "$state/loop-paused-why"
           # The status issue says so: no pass rewrites it during the pause.
           python3 -I "$root/scripts/admin-feedback-status.py" update \
             --windows "$state/fix-session-windows" --handled "$state/handled-requests" \

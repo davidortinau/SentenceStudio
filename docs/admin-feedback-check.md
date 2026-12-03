@@ -550,6 +550,17 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     about a minute, or as soon as the session before it ends.
   - The loop stops after two failed passes in a row and then waits an hour
     (`state/loop-paused-until`; delete it to start again sooner), and after 40 passes.
+  - A session whose reply says the account's usage limit was reached ("You've hit your ...
+    limit · resets ...") and that made no tool call did no work. The issue is not labelled
+    `feedback-attempted`, a `/revise` or review request goes back to waiting, and the model
+    is marked limited until the reset it names (plus five minutes; an hour when it names
+    none) in `state/model-limits/<model>`. Until then the other fix model takes its sessions,
+    and the summary says so. Only when both are at their limits does no session start: the
+    pass writes the earlier reset into `state/loop-paused-until`, with the reason in
+    `state/loop-paused-why`, which the status issue shows. A session that worked and then
+    hit the limit is handled as any session that ended. Such records have the stage
+    `fix limit` and do not count toward the daily cap. Until 2026-12-03 a limit counted as
+    worked: eleven follow-ups were marked worked overnight by Fable sessions that never ran.
   - At most 36 fix sessions start in a day (`FEEDBACK_DAILY_CAP`; 12 until 2026-11-25,
     raised by the Captain when follow-ups began to be filed by themselves), counted in
     `usage.jsonl`, so a queue cannot use up the week's limit. The day is the UTC day: for the
@@ -929,7 +940,15 @@ A review agent on GitHub reads each pull request and recommends what to do with 
 - Triage: Sonnet 5.5 at medium effort, as a headless session that can run two commands and
   nothing else: `scripts/admin-api.sh` and `scripts/admin-feedback-issue.sh`. It cannot edit
   files, run other commands or reach the web.
-- Fix: Fable 5.2 at high effort, as the sessions' macOS user, in a git worktree of its own under
+- Fix: high effort, on a model chosen per issue (Captain, 2026-12-03: "I suspect we don't need
+  Fable for most of it if any"). Opus 5.5 (`FEEDBACK_FIX_MODEL_STRONG`) works what a learner
+  or the Captain filed, follow-ups of the kinds `broken` and `safety`, and his `/revise`.
+  Sonnet 5.5 (`FEEDBACK_FIX_MODEL_PLAIN`) works the other follow-ups (`learner`,
+  `housekeeping`, `rest`, and those filed before kinds) and the reviewer's findings, which
+  arrive as a written list. `FEEDBACK_FIX_MODEL` puts every session on one model. Until then
+  every session ran on Fable 5.2: about $1,000 from 2026-11-16 to 2026-12-03, 60% of it on
+  follow-ups, with no session-level evidence that the harder model was needed. Each usage
+  record names the model, so the tiers can be compared by outcome (`usage.jsonl`). A session runs as the sessions' macOS user, in a git worktree of its own under
   `~lemuel/sstudio/trees/`. It aims to finish within 15 minutes (most fixes
   take 10 to 15; Captain, 2026-11-19) and is stopped at 30. It can edit, build, test,
   push its own branch and open a pull request. It cannot use Azure, the production scripts, the

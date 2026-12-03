@@ -510,6 +510,12 @@ def paused_note(path=None):
         return ""
     if until <= time.time():
         return ""
+    try:
+        why = path.with_name("loop-paused-why").read_text(encoding="utf-8").strip()
+    except OSError:
+        why = ""
+    if why:
+        return f"Paused until {local(time.gmtime(until))}: {why}. The work waiting starts again then."
     return f"Paused until {local(time.gmtime(until))} after two failed passes in a row; the last run's summary on Lilliput says why."
 
 
