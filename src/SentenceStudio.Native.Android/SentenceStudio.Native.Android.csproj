@@ -20,6 +20,26 @@
     <RestoreConfigFile>$(MSBuildProjectDirectory)/NuGet.Sources.config</RestoreConfigFile>
     <NativeAndroidApiUrl Condition="'$(NativeAndroidApiUrl)' == '' and '$(Configuration)' == 'Debug'">http://10.0.2.2:5081/</NativeAndroidApiUrl>
   </PropertyGroup>
+  <!-- Application Insights (issue 630; AndroidTelemetry.cs), as the iOS head's project does
+       (issue 545). Only a Release build made against the production API is given the
+       connection string, so no Debug or emulator build can put a line into the production
+       resource. Both facts are read from the one file that already holds them (the
+       production API's address and the write-only connection string), so there is no
+       further copy to keep by hand and a build passes nothing new.
+       NativeTelemetryConnectionString given on the command line replaces it, for a Release
+       build that sends to a local listener. -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <_NativeProductionSettingsFile>$(MSBuildThisFileDirectory)../SentenceStudio.AppLib/appsettings.Production.json</_NativeProductionSettingsFile>
+    <_NativeProductionSettings Condition="Exists('$(_NativeProductionSettingsFile)')">$([System.IO.File]::ReadAllText('$(_NativeProductionSettingsFile)'))</_NativeProductionSettings>
+    <_NativeProductionApiBaseUrl>$([System.Text.RegularExpressions.Regex]::Match($(_NativeProductionSettings), `"api"\s*:\s*\{\s*"https"\s*:\s*\[\s*"([^"]+)"`).Groups[1].Value)</_NativeProductionApiBaseUrl>
+    <NativeTelemetryConnectionString Condition="'$(NativeTelemetryConnectionString)' == '' and '$(_NativeProductionApiBaseUrl)' != '' and '$(NativeAndroidApiUrl.TrimEnd(`/`))' == '$(_NativeProductionApiBaseUrl.TrimEnd(`/`))'">$([System.Text.RegularExpressions.Regex]::Match($(_NativeProductionSettings), `"AzureMonitor"\s*:\s*\{\s*"ConnectionString"\s*:\s*"([^"]+)"`).Groups[1].Value)</NativeTelemetryConnectionString>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug' and '$(NativeTelemetryConnectionString)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SentenceStudio.Native.TelemetryConnectionString</_Parameter1>
+      <_Parameter2>$(NativeTelemetryConnectionString)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
   <ItemGroup>
     <AndroidResource Remove="Resources/xml/native_network_security_config.xml"
                      Condition="'$(Configuration)' == 'Release'" />

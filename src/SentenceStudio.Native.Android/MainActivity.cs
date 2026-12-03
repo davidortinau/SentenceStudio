@@ -56,6 +56,14 @@ public sealed class MainActivity : ComponentActivity
         _shell.Start();
     }
 
+    protected override void OnStop()
+    {
+        base.OnStop();
+        // The app is no longer on screen and may not run again: the warnings and errors
+        // still batched for Application Insights go now, off this thread (issue 630).
+        AndroidTelemetry.FlushOnLeavingForeground();
+    }
+
     public override void OnConfigurationChanged(Configuration newConfig)
     {
         base.OnConfigurationChanged(newConfig);
