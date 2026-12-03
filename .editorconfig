@@ -1,0 +1,20 @@
+root = true
+
+# Quality gates (docs/quality-gates.md). Each rule here is an error, so the build stops on a new
+# case; the message says what to do instead. Add a rule here, not a sentence to AGENTS.md.
+[*.cs]
+# A banned API (BannedSymbols.txt): Debug and Trace writes.
+dotnet_diagnostic.RS0030.severity = error
+# A log message must be a constant template, not an interpolated or concatenated string.
+dotnet_diagnostic.CA2254.severity = error
+# async void outside an event handler: an exception in it ends the app.
+dotnet_diagnostic.AsyncFixer03.severity = error
+dotnet_diagnostic.AsyncFixer01.severity = none
+dotnet_diagnostic.AsyncFixer02.severity = none
+dotnet_diagnostic.AsyncFixer04.severity = none
+dotnet_diagnostic.AsyncFixer05.severity = none
+# An empty catch of every exception is caught by scripts/validate-code-rules.py (no analyzer
+# flags a bare `catch { }`).
+
+[{**/Migrations/**.cs,**/CompiledModels/**.cs,**/*.Designer.cs,**/*.g.cs}]
+generated_code = true

@@ -16,9 +16,9 @@ public partial class ShareViewController : SLComposeServiceViewController
 
     public override bool IsContentValid() => true;
 
-    public override void DidSelectPost() => CaptureAndComplete();
+    public override void DidSelectPost() => _ = CaptureAndCompleteAsync();
 
-    private async void CaptureAndComplete()
+    private async Task CaptureAndCompleteAsync()
     {
         try
         {

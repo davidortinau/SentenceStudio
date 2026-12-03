@@ -274,7 +274,9 @@ internal sealed partial class ApplicationController
     /// said on the card; a confirmed sync resolves the notice, which moves to Earlier as
     /// "Synced", and Study is refreshed so what came down is shown.
     /// </summary>
-    private async void RunNoticeSync()
+    private void RunNoticeSync() => _ = RunNoticeSyncAsync();
+
+    private async Task RunNoticeSyncAsync()
     {
         if (_noticeSyncBusy || _disposed || _syncMonitor is not { } monitor)
             return;

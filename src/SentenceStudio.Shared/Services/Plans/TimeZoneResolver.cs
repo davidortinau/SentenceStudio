@@ -36,7 +36,8 @@ public static class TimeZoneResolver
                 resolved = TimeZoneInfo.FindSystemTimeZoneById(iana);
                 return true;
             }
-            catch { }
+            catch (TimeZoneNotFoundException) { }
+            catch (InvalidTimeZoneException) { }
         }
 
         if (TimeZoneInfo.TryConvertIanaIdToWindowsId(id, out var windows))
@@ -46,7 +47,8 @@ public static class TimeZoneResolver
                 resolved = TimeZoneInfo.FindSystemTimeZoneById(windows);
                 return true;
             }
-            catch { }
+            catch (TimeZoneNotFoundException) { }
+            catch (InvalidTimeZoneException) { }
         }
 
         resolved = TimeZoneInfo.Utc;

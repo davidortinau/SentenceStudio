@@ -283,7 +283,7 @@ else
     {
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
-        Logger.LogInformation("🎯 Scene initialized — planItemId={PlanItemId}, resourceId={ResourceId}, skillId={SkillId}",
+        Logger.LogInformation("Scene initialized — planItemId={PlanItemId}, resourceId={ResourceId}, skillId={SkillId}",
             PlanItemId ?? "(none)", ResourceIdParam ?? "(none)", SkillIdParam ?? "(none)");
         activityTimerLease = ActivityTimer.StartSession("SceneDescription", PlanItemId, ResourceIdParam, SkillIdParam);
         fromPlan = FromPlanParam;

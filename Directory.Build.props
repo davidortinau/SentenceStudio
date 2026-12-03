@@ -1,0 +1,7 @@
+<Project>
+  <!-- Quality gates for every project in the repository (docs/quality-gates.md). The analyzers
+       are added in Directory.Packages.props; their severities are in .editorconfig. -->
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Visible="false" />
+  </ItemGroup>
+</Project>

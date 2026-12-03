@@ -78,7 +78,7 @@ public class TimestampedAudioManager : IDisposable
         // Precompute sentence-to-character-index mapping
         _sentences = SentenceTimingCalculator.SplitIntoSentences(audio.FullTranscript);
         
-        _logger.LogDebug("🔍 Split transcript into {Count} sentences (including PARAGRAPH_BREAK markers)", _sentences.Count);
+        _logger.LogDebug("Split transcript into {Count} sentences (including PARAGRAPH_BREAK markers)", _sentences.Count);
         for (int i = 0; i < Math.Min(10, _sentences.Count); i++)
         {
             _logger.LogDebug("  [{Index}] = {Text}", i, 
@@ -87,7 +87,7 @@ public class TimestampedAudioManager : IDisposable
         
         _sentenceCharRanges = BuildSentenceCharRanges(_sentences, audio.FullTranscript, audio.Characters);
 
-        // 🎯 NEW: Pre-build efficient timestamp-to-sentence lookup table
+        // NEW: Pre-build efficient timestamp-to-sentence lookup table
         _sentenceTimings = BuildSentenceTimings(_sentenceCharRanges, audio.Characters);
         _timestampToSentenceMap = BuildTimestampLookupTable(_sentenceTimings);
 
@@ -115,7 +115,7 @@ public class TimestampedAudioManager : IDisposable
                 i, start, end, audio.FullTranscript.Substring(start, end - start + 1));
         }
 
-        _logger.LogDebug("=== 🎯 Pre-calculated Sentence Timings ===");
+        _logger.LogDebug("=== Pre-calculated Sentence Timings ===");
         for (int i = 0; i < _sentenceTimings.Count; i++)
         {
             var (startTime, endTime, sentenceIdx) = _sentenceTimings[i];
@@ -161,11 +161,11 @@ public class TimestampedAudioManager : IDisposable
         int charArrayPos = 0;
         foreach (var sentence in sentences)
         {
-            // 🎯 CRITICAL: Skip PARAGRAPH_BREAK markers - they don't exist in the transcript
+            // CRITICAL: Skip PARAGRAPH_BREAK markers - they don't exist in the transcript
             // Don't advance charArrayPos for them, as they consume zero characters
             if (sentence == "PARAGRAPH_BREAK")
             {
-                _logger.LogTrace("⏭️ PARAGRAPH_BREAK marker encountered, adding placeholder range without advancing position");
+                _logger.LogTrace("⏭PARAGRAPH_BREAK marker encountered, adding placeholder range without advancing position");
                 ranges.Add((-1, -1)); // Placeholder range that won't be used for timing
                 continue;
             }
@@ -206,7 +206,7 @@ public class TimestampedAudioManager : IDisposable
     }
 
     /// <summary>
-    /// 🎯 Pre-calculate sentence timings from character ranges for super-fast lookup
+    /// Pre-calculate sentence timings from character ranges for super-fast lookup
     /// Skips PARAGRAPH_BREAK markers to avoid overlapping time ranges
     /// </summary>
     private List<(double StartTime, double EndTime, int SentenceIndex)> BuildSentenceTimings(
@@ -217,10 +217,10 @@ public class TimestampedAudioManager : IDisposable
 
         for (int sentenceIdx = 0; sentenceIdx < sentenceRanges.Count; sentenceIdx++)
         {
-            // 🎯 CRITICAL: Skip PARAGRAPH_BREAK markers - they have invalid char ranges
+            // CRITICAL: Skip PARAGRAPH_BREAK markers - they have invalid char ranges
             if (sentenceIdx < _sentences.Count && _sentences[sentenceIdx] == "PARAGRAPH_BREAK")
             {
-                _logger.LogTrace("⏭️ Skipping PARAGRAPH_BREAK at index {Index} in timing calculation", sentenceIdx);
+                _logger.LogTrace("⏭Skipping PARAGRAPH_BREAK at index {Index} in timing calculation", sentenceIdx);
                 continue;
             }
             
@@ -229,7 +229,7 @@ public class TimestampedAudioManager : IDisposable
             // Skip invalid ranges (from PARAGRAPH_BREAK placeholders)
             if (startCharIdx < 0 || endCharIdx < 0)
             {
-                _logger.LogTrace("⏭️ Skipping invalid range at index {Index}: ({Start}, {End})", sentenceIdx, startCharIdx, endCharIdx);
+                _logger.LogTrace("⏭Skipping invalid range at index {Index}: ({Start}, {End})", sentenceIdx, startCharIdx, endCharIdx);
                 continue;
             }
 
@@ -249,7 +249,7 @@ public class TimestampedAudioManager : IDisposable
     }
 
     /// <summary>
-    /// 🎯 Build a super-fast timestamp lookup table (every 100ms resolution)
+    /// Build a super-fast timestamp lookup table (every 100ms resolution)
     /// Maps timestamp -> sentence index for O(1) lookups during playback
     /// </summary>
     private Dictionary<double, int> BuildTimestampLookupTable(List<(double StartTime, double EndTime, int SentenceIndex)> sentenceTimings)
@@ -281,10 +281,10 @@ public class TimestampedAudioManager : IDisposable
             // Store the mapping (round to resolution to ensure exact key matches)
             var key = Math.Round(time, 1);
             
-            // 🔍 Log entries with -1 (gaps) or changes
+            // Log entries with -1 (gaps) or changes
             if (sentenceIndex == -1)
             {
-                _logger.LogTrace("⚠️ Lookup table gap at {Time:F1}s -> -1", key);
+                _logger.LogTrace("Lookup table gap at {Time:F1}s -> -1", key);
             }
             
             lookupTable[key] = sentenceIndex;
@@ -441,7 +441,7 @@ public class TimestampedAudioManager : IDisposable
     }
 
     /// <summary>
-    /// 🎯 SUPER-FAST real-time progress tracking using pre-calculated lookup table
+    /// SUPER-FAST real-time progress tracking using pre-calculated lookup table
     /// No more character searching or looping - just O(1) dictionary lookup!
     /// </summary>
     private void OnProgressTimerElapsed(object? sender, ElapsedEventArgs e)
@@ -452,14 +452,14 @@ public class TimestampedAudioManager : IDisposable
         var currentTime = _player.CurrentPosition;
         ProgressUpdated?.Invoke(this, currentTime);
 
-        // 🎯 FAST LOOKUP: Round to our resolution and check lookup table
+        // FAST LOOKUP: Round to our resolution and check lookup table
         var lookupKey = Math.Round(currentTime, 1); // Round to 100ms resolution
 
         int newSentenceIndex = -1;
         if (_timestampToSentenceMap.TryGetValue(lookupKey, out var sentenceIdx))
         {
             newSentenceIndex = sentenceIdx;
-            _logger.LogTrace("🔍 Lookup {LookupKey:F1}s -> sentence {SentenceIndex} (currentTime={CurrentTime:F2}s, current={CurrentSentenceIndex})", 
+            _logger.LogTrace("Lookup {LookupKey:F1}s -> sentence {SentenceIndex} (currentTime={CurrentTime:F2}s, current={CurrentSentenceIndex})", 
                 lookupKey, sentenceIdx, currentTime, _currentSentenceIndex);
         }
         else
@@ -473,19 +473,19 @@ public class TimestampedAudioManager : IDisposable
             if (closestKey > 0 && _timestampToSentenceMap.TryGetValue(closestKey, out var fallbackIdx))
             {
                 newSentenceIndex = fallbackIdx;
-                _logger.LogTrace("🔍 Fallback lookup closest={ClosestKey:F1}s -> sentence {FallbackIndex} (currentTime={CurrentTime:F2}s)", 
+                _logger.LogTrace("Fallback lookup closest={ClosestKey:F1}s -> sentence {FallbackIndex} (currentTime={CurrentTime:F2}s)", 
                     closestKey, fallbackIdx, currentTime);
             }
             else
             {
-                _logger.LogTrace("🔍 No lookup found for {CurrentTime:F2}s (lookupKey={LookupKey:F1}s)", currentTime, lookupKey);
+                _logger.LogTrace("No lookup found for {CurrentTime:F2}s (lookupKey={LookupKey:F1}s)", currentTime, lookupKey);
             }
         }
 
-        // 🎯 Handle gaps by staying at current sentence if we hit -1
+        // Handle gaps by staying at current sentence if we hit -1
         if (newSentenceIndex == -1)
         {
-            _logger.LogTrace("🔍 Gap in coverage at {CurrentTime:F2}s, staying at sentence {CurrentSentenceIndex}", 
+            _logger.LogTrace("Gap in coverage at {CurrentTime:F2}s, staying at sentence {CurrentSentenceIndex}", 
                 currentTime, _currentSentenceIndex);
             return; // Don't change sentence during gaps
         }
@@ -493,17 +493,17 @@ public class TimestampedAudioManager : IDisposable
         // Update sentence if it changed
         if (newSentenceIndex != _currentSentenceIndex && newSentenceIndex >= 0 && newSentenceIndex < _sentences.Count)
         {
-            // 🎯 CRITICAL: Skip PARAGRAPH_BREAK markers - they're not real sentences
+            // CRITICAL: Skip PARAGRAPH_BREAK markers - they're not real sentences
             if (_sentences[newSentenceIndex] == "PARAGRAPH_BREAK")
             {
-                _logger.LogTrace("⏭️ Skipping PARAGRAPH_BREAK marker at index {Index}", newSentenceIndex);
+                _logger.LogTrace("⏭Skipping PARAGRAPH_BREAK marker at index {Index}", newSentenceIndex);
                 _currentSentenceIndex = newSentenceIndex; // Update internal index but don't fire event
                 return;
             }
             
             var sentenceText = _sentences[newSentenceIndex].Substring(0, Math.Min(30, _sentences[newSentenceIndex].Length));
                 
-            _logger.LogDebug("🎯 Sentence changed: {OldIndex} -> {NewIndex} at {CurrentTime:F2}s | '{Text}'",
+            _logger.LogDebug("Sentence changed: {OldIndex} -> {NewIndex} at {CurrentTime:F2}s | '{Text}'",
                 _currentSentenceIndex, newSentenceIndex, currentTime, sentenceText);
             _currentSentenceIndex = newSentenceIndex;
             SentenceChanged?.Invoke(this, _currentSentenceIndex);

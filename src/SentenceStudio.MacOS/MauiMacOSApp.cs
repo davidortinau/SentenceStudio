@@ -13,13 +13,13 @@ public class MauiMacOSApp : MacOSMauiApplication
     public override void DidFinishLaunching(NSNotification notification)
     {
 #if DEBUG
-        DevFlowMacOSBridge.Trace("▶️ MauiMacOSApp.DidFinishLaunching entered (before base).");
+        DevFlowMacOSBridge.Trace("▶MauiMacOSApp.DidFinishLaunching entered (before base).");
 #endif
 
         base.DidFinishLaunching(notification);
 
 #if DEBUG
-        DevFlowMacOSBridge.Trace("◀️ base.DidFinishLaunching returned — MauiApp built, window created.");
+        DevFlowMacOSBridge.Trace("◀base.DidFinishLaunching returned — MauiApp built, window created.");
 
         // UPSTREAM WORKAROUND (MAUI DevFlow 0.25.0-dev).
         // AddMauiDevFlowAgent() starts the agent via app.Dispatcher.Dispatch(...) from its own

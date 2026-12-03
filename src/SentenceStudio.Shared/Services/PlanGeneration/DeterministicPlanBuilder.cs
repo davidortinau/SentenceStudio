@@ -195,7 +195,7 @@ public class DeterministicPlanBuilder
 
         if (primaryResource == null)
         {
-            _logger.LogWarning("⚠️ No suitable resource found");
+            _logger.LogWarning("No suitable resource found");
             // Fallback: vocab review only if available
             if (vocabReview != null)
             {
@@ -266,7 +266,7 @@ public class DeterministicPlanBuilder
             return null;
         }
 
-        _logger.LogInformation("✅ Generated plan: {ActivityCount} activities, {TotalMinutes}min total",
+        _logger.LogInformation("Generated plan: {ActivityCount} activities, {TotalMinutes}min total",
             activities.Count, totalMinutes);
 
         // Build narrative for the plan
@@ -305,13 +305,13 @@ public class DeterministicPlanBuilder
 
             if (unseenWords.Count == 0)
             {
-                _logger.LogDebug("⏭️ Skipping vocab review - only {Count} words due (need {Minimum}+), and no unseen mapped words available",
+                _logger.LogDebug("⏭Skipping vocab review - only {Count} words due (need {Minimum}+), and no unseen mapped words available",
                     dueWords.Count, MinimumDueVocabularyWords);
                 return null;
             }
 
             useBootstrap = true;
-            _logger.LogInformation("📚 Bootstrapping vocab review: {DueCount} due + {UnseenCount} unseen mapped words",
+            _logger.LogInformation("Bootstrapping vocab review: {DueCount} due + {UnseenCount} unseen mapped words",
                 dueWords.Count, unseenWords.Count);
         }
 
@@ -360,7 +360,7 @@ public class DeterministicPlanBuilder
         else
         {
             // No strong resource match - review from general pool
-            _logger.LogInformation("📚 General vocab review: {ReviewCount}/{Total} words",
+            _logger.LogInformation("General vocab review: {ReviewCount}/{Total} words",
                 reviewCount, selectedWords.Count);
         }
 
@@ -467,7 +467,7 @@ public class DeterministicPlanBuilder
 
         if (!candidates.Any())
         {
-            _logger.LogWarning("❌ No valid resources available");
+            _logger.LogWarning("No valid resources available");
             return null;
         }
 
@@ -536,7 +536,7 @@ public class DeterministicPlanBuilder
 
         if (selected == null)
         {
-            _logger.LogWarning("⚠️ All resources disqualified (likely used yesterday)");
+            _logger.LogWarning("All resources disqualified (likely used yesterday)");
             return null;
         }
 
@@ -639,7 +639,7 @@ public class DeterministicPlanBuilder
             };
         }
 
-        _logger.LogWarning("⚠️ No skills available");
+        _logger.LogWarning("No skills available");
         return null;
     }
 

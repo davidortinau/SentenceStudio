@@ -140,7 +140,7 @@ public class NumberSessionService
         _sessionAttempts[sessionId] = new List<SessionAttempt>();
 
         _logger.LogInformation(
-            "📐 NumberDrill session started: user={UserId} subMode={SubMode} context={Context} itemCount={ItemCount} dueOnly={DueOnly}",
+            "NumberDrill session started: user={UserId} subMode={SubMode} context={Context} itemCount={ItemCount} dueOnly={DueOnly}",
             userProfileId, request.SubModeCode, request.ContextCode ?? "Any", items.Count, request.DueOnly);
 
         return session;
@@ -271,7 +271,7 @@ public class NumberSessionService
 
         var masteryDelta = gradeResult.IsCorrect ? 1 : -1;
         _logger.LogInformation(
-            "📐 NumberDrill graded: user={UserId} subMode={SubMode} context={Context} bucket={Bucket} " +
+            "NumberDrill graded: user={UserId} subMode={SubMode} context={Context} bucket={Bucket} " +
             "correct={Correct} latencyMs={LatencyMs} masteryDelta={Delta} nextDue={DueDate:yyyy-MM-dd}",
             userProfileId, item.SubModeCode, item.ContextCode, item.Bucket,
             gradeResult.IsCorrect, latencyMs, masteryDelta, progress.DueDate);

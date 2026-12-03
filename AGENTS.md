@@ -49,7 +49,8 @@ these rules (decision history, quotes, longer explanations, the review checklist
 - Compose: Material 3, stable test tags, verify Debug and Release/R8.
 - iPhone/iPad layouts adapt; macOS behaves like a desktop app.
 - Every control has a role, accessible name, state and stable automation ID. Do not use color
-  alone. Lists virtualize. Safe areas are handled once. No emoji in UI, logs or text.
+  alone. Lists virtualize. Safe areas are handled once. No emoji in UI, logs or text (a gate for
+  source; data such as Number Drill icons is not checked).
 
 ## Scope
 
@@ -68,6 +69,13 @@ these rules (decision history, quotes, longer explanations, the review checklist
 
 ## Working style
 
+- **Corrections become checks.** When an agent is corrected, add a check where the rule can be
+  checked (`docs/quality-gates.md`: banned APIs, analyzer severities, `scripts/validate-code-rules.py`,
+  architecture tests) and add a sentence here only for what needs judgment. Never raise a baseline
+  or suppress a gate to get a change through; fix the finding.
+- **Comments** say briefly why non-obvious code is the way it is. No dates, attributions or history
+  in code: the commit and the pull request carry them. Never a comment that argues a workaround is
+  fine: fix the cause, or file an issue and name it.
 - Keep sessions to one piece of work. Hand off through a short note under `docs/` or memory.
 - **Read before writing against a library or provider.** Before calling a bridge view,
   provider API or serializer for the first time, read its source or docs and check its
@@ -182,11 +190,11 @@ these rules (decision history, quotes, longer explanations, the review checklist
   keep user text out of platform code where it can be shared.
 - **Microsoft.Extensions.AI:** `[Description]` on structured-output DTOs, let MEAI serialize,
   no hand-written JSON schemas in prompts, test without live network calls.
-- **Errors and logging:** `ILogger<T>` with templates; never catch and return success or empty
-  data; surface user-actionable errors; a cleanup failure must not block an independent data
-  operation; no `Debug.WriteLine` in commits.
-- **Async:** follow `.squad/skills/single-flight-async/SKILL.md`; no `async void` outside event
-  handlers, no fire-and-forget persistence, no singleton EF contexts.
+- **Errors and logging:** never catch and return success or empty data; surface user-actionable
+  errors; a cleanup failure must not block an independent data operation. (Templates, `ILogger<T>`
+  over `Debug`, and no empty catch-alls are gates.)
+- **Async:** follow `.squad/skills/single-flight-async/SKILL.md`; no fire-and-forget persistence,
+  no singleton EF contexts. (`async void` is a gate.)
 
 ## Publishing
 

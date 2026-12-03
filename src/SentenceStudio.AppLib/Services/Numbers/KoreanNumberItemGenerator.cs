@@ -382,7 +382,7 @@ public class KoreanNumberItemGenerator : INumberItemGenerator
         var sinoReading = ConvertToSinoMoney(value);
         var canonicalAnswer = $"{sinoReading} 원";
         
-        _logger.LogTrace("📐 Generated Money item: context={Context} digit={Digit} answer={Answer}",
+        _logger.LogTrace("Generated Money item: context={Context} digit={Digit} answer={Answer}",
             context, value, canonicalAnswer);
 
         // Display as digit with comma grouping (Korean style 4-digit groups when over 10k)
@@ -476,7 +476,7 @@ public class KoreanNumberItemGenerator : INumberItemGenerator
         var yearReading = includeYear ? ConvertToSinoYear(year) + " 년 " : "";
         var canonicalAnswer = $"{yearReading}{monthReading} {dayReading}";
         
-        _logger.LogTrace("📐 Generated Date item: context=Date year={Year} month={Month} day={Day} answer={Answer}",
+        _logger.LogTrace("Generated Date item: context=Date year={Year} month={Month} day={Day} answer={Answer}",
             includeYear ? year : 0, month, day, canonicalAnswer);
 
         var displayPrompt = request.SubModeCode == "ListenAndType"
@@ -591,7 +591,7 @@ public class KoreanNumberItemGenerator : INumberItemGenerator
 
         var canonicalAnswer = ordinalReading;
         
-        _logger.LogTrace("📐 Generated Ordinal item: context={Context} digit={Digit} pattern={Pattern} answer={Answer}",
+        _logger.LogTrace("Generated Ordinal item: context={Context} digit={Digit} pattern={Pattern} answer={Answer}",
             context, value, pattern, canonicalAnswer);
 
         // Display prompt: use English ordinal suffix or Korean context
@@ -868,7 +868,7 @@ public class KoreanNumberItemGenerator : INumberItemGenerator
         choices.AddRange(item.Distractors);
         choices = choices.OrderBy(_ => random.Next()).ToList();
 
-        _logger.LogTrace("📐 Generated ListenAndPlace item: audio={Audio} correct={Correct} choices={Choices}",
+        _logger.LogTrace("Generated ListenAndPlace item: audio={Audio} correct={Correct} choices={Choices}",
             item.AudioText, item.CorrectAnswer, string.Join(", ", choices));
 
         var hints = new List<string>

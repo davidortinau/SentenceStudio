@@ -71,14 +71,14 @@ public class NumberAudioCache : INumberAudioCache
         // Return immediately if cached
         if (File.Exists(cacheFilePath))
         {
-            _logger.LogDebug("🏴‍☠️ NumberAudioCache: Cache hit for {Text} ({Key})", text, cacheKey);
+            _logger.LogDebug("NumberAudioCache: Cache hit for {Text} ({Key})", text, cacheKey);
             return cacheFilePath;
         }
 
         // Check if generation is already pending (idempotency guard)
         if (_pendingGenerations.TryGetValue(cacheKey, out var pendingTask))
         {
-            _logger.LogDebug("🏴‍☠️ NumberAudioCache: Waiting for pending generation {Key}", cacheKey);
+            _logger.LogDebug("NumberAudioCache: Waiting for pending generation {Key}", cacheKey);
             return await pendingTask;
         }
 
@@ -104,7 +104,7 @@ public class NumberAudioCache : INumberAudioCache
         CancellationToken ct = default)
     {
         var textList = texts.ToList();
-        _logger.LogInformation("🏴‍☠️ NumberAudioCache: Starting prewarm for {Count} items ({Language})", textList.Count, languageCode);
+        _logger.LogInformation("NumberAudioCache: Starting prewarm for {Count} items ({Language})", textList.Count, languageCode);
 
         var completed = 0;
         var tasks = new List<Task>();
@@ -125,7 +125,7 @@ public class NumberAudioCache : INumberAudioCache
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "🏴‍☠️ NumberAudioCache: Prewarm failed for text '{Text}'", text);
+                    _logger.LogWarning(ex, "NumberAudioCache: Prewarm failed for text '{Text}'", text);
                 }
             }, ct);
 
@@ -133,7 +133,7 @@ public class NumberAudioCache : INumberAudioCache
         }
 
         await Task.WhenAll(tasks);
-        _logger.LogInformation("🏴‍☠️ NumberAudioCache: Prewarm complete ({Completed}/{Total})", completed, textList.Count);
+        _logger.LogInformation("NumberAudioCache: Prewarm complete ({Completed}/{Total})", completed, textList.Count);
     }
 
     public async Task<long> GetCacheSizeBytesAsync(string languageCode)
@@ -174,11 +174,11 @@ public class NumberAudioCache : INumberAudioCache
             try
             {
                 Directory.Delete(cacheDir, recursive: true);
-                _logger.LogInformation("🏴‍☠️ NumberAudioCache: Cleared cache for {Language}", languageCode);
+                _logger.LogInformation("NumberAudioCache: Cleared cache for {Language}", languageCode);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "🏴‍☠️ NumberAudioCache: Failed to clear cache for {Language}", languageCode);
+                _logger.LogError(ex, "NumberAudioCache: Failed to clear cache for {Language}", languageCode);
                 throw;
             }
         });
@@ -196,7 +196,7 @@ public class NumberAudioCache : INumberAudioCache
             // Double-check after acquiring lock (another task may have created it)
             if (File.Exists(cacheFilePath))
             {
-                _logger.LogDebug("🏴‍☠️ NumberAudioCache: Cache created by another task {Path}", cacheFilePath);
+                _logger.LogDebug("NumberAudioCache: Cache created by another task {Path}", cacheFilePath);
                 return cacheFilePath;
             }
 
@@ -215,7 +215,7 @@ public class NumberAudioCache : INumberAudioCache
                 _ => "echo"        // Default fallback
             };
 
-            _logger.LogDebug("🏴‍☠️ NumberAudioCache: Generating TTS for '{Text}' using voice {Voice}", normalizedText, voiceId);
+            _logger.LogDebug("NumberAudioCache: Generating TTS for '{Text}' using voice {Voice}", normalizedText, voiceId);
 
             // Generate audio with retry logic
             Stream? audioStream = null;
@@ -232,12 +232,12 @@ public class NumberAudioCache : INumberAudioCache
                         break; // Success
                     }
 
-                    _logger.LogWarning("🏴‍☠️ NumberAudioCache: TTS returned empty stream (attempt {Attempt}/2)", attempt);
+                    _logger.LogWarning("NumberAudioCache: TTS returned empty stream (attempt {Attempt}/2)", attempt);
                 }
                 catch (Exception ex)
                 {
                     lastException = ex;
-                    _logger.LogWarning(ex, "🏴‍☠️ NumberAudioCache: TTS attempt {Attempt}/2 failed", attempt);
+                    _logger.LogWarning(ex, "NumberAudioCache: TTS attempt {Attempt}/2 failed", attempt);
 
                     if (attempt == 1)
                         await Task.Delay(1000, ct); // Brief delay before retry
@@ -250,7 +250,7 @@ public class NumberAudioCache : INumberAudioCache
                     ? $"TTS failed after 2 attempts: {lastException.Message}"
                     : "TTS returned empty stream after 2 attempts";
 
-                _logger.LogError("🏴‍☠️ NumberAudioCache: {Error} for text '{Text}'", errorMsg, normalizedText);
+                _logger.LogError("NumberAudioCache: {Error} for text '{Text}'", errorMsg, normalizedText);
                 return null;
             }
 
@@ -258,17 +258,17 @@ public class NumberAudioCache : INumberAudioCache
             using var fileStream = File.Create(cacheFilePath);
             await audioStream.CopyToAsync(fileStream, ct);
 
-            _logger.LogDebug("🏴‍☠️ NumberAudioCache: Cached audio {Size} bytes → {Path}", audioStream.Length, cacheFilePath);
+            _logger.LogDebug("NumberAudioCache: Cached audio {Size} bytes → {Path}", audioStream.Length, cacheFilePath);
             return cacheFilePath;
         }
         catch (OperationCanceledException)
         {
-            _logger.LogDebug("🏴‍☠️ NumberAudioCache: Generation cancelled for '{Text}'", normalizedText);
+            _logger.LogDebug("NumberAudioCache: Generation cancelled for '{Text}'", normalizedText);
             return null;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "🏴‍☠️ NumberAudioCache: Unexpected error generating audio for '{Text}'", normalizedText);
+            _logger.LogError(ex, "NumberAudioCache: Unexpected error generating audio for '{Text}'", normalizedText);
             return null;
         }
         finally
@@ -323,13 +323,13 @@ public class NoOpNumberAudioCache : INumberAudioCache
 
     public Task<string?> GetOrCreateAsync(string languageCode, string text, CancellationToken ct = default)
     {
-        _logger.LogDebug("🏴‍☠️ NoOpNumberAudioCache: TTS not available, returning null for '{Text}'", text);
+        _logger.LogDebug("NoOpNumberAudioCache: TTS not available, returning null for '{Text}'", text);
         return Task.FromResult<string?>(null);
     }
 
     public Task PrewarmAsync(string languageCode, IEnumerable<string> texts, IProgress<int>? progress = null, CancellationToken ct = default)
     {
-        _logger.LogInformation("🏴‍☠️ NoOpNumberAudioCache: Prewarm skipped (TTS not available)");
+        _logger.LogInformation("NoOpNumberAudioCache: Prewarm skipped (TTS not available)");
         return Task.CompletedTask;
     }
 

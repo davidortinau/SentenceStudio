@@ -24,7 +24,7 @@ public class TranscriptFormattingService
         _logger = logger;
         _fileSystem = fileSystem;
 
-        _logger.LogDebug("🏴‍☠️ TranscriptFormattingService initialized with {SegmenterCount} segmenters", _segmenters.Count());
+        _logger.LogDebug("TranscriptFormattingService initialized with {SegmenterCount} segmenters", _segmenters.Count());
         foreach (var seg in _segmenters)
         {
             _logger.LogDebug("  - {LanguageName} ({LanguageCode})", seg.LanguageName, seg.LanguageCode);
@@ -42,15 +42,15 @@ public class TranscriptFormattingService
         if (string.IsNullOrWhiteSpace(transcript))
             return transcript;
 
-        _logger.LogDebug("🏴‍☠️ SmartCleanup called for language: '{Language}'", language ?? "null");
-        _logger.LogDebug("🏴‍☠️ Input length: {Length} chars", transcript.Length);
+        _logger.LogDebug("SmartCleanup called for language: '{Language}'", language ?? "null");
+        _logger.LogDebug("Input length: {Length} chars", transcript.Length);
 
         // Get appropriate segmenter for the language
         var segmenter = GetSegmenterForLanguage(language);
-        _logger.LogDebug("🏴‍☠️ Segmenter found: {SegmenterName}", segmenter?.LanguageName ?? "NULL");
+        _logger.LogDebug("Segmenter found: {SegmenterName}", segmenter?.LanguageName ?? "NULL");
 
         var lines = transcript.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-        _logger.LogDebug("🏴‍☠️ Split into {LineCount} lines", lines.Length);
+        _logger.LogDebug("Split into {LineCount} lines", lines.Length);
 
         var result = new StringBuilder();
         var currentParagraph = new StringBuilder();
@@ -122,8 +122,8 @@ public class TranscriptFormattingService
             cleanedText = cleanedText.Replace("\n\n\n", "\n\n");
         }
 
-        _logger.LogDebug("🏴‍☠️ Processed {LinesProcessed} lines, merged {LinesMerged}, created {ParagraphsCreated} paragraphs", linesProcessed, linesMerged, paragraphsCreated);
-        _logger.LogDebug("🏴‍☠️ Output length: {Length} chars", cleanedText.Length);
+        _logger.LogDebug("Processed {LinesProcessed} lines, merged {LinesMerged}, created {ParagraphsCreated} paragraphs", linesProcessed, linesMerged, paragraphsCreated);
+        _logger.LogDebug("Output length: {Length} chars", cleanedText.Length);
 
         return cleanedText.Trim();
     }
@@ -141,20 +141,20 @@ public class TranscriptFormattingService
         if (string.IsNullOrWhiteSpace(transcript))
             return transcript;
 
-        _logger.LogInformation("🚀 PolishWithAiAsync started");
-        _logger.LogDebug("📏 Input length: {Length} chars", transcript.Length);
-        _logger.LogDebug("🌍 Language: {Language}", language ?? "null");
+        _logger.LogInformation("PolishWithAiAsync started");
+        _logger.LogDebug("Input length: {Length} chars", transcript.Length);
+        _logger.LogDebug("Language: {Language}", language ?? "null");
 
         // Check for speaker markers in input
         var speakerMarkerCount = transcript.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None)
             .Count(line => line.TrimStart().StartsWith(">> "));
-        _logger.LogDebug("🎤 Found {SpeakerMarkerCount} speaker markers (>> ) in input", speakerMarkerCount);
+        _logger.LogDebug("Found {SpeakerMarkerCount} speaker markers (>> ) in input", speakerMarkerCount);
 
         // Check cache first
         var hash = ComputeHash(transcript);
         if (_aiPolishCache.TryGetValue(hash, out var cachedResult))
         {
-            _logger.LogDebug("✅ Using cached AI polish result");
+            _logger.LogDebug("Using cached AI polish result");
             return cachedResult;
         }
 
@@ -174,29 +174,29 @@ public class TranscriptFormattingService
                 });
             }
 
-            _logger.LogDebug("🤖 Sending to AI...");
+            _logger.LogDebug("Sending to AI...");
 
             var polished = await _aiService.SendPrompt<string>(prompt, cancellationToken);
 
             if (string.IsNullOrWhiteSpace(polished))
             {
-                _logger.LogError("❌ AI returned empty/null result");
+                _logger.LogError("AI returned empty/null result");
                 throw new Exception("AI service returned empty result. Check your internet connection and API configuration.");
             }
 
             // Verify speaker markers are preserved
             var polishedSpeakerCount = polished.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None)
                 .Count(line => line.TrimStart().StartsWith(">> "));
-            _logger.LogDebug("🎤 Speaker markers in output: {PolishedSpeakerCount}", polishedSpeakerCount);
+            _logger.LogDebug("Speaker markers in output: {PolishedSpeakerCount}", polishedSpeakerCount);
 
             if (speakerMarkerCount != polishedSpeakerCount)
             {
-                _logger.LogWarning("⚠️ Speaker marker count mismatch! Input: {InputCount}, Output: {OutputCount}", speakerMarkerCount, polishedSpeakerCount);
+                _logger.LogWarning("Speaker marker count mismatch! Input: {InputCount}, Output: {OutputCount}", speakerMarkerCount, polishedSpeakerCount);
             }
 
             // Cache the result
             _aiPolishCache[hash] = polished;
-            _logger.LogInformation("✅ AI polish complete, cached result (length: {Length} chars)", polished.Length);
+            _logger.LogInformation("AI polish complete, cached result (length: {Length} chars)", polished.Length);
             return polished;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -205,7 +205,7 @@ public class TranscriptFormattingService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ AI polish failed");
+            _logger.LogError(ex, "AI polish failed");
             throw new Exception($"Failed to polish transcript with AI: {ex.Message}", ex);
         }
     }
@@ -218,11 +218,11 @@ public class TranscriptFormattingService
         if (string.IsNullOrWhiteSpace(language))
             return null;
 
-        _logger.LogDebug("🏴‍☠️ Looking for segmenter with language: '{Language}'", language);
+        _logger.LogDebug("Looking for segmenter with language: '{Language}'", language);
 
         // Extract the core language name by removing common suffixes/annotations
         var cleanLanguage = CleanLanguageString(language);
-        _logger.LogDebug("🏴‍☠️ Cleaned language: '{CleanLanguage}'", cleanLanguage);
+        _logger.LogDebug("Cleaned language: '{CleanLanguage}'", cleanLanguage);
 
         // Try to find a matching segmenter using multiple strategies
         foreach (var segmenter in _segmenters)
@@ -230,21 +230,21 @@ public class TranscriptFormattingService
             // Strategy 1: Exact match on cleaned language name
             if (segmenter.LanguageName.Equals(cleanLanguage, StringComparison.OrdinalIgnoreCase))
             {
-                _logger.LogDebug("🏴‍☠️ Found exact match: {LanguageName}", segmenter.LanguageName);
+                _logger.LogDebug("Found exact match: {LanguageName}", segmenter.LanguageName);
                 return segmenter;
             }
 
             // Strategy 2: Check if cleaned input starts with segmenter's language name
             if (cleanLanguage.StartsWith(segmenter.LanguageName, StringComparison.OrdinalIgnoreCase))
             {
-                _logger.LogDebug("🏴‍☠️ Found by prefix match: {LanguageName}", segmenter.LanguageName);
+                _logger.LogDebug("Found by prefix match: {LanguageName}", segmenter.LanguageName);
                 return segmenter;
             }
 
             // Strategy 3: Check if segmenter's language name is contained in cleaned input
             if (cleanLanguage.Contains(segmenter.LanguageName, StringComparison.OrdinalIgnoreCase))
             {
-                _logger.LogDebug("🏴‍☠️ Found by contains match: {LanguageName}", segmenter.LanguageName);
+                _logger.LogDebug("Found by contains match: {LanguageName}", segmenter.LanguageName);
                 return segmenter;
             }
 
@@ -252,12 +252,12 @@ public class TranscriptFormattingService
             var inputLanguageCode = GetLanguageCode(cleanLanguage);
             if (segmenter.LanguageCode.Equals(inputLanguageCode, StringComparison.OrdinalIgnoreCase))
             {
-                _logger.LogDebug("🏴‍☠️ Found by language code: {LanguageName} ({LanguageCode})", segmenter.LanguageName, segmenter.LanguageCode);
+                _logger.LogDebug("Found by language code: {LanguageName} ({LanguageCode})", segmenter.LanguageName, segmenter.LanguageCode);
                 return segmenter;
             }
         }
 
-        _logger.LogWarning("⚠️ No segmenter found for language: '{Language}'", language);
+        _logger.LogWarning("No segmenter found for language: '{Language}'", language);
         return null;
     }
 
@@ -325,6 +325,6 @@ public class TranscriptFormattingService
     public void ClearCache()
     {
         _aiPolishCache.Clear();
-        _logger.LogDebug("🏴‍☠️ AI polish cache cleared");
+        _logger.LogDebug("AI polish cache cleared");
     }
 }

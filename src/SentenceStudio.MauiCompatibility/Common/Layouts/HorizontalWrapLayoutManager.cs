@@ -56,11 +56,9 @@ namespace CustomLayouts
                     
                     totalHeight += currentRowHeight;
                     totalHeight += _layout.Spacing;
-                    // Debug.WriteLine($"item{n} totalHeight: {totalHeight}");
                     // if (n < _layout.Count - 1) 
                     // {
                     //     totalHeight += _layout.Spacing;
-                    //     // Debug.WriteLine($"item{n} totalHeight + spacing: {totalHeight}");
                     // }
                     
                     currentRowWidth = measure.Width;

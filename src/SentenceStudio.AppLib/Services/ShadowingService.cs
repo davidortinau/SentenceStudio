@@ -142,7 +142,7 @@ public class ShadowingService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ An error occurred in GenerateSentencesAsync");
+                _logger.LogError(ex, "An error occurred in GenerateSentencesAsync");
             }
         }
         
@@ -169,7 +169,7 @@ public class ShadowingService
         int count = 10,
         string? skillId = null)
     {
-        _logger.LogInformation("🔍 GetOrGenerateSentencesAsync called - ResourceId: {ResourceId}, Count: {Count}, SkillId: {SkillId}",
+        _logger.LogInformation("GetOrGenerateSentencesAsync called - ResourceId: {ResourceId}, Count: {Count}, SkillId: {SkillId}",
             resourceId, count, skillId);
 
         // Load resource
@@ -178,21 +178,21 @@ public class ShadowingService
 
         if (resource == null)
         {
-            _logger.LogWarning("❌ Resource {ResourceId} not found", resourceId);
+            _logger.LogWarning("Resource {ResourceId} not found", resourceId);
             return new List<ShadowingSentence>();
         }
 
-        _logger.LogInformation("📚 Resource loaded: '{ResourceTitle}', Language: {Language}",
+        _logger.LogInformation("Resource loaded: '{ResourceTitle}', Language: {Language}",
             resource.Title, resource.Language);
 
         var transcript = string.IsNullOrWhiteSpace(resource.Transcript) ? null : resource.Transcript;
-        _logger.LogInformation("📝 Transcript exists: {HasTranscript}", transcript is not null);
+        _logger.LogInformation("Transcript exists: {HasTranscript}", transcript is not null);
 
         // DECISION POINT: Does resource have a transcript?
         if (transcript is not null)
         {
-            _logger.LogInformation("📝 Transcript length: {TranscriptLength} characters", transcript.Length);
-            _logger.LogInformation("🎯 Using TRANSCRIPT MODE (no AI, no translation)");
+            _logger.LogInformation("Transcript length: {TranscriptLength} characters", transcript.Length);
+            _logger.LogInformation("Using TRANSCRIPT MODE (no AI, no translation)");
             // TRANSCRIPT MODE: Extract sentences (no AI, no translation).
             // A resource saved without a language falls back as the generation mode does:
             // the extractor reads the language to pick its list of trivial sentences.
@@ -201,7 +201,7 @@ public class ShadowingService
         }
         else
         {
-            _logger.LogInformation("🤖 Using GENERATION MODE (AI-generated sentences)");
+            _logger.LogInformation("Using GENERATION MODE (AI-generated sentences)");
             // GENERATION MODE: Use existing AI generation logic
             return await GenerateSentencesAsync(resourceId, count, skillId);
         }
@@ -217,7 +217,7 @@ public class ShadowingService
         string language,
         int count)
     {
-        _logger.LogInformation("📝 ExtractSentencesFromTranscript - Resource: '{ResourceTitle}', Language: {Language}, Count: {Count}",
+        _logger.LogInformation("ExtractSentencesFromTranscript - Resource: '{ResourceTitle}', Language: {Language}, Count: {Count}",
             resource.Title, language, count);
 
         // Extract random sentences from transcript
@@ -226,11 +226,11 @@ public class ShadowingService
             language,
             count);
 
-        _logger.LogInformation("✅ Extracted {SentenceCount} sentences from transcript", targetSentences.Count);
+        _logger.LogInformation("Extracted {SentenceCount} sentences from transcript", targetSentences.Count);
 
         if (!targetSentences.Any())
         {
-            _logger.LogWarning("⚠️ No sentences extracted - returning empty list");
+            _logger.LogWarning("No sentences extracted - returning empty list");
             return new List<ShadowingSentence>();
         }
 
@@ -252,7 +252,7 @@ public class ShadowingService
             PronunciationNotes = null   // No pronunciation notes from transcript
         }).ToList();
 
-        _logger.LogInformation("🎉 Returning {ResultCount} ShadowingSentence objects", result.Count);
+        _logger.LogInformation("Returning {ResultCount} ShadowingSentence objects", result.Count);
         return result;
     }
 
@@ -293,17 +293,17 @@ public class ShadowingService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "⚠️ Error in ElevenLabs speech generation, attempting fallback to OpenAI TTS");
+            _logger.LogWarning(ex, "Error in ElevenLabs speech generation, attempting fallback to OpenAI TTS");
 
             // Fallback to OpenAI TTS if ElevenLabs fails
             try
             {
-                _logger.LogInformation("🔄 Falling back to OpenAI TTS");
+                _logger.LogInformation("Falling back to OpenAI TTS");
                 return await _aiService.TextToSpeechAsync(text, voice, speed);
             }
             catch (Exception fallbackEx)
             {
-                _logger.LogError(fallbackEx, "❌ Fallback TTS also failed");
+                _logger.LogError(fallbackEx, "Fallback TTS also failed");
                 return null;
             }
         }

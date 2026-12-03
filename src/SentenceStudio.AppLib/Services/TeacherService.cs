@@ -69,7 +69,6 @@ namespace SentenceStudio.Services
                 });
             }
 
-            // //Debug.WriteLine(prompt);
             try
             {
                 var response = await _aiService.SendPrompt<SentencesResponse>(prompt);
@@ -166,7 +165,6 @@ namespace SentenceStudio.Services
                         target_language = targetLanguage
                     });
 
-                    // //Debug.WriteLine(prompt);
                 }
 
                 // A failed or missing grade is reported to the caller, never turned into an
@@ -192,7 +190,6 @@ namespace SentenceStudio.Services
                     var template = Template.Parse(await reader.ReadToEndAsync());
                     prompt = await template.RenderAsync(new { user_input = userInput});
 
-                    // //Debug.WriteLine(prompt);
                 }
 
                 var response = await _aiService.SendPrompt<string>(prompt);
@@ -251,7 +248,6 @@ namespace SentenceStudio.Services
                         target_word_meaning = targetWordMeaning
                     });
 
-                    // //Debug.WriteLine(prompt);
                 }
 
                 var response = await _aiService.SendPrompt<GradeResponse>(prompt, AiTier.Reasoning, reasoningEffort: "minimal");
@@ -293,7 +289,6 @@ namespace SentenceStudio.Services
                         target_language = targetLanguage
                     });
 
-                    // //Debug.WriteLine(prompt);
                 }
 
                 // A failed or missing grade is reported to the caller, never turned into an

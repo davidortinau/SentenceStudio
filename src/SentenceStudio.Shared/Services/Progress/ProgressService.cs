@@ -64,7 +64,7 @@ public class ProgressService : IProgressService
 
         // Fallback for partially-constructed DI graphs (older tests). We log so this is
         // observable, and we still produce a UTC-kinded date so cache key math is consistent.
-        _logger.LogDebug("⚠️ IPlanDateContext not available — falling back to DateTime.UtcNow.Date");
+        _logger.LogDebug("IPlanDateContext not available — falling back to DateTime.UtcNow.Date");
         return DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Utc);
     }
 
@@ -181,12 +181,12 @@ public class ProgressService : IProgressService
         if (cached != null)
             return cached;
 
-        _logger.LogDebug("🏴‍☠️ Loading VocabSummary from database");
+        _logger.LogDebug("Loading VocabSummary from database");
         // PHASE 1 OPTIMIZATION: Use SQL aggregation instead of loading all progress records
         var (newCount, learning, familiar, review, known) = await _progressRepo.GetVocabSummaryCountsAsync();
         var success7d = await _progressRepo.GetSuccessRate7dAsync();
 
-        _logger.LogDebug("🏴‍☠️ VocabSummary: New={NewCount}, Learning={Learning}, Familiar={Familiar}, Review={Review}, Known={Known}, Success7d={Success7d}", newCount, learning, familiar, review, known, success7d);
+        _logger.LogDebug("VocabSummary: New={NewCount}, Learning={Learning}, Familiar={Familiar}, Review={Review}, Known={Known}, Success7d={Success7d}", newCount, learning, familiar, review, known, success7d);
         var result = new VocabProgressSummary(newCount, learning, familiar, review, known, success7d);
 
         // PHASE 2 OPTIMIZATION: Cache the result
@@ -253,7 +253,7 @@ public class ProgressService : IProgressService
             if (existingPlan != null)
                 return existingPlan;
 
-            _logger.LogDebug("🤖 Generating new plan with LLM...");
+            _logger.LogDebug("Generating new plan with LLM...");
 
             return await GenerateTodaysPlanCoreAsync(today, ct);
         }
@@ -274,7 +274,7 @@ public class ProgressService : IProgressService
 
             if (llmResponse == null || !llmResponse.Activities.Any())
             {
-                _logger.LogDebug("⚠️ LLM returned no activities, falling back to basic plan");
+                _logger.LogDebug("LLM returned no activities, falling back to basic plan");
                 return await GenerateFallbackPlanAsync(today, ct);
             }
 
@@ -329,7 +329,7 @@ public class ProgressService : IProgressService
             {
                 var profile = await _userProfileRepo.GetAsync();
                 _logger.LogInformation(
-                    "📐 NumberDrill plan item converted: user={UserId} dueOnly={DueOnly}",
+                    "NumberDrill plan item converted: user={UserId} dueOnly={DueOnly}",
                     profile?.Id ?? "unknown", numberDrillItem.RouteParameters.ContainsKey("DueOnly"));
             }
 
@@ -372,15 +372,15 @@ public class ProgressService : IProgressService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ LLM plan generation failed");
-            _logger.LogDebug("⚠️ Falling back to basic plan");
+            _logger.LogError(ex, "LLM plan generation failed");
+            _logger.LogDebug("Falling back to basic plan");
             return await GenerateFallbackPlanAsync(today, ct);
         }
     }
 
     private async Task<TodaysPlan> GenerateFallbackPlanAsync(DateTime today, CancellationToken ct)
     {
-        _logger.LogDebug("📝 Generating fallback plan (vocab review only)");
+        _logger.LogDebug("Generating fallback plan (vocab review only)");
 
         var planItems = new List<DailyPlanItem>();
         var vocabDueCount = await GetVocabDueCountAsync(today, ct);
@@ -440,12 +440,12 @@ public class ProgressService : IProgressService
     public async Task<TodaysPlan?> GetCachedPlanAsync(DateTime? date = null, CancellationToken ct = default)
     {
         var resolvedDate = date ?? ResolveTodayKey();
-        _logger.LogDebug("🔍 GetCachedPlanAsync for {Date:yyyy-MM-dd} (Kind={Kind})", resolvedDate, resolvedDate.Kind);
+        _logger.LogDebug("GetCachedPlanAsync for {Date:yyyy-MM-dd} (Kind={Kind})", resolvedDate, resolvedDate.Kind);
 
         var cachedPlan = _cache.GetTodaysPlan(resolvedDate);
         if (cachedPlan == null)
         {
-            _logger.LogDebug("⚠️ No plan in memory cache - checking database...");
+            _logger.LogDebug("No plan in memory cache - checking database...");
 
             // Try to reconstruct from database (resilient to schema mismatches on mobile)
             try
@@ -453,7 +453,7 @@ public class ProgressService : IProgressService
                 var reconstructedPlan = await ReconstructPlanFromDatabase(resolvedDate, ct);
                 if (reconstructedPlan != null)
                 {
-                    _logger.LogDebug("✅ Reconstructed plan from database with {Count} items", reconstructedPlan.Items.Count);
+                    _logger.LogDebug("Reconstructed plan from database with {Count} items", reconstructedPlan.Items.Count);
                     reconstructedPlan = await ValidatePlanActivitiesAsync(reconstructedPlan, ct);
                     reconstructedPlan = await ApplyFocusVocabularyFreshnessAsync(reconstructedPlan, ct);
                     _cache.SetTodaysPlan(resolvedDate, reconstructedPlan);
@@ -462,19 +462,19 @@ public class ProgressService : IProgressService
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "⚠️ Failed to reconstruct plan from database — schema may be outdated");
+                _logger.LogWarning(ex, "Failed to reconstruct plan from database — schema may be outdated");
             }
 
-            _logger.LogDebug("⚠️ No plan in database either - need to generate new one");
+            _logger.LogDebug("No plan in database either - need to generate new one");
             return null;
         }
 
-        _logger.LogDebug("📊 Cache contains plan for {CachedDate:yyyy-MM-dd} (Kind={Kind})", cachedPlan.GeneratedForDate, cachedPlan.GeneratedForDate.Kind);
+        _logger.LogDebug("Cache contains plan for {CachedDate:yyyy-MM-dd} (Kind={Kind})", cachedPlan.GeneratedForDate, cachedPlan.GeneratedForDate.Kind);
 
         // Validate cached plan is for the requested date
         if (cachedPlan.GeneratedForDate.Date != resolvedDate.Date)
         {
-            _logger.LogDebug("❌ Cache date mismatch: requested={RequestedDate:yyyy-MM-dd}, cached={CachedDate:yyyy-MM-dd}", resolvedDate.Date, cachedPlan.GeneratedForDate.Date);
+            _logger.LogDebug("Cache date mismatch: requested={RequestedDate:yyyy-MM-dd}, cached={CachedDate:yyyy-MM-dd}", resolvedDate.Date, cachedPlan.GeneratedForDate.Date);
             _cache.InvalidateTodaysPlan(resolvedDate);
 
             // Try database before giving up (resilient to schema mismatches)
@@ -483,7 +483,7 @@ public class ProgressService : IProgressService
                 var reconstructedPlan = await ReconstructPlanFromDatabase(resolvedDate, ct);
                 if (reconstructedPlan != null)
                 {
-                    _logger.LogDebug("✅ Found plan in database for correct date");
+                    _logger.LogDebug("Found plan in database for correct date");
                     reconstructedPlan = await ValidatePlanActivitiesAsync(reconstructedPlan, ct);
                     reconstructedPlan = await ApplyFocusVocabularyFreshnessAsync(reconstructedPlan, ct);
                     _cache.SetTodaysPlan(resolvedDate, reconstructedPlan);
@@ -492,13 +492,13 @@ public class ProgressService : IProgressService
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "⚠️ Failed to reconstruct plan from database — schema may be outdated");
+                _logger.LogWarning(ex, "Failed to reconstruct plan from database — schema may be outdated");
             }
 
             return null;
         }
 
-        _logger.LogDebug("✅ Cache date matches - enriching with latest completion data");
+        _logger.LogDebug("Cache date matches - enriching with latest completion data");
 
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile is null)
@@ -550,18 +550,18 @@ public class ProgressService : IProgressService
     public async Task ClearCachedPlanAsync(DateTime? date = null, CancellationToken ct = default)
     {
         var resolvedDate = date ?? ResolveTodayKey();
-        _logger.LogDebug("🗑️ ClearCachedPlanAsync for {Date:yyyy-MM-dd}", resolvedDate);
+        _logger.LogDebug("ClearCachedPlanAsync for {Date:yyyy-MM-dd}", resolvedDate);
 
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile == null)
         {
-            _logger.LogWarning("❌ No user profile found - cannot clear plan");
+            _logger.LogWarning("No user profile found - cannot clear plan");
             return;
         }
 
         // Clear from memory cache
         _cache.InvalidateTodaysPlan(resolvedDate);
-        _logger.LogDebug("✅ Cleared memory cache");
+        _logger.LogDebug("Cleared memory cache");
 
         // Move the active plan out of current view without deleting history.
         using var scope = _serviceProvider.CreateScope();
@@ -596,46 +596,46 @@ public class ProgressService : IProgressService
 
     public async Task MarkPlanItemCompleteAsync(string planItemId, int minutesSpent, CancellationToken ct = default)
     {
-        _logger.LogDebug("📊 MarkPlanItemCompleteAsync - planItemId={PlanItemId}, minutesSpent={MinutesSpent}", planItemId, minutesSpent);
+        _logger.LogDebug("MarkPlanItemCompleteAsync - planItemId={PlanItemId}, minutesSpent={MinutesSpent}", planItemId, minutesSpent);
 
         // Get user profile
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile == null)
         {
-            _logger.LogWarning("❌ No user profile found - cannot mark plan item complete");
+            _logger.LogWarning("No user profile found - cannot mark plan item complete");
             return;
         }
 
         // Resolve today via IPlanDateContext so the key matches plan generation across timezones.
         var today = ResolveTodayKey();
-        _logger.LogDebug("📅 Plan-today key: {Today:yyyy-MM-dd}", today);
+        _logger.LogDebug("Plan-today key: {Today:yyyy-MM-dd}", today);
 
         var plan = await GetCachedPlanAsync(today, ct);
 
         if (plan == null)
         {
-            _logger.LogDebug("⚠️ No cached plan found for today");
+            _logger.LogDebug("No cached plan found for today");
             return;
         }
 
-        _logger.LogDebug("✅ Found cached plan for {Date:yyyy-MM-dd}", plan.GeneratedForDate);
+        _logger.LogDebug("Found cached plan for {Date:yyyy-MM-dd}", plan.GeneratedForDate);
 
         var item = plan.Items.FirstOrDefault(i => i.Id == planItemId);
         if (item == null)
         {
-            _logger.LogDebug("⚠️ Plan item '{PlanItemId}' not found in cached plan", planItemId);
-            _logger.LogDebug("📊 Available plan item IDs: {Ids}", string.Join(", ", plan.Items.Select(i => i.Id)));
+            _logger.LogDebug("Plan item '{PlanItemId}' not found in cached plan", planItemId);
+            _logger.LogDebug("Available plan item IDs: {Ids}", string.Join(", ", plan.Items.Select(i => i.Id)));
             return;
         }
 
-        _logger.LogDebug("✅ Found plan item: {TitleKey}", item.TitleKey);
+        _logger.LogDebug("Found plan item: {TitleKey}", item.TitleKey);
 
         // Accumulate time from previous sessions
         var totalMinutesForItem = item.MinutesSpent + minutesSpent;
 
         // Only mark complete when accumulated time meets the estimated duration
         var isNowComplete = totalMinutesForItem >= item.EstimatedMinutes;
-        _logger.LogDebug("⏱️ Time: previous={Previous} + this={This} = {Total} / {Estimated} min → complete={Complete}",
+        _logger.LogDebug("⏱Time: previous={Previous} + this={This} = {Total} / {Estimated} min → complete={Complete}",
             item.MinutesSpent, minutesSpent, totalMinutesForItem, item.EstimatedMinutes, isNowComplete);
 
         // Mark in database
@@ -649,7 +649,7 @@ public class ProgressService : IProgressService
 
         if (existing != null)
         {
-            _logger.LogDebug("💾 Updating existing completion record in database");
+            _logger.LogDebug("Updating existing completion record in database");
             existing.MinutesSpent = totalMinutesForItem;
             existing.UpdatedAt = DateTime.UtcNow;
             if (isNowComplete && !existing.IsCompleted)
@@ -669,7 +669,7 @@ public class ProgressService : IProgressService
                 return;
             }
 
-            _logger.LogDebug("💾 Creating new completion record in database");
+            _logger.LogDebug("Creating new completion record in database");
             var completion = new DailyPlanCompletion
             {
                 Id = Guid.NewGuid().ToString(),
@@ -695,7 +695,7 @@ public class ProgressService : IProgressService
 
         await db.SaveChangesAsync(ct);
         if (_syncService != null) await _syncService.TriggerSyncAsync();
-        _logger.LogDebug("✅ Database updated and sync triggered");
+        _logger.LogDebug("Database updated and sync triggered");
 
         // Update cache
         var updatedItem = item with
@@ -725,7 +725,7 @@ public class ProgressService : IProgressService
         };
 
         _cache.UpdateTodaysPlan(today, updatedPlan);
-        _logger.LogDebug("✅ Cache updated - {Percentage:F0}% complete ({Spent}/{Estimated} min)", completionPercentage, totalMinutesSpent, totalEstimatedMinutes);
+        _logger.LogDebug("Cache updated - {Percentage:F0}% complete ({Spent}/{Estimated} min)", completionPercentage, totalMinutesSpent, totalEstimatedMinutes);
     }
 
     public async Task<ValidatedPlanItemProgress?> ValidatePlanItemAsync(
@@ -870,19 +870,19 @@ public class ProgressService : IProgressService
 
     public async Task UpdatePlanItemProgressAsync(string planItemId, int minutesSpent, CancellationToken ct = default)
     {
-        _logger.LogDebug("📊 UpdatePlanItemProgressAsync - planItemId={PlanItemId}, minutesSpent={MinutesSpent}", planItemId, minutesSpent);
+        _logger.LogDebug("UpdatePlanItemProgressAsync - planItemId={PlanItemId}, minutesSpent={MinutesSpent}", planItemId, minutesSpent);
 
         // Get user profile
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile == null)
         {
-            _logger.LogWarning("❌ No user profile found - cannot update plan item progress");
+            _logger.LogWarning("No user profile found - cannot update plan item progress");
             return;
         }
 
         // Resolve today via IPlanDateContext so the key matches plan generation across timezones.
         var today = ResolveTodayKey();
-        _logger.LogDebug("📅 Plan-today key: {Today:yyyy-MM-dd}", today);
+        _logger.LogDebug("Plan-today key: {Today:yyyy-MM-dd}", today);
 
         // Update database FIRST - this should always work if plan was initialized
         using var scope = _serviceProvider.CreateScope();
@@ -902,13 +902,13 @@ public class ProgressService : IProgressService
             {
                 existing.IsCompleted = true;
                 existing.CompletedAt = DateTime.UtcNow;
-                _logger.LogInformation("🎉 Plan item '{PlanItemId}' completed! {MinutesSpent}/{EstimatedMinutes} min",
+                _logger.LogInformation("Plan item '{PlanItemId}' completed! {MinutesSpent}/{EstimatedMinutes} min",
                     planItemId, minutesSpent, existing.EstimatedMinutes);
             }
 
             await db.SaveChangesAsync(ct);
             if (_syncService != null) await _syncService.TriggerSyncAsync();
-            _logger.LogDebug("💾 Updated database record to {MinutesSpent} minutes (completed={IsCompleted}) and synced",
+            _logger.LogDebug("Updated database record to {MinutesSpent} minutes (completed={IsCompleted}) and synced",
                 minutesSpent, existing.IsCompleted);
         }
         else
@@ -922,7 +922,7 @@ public class ProgressService : IProgressService
                 return;
             }
 
-            _logger.LogDebug("⚠️ No DailyPlanCompletion record found for planItemId='{PlanItemId}' on {Today:yyyy-MM-dd} — creating one", planItemId, today);
+            _logger.LogDebug("No DailyPlanCompletion record found for planItemId='{PlanItemId}' on {Today:yyyy-MM-dd} — creating one", planItemId, today);
 
             // Create a new record from cached plan data to prevent data loss
             var cachedPlan = _cache.GetTodaysPlan(today);
@@ -956,17 +956,17 @@ public class ProgressService : IProgressService
                     await db.DailyPlanCompletions.AddAsync(completion, ct);
                     await db.SaveChangesAsync(ct);
                     if (_syncService != null) await _syncService.TriggerSyncAsync();
-                    _logger.LogInformation("✅ Created missing DailyPlanCompletion for '{PlanItemId}' ({MinutesSpent} min, completed={IsCompleted})",
+                    _logger.LogInformation("Created missing DailyPlanCompletion for '{PlanItemId}' ({MinutesSpent} min, completed={IsCompleted})",
                         planItemId, minutesSpent, isNowComplete);
                 }
                 catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true)
                 {
-                    _logger.LogDebug("⏭️ Duplicate record detected for '{PlanItemId}' — likely concurrent save, safe to ignore", planItemId);
+                    _logger.LogDebug("⏭Duplicate record detected for '{PlanItemId}' — likely concurrent save, safe to ignore", planItemId);
                 }
             }
             else
             {
-                _logger.LogWarning("❌ Cannot create completion record — plan item '{PlanItemId}' not found in cache", planItemId);
+                _logger.LogWarning("Cannot create completion record — plan item '{PlanItemId}' not found in cache", planItemId);
             }
         }
 
@@ -974,7 +974,7 @@ public class ProgressService : IProgressService
         var plan = _cache.GetTodaysPlan(today);
         if (plan != null)
         {
-            _logger.LogDebug("✅ Cache exists - updating cache too");
+            _logger.LogDebug("Cache exists - updating cache too");
 
             var item = plan.Items.FirstOrDefault(i => i.Id == planItemId);
             if (item != null)
@@ -1006,13 +1006,13 @@ public class ProgressService : IProgressService
                     CompletedCount = plan.Items.Count(i => i.IsCompleted)
                 };
                 _cache.UpdateTodaysPlan(today, updatedPlan);
-                _logger.LogDebug("✅ Cache updated - {Completed}/{Total} complete, {Percentage:F0}%",
+                _logger.LogDebug("Cache updated - {Completed}/{Total} complete, {Percentage:F0}%",
                     updatedPlan.CompletedCount, updatedPlan.TotalCount, completionPercentage);
             }
         }
         else
         {
-            _logger.LogDebug("ℹ️ No cached plan - database updated successfully, cache skipped");
+            _logger.LogDebug("ℹNo cached plan - database updated successfully, cache skipped");
         }
     }
 
@@ -1053,7 +1053,7 @@ public class ProgressService : IProgressService
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile == null)
         {
-            _logger.LogWarning("❌ No user profile found - cannot start ad-hoc session");
+            _logger.LogWarning("No user profile found - cannot start ad-hoc session");
             return string.Empty;
         }
 
@@ -1134,7 +1134,7 @@ public class ProgressService : IProgressService
         await db.SaveChangesAsync(ct);
         if (_syncService != null) await _syncService.TriggerSyncAsync();
 
-        _logger.LogInformation("🎯 Started ad-hoc session '{PlanItemId}' for {ActivityType} (resource={ResourceId}, skill={SkillId})",
+        _logger.LogInformation("Started ad-hoc session '{PlanItemId}' for {ActivityType} (resource={ResourceId}, skill={SkillId})",
             planItemId, activityType, normalizedResourceId ?? "none", normalizedSkillId ?? "none");
 
         return planItemId;
@@ -1246,13 +1246,13 @@ public class ProgressService : IProgressService
 
     private async Task<TodaysPlan> EnrichPlanWithCompletionDataAsync(TodaysPlan plan, CancellationToken ct)
     {
-        _logger.LogDebug("🔧 Enriching plan with completion data for {Date:yyyy-MM-dd}", plan.GeneratedForDate);
+        _logger.LogDebug("Enriching plan with completion data for {Date:yyyy-MM-dd}", plan.GeneratedForDate);
 
         // Get user profile
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile == null)
         {
-            _logger.LogWarning("❌ No user profile found - cannot enrich plan");
+            _logger.LogWarning("No user profile found - cannot enrich plan");
             return plan;
         }
 
@@ -1266,7 +1266,7 @@ public class ProgressService : IProgressService
                 && !c.IsArchived)
             .ToListAsync(ct);
 
-        _logger.LogDebug("📊 Found {Count} completion records", completions.Count);
+        _logger.LogDebug("Found {Count} completion records", completions.Count);
 
         // Create dictionary for O(1) lookup
         var duplicateCompletionCount = completions
@@ -1298,7 +1298,7 @@ public class ProgressService : IProgressService
                 // even if IsCompleted flag wasn't set (e.g., due to save race condition)
                 var effectiveCompleted = completion.IsCompleted
                     || (completion.EstimatedMinutes > 0 && completion.MinutesSpent >= completion.EstimatedMinutes);
-                _logger.LogDebug("  ✅ {TitleKey}: {MinutesSpent} min, dbCompleted={DbCompleted}, effectiveCompleted={EffectiveCompleted}",
+                _logger.LogDebug("  {TitleKey}: {MinutesSpent} min, dbCompleted={DbCompleted}, effectiveCompleted={EffectiveCompleted}",
                     item.TitleKey, completion.MinutesSpent, completion.IsCompleted, effectiveCompleted);
                 return item with
                 {
@@ -1324,7 +1324,7 @@ public class ProgressService : IProgressService
             CompletionPercentage = completionPercentage
         };
 
-        _logger.LogDebug("📊 Plan enriched: {Percentage:F0}% complete ({Spent}/{Estimated} min)", completionPercentage, totalMinutesSpent, totalEstimatedMinutes);
+        _logger.LogDebug("Plan enriched: {Percentage:F0}% complete ({Spent}/{Estimated} min)", completionPercentage, totalMinutesSpent, totalEstimatedMinutes);
 
         return enrichedPlan;
     }
@@ -1474,7 +1474,7 @@ public class ProgressService : IProgressService
         if (validItems.Count == plan.Items.Count)
             return plan;
 
-        _logger.LogInformation("🔧 Filtered {Removed} infeasible plan items (e.g., Reading without transcript)",
+        _logger.LogInformation("Filtered {Removed} infeasible plan items (e.g., Reading without transcript)",
             plan.Items.Count - validItems.Count);
 
         return plan with
@@ -1707,13 +1707,13 @@ public class ProgressService : IProgressService
     /// </summary>
     private async Task InitializePlanCompletionRecordsAsync(TodaysPlan plan, CancellationToken ct)
     {
-        _logger.LogDebug("🏭️ Initializing DailyPlanCompletion records for {Count} plan items", plan.Items.Count);
+        _logger.LogDebug("Initializing DailyPlanCompletion records for {Count} plan items", plan.Items.Count);
 
         // Get user profile
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile == null)
         {
-            _logger.LogWarning("❌ No user profile found - cannot initialize plan completion records");
+            _logger.LogWarning("No user profile found - cannot initialize plan completion records");
             return;
         }
 
@@ -1813,7 +1813,7 @@ public class ProgressService : IProgressService
                     UpdatedAt = DateTime.UtcNow
                 };
                 await db.DailyPlanCompletions.AddAsync(completion, ct);
-                _logger.LogDebug("  ✅ Created record for {TitleKey}", item.TitleKey);
+                _logger.LogDebug("  Created record for {TitleKey}", item.TitleKey);
             }
             else
             {
@@ -1833,7 +1833,7 @@ public class ProgressService : IProgressService
                 existing.Rationale = plan.Rationale ?? existing.Rationale;
                 existing.NarrativeJson = narrativeJson ?? existing.NarrativeJson;
                 existing.UpdatedAt = DateTime.UtcNow;
-                _logger.LogDebug("  ♻️ Refreshed record for {TitleKey} ({MinutesSpent} min preserved)", item.TitleKey, existing.MinutesSpent);
+                _logger.LogDebug("  Refreshed record for {TitleKey} ({MinutesSpent} min preserved)", item.TitleKey, existing.MinutesSpent);
             }
         }
 
@@ -1860,7 +1860,7 @@ public class ProgressService : IProgressService
 
         await db.SaveChangesAsync(ct);
         if (_syncService != null) await _syncService.TriggerSyncAsync();
-        _logger.LogDebug("💾 Initialized {Count} DailyPlanCompletion records and synced", plan.Items.Count);
+        _logger.LogDebug("Initialized {Count} DailyPlanCompletion records and synced", plan.Items.Count);
     }
 
     /// <summary>
@@ -1869,13 +1869,13 @@ public class ProgressService : IProgressService
     /// </summary>
     private async Task<TodaysPlan?> ReconstructPlanFromDatabase(DateTime date, CancellationToken ct)
     {
-        _logger.LogDebug("🔨 Attempting to reconstruct plan from database for {Date:yyyy-MM-dd}", date);
+        _logger.LogDebug("Attempting to reconstruct plan from database for {Date:yyyy-MM-dd}", date);
 
         // Get user profile
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile == null)
         {
-            _logger.LogWarning("❌ No user profile found - cannot reconstruct plan");
+            _logger.LogWarning("No user profile found - cannot reconstruct plan");
             return null;
         }
 
@@ -1892,11 +1892,11 @@ public class ProgressService : IProgressService
 
         if (!completions.Any())
         {
-            _logger.LogDebug("⚠️ No DailyPlanCompletion records found for {Date:yyyy-MM-dd}", date);
+            _logger.LogDebug("No DailyPlanCompletion records found for {Date:yyyy-MM-dd}", date);
             return null;
         }
 
-        _logger.LogDebug("📊 Found {Count} completion records, reconstructing plan...", completions.Count);
+        _logger.LogDebug("Found {Count} completion records, reconstructing plan...", completions.Count);
 
         var planFocusVocabularyFacts = await db.DailyPlans.AsNoTracking()
             .Where(p => p.Date == date.Date && p.UserProfileId == userProfile.Id)
@@ -1930,7 +1930,7 @@ public class ProgressService : IProgressService
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "⚠️ Failed to deserialize narrative JSON - plan will have no narrative");
+                _logger.LogWarning(ex, "Failed to deserialize narrative JSON - plan will have no narrative");
             }
         }
 
@@ -1945,7 +1945,7 @@ public class ProgressService : IProgressService
             planFocusVocabularyIds = NormalizeFocusVocabularyIds(previewWords.Select(w => w.WordId));
             if (planFocusVocabularyIds.Count > 0)
             {
-                _logger.LogDebug("🩹 Hydrated FocusVocabularyIds from narrative PreviewWords ({Count} ids) — DailyPlan.FocusVocabularyFacts was empty", planFocusVocabularyIds.Count);
+                _logger.LogDebug("Hydrated FocusVocabularyIds from narrative PreviewWords ({Count} ids) — DailyPlan.FocusVocabularyFacts was empty", planFocusVocabularyIds.Count);
             }
         }
 
@@ -1988,7 +1988,7 @@ public class ProgressService : IProgressService
             );
 
             planItems.Add(planItem);
-            _logger.LogDebug("  ✅ Reconstructed: {TitleKey} ({Spent}/{Estimated} min) -> {Route}", completion.TitleKey, completion.MinutesSpent, completion.EstimatedMinutes, route);
+            _logger.LogDebug("  Reconstructed: {TitleKey} ({Spent}/{Estimated} min) -> {Route}", completion.TitleKey, completion.MinutesSpent, completion.EstimatedMinutes, route);
         }
 
         // Calculate overall plan statistics
@@ -2020,7 +2020,7 @@ public class ProgressService : IProgressService
             FocusChosenByLearner: PlanFactsSerializer.IsCoachFocus(planFocusVocabularyFacts)
         );
 
-        _logger.LogDebug("✅ Reconstructed plan: {Percentage:F0}% complete ({Spent}/{Estimated} min)", completionPercentage, totalMinutesSpent, totalEstimatedMinutes);
+        _logger.LogDebug("Reconstructed plan: {Percentage:F0}% complete ({Spent}/{Estimated} min)", completionPercentage, totalMinutesSpent, totalEstimatedMinutes);
         return reconstructedPlan;
     }
 
@@ -2050,19 +2050,19 @@ public class ProgressService : IProgressService
         var hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(combined));
         var guid = new Guid(hash.Take(16).ToArray());
 
-        _logger.LogDebug("🔑 Generated plan item ID: {Guid} for {Combined}", guid, combined);
+        _logger.LogDebug("Generated plan item ID: {Guid} for {Combined}", guid, combined);
         return guid.ToString();
     }
 
     public async Task<List<ActivityLogWeek>> GetActivityLogAsync(DateTime fromUtc, DateTime toUtc, ActivityCategory? filter = null, CancellationToken ct = default)
     {
-        _logger.LogDebug("📅 GetActivityLogAsync - from={From:yyyy-MM-dd}, to={To:yyyy-MM-dd}, filter={Filter}", fromUtc, toUtc, filter);
+        _logger.LogDebug("GetActivityLogAsync - from={From:yyyy-MM-dd}, to={To:yyyy-MM-dd}, filter={Filter}", fromUtc, toUtc, filter);
 
         // Get user profile
         var userProfile = await _userProfileRepo.GetAsync();
         if (userProfile == null)
         {
-            _logger.LogWarning("❌ No user profile found - cannot get activity log");
+            _logger.LogWarning("No user profile found - cannot get activity log");
             return new List<ActivityLogWeek>();
         }
 
@@ -2078,7 +2078,7 @@ public class ProgressService : IProgressService
 
         if (!completions.Any())
         {
-            _logger.LogDebug("ℹ️ No completions found in date range");
+            _logger.LogDebug("ℹNo completions found in date range");
             return new List<ActivityLogWeek>();
         }
 
@@ -2151,7 +2151,7 @@ public class ProgressService : IProgressService
         // Build weeks (Monday-anchored)
         var weeks = BuildWeeks(fromUtc.Date, toUtc.Date, activityLogDays);
 
-        _logger.LogDebug("✅ Built {WeekCount} weeks with {DayCount} active days", weeks.Count, activityLogDays.Count);
+        _logger.LogDebug("Built {WeekCount} weeks with {DayCount} active days", weeks.Count, activityLogDays.Count);
 
         return weeks;
     }
@@ -2169,7 +2169,7 @@ public class ProgressService : IProgressService
             // Parse ActivityType
             if (!Enum.TryParse<PlanActivityType>(completion.ActivityType, out var actType))
             {
-                _logger.LogWarning("⚠️ Failed to parse ActivityType '{ActivityType}' for completion {Id}", completion.ActivityType, completion.Id);
+                _logger.LogWarning("Failed to parse ActivityType '{ActivityType}' for completion {Id}", completion.ActivityType, completion.Id);
                 continue;
             }
 

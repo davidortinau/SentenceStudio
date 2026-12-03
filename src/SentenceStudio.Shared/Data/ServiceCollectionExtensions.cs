@@ -22,12 +22,6 @@ public static class ServiceCollectionExtensions
             options.ConfigureWarnings(w =>
                 w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 
-            // Reduce EF query logging noise during development
-#if DEBUG
-            options.LogTo(message => System.Diagnostics.Debug.WriteLine(message), LogLevel.Warning);
-#else
-            options.LogTo(message => { }, LogLevel.None);
-#endif
         });
         return services;
     }

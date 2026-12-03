@@ -1,0 +1,101 @@
+{
+  "src/SentenceStudio.Api/Coach/Application/History/CoachTurnLease.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.Api/Coach/Persistence/Cleanup/ICoachCleanupLease.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.AppLib/Services/Numbers/NumberAudioCache.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.AppLib/Services/Realtime/ConversationVoiceSession.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.MacOS/DevFlowMacOSBridge.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.MacOS/MacOSAppMenu.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.Native/Diagnostics/NativeTelemetryLogProvider.cs": {
+    "empty-catch": 2
+  },
+  "src/SentenceStudio.Shared/Data/AppOperations/EfApplicationOperationMaintenance.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.Shared/Data/UserProfileRepository.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.Shared/Services/ContentImportService.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.Shared/Services/ReleaseNotesService.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.Shared/Services/SharedIngestNotifier.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.Sharing/FileSystemSharedIngestQueue.cs": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Layout/MainLayout.razor": {
+    "empty-catch": 3
+  },
+  "src/SentenceStudio.UI/Layout/NavMenu.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Pages/ChannelDetail.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Pages/Coach.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Pages/DiaryEditor.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Pages/Index.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Pages/MediaImport.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Pages/NumberDrill.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Pages/Settings.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Pages/Vocabulary.razor": {
+    "empty-catch": 4
+  },
+  "src/SentenceStudio.UI/Services/CoachWorkspaceState.Writes.cs": {
+    "empty-catch": 2
+  },
+  "src/SentenceStudio.UI/Services/CoachWorkspaceState.cs": {
+    "empty-catch": 2
+  },
+  "src/SentenceStudio.UI/Shared/Coach/CoachChatPane.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Shared/Coach/CoachComposer.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Shared/Coach/CoachFocusManager.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Shared/Coach/CoachWorkspaceHost.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Shared/CoachDialog.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Shared/Sam/SamOverlayHost.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.UI/Shared/Sam/SamPanel.razor": {
+    "empty-catch": 1
+  },
+  "src/SentenceStudio.WebApp/Components/TimeZoneCapture.razor": {
+    "empty-catch": 1
+  }
+}

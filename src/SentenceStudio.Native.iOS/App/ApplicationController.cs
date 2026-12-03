@@ -204,7 +204,9 @@ internal sealed partial class ApplicationController : IDisposable
     /// </summary>
     internal bool IsLaunching => _launching;
 
-    internal async void Start()
+    internal void Start() => _ = StartAsync();
+
+    private async Task StartAsync()
     {
         if (_started || _disposed)
             return;

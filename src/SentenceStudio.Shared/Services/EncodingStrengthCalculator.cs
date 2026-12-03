@@ -35,7 +35,7 @@ public class EncodingStrengthCalculator
 
         var score = possible == 0 ? 0 : (double)present / possible;
         
-        _logger.LogDebug("📊 Encoding strength for '{Word}': {Score:F2} ({Present}/{Possible} factors)",
+        _logger.LogDebug("Encoding strength for '{Word}': {Score:F2} ({Present}/{Possible} factors)",
             word.TargetLanguageTerm ?? word.NativeLanguageTerm, score, present, possible);
         
         return score;
@@ -71,7 +71,7 @@ public class EncodingStrengthCalculator
             results[word.Id] = (score, label);
         }
         
-        _logger.LogDebug("📊 Batch calculated encoding strength for {Count} words", results.Count);
+        _logger.LogDebug("Batch calculated encoding strength for {Count} words", results.Count);
         
         return results;
     }

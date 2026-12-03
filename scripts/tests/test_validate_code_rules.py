@@ -1,0 +1,53 @@
+import importlib.util
+import pathlib
+import unittest
+
+SPEC = importlib.util.spec_from_file_location(
+    "validate_code_rules", pathlib.Path(__file__).resolve().parent.parent / "validate-code-rules.py")
+rules = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(rules)
+
+
+class EmptyCatchTests(unittest.TestCase):
+    def test_bare_empty_catch_is_found(self):
+        self.assertEqual(rules.check_text("try { a(); }\ncatch { }\n"), [(2, "empty-catch")])
+
+    def test_catch_of_exception_with_only_a_comment_is_found(self):
+        text = "try { a(); }\ncatch (Exception ex)\n{\n    // ignore\n}\n"
+        self.assertEqual(rules.check_text(text), [(2, "empty-catch")])
+
+    def test_specific_exception_is_allowed(self):
+        self.assertEqual(rules.check_text("try { a(); } catch (IOException) { }\n"), [])
+
+    def test_catch_that_logs_is_allowed(self):
+        self.assertEqual(rules.check_text("try { a(); } catch (Exception ex) { log(ex); }\n"), [])
+
+    def test_marker_on_the_line_above_allows_it(self):
+        text = "// code-rules: allow empty-catch (crash handler)\ntry { a(); } catch { }\n"
+        self.assertEqual(rules.check_text(text), [])
+
+    def test_block_marker_allows_everything_between(self):
+        text = ("// code-rules: allow empty-catch begin\n"
+                "try { a(); } catch { }\n\n\ntry { b(); } catch { }\n"
+                "// code-rules: allow empty-catch end\n"
+                "try { c(); } catch { }\n")
+        self.assertEqual(rules.check_text(text), [(7, "empty-catch")])
+
+
+class EmojiTests(unittest.TestCase):
+    def test_emoji_in_a_log_message_is_found(self):
+        self.assertEqual(rules.check_text('_logger.LogDebug("\U0001F4CA Loaded {Count}", n);\n'), [(1, "emoji")])
+
+    def test_symbol_in_dingbat_range_is_found(self):
+        self.assertEqual(rules.check_text('var mark = "✅";\n'), [(1, "emoji")])
+
+    def test_korean_and_arrows_are_not_emoji(self):
+        self.assertEqual(rules.check_text('var s = "안녕 → ×";\n'), [])
+
+    def test_marker_allows_data(self):
+        text = 'var music = new[] { "♪" }; // code-rules: allow emoji (transcript data)\n'
+        self.assertEqual(rules.check_text(text), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

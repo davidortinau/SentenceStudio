@@ -29,6 +29,19 @@ jobs:
         # Static + deterministic + device-free — a raw-DDL test cannot catch it.
         run: bash scripts/validate-migration-attributes.sh
 
+  code-rules:
+    name: Code rules
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the quality-gate scripts
+        run: python3 -m unittest discover -s scripts/tests -p 'test_validate_code_rules.py' && python3 -m unittest discover -s scripts/tests -p 'test_warning_ratchet.py'
+      - name: No new empty catch-alls and no emoji in source
+        # Rules no analyzer covers (docs/quality-gates.md); the analyzer rules fail the build itself.
+        run: python3 scripts/validate-code-rules.py
+
   local-db-volume-guard:
     name: Local dev DB volume guard
     runs-on: ubuntu-latest
@@ -142,7 +155,12 @@ jobs:
         run: dotnet restore ${{ matrix.path }} --configfile src/NuGet.config -p:IncludeMobileTargets=false -p:Configuration=Release
 
       - name: Build
-        run: dotnet build ${{ matrix.path }} --no-restore -c Release -p:IncludeMobileTargets=false
+        shell: bash
+        run: dotnet build ${{ matrix.path }} --no-restore -c Release -p:IncludeMobileTargets=false 2>&1 | tee build.log
+
+      - name: Warning ratchet
+        # A build may not add compiler warnings (docs/quality-gates.md).
+        run: python3 scripts/warning-ratchet.py check ${{ matrix.project }} build.log
 
   test:
     name: Test (UnitTests)

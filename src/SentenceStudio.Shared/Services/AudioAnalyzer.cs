@@ -1,7 +1,7 @@
 using System.Buffers;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
-using NLayer.NAudioSupport; // ➜ NuGet: NLayer.NAudioSupport (adds MP3 decoding everywhere)
+using NLayer.NAudioSupport; // NuGet: NLayer.NAudioSupport (adds MP3 decoding everywhere)
 using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Services
@@ -61,7 +61,7 @@ namespace SentenceStudio.Services
                 mp3Stream = copy;
             }
 
-            // 1) ─ Decode MP3 ➜ float PCM (mono, 44.1 kHz) ───────────────────────
+            // 1) ─ Decode MP3 float PCM (mono, 44.1 kHz) ───────────────────────
             using var decoder = CreateDecoder(mp3Stream);
             var sampleProvider = decoder.ToSampleProvider(); // 32‑bit float samples
 

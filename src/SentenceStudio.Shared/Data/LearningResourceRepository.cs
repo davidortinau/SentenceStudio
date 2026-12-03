@@ -607,7 +607,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ SaveResourceAsync error");
+            _logger.LogError(ex, "SaveResourceAsync error");
             // UXDivers popup removed - error already logged above
             return string.Empty;
         }
@@ -790,7 +790,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ DeleteResourceAsync error for resource {ResourceId}", resourceId);
+            _logger.LogError(ex, "DeleteResourceAsync error for resource {ResourceId}", resourceId);
             return -1;
         }
     }

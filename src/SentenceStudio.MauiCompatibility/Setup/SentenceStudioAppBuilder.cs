@@ -206,7 +206,7 @@ public static class SentenceStudioAppBuilder
 #endif
     {
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MauiProgram");
-        logger.LogDebug("✅ MauiApp built successfully");
+        logger.LogDebug("MauiApp built successfully");
 
         // Wire unhandled-exception capture → OTel log pipeline (→ Azure Monitor in Release).
         // MauiExceptions normalizes iOS/MacCatalyst/Android/Windows/Desktop platform handlers into a single
@@ -230,6 +230,7 @@ public static class SentenceStudioAppBuilder
                     // provider gets 2.5s of its own (hard ceiling), then the WaitAll caps the
                     // total wall time at 3s regardless. All exceptions swallowed — exception-in-
                     // handler is worse than missed telemetry.
+                    // code-rules: allow empty-catch begin (the last-chance crash handler: a failure here must not hide the crash)
                     var flushTasks = new[]
                     {
                         Task.Run(() => { try { loggerProvider?.ForceFlush(2500); } catch { } }),
@@ -242,25 +243,26 @@ public static class SentenceStudioAppBuilder
                 {
                     // Never throw from the last-chance handler.
                 }
+                // code-rules: allow empty-catch end
             };
         }
 
         // CRITICAL: Initialize database schema SYNCHRONOUSLY before app starts
-        logger.LogDebug("🚀 CHECKPOINT 1: About to get ISyncService");
+        logger.LogDebug("CHECKPOINT 1: About to get ISyncService");
 
         SentenceStudio.Services.ISyncService syncService;
         try
         {
             syncService = app.Services.GetRequiredService<SentenceStudio.Services.ISyncService>();
-            logger.LogDebug("✅ CHECKPOINT 2: Got ISyncService successfully");
+            logger.LogDebug("CHECKPOINT 2: Got ISyncService successfully");
 
-            logger.LogDebug("🚀 CHECKPOINT 3: Starting InitializeDatabaseAsync with Wait()");
+            logger.LogDebug("CHECKPOINT 3: Starting InitializeDatabaseAsync with Wait()");
             Task.Run(async () => await syncService.InitializeDatabaseAsync()).Wait();
-            logger.LogDebug("✅ CHECKPOINT 4: Database initialization complete");
+            logger.LogDebug("CHECKPOINT 4: Database initialization complete");
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "❌ FATAL ERROR in database initialization");
+            logger.LogError(ex, "FATAL ERROR in database initialization");
             throw;
         }
 
@@ -295,15 +297,15 @@ public static class SentenceStudioAppBuilder
         {
             try
             {
-                logger.LogDebug("🚀 Starting async database initialization");
+                logger.LogDebug("Starting async database initialization");
                 var backgroundSyncService = app.Services.GetRequiredService<SentenceStudio.Services.ISyncService>();
 
                 await backgroundSyncService.InitializeDatabaseAsync();
-                logger.LogDebug("✅ Database initialization complete");
+                logger.LogDebug("Database initialization complete");
 
                 var scenarioService = app.Services.GetRequiredService<SentenceStudio.Services.IScenarioService>();
                 await scenarioService.SeedPredefinedScenariosAsync();
-                logger.LogDebug("✅ Conversation scenarios seeded");
+                logger.LogDebug("Conversation scenarios seeded");
 
                 // Seed Number drill content (NumberContext, NumberSubMode, NumberCounter rows from embedded JSON).
                 // Without this, the NumberDrill picker is empty on MAUI heads (only the Api seeds in Program.cs).
@@ -312,7 +314,7 @@ public static class SentenceStudioAppBuilder
                     using var seedScope = app.Services.CreateScope();
                     var numberSeeder = seedScope.ServiceProvider.GetRequiredService<SentenceStudio.Services.Numbers.NumberContentSeeder>();
                     await numberSeeder.SeedAsync("ko");
-                    logger.LogDebug("✅ Number drill content seeded");
+                    logger.LogDebug("Number drill content seeded");
                 }
                 catch (Exception numEx)
                 {
@@ -364,9 +366,6 @@ public static class SentenceStudioAppBuilder
             options.ConfigureWarnings(warnings =>
                 warnings.Ignore(
                     Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
-            options.LogTo(
-                message => System.Diagnostics.Debug.WriteLine(message),
-                LogLevel.Warning);
         });
     }
 

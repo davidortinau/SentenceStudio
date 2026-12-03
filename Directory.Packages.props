@@ -196,6 +196,11 @@
     <PackageVersion Include="YamlDotNet" Version="16.3.0" />
 
     <!-- Code Analysis -->
-    <PackageVersion Include="AsyncFixer" Version="1.6.0" />
+  </ItemGroup>
+  <!-- Analyzers on every project; their rules and severities are in .editorconfig
+       (docs/quality-gates.md). -->
+  <ItemGroup>
+    <GlobalPackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.0.0" />
+    <GlobalPackageReference Include="AsyncFixer" Version="1.6.0" />
   </ItemGroup>
 </Project>
