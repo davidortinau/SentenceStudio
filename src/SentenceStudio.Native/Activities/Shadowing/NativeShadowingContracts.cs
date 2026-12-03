@@ -118,6 +118,15 @@ public static class NativeShadowingWaveform
     public static bool IsPlayed(int bar, double position) =>
         (double)bar / BarCount <= position;
 
+    /// <summary>
+    /// The fraction 0..1 of the clip a touch at <paramref name="x"/> on a row <paramref name="width"/> wide
+    /// stands for, or null when either is not a usable number (an unmeasured row).
+    /// </summary>
+    public static double? FractionAt(double x, double width) =>
+        double.IsFinite(x) && double.IsFinite(width) && width > 0
+            ? Math.Clamp(x / width, 0, 1)
+            : null;
+
     /// <summary>Source FormatTime: m:ss.f (h:mm:ss.f from one hour).</summary>
     public static string FormatTime(double seconds)
     {

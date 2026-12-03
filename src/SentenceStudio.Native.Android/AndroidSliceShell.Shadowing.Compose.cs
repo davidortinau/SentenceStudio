@@ -185,24 +185,53 @@ internal sealed partial class AndroidSliceShell
         return Card(palette, NativeShadowingAccess.Card, [.. children]);
     }
 
-    private static ComposableNode ShadowingWaveform(NativeShadowingState state,
+    /// <summary>Width of the bars row in pixels, written by the layout and read by the tap handler (the handler is keyed once).</summary>
+    private float _shadowingSeekWidthPixels;
+
+    /// <summary>
+    /// Source WaveformDisplay: a touch anywhere on the bars moves the play head there, playing
+    /// or paused. The tap's x offset (pixels) over the row's width (pixels) is the fraction of the clip.
+    /// </summary>
+    private void SeekShadowing(float x)
+    {
+        var fraction = NativeShadowingWaveform.FractionAt(x, _shadowingSeekWidthPixels);
+        if (fraction is { } at)
+            ShadowingCommand((presenter, token) => presenter.SeekAsync(at, token));
+    }
+
+    private ComposableNode ShadowingWaveform(NativeShadowingState state,
         AndroidVisualPalette palette)
     {
-        var bars = new Row(Arrangement.SpacedBy(2), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth().Height(60).Padding(horizontal: 4),
-        };
-        for (var i = 0; i < NativeShadowingWaveform.BarCount; i++)
-            bars.Add(new Box
-            {
-                Modifier = Modifier.Weight(1f)
-                    .Height((int)Math.Max(2, NativeShadowingWaveform.Bars[i] * 60))
-                    .Clip(1)
-                    .Background(NativeShadowingWaveform.IsPlayed(i, state.Position)
-                        ? palette.Accent : palette.Border)
-            });
         var elapsed = NativeShadowingWaveform.FormatTime(state.Position * state.DurationSeconds);
         var total = NativeShadowingWaveform.FormatTime(state.DurationSeconds);
+        var seekLabel = $"{Localize(NativeShadowingText.Position)}: {elapsed} / {total}";
+        var bars = new BoxWithConstraints(layout =>
+        {
+            var density = activity.Resources?.DisplayMetrics?.Density ?? 1f;
+            if (!float.IsFinite(density) || density <= 0)
+                density = 1f;
+            _shadowingSeekWidthPixels = layout.MaxWidth.Value * density;
+            var row = new Row(Arrangement.SpacedBy(2), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxSize().Padding(horizontal: 4),
+            };
+            for (var i = 0; i < NativeShadowingWaveform.BarCount; i++)
+                row.Add(new Box
+                {
+                    Modifier = Modifier.Weight(1f)
+                        .Height((int)Math.Max(2, NativeShadowingWaveform.Bars[i] * 60))
+                        .Clip(1)
+                        .Background(NativeShadowingWaveform.IsPlayed(i, state.Position)
+                            ? palette.Accent : palette.Border)
+                });
+            return row;
+        })
+        {
+            Modifier = Modifier.FillMaxWidth().Height(60)
+                .DetectTapGestures(onTap: location => SeekShadowing(location.X), key: "shadowing-seek")
+                .TestTag(NativeShadowingAccess.Seek)
+                .Semantics(semantics => semantics.ContentDescription(seekLabel)),
+        };
         var surface = new Surface
         {
             Modifier = Modifier.FillMaxWidth().TestTag(NativeShadowingAccess.Waveform)
