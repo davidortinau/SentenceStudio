@@ -38,11 +38,15 @@ public sealed class NativeConversationVoicePanelContractTests
     }
 
     /// <summary>
-    /// The only fixed-size views in the head: the file, the member that builds the view, and why.
-    /// All four are items of a YouTube row beside a title that truncates (issue 277). A row
-    /// offers each item an equal share of its width first, and an item that can wrap takes no
-    /// more, so these broke inside a word; fixed size is what keeps them on one line until the
-    /// bridge has a layout priority modifier (issue 293), which replaces all four.
+    /// The only fixed-size uses in the head: the file, the member that holds the call, and why.
+    /// A row offers each item an equal share of its width first, and an item that can wrap takes
+    /// no more, so these broke inside a word or wrapped beside spare room; fixed size is what
+    /// keeps them on one line until the bridge has a layout priority modifier (issue 293), which
+    /// replaces them all. The first four are items of a YouTube row beside a title that
+    /// truncates (issue 277). The last two are one button, Word Association's Next or Finish
+    /// round (issue 463): fixed size only while the system's text size is the default or
+    /// smaller, because above it the label alone can be wider than the bar and a fixed-size
+    /// button cannot wrap (issue 640 is about the sizes above).
     /// </summary>
     private static readonly (string File, string Member, string Why)[] FixedSizeViews =
     [
@@ -54,10 +58,16 @@ public sealed class NativeConversationVoicePanelContractTests
             "An import's status badge: a wide status with its spinner broke at every letter."),
         ("Features/Import/YouTubeChannelView.cs", "Badge",
             "A video's badge: it keeps its width beside the truncated title."),
+        ("Features/Activities/WordAssociationScreen.cs", "InputBar",
+            "Next or Finish round, beside the position: an equal share wrapped Finish round on a " +
+            "narrow phone. Only at the system's default text size and below (AdvanceKeepsItsWidth)."),
+        ("Features/Activities/WordAssociationScreen.cs", "SystemTextSizeChanged",
+            "The same button on an open round when the system's text size changes: fixed size is " +
+            "taken off above the default size and put back at it, so the label can wrap there."),
     ];
 
     [Fact]
-    public void NoViewInTheHeadIsFixedSizeButTheFourYouTubeRowItems()
+    public void NoViewInTheHeadIsFixedSizeButTheListedUses()
     {
         // Rows keep their children's widths since bridge 0.1.0-preview.67 and a menu its label's
         // since 0.1.0-preview.68 (issues 260 and 276), and a fixed-size view cannot wrap at large
