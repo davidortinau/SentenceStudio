@@ -614,11 +614,14 @@ internal sealed partial class AndroidSliceShell
                         palette.KnownText, palette, "doing-well"));
                 if (!string.IsNullOrWhiteSpace(vocab.PatternInsight))
                     content.Add(StatusAlert(vocab.PatternInsight, palette));
-                if (vocab.SampleStrugglingWords.Count > 0)
+                // Each is a stored term: shown without the white space it was stored with,
+                // which Compose would draw in the middle of the list (issue 481).
+                var sampleTerms = NativeShownTerm.Listed(vocab.SampleStrugglingWords);
+                if (sampleTerms.Count > 0)
                     content.Add(Body(string.Format(CultureInfo.CurrentCulture,
                         Localize(!state.StrugglingCategories.IsDefaultOrEmpty
                             ? "Dashboard_WordsToReview" : "Dashboard_WordsToDiscover"),
-                        string.Join(", ", vocab.SampleStrugglingWords)),
+                        string.Join(", ", sampleTerms)),
                         palette, secondary: true));
             }
             if (narrative.FocusAreas.Count > 0)

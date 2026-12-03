@@ -32,6 +32,9 @@
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Sam/SamFloatingEntry.cs"
              Link="Features/SamFloatingEntry.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Quiz/*.cs" LinkBase="Features/Quiz" />
+    <!-- The dashboard's plan insight (issue 481: the list of sample words). -->
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Dashboard/PlanInsightView.cs"
+             Link="Features/PlanInsightView.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Features/Onboarding/*.cs"
              LinkBase="Features/Onboarding" />
     <!-- The Sam stream (issue 335: the row of links under a reply), and the shared strings its persona reads. -->

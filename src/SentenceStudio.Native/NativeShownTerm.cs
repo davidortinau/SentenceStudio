@@ -10,4 +10,12 @@ namespace SentenceStudio.Native;
 internal static class NativeShownTerm
 {
     public static string Of(string? stored) => stored?.Trim() ?? string.Empty;
+
+    /// <summary>
+    /// Stored terms as one text lists them (issue 481, the plan insight's words to review):
+    /// each as <see cref="Of"/> shows it, in their order, and one that is nothing but white
+    /// space left out, so that the list has no empty place between two separators.
+    /// </summary>
+    public static IReadOnlyList<string> Listed(IEnumerable<string?>? stored) =>
+        stored is null ? [] : [.. stored.Select(Of).Where(term => term.Length > 0)];
 }

@@ -16,7 +16,9 @@ using SentenceStudio.Native.Adapters;
 using SentenceStudio.Native.Features.Import;
 using SentenceStudio.Native.Features.Lookups;
 using SentenceStudio.Native.iOS.Features.Activities;
+using SentenceStudio.Contracts.Plans;
 using SentenceStudio.Native.iOS.Features.Browse;
+using SentenceStudio.Native.iOS.Features.Dashboard;
 using SentenceStudio.Native.iOS.Features.Import;
 using SentenceStudio.Native.iOS.Features.LearningResources;
 using SentenceStudio.Native.iOS.Features.Lookups;
@@ -2246,6 +2248,70 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
                 foreach (var item in items)
                     item.Dispose();
             }
+        }
+    }),
+    // Issue 481: the dashboard's plan insight lists the plan's sample words in one text, joined
+    // by a comma. Each is a stored term, so one stored with a line break after it broke the
+    // line in the middle of the list. The insight is drawn in a real SwiftUI host with such
+    // words and with the same words clean: it is as high either way and shows the same list,
+    // a word that is only white space leaves no empty place in it, and a list of nothing but
+    // such words is not shown at all.
+    ("Plan insight: a word to review stored with a line break or a space around it is listed like the others (issue 481)", () =>
+    {
+        const string sampleWords = "native.plan.insight.sample-words";
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var struggling in new[] { true, false })
+        foreach (var width in new[] { 402d, 951d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var insightStyle = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), width);
+            // The panel, expanded, as TodaysPlanView adds it to the dashboard.
+            SwiftView Insight(params string[] stored)
+            {
+                var items = new List<SwiftView>();
+                PlanInsightView.Add(items,
+                    new NativeDashboardState(NativePhase.Ready, Narrative: new PlanNarrativeDto
+                    {
+                        Story = "Today is a review day.",
+                        FocusAreas = [],
+                        Resources = [],
+                        VocabInsight = new VocabInsightDto
+                        {
+                            TotalDue = 12, ReviewCount = 9, NewCount = 3, AverageMastery = 0.4f,
+                            StrugglingCategories = struggling
+                                ? [new TagInsightDto { Tag = "weather", WordCount = 4, AverageAccuracy = 0.3f, TotalAttempts = 8 }]
+                                : [],
+                            SampleStrugglingWords = [.. stored],
+                        },
+                    }),
+                    insightExpanded: true, () => { }, insightStyle, Words);
+                return items.Single();
+            }
+            var at = $"({language}, {(struggling ? "words to review" : "words to discover")}, {width} points)";
+            var clean = new[] { "죽다", "kitchen", "rainy season" };
+            var asStored = new[] { "죽다\n", " kitchen", "   ", "rainy season\r\n" };
+            string cleanText, storedText;
+            using (var view = Insight(clean))
+                cleanText = AllText(Find(view, sampleWords) ?? throw new Exception($"The insight has no list of sample words {at}."));
+            using (var view = Insight(asStored))
+                storedText = AllText(Find(view, sampleWords) ?? throw new Exception($"The insight has no list of sample words {at}."));
+            var expected = string.Format(culture,
+                Words(struggling ? "Dashboard_WordsToReview" : "Dashboard_WordsToDiscover"), string.Join(", ", clean));
+            if (cleanText != expected)
+                throw new Exception($"The list of clean words is not the app's sentence with the words in it {at}: {cleanText.Length} characters where {expected.Length} were expected.");
+            if (storedText != cleanText)
+                throw new Exception($"The list shows {storedText.Length} characters where its words and separators are {cleanText.Length} {at}: the white space the words were stored with is drawn.");
+            double cleanHeight, storedHeight;
+            using (var view = Insight(clean))
+                cleanHeight = PaintedHeight(view, width, 900);
+            using (var view = Insight(asStored))
+                storedHeight = PaintedHeight(view, width, 900);
+            if (Math.Abs(storedHeight - cleanHeight) > 1)
+                throw new Exception($"The insight is {storedHeight:0.#} points high with words stored with white space and {cleanHeight:0.#} with the same words clean {at}.");
+            using (var view = Insight("\n", "  "))
+                if (Find(view, sampleWords) is not null)
+                    throw new Exception($"The insight lists sample words when every one of them is only white space {at}.");
         }
     }),
     // Issue 328, the follow-up: the same words come back on the quiz's summary, one row each,
