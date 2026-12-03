@@ -8,8 +8,8 @@ Rules:
   empty-catch  A catch of every exception (`catch`, `catch (Exception)`) whose block holds
                nothing: the failure disappears. Catch the specific exception you expect, or
                log it (AGENTS.md, Errors and logging).
-  emoji        An emoji in source: UI text, log messages and comments carry none
-               (AGENTS.md, Native UI rules).
+  emoji        An emoji in source or in the learning content (lib/content): UI text, log
+               messages and comments carry none (AGENTS.md, Native UI rules).
   async-void   An `async void` method in a Razor file that the file does not subscribe to an
                event with `+=`: an exception in it ends the circuit or the app. Return Task;
                Blazor's @onclick, EventCallback and @bind:after all take one. (C# files have
@@ -32,8 +32,9 @@ import pathlib
 import re
 import sys
 
-SOURCE_GLOBS = ("*.cs", "*.razor", "*.cshtml", "*.resx")
-SKIP_PARTS = {"obj", "bin", "node_modules", "Migrations", "CompiledModels"}
+SOURCE_GLOBS = ("*.cs", "*.razor", "*.cshtml", "*.resx", "*.html")
+CONTENT_GLOBS = ("*.json",)
+SKIP_PARTS = {"obj", "bin", "node_modules", "Migrations", "CompiledModels", "lib"}
 
 EMPTY_CATCH = re.compile(
     r"catch(\s*\(\s*(System\.)?Exception(\s+\w+)?\s*\))?\s*\{(\s|//[^\n]*\n|/\*.*?\*/)*\}",
@@ -91,10 +92,14 @@ def check_text(text, razor=False):
 
 
 def source_files(root):
+    """Source under src/ (vendored wwwroot/lib left out) and the learning content in lib/content,
+    which the apps show as text."""
     for pattern in SOURCE_GLOBS:
         for path in (root / "src").rglob(pattern):
-            if not SKIP_PARTS.intersection(path.relative_to(root).parts):
+            if not SKIP_PARTS.intersection(path.relative_to(root / "src").parts):
                 yield path
+    for pattern in CONTENT_GLOBS:
+        yield from (root / "lib" / "content").rglob(pattern)
 
 
 def findings_by_file(root):

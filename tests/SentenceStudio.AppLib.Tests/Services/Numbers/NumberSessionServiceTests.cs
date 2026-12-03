@@ -278,8 +278,8 @@ public class NumberSessionServiceTests : IDisposable
         // Seed contexts
         _db.NumberContexts.AddRange(
             new NumberContext { Id = Guid.NewGuid().ToString(), Code = "Time", DisplayName = "Time", Icon = "⏰", DefaultSystem = NumberSystem.Native, SortOrder = 1, IsActive = true },
-            new NumberContext { Id = Guid.NewGuid().ToString(), Code = "Age", DisplayName = "Age", Icon = "🎂", DefaultSystem = NumberSystem.Native, SortOrder = 2, IsActive = true },
-            new NumberContext { Id = Guid.NewGuid().ToString(), Code = "Counting", DisplayName = "Counting", Icon = "🛒", DefaultSystem = NumberSystem.Native, SortOrder = 3, IsActive = true }
+            new NumberContext { Id = Guid.NewGuid().ToString(), Code = "Age", DisplayName = "Age", Icon = "bi-cake2", DefaultSystem = NumberSystem.Native, SortOrder = 2, IsActive = true },
+            new NumberContext { Id = Guid.NewGuid().ToString(), Code = "Counting", DisplayName = "Counting", Icon = "bi-cart", DefaultSystem = NumberSystem.Native, SortOrder = 3, IsActive = true }
         );
 
         // Seed sub-modes
