@@ -387,6 +387,131 @@ public class CoachTelemetryTests
             .Which.Value.Should().Be(90);
     }
 
+    // ------------------------------- a turn that fails after the model answered (issue 475)
+
+    [Fact]
+    public async Task A_turn_that_fails_while_the_reply_is_applied_is_recorded_once_as_a_failed_run_with_its_tokens()
+    {
+        using var harness = new CoachConversationHarness();
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(
+            Reply("Nothing to change.", inputTokens: 1_200, outputTokens: 340, estimatedCostUsd: 0.0125m));
+
+        // The plan cannot be read from the moment the model is in its call: the model answers,
+        // its tokens are charged, and the read made while the reply is applied throws.
+        harness.Coach.OnRun = _ =>
+        {
+            harness.App.PlanService.SnapshotFault = new InvalidOperationException("The plan could not be read.");
+            return Task.CompletedTask;
+        };
+        using var capture = new TelemetryCapture();
+
+        var act = () => harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = "Is there anything to change?" },
+            new SentenceStudio.Api.Coach.Application.CoachTurnExecutionContext { BypassProcessIdempotency = true },
+            CancellationToken.None);
+
+        // The turn ends as it did before: the exception reaches the caller.
+        (await act.Should().ThrowAsync<InvalidOperationException>())
+            .WithMessage("The plan could not be read.");
+        harness.Coach.RunCount.Should().Be(2);
+
+        var run = capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle().Subject;
+        run.Value.Should().Be(1);
+        run.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+        run.Tags[CoachTelemetryTags.Outcome].Should().Be(nameof(CoachTurnStatus.Failed));
+        run.Tags[CoachTelemetryTags.Implementation].Should().Be(nameof(CoachImplementation.Baseline));
+
+        capture.Measurements.Where(m => m.Instrument == "coach.run.duration").Should().ContainSingle()
+            .Which.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+
+        var input = capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle().Subject;
+        input.Value.Should().Be(1_200);
+        input.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+
+        var output = capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle().Subject;
+        output.Value.Should().Be(340);
+        output.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+
+        var cost = capture.Measurements.Where(m => m.Instrument == "coach.cost.estimated").Should().ContainSingle().Subject;
+        cost.Value.Should().Be(0.0125);
+        cost.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+
+        capture.MetricTagNames.Should().BeSubsetOf(CoachTelemetryTags.AllowedMetricTags);
+    }
+
+    [Fact]
+    public async Task A_turn_whose_token_is_cancelled_while_the_reply_is_applied_is_recorded_once_as_a_cancelled_run_with_its_tokens()
+    {
+        // The cancel check says no and the turn's token is cancelled just after it (the worker
+        // loses its lease between the check and the first write), so applying the reply throws.
+        using var harness = new CoachConversationHarness();
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(Reply("Nothing to change.", inputTokens: 700, outputTokens: 90, estimatedCostUsd: 0m));
+        using var lease = new CancellationTokenSource();
+        using var capture = new TelemetryCapture();
+
+        var act = () => harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = "Is there anything to change?" },
+            new SentenceStudio.Api.Coach.Application.CoachTurnExecutionContext
+            {
+                BypassProcessIdempotency = true,
+                IsCancelRequested = _ =>
+                {
+                    lease.Cancel();
+                    return new ValueTask<bool>(false);
+                }
+            },
+            lease.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+
+        var run = capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle().Subject;
+        run.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Cancelled));
+        run.Tags[CoachTelemetryTags.Outcome].Should().Be(nameof(CoachTurnStatus.Incomplete));
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle()
+            .Which.Value.Should().Be(700);
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle()
+            .Which.Value.Should().Be(90);
+    }
+
+    [Fact]
+    public async Task A_turn_whose_cancel_check_fails_after_the_model_answered_is_recorded_once_as_a_failed_run_with_its_tokens()
+    {
+        // The cancel check reads the database, after the charge: it can fail too.
+        using var harness = new CoachConversationHarness();
+        var conversationId = await harness.CreateConversationAsync();
+        await harness.TurnAsync(conversationId, "Set us up");
+        harness.Coach.Script.Enqueue(Reply("Nothing to change.", inputTokens: 700, outputTokens: 90, estimatedCostUsd: 0m));
+        using var capture = new TelemetryCapture();
+
+        var act = () => harness.App.Service.SubmitTurnAsync(
+            conversationId,
+            new CoachTurnRequest { InputKind = CoachTurnInputKind.Text, Text = "Is there anything to change?" },
+            new SentenceStudio.Api.Coach.Application.CoachTurnExecutionContext
+            {
+                BypassProcessIdempotency = true,
+                IsCancelRequested = _ => ValueTask.FromException<bool>(
+                    new InvalidOperationException("The cancel request could not be read."))
+            },
+            CancellationToken.None);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>())
+            .WithMessage("The cancel request could not be read.");
+
+        var run = capture.Measurements.Where(m => m.Instrument == "coach.runs").Should().ContainSingle().Subject;
+        run.Tags[CoachTelemetryTags.StopReason].Should().Be(nameof(CoachStopReason.Failed));
+        run.Tags[CoachTelemetryTags.Outcome].Should().Be(nameof(CoachTurnStatus.Failed));
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.input").Should().ContainSingle()
+            .Which.Value.Should().Be(700);
+        capture.Measurements.Where(m => m.Instrument == "coach.tokens.output").Should().ContainSingle()
+            .Which.Value.Should().Be(90);
+    }
+
     private static CoachAgentTurnResult Reply(
         string text, long inputTokens, long outputTokens, decimal estimatedCostUsd) =>
         CoachDurableTurnTests.Reply(text) with

@@ -597,7 +597,14 @@ internal sealed class FakePlanService : IPlanService
 
     public void SetItems(IEnumerable<PlanSnapshotItem> items) => _items = items.ToList();
 
-    public Task<PlanSnapshot> GetTodaySnapshotAsync(CancellationToken ct = default) => Task.FromResult(Current);
+    /// <summary>
+    /// When set, reading today's plan fails with this. A test sets it while the model is in its
+    /// call, so the read that fails is the one made while the reply is applied.
+    /// </summary>
+    public Exception? SnapshotFault { get; set; }
+
+    public Task<PlanSnapshot> GetTodaySnapshotAsync(CancellationToken ct = default) =>
+        SnapshotFault is { } fault ? Task.FromException<PlanSnapshot>(fault) : Task.FromResult(Current);
 
     /// <summary>The focus identifiers the last preview was given, in order.</summary>
     public IReadOnlyList<string>? LastPreviewFocusIds { get; private set; }
