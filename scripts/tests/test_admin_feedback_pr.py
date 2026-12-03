@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -243,6 +244,26 @@ class WaitingIssueTests(GitHubTestCase):
         ]
 
         self.assertEqual(pr_script.waiting_issues(), [(272, "github"), (273, "app"), (270, "follow-up"), (271, "follow-up")])
+
+    def test_follow_ups_are_taken_by_what_kind_of_thing_each_is_then_oldest_first(self):
+        self.github.issues = [
+            issue(270, labels=["feedback-follow-up"]),
+            issue(271, labels=["feedback-follow-up", "follow-up:learner"]),
+            issue(272, labels=["feedback-follow-up", "follow-up:broken"]),
+            issue(273, labels=["feedback-follow-up", "follow-up:rest"]),
+            issue(274, labels=["feedback-follow-up", "follow-up:safety"]),
+            issue(275, labels=["feedback-follow-up", "follow-up:learner"]),
+            # The label orders follow-ups only: his own issue is first whatever it carries.
+            issue(276, labels=["follow-up:learner"]),
+            issue(277),
+        ]
+
+        self.assertEqual([number for number, _ in pr_script.waiting_issues()], [276, 277, 273, 274, 272, 271, 275, 270])
+
+    def test_an_issue_the_list_still_names_after_it_was_closed_does_not_wait(self):
+        self.github.issues = [issue(272), {**issue(273), "state": "CLOSED"}, {**issue(274), "state": "OPEN"}]
+
+        self.assertEqual(pr_script.waiting_issues(), [(272, "github"), (274, "github")])
 
     def test_the_follow_up_label_makes_nobody_elses_issue_wait(self):
         self.github.issues = [
@@ -1320,6 +1341,17 @@ class RedAfterMergeTests(GitHubTestCase):
         self.github.check_runs[MAIN_HEAD] = [run("Build Api"), run("Test (Api)")]
         self.assertEqual(self.look(), (self.ASK, set()))
 
+    def test_a_check_github_cancelled_is_not_asked_about_and_the_commit_is_not_settled(self):
+        # No runner took the job: it says nothing about the change. The run is started again
+        # (cancelled_runs), and a later look decides.
+        self.github.check_runs[PR_HEAD][2] = ended("Test (Api)", "2026-11-17T09:10:00Z", "cancelled")
+        self.assertEqual(self.look(), ([], set()))
+
+        # Beside a real failure, only the real one is asked about.
+        self.github.check_runs[PR_HEAD].append(ended("Test (UI)", "2026-11-17T09:10:00Z"))
+        self.github.check_runs[MAIN_HEAD].append(run("Test (UI)"))
+        self.assertEqual(self.look(), ([(231, "feedback/issue-230", ["Test (UI)"])], set()))
+
     def test_a_commit_is_not_settled_while_one_of_its_failures_waits_on_main(self):
         # One failure the reviewer had seen, one that main fails too: nothing to ask now, and
         # the second is asked about once main is green again.
@@ -1497,6 +1529,168 @@ class RedAfterMergeTests(GitHubTestCase):
                     mock.patch("builtins.print"):
                 self.assertEqual(pr_script.main(["red-after-merge", "--seen", str(kept)]), 3)
             self.assertEqual(kept.read_text(encoding="utf-8"), "231:aaaaaaaa\n")
+
+
+
+class CancelledRunTests(GitHubTestCase):
+    """A workflow run GitHub cancelled before it ran is started again, once."""
+
+    def setUp(self):
+        super().setUp()
+        self.github.pull_requests = [pull_request(231, "feedback/issue-230")]
+        # As GitHub had it on 2026-12-02: the run ended "failure", and its jobs "cancelled".
+        self.github.workflow_runs[PR_HEAD] = [
+            {"id": 1, "name": "CI", "status": "completed", "conclusion": "success", "suite": 51},
+            {"id": 7, "name": "Unit Tests", "status": "completed", "conclusion": "failure", "suite": 57},
+            {"id": 8, "name": "Squad CI", "status": "completed", "conclusion": "failure", "suite": 58}]
+        self.github.check_runs[PR_HEAD] = [{**run("Api Tests", "cancelled"), "suite": 57},
+                                           {**run("Squad lint", "failure"), "suite": 58}, {**run("Build Api"), "suite": 51}]
+
+    def test_only_a_cancelled_run_on_a_finished_head_is_found_and_only_once(self):
+        self.assertEqual(pr_script.cancelled_runs(set()), [{"pr": 231, "run": "7", "name": "Unit Tests"}])
+        self.assertEqual(pr_script.cancelled_runs({"7"}), [])
+        # A run GitHub itself calls cancelled is one too.
+        self.github.workflow_runs[PR_HEAD].append({"id": 10, "name": "Docs", "status": "completed", "conclusion": "cancelled", "suite": 60})
+        self.assertEqual([found["run"] for found in pr_script.cancelled_runs({"7"})], ["10"])
+        self.github.workflow_runs[PR_HEAD].pop()
+        # While another workflow still runs on the head, GitHub starts nothing again.
+        self.github.workflow_runs[PR_HEAD].append({"id": 9, "name": "Docs", "status": "in_progress", "conclusion": None})
+        self.assertEqual(pr_script.cancelled_runs(set()), [])
+
+    def test_the_run_is_remembered_before_it_is_started_again_and_the_summary_says_so(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pr_script, "rerun", return_value="") as started, \
+             mock.patch("builtins.print") as printed:
+            kept = str(Path(folder) / "seen")
+            self.assertEqual(pr_script.main(["rerun-cancelled", "--seen", kept]), 0)
+            self.assertEqual(pr_script.main(["rerun-cancelled", "--seen", kept]), 0)
+            self.assertEqual(Path(kept).read_text(encoding="utf-8"), "7\n")
+        started.assert_called_once_with("7")
+        self.assertEqual([call[0][0] for call in printed.call_args_list],
+                         ["RERUN: pull request #231: Unit Tests had a job GitHub cancelled, so what did not pass in it was started again."])
+
+    def test_mains_own_newest_commit_is_looked_at_too(self):
+        self.github.pull_requests = []
+        self.github.workflow_runs[MAIN_HEAD] = [{"id": 70, "name": "Unit Tests", "status": "completed", "conclusion": "failure", "suite": 77}]
+        self.github.check_runs[MAIN_HEAD] = [{**run("Api Tests", "cancelled"), "suite": 77}]
+        self.assertEqual(pr_script.cancelled_runs(set()), [{"pr": "main", "run": "70", "name": "Unit Tests"}])
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pr_script, "rerun", return_value=""), \
+             mock.patch("builtins.print") as printed:
+            pr_script.main(["rerun-cancelled", "--seen", str(Path(folder) / "seen")])
+        self.assertTrue(printed.call_args[0][0].startswith("RERUN: main: Unit Tests had a job GitHub cancelled"))
+
+    def test_one_that_cannot_be_started_again_is_said_and_not_tried_every_look(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pr_script, "rerun", return_value="HTTP 403") as started, \
+             mock.patch("builtins.print") as printed:
+            kept = str(Path(folder) / "seen")
+            pr_script.main(["rerun-cancelled", "--seen", kept])
+            pr_script.main(["rerun-cancelled", "--seen", kept])
+        self.assertEqual(started.call_count, 1)
+        self.assertIn("and could not be started again (HTTP 403).", printed.call_args_list[0][0][0])
+
+
+class SettleFollowUpTests(unittest.TestCase):
+    """A follow-up a session worked is closed once its pull request is merged."""
+
+    def setUp(self):
+        self.issues = [{"number": 464, "author": {"login": "davidortinau"}}]
+        self.open = []
+        self.merged = {464: [{"number": 634, "mergedBy": {"login": "davidortinau"}, "baseRefName": "main",
+                              "isCrossRepository": False, "headRefName": "feedback/issue-464"}]}
+        def gh(*args):
+            if args[:2] == ("issue", "list"):
+                self.assertIn("feedback-follow-up", args)
+                self.assertIn("feedback-attempted", args)
+                return self.issues
+            if args[:2] == ("pr", "list") and "merged" in args:
+                return self.merged.get(int(args[args.index("--head") + 1].rsplit("-", 1)[1]), [])
+            if args[:2] == ("pr", "list"):
+                return self.open
+            raise AssertionError(f"unexpected gh call: {args}")
+        patch = mock.patch.object(pr_script, "gh_lines", gh)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_one_whose_pull_request_he_merged_into_main_is_settled(self):
+        self.assertEqual(pr_script.merged_follow_ups(), [(464, 634)])
+
+    def test_one_that_still_has_an_open_pull_request_or_no_merged_one_is_left(self):
+        self.open = [pull_request(700, "feedback/issue-464")]
+        self.assertEqual(pr_script.merged_follow_ups(), [])
+        self.open = []
+        self.merged = {}
+        self.assertEqual(pr_script.merged_follow_ups(), [])
+
+    def test_a_merge_that_is_not_his_into_main_from_this_repository_does_not_count(self):
+        for change in ({"mergedBy": {"login": "someone-else"}}, {"baseRefName": "other"}, {"isCrossRepository": True},
+                       {"headRefName": "someone:feedback/issue-464"}):
+            self.merged[464] = [{"number": 634, "mergedBy": {"login": "davidortinau"}, "baseRefName": "main",
+                                 "isCrossRepository": False, "headRefName": "feedback/issue-464", **change}]
+            self.assertEqual(pr_script.merged_follow_ups(), [], change)
+
+    def test_an_issue_the_runner_did_not_file_is_never_closed_here(self):
+        self.issues = [{"number": 464, "author": {"login": "app/sentence-studio-feedback"}}]
+        self.assertEqual(pr_script.merged_follow_ups(), [])
+
+    def test_what_was_closed_is_said(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pr_script, "settle", return_value="") as closed, \
+             mock.patch("builtins.print") as printed:
+            kept = str(Path(folder) / "settled")
+            self.assertEqual(pr_script.main(["settle-follow-ups", "--seen", kept]), 0)
+            # He reopens it and its second try ends with no pull request: it stays open.
+            self.assertEqual(pr_script.main(["settle-follow-ups", "--seen", kept]), 0)
+        closed.assert_called_once_with(464, 634)
+        self.assertEqual(printed.call_args[0][0], "SETTLED: follow-up #464 was closed: pull request #634, which worked it, is merged.")
+
+
+class ReleaseRequestTests(GitHubTestCase):
+    """`/release` on the status issue: his own comment, as he wrote it, fresh, once."""
+
+    NOW = datetime(2026, 12, 2, 18, 0, tzinfo=timezone.utc).timestamp()
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.object(pr_script, "comment_unedited", side_effect=lambda node: node != "edited")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def said(self, comment_id, body, who=None, at="2026-12-02T17:30:00Z", node="as-written"):
+        self.github.comments.setdefault(242, []).append({**comment(comment_id, body, who, at), "node_id": node})
+
+    def ask(self, answered=()):
+        return pr_script.release_request(242, set(answered), clock=lambda: self.NOW)
+
+    def test_his_release_is_read_with_what_it_asks_for(self):
+        self.assertIsNone(self.ask())
+        self.said(1, "Nice work on /release notes")
+        self.said(2, "/release")
+        self.assertEqual(self.ask(), ("2", "all"))
+        for body, what in (("/release phone", "phone"), ("  /release Azure.\n", "azure"), ("/release all", "all"),
+                           ("/release everything to prod now", "unclear"), ("/release phone\nand also azure", "unclear")):
+            self.github.comments[242] = []
+            self.said(3, body)
+            self.assertEqual(self.ask(), ("3", what), body)
+
+    def test_nobody_elses_comment_releases_anything(self):
+        self.said(1, "/release", who=STRANGER)
+        self.said(2, "/release", who=COLLABORATOR)
+        self.said(3, "/release", who={"user": "ss-fix-agent[bot]", "assoc": "NONE"})
+        self.said(4, "/release", who={"user": "davidortinau", "assoc": "NONE"})
+        self.assertIsNone(self.ask())
+
+    def test_one_that_was_edited_is_answered_and_not_acted_on(self):
+        self.said(1, "/release", node="edited")
+        self.assertEqual(self.ask(), ("1", "unclear"))
+
+    def test_an_old_one_is_answered_and_not_acted_on(self):
+        self.said(1, "/release", at="2026-12-01T17:30:00Z")
+        self.assertEqual(self.ask(), ("1", "stale"))
+
+    def test_each_is_answered_once_oldest_first(self):
+        self.said(1, "/release azure")
+        self.said(2, "/release phone")
+        self.assertEqual(self.ask(), ("1", "azure"))
+        self.assertEqual(self.ask(answered=["1"]), ("2", "phone"))
+        self.assertIsNone(self.ask(answered=["1", "2"]))
 
 
 if __name__ == "__main__":

@@ -122,8 +122,13 @@ internal static class QuizSummaryView
             // iPad); otherwise stacked, as in the source.
             var sideBySide = NativeAdaptiveLayout.EffectiveWidth(
                 style.ViewportWidth, style.TextScale) >= SideBySideActionsWidth;
+            // Issue 467: a column sets its children at its leading edge, so stacked, Done stood
+            // under the left end of the wider button. Each stacked button is centered in a row
+            // of its own, as the source centers both (VocabQuiz.razor: align-items-center) and
+            // as Next is on the feedback page.
             var row = (sideBySide ? Views.HStack(actions.ToArray())
-                    : Views.VStack(actions.ToArray()))
+                    : Views.VStack(actions.ConvertAll(action => Views.HStack(action)
+                        .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center)).ToArray()))
                 .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center);
             row.Spacing = SourceUiLayout.ItemGap;
             return Views.VStack(

@@ -270,6 +270,175 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         field.FocusRequested = false;
         Assert(!QuizPageSource.KeepsMounted(mounted, Source(question, typing), field));
     }),
+    // Issue 466: Submit chooses its padding by the system's text size when it is built (issue
+    // 365), so a correction that is open when the learner raises the size keeps the 48 points
+    // each side it was built with, and on a phone the label wraps inside the word. The scene
+    // (ApplicationScene.ViewportChanged; it is not built outside the iOS head, and
+    // NativeQuizSystemTextSizeContractTests reads it) tells the style the size and then
+    // reaches UpdateQuiz. This holds what that does to a correction the learner is typing:
+    // the page is not kept, and the page drawn in its place has Submit on one line in the
+    // row of a 375-point phone, the typed answer in its field and the field asking for the
+    // focus. It also holds that the page as it was built would have wrapped, so the case is
+    // one the new page mends.
+    ("Quiz correction: the page drawn when the system's text size is raised has Submit on one line, the typed answer and the focus (issue 466)", () =>
+    {
+        const double screen = 375, row = 343, room = 1600;
+        const string typed = "sounds similar";
+        var size = SwiftDynamicTypeSize.Accessibility5;
+        var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+            AppearanceSelection.Default.WithFontScale(AppearanceSelection.MaxFontScale)), screen);
+        var correction = QuizCorrection();
+        // What the controller has while the learner types the correction.
+        var typing = new QuizViewInputs(typed, CorrectionCompleted: false, Busy: false,
+            CanRetry: false, AnswerShouldFocus: true, SentenceInput: string.Empty,
+            KeyboardVisible: true);
+        QuizPageSource Source() =>
+            new(look, look.ViewportWidth, look.DynamicType, "en-US", correction, typing);
+        SwiftView Page() =>
+            QuizView.Page(look, correction, typing, QuizEnglish, QuizActionsThatDoNothing());
+        // Submit's row as the page builds it (QuizView.Page adds the question through
+        // QuizQuestionView.Add; the bridge hosts a root only, so the row is built by itself,
+        // as the issue 365 case builds it). A view is drawn once: each measure builds its
+        // own. The drawing is made at the size the system now has, whatever the style was
+        // told when the row was built.
+        double SubmitHeight(double offered)
+        {
+            var items = new List<SwiftView>();
+            QuizQuestionView.Add(items, correction, typed, false, false, look, QuizEnglish,
+                _ => { }, _ => { }, true, _ => { }, () => { }, _ => { }, () => { }, () => { },
+                () => { }, () => { }, _ => { }, (_, _) => { }, () => { }, () => { }, null, null);
+            using var submitRow = items.Single(item => Find(item, "native.quiz.correction") is not null)
+                .WithDynamicTypeSize(size);
+            return PaintedHeight(submitRow, offered, 1400);
+        }
+
+        // The page as it is mounted at the default size, the learner in its field.
+        using var mountedPage = Page();
+        var field = Find(mountedPage, NativeAccess.QuizAnswer)!;
+        Assert(field is { Kind: "textField", IsEnabled: true, FocusRequested: true } && field.Text == typed);
+        Assert(Find(mountedPage, "native.quiz.correction") is not null);
+        var mounted = Source();
+        // A publish at the same size keeps it, which is why it waited for the scene.
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(), field));
+        // Drawn at the raised size it is the fault: Submit keeps 48 points each side and wraps.
+        var (keptHere, keptOneLine) = (SubmitHeight(row), SubmitHeight(room));
+        if (keptHere - keptOneLine <= 2)
+            throw new Exception($"The page built at the default size should wrap Submit in {row} points at {size} ({keptHere:0.#} high, {keptOneLine:0.#} on one line): the case no longer shows the fault.");
+
+        // What the scene does when the size changes: the style is told, the quiz is updated.
+        look.DynamicType = size;
+        var next = Source();
+        Assert(!QuizPageSource.KeepsMounted(mounted, next, field));
+        using var drawnAgain = Page();
+        var newField = Find(drawnAgain, NativeAccess.QuizAnswer)!;
+        Assert(!ReferenceEquals(newField, field));
+        Assert(newField is { Kind: "textField", IsEnabled: true, FocusRequested: true });
+        Assert(newField.Text == typed);
+        Assert(Find(drawnAgain, "native.quiz.correction") is not null);
+        var (here, oneLine) = (SubmitHeight(row), SubmitHeight(room));
+        if (here - oneLine > 2)
+            throw new Exception($"The page drawn again at {size} wraps Submit in {row} points ({here:0.#} high, {oneLine:0.#} on one line).");
+        // The new page is the mounted one from here: a publish at this size keeps it.
+        Assert(QuizPageSource.KeepsMounted(next, Source(), newField));
+        // A width alone is not what the scene updates the quiz for; the next publish draws it.
+        look.ViewportWidth = 402;
+        Assert(!QuizPageSource.KeepsMounted(next, Source(), newField));
+    }),
+    // Issue 466, the review of pull request #641: the scene's update on a size change drew a
+    // new page under a learner typing sentences too, and a sentence page's new editor never
+    // asks for the keyboard (issue 444), so the draft stayed and the keyboard left. The
+    // scene now asks QuizPageSource.KeptThroughSystemTextSize first. This holds what the
+    // learner is left with: the same editor, its draft and its focus, on a page that later
+    // updates keep; and that an editor nobody is in, and a question's page, are drawn again.
+    ("Quiz sentence: a change of the system's text size keeps the editor the learner is in, with the draft and the focus (issue 466)", () =>
+    {
+        const string draft = "A sentence\nAnother sentence";
+        var size = SwiftDynamicTypeSize.Accessibility5;
+        var look = new SourceUiStyle(SourceUiAppearance.FromSelection(AppearanceSelection.Default), 375);
+        var turn = new NativeQuizState(NativePhase.Ready, NativeDestination.VocabularyQuiz,
+            Prompt: new NativeQuizPrompt("w-1", "Prompt", "Korean", null, null,
+                IsTargetLanguagePrompt: true, ShowWrittenPrompt: true,
+                CanPlayPromptAudio: false, ShowPhoto: false, TargetLanguageEngaged: true),
+            Mode: "Sentence", CurrentTurn: 1, TurnsInRound: 10,
+            Sentence: new NativeQuizSentencePrompt("w-1", "Word", "Korean"), TurnId: "t-1");
+        // What the controller has while the learner types in the editor.
+        var typing = new QuizViewInputs(string.Empty, CorrectionCompleted: false, Busy: false,
+            CanRetry: false, AnswerShouldFocus: true, SentenceInput: draft, KeyboardVisible: true);
+        QuizPageSource Source(NativeQuizState state, QuizViewInputs inputs) =>
+            new(look, look.ViewportWidth, look.DynamicType, "en-US", state, inputs);
+        SwiftView Page(NativeQuizState state, QuizViewInputs inputs) =>
+            QuizView.Page(look, state, inputs, QuizEnglish, QuizActionsThatDoNothing());
+
+        // The page as it is mounted at the default size. Its editor does not ask for the
+        // keyboard by itself, whatever the controller holds: the focus is the learner's tap,
+        // which the bridge writes back to the mounted editor.
+        using var page = Page(turn, typing);
+        var editor = Find(page, "native.quiz.sentence.input")!;
+        Assert(editor is { Kind: "textEditor", IsEnabled: true, FocusRequested: false });
+        Assert(editor.Text == draft);
+        editor.FocusRequested = true;
+        var mounted = Source(turn, typing);
+        Assert(QuizPageSource.KeepsMounted(mounted, Source(turn, typing), editor));
+
+        // The size changes: the scene tells the style. An update from here would draw a new
+        // page (the source has the other size), and that page's editor has the draft and
+        // does not ask for the keyboard: what the learner was left with.
+        look.DynamicType = size;
+        Assert(!QuizPageSource.KeepsMounted(mounted, Source(turn, typing), editor));
+        using (var drawnAgain = Page(turn, typing))
+        {
+            var newEditor = Find(drawnAgain, "native.quiz.sentence.input")!;
+            Assert(newEditor.Text == draft && !newEditor.FocusRequested);
+        }
+
+        // What the scene does in its place: the page is kept, and its source takes the size.
+        var kept = QuizPageSource.KeptThroughSystemTextSize(mounted, editor, size);
+        Assert(kept is not null && kept.DynamicType == size);
+        Assert(kept == Source(turn, typing));
+        // The editor the learner is left with is the one they were in, with what they typed
+        // and the focus.
+        var resulting = Find(page, "native.quiz.sentence.input")!;
+        Assert(ReferenceEquals(resulting, editor));
+        Assert(resulting is { Kind: "textEditor", IsEnabled: true, FocusRequested: true });
+        Assert(resulting.Text == draft);
+        // The updates that follow at this size keep it too, also while the learner types on.
+        Assert(QuizPageSource.KeepsMounted(kept, Source(turn, typing), editor));
+        editor.Text = draft + "\nA third";
+        Assert(QuizPageSource.KeepsMounted(kept,
+            Source(turn, typing with { SentenceInput = editor.Text }), editor));
+        editor.Text = draft;
+        // And what would draw another page still does: Sam taking the keyboard (issue 262).
+        Assert(!QuizPageSource.KeepsMounted(kept,
+            Source(turn, typing with { AnswerShouldFocus = false }), editor));
+
+        // Nobody is in the editor (the learner put the keyboard away, or the page was drawn
+        // under an open Sam, whose editor never had it): the page is drawn again, and the
+        // new editor does not open the keyboard.
+        editor.FocusRequested = false;
+        Assert(QuizPageSource.KeptThroughSystemTextSize(mounted, editor, size) is null);
+        editor.FocusRequested = true;
+        // The sentences are being graded: the editor takes no typing.
+        editor.IsEnabled = false;
+        Assert(QuizPageSource.KeptThroughSystemTextSize(mounted, editor, size) is null);
+        editor.IsEnabled = true;
+        // No page is mounted, or the mounted page has no editor.
+        Assert(QuizPageSource.KeptThroughSystemTextSize(null, editor, size) is null);
+        Assert(QuizPageSource.KeptThroughSystemTextSize(mounted, null, size) is null);
+
+        // A correction's page is not kept: Submit needs the padding of the new size, and the
+        // new field asks for the focus (the case above).
+        look.DynamicType = SwiftDynamicTypeSize.Large;
+        var correction = QuizCorrection();
+        var correcting = new QuizViewInputs("sounds similar", CorrectionCompleted: false,
+            Busy: false, CanRetry: false, AnswerShouldFocus: true, SentenceInput: string.Empty,
+            KeyboardVisible: true);
+        using var correctionPage = Page(correction, correcting);
+        var field = Find(correctionPage, NativeAccess.QuizAnswer)!;
+        Assert(field is { Kind: "textField", IsEnabled: true, FocusRequested: true });
+        Assert(Find(correctionPage, "native.quiz.sentence.input") is null);
+        Assert(QuizPageSource.KeptThroughSystemTextSize(
+            Source(correction, correcting), field, size) is null);
+    }),
     ("Onboarding name step: suggested names arriving keep the field the learner is typing in (issue 446)", () =>
     {
         var draft = new NativeOnboardingDraft(string.Empty, "English", "Korean");
@@ -1722,6 +1891,138 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         foreach (var stacked in new[] { true, false })
             if (arrangements.GetValueOrDefault((reported, stacked)) == 0)
                 throw new Exception($"The row {(reported ? "after a report" : "before a report")} was never drawn {(stacked ? "stacked" : "side by side")}.");
+    }),
+    // Issue 472: how wide a link under a reply is to a tap where the row has stacked, which the
+    // ink above cannot say (a link's ink is its glyph and title wherever its bounds end). The
+    // column offers each link the whole width (the bridge's FittingStackLayout). Read in the
+    // bridge's source at 0.1.0-preview.76, what takes that width is the frame the link's
+    // button node is given (SourceUiStyle.TextLinkButton: button.WithFlexibleWidth(), or in
+    // brite and sketchy the row around the button), which is drawn around the Button, and the
+    // Button takes a tap on its label's bounds (buttonLabel: contentShape(Rectangle()) on the
+    // label). So this case paints those two boxes and reads them: each link's label is given
+    // one background colour and its button node another, in the reply SamView.Stream builds.
+    // The label's box is the link's own width (what it is alone, with room) at the leading
+    // edge, never the bubble's width, and at least the touch height high; in the default
+    // theme the button node's box is the whole row, which is why the link is at the leading
+    // edge and not in the middle. It is paint, not a touch: this program has no way to tap.
+    ("Sam reply: where Copy and the report link stack, each link's own box (what takes a tap) is as wide as its glyph and title at the leading edge, not as wide as the bubble, in English and Korean (issue 472)", () =>
+    {
+        const double gap = 12;
+        var wrong = new List<string>();
+        var (stackedDrawn, sideBySideDrawn, narrowerThanRoom) = (0, 0, 0);
+        foreach (var theme in new[] { AppearanceSelection.Default.ThemeId, "brite", "sketchy" })
+        foreach (var language in new[] { "en", "ko" })
+        foreach (var scale in new[] { AppearanceSelection.DefaultFontScale, AppearanceSelection.MaxFontScale })
+        foreach (var screen in new[] { 402d, 375d, 330d })
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            string Words(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+            var (copyTitle, reportTitle) = (Words("Coach_Copy"), Words("Coach_ReportResponse"));
+            if (copyTitle == "Coach_Copy" || reportTitle == "Coach_ReportResponse"
+                || (language == "ko") != reportTitle.Any(letter => letter >= '가'))
+                throw new Exception($"The app's {language} strings were not read: the links are \"{copyTitle}\" and \"{reportTitle}\".");
+            var look = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                new AppearanceSelection(theme, AppearanceSelection.Default.Mode, scale)), screen);
+            // The box of every pixel that is mostly one colour (a background shows through
+            // around the glyph and the letters drawn over it), in points.
+            (double Left, double Right, double Top, double Bottom)? Box(
+                (byte R, byte G, byte B, byte A)[][] pixels, double width, Func<(byte R, byte G, byte B, byte A), bool> isColour)
+            {
+                var perPoint = pixels[0].Length / width;
+                (int Left, int Right, int Top, int Bottom)? box = null;
+                for (var y = 0; y < pixels.Length; y++)
+                for (var x = 0; x < pixels[y].Length; x++)
+                    if (isColour(pixels[y][x]))
+                        box = box is { } b
+                            ? (Math.Min(b.Left, x), Math.Max(b.Right, x), Math.Min(b.Top, y), Math.Max(b.Bottom, y))
+                            : (x, x, y, y);
+                return box is { } found
+                    ? (found.Left / perPoint, (found.Right + 1) / perPoint, found.Top / perPoint, (found.Bottom + 1) / perPoint)
+                    : null;
+            }
+            static bool Red((byte R, byte G, byte B, byte A) p) => p.A == 255 && p.R > 200 && p.G < 60 && p.B < 60;
+            static bool Blue((byte R, byte G, byte B, byte A) p) => p.A == 255 && p.B > 200 && p.R < 60 && p.G < 60;
+            static bool Green((byte R, byte G, byte B, byte A) p) => p.A == 255 && p.G > 200 && p.R < 60 && p.B < 60;
+            // A link's label is its button's only child (SourceUiStyle.TextLinkButton).
+            SwiftView Label(SwiftView link, string id)
+            {
+                var button = Find(link, id) ?? throw new Exception($"The link {id} is not in what was built.");
+                if (button.Kind != "button" || button.Children.Count != 1)
+                    throw new Exception($"The link {id} is no longer a button around one label: paint its label where it is now.");
+                return button.Children[0];
+            }
+            // The link's own width: its label's box when it is drawn by itself, with room.
+            double Own(string title, string symbol)
+            {
+                using var alone = look.TextLinkButton(title, symbol, () => { }, "link", fillsWidth: false);
+                Label(alone, "link").WithBackgroundColor("#FF0000");
+                var box = Box(Issue420BadgeCases.Colors(alone, 1200, 400, dark: false), 1200, Red)
+                    ?? throw new Exception($"\"{title}\" alone was not painted.");
+                return box.Right - box.Left;
+            }
+            var (copyOwn, reportOwn) = (Own(copyTitle, "doc.on.doc"), Own(reportTitle, "flag"));
+            (double Left, double Right, double Top, double Bottom) copy, report;
+            (double Left, double Right, double Top, double Bottom)? copyFrame;
+            using (var stream = SamView.Stream(look, new NativeSamState(PersonaCulture: language,
+                       Entries: [SamReply()], ReportingAvailable: true), Words, NoSamActions()))
+            {
+                Label(stream, "native.sam.copy.0").WithBackgroundColor("#FF0000");
+                Label(stream, "native.sam.report.0").WithBackgroundColor("#0000FF");
+                // The button node's own box: behind its label, so the red covers part of it.
+                Find(stream, "native.sam.copy.0")!.WithBackgroundColor("#00FF00");
+                var pixels = Issue420BadgeCases.Colors(stream, screen, 800, dark: false);
+                copy = Box(pixels, screen, Red) ?? throw new Exception("Copy's label was not painted.");
+                report = Box(pixels, screen, Blue) ?? throw new Exception("The report link's label was not painted.");
+                copyFrame = Box(pixels, screen, Green);
+            }
+            var at = $"{theme}, {language}, text size {scale:0.##}, {screen} points";
+            var drawn = $"\"{copyTitle}\" is {copyOwn:0.#} wide alone and its box is {copy.Left:0.#}-{copy.Right:0.#} by {copy.Top:0.#}-{copy.Bottom:0.#}; \"{reportTitle}\" is {reportOwn:0.#} wide alone and its box is {report.Left:0.#}-{report.Right:0.#} by {report.Top:0.#}-{report.Bottom:0.#}; Copy's button node is painted {(copyFrame is { } f ? $"{f.Left:0.#}-{f.Right:0.#}" : "nowhere outside its label")}";
+            if (Environment.GetEnvironmentVariable("ISSUE_472_DRAWN") is not null)
+                Console.WriteLine($"     {at}: {drawn}");
+            var stacked = report.Top >= copy.Bottom - 0.5;
+            var sideBySide = report.Left >= copy.Right - 0.5 && Math.Abs(report.Top - copy.Top) <= 1;
+            if (stacked == sideBySide)
+            {
+                wrong.Add($"{at}: the two links are neither side by side nor one under the other ({drawn})");
+                continue;
+            }
+            stackedDrawn += stacked ? 1 : 0;
+            sideBySideDrawn += sideBySide ? 1 : 0;
+            // Either way a link's box is its own width, to a point, and the touch height high.
+            if (Math.Abs(copy.Right - copy.Left - copyOwn) > 1 || Math.Abs(report.Right - report.Left - reportOwn) > 1)
+                wrong.Add($"{at}: a link's box is not as wide as the link is alone ({drawn})");
+            if (copy.Bottom - copy.Top < SourceUiLayout.MinimumTouchHeight - 0.5
+                || report.Bottom - report.Top < SourceUiLayout.MinimumTouchHeight - 0.5)
+                wrong.Add($"{at}: a link's box is lower than the touch height ({drawn})");
+            // Side by side the two are 12 apart; where a theme draws a border around a link
+            // (sketchy's is 2 points, outside the label), the labels' boxes are that much more.
+            var apart = report.Left - copy.Right - gap;
+            if (sideBySide && (apart < -1 || apart > (theme == AppearanceSelection.Default.ThemeId ? 1 : 5)))
+                wrong.Add($"{at}: side by side, the two boxes are not {gap} apart ({drawn})");
+            if (!stacked)
+                continue;
+            // Stacked, both start at one leading edge.
+            if (Math.Abs(report.Left - copy.Left) > 1)
+                wrong.Add($"{at}: stacked, the two boxes do not start at one leading edge ({drawn})");
+            // What takes the column's width, in the themes that draw no border around a link, is
+            // the button node's frame: it reaches past the label's box by all the room there is.
+            if (theme == AppearanceSelection.Default.ThemeId)
+            {
+                // The label's red covers the frame's green from the leading edge, so the green
+                // that shows starts where the label ends and runs to the frame's trailing edge.
+                if (copyFrame is not { } frame || Math.Abs(frame.Left - copy.Right) > 1
+                    || frame.Right < report.Right - 1)
+                    wrong.Add($"{at}: stacked, Copy's button node is not a frame that runs on from its label at least as far as the wider link ({drawn})");
+                else if (frame.Right - copy.Right > 40)
+                    narrowerThanRoom++;
+            }
+        }
+        if (wrong.Count > 0)
+            throw new Exception(string.Join("; ", wrong) + ".");
+        Console.WriteLine($"     {stackedDrawn} rows stacked and {sideBySideDrawn} side by side; in {narrowerThanRoom} stacked rows of the default theme Copy's box ends 40 points or more before its frame does.");
+        // Both arrangements must have been met, and a stacked link with room beside it.
+        if (stackedDrawn == 0 || sideBySideDrawn == 0 || narrowerThanRoom == 0)
+            throw new Exception($"{stackedDrawn} stacked, {sideBySideDrawn} side by side, {narrowerThanRoom} stacked with room beside Copy: each was to be drawn.");
     }),
     ("Quiz correction: at the largest text size Submit and I was correct stack on a phone when they do not fit one row, in English and Korean (issue 279)", () =>
     {
@@ -4602,6 +4903,11 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 464, the rows of buttons in Sam's settings and onboarding: each fits its Form row
     // or goes one under another (Issue464ButtonRowCases.cs).
     .. Issue464ButtonRowCases.Cases(Parent, ButtonRowFit),
+    // Issue 467, the quiz: Next on the feedback page and the summary's buttons at the system's
+    // accessibility text sizes, which the issue 365 case draws only the correction row at
+    // (Issue467QuizButtonCases.cs).
+    .. Issue467QuizButtonCases.Cases((view, width, height) =>
+        PaintedBlocks(PaintedAlone(view, width, height), height)),
 ];
 
 // Run by the case above against another folder: the fonts case and no other.

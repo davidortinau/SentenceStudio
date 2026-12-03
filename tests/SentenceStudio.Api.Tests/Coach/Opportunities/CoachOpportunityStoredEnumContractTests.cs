@@ -152,13 +152,14 @@ public class CoachOpportunityStoredEnumContractTests
     [InlineData("empty_announcement_second_reply_held_content")]
     [InlineData("empty_announcement_second_reply_empty")]
     [InlineData("empty_announcement_second_call_failed")]
+    [InlineData("empty_announcement_second_reply_unchecked")]
     public void EveryCapabilityCodeKeepsItsStoredValue(string code) =>
         CoachOpportunityCapabilityCodes.All.Should().Contain(code);
 
     [Fact]
     public void TheCapabilityVocabularyIsClosedAndBounded()
     {
-        CoachOpportunityCapabilityCodes.All.Should().HaveCount(45);
+        CoachOpportunityCapabilityCodes.All.Should().HaveCount(46);
 
         foreach (var code in CoachOpportunityCapabilityCodes.All)
         {

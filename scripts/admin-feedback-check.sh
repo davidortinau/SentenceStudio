@@ -41,9 +41,19 @@
 # the Captain merges it files each task as an issue under his login, which the check then works
 # like any other, after what he and the learners filed. His merge is what starts them: nothing
 # a session wrote becomes a task without it. How much starts by itself is FEEDBACK_APPETITE:
-# wide (now, while he is the app's only user) files them all; narrow files what he asks for
-# with `/next`. A pull request is a draft while a follow-up pass works on it, so it cannot be
-# merged from under the pass.
+# wide files them all; bar (now, since 2026-12-02) files only what is left of the issue, a
+# risk to a learner's data, something broken on main or a fault a learner would meet, and
+# notes the rest; narrow files what he asks for with `/next`. A pull request is a draft while
+# a follow-up pass works on it, so it cannot be merged from under the pass.
+#
+# What the runner does with no session and nobody asked (Captain, 2026-12-02):
+# - It merges a pull request of its own when the reviewer says Merge for the head, every
+#   check passed, its own proof was verified, the diff has nothing to look at and the merge
+#   would start no work (scripts/admin-feedback-merge.py). FEEDBACK_AUTO_MERGE=off stops it.
+# - It starts again a workflow run GitHub cancelled before it ran, once
+#   (scripts/admin-feedback-pr.py rerun-cancelled).
+# - At his `/release` on the status issue, and only then, it deploys main to production and
+#   installs the app on his phone (scripts/admin-feedback-release.sh).
 #
 # Which issues wait for stage 2 (scripts/admin-feedback-pr.py issues): open issues not yet
 # labelled feedback-attempted that the triage filed (labelled feedback-check), that the app's
@@ -130,6 +140,9 @@ PROOF_LIMIT=900
 # The longest a release of the SwiftUI bridge may take at the start of a pass (the limits of
 # its steps in scripts/admin-feedback-bridge-release.sh and scripts/session-bridge.sh).
 BRIDGE_LIMIT=4500
+# The longest a release at the Captain's word may take (the limits of its steps in
+# scripts/admin-feedback-release.sh).
+RELEASE_LIMIT=6600
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 
 MODE="${1:-both}"
@@ -172,10 +185,10 @@ finish() {
     [ -n "${FEEDBACK_CHECK_UPDATE:-}" ] && echo "$FEEDBACK_CHECK_UPDATE"
   } >> "$RUN"
   cp "$RUN" "$OUT/latest.md"
-  printf '%s  %s\n' "$STAMP" "$(grep -E '^(BRIDGE|NEXT|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):' "$RUN" | tr '\n' ' ' | cut -c1-600)" >> "$OUT/history.log"
+  printf '%s  %s\n' "$STAMP" "$(grep -E '^(BRIDGE|RELEASE|MERGED|NEXT|SETTLED|RERUN|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):' "$RUN" | tr '\n' ' ' | cut -c1-600)" >> "$OUT/history.log"
   # A run that fails before status is defined (a missing script) cannot write the status issue.
   declare -F status >/dev/null && { stop_keeping_status; status; }
-  [ "$NOTIFY" = yes ] && notify "$(grep -E '^(BRIDGE|NEXT|RESULT|FIX RESULT):|^MAIN CI: red|^CHECKS: .* [1-9][0-9]* failed' "$RUN" | cut -c1-110 | tr '\n' ' ' | cut -c1-220)"
+  [ "$NOTIFY" = yes ] && notify "$(grep -E '^(BRIDGE|RELEASE|MERGED|NEXT|RESULT|FIX RESULT):|^MAIN CI: red|^CHECKS: .* [1-9][0-9]* failed' "$RUN" | cut -c1-110 | tr '\n' ' ' | cut -c1-220)"
   # Keep the last 200 runs.
   ls -1t "$OUT"/run-*.md 2>/dev/null | tail -n +201 | while read -r old; do rm -f "$old" "${old%.md}.err"; done
   [ "$FAILED" = yes ] && exit 1
@@ -193,7 +206,7 @@ fail() {
 LOCK="$OUT/.lock"
 BUSY=0; [ "$MODE" = --pass ] && BUSY=10
 if ! mkdir "$LOCK" 2>/dev/null; then
-  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((BRIDGE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ]; then
+  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((BRIDGE_LIMIT + RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ]; then
     rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || { rm -f "$RUN"; exit "$BUSY"; }
   else
     case "$MODE" in --home-*) echo "Another run of the check holds the lock. Try again when it has ended." >&2; rm -f "$RUN"; exit 1 ;; esac
@@ -215,6 +228,7 @@ for needed in scripts/admin-api.sh scripts/admin-feedback-issue.sh scripts/admin
               scripts/admin-feedback-agent-token.py scripts/admin-feedback-verify.py \
               scripts/admin-feedback-usage.py scripts/session-ailoha.sh scripts/session-bridge.sh scripts/session-clean.sh \
               scripts/admin-feedback-bridge-release.sh scripts/admin-feedback-next.py docs/admin-feedback-check.md \
+              scripts/admin-feedback-merge.py scripts/admin-feedback-release.sh \
               docs/admin-feedback-fix.md docs/admin-api.md; do
   [ -f "$needed" ] || fail "$needed is missing from the checkout at $ROOT (on branch $(git rev-parse --abbrev-ref HEAD 2>/dev/null)). The check cannot run from a branch without it."
 done
@@ -226,9 +240,10 @@ command -v claude >/dev/null || fail "The claude command is not on PATH."
 DAILY_CAP="${FEEDBACK_DAILY_CAP:-36}"
 # How much work the check starts by itself, here and in what a session is told
 # (docs/admin-feedback-fix.md, "How wide to go"). To turn it down once the app has other users,
-# change this default: the job runs what is on main.
-APPETITE="${FEEDBACK_APPETITE:-wide}"
-case "$APPETITE" in wide|narrow) ;; *) APPETITE=wide ;; esac
+# change this default: the job runs what is on main. Turned down one step on 2026-12-02, from
+# wide to bar: the follow-ups were being filed faster than they were worked.
+APPETITE="${FEEDBACK_APPETITE:-bar}"
+case "$APPETITE" in wide|bar|narrow) ;; *) APPETITE=bar ;; esac
 FIX_ALLOWED=yes
 TRIAGE_EVERY=14400
 LAST_TRIAGE="$OUT/state/last-triage"
@@ -331,6 +346,11 @@ record_next() {
   python3 -I "$ROOT/scripts/admin-feedback-next.py" record --pr "$1" --issue "$2" --file "$copy" \
     --appetite "$APPETITE" > "$said" 2> "$why"
   code=$?
+  # A list that could not be taken may have held what is left of the issue: the pull request
+  # is then not merged by the check itself (scripts/admin-feedback-merge.py, list_says; the
+  # script marks a list it could not read itself). Not for exit 6: that pull request is
+  # another issue's, and nothing of it is touched.
+  case "$code" in 0|6) ;; *) mkdir -p "$OUT/state/next" && : > "$OUT/state/next/$1.unread" ;; esac
   if [ "$code" = 0 ]; then
     if [ -s "$said" ]; then
       # The comment's address is what `posted` reads its time and its text back from.
@@ -472,6 +492,118 @@ ready_again() {
   fi
 }
 
+# A workflow run GitHub cancelled before it ran is started again, once (2026-12-02;
+# scripts/admin-feedback-pr.py, "A check that was cancelled"). Under the Captain's login:
+# the sessions' App may not start a run again. Looked for at most every RED_EVERY seconds.
+RERUN=no
+rerun_cancelled() {
+  local lines look="$OUT/state/last-rerun-look"
+  [ "$(seconds_since "$look")" -ge "$RED_EVERY" ] || return 0
+  date +%s > "$look" || return 0
+  lines="$(run_here 300 python3 -I "$ROOT/scripts/admin-feedback-pr.py" rerun-cancelled --seen "$OUT/state/rerun-cancelled" 2>/dev/null)" || return 0
+  [ -n "$lines" ] || return 0
+  { echo "$lines"; echo; } >> "$RUN"
+  RERUN=yes
+}
+
+# A follow-up a session worked whose pull request is merged is closed (2026-12-02;
+# scripts/admin-feedback-pr.py settle-follow-ups): 14 such issues sat open with nobody told,
+# because a session writes "Fixes" only when it holds its fix to be whole. Only issues the
+# runner filed itself, and each once: one he reopens stays open. What it closed is said in a
+# summary when the pass writes one for another reason; a pass with nothing else to do writes
+# none, and the closing comment on the issue is the record.
+settle_follow_ups() {
+  local lines look="$OUT/state/last-settle-look"
+  [ "$(seconds_since "$look")" -ge "$RED_EVERY" ] || return 0
+  date +%s > "$look" || return 0
+  lines="$(run_here 300 python3 -I "$ROOT/scripts/admin-feedback-pr.py" settle-follow-ups --seen "$OUT/state/settled-follow-ups" 2>/dev/null)" || return 0
+  [ -n "$lines" ] || return 0
+  { echo "$lines"; echo; } >> "$RUN"
+}
+
+# A pull request of the check's own that needs nothing from the Captain is merged by the
+# runner, under his login (2026-12-02; scripts/admin-feedback-merge.py says when: the
+# reviewer's Merge for the head, every check passed, the runner's proof verified, nothing in
+# the diff to look at, and nothing on its list that his merge would start), one at a look and
+# only while main's own checks are green. Looked for at most every MERGE_EVERY seconds and
+# never while a session runs. What it could not read or merge is in state/merge.err until a
+# look goes through; why each open pull request waits is in state/merge-looked.json, which
+# the status issue reads.
+MERGED_SOME=no
+MERGE_EVERY=600
+auto_merge() {
+  local lines look="$OUT/state/last-merge-look" err="$OUT/state/merge.err"
+  # Not while a release of his waits for main's checks: a merge would start them again.
+  [ ! -f "$RELEASE_WAITING" ] || return 0
+  [ "$(seconds_since "$look")" -ge "$MERGE_EVERY" ] || return 0
+  date +%s > "$look" || return 0
+  # Also when it is turned off: the look is what tells the status issue why each one waits.
+  lines="$(run_here 600 python3 -I "$ROOT/scripts/admin-feedback-merge.py" merge --handled "$HANDLED" --appetite "$APPETITE" 2> "$err")"
+  [ -s "$err" ] || rm -f "$err"
+  [ -n "$lines" ] || return 0
+  { echo "$lines"; echo; } >> "$RUN"
+  MERGED_SOME=yes; NOTIFY=yes
+}
+
+# A release at the Captain's word (2026-12-02): `/release`, `/release azure` or
+# `/release phone`, commented by him on the status issue, deploys main to production and
+# installs the app built from it on his phone (scripts/admin-feedback-release.sh; whose
+# comment counts is in scripts/admin-feedback-pr.py, "A release at his word"). Never while a
+# session runs. The comment's id is recorded before anything starts, so it is answered once
+# whatever comes of it. The result is said in the summary and as a comment on the status
+# issue. A release that fails is not a failed pass: two failed passes would pause the loop.
+# While main's checks are still running nothing is started (the script's exit 3): the
+# request stays unanswered, he is told once that it waits, each pass asks again, and no pull
+# request is merged by the check meanwhile ($RELEASE_WAITING holds the comment's id). A
+# request that waits longer than twelve hours is answered as too old.
+RELEASED=no
+RELEASE_WAITING="$OUT/state/release-waiting"
+release_at_his_word() {
+  local issue found id what out code lines releases="$OUT/state/handled-releases" said="$OUT/state/release-$STAMP.md"
+  issue="$(cat "$OUT/state/status-issue" 2>/dev/null)"
+  case "$issue" in ""|*[!0-9]*) return 0 ;; esac
+  # A request that waits is not answered: a pass that died while it looked may have left its
+  # id among the answered ones. The release script takes the mark away before its first step,
+  # so a pass that died during a release finds none and the release is not run again.
+  id="$(cat "$RELEASE_WAITING" 2>/dev/null)"
+  case "$id" in ""|*[!0-9]*) ;; *) grep -vx "$id" "$releases" > "$releases.tmp" 2>/dev/null; mv -f "$releases.tmp" "$releases" ;; esac
+  found="$(run_here 120 python3 -I "$ROOT/scripts/admin-feedback-pr.py" release-request --issue "$issue" --handled "$releases" 2>/dev/null)" || return 0
+  [ -n "$found" ] || { rm -f "$RELEASE_WAITING"; return 0; }
+  read -r id what <<< "$found"
+  case "$id" in ""|*[!0-9]*) return 0 ;; esac
+  printf '%s\n' "$id" >> "$releases" || return 0
+  case "$what" in
+    all|azure|phone)
+      # The script writes state/releasing once it is past the checks and starts a step, and
+      # the keeper's next rewrite of the status issue says so. Nothing is said while it waits.
+      keep_status
+      out="$(/bin/bash "$ROOT/scripts/admin-feedback-release.sh" "$what" 2>&1)"; code=$?
+      rm -f "$OUT/state/releasing"
+      if [ "$code" = 3 ]; then
+        # Nothing was started: the request is not answered yet. Said once, on the issue only.
+        grep -vx "$id" "$releases" > "$releases.tmp"; mv -f "$releases.tmp" "$releases"
+        if [ "$(cat "$RELEASE_WAITING" 2>/dev/null)" != "$id" ]; then
+          printf '%s\n' "$id" > "$RELEASE_WAITING"
+          printf '%s\n' "$out" | grep '^RELEASE: ' | sed 's/^RELEASE: waiting: /Your `\/release`: /' \
+            | gh issue comment "$issue" --repo "$REPO" --body-file - >/dev/null 2>&1
+        fi
+        return 0
+      fi ;;
+    stale)
+      out="RELEASE: nothing was released: your \`/release\` is more than twelve hours old and had not been run (the check was not running, or it waited that long for main's checks). Comment it again."; code=1 ;;
+    *)
+      out="RELEASE: nothing was released: the comment was not \`/release\`, \`/release azure\` or \`/release phone\` and nothing else, as you first wrote it. Comment one of those."; code=1 ;;
+  esac
+  lines="$(printf '%s\n' "$out" | grep '^RELEASE: ')"
+  [ -n "$lines" ] || lines="RELEASE: the release said nothing and ended with code $code: $(printf '%s' "$out" | tail -3 | tr '\n' ' ' | cut -c1-300)"
+  { printf '%s\n' "$lines"; echo; } >> "$RUN"
+  { echo "Your \`/release\`, answered at $(his_time):"; echo; printf '%s\n' "$lines" | sed 's/^RELEASE: /- /'; } > "$said"
+  gh issue comment "$issue" --repo "$REPO" --body-file "$said" >/dev/null 2>&1 \
+    || { echo "What came of the release could not be posted on the status issue; it is in this summary."; echo; } >> "$RUN"
+  rm -f "$said" "$RELEASE_WAITING"
+  RELEASED=yes; NOTIFY=yes
+}
+
 seconds_since() {
   local then; then="$(cat "$1" 2>/dev/null)"
   case "$then" in ""|*[!0-9]*) echo 999999 ;; *) echo $(( $(date +%s) - then )) ;; esac
@@ -500,7 +632,8 @@ pass_gate() {
   if [ "$TRIAGE_DUE" = no ] && { [ "$waiting" = no ] || { [ "$FIX_ALLOWED" = no ] && [ ! -f "$INFLIGHT" ]; }; }; then
     # A pass that packed the bridge, filed what a merged pull request left, or asked the
     # reviewer to read a pull request again, has that to say and nothing else to do.
-    { [ "$BRIDGE_RELEASED" = no ] && [ "$NEXT_FILED" = no ] && [ "$REVIEW_AGAIN" = no ]; } || finish
+    { [ "$BRIDGE_RELEASED" = no ] && [ "$NEXT_FILED" = no ] && [ "$REVIEW_AGAIN" = no ] \
+      && [ "$RELEASED" = no ] && [ "$MERGED_SOME" = no ] && [ "$RERUN" = no ]; } || finish
     status
     rm -f "$RUN"
     exit "$IDLE"
@@ -1229,7 +1362,9 @@ read_waiting() {
     return 1
   fi
   if [ -n "$WAITING" ]; then
-    { echo "Issues waiting for a fix session: $(printf '%s\n' "$WAITING" | awk '{printf "%s#%s (%s)", (NR > 1 ? ", " : ""), $1, $2}')."; echo; } >> "$RUN"
+    # The first ten, in the order they are taken, and how many more: the whole queue is on
+    # the status issue.
+    { echo "Issues waiting for a fix session: $(printf '%s\n' "$WAITING" | awk 'NR <= 10 {printf "%s#%s (%s)", (NR > 1 ? ", " : ""), $1, $2} END {if (NR > 10) printf ", and %d more", NR - 10}')."; echo; } >> "$RUN"
   else
     { echo "Issues waiting for a fix session: none."; echo; } >> "$RUN"
   fi
@@ -1896,11 +2031,27 @@ case "$MODE" in
   --triage-only) triage_and_stamp; main_ci; read_waiting ;;
   --fix-only) keep_status; fix_stage ;;
   --pass)
+    # Left by a pass that died during a release: this pass holds the lock, so none runs.
+    rm -f "$OUT/state/releasing"
     bridge_release
     # A pull request an earlier pass could not make ready again; never while a session may
     # still be running on it (the fix stage settles that one first).
     [ -f "$INFLIGHT" ] || ready_again
+    [ -f "$INFLIGHT" ] || release_at_his_word
+    if [ -f "$RELEASE_WAITING" ] && [ ! -f "$INFLIGHT" ]; then
+      # A release of his waits for main's checks: no session starts, so that the release is
+      # looked at again at the next start and not after a session's hour. What this pass
+      # already did (a bridge version packed) is said, and the status issue says it waits.
+      [ "$BRIDGE_RELEASED" = no ] || finish
+      status
+      rm -f "$RUN"
+      exit "$IDLE"
+    fi
+    # Before the lists are filed: a pull request merged here is settled in the same pass.
+    [ -f "$INFLIGHT" ] || auto_merge
     next_on_merge
+    settle_follow_ups
+    [ -f "$INFLIGHT" ] || rerun_cancelled
     [ -f "$INFLIGHT" ] || review_again_when_red
     pass_gate
     # The loop moves on as soon as a session ends; the status issue shows the checks.

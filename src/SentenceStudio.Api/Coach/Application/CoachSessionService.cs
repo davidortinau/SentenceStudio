@@ -877,12 +877,49 @@ public sealed class CoachSessionService : ICoachSessionService
         // Before usage is recorded, so both calls are charged to this turn's one run.
         var modelCalls = 1;
         Opportunities.Mapping.CoachEmptyAnnouncementRetryOutcome? announcementRetry = null;
-        if (await AnnouncesContentAndHoldsNoneAsync(session, agentResult, registration.Token).ConfigureAwait(false))
+
+        // What the calls that have returned spent. The check and the second call read with the
+        // turn's token, which the caller may have cancelled by now, and a read can fail for its
+        // own reasons: a throw from either must not take the tokens already spent with it
+        // (issue 468).
+        var spent = agentResult.Usage;
+        var secondCallReturned = false;
+        try
         {
-            modelCalls = 2;
-            (agentResult, announcementRetry) = await RetryAnEmptyAnnouncementAsync(
-                session, load.AgentSessionJson, request, context, agentResult, registration.Token)
+            if (await AnnouncesContentAndHoldsNoneAsync(session, agentResult, registration.Token).ConfigureAwait(false))
+            {
+                modelCalls = 2;
+                (agentResult, announcementRetry) = await RetryAnEmptyAnnouncementAsync(
+                    session,
+                    load.AgentSessionJson,
+                    request,
+                    context,
+                    agentResult,
+                    secondCallUsage =>
+                    {
+                        spent = spent.Add(secondCallUsage);
+                        secondCallReturned = true;
+                    },
+                    registration.Token)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            // The turn ends in this exception, exactly as it did. First the calls that ran are
+            // charged, once, and a second call that returned is counted: its reply was never
+            // checked, so the row says that and not what the reply held.
+            await ChargeATurnThatThrewAsync(
+                    runLease,
+                    userProfileId,
+                    session.Id,
+                    spent,
+                    secondCallReturned
+                        ? Opportunities.Mapping.CoachEmptyAnnouncementRetryOutcome.SecondReplyNotChecked
+                        : null,
+                    ex)
                 .ConfigureAwait(false);
+            throw;
         }
 
         stopwatch.Stop();
@@ -892,95 +929,109 @@ public sealed class CoachSessionService : ICoachSessionService
         // each throw, and a row written after any of them was lost with it (issue 369).
         await ObserveSecondCallAsync(announcementRetry).ConfigureAwait(false);
 
-        await runLease.RecordUsageAsync(agentResult.Usage, CancellationToken.None).ConfigureAwait(false);
-        if (agentResult.Usage.InputTokens > 0 || agentResult.Usage.OutputTokens > 0)
-        {
-            await _usage.RecordRunAsync(
-                userProfileId,
-                _dateContext.UserLocalDate,
-                agentResult.Usage.InputTokens,
-                agentResult.Usage.OutputTokens,
-                agentResult.Usage.EstimatedCostUsd,
-                CancellationToken.None).ConfigureAwait(false);
-        }
+        await RecordSpentAsync(runLease, userProfileId, agentResult.Usage).ConfigureAwait(false);
 
-        // Stage boundary: the model has answered, nothing has been applied. A cancel recorded on
-        // another replica is only actionable here, and acting on it here is what keeps a cancelled
-        // turn free of plan effects instead of merely fast.
-        if (context.IsCancelRequested is { } cancelProbe
-            && await cancelProbe(cancellationToken).ConfigureAwait(false))
+        // The model's tokens are charged from here on, so the run is in the run metrics however
+        // the turn ends, once: answered, cancelled at the stage boundary (issue 370), or ended by
+        // an exception from the cancel check or from applying the reply (issue 475).
+        var runRecorded = false;
+        void RecordRun(CoachTurnStatus status, CoachStopReason stopReason)
         {
-            // A second call was counted above, beside the charge (issues 333 and 369).
-            var cancelled = CoachOperationResult<CoachTurnResponse>.Problem(
-                CoachOperationStatus.RunCancelled,
-                CoachProblemTypes.RunCancelled,
-                "That turn was cancelled.");
-
-            // The run metric goes with the charge too (issue 370): the model was called and its
-            // tokens were charged just above, so the run is counted, under the pair a cancel
-            // inside the model call already produces (IncompleteAsync). Synchronous and
-            // content-free, so it cannot change how the cancelled turn ends either.
+            runRecorded = true;
             _telemetry.RecordRunCompleted(
                 activity: null,
                 _coach.Implementation,
-                CoachTurnStatus.Incomplete,
-                CoachStopReason.Cancelled,
+                status,
+                stopReason,
                 stopwatch.Elapsed,
                 modelIterations: modelCalls,
                 toolCalls: 0,
                 agentResult.Usage);
-
-            return cancelled;
         }
 
-        var modelIntentWasReplaced = false;
-        if (agentResult.Outcome == CoachAgentOutcome.Completed && agentResult.Intent is { } modelIntent)
+        CoachOperationResult<CoachTurnResponse> result;
+        try
         {
-            // Packaging slips (an empty placeholder answer, one part per list item) are repaired
-            // before any gate reads the intent; every bound is still enforced afterwards.
-            var repair = CoachAnswerShapeRepair.Repair(modelIntent);
-            if (repair.Changed)
+            // Stage boundary: the model has answered, nothing has been applied. A cancel recorded on
+            // another replica is only actionable here, and acting on it here is what keeps a cancelled
+            // turn free of plan effects instead of merely fast.
+            if (context.IsCancelRequested is { } cancelProbe
+                && await cancelProbe(cancellationToken).ConfigureAwait(false))
             {
-                _logger.LogInformation(
-                    "[Coach] Session {SessionId}: repaired the answer shape. Kind={IntentKind} "
-                    + "DroppedEmptySpans={DroppedEmptySpans} DroppedEmptyBlocks={DroppedEmptyBlocks} "
-                    + "FoldedBlocks={FoldedBlocks} DroppedEmptyAnswer={DroppedEmptyAnswer} "
-                    + "AnswerFromMessage={AnswerFromMessage} GeneralAnswerWithParts={GeneralAnswerWithParts} "
-                    + "FoldedFollowUpQuestion={FoldedFollowUpQuestion}",
-                    session.Id, modelIntent.Kind, repair.DroppedEmptySpans, repair.DroppedEmptyBlocks,
-                    repair.FoldedBlocks, repair.DroppedEmptyAnswer, repair.AnswerFromMessage,
-                    repair.GeneralAnswerWithParts, repair.FoldedFollowUpQuestion);
+                // A second call was counted above, beside the charge (issues 333 and 369).
+                var cancelled = CoachOperationResult<CoachTurnResponse>.Problem(
+                    CoachOperationStatus.RunCancelled,
+                    CoachProblemTypes.RunCancelled,
+                    "That turn was cancelled.");
+
+                // The run metric goes with the charge too (issue 370): the model was called and its
+                // tokens were charged just above, so the run is counted, under the pair a cancel
+                // inside the model call already produces (IncompleteAsync). Synchronous and
+                // content-free, so it cannot change how the cancelled turn ends either.
+                RecordRun(CoachTurnStatus.Incomplete, CoachStopReason.Cancelled);
+
+                return cancelled;
             }
 
-            var effectiveIntent = NormalizeExplicitVocabularyReview(request, modelIntent);
-            modelIntentWasReplaced = !ReferenceEquals(effectiveIntent, modelIntent);
-            if (modelIntentWasReplaced)
+            var modelIntentWasReplaced = false;
+            if (agentResult.Outcome == CoachAgentOutcome.Completed && agentResult.Intent is { } modelIntent)
             {
-                // Keep the application-owned route on the turn result itself. The reducer is not
-                // the last observer: opportunity telemetry runs after it, and must not see the
-                // discarded model destination question as the intent that produced this response.
-                agentResult = agentResult with { Intent = effectiveIntent };
+                // Packaging slips (an empty placeholder answer, one part per list item) are repaired
+                // before any gate reads the intent; every bound is still enforced afterwards.
+                var repair = CoachAnswerShapeRepair.Repair(modelIntent);
+                if (repair.Changed)
+                {
+                    _logger.LogInformation(
+                        "[Coach] Session {SessionId}: repaired the answer shape. Kind={IntentKind} "
+                        + "DroppedEmptySpans={DroppedEmptySpans} DroppedEmptyBlocks={DroppedEmptyBlocks} "
+                        + "FoldedBlocks={FoldedBlocks} DroppedEmptyAnswer={DroppedEmptyAnswer} "
+                        + "AnswerFromMessage={AnswerFromMessage} GeneralAnswerWithParts={GeneralAnswerWithParts} "
+                        + "FoldedFollowUpQuestion={FoldedFollowUpQuestion}",
+                        session.Id, modelIntent.Kind, repair.DroppedEmptySpans, repair.DroppedEmptyBlocks,
+                        repair.FoldedBlocks, repair.DroppedEmptyAnswer, repair.AnswerFromMessage,
+                        repair.GeneralAnswerWithParts, repair.FoldedFollowUpQuestion);
+                }
+
+                var effectiveIntent = NormalizeExplicitVocabularyReview(request, modelIntent);
+                modelIntentWasReplaced = !ReferenceEquals(effectiveIntent, modelIntent);
+                if (modelIntentWasReplaced)
+                {
+                    // Keep the application-owned route on the turn result itself. The reducer is not
+                    // the last observer: opportunity telemetry runs after it, and must not see the
+                    // discarded model destination question as the intent that produced this response.
+                    agentResult = agentResult with { Intent = effectiveIntent };
+                }
             }
+
+            result = await ReduceAgentResultAsync(
+                    userProfileId,
+                    session,
+                    request,
+                    agentResult,
+                    modelIntentWasReplaced,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!runRecorded)
+        {
+            // Only the metric is added: the exception goes on to the caller exactly as before.
+            // A token cancelled while the reply is applied is the pair every other cancel
+            // produces; anything else is a failed run. No new tag name or value.
+            if (ex is OperationCanceledException)
+            {
+                RecordRun(CoachTurnStatus.Incomplete, CoachStopReason.Cancelled);
+            }
+            else
+            {
+                RecordRun(CoachTurnStatus.Failed, CoachStopReason.Failed);
+            }
+
+            throw;
         }
 
-        var result = await ReduceAgentResultAsync(
-                userProfileId,
-                session,
-                request,
-                agentResult,
-                modelIntentWasReplaced,
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        _telemetry.RecordRunCompleted(
-            activity: null,
-            _coach.Implementation,
+        RecordRun(
             result.Value?.Status ?? CoachTurnStatus.Failed,
-            result.Value?.StopReason ?? CoachStopReason.Failed,
-            stopwatch.Elapsed,
-            modelIterations: modelCalls,
-            toolCalls: 0,
-            agentResult.Usage);
+            result.Value?.StopReason ?? CoachStopReason.Failed);
 
         if (result.IsOk && result.Value is not null && !context.BypassProcessIdempotency)
         {
@@ -1121,6 +1172,67 @@ public sealed class CoachSessionService : ICoachSessionService
                 "Category={FailureCategory} InnerDepth={InnerDepth}",
                 facts.Category,
                 facts.InnerDepth);
+        }
+    }
+
+    /// <summary>
+    /// Charges a turn's model calls to the learner's run: the lease's day and week counters, and
+    /// the usage table's one run. Without a token, because the turn's may be cancelled by now and
+    /// the tokens were spent either way.
+    /// </summary>
+    private async Task RecordSpentAsync(ICoachRunLease runLease, string userProfileId, CoachRunUsage usage)
+    {
+        await runLease.RecordUsageAsync(usage, CancellationToken.None).ConfigureAwait(false);
+        if (usage.InputTokens > 0 || usage.OutputTokens > 0)
+        {
+            await _usage.RecordRunAsync(
+                userProfileId,
+                _dateContext.UserLocalDate,
+                usage.InputTokens,
+                usage.OutputTokens,
+                usage.EstimatedCostUsd,
+                CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Counts and charges the model calls of a turn that threw before its charge (issue 468):
+    /// while its reply was checked for an empty announcement, or in the second call that check
+    /// asked for.
+    /// </summary>
+    /// <remarks>
+    /// The caller rethrows what the turn threw, so nothing here may replace it: a charge that
+    /// cannot be written is logged as an error and goes no further. It is the same fault a turn
+    /// that completes would have ended in, and here the turn has already ended in one.
+    /// </remarks>
+    private async Task ChargeATurnThatThrewAsync(
+        ICoachRunLease runLease,
+        string userProfileId,
+        string sessionId,
+        CoachRunUsage spent,
+        Opportunities.Mapping.CoachEmptyAnnouncementRetryOutcome? announcementRetry,
+        Exception thrown)
+    {
+        var facts = CoachExceptionSanitizer.Describe(thrown);
+        _logger.LogWarning(
+            "[Coach] Session {SessionId}: the turn threw before its charge; the model calls that had "
+            + "returned are charged. Category={FailureCategory} InnerDepth={InnerDepth} "
+            + "SecondCallReturned={SecondCallReturned}",
+            sessionId, facts.Category, facts.InnerDepth, announcementRetry is not null);
+
+        await ObserveSecondCallAsync(announcementRetry).ConfigureAwait(false);
+
+        try
+        {
+            await RecordSpentAsync(runLease, userProfileId, spent).ConfigureAwait(false);
+        }
+        catch (Exception chargeFault)
+        {
+            var chargeFacts = CoachExceptionSanitizer.Describe(chargeFault);
+            _logger.LogError(
+                "[Coach] Session {SessionId}: the model calls of a turn that threw could not be charged. "
+                + "Category={FailureCategory} InnerDepth={InnerDepth}",
+                sessionId, chargeFacts.Category, chargeFacts.InnerDepth);
         }
     }
 
@@ -1921,6 +2033,9 @@ public sealed class CoachSessionService : ICoachSessionService
     /// reply is the turn's reply whatever it holds; if the second call does not complete, the
     /// first reply is kept. Either way the result carries the usage of both calls, and the
     /// outcome says which of the three happened, for the opportunity ledger (issue 306).
+    /// <paramref name="secondCallReturned"/> is told what the second call spent as soon as it
+    /// returns, because the check of its reply reads with the turn's token and can throw
+    /// (issue 468).
     /// </summary>
     private async Task<(CoachAgentTurnResult Result, Opportunities.Mapping.CoachEmptyAnnouncementRetryOutcome Outcome)>
         RetryAnEmptyAnnouncementAsync(
@@ -1929,11 +2044,13 @@ public sealed class CoachSessionService : ICoachSessionService
         CoachTurnRequest request,
         CoachTurnExecutionContext context,
         CoachAgentTurnResult first,
+        Action<CoachRunUsage> secondCallReturned,
         CancellationToken cancellationToken)
     {
         var second = await RunAgentAsync(
                 session, agentSessionJson, request, context, cancellationToken, retriesAnEmptyAnnouncement: true)
             .ConfigureAwait(false);
+        secondCallReturned(second.Usage);
         var usage = first.Usage.Add(second.Usage);
 
         if (second.Outcome != CoachAgentOutcome.Completed || second.Intent is not { } retried || second.RequiresRebuild)
