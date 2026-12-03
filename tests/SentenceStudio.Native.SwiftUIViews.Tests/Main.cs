@@ -4771,6 +4771,11 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // Issue 464, the rows of buttons in Sam's settings and onboarding: each fits its Form row
     // or goes one under another (Issue464ButtonRowCases.cs).
     .. Issue464ButtonRowCases.Cases(Parent, ButtonRowFit),
+    // Issue 467, the quiz: Next on the feedback page and the summary's buttons at the system's
+    // accessibility text sizes, which the issue 365 case draws only the correction row at
+    // (Issue467QuizButtonCases.cs).
+    .. Issue467QuizButtonCases.Cases((view, width, height) =>
+        PaintedBlocks(PaintedAlone(view, width, height), height)),
 ];
 
 // Run by the case above against another folder: the fonts case and no other.
