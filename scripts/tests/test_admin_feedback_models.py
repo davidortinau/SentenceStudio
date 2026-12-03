@@ -47,6 +47,19 @@ class LimitResetTests(unittest.TestCase):
                          int(now.timestamp()) + 5 * 3600 + 300)
         self.assertEqual(usage.limit_reset("You've hit your limit \u00b7 resets in 2h 30m", now),
                          int(now.timestamp()) + 9000 + 300)
+        self.assertEqual(usage.limit_reset("You've hit your limit \u00b7 resets at 3am (America/Chicago)", now),
+                         utc("2026-12-04T09:05:00"))
+        self.assertEqual(usage.limit_reset("You've hit your limit \u00b7 resets tomorrow at 9am (America/Chicago)", now),
+                         utc("2026-12-04T15:05:00"))
+        self.assertEqual(usage.limit_reset("Claude usage limit reached. Your limit will reset at 3pm (America/Chicago).", now),
+                         utc("2026-12-03T21:05:00"))
+        self.assertEqual(usage.limit_reset("5-hour limit reached \u2219 resets 2pm (America/Chicago)", now),
+                         utc("2026-12-03T20:05:00"))
+
+    def test_a_reset_that_has_just_passed_is_five_minutes_on_not_a_day_or_a_year(self):
+        just_after = datetime(2026, 12, 4, 9, 0, 20, tzinfo=timezone.utc)  # 3:00:20 AM CST
+        self.assertEqual(usage.limit_reset(SEEN, just_after), int(just_after.timestamp()) + 300)
+        self.assertEqual(usage.limit_reset(SEEN_SAME_DAY, just_after), int(just_after.timestamp()) + 300)
 
     NOW = datetime(2026, 12, 3, 14, 0, tzinfo=timezone.utc)  # 8:00 AM CST
 
@@ -62,6 +75,7 @@ class LimitResetTests(unittest.TestCase):
         self.assertEqual(usage.limit_reset("You've hit your limit.", self.NOW), int(self.NOW.timestamp()) + 3600)
         self.assertIsNone(usage.limit_reset("RESULT: pr https://github.com/a/b/pull/1", self.NOW))
         self.assertIsNone(usage.limit_reset("RESULT: stuck: the rate limit test fails", self.NOW))
+        self.assertIsNone(usage.limit_reset("RESULT: failed: usage limit reached in the API test", self.NOW))
 
     def test_a_reset_read_as_far_off_is_held_to_a_week(self):
         line = "You've hit your limit · resets Dec 2 at 3am (America/Chicago)."
@@ -103,8 +117,10 @@ export STUB={self.root} PATH={self.root}/bin:/usr/bin:/bin {setting}
 REPO=someone/app ROOT={SCRIPTS.parent} OUT={self.root} FEEDBACK_TZ=America/Chicago
 {self.step('FIX_MODEL_STRONG=', "FIX_EFFORT=high" + chr(10))}
 {self.step('MODEL_LIMITS=')}
+{self.step('moment() {')}
+{self.step('FIX_HELD=""')}
 {self.step('MODEL_NOTE=""')}
-{self.step('LIMIT_UNTIL="" LIMIT_LINE=""')}
+{self.step('LIMIT_LINE=""')}
 {commands}
 """
         return subprocess.run(["/bin/bash", "-c", harness], capture_output=True, text=True, timeout=60)
@@ -147,10 +163,14 @@ REPO=someone/app ROOT={SCRIPTS.parent} OUT={self.root} FEEDBACK_TZ=America/Chica
     def test_both_at_their_limits_start_nothing_and_name_the_earlier_reset(self):
         self.limit("claude-opus-5-5", 7200)
         self.limit("claude-sonnet-5-5", 3600)
-        said = self.run_step('choose_model 7 || echo "none $LIMIT_UNTIL"', "bug")
-        word, until = said.stdout.strip().split()
-        self.assertEqual(word, "none")
-        self.assertAlmostEqual(int(until), time.time() + 3600, delta=30)
+        said = self.run_step('choose_model 7 || echo "none: $FIX_HELD"', "bug")
+        self.assertTrue(said.stdout.startswith("none: the usage limit of claude-opus-5-5 (until "), said.stdout)
+        self.assertIn(" and claude-sonnet-5-5 (until ", said.stdout)
+        said = self.run_step('fix_model_free || echo held', setting="FEEDBACK_FIX_MODEL=claude-haiku-5-5")
+        self.assertEqual(said.stdout.strip(), "")
+        said = self.run_step('FEEDBACK_FIX_MODEL=claude-opus-5-5; fix_model_free || echo "$FIX_HELD"')
+        self.assertNotIn("sonnet", said.stdout)
+        self.assertIn("claude-opus-5-5", said.stdout)
 
     def test_his_revise_and_unread_labels_get_the_stronger_model(self):
         self.assertEqual(self.model("feedback-follow-up follow-up:learner", "strong"), "claude-opus-5-5")
@@ -210,7 +230,7 @@ class LimitPathTests(unittest.TestCase):
         block = stage[limit:stage.index("\n  fi\n", limit)]
         self.assertLess(limit, stage.index("answer_requests"))
         self.assertLess(stage.index("choose_model"), stage.index('>> "$HANDLED"'))
-        self.assertIn('> "$HANDLED"', block)
+        self.assertIn('mv "$HANDLED.tmp" "$HANDLED"', block)
         self.assertIn("ready_again", block)
         self.assertIn("return 0", block)
 
@@ -220,14 +240,16 @@ class LimitPathTests(unittest.TestCase):
             handled.write_text("11\n12\n13\n5:12,13\n", encoding="utf-8")
             block = self.stage("follow_up_stage")
             start = block.index("    local drop=(")
-            lines = block[start:block.index('> "$HANDLED"', start) + len('> "$HANDLED"')]
+            end = 'mv "$HANDLED.tmp" "$HANDLED"'
+            lines = block[start:block.index(end, start) + len(end)]
             subprocess.run(["/bin/bash", "-c", f'HANDLED={handled} pr=5 ids=12,13\nf() {{\n{lines}\n}}\nf'], check=True)
             self.assertEqual(handled.read_text(encoding="utf-8"), "11\n")
 
-    def test_the_pause_is_written_before_the_status_and_stops_the_loop(self):
-        finish = self.stage("finish")
-        self.assertLess(finish.index("loop-paused-until"), finish.index("status;"))
-        self.assertIn('[ -n "$LIMIT_UNTIL" ] && exit 10', finish)
+    def test_with_both_at_their_limits_only_fix_work_is_held(self):
+        gate = self.stage("pass_gate")
+        self.assertIn("elif ! fix_model_free; then", gate)
+        self.assertNotIn("loop-paused", self.stage("finish"))
+        self.assertIn("${FIX_HELD:-the daily cap", self.stage("fix_stage"))
 
 
 if __name__ == "__main__":

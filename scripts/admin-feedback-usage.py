@@ -327,10 +327,12 @@ def report(path, last):
 
 # What claude -p replies, instead of working, when the account's usage of a model is spent:
 # "You've hit your Fable limit · resets Dec 4 at 3am (America/Chicago). Switch to another model
-# to continue." (2026-12-03). Nine issues were marked worked by sessions that never ran.
-LIMIT = re.compile(r"\bhit your\b.*\blimit\b", re.IGNORECASE)
+# to continue." (2026-12-03). Eleven issues were marked worked by sessions that never ran.
+# Other wordings ("5-hour limit reached", "Claude usage limit reached") count too; a session's
+# own reply starts "RESULT:" and never does.
+LIMIT = re.compile(r"\bhit your\b.*\blimit\b|\blimit reached\b|\busage limit\b", re.IGNORECASE)
 RESET = re.compile(
-    r"resets\s+(?:on\s+)?(?:(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?:at\s+)?)?"
+    r"reset(?:s)?\s+(?:on\s+|at\s+)?(?P<tomorrow>tomorrow\s+(?:at\s+)?)?(?:(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?:at\s+)?)?"
     r"(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<half>am|pm)"
     r"(?:\s*\((?P<zone>[A-Za-z_]+(?:/[A-Za-z_/+-]+)?)\))?",
     re.IGNORECASE)
@@ -343,7 +345,7 @@ def limit_reset(line, now=None):
     """When a usage limit named in a reply's first line resets, as epoch seconds plus five
     minutes; an hour from now when it names no time it can be read from. None when the line
     does not say a limit was hit."""
-    if not LIMIT.search(line or ""):
+    if (line or "").lstrip().startswith("RESULT:") or not LIMIT.search(line or ""):
         return None
     now = now or datetime.now(timezone.utc)
     fallback = int(now.timestamp()) + 3600
@@ -366,15 +368,18 @@ def limit_reset(line, now=None):
             month = MONTHS.index(found["month"][:3].lower()) + 1
             at = here.replace(month=month, day=int(found["day"]), hour=hour, minute=minute,
                               second=0, microsecond=0)
-            if at < here:
+            if at < here - timedelta(minutes=30):
                 at = at.replace(year=at.year + 1)
         else:
             at = here.replace(hour=hour, minute=minute, second=0, microsecond=0)
-            if at <= here:
+            if found["tomorrow"] or at < here - timedelta(minutes=30):
                 at = (here + timedelta(days=1)).replace(hour=hour, minute=minute, second=0,
                                                         microsecond=0)
     except ValueError:  # also a month name that is no month
         return fallback
+    # A reset that has just passed (the clock, or a limit lifted late): five minutes on.
+    if at <= here:
+        return int(now.timestamp()) + 300
     # A week is the longest any limit has said; anything later is a misreading.
     return min(int(at.timestamp()) + 300, int(now.timestamp()) + 7 * 86400)
 

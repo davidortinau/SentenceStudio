@@ -188,12 +188,6 @@ notify() {
 }
 
 finish() {
-  # Both fix models at their usage limits is no failure of the setup: the loop stops (10) and
-  # waits for the earlier reset, and the status issue, written below, says so.
-  if [ -n "$LIMIT_UNTIL" ]; then
-    echo "$LIMIT_UNTIL" > "$OUT/state/loop-paused-until"
-    echo "the usage limits of both fix models ($FIX_MODEL_STRONG and $FIX_MODEL_PLAIN) are reached" > "$OUT/state/loop-paused-why"
-  fi
   {
     echo "Job: ran from $ROOT at $(git -C "$ROOT" log -1 --format='%h (%s)' 2>/dev/null || echo 'an unknown commit')."
     [ -n "${FEEDBACK_CHECK_UPDATE:-}" ] && echo "$FEEDBACK_CHECK_UPDATE"
@@ -205,7 +199,6 @@ finish() {
   [ "$NOTIFY" = yes ] && notify "$(grep -E '^(BRIDGE|RELEASE|MERGED|NEXT|RESULT|FIX RESULT):|^MAIN CI: red|^CHECKS: .* [1-9][0-9]* failed' "$RUN" | cut -c1-110 | tr '\n' ' ' | cut -c1-220)"
   # Keep the last 200 runs.
   ls -1t "$OUT"/run-*.md 2>/dev/null | tail -n +201 | while read -r old; do rm -f "$old" "${old%.md}.err"; done
-  [ -n "$LIMIT_UNTIL" ] && exit 10
   [ "$FAILED" = yes ] && exit 1
   exit 0
 }
@@ -641,6 +634,9 @@ pass_gate() {
   fi
   today="$(python3 -I "$ROOT/scripts/admin-feedback-status.py" today 2>/dev/null)" || today=0
   if [ "$today" -ge "$DAILY_CAP" ] 2>/dev/null; then
+    FIX_ALLOWED=no
+  elif ! fix_model_free; then
+    # Held as at the cap: the rest of the pass (triage, merges, a release) goes on.
     FIX_ALLOWED=no
   fi
   # A session to settle is settled even at the cap; it starts no new one.
@@ -1320,23 +1316,42 @@ limited() {
   case "$until" in ""|*[!0-9]*) return 1 ;; esac
   [ "$(date +%s)" -lt "$until" ]
 }
+# A moment (epoch seconds) as he reads it, with the day when it is not today.
+moment() {
+  if [ "$(TZ="$FEEDBACK_TZ" date -r "$1" +%F)" = "$(TZ="$FEEDBACK_TZ" date +%F)" ]; then
+    TZ="$FEEDBACK_TZ" date -r "$1" '+%-I:%M %p %Z'
+  else
+    TZ="$FEEDBACK_TZ" date -r "$1" '+%a %b %-d, %-I:%M %p %Z'
+  fi
+}
+# Whether some fix model can take a session; when none can, FIX_HELD says which are at their
+# limits and until when.
+FIX_HELD=""
+fix_model_free() {
+  local model held=""
+  for model in ${FEEDBACK_FIX_MODEL:-$FIX_MODEL_STRONG $FIX_MODEL_PLAIN}; do
+    limited "$model" || return 0
+    held="${held:+$held and }$model (until $(moment "$(cat "$MODEL_LIMITS/$model")"))"
+  done
+  FIX_HELD="the usage limit of $held is reached"
+  return 1
+}
 
 # Sets FIX_MODEL for a session on issue $1. $2 "strong" for his /revise, "plain" for the
 # reviewer's findings (a list already written out); otherwise the issue's labels decide: a
 # follow-up of a kind other than broken or safety, and one filed before follow-ups had kinds,
 # gets the plainer model, and everything else (or labels that cannot be read) the stronger.
 # A model whose usage limit is reached hands the session to the other until its reset, with
-# MODEL_NOTE saying so. Returns 1, with LIMIT_UNTIL the earlier of the two resets, when both
-# are at their limits: no session starts then.
+# MODEL_NOTE saying so. Returns 1, with FIX_HELD saying why, when both are at their limits (the
+# pass gate holds fix work then, so this is a limit reached since).
 MODEL_NOTE=""
 choose_model() {
   local labels want
   MODEL_NOTE=""
   if [ -n "${FEEDBACK_FIX_MODEL:-}" ]; then
     FIX_MODEL="$FEEDBACK_FIX_MODEL"
-    limited "$FIX_MODEL" || return 0
-    LIMIT_UNTIL="$(cat "$MODEL_LIMITS/$FIX_MODEL")"
-    return 1
+    fix_model_free
+    return
   fi
   want="$FIX_MODEL_STRONG"
   case "${2:-}" in
@@ -1353,11 +1368,11 @@ choose_model() {
   limited "$want" || return 0
   if [ "$want" = "$FIX_MODEL_STRONG" ]; then FIX_MODEL="$FIX_MODEL_PLAIN"; else FIX_MODEL="$FIX_MODEL_STRONG"; fi
   if limited "$FIX_MODEL"; then
-    LIMIT_UNTIL="$(sort -n "$MODEL_LIMITS/$FIX_MODEL_STRONG" "$MODEL_LIMITS/$FIX_MODEL_PLAIN" 2>/dev/null | head -1)"
     FIX_MODEL="$want"
+    fix_model_free
     return 1
   fi
-  MODEL_NOTE="$want has reached its usage limit until $(TZ="$FEEDBACK_TZ" date -r "$(cat "$MODEL_LIMITS/$want")" '+%-I:%M %p %Z'), so $FIX_MODEL works this one."
+  MODEL_NOTE="$want has reached its usage limit until $(moment "$(cat "$MODEL_LIMITS/$want")"), so $FIX_MODEL works this one."
   return 0
 }
 
@@ -1366,7 +1381,7 @@ choose_model() {
 # model is marked limited until the reset the reply names (state/model-limits), LIMIT_LINE
 # holds the reply, and it returns 0. A session that worked and then hit the limit returns 1:
 # it is handled as any session that ended, so nothing it pushed is passed over.
-LIMIT_UNTIL="" LIMIT_LINE=""
+LIMIT_LINE=""
 hit_limit() {
   local until
   until="$(python3 -I "$ROOT/scripts/admin-feedback-usage.py" limit "$1" 2>/dev/null)" || return 1
@@ -1708,7 +1723,7 @@ follow_up_stage() {
   name_pass "$ids"
   local by_review="$BY_REVIEW" pass="$PASS_NAME" again="$PASS_AGAIN"
   if ! choose_model "$issue" "$([ "$by_review" = yes ] && echo plain || echo strong)"; then
-    { echo "FIX RESULT: waiting, pull request #$pr (follow-up)"; echo; echo "Both fix models are at their usage limits, so the pass was not started. The request is still waiting; the loop pauses until $(TZ="$FEEDBACK_TZ" date -r "$LIMIT_UNTIL" '+%-I:%M %p %Z')."; echo; } >> "$RUN"
+    { echo "FIX RESULT: waiting, pull request #$pr (follow-up)"; echo; echo "No pass was started: $FIX_HELD. The request is still waiting."; echo; } >> "$RUN"
     return 0
   fi
 
@@ -1830,9 +1845,9 @@ follow_up_stage() {
     local drop=(-e "$pr:$ids") kept_ids
     for id in ${ids//,/ }; do drop+=(-e "$id"); done
     kept_ids="$(grep -vxF "${drop[@]}" "$HANDLED" 2>/dev/null)"
-    printf '%s\n' "$kept_ids" | sed '/^$/d' > "$HANDLED"
+    printf '%s\n' "$kept_ids" | sed '/^$/d' > "$HANDLED.tmp" && mv "$HANDLED.tmp" "$HANDLED"
     as_session /usr/bin/perl -0pi -e 's/\n## Follow-up pass, [^\n]*\n\n\z//' "$log" 2>/dev/null
-    gh pr comment "$pr" --repo "$REPO" --body "$pass did not start: $FIX_MODEL had reached its usage limit. It starts again by itself; the session made no change." >/dev/null 2>&1 || true
+    gh pr comment "$pr" --repo "$REPO" --body "$pass ended at once without working: $FIX_MODEL had reached its usage limit. It starts again by itself; the session made no change." >/dev/null 2>&1 || true
     { echo "FIX RESULT: limit, pull request #$pr (follow-up)"; echo; echo "The session did no work: $LIMIT_LINE The request is still waiting."; echo; leave_tree "$branch" "$tree"; echo; } >> "$RUN"
     record_usage "$record" "fix limit" "$issue" "$FIX_MODEL" "$FIX_EFFORT" "$wall" "RESULT: limit"
     rm -f "$INFLIGHT" "$checked" "$verdicts"
@@ -1926,7 +1941,7 @@ fix_stage() {
   # No session is running now, so a pull request a run that died left a draft is ready again.
   ready_again
   if [ "$FIX_ALLOWED" = no ]; then
-    { echo "FIX RESULT: skipped (the daily cap of $DAILY_CAP fix sessions is reached)"; echo; } >> "$RUN"
+    { echo "FIX RESULT: skipped (${FIX_HELD:-the daily cap of $DAILY_CAP fix sessions is reached})"; echo; } >> "$RUN"
     return
   fi
   local came_from="" read_ok=yes
@@ -1964,7 +1979,7 @@ fix_stage() {
   esac
 
   if ! choose_model "$issue"; then
-    { echo "FIX RESULT: waiting #$issue"; echo; echo "Both fix models are at their usage limits, so no session was started. The issue is still waiting; the loop pauses until $(TZ="$FEEDBACK_TZ" date -r "$LIMIT_UNTIL" '+%-I:%M %p %Z')."; echo; } >> "$RUN"
+    { echo "FIX RESULT: waiting #$issue"; echo; echo "No session was started: $FIX_HELD. The issue is still waiting."; echo; } >> "$RUN"
     return
   fi
   # Nothing has been spent yet, so a failure here leaves the issue waiting.
@@ -2035,7 +2050,7 @@ fix_stage() {
     # Nothing ran: the issue is not marked worked, and the next pass gives it to the other model.
     stop_session_processes
     rm -f "$INFLIGHT"
-    gh issue comment "$issue" --repo "$REPO" --body "That session did not start: $FIX_MODEL had reached its usage limit. The issue is still waiting, and the next session on it starts by itself." >/dev/null 2>&1 || true
+    gh issue comment "$issue" --repo "$REPO" --body "That session ended at once without working: $FIX_MODEL had reached its usage limit. The issue is still waiting, and the next session on it starts by itself." >/dev/null 2>&1 || true
     { echo "FIX RESULT: limit #$issue"; echo; echo "The session did no work: $LIMIT_LINE The issue is still waiting."; echo; leave_tree "$branch" "$tree"; echo; } >> "$RUN"
     record_usage "$record" "fix limit" "$issue" "$FIX_MODEL" "$FIX_EFFORT" "$wall" "RESULT: limit"
     [ -s "$errors" ] || rm -f "$errors"

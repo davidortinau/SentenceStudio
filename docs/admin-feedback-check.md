@@ -555,9 +555,9 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     `feedback-attempted`, a `/revise` or review request goes back to waiting, and the model
     is marked limited until the reset it names (plus five minutes; an hour when it names
     none) in `state/model-limits/<model>`. Until then the other fix model takes its sessions,
-    and the summary says so. Only when both are at their limits does no session start: the
-    pass writes the earlier reset into `state/loop-paused-until`, with the reason in
-    `state/loop-paused-why`, which the status issue shows. A session that worked and then
+    and the summary says so. When both are at their limits, fix work is held as at the daily
+    cap while the rest of each pass (triage, merges, a release, the bridge) goes on; the
+    status issue names the models at their limits and until when. A session that worked and then
     hit the limit is handled as any session that ended. Such records have the stage
     `fix limit` and do not count toward the daily cap. Until 2026-12-03 a limit counted as
     worked: eleven follow-ups were marked worked overnight by Fable sessions that never ran.
