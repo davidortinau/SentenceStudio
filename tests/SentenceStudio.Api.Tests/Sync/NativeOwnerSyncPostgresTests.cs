@@ -146,6 +146,44 @@ public sealed class NativeOwnerSyncPostgresTests : IClassFixture<NativeOwnerSync
         Assert.Equal([listId], lists);
     }
 
+    // Issue 506: a smart list's link has an ID fixed by the list and the word, so a phone that
+    // refilled the list before it synced uploads an insert of the link the server already made.
+    // It is the server's row: accepted, and still one row for the pair.
+    [ApplicationOperationPostgresFact]
+    public async Task SmartListLinkMadeOnAPhoneBeforeItSynced_IsTheServersRow()
+    {
+        var (owner, _) = await _fixture.SeedOwnersAsync();
+        var listId = SyncIds.SmartResource(owner, SmartResourceService.SmartResourceType_DailyReview);
+        var wordId = Guid.NewGuid().ToString();
+        var linkId = "sl:" + Guid.NewGuid().ToString("N");
+        await using (var db = _fixture.NewContext())
+        {
+            db.LearningResources.Add(new LearningResource
+            {
+                Id = listId, UserProfileId = owner, Title = "Daily Review", IsSmartResource = true,
+                SmartResourceType = SmartResourceService.SmartResourceType_DailyReview,
+                CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+            });
+            db.VocabularyWords.Add(new VocabularyWord { Id = wordId, TargetLanguageTerm = "Due word", UserProfileId = owner });
+            db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping { Id = linkId, ResourceId = listId, VocabularyWordId = wordId });
+            await db.SaveChangesAsync();
+        }
+
+        using var uploaded = await _fixture.UploadAsync(owner, new SyncItem(
+            "ResourceVocabularyMapping", ChangeType.Insert, new Dictionary<string, object?>
+            {
+                ["Id"] = linkId, ["ResourceId"] = listId, ["VocabularyWordId"] = wordId
+            }));
+        Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+
+        await using var verified = _fixture.NewContext();
+        var links = await verified.ResourceVocabularyMappings.AsNoTracking()
+            .Where(link => link.ResourceId == listId && link.VocabularyWordId == wordId)
+            .Select(link => link.Id)
+            .ToListAsync();
+        Assert.Equal([linkId], links);
+    }
+
     // A word recorded to this owner that another learner also links and practises (legacy data):
     // the owner's progress, its new context and the owner's edit of their own word apply; the
     // other learner's progress is untouched.

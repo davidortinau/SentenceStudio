@@ -1777,7 +1777,24 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 
             foreach (var word in vocabularyWords)
             {
-                if (!resource.Vocabulary.Contains(word))
+                if (resource.Vocabulary.Contains(word))
+                {
+                    continue;
+                }
+
+                if (resource.IsSmartResource)
+                {
+                    // Every client refills a smart list from the learner's progress. The link's
+                    // ID comes from the list and the word, so two clients that add the same word
+                    // before they sync make one row, not two for the pair.
+                    db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
+                    {
+                        Id = SentenceStudio.Services.SyncIds.SmartResourceLink(resource.Id, word.Id),
+                        ResourceId = resource.Id,
+                        VocabularyWordId = word.Id
+                    });
+                }
+                else
                 {
                     resource.Vocabulary.Add(word);
                 }
@@ -1791,7 +1808,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            _logger.LogError(ex, "Associating words with resource {ResourceId} failed.", resourceId);
             return false;
         }
     }

@@ -83,6 +83,91 @@ public sealed class SmartResourceCopiesTests : IDisposable
     public void TheFixedId_MatchesTheDocumentedFormat(string owner, string type, string expected) =>
         SyncIds.SmartResource(owner, type).Should().Be(expected);
 
+    /// <summary>
+    /// Every client refills the smart lists from the learner's progress (issue 490). Two that add
+    /// the same word to the same list before they sync must make the same row: with a new GUID
+    /// each, sync stored two rows for one list and word (issue 506).
+    /// </summary>
+    [Fact]
+    public async Task RefillsInTwoDatabases_MakeTheSameLinkIds()
+    {
+        var server = NewDatabase();
+        var phone = NewDatabase();
+        await AddDueWordsAsync(server, Learner, "word-1", "word-2");
+        await AddDueWordsAsync(phone, Learner, "word-1", "word-2");
+
+        await SeedAsync(server, Learner);
+        await SeedAsync(phone, Learner);
+
+        var serverLinks = await SmartLinksAsync(server, Learner);
+        var phoneLinks = await SmartLinksAsync(phone, Learner);
+        serverLinks.Select(link => (link.ResourceId, link.WordId)).Should().Contain(
+            (SyncIds.SmartResource(Learner, SmartResourceService.SmartResourceType_DailyReview), "word-1"),
+            "the refill put the due words in Daily Review");
+        phoneLinks.Should().BeEquivalentTo(serverLinks,
+            "a link made on a phone before it syncs is the same row as the server's, not a second row for the pair");
+        serverLinks.Select(link => link.Id).Should().OnlyHaveUniqueItems("each list and word has its own link");
+    }
+
+    /// <summary>The vector in docs/sync-all-tables-plan.md, "Smart resources", for other clients.</summary>
+    [Fact]
+    public async Task ARefilledLink_HasTheDocumentedId()
+    {
+        var database = NewDatabase();
+        await AddDueWordsAsync(database, "owner-1", "word-1");
+
+        await SeedAsync(database, "owner-1");
+
+        (await SmartLinksAsync(database, "owner-1"))
+            .Single(link => link.ResourceId == "sr:c4e8cc8fdaca586ec9375d2b3727ebce" && link.WordId == "word-1")
+            .Id.Should().Be("sl:263eacbbde55f88f42223add416b98a0");
+    }
+
+    [Fact]
+    public async Task AWordThatLeavesAndComesBack_GetsTheSameLinkAgain()
+    {
+        var database = NewDatabase();
+        await AddDueWordsAsync(database, Learner, "word-1");
+        await SeedAsync(database, Learner);
+        var review = SyncIds.SmartResource(Learner, SmartResourceService.SmartResourceType_DailyReview);
+        var first = (await SmartLinksAsync(database, Learner)).Single(link => link.ResourceId == review);
+
+        await SetNextReviewAsync(database, "word-1", DateTime.UtcNow.AddDays(30));
+        await SeedAsync(database, Learner);
+        (await SmartLinksAsync(database, Learner)).Should().NotContain(link => link.ResourceId == review,
+            "a word that is no longer due leaves Daily Review");
+
+        await SetNextReviewAsync(database, "word-1", DateTime.UtcNow.AddDays(-2));
+        await SeedAsync(database, Learner);
+
+        (await SmartLinksAsync(database, Learner)).Where(link => link.ResourceId == review)
+            .Should().Equal([first], "the word is due again, and its link is the row it was");
+    }
+
+    /// <summary>A list the learner made is not refilled by every client, so its links keep new IDs.</summary>
+    [Fact]
+    public async Task ALearnersOwnList_KeepsNewIdsForItsLinks()
+    {
+        var database = NewDatabase();
+        await AddDueWordsAsync(database, Learner, "word-1");
+        await using (var db = Context(database))
+        {
+            db.LearningResources.Add(new LearningResource
+            {
+                Id = "own-list", Title = "Mine", MediaType = "Vocabulary List", Language = "Korean",
+                UserProfileId = Learner, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        (await database.Services.GetRequiredService<LearningResourceRepository>()
+            .BulkAssociateWordsWithResourceAsync("own-list", ["word-1"], Learner)).Should().BeTrue();
+
+        await using var check = Context(database);
+        var id = (await check.ResourceVocabularyMappings.SingleAsync(link => link.ResourceId == "own-list")).Id;
+        Guid.TryParse(id, out _).Should().BeTrue("only a smart list's links have the fixed ID");
+    }
+
     [Fact]
     public async Task Folding_MovesWhatNamedACopy_AndDeletesTheCopies()
     {
@@ -235,6 +320,59 @@ public sealed class SmartResourceCopiesTests : IDisposable
         CreatedAt = DateTime.UtcNow.AddMinutes(-minutesAgo),
         UpdatedAt = DateTime.UtcNow.AddMinutes(-minutesAgo)
     };
+
+    /// <summary>The learner, a lesson of theirs and words in it that are due and not known yet.</summary>
+    private static async Task AddDueWordsAsync(
+        (SqliteConnection Connection, ServiceProvider Services) database, string learner, params string[] wordIds)
+    {
+        await using var db = Context(database);
+        db.UserProfiles.Add(new UserProfile { Id = learner, Name = "Learner", TargetLanguage = "Korean", NativeLanguage = "English" });
+        db.LearningResources.Add(new LearningResource
+        {
+            Id = "lesson-" + learner, Title = "Lesson", MediaType = "Vocabulary List", Language = "Korean",
+            UserProfileId = learner, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        });
+        foreach (var id in wordIds)
+        {
+            db.VocabularyWords.Add(new VocabularyWord
+            {
+                Id = id, UserProfileId = learner, TargetLanguageTerm = id, NativeLanguageTerm = "en " + id,
+                Language = "Korean", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+            });
+            db.VocabularyProgresses.Add(new VocabularyProgress
+            {
+                Id = "progress-" + id, VocabularyWordId = id, UserId = learner, MasteryScore = 0.3f,
+                TotalAttempts = 5, CorrectAttempts = 2, NextReviewDate = DateTime.UtcNow.AddDays(-2),
+                ReviewInterval = 1, EaseFactor = 2.5f, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+            });
+            db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
+            {
+                Id = "lesson-link-" + id, ResourceId = "lesson-" + learner, VocabularyWordId = id
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SetNextReviewAsync(
+        (SqliteConnection Connection, ServiceProvider Services) database, string wordId, DateTime nextReview)
+    {
+        await using var db = Context(database);
+        (await db.VocabularyProgresses.SingleAsync(progress => progress.VocabularyWordId == wordId)).NextReviewDate = nextReview;
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The links of the learner's smart lists: the list, the word and the link's own ID.</summary>
+    private static async Task<List<(string ResourceId, string WordId, string Id)>> SmartLinksAsync(
+        (SqliteConnection Connection, ServiceProvider Services) database, string learner)
+    {
+        await using var db = Context(database);
+        var rows = await db.ResourceVocabularyMappings.AsNoTracking()
+            .Where(link => db.LearningResources.Any(list => list.Id == link.ResourceId
+                && list.UserProfileId == learner && list.IsSmartResource))
+            .Select(link => new { link.ResourceId, link.VocabularyWordId, link.Id })
+            .ToListAsync();
+        return rows.Select(row => (row.ResourceId, row.VocabularyWordId, row.Id)).ToList();
+    }
 
     private static Task SeedAsync((SqliteConnection Connection, ServiceProvider Services) database, string learner) =>
         database.Services.GetRequiredService<SmartResourceService>().InitializeSmartResourcesAsync("Korean", learner);
