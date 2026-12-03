@@ -159,6 +159,23 @@ public static class SyncIds
     }
 
     /// <summary>
+    /// One link per smart list and word. Every client refills the smart lists from the learner's
+    /// progress, so two that add the same word to the same list before they sync must make the
+    /// same row. "sl:" and the first 16 bytes, as lower-case hex, of the SHA-256 of the UTF-8
+    /// text <c>list U+001F word</c>, where list is the smart list's ID as stored (an "sr:" ID, or
+    /// the GUID of a list made before 2026-11-16) and word is the word's ID. Every client that
+    /// refills smart lists (including the Flutter port) must build it the same way
+    /// (docs/sync-all-tables-plan.md, "Smart resources"). Links made before 2026-12-02, and the
+    /// links of every other list, keep the GUID they were made with.
+    /// </summary>
+    public static string SmartResourceLink(string resourceId, string vocabularyWordId)
+    {
+        Require(resourceId, nameof(resourceId));
+        Require(vocabularyWordId, nameof(vocabularyWordId));
+        return HashedId("sl:", resourceId, vocabularyWordId);
+    }
+
+    /// <summary>
     /// <paramref name="prefix"/> and the first 16 bytes, as lower-case hex, of the SHA-256 of the
     /// UTF-8 text of <paramref name="parts"/> joined with U+001F.
     /// </summary>
