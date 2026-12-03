@@ -350,3 +350,25 @@ class MergeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EvidenceGateTests(unittest.TestCase):
+    """A pull request that changes UI is merged by itself only when it shows the change."""
+
+    SHOT = ("![x](https://raw.githubusercontent.com/davidortinau/SentenceStudio/" + "b" * 40
+            + "/issue-7/20261203T000000Z-x.jpg)")
+
+    def test_ui_change_without_evidence_waits(self):
+        files = [{"filename": "src/SentenceStudio.UI/Pages/Index.razor", "status": "modified"}]
+        with mock.patch.object(merge.pr, "gh_lines", return_value=[{"body": "## Summary\nx\n"}]):
+            self.assertIn("Evidence", merge.evidence_says(7, files))
+
+    def test_ui_change_with_a_screenshot_passes(self):
+        files = [{"filename": "src/SentenceStudio.UI/Pages/Index.razor", "status": "modified"}]
+        with mock.patch.object(merge.pr, "gh_lines", return_value=[{"body": f"## Evidence\n{self.SHOT}\n"}]):
+            self.assertEqual(merge.evidence_says(7, files), "")
+
+    def test_no_ui_change_does_not_read_the_description(self):
+        files = [{"filename": "src/SentenceStudio.Shared/Services/X.cs", "status": "modified"}]
+        with mock.patch.object(merge.pr, "gh_lines", side_effect=AssertionError("read")):
+            self.assertEqual(merge.evidence_says(7, files), "")

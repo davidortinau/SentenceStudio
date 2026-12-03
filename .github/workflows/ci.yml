@@ -37,10 +37,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test the quality-gate scripts
-        run: python3 -m unittest discover -s scripts/tests -p 'test_validate_code_rules.py' && python3 -m unittest discover -s scripts/tests -p 'test_warning_ratchet.py'
-      - name: No new empty catch-alls and no emoji in source
-        # Rules no analyzer covers (docs/quality-gates.md); the analyzer rules fail the build itself.
+        run: |
+          for pattern in test_validate_code_rules.py test_warning_ratchet.py test_validate_pr_evidence.py; do
+            python3 -m unittest discover -s scripts/tests -p "$pattern"
+          done
+          bash scripts/pr-evidence.test.sh
+      - name: Code rules no analyzer covers
+        # docs/quality-gates.md; the analyzer rules fail the build itself.
         run: python3 scripts/validate-code-rules.py
+      - name: The feature map is current
+        run: python3 scripts/feature-map.py --check
 
   local-db-volume-guard:
     name: Local dev DB volume guard

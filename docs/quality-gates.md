@@ -12,6 +12,12 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | `CA2254` | every build | a log message that is not a constant template (interpolated or built) |
 | `AsyncFixer03` | every build | `async void` outside an event handler: make it `async Task`; a synchronous callback that starts it calls `RunAsync().Observe(ex => logger.LogError(...))` (`TaskFaults`), never a bare `_ =`, so a fault is logged when it happens |
 | `scripts/validate-code-rules.py` | CI job `code-rules` | an empty catch of every exception (`catch { }`, `catch (Exception) { }`, comments only); emoji in source; `async void` in a Razor file that is not subscribed to an event there (the analyzer does not see Razor) |
+| Native banned types (`BannedSymbols.Native*.txt`) | builds of `SentenceStudio.Native*` | the MAUI UI stack in native code; UIKit views and controllers in the iOS head; Android widgets, AppCompat and `View` in the Android head (the Captain's approval gate) |
+| `scripts/validate-code-rules.py` (C#) | CI job `code-rules` | raw `CREATE`/`ALTER`/`DROP TABLE` outside a migration; ignoring `PendingModelChangesWarning`; a singleton `DbContext`; turning on `enable_automatic_data_recovery`; a committed `global.json` |
+| `ResourceKoreanParityTests` | CI unit tests | an English string without its Korean one, or the reverse |
+| `.claude/settings.json` | every Claude session in the repo | denied: force-push, amend, `reset --hard`, rebase, bare `git stash`; asked first: `az`, `azd`, the production deploy and database scripts, a phone install with `--yes` |
+| `scripts/validate-pr-evidence.py` | the feedback check's automatic merge | a pull request that changes what a learner sees (Razor, native screens and presenters, styles, `AppResources`) without a "## Evidence" section holding a screenshot from the `evidence` branch (`scripts/pr-evidence.sh`) or `Evidence: none - <reason>` |
+| `scripts/feature-map.py --check` | CI job `code-rules` | a page, destination, activity or automation ID added without regenerating `docs/feature-map.md` |
 | `scripts/warning-ratchet.py` | CI build matrix | a build with more compiler warnings, per project and code, than `scripts/warning-baseline.json` |
 | `scripts/validate-migration-attributes.sh` | CI job `migration-guard` | a migration EF would not find |
 | `scripts/validate-platform-neutral-dependencies.py` | CI job | a MAUI or Comet package reaching a platform-neutral project's actual restore or build |
@@ -28,7 +34,9 @@ AsyncFixer's other rules stay warnings (blocking calls in async code, fire-and-f
 Two gates arrived with findings already in the code. They fail on new findings and list the old
 ones:
 
-- `scripts/code-rules-baseline.json`: the empty catch-alls known on 2026-12-03 (41 in 33 files).
+- `scripts/code-rules-baseline.json`: what the code-rules found when they arrived (51 in 41 files:
+  41 empty catch-alls, 7 ignores of `PendingModelChangesWarning`, 3 raw `ALTER`/`DROP TABLE` in
+  `SyncService`).
   Clear one (catch the specific exception, or log it), then run
   `scripts/validate-code-rules.py --update-baseline`.
 - `scripts/warning-baseline.json`: compiler warnings per CI build. After fixing warnings, record the
@@ -60,3 +68,16 @@ Each one needs a reason a reviewer can check. "It was hard" is not one.
    for that layer.
 
 Then take the matching sentence out of AGENTS.md, or shorten it to a pointer here.
+
+## Evidence on UI pull requests
+
+Review looks at what a change does on screen, not only at its diff. A pull request that changes
+UI carries screenshots under "## Evidence": take them on a session stack and a simulator (or
+Playwright for the web app) with test accounts, then `scripts/pr-evidence.sh add <issue> <file>...`
+puts them on the `evidence` branch (no shared history with main) and prints the Markdown. The
+repository is public and nothing pushed to it can be taken back, so never a screenshot of the
+Captain's phone or of production. The automatic merge waits for the Captain when the section is
+missing (`scripts/validate-pr-evidence.py <pr>` says why).
+
+`docs/feature-map.md` names every page, destination, activity and automation ID, generated from the
+code, so a request, a session and Ailoha use the same names.
