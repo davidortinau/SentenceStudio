@@ -17,10 +17,11 @@
     <ApplicationTitle Condition="'$(ApplicationId)' == 'com.simplyprofound.sentencestudio.native.pageui.kaylee'">SS Review</ApplicationTitle>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <UseInterpreter>true</UseInterpreter>
+    <BaseOutputPath>bin/Next/</BaseOutputPath>
     <UseMauiEssentials>true</UseMauiEssentials>
     <!-- The .NET 11 GA iOS pack (MT7199) requires a UIApplicationSceneManifest for the UIKit
-         scene lifecycle. This app starts through the bridge's SwiftUI App
-         (Microsoft.SwiftUI MicrosoftSwiftUIApplication), whose scenes SwiftUI creates without
+         scene lifecycle. This app starts through the Next runtime's SwiftUI App,
+         whose scenes SwiftUI creates without
          an Info.plist manifest, as it already runs on iOS 27. Adding a manifest would change
          iPad multi-window behavior, so the check is skipped instead. -->
     <ValidateSceneManifest>false</ValidateSceneManifest>
@@ -95,8 +96,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Microsoft.SwiftUI" Version="0.1.0-preview.76" />
-    <PackageReference Include="Microsoft.SwiftUI" />
+    <PackageVersion Include="Microsoft.SwiftUI.Next" Version="0.2.0-next.20261204.2" />
+    <PackageReference Include="Microsoft.SwiftUI.Next" />
     <PackageReference Include="Microsoft.Maui.Essentials" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Http" />
@@ -105,6 +106,11 @@
     <ProjectReference Include="../SentenceStudio.Native/SentenceStudio.Native.csproj" />
     <ProjectReference Include="../SentenceStudio.Shared/SentenceStudio.Shared.csproj" />
     <PartialAppManifest Include="DebugNetworking.plist" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Unconverted screens remain source references, never a second runtime in this app. -->
+    <Compile Remove="App/**/*.cs;Features/**/*.cs;Styling/NativeForm.cs;Styling/SourceUiStyle.cs;Styling/SourceUiMessages.cs;Platform/NativeSystemState.cs" />
   </ItemGroup>
 
   <ItemGroup>

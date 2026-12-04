@@ -9355,6 +9355,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This migration build needs the next runtime package for secure sign-in and navigation..
+        /// </summary>
+        internal static string NativeApp_NextRuntimePending {
+            get {
+                return ResourceManager.GetString("NativeApp_NextRuntimePending", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Met.
         /// </summary>
         internal static string NativeAuth_PasswordRuleMet {

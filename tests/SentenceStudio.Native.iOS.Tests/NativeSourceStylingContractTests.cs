@@ -370,14 +370,14 @@ public sealed class NativeSourceStylingContractTests
         Assert.Contains("horizontalPadding: 48", style);
         Assert.Contains("var paddingX = horizontalPadding", style);
 
-        var project = Source("SentenceStudio.Native.iOS.csproj");
-        // The buttons draw through one pinned bridge version. Which one is
-        // NativeHeadContractTests' to state: a second copy of the number here was left at
-        // preview.43 by the next version (2026-11-06) and failed from then on.
+        // These helpers now belong to the retained old-source view host, not the Next app.
+        var project = File.ReadAllText(Path.GetFullPath(Path.Combine(HeadPath,
+            "../../tests/SentenceStudio.Native.SwiftUIViews.Tests/SentenceStudio.Native.SwiftUIViews.Tests.csproj")));
         Assert.Matches(
             "<PackageVersion Include=\"Microsoft\\.SwiftUI\" Version=\"0\\.1\\.0-preview\\.\\d+\" />",
             project);
-        Assert.Contains("SentenceStudio.Native.SourceAtBuildSha", project);
+        Assert.Contains("SentenceStudio.Native.SourceAtBuildSha",
+            Source("SentenceStudio.Native.iOS.csproj"));
     }
 
     [Fact]

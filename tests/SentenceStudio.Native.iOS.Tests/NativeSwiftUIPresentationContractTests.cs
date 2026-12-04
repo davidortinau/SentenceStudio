@@ -8,15 +8,16 @@ public sealed class NativeSwiftUIPresentationContractTests
     public void NormalEntry_UsesManagedServicesInsideSwiftUIOwnedAppAndWindowGroup()
     {
         var program = Source("Program.cs");
-        var scene = Source("App/ApplicationScene.cs");
-        var controller = Source("App/ApplicationController.cs");
+        var scene = Source("Next/NextAppComponent.cs");
+        var controller = Source("Next/NextApplicationController.cs");
         var manifest = Source("Info.plist");
 
-        Assert.Contains("SwiftUIApplication.Run(scene.Root, controller.OnScenePhaseChanged)", program);
-        Assert.Contains(".OnAppear(app.Start)", scene);
+        Assert.Contains("NextApplication.Run(root)", program);
+        Assert.Contains("DispatchQueue.MainQueue.DispatchAsync(controller.Start)", program);
+        Assert.Contains("new NextAppComponent(controller)", program);
+        Assert.Contains("new VStack(\"native.app.root\")", scene);
         Assert.Contains("NativeServices.Create()", controller);
         Assert.Contains("await _auth.RestoreAsync(_lifetime.Token)", controller);
-        Assert.Contains("await _dashboard.LoadAsync(_lifetime.Token)", controller);
         Assert.DoesNotContain("UIApplication.Main(", program);
         Assert.DoesNotContain("UIApplicationSceneManifest", manifest);
         Assert.DoesNotContain("Platform.Init(", program);
@@ -26,7 +27,7 @@ public sealed class NativeSwiftUIPresentationContractTests
     [Fact]
     public void CSharpFeatureDeclarations_AreSwiftUIAndDoNotAuthorUIKitControls()
     {
-        foreach (var file in new[] { "App", "Features", "Styling" }
+        foreach (var file in new[] { "App", "Features", "Styling", "Next" }
             .SelectMany(folder => Directory.EnumerateFiles(
                 Path.Combine(HeadPath, folder), "*.cs",
                 SearchOption.AllDirectories))

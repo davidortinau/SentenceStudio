@@ -8019,4 +8019,7 @@
   <data name="VocabWordEdit_CheckTranslationFailed" xml:space="preserve">
     <value>번역을 확인하지 못했습니다. 다시 시도하세요.</value>
   </data>
+  <data name="NativeApp_NextRuntimePending" xml:space="preserve">
+    <value>이 마이그레이션 빌드에는 보안 로그인과 탐색을 위한 다음 런타임 패키지가 필요합니다.</value>
+  </data>
 </root>

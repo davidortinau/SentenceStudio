@@ -1,5 +1,6 @@
-using Microsoft.SwiftUI;
-using SentenceStudio.Native.iOS.App;
+using CoreFoundation;
+using Microsoft.SwiftUI.Next;
+using SentenceStudio.Native.iOS.Next;
 using SentenceStudio.Native.iOS.Platform;
 
 namespace SentenceStudio.Native.iOS;
@@ -8,15 +9,17 @@ public static class Program
 {
     public static void Main(string[] args)
     {
-        using var controller = new ApplicationController();
-        using var scene = new ApplicationScene(controller);
+        using var controller = new NextApplicationController();
+        using var scene = new NextAppComponent(controller);
 #if AILOHA_DEBUG
         AilohaDebug.Start();
 #endif
         try
         {
-            // The scene's phase: coming back to the app retries what was cut off when it left.
-            SwiftUIApplication.Run(scene.Root, controller.OnScenePhaseChanged);
+            var root = scene.Root;
+            DispatchQueue.MainQueue.DispatchAsync(controller.Start);
+            // Scene-phase recovery waits for the runtime's scene contract.
+            NextApplication.Run(root);
         }
         finally
         {

@@ -8445,4 +8445,7 @@ For example: {0} ...</value>
     <value>The translation could not be checked. Try again.</value>
     <comment>Word editor: the translation check failed or returned nothing</comment>
   </data>
+  <data name="NativeApp_NextRuntimePending" xml:space="preserve">
+    <value>This migration build needs the next runtime package for secure sign-in and navigation.</value>
+  </data>
 </root>

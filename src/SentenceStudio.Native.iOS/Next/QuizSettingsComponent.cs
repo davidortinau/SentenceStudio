@@ -1,10 +1,9 @@
-// Prototype only; this file is not compiled into the current application.
 using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.SwiftUI.Next;
 using Microsoft.SwiftUI.Next.Elements;
 
-namespace SentenceStudio.Native.iOS.Features.Settings;
+namespace SentenceStudio.Native.iOS.Next;
 
 internal sealed class QuizSettingsComponent(
     Func<SettingsState> readState,
@@ -131,6 +130,7 @@ internal sealed class QuizSettingsComponent(
                             new Slider("native.settings.quiz.duration")
                             {
                                 Title = duration, Minimum = 1, Maximum = 10,
+                                Step = 0.5,
                                 Value = quiz.AutoAdvanceSeconds,
                                 Changed = raw => quizChanged(draft => draft with
                                 {
