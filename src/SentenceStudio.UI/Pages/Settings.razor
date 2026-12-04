@@ -6,6 +6,7 @@
 @inject IJSRuntime JS
 @inject SentenceStudio.Services.ReleaseNotesService ReleaseNotesService
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
+@inject ILogger<Settings> Logger
 @implements IDisposable
 
 <PageHeader Title='@Localize["Settings_Title"]' />
@@ -429,7 +430,10 @@
             if (!availableVoices.Any(v => v.Id == selectedVoiceId) && availableVoices.Any())
                 selectedVoiceId = availableVoices.First().Id;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The voices for {Language} could not be loaded.", selectedLanguage);
+        }
         finally
         {
             isLoadingVoices = false;

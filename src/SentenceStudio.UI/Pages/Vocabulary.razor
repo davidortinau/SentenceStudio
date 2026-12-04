@@ -1520,7 +1520,7 @@ else
         {
             await JS.InvokeVoidAsync("localStorage.setItem", "vocab-view-mode", mode);
         }
-        catch { /* ignore if JS not available */ }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
     }
 
     private async Task SetSort(string field)
@@ -1539,7 +1539,7 @@ else
         {
             await JS.InvokeVoidAsync("localStorage.setItem", "vocab-sort", $"{sortField}:{(sortDescending ? "desc" : "asc")}");
         }
-        catch { /* ignore if JS not available */ }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -1555,7 +1555,7 @@ else
                     StateHasChanged();
                 }
             }
-            catch { /* ignore if JS not available */ }
+            catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
 
             try
             {
@@ -1573,7 +1573,7 @@ else
                     }
                 }
             }
-            catch { /* ignore if JS not available */ }
+            catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
         }
 
         if (pendingCleanupScroll)

@@ -1479,7 +1479,7 @@ else
                 await jsModule.InvokeVoidAsync("destroyTomSelect", "skillSelect");
                 await jsModule.DisposeAsync();
             }
-            catch { }
+            catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
         }
         dotNetRef?.Dispose();
     }

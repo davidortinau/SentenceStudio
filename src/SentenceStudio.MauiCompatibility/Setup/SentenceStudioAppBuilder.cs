@@ -364,6 +364,7 @@ public static class SentenceStudioAppBuilder
             // handle without opening, closing, pooling, or disposing a path-based replacement.
             options.UseSqlite(validationConnection, contextOwnsConnection: false);
             options.ConfigureWarnings(warnings =>
+                // code-rules: allow pending-model-changes (SqliteMigrationApplicationTests asserts the SQLite model has no pending changes)
                 warnings.Ignore(
                     Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
         });
@@ -400,6 +401,7 @@ public static class SentenceStudioAppBuilder
             "LearningResource",
         ];
 
+        // code-rules: allow raw-ddl begin (legacy device databases: adds columns a skipped migration left out; see issue 703)
         private static readonly (string Table, string Column, string AlterSql)[]
             ExistingMobileCompatibilityColumns =
         [
@@ -425,6 +427,7 @@ public static class SentenceStudioAppBuilder
                 ADD COLUMN "NarrativeJson" TEXT;
                 """),
         ];
+        // code-rules: allow raw-ddl end
 
         private readonly IServiceProvider _serviceProvider;
         private readonly SqliteConnection _validationConnection;

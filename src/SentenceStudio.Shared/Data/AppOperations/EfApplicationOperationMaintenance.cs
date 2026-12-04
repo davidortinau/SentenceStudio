@@ -454,9 +454,9 @@ public sealed class EfApplicationOperationMaintenance(ApplicationDbContext dbCon
                 {
                     await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
                 }
+                // code-rules: allow empty-catch (a failed rollback must not replace the original failure the execution strategy handles)
                 catch
                 {
-                    // Cleanup must preserve the original failure for the execution strategy.
                 }
             }
 

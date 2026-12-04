@@ -102,7 +102,7 @@ internal static class DevFlowMacOSBridge
                 File.AppendAllText(TraceFile, $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
             }
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Diagnostics must never take the app down.
         }

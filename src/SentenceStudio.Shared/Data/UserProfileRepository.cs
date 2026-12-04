@@ -278,7 +278,10 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
                 }
             }
         }
-        catch { /* __EFMigrationsHistory may not exist yet on fresh databases */ }
+        catch (System.Data.Common.DbException)
+        {
+            // __EFMigrationsHistory does not exist yet on a fresh database.
+        }
     }
 
     public async Task<UserProfile> GetOrCreateDefaultAsync()

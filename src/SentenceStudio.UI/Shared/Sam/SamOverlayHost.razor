@@ -611,7 +611,7 @@
                 await _module.DisposeAsync();
             }
         }
-        catch { }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
 
         _selfRef?.Dispose();
     }

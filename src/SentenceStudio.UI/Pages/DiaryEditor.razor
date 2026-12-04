@@ -306,6 +306,13 @@
         Localize.CultureChanged -= OnCultureChanged;
         autosaveTimer?.Stop();
         autosaveTimer?.Dispose();
-        try { await SaveNow(silent: true); } catch { /* best-effort flush */ }
+        try
+        {
+            await SaveNow(silent: true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The diary's last save on leaving the editor failed.");
+        }
     }
 }

@@ -20,6 +20,7 @@ public static class ServiceCollectionExtensions
             // Suppress PendingModelChangesWarning so MigrateAsync() can apply
             // pending migrations without throwing on model/snapshot mismatch.
             options.ConfigureWarnings(w =>
+                // code-rules: allow pending-model-changes (SqliteMigrationApplicationTests asserts the SQLite model has no pending changes)
                 w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 
         });

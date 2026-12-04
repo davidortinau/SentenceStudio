@@ -83,6 +83,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
         _serviceProvider = serviceProvider;
     }
 
+    // code-rules: allow raw-ddl begin (legacy device databases: seeds migration history and clears the migrations lock; see issue 703)
     public async Task InitializeDatabaseAsync()
     {
         if (_isInitialized)
@@ -329,6 +330,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
             throw;
         }
     }
+    // code-rules: allow raw-ddl end
 
     public async Task TriggerSyncAsync()
     {
@@ -612,6 +614,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
     /// Each entry is checked via pragma_table_info before ALTER TABLE runs,
     /// so this is safe to call on databases that already have the columns.
     /// </summary>
+    // code-rules: allow raw-ddl begin (legacy device databases: seeds migration history and adds columns a skipped migration left out; see issue 703)
     private async Task PatchMissingColumnsAsync(System.Data.Common.DbConnection conn)
     {
         // (table, column, SQLite type + constraints, backfillExpr for existing NULLs on pre-patched DBs)
@@ -739,6 +742,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
         // This runs every launch — safe because INSERT OR IGNORE is idempotent.
         await ReconcileMigrationHistoryAsync(conn);
     }
+    // code-rules: allow raw-ddl end
 
     private async Task ReconcileMigrationHistoryAsync(System.Data.Common.DbConnection conn)
     {
@@ -807,6 +811,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
     /// Called after defensive raw-SQL schema patches to keep EF's migration state consistent.
     /// Idempotent via INSERT OR IGNORE (PK is MigrationId).
     /// </summary>
+    // code-rules: allow raw-ddl begin (legacy device databases: seeds migration history and adds columns a skipped migration left out; see issue 703)
     private async Task StampMigrationAsAppliedAsync(System.Data.Common.DbConnection conn, string migrationId)
     {
         try
@@ -853,6 +858,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
             // than to block startup on a history table write.
         }
     }
+    // code-rules: allow raw-ddl end
 #endif
 
     /// <summary>

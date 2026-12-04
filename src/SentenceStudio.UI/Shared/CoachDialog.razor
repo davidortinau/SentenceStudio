@@ -102,7 +102,7 @@
                 await module.DisposeAsync();
             }
         }
-        catch
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
         {
             // Circuit already torn down; nothing to clean up on the JS side.
         }

@@ -49,7 +49,7 @@
         {
             // Circuit disconnected before JS completed — safe to ignore
         }
-        catch (Exception)
+        catch (Exception ex) when (SentenceStudio.WebUI.JsInteropFailure.IsExpected(ex))
         {
             // Non-critical: timezone capture failing should never crash the app
         }

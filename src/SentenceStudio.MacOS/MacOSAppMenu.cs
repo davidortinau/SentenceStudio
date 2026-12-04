@@ -94,9 +94,10 @@ public static class MacOSAppMenu
             var state = await provider.GetAuthenticationStateAsync();
             SetAuthenticated(state.User?.Identity?.IsAuthenticated ?? false);
         }
-        catch
+        catch (Exception ex)
         {
-            // Best-effort title sync; default ("Log Out") stays if state can't be read.
+            // The title keeps its default ("Log Out").
+            Logger?.LogDebug(ex, "The Account menu could not read the sign-in state.");
         }
     }
 

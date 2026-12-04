@@ -33,6 +33,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             // without throwing for the legacy server design-time fallback.
             // Mobile fallback contexts must detect SQLite snapshot drift.
             optionsBuilder.ConfigureWarnings(w =>
+                // code-rules: allow pending-model-changes (the legacy timestamp switch makes every DateTime column differ from the snapshot; ApplicationModelDriftTests checks every other change)
                 w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 #endif
         }

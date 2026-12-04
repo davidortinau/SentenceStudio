@@ -153,9 +153,9 @@ public class NumberAudioCache : INumberAudioCache
                 {
                     totalBytes += new FileInfo(file).Length;
                 }
-                catch
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // Skip files that can't be accessed
+                    // Deleted or locked since it was listed: not counted.
                 }
             }
         });

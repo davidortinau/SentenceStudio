@@ -34,11 +34,11 @@ AsyncFixer's other rules stay warnings (blocking calls in async code, fire-and-f
 Two gates arrived with findings already in the code. They fail on new findings and list the old
 ones:
 
-- `scripts/code-rules-baseline.json`: what the code-rules found when they arrived (95 in 41 files:
-  41 empty catch-alls, 7 ignores of `PendingModelChangesWarning`, and 47 lines of table DDL in
-  strings, 44 of them in `SyncService` and 3 in the MAUI builder).
-  Clear one (catch the specific exception, or log it), then run
-  `scripts/validate-code-rules.py --update-baseline`.
+- `scripts/code-rules-baseline.json`: empty since 2026-12-03. The findings the code-rules met when
+  they arrived were fixed, or marked in place where they are deliberate: telemetry sinks and
+  subscriber isolation that must swallow, the drift-warning ignores (held instead by
+  `ApplicationModelDriftTests` and `SqliteMigrationApplicationTests`), and the legacy device
+  schema repairs in `SyncService` and the MAUI builder (issue 703).
 - `scripts/warning-baseline.json`: compiler warnings per CI build. After fixing warnings, record the
   lower counts with `scripts/warning-ratchet.py record <build> <build log>` (the CI build matrix's
   `project` name and the output of its `dotnet build`).

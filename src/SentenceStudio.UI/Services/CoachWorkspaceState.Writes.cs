@@ -414,11 +414,9 @@ public sealed partial class CoachWorkspaceState
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex) when (IsServerUnreachable(ex))
         {
-            // A refresh that cannot reach the server leaves the card exactly as it was. The state
-            // on screen came from the server too, and replacing it with a guess would be worse
-            // than showing something that may be a few seconds old.
+            // The card stays as the server last said; a guess would be worse than a few seconds' age.
         }
     }
 
@@ -549,9 +547,9 @@ public sealed partial class CoachWorkspaceState
         {
             TodaysPlanReplaced?.Invoke();
         }
+        // code-rules: allow empty-catch (a subscriber's failure is its own; the change is in place either way)
         catch (Exception)
         {
-            // A subscriber's failure is its own; the change is in place either way.
         }
     }
 

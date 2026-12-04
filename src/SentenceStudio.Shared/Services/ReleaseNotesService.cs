@@ -83,9 +83,9 @@ public class ReleaseNotesService
                 if (note != null)
                     notes.Add(note);
             }
-            catch
+            catch (Exception ex) when (ex is IOException or FormatException or ArgumentException or InvalidDataException)
             {
-                // Skip unreadable resources
+                // An unreadable note is left out.
             }
         }
 

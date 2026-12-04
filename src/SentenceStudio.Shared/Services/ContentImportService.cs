@@ -485,9 +485,9 @@ public class ContentImportService : IContentImportService
                 using var doc = JsonDocument.Parse(content);
                 return ("JSON", null);
             }
-            catch
+            catch (JsonException)
             {
-                // Not valid JSON, continue to delimiter detection
+                // Not JSON: delimiter detection follows.
             }
         }
 

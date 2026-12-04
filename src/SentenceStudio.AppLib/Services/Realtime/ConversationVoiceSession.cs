@@ -501,8 +501,9 @@ public sealed class ConversationVoiceSession : IConversationVoiceSession
                 await receiveLoop.ConfigureAwait(false);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogDebug(ex, "Voice session: the receive loop ended with an error while closing.");
         }
 
         try

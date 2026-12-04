@@ -108,10 +108,9 @@ internal sealed class NativeTelemetryLogProvider : ILoggerProvider
             if (_pipeline.IsValueCreated)
                 _pipeline.Value?.Services.Dispose();
         }
+        // code-rules: allow empty-catch (this is the logger; the offline folder already holds what is unsent)
         catch (Exception)
         {
-            // Closing the exporter is the last thing it does; a failure here loses nothing
-            // that the offline folder does not already hold.
         }
     }
 
@@ -207,10 +206,9 @@ internal sealed class NativeTelemetryLogProvider : ILoggerProvider
             {
                 owner.Send(category, logLevel, eventId, state, exception);
             }
+            // code-rules: allow empty-catch (this is the logger, often called while handling another failure; the file log has the line)
             catch (Exception)
             {
-                // The caller is often the handler of another failure, and the line is in the
-                // file log whatever happens here.
             }
         }
     }
