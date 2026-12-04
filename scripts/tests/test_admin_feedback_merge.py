@@ -44,6 +44,10 @@ class MergeTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.dir = Path(folder.name)
         (self.dir / "state").mkdir()
+        # The machine's own freeze, if it has one, is not this test's.
+        freeze = mock.patch.object(merge, "SWIFTUI_FREEZE", self.dir / "state" / "swiftui-freeze")
+        freeze.start()
+        self.addCleanup(freeze.stop)
         self.verdict(proof="verified", diff="clean")
         self.review = "merge"
         self.workflows = (True, 3, [], set())
@@ -118,12 +122,11 @@ class MergeTests(unittest.TestCase):
     def test_ios_views_wait_while_the_swiftui_bridge_is_rewritten(self):
         ios = [changed("src/SentenceStudio.Native.iOS/Features/Activities/QuizScreen.cs")]
         shared = [changed("src/SentenceStudio.Native/Features/Quiz/QuizPresenter.cs")]
-        freeze = self.dir / "freeze"
-        with mock.patch.object(merge, "SWIFTUI_FREEZE", freeze):
-            self.assertEqual(merge.allowed(ios), "")
-            freeze.write_text("", encoding="utf-8")
-            self.assertEqual(merge.allowed(ios), "it changes iOS or macOS views while the SwiftUI bridge is being rewritten")
-            self.assertEqual(merge.allowed(shared), "")
+        freeze = self.dir / "state" / "swiftui-freeze"
+        self.assertEqual(merge.allowed(ios), "")
+        freeze.write_text("", encoding="utf-8")
+        self.assertEqual(merge.allowed(ios), "it changes iOS views or their tests while the SwiftUI bridge is being rewritten")
+        self.assertEqual(merge.allowed(shared), "")
 
     def test_only_source_tests_and_plain_documents_as_github_lists_them(self):
         fine = [changed("src/SentenceStudio.UI/Pages/Quiz.razor", deletions=9), changed("src/SentenceStudio.Shared/Resources/Strings/AppResources.ko.resx"),
