@@ -722,9 +722,10 @@ chosen for practice while the learner has other words.
   gets one.
 - Practice again (only for a word that is Known by the rule; any other word is left as it is):
   mark 5, `UserDeclaredAt` now, `MasteryScore` 0.5, `CurrentStreak` 0,
-  `ProductionInStreak` 0, `ReviewInterval` 1, `EaseFactor` 2.5, `NextReviewDate` now. Counts and
+  `ProductionInStreak` 0, `ReviewInterval` 1, `EaseFactor` 2.5, `NextReviewDate` two days before the reset
+  (`VocabularyKnownMarks.DueAtOnce`: Daily Review's cutoff is the start of the learner's day). Counts and
   history are kept.
-- Start over: mark 6 and the same reset with `MasteryScore` 0 and `NextReviewDate` now (due at once, as Practice again).
+- Start over: mark 6 and the same reset with `MasteryScore` 0 and `NextReviewDate` two days before the reset (due at once, as Practice again; `VocabularyKnownMarks.DueAtOnce`).
 - A live answer: the score is calculated as before. Then, in Learner-led only, a row with no
   Known mark that was Known before the answer or is Known by score after it gets mark 4. Stamped
   on an unmarked row the stamp sets no `UserDeclaredAt`; stamped over mark 5 or 6 (the word grew

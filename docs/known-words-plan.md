@@ -76,7 +76,7 @@ Learning.
 
 - **Mark Known** (Learner-led only): mark = Confirmed, `UserDeclaredAt` = now. Nothing else.
 - **Practice again**: mark = Reopened, `UserDeclaredAt` = now; score set to 0.5 with streaks at zero
-  and the review interval and ease reset (interval 1, ease 2.5), so the word is due at once and is
+  and the review interval and ease reset (interval 1, ease 2.5), so the word is due at once (its review date is two days before the reset, so Daily Review's start-of-day cutoff includes it in every time zone) and is
   asked by typing first (0.5 is the quiz's typing threshold, `VocabularyQuizItem.cs:46-48,128-130`;
   a miss drops it to multiple choice). History and counts are kept.
 - **Start over**: mark = StartedOver, `UserDeclaredAt` = now; score and streaks to zero, the schedule back to its start and due at

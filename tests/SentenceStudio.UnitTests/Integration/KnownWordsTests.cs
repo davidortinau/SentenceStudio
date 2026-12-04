@@ -137,12 +137,12 @@ public class KnownWordsTests : IClassFixture<PlanGenerationTestFixture>
         var row = Row(word);
         row.VerificationState.Should().Be(VerificationStatus.StartedOver);
         (row.MasteryScore, row.CurrentStreak).Should().Be((0f, 0f));
-        row.NextReviewDate.Should().Be(row.UserDeclaredAt, "a word started over is due at once");
+        row.NextReviewDate.Should().Be(VocabularyKnownMarks.DueAtOnce(row.UserDeclaredAt!.Value), "a word started over is due at once");
         row.TotalAttempts.Should().Be(3, "history and counts are kept");
     }
 
     [Fact]
-    public async Task AWordStartedOver_IsDueAtOnce_AndInTheDailyReviewPool()
+    public async Task AWordStartedOver_IsDueAtOnce_AndCounted()
     {
         var word = SeedWords(1)[0];
         for (var i = 0; i < 3; i++)
