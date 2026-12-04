@@ -8,7 +8,7 @@ namespace SentenceStudio.WebUI.Services;
 /// </summary>
 public class ToastService
 {
-    public event Action<ToastMessage> OnShow;
+    public event Action<ToastMessage>? OnShow;
 
     public void ShowSuccess(string message, int durationMs = 3000)
         => OnShow?.Invoke(new ToastMessage(message, ToastType.Success, durationMs));

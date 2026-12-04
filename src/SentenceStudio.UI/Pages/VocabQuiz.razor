@@ -2574,6 +2574,7 @@ else
 
     private async Task OverrideAsCorrect()
     {
+        if (currentItem is null) return;
         autoAdvanceCts?.Cancel();
         isCorrect = true;
         requireCorrectTyping = false;

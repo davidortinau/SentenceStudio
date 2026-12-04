@@ -29,7 +29,7 @@ public class BlazorLocalizationService
     public string Get(string key)
         => SentenceStudio.LocalizationManager.Instance.GetString(key, _culture);
 
-    public string Get(string key, params object[] args)
+    public string Get(string key, params object?[] args)
     {
         var value = SentenceStudio.LocalizationManager.Instance.GetString(key, _culture);
         return string.Format(_culture, value, args);
