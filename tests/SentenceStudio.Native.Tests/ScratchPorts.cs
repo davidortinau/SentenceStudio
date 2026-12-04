@@ -393,7 +393,7 @@ internal sealed class ScratchAttemptCommitter(
     }
 
     public async Task<IReadOnlySet<string>> FindAnsweredWordIdsAsync(
-        string userId, string launchContextKey, string? sourceSessionId,
+        string userId, string launchContextKey, string sourceSessionId,
         CancellationToken cancellationToken)
     {
         await using var connection =

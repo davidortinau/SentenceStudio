@@ -175,8 +175,9 @@ public sealed partial class NativeQuizPresenter(
                 asked.UnionWith(_launch.FocusVocabularyIds);
             // A resumed quiz remembers only its batch and last round: a word that left it
             // earlier is found in the run's scoring receipts (issue 532).
-            asked.UnionWith(await committer.FindAnsweredWordIdsAsync(
-                _launch.UserId, _contextKey!, _resumable?.Id, cancellationToken));
+            if (_resumable is not null)
+                asked.UnionWith(await committer.FindAnsweredWordIdsAsync(
+                    _launch.UserId, _contextKey!, _resumable.Id, cancellationToken));
             if (!HasOwner(_launch.UserId))
                 return RefuseInvalidAction();
             var finished = await CompleteAsync(cancellationToken);

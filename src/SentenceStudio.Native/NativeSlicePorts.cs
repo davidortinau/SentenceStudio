@@ -54,11 +54,12 @@ public interface INativeQuizAttemptCommitter
 
     /// <summary>
     /// The ids of the words this owner answered under the launch context, from the receipts of
-    /// the run saved as <paramref name="sourceSessionId"/> (every run of the context when it is
-    /// null). Fresh words after a resumed quiz leaves these out (issue 532).
+    /// the run saved as <paramref name="sourceSessionId"/>: receipts written since that run
+    /// started, not those of an earlier run that used the same row. Fresh words after a resumed
+    /// quiz leaves these out (issue 532).
     /// </summary>
     Task<IReadOnlySet<string>> FindAnsweredWordIdsAsync(
-        string userId, string launchContextKey, string? sourceSessionId,
+        string userId, string launchContextKey, string sourceSessionId,
         CancellationToken cancellationToken);
 }
 
@@ -251,7 +252,7 @@ internal sealed class UnavailableNativeQuizAttemptCommitter : INativeQuizAttempt
         => throw new NotSupportedException(MissingSeam);
 
     public Task<IReadOnlySet<string>> FindAnsweredWordIdsAsync(
-        string userId, string launchContextKey, string? sourceSessionId,
+        string userId, string launchContextKey, string sourceSessionId,
         CancellationToken cancellationToken)
         => throw new NotSupportedException(MissingSeam);
 }
