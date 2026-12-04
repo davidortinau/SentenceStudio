@@ -12,17 +12,17 @@ namespace SentenceStudio.Native.iOS.Next;
 /// shared <see cref="VocabularyBrowser"/>.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: Searchable (the system search field with filter tokens), R11 Menu
-/// (the toolbar filter menu and the select-mode actions menu), SwipeRow (row Delete and Study),
-/// R13 confirmationDialog, a navigation subtitle, and accessibility selected/label. Until then
-/// the search is a TextField, sort and filters are an in-page section, the select actions are
-/// in a section, the row actions show under the row's ellipsis, and every confirmation is one
-/// sheet over the page.
+/// The toolbar filter menu, the select-mode actions menu and the system confirmation dialogs
+/// are as the source does. Waits for Next runtime: Searchable (the system search field with
+/// filter tokens), SwipeRow (row Delete and Study), a navigation subtitle, and accessibility
+/// selected/label. Until then the search is a TextField and the row actions show under the
+/// row's ellipsis.
 /// </remarks>
 internal sealed class VocabularyListComponent(NextApplicationController controller) : Component
 {
     private const string Prefix = "native.vocabulary";
-    private const string DialogId = "native.vocabulary.dialog";
+    // The Add Tags and filter chooser sheet (source bulkTagsInput and Chooser).
+    private const string SheetId = "native.vocabulary.dialog";
 
     /// <summary>Source VocabularyListView.InlineValueLimit: a longer filter opens the chooser.</summary>
     internal const int InlineValueLimit = 30;
@@ -37,13 +37,14 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         var text = NextApplicationController.Text;
         var browser = controller.Vocabulary;
         if (browser is null)
-            return new Sheet(DialogId)
-            {
-                Children = [new Toolbar(Prefix + ".toolbar")
+            return Dialogs(null, null, null, () => { }, () => { }, () => { }, () => { }, () => { }, () => { },
+                new Sheet(SheetId)
                 {
-                    Children = [new Form(Prefix + ".screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Vocabulary_Title") }]
-                }],
-            };
+                    Children = [new Toolbar(Prefix + ".toolbar")
+                    {
+                        Children = [new Form(Prefix + ".screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Vocabulary_Title") }]
+                    }],
+                });
         var state = browser.ListState;
         var ready = !state.Loading && !state.Blocked && state.ErrorKey is null;
         var sections = new List<Element>();
@@ -79,11 +80,6 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             sections.Add(new Section(Prefix + ".search.section") { Children = [.. search] });
         }
 
-        if (state.Selecting)
-            sections.Add(SelectActions(state, browser, text));
-        else if (ready)
-            sections.Add(FilterSection(state, browser, text));
-
         sections.Add(new Section(Prefix + ".list") { Children = [.. Results(state, browser, text)] });
 
         var page = new Form(Prefix + ".screen")
@@ -101,8 +97,12 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             {
                 Placement = "primaryAction", Children = [action]
             }));
-        return Dialog(browser, state, text,
-            new Toolbar(Prefix + ".toolbar") { Children = [.. toolbar] });
+        return Dialogs(browser.ListDeleteMessage, browser.StartOverSelectedMessage,
+            browser.BulkDeleteMessage,
+            () => controller.RunVocabulary(browser.ConfirmListDeleteAsync), browser.CancelListDelete,
+            () => controller.RunVocabulary(browser.ConfirmStartOverSelectedAsync), browser.CancelStartOverSelected,
+            () => controller.RunVocabulary(browser.ConfirmBulkDeleteAsync), browser.CancelBulkDelete,
+            Sheet(browser, text, new Toolbar(Prefix + ".toolbar") { Children = [.. toolbar] }));
     }
 
     // ------------------------------------------------------------------ toolbar
@@ -112,6 +112,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
     {
         if (state.Selecting)
         {
+            yield return SelectActions(state, browser, text);
             yield return new ActionButton(Prefix + ".select.all")
             {
                 Title = text("Vocabulary_SelectAll"),
@@ -132,6 +133,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             Symbol = "square.on.square",
             Action = controller.OpenVocabularyDuplicates,
         };
+        yield return FilterMenu(state, browser, text);
         yield return new ActionButton(Prefix + ".add")
         {
             Title = text("Vocabulary_Add"),
@@ -149,17 +151,18 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
     }
 
     /// <summary>
-    /// Stands in for the source filter menu (R11 Menu): Sort, one picker per filter (a chooser
-    /// button for a long one), and Clear All Filters.
+    /// Source BrowserPage.FilterMenu "native.vocabulary.filters.open": Sort, one submenu per
+    /// filter (a chooser button for a long one), and Clear All Filters after a divider. The
+    /// symbol is filled while a filter is on.
     /// </summary>
-    private Section FilterSection(VocabularyBrowserList state, NextVocabularyBrowser browser,
+    private static Menu FilterMenu(VocabularyBrowserList state, NextVocabularyBrowser browser,
         Func<string, string> text)
     {
-        // Waits for Next runtime: R11 Menu (source BrowserPage.FilterMenu "native.vocabulary.filters.open").
         var children = new List<Element>
         {
-            new HStack(Prefix + ".sort")
+            new Section(Prefix + ".sort")
             {
+                Title = text("Vocabulary_SortLabel"),
                 Children =
                 [
                     SortButton("added", "Vocabulary_SortAdded", state, browser, text),
@@ -175,7 +178,6 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 children.Add(new ActionButton($"{Prefix}.filter.{filter.Type}.choose")
                 {
                     Title = $"{text(filter.LabelKey)}: {ChoiceTitle(filter, current, text)}",
-                    Symbol = "chevron.up.chevron.down",
                     Action = () => browser.OpenChooser(filter),
                 });
                 continue;
@@ -203,17 +205,22 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                     string.IsNullOrEmpty(value) ? null : value),
             });
         }
-        children.Add(new ActionButton(Prefix + ".filters.clear")
+        // A section in a menu draws the source's divider.
+        children.Add(new Section(Prefix + ".filters.clear.section")
         {
-            Title = text("Vocabulary_ClearFilters"),
-            IsEnabled = state.Filters.HasActiveFilters,
-            Action = browser.ClearFilters,
+            Children = [new ActionButton(Prefix + ".filters.clear")
+            {
+                Title = text("Vocabulary_ClearFilters"),
+                IsEnabled = state.Filters.HasActiveFilters,
+                Action = browser.ClearFilters,
+            }],
         });
-        return new Section(Prefix + ".filters")
+        return new Menu(Prefix + ".filters.open")
         {
-            HeaderColorLight = NextRoles.Text,
-            HeaderColorDark = NextRoles.Text,
             Title = text("Vocabulary_Filters"),
+            Symbol = state.Filters.HasActiveFilters
+                ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
+            IconOnly = true,
             Children = [.. children],
         };
     }
@@ -224,21 +231,19 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         {
             Title = state.SortField == sort
                 ? $"{text(labelKey)} {(state.SortDescending ? "↓" : "↑")}" : text(labelKey),
-            Style = state.SortField == sort ? "borderedProminent" : "bordered",
             Action = () => browser.SetSort(sort),
         };
 
     /// <summary>
-    /// Stands in for the select-mode actions menu (R11 Menu): Set Status, Set Language, Add
-    /// Tags and Delete for the chosen words.
+    /// Source "native.vocabulary.select.actions": Set Status (a titled section), Set Language
+    /// (a submenu), then Add Tags and Delete for the chosen words.
     /// </summary>
-    private Section SelectActions(VocabularyBrowserList state, NextVocabularyBrowser browser,
+    private Menu SelectActions(VocabularyBrowserList state, NextVocabularyBrowser browser,
         Func<string, string> text)
     {
-        // Waits for Next runtime: R11 Menu (source "native.vocabulary.select.actions").
-        var children = new List<Element>();
+        var marks = new List<Element>();
         void Add(VocabularyLearnerAction action, string id, string symbol) =>
-            children.Add(new ActionButton($"{Prefix}.select.{id}")
+            marks.Add(new ActionButton($"{Prefix}.select.{id}")
             {
                 Title = text(VocabularyBrowser.ActionKey(action)),
                 Symbol = symbol,
@@ -249,43 +254,57 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         Add(VocabularyLearnerAction.PracticeAgain, "practice-again", "arrow.counterclockwise");
         Add(VocabularyLearnerAction.StartOver, "start-over", "arrow.uturn.backward");
         var languages = Constants.Languages;
-        children.Add(new Picker(Prefix + ".select.language")
+        return new Menu(Prefix + ".select.actions")
         {
-            Title = text("Vocabulary_BulkActionSetLanguage"),
-            Style = "menu",
-            Options =
-            [
-                new PickerOption { Value = string.Empty, Title = text("Vocabulary_BulkSetLanguagePlaceholder") },
-                .. languages.Select(language => new PickerOption { Value = language, Title = language }),
-            ],
-            // The first option stands for "no change": the chosen words may hold several.
-            Selection = string.Empty,
-            Changed = value =>
-            {
-                if (!string.IsNullOrEmpty(value))
-                    controller.RunVocabulary(() => browser.SetSelectedLanguageAsync(value));
-            },
-        });
-        children.Add(new ActionButton(Prefix + ".select.tags")
-        {
-            Title = text("Vocabulary_BulkActionAddTags"),
-            Symbol = "tag",
-            Action = browser.OpenTagEntry,
-        });
-        children.Add(new ActionButton(Prefix + ".select.delete")
-        {
-            Title = text("Vocabulary_BulkActionDelete"),
-            Symbol = "trash",
-            TintLight = controller.Appearance.DangerButtonFill.Light,
-            TintDark = controller.Appearance.DangerButtonFill.Dark,
-            Action = browser.RequestBulkDelete,
-        });
-        return new Section(Prefix + ".select.actions")
-        {
-            HeaderColorLight = NextRoles.Text,
-            HeaderColorDark = NextRoles.Text,
             Title = text("NativeVocabulary_BulkActions"),
-            Children = [.. children],
+            Symbol = "ellipsis.circle",
+            IconOnly = true,
+            Children =
+            [
+                new Section(Prefix + ".select.status")
+                {
+                    Title = text("Vocabulary_BulkActionSetStatus"),
+                    Children = [.. marks],
+                },
+                new Picker(Prefix + ".select.language")
+                {
+                    Title = text("Vocabulary_BulkActionSetLanguage"),
+                    Style = "menu",
+                    Options =
+                    [
+                        new PickerOption { Value = string.Empty, Title = text("Vocabulary_BulkSetLanguagePlaceholder") },
+                        .. languages.Select(language => new PickerOption { Value = language, Title = language }),
+                    ],
+                    // The first option stands for "no change": the chosen words may hold several.
+                    Selection = string.Empty,
+                    Changed = value =>
+                    {
+                        if (!string.IsNullOrEmpty(value))
+                            controller.RunVocabulary(() => browser.SetSelectedLanguageAsync(value));
+                    },
+                },
+                new Section(Prefix + ".select.more")
+                {
+                    Children =
+                    [
+                        new ActionButton(Prefix + ".select.tags")
+                        {
+                            Title = text("Vocabulary_BulkActionAddTags"),
+                            Symbol = "tag",
+                            Action = browser.OpenTagEntry,
+                        },
+                        new ActionButton(Prefix + ".select.delete")
+                        {
+                            Title = text("Vocabulary_BulkActionDelete"),
+                            Symbol = "trash",
+                            Role = "destructive",
+                            TintLight = controller.Appearance.DangerButtonFill.Light,
+                            TintDark = controller.Appearance.DangerButtonFill.Dark,
+                            Action = browser.RequestBulkDelete,
+                        },
+                    ],
+                },
+            ],
         };
     }
 
@@ -449,41 +468,34 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
     // ------------------------------------------------------------------ dialogs
 
     /// <summary>
-    /// Stands in for the source confirmation dialogs (R13) and the Add Tags and filter chooser
-    /// sheets: one sheet over the page, its content chosen by what waits. A swipe down cancels.
+    /// Source DeleteConfirmation and the select-mode Start Over and Delete dialogs: the system
+    /// confirmation dialogs, always there (so the root key stays the same), each shown while
+    /// its request waits.
     /// </summary>
-    private Sheet Dialog(NextVocabularyBrowser browser, VocabularyBrowserList state,
-        Func<string, string> text, Element page)
+    private static ConfirmationDialog Dialogs(string? deleteMessage, string? startOverMessage,
+        string? bulkDeleteMessage, Action confirmDelete, Action cancelDelete,
+        Action confirmStartOver, Action cancelStartOver, Action confirmBulkDelete,
+        Action cancelBulkDelete, Element page) =>
+        SkillsListComponent.Confirmation(Prefix + ".delete", deleteMessage, confirmDelete,
+            cancelDelete,
+            SkillsListComponent.Confirmation(Prefix + ".select.start-over", startOverMessage,
+                confirmStartOver, cancelStartOver,
+                SkillsListComponent.Confirmation(Prefix + ".select.delete", bulkDeleteMessage,
+                    confirmBulkDelete, cancelBulkDelete, page),
+                NextApplicationController.Text("Vocabulary_StartOver")));
+
+    /// <summary>
+    /// The Add Tags entry and the long filter's chooser: one sheet over the page, its content
+    /// chosen by what is open. A swipe down cancels.
+    /// </summary>
+    private static Sheet Sheet(NextVocabularyBrowser browser, Func<string, string> text, Element page)
     {
         Element? destination = null;
-        var detents = "height:220";
+        var detents = "medium";
         Action dismissed = () => { };
-        if (browser.ListDeleteMessage is { } deleteMessage)
-        {
-            destination = Confirm(DialogId + ".delete", deleteMessage, Prefix + ".delete",
-                text("Common_Delete"), () => controller.RunVocabulary(browser.ConfirmListDeleteAsync),
-                browser.CancelListDelete);
-            dismissed = browser.CancelListDeleteLater;
-        }
-        else if (browser.StartOverSelectedMessage is { } startOver)
-        {
-            destination = Confirm(DialogId + ".start-over", startOver, Prefix + ".select.start-over",
-                text("Vocabulary_StartOver"),
-                () => controller.RunVocabulary(browser.ConfirmStartOverSelectedAsync),
-                browser.CancelStartOverSelected);
-            dismissed = browser.CancelStartOverLater;
-        }
-        else if (browser.BulkDeleteMessage is { } bulkDelete)
-        {
-            destination = Confirm(DialogId + ".bulk-delete", bulkDelete, Prefix + ".select.delete",
-                text("Common_Delete"), () => controller.RunVocabulary(browser.ConfirmBulkDeleteAsync),
-                browser.CancelBulkDelete);
-            dismissed = browser.CancelBulkDeleteLater;
-        }
-        else if (browser.IsTagEntryOpen)
+        if (browser.IsTagEntryOpen)
         {
             destination = TagEntry(browser, text);
-            detents = "medium";
             dismissed = browser.CancelTagEntryLater;
         }
         else if (browser.Chooser is { } chooser)
@@ -492,7 +504,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             detents = "medium,large";
             dismissed = browser.CancelChooser;
         }
-        return new Sheet(DialogId)
+        return new Sheet(SheetId)
         {
             Destination = destination,
             Detents = detents,
@@ -501,34 +513,6 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             Children = [page],
         };
     }
-
-    private VStack Confirm(string id, string message, string actionId, string confirmTitle,
-        Action confirm, Action cancel) =>
-        new(id)
-        {
-            Children =
-            [
-                new Text(id + ".message") { Value = message },
-                new ActionButton(actionId + ".confirm")
-                {
-                    Title = confirmTitle,
-                    Role = "destructive",
-                    Style = "borderedProminent",
-                    TintLight = controller.Appearance.DangerButtonFill.Light,
-                    TintDark = controller.Appearance.DangerButtonFill.Dark,
-                    FullWidth = true,
-                    Action = confirm,
-                },
-                new ActionButton(actionId + ".cancel")
-                {
-                    Title = NextApplicationController.Text("Common_Cancel"),
-                    Role = "cancel",
-                    Style = "bordered",
-                    FullWidth = true,
-                    Action = cancel,
-                },
-            ],
-        };
 
     /// <summary>Source bulkTagsInput: the one field, Cancel and Add (off until a tag is typed).</summary>
     private static Element TagEntry(NextVocabularyBrowser browser, Func<string, string> text) =>

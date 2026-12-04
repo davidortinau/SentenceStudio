@@ -15,6 +15,8 @@ namespace SentenceStudio.Native.iOS.Next;
 internal sealed class OnboardingComponent(NextApplicationController controller) : Component
 {
     private const string Screen = "native.onboarding.screen";
+    private int _renderedStep = -1;
+    private bool _nameFocused;
 
     protected override Element Body()
     {
@@ -37,6 +39,10 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
         var busy = controller.IsBusy;
         var step = controller.OnboardingStep;
         var draft = controller.OnboardingDraft;
+        // Source FocusRequested: the name field takes focus each time its step opens.
+        if (step != _renderedStep)
+            _nameFocused = step == 3;
+        _renderedStep = step;
         var sections = new List<Element>
         {
             new Section("native.onboarding.heading.section")
@@ -94,6 +100,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                         Placeholder = text("Onboarding_EnterName"),
                         Value = draft.Name,
                         IsEnabled = !busy,
+                        Focused = _nameFocused,
+                        FocusChanged = focused => _nameFocused = focused,
                         Changed = name => controller.ChangeOnboardingDraft(controller.OnboardingDraft with { Name = name }),
                     }],
                 });
@@ -266,7 +274,6 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
         var minutes = NativeOnboardingOptions.SessionMinutes.ToList();
         if (!minutes.Contains(draft.PreferredSessionMinutes))
             minutes.Insert(0, draft.PreferredSessionMinutes);
-        // Waits for Next runtime: Picker IsEnabled; a change while busy is ignored instead.
         return new Section("native.onboarding.preferences")
         {
             Children =
@@ -275,6 +282,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 {
                     Title = text("Onboarding_StudyDuration"),
                     Style = "menu",
+                    IsEnabled = !busy,
                     Options = [.. minutes.Select(value => new PickerOption
                     {
                         Value = value.ToString(CultureInfo.InvariantCulture),
@@ -295,6 +303,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 {
                     Title = text("Onboarding_TargetLevel"),
                     Style = "menu",
+                    IsEnabled = !busy,
                     Options = [.. NativeOnboardingOptions.CefrLevels.Select(value =>
                         new PickerOption { Value = value, Title = value })],
                     Selection = draft.TargetCefrLevel,

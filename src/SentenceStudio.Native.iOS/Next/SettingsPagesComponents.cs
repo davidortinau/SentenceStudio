@@ -12,13 +12,15 @@ namespace SentenceStudio.Native.iOS.Next;
 /// shared ProfileCoordinator: the editable profile, Save in the toolbar, Sign Out last.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: a confirmation dialog (R13); a sheet stands in for the source
-/// alert. Waits for Next runtime: Picker IsEnabled; while a save runs, a picker change is
-/// ignored instead. Waits for Next runtime: accessibility label "Save profile" on Save.
+/// Delete asks in the system alert, as the source does. Waits for Next runtime: IsEnabled on a
+/// dialog action (the source alert's Delete is disabled; here it only cancels), and the
+/// accessibility label "Save profile" on Save.
 /// </remarks>
 internal sealed class ProfileComponent(NextApplicationController controller) : Component
 {
-    private const string Confirmation = "native.profile.delete.confirmation";
+    // Source alert "native.profile.delete.confirmation"; Next names the actions key + "." + id,
+    // so this key keeps the source action IDs "native.profile.delete.cancel" and ".confirm".
+    private const string Confirmation = "native.profile.delete";
 
     protected override Element Body()
     {
@@ -27,40 +29,18 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
         var state = profile?.State;
         Element page = profile is null ? Unavailable(text) : state!.Phase != ProfilePhase.Ready
             ? NotReady(state, text) : Ready(state, text);
-        var deleting = state?.ShowDeleteConfirmation == true;
-        return new Sheet(Confirmation)
+        return new Alert(Confirmation)
         {
-            Destination = deleting ? new VStack(Confirmation + ".content")
-            {
-                Children =
-                [
-                    controller.Style.Text(Confirmation + ".title", text("Profile_ConfirmDelete"),
-                        SourceTextRole.Title3, heading: true),
-                    new Text(Confirmation + ".message") { Value = text("Profile_DeleteConfirmationMessage") },
-                    new ActionButton("native.profile.delete.confirm")
-                    {
-                        Title = text("Profile_Delete"),
-                        Role = "destructive",
-                        Style = "borderedProminent",
-                        TintLight = controller.Appearance.DangerButtonFill.Light,
-                        TintDark = controller.Appearance.DangerButtonFill.Dark,
-                        FullWidth = true,
-                        // Account deletion is not available on this device (source: disabled).
-                        IsEnabled = false,
-                        Action = controller.CancelProfileDelete,
-                    },
-                    new ActionButton("native.profile.delete.cancel")
-                    {
-                        Title = text("Profile_Cancel"),
-                        Role = "cancel",
-                        Style = "bordered",
-                        FullWidth = true,
-                        Action = controller.CancelProfileDelete,
-                    },
-                ],
-            } : null,
-            Detents = "height:260",
-            DragIndicator = "visible",
+            Title = text("Profile_ConfirmDelete"),
+            Message = text("Profile_DeleteConfirmationMessage"),
+            IsPresented = state?.ShowDeleteConfirmation == true,
+            // Account deletion is not available on this device: both actions only close it.
+            Actions =
+            [
+                new DialogAction { Identifier = "cancel", Title = text("Profile_Cancel") },
+                new DialogAction { Identifier = "confirm", Title = text("Profile_Delete") },
+            ],
+            Selected = _ => controller.CancelProfileDelete(),
             Dismissed = _ => controller.CancelProfileDelete(),
             Children = [page],
         };
@@ -158,11 +138,11 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
             Title = text("Profile_LanguageSettings"),
             Children =
             [
-                Choice("native.profile.language.native", text("Profile_NativeLanguage"), languages,
+                Choice("native.profile.language.native", editable, text("Profile_NativeLanguage"), languages,
                     draft.NativeLanguage, value => controller.EditProfile(profile => profile.SetNativeLanguage(value))),
-                Choice("native.profile.language.target", text("Profile_TargetLanguage"), languages,
+                Choice("native.profile.language.target", editable, text("Profile_TargetLanguage"), languages,
                     draft.TargetLanguage, value => controller.EditProfile(profile => profile.SetTargetLanguage(value))),
-                Choice("native.profile.language.display", text("Profile_DisplayLanguage"),
+                Choice("native.profile.language.display", editable, text("Profile_DisplayLanguage"),
                     [
                         new PickerOption { Value = "English", Title = text("Profile_DisplayLanguage_English") },
                         new PickerOption { Value = "Korean", Title = text("Profile_DisplayLanguage_Korean") },
@@ -177,7 +157,7 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
             Title = text("Profile_LearningPreferences"),
             Children =
             [
-                Choice("native.profile.minutes", text("Profile_SessionDuration"),
+                Choice("native.profile.minutes", editable, text("Profile_SessionDuration"),
                     [.. NativeOnboardingOptions.SessionMinutes.Select(minute => new PickerOption
                     {
                         Value = minute.ToString(CultureInfo.InvariantCulture),
@@ -189,7 +169,7 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
                         if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minute))
                             controller.EditProfile(profile => profile.SetSessionMinutes(minute));
                     }),
-                Choice("native.profile.level", text("Profile_TargetCEFRLevel"),
+                Choice("native.profile.level", editable, text("Profile_TargetCEFRLevel"),
                     [.. NativeOnboardingOptions.CefrLevels.Select(level => new PickerOption { Value = level, Title = level })],
                     draft.TargetCefrLevel,
                     value => controller.EditProfile(profile => profile.SetTargetCefrLevel(value))),
@@ -270,11 +250,12 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
         Children = [.. sections],
     };
 
-    private static Picker Choice(string id, string title, PickerOption[] options, string selected,
-        Action<string> changed) => new(id)
+    private static Picker Choice(string id, bool enabled, string title, PickerOption[] options,
+        string selected, Action<string> changed) => new(id)
     {
         Title = title,
         Style = "menu",
+        IsEnabled = enabled,
         Options = options,
         Selection = selected,
         Changed = changed,
@@ -304,7 +285,7 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
 }
 
 /// <summary>Settings > Learning mode (source SettingsView LearningMode) on the shared LearningModeSetting.</summary>
-/// <remarks>Waits for Next runtime: Picker IsEnabled; a change while saving is ignored instead.</remarks>
+/// <remarks>The picker is off while a change saves, as the source does.</remarks>
 internal sealed class LearningModeComponent(NextApplicationController controller) : Component
 {
     protected override Element Body()
@@ -326,6 +307,7 @@ internal sealed class LearningModeComponent(NextApplicationController controller
             {
                 Title = text("LearningMode_Title"),
                 Style = "segmented",
+                IsEnabled = !state.Saving,
                 Options =
                 [
                     new PickerOption { Value = nameof(LearningMode.LearnerLed), Title = text("LearningMode_LearnerLed") },

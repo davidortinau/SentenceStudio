@@ -53,9 +53,9 @@ internal static class MinimalPairsParts
 /// </summary>
 /// <remarks>
 /// Waits for Next runtime: Searchable (the system search field), SwipeRow (Study on the leading
-/// edge, Delete on the trailing edge), R13 confirmationDialog/alert, a navigation subtitle, and
-/// accessibility label/selected/speech language. Until then the search is a TextField, the count
-/// is a caption, the row's ellipsis shows Study and Delete, and Delete asks in a small sheet.
+/// edge, Delete on the trailing edge), a navigation subtitle, and accessibility
+/// label/selected/speech language. Until then the search is a TextField, the count is a caption
+/// and the row's ellipsis shows Study and Delete. Delete asks in the system alert, as the source does.
 /// </remarks>
 internal sealed class MinimalPairsListComponent(NextApplicationController controller) : Component
 {
@@ -168,8 +168,8 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
         };
         var pending = state.Page == NativeMinimalPairsPage.List && controller.IsPairsOpen
             ? list?.PendingDelete : null;
-        // The root keeps one key on every path (the sheet), so the page updates in place.
-        return DeleteSheet(pending is not null && list?.IsDeleting != true ? pending : null,
+        // The root keeps one key on every path (the alert), so the page updates in place.
+        return DeleteAlert(pending is not null && list?.IsDeleting != true ? pending : null,
             new Toolbar(Prefix + ".toolbar")
             {
                 Children = [page, new ToolbarItem(NativeMinimalPairsAccess.CreatePair + ".item")
@@ -183,47 +183,30 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
         controller.RunPairsFromList((presenter, token) => presenter.OpenCreateAsync(token));
 
     /// <summary>
-    /// Stands in for the source alert "Confirm Delete" / "Delete A vs B?" (R13): a small sheet
-    /// with the title, the message, Delete (red) and Cancel. A swipe down cancels.
+    /// Source alert "Confirm Delete" with "Delete A vs B?", Cancel and Delete (no roles, as the
+    /// source does). Actions are "native.minimalpairs.delete.cancel" and ".confirm".
     /// </summary>
-    private Sheet DeleteSheet(NativeMinimalPairItem? pending, Element page)
+    private Alert DeleteAlert(NativeMinimalPairItem? pending, Element page)
     {
-        var danger = controller.Appearance.DangerButtonFill;
         void Cancel() => controller.RunPairs((presenter, token) => presenter.CancelDeleteAsync(token));
-        return new Sheet(NativeMinimalPairsAccess.DeleteDialog)
+        return new Alert(NativeMinimalPairsAccess.DeleteDialog)
         {
-            Destination = pending is null ? null : new VStack(NativeMinimalPairsAccess.DeleteDialog + ".content")
+            Title = Text(NativeMinimalPairsText.ConfirmDelete),
+            Message = pending is null ? string.Empty
+                : MinimalPairsParts.Format(NativeMinimalPairsText.DeleteMessage, pending.WordA, pending.WordB),
+            IsPresented = pending is not null,
+            Actions =
+            [
+                new DialogAction { Identifier = "cancel", Title = Text(NativeMinimalPairsText.Cancel) },
+                new DialogAction { Identifier = "confirm", Title = Text(NativeMinimalPairsText.Delete) },
+            ],
+            Selected = id =>
             {
-                Children =
-                [
-                    controller.Style.Text(NativeMinimalPairsAccess.DeleteDialog + ".title",
-                        Text(NativeMinimalPairsText.ConfirmDelete), SourceTextRole.Title3, heading: true),
-                    new Text(NativeMinimalPairsAccess.DeleteDialog + ".message")
-                    {
-                        Value = MinimalPairsParts.Format(NativeMinimalPairsText.DeleteMessage, pending.WordA, pending.WordB)
-                    },
-                    new ActionButton(NativeMinimalPairsAccess.DeleteConfirm)
-                    {
-                        Title = Text(NativeMinimalPairsText.Delete),
-                        Role = "destructive",
-                        Style = "borderedProminent",
-                        TintLight = danger.Light,
-                        TintDark = danger.Dark,
-                        FullWidth = true,
-                        Action = () => controller.RunPairs((presenter, token) => presenter.ConfirmDeleteAsync(token)),
-                    },
-                    new ActionButton(NativeMinimalPairsAccess.DeleteCancel)
-                    {
-                        Title = Text(NativeMinimalPairsText.Cancel),
-                        Role = "cancel",
-                        Style = "bordered",
-                        FullWidth = true,
-                        Action = Cancel,
-                    },
-                ],
+                if (id == "confirm")
+                    controller.RunPairs((presenter, token) => presenter.ConfirmDeleteAsync(token));
+                else
+                    Cancel();
             },
-            Detents = "height:260",
-            DragIndicator = "visible",
             Dismissed = _ =>
             {
                 if (controller.PairsState.List?.PendingDelete is not null)

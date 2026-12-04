@@ -79,7 +79,31 @@ quiz tiles keep the Success/Danger fill
 (`parity/quiz-graded-seoulpop-dark-after.png`). Items below that name these
 are history; the code markers for them are removed.
 
+Closed by `.7` (package commit `d575853a`, adoption in commit
+"feat(ios): dialogs, menus, secure reveal and focus on Next .7"):
+
+- R11 `Menu`: Vocabulary filter menu and select actions, Vocabulary word
+  example actions and Add to Resource, Skills filter menu and Quiz More menu.
+- R13 `ConfirmationDialog`/`Alert`: Skills delete, Vocabulary word delete,
+  Vocabulary bulk delete, Minimal Pairs delete (alert) and Profile delete
+  (alert). The `Sheet` work-arounds are removed.
+- `IsEnabled` on `Picker`: Vocabulary word pickers, Onboarding preferences,
+  Profile pickers and Learning Mode ignore input while busy, as in the source.
+- `SecureField` `Revealed` and `ContentType` (`password` on sign-in,
+  `newPassword` on register): reveal keeps one field, so iOS no longer shows
+  "Save Password?" when Show is tapped
+  (`parity/signin-reveal-seoulpop-dark-pair.png`; the old build shows the prompt).
+- `Focused`/`FocusChanged`: the Onboarding name field takes focus as in the
+  source. Sign-in Return does not move focus in the source, so it is unchanged.
+- Evidence: `parity/README.md`, "Dialogs, menus and secure fields (`.7`)".
+
 Open:
+
+- R12: a disabled tinted `borderedProminent` button draws gray (still open on
+  `.7`).
+- `IsEnabled` on a `DialogAction`: the source Profile delete alert keeps Delete
+  disabled (`SettingsPagesComponents.cs:15`); on Next it looks enabled and only
+  closes the alert (no delete). The old build also draws it enabled.
 
 - The segmented Picker and the large navigation title use the system font
   (known `.6` gap; the runtime does not use a UIKit appearance proxy).
@@ -91,28 +115,16 @@ Open:
 - Strikethrough and opacity on a completed plan card
   (`Next/DashboardSections.cs:220`).
 - R10: `ByteImage` rendered and failed callbacks (Quiz photo).
-- R11: `Menu` (source overflow and selector menus).
-- R13: `confirmationDialog` (source `Features/Skills/SkillsView.cs:86-130`).
-  Skills delete uses a `Sheet` with Delete/Cancel until then (the `.6` box
-  group gives it side padding).
 - `BottomInset` (pinned footer), the Shadowing waveform, `StackingWhenTooWide`
   and a flow layout (`Next/ReadingComponent.cs:9-18`,
   `Next/ShadowingComponent.cs:9-15`); `HorizontalGrid`
   (`Next/VocabularyWordComponent.cs:650`).
-- `IsEnabled` on `Slider` and `Picker`. Vocabulary editor language, type,
-  register and Add to Resource pickers ignore a change while saving
-  (`Next/VocabularyWordComponent.cs:319,339,656`).
 - `Searchable` (Vocabulary and Library search). Vocabulary uses a controlled
   `TextField` in a `Section`, without filter tokens
   (`Next/VocabularyListComponent.cs:59,601`).
 - PhotosPicker and WebView (slice 4).
 - Slice 6 Vocabulary (all marked `// Waits for Next runtime:` in
-  `Next/Vocabulary*.cs`):
-  - R11 `Menu`: list filter menu, select actions, example actions, Add to
-    Resource (`VocabularyListComponent.cs:154,232`,
-    `VocabularyWordComponent.cs:527,830`). Filters show as in-page pickers.
-  - R13 `confirmationDialog`: word delete uses a `Sheet`
-    (`VocabularyWordComponent.cs:81`).
+  `Next/Vocabulary*.cs`; R11 `Menu` and R13 dialogs are closed by `.7`):
   - `SwipeRow` (swipe actions): list row Study/Delete and resource Remove
     (`VocabularyListComponent.cs:382`, `VocabularyWordComponent.cs:815`).
   - Multi-line text editor (`TextEditor`) for the mnemonic story
@@ -136,7 +148,7 @@ Open:
   `Next/MinimalPairsComponents.cs`):
   - `Searchable`: the list search is a controlled `TextField` (`:55,130`).
   - `SwipeRow`: row Study/Delete show from the row's ellipsis button (`:55,338`).
-  - R13 `confirmationDialog`: pair delete uses a `Sheet` (`:56,184`).
+  - Delete asks in an `Alert` (closed by `.7`).
   - Navigation subtitle "{n} pair(s)"; the count shows in a caption (`:122`).
   - Toast overlay: success/info notices show inline as a caption (`:17`).
   - Accessibility label, selected trait, speech language `ko-KR`, and `Hidden`
@@ -168,11 +180,7 @@ Open:
     (`OnboardingComponent.cs:13`).
   - Accessibility selected trait on the chosen language row
     (`OnboardingComponent.cs:241`).
-  - `Picker` `IsEnabled`: onboarding preferences and Profile pickers ignore a
-    change while busy (`OnboardingComponent.cs:259`,
-    `SettingsPagesComponents.cs:16,297`).
-  - R13 `confirmationDialog`: Profile delete uses a `Sheet`
-    (`SettingsPagesComponents.cs:15`).
+  - `Picker` `IsEnabled` and the Profile delete dialog are closed by `.7`.
   - Onboarding is not a paged `TabView` in the source either; no new gap.
   - Coach (Sam) row is not ported: Sam is not on Next yet.
   - Evidence (Debug, `.5`, dedicated simulator, isolated API): `slice8/`

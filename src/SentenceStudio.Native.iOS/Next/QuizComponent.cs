@@ -84,32 +84,31 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
     }
 
     // Source QuizView.WithToolbarAndPhoto: Mark known, Use in sentence and the photo text
-    // toggle are secondary toolbar actions.
+    // toggle are in the toolbar menu "More" ("native.quiz.menu"), shown while one is offered.
     private Toolbar WithToolbar(NativeQuizState state, Element page)
     {
-        var children = new List<Element> { page };
+        var actions = new List<Element>();
         var open = state is { Phase: NativePhase.Ready, Sentence: null };
         if (state.CanMarkKnown)
-            children.Add(ToolbarAction("native.quiz.mark-known", Text("Vocabulary_MarkKnown"),
+            actions.Add(Button("native.quiz.mark-known", Text("Vocabulary_MarkKnown"),
                 "checkmark.circle", controller.MarkQuizWordKnown));
         if (open)
-            children.Add(ToolbarAction("native.quiz.use-in-sentence",
+            actions.Add(Button("native.quiz.use-in-sentence",
                 Text("NativeVocabQuiz_UseInSentence"), "text.bubble", controller.OpenSentenceShortcut));
         if (open && state.Prompt?.CanTogglePhotoText == true)
-            children.Add(ToolbarAction("native.quiz.photo-text",
+            actions.Add(Button("native.quiz.photo-text",
                 Text(state.Prompt.ShowTextWithPhoto
                     ? "VocabQuiz_HideText" : "VocabQuiz_ShowText"),
                 "textformat", controller.ToggleQuizPhotoText));
-        // Waits for Next runtime: a toolbar Menu; the source groups these under "More".
+        var children = new List<Element> { page };
+        if (actions.Count > 0)
+            children.Add(new ToolbarItem("native.quiz.menu.item")
+            {
+                Placement = "primaryAction",
+                Children = [new Menu("native.quiz.menu") { Title = Text("More"), Children = [.. actions] }],
+            });
         return new Toolbar("native.quiz.toolbar") { Children = [.. children] };
     }
-
-    private ToolbarItem ToolbarAction(string id, string title, string symbol, Action action) =>
-        new(id + ".item")
-        {
-            Placement = "secondaryAction",
-            Children = [Button(id, title, symbol, action)],
-        };
 
     private Element FullPhoto(NativeQuizState state, NativeQuizPhotoAsset photo) =>
         new VStack("native.quiz.photo.screen")

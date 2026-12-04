@@ -399,17 +399,14 @@ internal sealed class NextAppComponent : Component, IDisposable
         var enabled = !_controller.IsBusy;
         var label = text(NativeText.Password);
         var placeholder = text("Common_PasswordPlaceholder");
-        Element input = _controller.ShowPassword
-            ? new TextField(NativeAccess.Password + ".visible")
-            {
-                Placeholder = placeholder, Value = _controller.Password, IsEnabled = enabled,
-                Changed = _controller.ChangePassword,
-            }
-            : new SecureField(NativeAccess.Password)
-            {
-                Placeholder = placeholder, Value = _controller.Password, IsEnabled = enabled,
-                Changed = _controller.ChangePassword,
-            };
+        // One field that reveals in place, so the system does not offer to save the password
+        // when Show is tapped.
+        var input = new SecureField(NativeAccess.Password)
+        {
+            Placeholder = placeholder, Value = _controller.Password, IsEnabled = enabled,
+            Revealed = _controller.ShowPassword, ContentType = "password",
+            Changed = _controller.ChangePassword,
+        };
         return new LabeledContent("native.auth.password.row")
         {
             Title = label,

@@ -12,10 +12,10 @@ namespace SentenceStudio.Native.iOS.Next;
 /// on the shared <see cref="VocabularyBrowser"/>: Add Word or Edit Word.
 /// </summary>
 /// <remarks>
-/// Delete (trash) and Save are toolbar actions, as the source does. Waits for Next runtime:
-/// R13 confirmationDialog (delete asks in a sheet), R11 Menu (Add to Resource and each
-/// sentence's actions), SwipeRow (Remove from a resource), a multi-line editor (the mnemonic
-/// story), IsEnabled on Picker, HorizontalGrid badges, and accessibility label/announcement.
+/// Delete (trash) and Save are toolbar actions, Delete asks in the system confirmation dialog,
+/// and Add to Resource and each sentence's actions are menus, as the source does. Waits for
+/// Next runtime: SwipeRow (Remove from a resource), a multi-line editor (the mnemonic story),
+/// HorizontalGrid badges, and accessibility label/announcement.
 /// </remarks>
 internal sealed class VocabularyWordComponent(NextApplicationController controller, bool creating) : Component
 {
@@ -24,9 +24,10 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
     // A component root keeps one key, so add and edit are separate instances.
     private string ScreenId => creating ? "native.vocabulary.add.screen" : "native.vocabulary.edit.screen";
 
-    private static readonly SpeechRegister[] Registers = Enum.GetValues<SpeechRegister>();
+    // Source ApplicationScene.Vocabulary: "native.vocabulary.edit.delete" (.confirm/.cancel).
+    private string DialogId => creating ? "native.vocabulary.add.delete" : Prefix + ".delete";
 
-    private string? _expandedExampleId;
+    private static readonly SpeechRegister[] Registers = Enum.GetValues<SpeechRegister>();
 
     // ByteImage keeps its picture while it is given the same array.
     private byte[]? _photoBytes;
@@ -36,8 +37,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         var text = NextApplicationController.Text;
         var browser = controller.Vocabulary;
         if (browser is not { IsFormOpen: true } || browser.IsCreatingWord != creating)
-            return SkillsListComponent.Confirmation(ScreenId + ".delete", null, Prefix + ".delete",
-                () => { }, () => { },
+            return SkillsListComponent.Confirmation(DialogId, null, () => { }, () => { },
                 new Toolbar(ScreenId + ".toolbar")
                 {
                     Children = [new Form(ScreenId)
@@ -49,8 +49,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                         RowBackgroundDark = NextRoles.Card,
                         Title = text(creating ? "VocabWordEdit_AddTitle" : "VocabWordEdit_EditTitle")
                     }]
-                },
-                controller.Appearance.DangerButtonFill);
+                });
         var state = browser.EditState;
         var sections = Sections(state, browser, text);
         var page = new Form(ScreenId)
@@ -88,14 +87,12 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                     Placement = "primaryAction", Children = [action]
                 }));
         }
-        // Waits for Next runtime: R13 confirmationDialog (source VocabularyDeleteConfirmation).
-        return SkillsListComponent.Confirmation(ScreenId + ".delete",
+        // Source VocabularyDeleteConfirmation: the system confirmation dialog.
+        return SkillsListComponent.Confirmation(DialogId,
             browser.IsDeleteConfirmationPresented && !browser.IsDeletePending
                 ? browser.DeleteMessage : null,
-            Prefix + ".delete",
             () => controller.RunVocabulary(browser.ConfirmDeleteAsync), browser.CancelDeleteLater,
-            new Toolbar(ScreenId + ".toolbar") { Children = [.. toolbar] },
-            controller.Appearance.DangerButtonFill);
+            new Toolbar(ScreenId + ".toolbar") { Children = [.. toolbar] });
     }
 
     private List<Element> Sections(VocabularyBrowserEdit state, NextVocabularyBrowser browser,
@@ -330,11 +327,12 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var language = languages.FirstOrDefault(value =>
             value.Equals(draft.Language ?? string.Empty, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
-        // Waits for Next runtime: IsEnabled on Picker (source turns it off while saving).
+        // Source: off while saving.
         fields.Add(new Picker(Prefix + ".language")
         {
             Title = text("VocabWordEdit_Language"),
             Style = "menu",
+            IsEnabled = !state.Saving,
             Options = [.. languages.Select(value => new PickerOption
             {
                 Value = value,
@@ -350,13 +348,13 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         var types = draft.LexicalUnitType is LexicalUnitType.Unknown or LexicalUnitType.Idiom
             ? new[] { draft.LexicalUnitType, LexicalUnitType.Word, LexicalUnitType.Phrase, LexicalUnitType.Sentence }
             : new[] { LexicalUnitType.Word, LexicalUnitType.Phrase, LexicalUnitType.Sentence };
-        // Waits for Next runtime: IsEnabled on Picker (source turns the type off while saving
-        // and for a word with constituent links). Until then a change is ignored.
+        // Source: off while saving and for a word with constituent links.
         var typeLocked = state.Saving || detail.HasConstituentLinks;
         fields.Add(new Picker(Prefix + ".type")
         {
             Title = text("NativeResources_TypeFilter"),
             Style = "menu",
+            IsEnabled = !typeLocked,
             Options = [.. types.Select(value => new PickerOption
             {
                 Value = value.ToString(),
@@ -372,9 +370,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             Selection = draft.LexicalUnitType.ToString(),
             Changed = value =>
             {
-                if (typeLocked)
-                    Render("vocabulary-type-locked");
-                else
+                if (!typeLocked)
                     browser.ChangeDraft(nameof(draft.LexicalUnitType), value);
             },
         });
@@ -541,54 +537,51 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                 NextTextTone.Secondary));
         lines.AddRange(Badges(sentence, sentence.Register, sentence.DifficultyLevel,
             sentence.IsFlagged, id + ".badges", text));
-        // Waits for Next runtime: R11 Menu (source "{id}.actions" menu with Core, Edit, Flag and
-        // Delete). This button shows them under the sentence.
+        // Source "{id}.actions": Core, Edit, Flag, then Delete after a divider.
         yield return new HStack(id)
         {
             Children =
             [
                 new VStack(id + ".text") { Children = [.. lines] },
                 new Spacer(id + ".spacer"),
-                new ActionButton(id + ".actions")
+                new Menu(id + ".actions")
                 {
                     Title = text("RefSentences_Actions"),
                     Symbol = "ellipsis.circle",
+                    IconOnly = true,
                     IsEnabled = !busy,
-                    Action = () =>
-                    {
-                        _expandedExampleId = _expandedExampleId == sentence.Id ? null : sentence.Id;
-                        Render("vocabulary-example-actions");
-                    },
+                    Children =
+                    [
+                        new ActionButton(id + ".core")
+                        {
+                            Title = text(sentence.IsCore ? "RefSentences_UnsetCore" : "RefSentences_SetCore"),
+                            Action = () => controller.RunVocabulary(() => browser.ToggleExampleCoreAsync(sentence.Id)),
+                        },
+                        new ActionButton(id + ".edit")
+                        {
+                            Title = text("RefSentences_Edit"),
+                            Action = () => browser.StartEditExample(sentence.Id),
+                        },
+                        new ActionButton(id + ".flag")
+                        {
+                            Title = text(sentence.IsFlagged ? "RefSentences_Unflag" : "RefSentences_Flag"),
+                            Action = () => controller.RunVocabulary(() => browser.ToggleExampleFlagAsync(sentence.Id)),
+                        },
+                        // A section in a menu draws the source's divider.
+                        new Section(id + ".actions.danger")
+                        {
+                            Children = [new ActionButton(id + ".delete")
+                            {
+                                Title = text("RefSentences_Delete"),
+                                Role = "destructive",
+                                TintLight = controller.Appearance.DangerButtonFill.Light,
+                                TintDark = controller.Appearance.DangerButtonFill.Dark,
+                                Action = () => controller.RunVocabulary(() => browser.DeleteExampleAsync(sentence.Id)),
+                            }],
+                        },
+                    ],
                 },
             ],
-        };
-        if (_expandedExampleId != sentence.Id || busy)
-            yield break;
-        yield return new ActionButton(id + ".core")
-        {
-            Title = text(sentence.IsCore ? "RefSentences_UnsetCore" : "RefSentences_SetCore"),
-            Action = () => controller.RunVocabulary(() => browser.ToggleExampleCoreAsync(sentence.Id)),
-        };
-        yield return new ActionButton(id + ".edit")
-        {
-            Title = text("RefSentences_Edit"),
-            Action = () =>
-            {
-                _expandedExampleId = null;
-                browser.StartEditExample(sentence.Id);
-            },
-        };
-        yield return new ActionButton(id + ".flag")
-        {
-            Title = text(sentence.IsFlagged ? "RefSentences_Unflag" : "RefSentences_Flag"),
-            Action = () => controller.RunVocabulary(() => browser.ToggleExampleFlagAsync(sentence.Id)),
-        };
-        yield return new ActionButton(id + ".delete")
-        {
-            Title = text("RefSentences_Delete"),
-            TintLight = controller.Appearance.DangerButtonFill.Light,
-            TintDark = controller.Appearance.DangerButtonFill.Dark,
-            Action = () => controller.RunVocabulary(() => browser.DeleteExampleAsync(sentence.Id)),
         };
     }
 
@@ -684,11 +677,11 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
 
     private Picker RegisterPicker(SpeechRegister value, Action<SpeechRegister> changed, string id,
         bool enabled, Func<string, string> text) =>
-        // Waits for Next runtime: IsEnabled on Picker. Until then a change while locked is ignored.
         new(id)
         {
             Title = text("RefSentences_Register"),
             Style = "menu",
+            IsEnabled = enabled,
             Options = [.. Registers.Select(register => new PickerOption
             {
                 Value = register.ToString(),
@@ -699,8 +692,6 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             {
                 if (enabled && Enum.TryParse<SpeechRegister>(selected, out var register))
                     changed(register);
-                else
-                    Render("vocabulary-register-locked");
             },
         };
 
@@ -862,25 +853,17 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         var addable = state.AddableResources.ToList();
         if (addable.Count > 0)
         {
-            // Waits for Next runtime: R11 Menu (source "native.vocabulary.edit.resources.add"
-            // menu). Until then a menu picker lists the resources to add.
-            fields.Add(new Picker(Prefix + ".resources.add")
+            // Source "native.vocabulary.edit.resources.add": a menu of the resources to add.
+            fields.Add(new Menu(Prefix + ".resources.add")
             {
                 Title = text("VocabWordEdit_AddToResource"),
-                Style = "menu",
-                Options =
-                [
-                    new PickerOption { Value = string.Empty, Title = text("VocabWordEdit_AddToResource") },
-                    .. addable.Select(resource => new PickerOption { Value = resource.Id, Title = resource.Title }),
-                ],
-                Selection = string.Empty,
-                Changed = value =>
+                Symbol = "plus.circle",
+                IsEnabled = !state.Saving,
+                Children = [.. addable.Select(resource => new ActionButton($"{Prefix}.resources.add.{resource.Id}")
                 {
-                    if (!state.Saving && !string.IsNullOrEmpty(value))
-                        browser.ToggleResource(value, true);
-                    else
-                        Render("vocabulary-resource-add");
-                },
+                    Title = resource.Title,
+                    Action = () => browser.ToggleResource(resource.Id, true),
+                })],
             });
         }
         return new Section(Prefix + ".resources")

@@ -1,10 +1,11 @@
-# iOS theme parity: old bridge (before) and Next `.6` (after)
+# iOS theme parity: old bridge (before) and Next `.6`/`.7` (after)
 
 ## Method
 
 - BEFORE: the released old-bridge iOS head, reference commit `001c7f55`, Debug,
   `iossimulator-arm64`.
-- AFTER: this branch on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.6`, Debug,
+- AFTER: this branch on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.6` (theme
+  pairs) and `.7` (dialog, menu and secure-field pairs), Debug,
   installed with `scripts/ios-sim.sh B6FA1D06-2D62-4B69-ACA7-56C4DE01145D --api http://localhost:50689`.
 - The two builds were installed over each other on the same simulator
   (`B6FA1D06-2D62-4B69-ACA7-56C4DE01145D`, bundle id
@@ -47,8 +48,27 @@ Other AFTER evidence (no BEFORE pair):
 - `appearance-sketchy-light-150-after-relaunch.png`,
   `appearance-seoulpop-light-150-after.png`: the `.5` Appearance journey.
 
-Not captured: sign-in, readiness, register, forgot password and onboarding. They
-need a signed-out app; the test account stays signed in.
+Not captured: readiness, register, forgot password and onboarding. They need a
+signed-out app or a new account.
+
+## Dialogs, menus and secure fields (`.7`)
+
+All in Seoul Pop, Dark, 100%. Each pair is before (old bridge) on the left and
+after (Next `.7`) on the right.
+
+| State | Pair | Result |
+|---|---|---|
+| Vocabulary filter menu open | [pair](vocab-filter-menu-seoulpop-dark-pair.png) | Same items: Sort, one submenu per filter, Clear All. |
+| Vocabulary filter Status > Known applied | [pair](vocab-filter-applied-seoulpop-dark-pair.png) | Both show "no words match"; Clear All restores 100 words. |
+| Vocabulary select mode, ellipsis menu | [pair](vocab-select-menu-seoulpop-dark-pair.png) | Same Set Status, Set Language, Add Tags and Delete. |
+| Vocabulary bulk delete dialog | [pair](vocab-bulk-delete-dialog-seoulpop-dark-pair.png) | Same popover; a tap outside cancels and keeps the word. |
+| Vocabulary word delete dialog | [pair](vocab-delete-dialog-seoulpop-dark-pair.png) | Same popover; a tap outside cancels and keeps the word. |
+| Skill edit delete dialog | [pair](skills-delete-dialog-seoulpop-dark-pair.png) | Same dialog; Cancel keeps the skill; Delete removed a throwaway skill. |
+| Profile delete alert | [pair](profile-delete-dialog-seoulpop-dark-pair.png) | Same alert; Cancel closes it. Delete was not confirmed. |
+| Sign-in password revealed | [pair](signin-reveal-seoulpop-dark-pair.png) | The old build shows "Save Password?" on Show; Next keeps one field and shows no prompt. Sample text only. |
+
+Each state was opened on both builds. iOS 26 shows a confirmation dialog as a
+popover, in both builds.
 
 ## What matches
 
@@ -83,7 +103,7 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 | Large title and segmented Picker use the system font (Sketchy shows it most) | all titles; Appearance, Voice & Quiz, Skills, Minimal Pairs, Profile | `Styling/SourceUiTypography.cs` | `AppearanceComponent.cs:62`, `QuizSettingsComponent.cs:81`, `SkillsComponents.cs:61`, `MinimalPairsComponents.cs:258`, `SettingsPagesComponents.cs:328` | font for segmented Picker and the large title (known `.6` gap) |
 | Picker/Toggle row labels use the theme font; the source shows them in the system font (visible in Sketchy) | Voice & Quiz, Profile, Vocabulary filters | old bridge `Views.Picker`/`Toggle` labels | Theme `FontName` applies to every label | a per-control font opt-out, or keep as an accepted improvement (Captain to decide) |
 | Icon-only button with an accessibility label | Shadowing Play, Quiz prompt info | `Features/Activities/ShadowingScreen.cs:335`, `Styling/SourceUiStyle.cs:217` | `ShadowingComponent.cs:168` ("Play" title), `QuizComponent.cs` ("Learning Details") | Button accessibility label |
-| "More" toolbar menu shows as an ellipsis button; Show menu and filter menu | Quiz, Skills, Vocabulary list | `Features/Quiz/QuizView.cs:262`, `Features/Skills/SkillsView.cs` | `QuizComponent.cs:102`, `SkillsComponents.cs:28`, `VocabularyListComponent.cs:158,238` | R11 `Menu` |
+| Profile delete alert: Delete is disabled in the source; it looks enabled and only closes the alert (the old build also draws it enabled) | Profile | `Features/Settings/*` profile delete alert | `SettingsPagesComponents.cs:32` | `IsEnabled` on `DialogAction` |
 | System search field and navigation subtitle ("100 word(s)", "4 skill profile(s)") | Vocabulary list, Skills, Minimal Pairs | `App/ApplicationScene.Library.cs`, `Features/Vocabulary/*` | `VocabularyListComponent.cs:51,59`, `SkillsComponents.cs:28`, `MinimalPairsComponents.cs:120,128` | `Searchable`, navigation subtitle |
 | Completed plan card: title struck through at 0.75 opacity | Study dashboard | `Features/Dashboard/PlanCardView.cs:36` | `DashboardSections.cs:220` | `StyledText` strikethrough, view opacity |
 | Pinned footer, waveform, stacked buttons, flow layout | Reading, Shadowing | `Features/Activities/ShadowingScreen.cs`, `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs:9-18`, `ShadowingComponent.cs:9-15` | `BottomInset`, waveform, `StackingWhenTooWide`, flow layout |
@@ -97,8 +117,7 @@ Not ported on Next yet (product scope, not a runtime gap):
   (`Features/Dashboard/PlanInsightView.cs`). Next shows a "Welcome" line.
 - Library Resources row and Quick add grid (`App/ApplicationScene.Library.cs:64,118,121`).
 - Settings Sam coach row (`Features/Settings/SettingsView.cs:282`) and the Sam tab.
-- Vocabulary Recent lookups toolbar item (`VocabularyListComponent.cs:127`).
-  Next shows the inline Filters section in place of the filter menu.
+- Vocabulary Recent lookups toolbar item (`VocabularyListComponent.cs:128`).
 
 Data and timing differences (not styling):
 

@@ -29,17 +29,16 @@ internal static class AccountParts
     /// the row's end (its own target, so tapping the field does not toggle it).
     /// </summary>
     internal static LabeledContent SecretField(string id, string label, string placeholder,
-        string value, bool shown, bool enabled, Action<string> changed, Action toggle)
+        string value, bool shown, bool enabled, Action<string> changed, Action toggle,
+        string contentType = "password")
     {
-        Element input = shown
-            ? new TextField(id + ".visible")
-            {
-                Placeholder = placeholder, Value = value, IsEnabled = enabled, Changed = changed,
-            }
-            : new SecureField(id)
-            {
-                Placeholder = placeholder, Value = value, IsEnabled = enabled, Changed = changed,
-            };
+        // One field that reveals in place, so the system does not offer to save the password
+        // when Show is tapped.
+        var input = new SecureField(id)
+        {
+            Placeholder = placeholder, Value = value, IsEnabled = enabled, Revealed = shown,
+            ContentType = contentType, Changed = changed,
+        };
         return new LabeledContent(id + ".row")
         {
             Title = label,
@@ -163,10 +162,10 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
             [
                 AccountParts.SecretField("native.register.password", text(NativeText.Password),
                     text("Common_PasswordPlaceholder"), password, controller.ShowRegisterPassword, !busy,
-                    controller.ChangeRegisterPassword, controller.ToggleRegisterPassword),
+                    controller.ChangeRegisterPassword, controller.ToggleRegisterPassword, "newPassword"),
                 AccountParts.SecretField("native.register.confirm-password", text("Register_ConfirmPassword"),
                     text("Register_ConfirmPasswordPlaceholder"), confirm, controller.ShowRegisterConfirm, !busy,
-                    controller.ChangeRegisterConfirm, controller.ToggleRegisterConfirm),
+                    controller.ChangeRegisterConfirm, controller.ToggleRegisterConfirm, "newPassword"),
                 new VStack("native.register.checks") { Children = [.. checks] },
             ],
         });

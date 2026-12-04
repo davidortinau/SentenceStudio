@@ -24,11 +24,11 @@ internal static class SkillsText
 /// The Skills list (source Features/Skills/SkillsView) on the shared SkillsCoordinator.
 /// </summary>
 /// <remarks>
-/// Add (+) is a toolbar action and Delete asks first in a sheet, as the source does.
-/// Waits for Next runtime: the system search field (searchable), the toolbar Show menu (R11),
-/// row swipe actions, and a confirmation dialog (R13). Until then the search is a TextField,
-/// Show is a segmented picker, Archive/Restore and Delete are under the open row's buttons, and
-/// the confirmation is a small sheet with the source's destructive Delete and Cancel.
+/// Show (a menu) and Add (+) are toolbar actions and Delete asks first in the system
+/// confirmation dialog, as the source does.
+/// Waits for Next runtime: the system search field (searchable) and row swipe actions. Until
+/// then the search is a TextField and Archive/Restore and Delete are under the open row's
+/// buttons.
 /// </remarks>
 internal sealed class SkillsListComponent(NextApplicationController controller) : Component
 {
@@ -39,36 +39,21 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         var text = NextApplicationController.Text;
         var skills = controller.Skills;
         if (skills is null)
-            return Confirmation("native.skills.delete.dialog", null, "native.skills.delete",
-                () => { }, () => { },
-                new Form("native.skills.screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Skills_Title") },
-                controller.Appearance.DangerButtonFill);
+            return Confirmation("native.skills.delete", null, () => { }, () => { },
+                new Form("native.skills.screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Skills_Title") });
         var state = skills.ListState;
         var ready = state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
         var sections = new List<Element>();
 
-        var tools = new List<Element>
+        sections.Add(new Section("native.skills.tools")
         {
-            new TextField("native.skills.search")
+            Children = [new TextField("native.skills.search")
             {
                 Placeholder = text("Common_Search"),
                 Value = state.Search,
                 Changed = skills.SetSearch,
-            },
-            new Picker("native.skills.show")
-            {
-                Title = text("Skills_Show"),
-                Style = "segmented",
-                Options =
-                [
-                    new PickerOption { Value = "active", Title = text("Skills_ShowActive") },
-                    new PickerOption { Value = "archived", Title = text("Skills_ShowArchived") },
-                ],
-                Selection = state.Archived ? "archived" : "active",
-                Changed = value => controller.RunSkills(() => skills.ShowArchivedAsync(value == "archived")),
-            },
-        };
-        sections.Add(new Section("native.skills.tools") { Children = [.. tools] });
+            }],
+        });
 
         if (state.FeedbackKey is { } feedback)
             sections.Add(new Section("native.skills.feedback.section")
@@ -98,21 +83,43 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             IsEnabled = ready && !state.Busy && !state.Archived,
             Action = () => controller.OpenSkillCreate(),
         };
+        // Source SkillsView.ShowMenu: the filter menu holds the Show picker (a checkmark on the
+        // collection shown); its symbol is filled while the archive shows.
+        var show = new Menu("native.skills.filters.open")
+        {
+            Title = text("Skills_Show"),
+            Symbol = state.Archived ? "line.3.horizontal.decrease.circle.fill"
+                : "line.3.horizontal.decrease.circle",
+            IconOnly = true,
+            IsEnabled = (ready || state.Archived) && !state.Busy,
+            Children = [new Picker("native.skills.show")
+            {
+                Title = text("Skills_Show"),
+                Style = "inline",
+                Options =
+                [
+                    new PickerOption { Value = "active", Title = text("Skills_ShowActive") },
+                    new PickerOption { Value = "archived", Title = text("Skills_ShowArchived") },
+                ],
+                Selection = state.Archived ? "archived" : "active",
+                Changed = value => controller.RunSkills(() => skills.ShowArchivedAsync(value == "archived")),
+            }],
+        };
         var pending = skills.PendingListDeleteTitle;
-        return Confirmation("native.skills.delete.dialog",
+        return Confirmation("native.skills.delete",
             pending is null ? null
                 : string.Format(CultureInfo.CurrentCulture, text("Skills_DeleteConfirm"), pending),
-            "native.skills.delete",
             () => controller.RunSkills(skills.ConfirmListDeleteAsync),
             skills.CancelListDelete,
             new Toolbar("native.skills.toolbar")
             {
-                Children = [page, new ToolbarItem("native.skills.add.item")
-                {
-                    Placement = "primaryAction", Children = [add]
-                }],
-            },
-            controller.Appearance.DangerButtonFill);
+                Children =
+                [
+                    page,
+                    new ToolbarItem("native.skills.show.item") { Placement = "primaryAction", Children = [show] },
+                    new ToolbarItem("native.skills.add.item") { Placement = "primaryAction", Children = [add] },
+                ],
+            });
     }
 
     private IEnumerable<Element> Rows(SkillsListState state, SkillsCoordinator skills,
@@ -228,43 +235,32 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
     }
 
     /// <summary>
-    /// Stands in for the source confirmation dialog (R13): a small sheet over the page, shown
-    /// while a delete waits, with a destructive Delete and Cancel. A swipe down cancels.
-    /// The sheet keeps one key, so the page updates in place.
+    /// Source SystemDeleteDialog / ConfirmationDialog(page, message): the system confirmation
+    /// dialog over <paramref name="page"/>, titled with the message, with a destructive
+    /// <paramref name="confirmTitle"/> (Delete by default) and Cancel. Their identifiers are
+    /// "{key}.confirm" and "{key}.cancel". A dismissal (a tap outside the popover) cancels.
+    /// The dialog is always there with one key, so the page updates in place.
     /// </summary>
-    internal static Sheet Confirmation(string id, string? message, string actionId,
-        Action confirm, Action cancel, Element page, SourceColorPair danger)
+    internal static ConfirmationDialog Confirmation(string key, string? message,
+        Action confirm, Action cancel, Element page, string? confirmTitle = null)
     {
         var text = NextApplicationController.Text;
-        return new Sheet(id)
+        return new ConfirmationDialog(key)
         {
-            Destination = message is null ? null : new VStack(id + ".content")
+            Title = message ?? string.Empty,
+            IsPresented = message is not null,
+            Actions =
+            [
+                new DialogAction { Identifier = "confirm", Title = confirmTitle ?? text("Common_Delete"), Role = "destructive" },
+                new DialogAction { Identifier = "cancel", Title = text("Common_Cancel"), Role = "cancel" },
+            ],
+            Selected = id =>
             {
-                Children =
-                [
-                    new Text(id + ".message") { Value = message },
-                    new ActionButton(actionId + ".confirm")
-                    {
-                        Title = text("Common_Delete"),
-                        Role = "destructive",
-                        Style = "borderedProminent",
-                        TintLight = danger.Light,
-                        TintDark = danger.Dark,
-                        FullWidth = true,
-                        Action = confirm,
-                    },
-                    new ActionButton(actionId + ".cancel")
-                    {
-                        Title = text("Common_Cancel"),
-                        Role = "cancel",
-                        Style = "bordered",
-                        FullWidth = true,
-                        Action = cancel,
-                    },
-                ],
+                if (id == "confirm")
+                    confirm();
+                else
+                    cancel();
             },
-            Detents = "height:220",
-            DragIndicator = "visible",
             Dismissed = _ => cancel(),
             Children = [page],
         };
@@ -275,24 +271,24 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
 /// The skill editor (source Features/Skills/SkillProfileFormView) on the shared SkillsCoordinator.
 /// </summary>
 /// <remarks>
-/// Save, Archive/Restore and Delete are toolbar actions, as the source does.
-/// Waits for Next runtime: a confirmation dialog (R13). Until then the confirmation is a small
-/// sheet.
+/// Save, Archive/Restore and Delete are toolbar actions, and Delete asks first in the system
+/// confirmation dialog, as the source does.
 /// </remarks>
 internal sealed class SkillFormComponent(NextApplicationController controller, bool creating) : Component
 {
     // A component root keeps one key, so add and edit are separate instances.
     private string ScreenId => creating ? "native.skills.add.screen" : "native.skills.edit.screen";
 
+    // Source ApplicationScene: the edit dialog is "native.skills.edit.delete" (.confirm/.cancel).
+    private string DialogId => creating ? "native.skills.add.delete" : "native.skills.edit.delete";
+
     protected override Element Body()
     {
         var text = NextApplicationController.Text;
         var skills = controller.Skills;
         if (skills is not { IsFormOpen: true } || skills.FormState.Creating != creating)
-            return SkillsListComponent.Confirmation(ScreenId + ".delete", null,
-                "native.skills.edit.delete", () => { }, () => { },
-                new Form(ScreenId) { TabBarHidden = true, BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") },
-                controller.Appearance.DangerButtonFill);
+            return SkillsListComponent.Confirmation(DialogId, null, () => { }, () => { },
+                new Form(ScreenId) { TabBarHidden = true, BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") });
         var state = skills.FormState;
         var busy = state.Phase is SkillFormPhase.Saving or SkillFormPhase.Deleting;
         var editable = state.Phase is SkillFormPhase.Creating
@@ -393,13 +389,11 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
                 {
                     Placement = "primaryAction", Children = [action]
                 }));
-        return SkillsListComponent.Confirmation(ScreenId + ".delete",
+        return SkillsListComponent.Confirmation(DialogId,
             skills.IsDeleteConfirmationPresented && !skills.IsDeletePending
                 ? text("SkillEdit_DeleteMessage") : null,
-            "native.skills.edit.delete",
             () => controller.RunSkills(skills.ConfirmDeleteAsync), skills.CancelDelete,
-            new Toolbar(ScreenId + ".toolbar") { Children = [.. toolbar] },
-            controller.Appearance.DangerButtonFill);
+            new Toolbar(ScreenId + ".toolbar") { Children = [.. toolbar] });
     }
 
     // Source SkillProfileFormView: Archive or Restore and Delete are icons (titled for
