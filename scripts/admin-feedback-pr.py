@@ -191,7 +191,7 @@ FOLLOW_UP = "feedback-follow-up"
 FOLLOW_UP_ORDER = ("rest", "safety", "broken", "learner")
 GITHUB_FROM = "2026-11-19T02:00:00Z"
 WINDOW_SLACK = 300
-HOLD_LABELS = ("go:no", "go:needs-research", "type:spike", "type:epic")
+HOLD_LABELS = ("go:no", "go:needs-research", "type:spike", "type:epic", "hold:swiftui-rewrite")
 # Not passed: a check that was cancelled or is waiting for someone proved nothing.
 RED = ("failure", "timed_out", "startup_failure", "cancelled", "action_required", "stale")
 POLL_SECONDS = 30

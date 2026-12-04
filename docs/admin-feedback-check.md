@@ -389,6 +389,22 @@ unattended end to end. The script's tests run it against stand-ins for Azure, th
 GitHub. If a step fails the reply says which, and each step is the script the runbook names,
 so it can be finished by hand.
 
+### While the SwiftUI bridge is rewritten
+
+The Captain has a separate job rewriting the SwiftUI bridge (2026-12-04). While the file
+`state/swiftui-freeze` exists:
+
+- sessions change nothing under `src/SentenceStudio.Native.iOS/` or `src/SentenceStudio.Native.macOS/`,
+  nothing in the bridge and no bridge version pin (their prompt says so); shared code is fine;
+- an issue that cannot be resolved without them is diagnosed, not fixed: the reply's second line is
+  `Waits for the SwiftUI bridge rewrite`, and the runner labels the issue `hold:swiftui-rewrite`,
+  which keeps it out of the queue;
+- no pull request that changes those folders is merged with nobody asked;
+- no bridge version is packed.
+
+When the rewrite is integrated: delete `state/swiftui-freeze`, then remove `hold:swiftui-rewrite`
+and `feedback-attempted` from the held issues to have them worked.
+
 ### The fuzz pass after a release
 
 A `/release` that deployed (`all` or `azure`, ended with code 0) leaves `state/fuzz-due` holding

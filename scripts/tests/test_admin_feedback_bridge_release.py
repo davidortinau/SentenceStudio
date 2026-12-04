@@ -425,13 +425,15 @@ class RunnerStepTests(unittest.TestCase):
 
     CHECK = SCRIPT.parent / "admin-feedback-check.sh"
 
-    def run_step(self, release_script):
+    def run_step(self, release_script, frozen=False):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         root = Path(folder.name).resolve()
         (root / "scripts").mkdir()
         (root / "out" / "state").mkdir(parents=True)
         (root / "scripts" / "admin-feedback-bridge-release.sh").write_text(release_script, encoding="utf-8")
+        if frozen:
+            (root / "out" / "state" / "swiftui-freeze").write_text("", encoding="utf-8")
         text = self.CHECK.read_text(encoding="utf-8")
         start = text.index("BRIDGE_RELEASED=no\nbridge_release() {")
         step = text[start:text.index("\n}\n", start) + 3]
@@ -448,6 +450,10 @@ echo "released=$BRIDGE_RELEASED notify=$NOTIFY"
         calls = (out / "calls").read_text(encoding="utf-8").split() if (out / "calls").exists() else []
         err = (out / "state" / "bridge-release.err")
         return done.stdout.strip(), (out / "run.md").read_text(encoding="utf-8"), calls, err.read_text(encoding="utf-8") if err.exists() else None
+
+    def test_nothing_is_packed_while_the_bridge_is_rewritten(self):
+        said, summary, calls, err = self.run_step('echo "0.1.0-preview.8 abc1234"\n', frozen=True)
+        self.assertEqual((said, summary, calls, err), ("released=no notify=no", "", [], None))
 
     def test_nothing_due_costs_the_pass_nothing(self):
         said, summary, calls, err = self.run_step('[ "$1" = due ] || echo "BRIDGE: must not run"\n')

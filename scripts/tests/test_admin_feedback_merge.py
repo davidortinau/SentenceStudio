@@ -115,6 +115,16 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(self.why(base="release"), "not into main")
         self.assertEqual(self.why(running=671), "a session is working on it")
 
+    def test_ios_views_wait_while_the_swiftui_bridge_is_rewritten(self):
+        ios = [changed("src/SentenceStudio.Native.iOS/Features/Activities/QuizScreen.cs")]
+        shared = [changed("src/SentenceStudio.Native/Features/Quiz/QuizPresenter.cs")]
+        freeze = self.dir / "freeze"
+        with mock.patch.object(merge, "SWIFTUI_FREEZE", freeze):
+            self.assertEqual(merge.allowed(ios), "")
+            freeze.write_text("", encoding="utf-8")
+            self.assertEqual(merge.allowed(ios), "it changes iOS or macOS views while the SwiftUI bridge is being rewritten")
+            self.assertEqual(merge.allowed(shared), "")
+
     def test_only_source_tests_and_plain_documents_as_github_lists_them(self):
         fine = [changed("src/SentenceStudio.UI/Pages/Quiz.razor", deletions=9), changed("src/SentenceStudio.Shared/Resources/Strings/AppResources.ko.resx"),
                 changed("tests/SentenceStudio.UI.Tests/QuizTests.cs"), changed("tests/SentenceStudio.UI.Tests/NewTests.cs", "added"),

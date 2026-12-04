@@ -315,6 +315,8 @@ stop_keeping_status() {
 BRIDGE_RELEASED=no
 bridge_release() {
   local due line err="$OUT/state/bridge-release.err"
+  # The bridge is being rewritten elsewhere: nothing of it is packed from here meanwhile.
+  [ -f "$OUT/state/swiftui-freeze" ] && return 0
   due="$(/bin/bash "$ROOT/scripts/admin-feedback-bridge-release.sh" due 2> "$err")" && rm -f "$err"
   [ -n "$due" ] || return 0
   # The status issue says that it is packing from its keeper's next rewrite on.
@@ -567,6 +569,14 @@ auto_merge() {
 RELEASED=no
 RELEASE_WAITING="$OUT/state/release-waiting"
 FUZZ_DUE="$OUT/state/fuzz-due"
+# Present while the SwiftUI bridge is being rewritten (Captain, 2026-12-04): sessions leave the
+# iOS and macOS views and the bridge alone, and defer an issue that needs them.
+SWIFTUI_FREEZE="$OUT/state/swiftui-freeze"
+SWIFTUI_DEFERRED="Waits for the SwiftUI bridge rewrite"
+swiftui_rule() {
+  [ -f "$SWIFTUI_FREEZE" ] || return 0
+  printf '%s' " The SwiftUI bridge is being rewritten, so for now: change nothing under src/SentenceStudio.Native.iOS/ or src/SentenceStudio.Native.macOS/, nothing in the bridge (~/work/Microsoft.SwiftUI or a clone of it) and no bridge version pin. Shared code (src/SentenceStudio.Native/, the web, the API) is fine. If the issue cannot be resolved without those, change nothing, open no pull request, and reply \"RESULT: diagnosed\" with the next line exactly \"$SWIFTUI_DEFERRED\" followed by what the change would be."
+}
 # Where scripts/admin-feedback-release.sh builds what it deploys (its TREE).
 RELEASE_TREE="${FEEDBACK_RELEASE_TREE:-$HOME/work/copilot-worktrees/SentenceStudio/release}"
 release_at_his_word() {
@@ -1845,7 +1855,7 @@ follow_up_stage() {
   as_session /bin/sh -c 'printf "\n## Follow-up pass, %s\n\n" "$2" >> "$1"' sh "$log" "$(his_time '%Y-%m-%d %-I:%M %p %Z')"
   there "$reports" && codes=" The codes of the reports the issue names are in the file $reports: the output of scripts/admin-api.sh sam-show, which you cannot run here."
   local task; task="$(pass_task "$asked")"
-  local prompt="Continue your work on pull request #$pr of $REPO ($url), which resolves issue #$issue. $task First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main, and the ones in this worktree are this branch's, which may be older or changed by it), including the section \"A follow-up pass\" of the second: together they are your instructions.$rules You are in your own git worktree on the branch $branch, at the pull request's head. Add to the activity log in the file $log, under the heading already written for this pass; do not rewrite what earlier passes logged.$codes Deliver by pushing to the same branch and updating the pull request, as those instructions say. The pull request is a draft while you work, so that it cannot be merged under you; leave it one, the runner makes it ready again. What this pull request leaves for later is the list in the file $next, as earlier passes left it: bring it up to date before your final reply, as the section \"Next\" says. The proof of the fix is in the file $proof (the section \"The proof\" of those instructions; there is none yet if the file is missing): write it, or bring it up to date, before your final reply. The runner runs it with and without the fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: stuck\" or \"RESULT: failed\"."
+  local prompt="Continue your work on pull request #$pr of $REPO ($url), which resolves issue #$issue. $task First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main, and the ones in this worktree are this branch's, which may be older or changed by it), including the section \"A follow-up pass\" of the second: together they are your instructions.$rules You are in your own git worktree on the branch $branch, at the pull request's head. Add to the activity log in the file $log, under the heading already written for this pass; do not rewrite what earlier passes logged.$codes Deliver by pushing to the same branch and updating the pull request, as those instructions say. The pull request is a draft while you work, so that it cannot be merged under you; leave it one, the runner makes it ready again. What this pull request leaves for later is the list in the file $next, as earlier passes left it: bring it up to date before your final reply, as the section \"Next\" says. The proof of the fix is in the file $proof (the section \"The proof\" of those instructions; there is none yet if the file is missing): write it, or bring it up to date, before your final reply. The runner runs it with and without the fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: stuck\" or \"RESULT: failed\".$(swiftui_rule)"
 
   start_session_docker
   started=$(date +%s)
@@ -2054,7 +2064,7 @@ fix_stage() {
   status
   there "$reports" && codes=" The codes of the reports the issue names are in the file $reports: the output of scripts/admin-api.sh sam-show, which you cannot run here."
 
-  local prompt="Work GitHub issue #$issue of $REPO to a resolution, as far as you can go. $origin First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main): together they are your instructions, including how far to go and where you must stop. You are in your own git worktree on the branch $branch, made from origin/main. Keep your activity log, as you go, in the file $log.$codes Deliver through a pull request as those instructions say. The appetite is $APPETITE (the section \"How wide to go\"). When you open one, write what it leaves for later to the file $next, as the section \"Next\" says, and write the proof of your fix to the file $proof before your final reply, as the section \"The proof\" of those instructions says: the runner runs it with and without your fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: diagnosed\", \"RESULT: stuck\" or \"RESULT: failed\"."
+  local prompt="Work GitHub issue #$issue of $REPO to a resolution, as far as you can go. $origin First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main): together they are your instructions, including how far to go and where you must stop. You are in your own git worktree on the branch $branch, made from origin/main. Keep your activity log, as you go, in the file $log.$codes Deliver through a pull request as those instructions say. The appetite is $APPETITE (the section \"How wide to go\"). When you open one, write what it leaves for later to the file $next, as the section \"Next\" says, and write the proof of your fix to the file $proof before your final reply, as the section \"The proof\" of those instructions says: the runner runs it with and without your fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: diagnosed\", \"RESULT: stuck\" or \"RESULT: failed\".$(swiftui_rule)"
 
   start_session_docker
   started=$(date +%s)
@@ -2082,6 +2092,12 @@ fix_stage() {
   stop_session_processes
   # It has had its go, whatever came of it: it is not picked again until someone asks.
   gh issue edit "$issue" --repo "$REPO" --add-label feedback-attempted >/dev/null 2>&1 || true
+  # Deferred for the bridge rewrite: held, so it is easy to find and give back afterwards.
+  if [ -f "$SWIFTUI_FREEZE" ] && grep -qxF "$SWIFTUI_DEFERRED" "$reply" 2>/dev/null; then
+    gh label create hold:swiftui-rewrite --repo "$REPO" --color c5def5 \
+      --description "Needs iOS/macOS views or the bridge: waits for the SwiftUI bridge rewrite" >/dev/null 2>&1 || true
+    gh issue edit "$issue" --repo "$REPO" --add-label hold:swiftui-rewrite >/dev/null 2>&1 || true
+  fi
   rm -f "$INFLIGHT"
   [ -s "$errors" ] || rm -f "$errors"
   NOTIFY=yes
