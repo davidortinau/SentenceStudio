@@ -8,7 +8,7 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Features.LearningResources;
 
 /// <summary>
-/// The Resource form's vocabulary (Captain 2026-11-13): each word is a native Form row, swiped
+/// The Resource form's vocabulary: each word is a native Form row, swiped
 /// left to remove; an existing resource imports in bulk from a sheet, a new one in place.
 /// </summary>
 internal static class LearningResourceVocabularyView

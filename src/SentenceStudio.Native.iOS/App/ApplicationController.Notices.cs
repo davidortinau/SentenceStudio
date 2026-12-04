@@ -9,7 +9,7 @@ using SentenceStudio.Native.Notices;
 namespace SentenceStudio.Native.iOS.App;
 
 /// <summary>
-/// System notices in Sam (Captain, 2026-11-30): the unread count on Sam's entries and on the
+/// System notices in Sam: the unread count on Sam's entries and on the
 /// bell in his header, the notifications page (pushed over the chat, or alone when Sam cannot
 /// be reached), the Sync now button and the toast that announces a new notice.
 /// </summary>

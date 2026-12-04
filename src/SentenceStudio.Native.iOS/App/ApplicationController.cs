@@ -665,7 +665,7 @@ internal sealed partial class ApplicationController : IDisposable
 
     /// <summary>
     /// The Settings sidebar: the profile row first (iOS Settings starts with your name), then the
-    /// settings pages. Sign out is at the bottom of Profile (Captain 2026-11-15).
+    /// settings pages. Sign out is at the bottom of Profile.
     /// </summary>
     internal SwiftView RenderSettingsSidebar(SourceUiStyle style) =>
         SettingsView.Sidebar(style, Text, _profileSummary, _settingsPage,

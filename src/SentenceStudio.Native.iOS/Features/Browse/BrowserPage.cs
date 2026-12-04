@@ -27,7 +27,7 @@ internal static class BrowserPage
             ? measured : style.ViewportWidth;
 
     /// <summary>
-    /// The wide filter column: about a third of the window (Captain 2026-11-09), at least 280
+    /// The wide filter column: about a third of the window, at least 280
     /// points and at most 400 so the results keep the rest. Larger text widens it in proportion
     /// (up to half the window) so its sort buttons and menus keep their words.
     /// </summary>
@@ -74,7 +74,7 @@ internal static class BrowserPage
     // ------------------------------------------------------------------ toolbar icons
 
     /// <summary>
-    /// Add (+): the same plain toolbar icon on every browse page (Captain 2026-11-10), last in the
+    /// Add (+): the same plain toolbar icon on every browse page, last in the
     /// row. Its action must not depend on the state it was built with (the page updates in place).
     /// </summary>
     internal static SwiftView AddButton(string prefix, string label, Action add, bool enabled)
@@ -87,7 +87,7 @@ internal static class BrowserPage
     }
 
     /// <summary>
-    /// The grid/list switch, showing the layout a tap switches to (Captain 2026-11-09). Its
+    /// The grid/list switch, showing the layout a tap switches to. Its
     /// action reads the mode when tapped.
     /// </summary>
     internal static SwiftView ViewToggle(string prefix, bool listMode, Action toggle,
@@ -118,7 +118,7 @@ internal static class BrowserPage
     }
 
     /// <summary>
-    /// Filters as a native menu from the toolbar (Captain 2026-11-12: "a native menu popover
+    /// Filters as a native menu from the toolbar ("a native menu popover
     /// like the native apps"): Sort, then one submenu per filter with a checkmark on its choice,
     /// applied at once, and Clear All Filters while one is on. The symbol is filled while a
     /// filter is on.
@@ -209,7 +209,7 @@ internal static class BrowserPage
 
     // ------------------------------------------------------------------ filter fields
 
-    /// <summary>Added and Updated, the chosen one marked with its direction (Captain 2026-11-09).</summary>
+    /// <summary>Added and Updated, the chosen one marked with its direction.</summary>
     internal static SwiftView SortField(string prefix, string field, bool descending,
         SourceUiStyle style, Func<string, string> text, Action<string> changed)
     {
@@ -290,7 +290,7 @@ internal static class BrowserPage
 
     /// <summary>
     /// What a narrow page's system search field shows and reports: the words, and the active
-    /// filters as search tokens inside the field (Captain 2026-11-12: "I want the native way").
+    /// filters as search tokens inside the field ("I want the native way").
     /// Its actions must not depend on the state they were built with (the page updates in place).
     /// </summary>
     internal sealed record PageSearch(string Placeholder, string Text, Action<string> Changed,
@@ -305,7 +305,7 @@ internal static class BrowserPage
     /// <param name="search">Null leaves the page without search (its list cannot be searched now).</param>
     /// <param name="list">
     /// The items as a native List (rows, swipe actions) in place of the scrolling column
-    /// (Captain 2026-11-12: native lists; the grid stays a lazy grid in the scroll).
+    /// (native lists; the grid stays a lazy grid in the scroll).
     /// </param>
     internal static SwiftView SingleColumn(string prefix, IEnumerable<SwiftView> children,
         double width, PageSearch? search, SourceUiStyle? list = null)

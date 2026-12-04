@@ -792,7 +792,7 @@ public sealed class ImportContentCoordinator : IDisposable
         Notify(redraw: true);
     }
 
-    /// <summary>The learner's next action clears the banners (Captain, 2026-11-02).</summary>
+    /// <summary>The learner's next action clears the banners.</summary>
     public void DismissMessages()
     {
         if (_messages.IsEmpty)

@@ -49,7 +49,7 @@ internal sealed partial class ApplicationScene
         _libraryRoot = _libraryListSlot
             .WithNavigationTitle(_app.Localize("Nav_Library"))
             .WithInlineNavigationTitle();
-        // The Library as a split view (Captain 2026-11-12): its four places in the sidebar,
+        // The Library as a split view: its four places in the sidebar,
         // the open place's list in the middle and the open item on the right. A compact width
         // (a slab iPhone, the folded iPhone Duo) collapses it to one column at a time.
         _librarySplit = new LibrarySplitNavigation(_libraryRoot, LibraryPlaceRoutes,
@@ -154,7 +154,7 @@ internal sealed partial class ApplicationScene
 
 
     /// <summary>
-    /// The quick-add grid below the rows (Captain 2026-11-06): one icon-and-label button per
+    /// The quick-add grid below the rows: one icon-and-label button per
     /// create flow (<see cref="ApplicationController.LibraryQuickAddItems"/>).
     /// </summary>
     private SwiftView? QuickAddGrid()

@@ -11,7 +11,7 @@ namespace SentenceStudio.Native.iOS.Features.Activities;
 /// SwiftUI Conversation (source Conversation.razor). Toolbar scenario and
 /// language menus; persona and learner bubbles with grammar corrections,
 /// comprehension and Listen; reply-pending indicator; Playing audio / Stop bar.
-/// The composer follows Messages (Captain, 2026-11-06): a round quick-phrases
+/// The composer follows Messages: a round quick-phrases
 /// button before a capsule text field, Return sends (no Send button), and the
 /// waveform button inside the field starts voice mode. While voice runs, a
 /// voice panel (status, input level, the voice pace menu, End) takes the
@@ -306,7 +306,7 @@ internal sealed class ConversationScreen : IActivityScreen
     }
 
     /// <summary>
-    /// Voice pace (Captain, 2026-11-06): the partner's speaking speed and the pause before it
+    /// Voice pace: the partner's speaking speed and the pause before it
     /// answers, each a titled section with the current choice checked.
     /// </summary>
     private SwiftView PaceMenu(NativeConversationState state, SourceUiStyle style, Func<string, string> text)
@@ -378,7 +378,7 @@ internal sealed class ConversationScreen : IActivityScreen
                 yield return notices;
     }
 
-    /// <summary>Scenario: a toolbar menu (Captain, 2026-11-06) instead of the source picker above the chat.</summary>
+    /// <summary>Scenario: a toolbar menu instead of the source picker above the chat.</summary>
     private SwiftView ScenarioMenu(NativeConversationState state, Func<string, string> text)
     {
         var selected = state.ActiveScenarioId ?? state.Scenarios[0].Id;

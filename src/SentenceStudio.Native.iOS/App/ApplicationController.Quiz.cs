@@ -204,7 +204,7 @@ internal sealed partial class ApplicationController
             SelectChoice: value =>
             {
                 // An audio answer letter can be picked at once, like the source
-                // (Captain, 2026-11-03); the presenter accepts any shown option.
+                //; the presenter accepts any shown option.
                 if (_busy || _quizState.Phase != NativePhase.Ready
                     || !_quizState.CanSubmit)
                     return;
@@ -385,7 +385,7 @@ internal sealed partial class ApplicationController
     /// turn autoplays (<see cref="NativeQuizState.AutoPlayPending"/>: once, after a requested
     /// photo is drawn, with no overlay or sentence shortcut); the head only reports it, one
     /// request at a time, beside the quiz rather than as a busy action, as the source starts
-    /// PlayWordAudio without awaiting it (Captain, 2026-11-06: see the quiz, then hear it).
+    /// PlayWordAudio without awaiting it (see the quiz, then hear it).
     /// </summary>
     private void OnQuizPromptAppeared(string turnId)
     {

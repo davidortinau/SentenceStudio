@@ -59,7 +59,7 @@ internal static partial class VocabularyWordEditView
             notices.Add(NativeForm.Notice(style, text(error), "native.vocabulary.edit.error",
                 error: true));
         // "Save or undo your changes": both actions sit under the message, since beside the
-        // list the editor has no Back to undo with (Captain 2026-11-14: "There is no save or
+        // list the editor has no Back to undo with ("There is no save or
         // cancel button to do this").
         if (state.ErrorKey == VocabularyBrowser.SaveBeforeOpeningAnotherKey
             && state is { Detail: not null, Draft: not null, Creating: false })

@@ -4,7 +4,7 @@ using SentenceStudio.Native;
 namespace SentenceStudio.Native.Features.Vocabulary;
 
 /// <summary>
-/// The list's swipe Delete (Captain 2026-11-12: Library lists are native lists with swipe
+/// The list's swipe Delete (Library lists are native lists with swipe
 /// Delete and Study). It asks first, like the editor's Delete (source showDeleteConfirm and its
 /// message), then removes the word through the same owner-scoped store delete, so the server's
 /// rules (a word others or Minimal Pairs answers use is kept) and sync apply unchanged.

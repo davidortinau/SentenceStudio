@@ -31,7 +31,7 @@ internal static class ApplicationFormRoutes
     /// running the stack refuses a pop ("Back navigation is disabled while this operation is in
     /// progress"), and the action that closed the page is still running when Study announces
     /// its reload and the scene is drawn again. The pop waits for the update that follows the
-    /// action's end, which always comes (Captain's phone, 2026-11-30: Done on the quiz was
+    /// action's end, which always comes (Done on the quiz was
     /// shown as an unknown error on Study).
     /// </summary>
     internal static bool MustWaitToPopClosedPage(bool canNavigateBack, int depth) =>

@@ -103,5 +103,17 @@ class CSharpRuleTests(unittest.TestCase):
         self.assertEqual(self.check('prefs.Get("enable_automatic_data_recovery", false);\n'), [])
 
 
+class HistoryCommentTests(unittest.TestCase):
+    def test_a_dated_attribution_or_a_date_in_a_comment_is_found(self):
+        self.assertEqual(rules.check_text("// Words stay hidden (Captain, 2026-11-06).\nvar x = 1;\n", csharp=True),
+                         [(1, "history-comment")])
+        self.assertEqual(rules.check_text("    /// Seen on the phone 2026-11-30.\n", csharp=True), [(1, "history-comment")])
+
+    def test_the_reason_alone_and_dates_in_code_are_not(self):
+        self.assertEqual(rules.check_text("// Only the server decides word owners.\n", csharp=True), [])
+        self.assertEqual(rules.check_text('var since = DateOnly.Parse("2026-11-06");\n', csharp=True), [])
+        self.assertEqual(rules.check_text("// Ask the Captain before installing on his phone.\n", csharp=True), [])
+
+
 if __name__ == "__main__":
     unittest.main()

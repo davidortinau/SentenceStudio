@@ -792,7 +792,7 @@ public class DeterministicPlanBuilder
             }
         }
 
-        // STEP 5: A session longer than the four steps can fill (Captain, 2026-11-17: "I have 45
+        // STEP 5: A session longer than the four steps can fill ("I have 45
         // minutes today", and a 45-minute default). Sessions up to that length come out exactly as
         // before. Above it every block but the review grows to a longer block, then one more
         // production activity of a different kind joins (a second Writing would repeat the same

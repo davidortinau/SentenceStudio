@@ -8,7 +8,7 @@ namespace SentenceStudio.Api.Tests.Data;
 /// <summary>
 /// The legacy multi-user backfill guesses owners (the first profile, or one with the same
 /// language). On the server every learner shares the database, and /auth, which runs it, is open
-/// to anyone, so it must never run there (AGENTS.md, Owner scoping).
+/// to anyone, so it must never run there (AGENTS.md, Data, owners and migrations).
 /// </summary>
 public sealed class MultiUserBackfillServerTests
 {

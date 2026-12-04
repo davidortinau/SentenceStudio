@@ -34,7 +34,7 @@ public sealed class AdminStepUpService
     /// <summary>The request header a proof travels in.</summary>
     public const string HeaderName = "X-Admin-Proof";
 
-    /// <summary>How long a proof lasts (the Captain's default, 2026-11-15).</summary>
+    /// <summary>How long a proof lasts.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     private const string Purpose = "SentenceStudio.Api.Admin.StepUp.v1";

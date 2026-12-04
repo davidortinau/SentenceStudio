@@ -677,7 +677,7 @@ public sealed class NativeTranslationPresenter(
             var next = change(_state);
             if (ReferenceEquals(next, _state))
                 return State;
-            // A message stays until the learner's next action (Captain, 2026-11-02).
+            // A message stays until the learner's next action.
             if (next.Notice is not null && ReferenceEquals(next.Notice, _state.Notice))
                 next = next with { Notice = null };
             return Publish(next);

@@ -59,7 +59,7 @@ internal sealed record VocabularyDuplicatePanel(
     internal NativeVocabularyDuplicateAiSuggestion? SuggestionFor(NativeVocabularyDuplicateGroup group) =>
         AiSuggestions?.GetValueOrDefault(group.NormalizedTerm);
 
-    /// <summary>The copy is chosen for its group's Merge (Captain 2026-11-14: "merge some ... but not all").</summary>
+    /// <summary>The copy is chosen for its group's Merge ("merge some ... but not all").</summary>
     internal bool IsIncluded(NativeVocabularyDuplicateWord word) => Excluded?.Contains(word.Id) != true;
 
     /// <summary>
@@ -645,7 +645,7 @@ internal sealed class VocabularyDuplicateFinder
     }
 
     /// <summary>
-    /// Merge all: every safe group in one step (Captain 2026-11-14: "I almost always do all of
+    /// Merge all: every safe group in one step ("I almost always do all of
     /// them at once with no review"), then scans again. A page focused on one term merges only
     /// its own safe group. Null when there is nothing safe or something is already running.
     /// </summary>
@@ -1042,7 +1042,7 @@ internal sealed class VocabularyDuplicateFinder
             .ToArray();
 
     /// <summary>
-    /// What a copy shows under its meaning: its language and kind (Captain 2026-11-14: "I need to
+    /// What a copy shows under its meaning: its language and kind ("I need to
     /// see language too"), its base form when the copies' differ, then its memory aids, so the
     /// learner sees what a merge keeps.
     /// </summary>

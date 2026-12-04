@@ -11,7 +11,7 @@ namespace SentenceStudio.Api.Tests.Migrations;
 /// Every model change has its PostgreSQL migration. The hosts ignore EF's own startup check
 /// (PendingModelChangesWarning) because the legacy timestamp switch they all set makes every
 /// DateTime column differ from the snapshot; this is that check without those differences, over
-/// the whole model, so a missing migration still fails (AGENTS.md, Migrations and sync).
+/// the whole model, so a missing migration still fails (AGENTS.md, Data, owners and migrations).
 /// </summary>
 public sealed class ApplicationModelDriftTests
 {

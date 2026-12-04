@@ -159,7 +159,7 @@ internal static class VocabularyDuplicatesView
     /// <summary>
     /// A group to review, titled by its term: what merging would lose (a warning symbol and
     /// words, not color alone), its copies with the keeper first, then Merge and Skip. With three
-    /// or more copies each copy is a choice (Captain 2026-11-14: "merge some matching duplicates
+    /// or more copies each copy is a choice ("merge some matching duplicates
     /// but not all"): Merge folds the chosen ones into the first chosen copy.
     /// </summary>
     private static SwiftView ReviewGroup(VocabularyDuplicatePanel panel,
@@ -222,7 +222,7 @@ internal static class VocabularyDuplicatesView
     }
 
     /// <summary>
-    /// A copy's row with Edit beside it (Captain 2026-11-14: "go directly to a vocabulary word so
+    /// A copy's row with Edit beside it ("go directly to a vocabulary word so
     /// that I can modify the entry"; the word editor opens above the page) and, on every copy but
     /// the keeper, Keep This. Each is its own bordered button, so a tap on the copy itself still
     /// chooses it.

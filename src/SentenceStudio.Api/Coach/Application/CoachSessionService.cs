@@ -3028,7 +3028,7 @@ public sealed class CoachSessionService : ICoachSessionService
             .GetTurnEmbargoAsync(userProfileId, turn, cancellationToken)
             .ConfigureAwait(false);
 
-        // What the learner asks for directly is not kept from them (Captain, 2026-11-20): a word
+        // What the learner asks for directly is not kept from them: a word
         // or a meaning they wrote in this message is theirs to have repeated.
         if (!string.IsNullOrWhiteSpace(writtenByLearner))
         {

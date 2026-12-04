@@ -74,7 +74,7 @@ public sealed partial class NativeDashboardPresenter(
     /// <summary>
     /// Reads the Vocabulary counts again and nothing else (no plan, no sync): the learner comes
     /// back to Study after changing word statuses, deleting or adding words elsewhere in the
-    /// app (Captain 2026-11-14: "the counts on the dashboard aren't updating"). While a full
+    /// app ("the counts on the dashboard aren't updating"). While a full
     /// load is running it does nothing, since that load reads the counts itself.
     /// </summary>
     public async Task<NativeDashboardState> RefreshVocabularyAsync(CancellationToken cancellationToken = default)

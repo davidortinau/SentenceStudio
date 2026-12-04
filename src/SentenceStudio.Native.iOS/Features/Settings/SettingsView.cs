@@ -9,7 +9,7 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Features.Settings;
 
 /// <summary>
-/// The Settings tab as iOS Settings is laid out (Captain 2026-11-15): a sidebar of pages (the
+/// The Settings tab as iOS Settings is laid out: a sidebar of pages (the
 /// profile row first, Appearance, Voice &amp; Quiz, Learning mode, the Learning Coach, then
 /// Sign Out) beside the chosen page's grouped Form (the native form pattern, 2026-11-13). In a
 /// compact width the sidebar is the list and a page is pushed over it.

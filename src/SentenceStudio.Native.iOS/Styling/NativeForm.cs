@@ -6,7 +6,7 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 namespace SentenceStudio.Native.iOS.Styling;
 
 /// <summary>
-/// The native form pattern (Captain 2026-11-13: the Resource form, departure 84, approved and
+/// The native form pattern (the Resource form, departure 84, approved and
 /// applied to every form): a grouped SwiftUI Form of Sections; a short field is a
 /// LabeledContent row (its label beside it, an empty one prompting Required or Optional); a
 /// long text is a Section with its label as the header and a text editor as the row; a value

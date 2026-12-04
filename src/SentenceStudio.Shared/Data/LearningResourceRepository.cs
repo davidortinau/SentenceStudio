@@ -766,7 +766,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                     }
 
                     // The resource's links cascade with it; its words, and the learner's progress
-                    // and history on them, stay. Under the owner-only rule (Captain 2026-11-06) a
+                    // and history on them, stay. Under the owner-only rule a
                     // word stays in its owner's vocabulary when its last resource goes, so its
                     // history stays with it. The orphan sweep that deleted that progress here
                     // (Brot incident, 2026-06-12) is retired (review of bf701c42, finding 3): the

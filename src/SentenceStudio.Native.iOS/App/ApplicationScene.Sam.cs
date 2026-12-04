@@ -444,7 +444,7 @@ internal sealed partial class ApplicationScene
 
     /// <summary>
     /// Sam cannot be reached and there are notifications: they are the panel's only page, with
-    /// Close in its bar (Captain, 2026-11-30). The chat is not built behind it.
+    /// Close in its bar. The chat is not built behind it.
     /// </summary>
     private void UpdateNoticesAlone()
     {

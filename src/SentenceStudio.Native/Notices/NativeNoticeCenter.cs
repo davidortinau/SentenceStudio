@@ -20,7 +20,7 @@ public enum NativeNoticeSeverity { Info, Warning }
 public enum NativeNoticeAction { SyncNow }
 
 /// <summary>
-/// One system notice (Captain, 2026-11-30: system messages live in Sam, not on the screens).
+/// One system notice (system messages live in Sam, not on the screens).
 /// <see cref="Key"/> is stable per subject ("sync.waiting"): raising the same key again updates
 /// the notice instead of adding one. <see cref="Active"/> marks a condition that is still true
 /// and needs attention; a resolved one is history. Title and body are resource keys;

@@ -7,18 +7,21 @@
 Rules:
   empty-catch  A catch of every exception (`catch`, `catch (Exception)`) whose block holds
                nothing: the failure disappears. Catch the specific exception you expect, or
-               log it (AGENTS.md, Errors and logging).
+               log it (AGENTS.md, Product rules).
   emoji        An emoji in source or in the learning content (lib/content): UI text, log
-               messages and comments carry none (AGENTS.md, Native UI rules).
+               messages and comments carry none (AGENTS.md, Native UI).
   raw-ddl      CREATE, ALTER or DROP TABLE in a string outside a migration: schema changes go
-               through EF migrations for both providers (AGENTS.md, Migrations and sync).
+               through EF migrations for both providers (AGENTS.md, Data, owners and migrations).
   pending-model-changes  Ignoring PendingModelChangesWarning: the check that a model change has
-               its migration (AGENTS.md, Migrations and sync).
-  singleton-dbcontext  A DbContext registered as a singleton (AGENTS.md, Async).
+               its migration (AGENTS.md, Data, owners and migrations).
+  singleton-dbcontext  A DbContext registered as a singleton (AGENTS.md, Product rules).
   data-recovery-on  enable_automatic_data_recovery set to true: read
                .squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md
-               first (AGENTS.md, Owner scoping).
-  global-json  A committed global.json: it is developer-specific (AGENTS.md, Build and run).
+               first (AGENTS.md, Data, owners and migrations).
+  history-comment  A date or a dated attribution in a comment ("Captain, 2026-11-14"): the commit
+               and the pull request carry history; a comment says why the code is as it is
+               (AGENTS.md, Working style).
+  global-json  A committed global.json: it is developer-specific (AGENTS.md, Build, run and verify).
   async-void   An `async void` method in a Razor file that the file does not subscribe to an
                event with `+=`: an exception in it ends the circuit or the app. Return Task;
                Blazor's @onclick, EventCallback and @bind:after all take one. (C# files have
@@ -64,6 +67,7 @@ MESSAGES = {
     "singleton-dbcontext": "a DbContext is scoped or made by a factory, never a singleton",
     "data-recovery-on": "automatic data recovery stays off (the cross-tenant incident); ask the Captain",
     "global-json": "global.json is developer-specific; remove it from git (it is in .gitignore)",
+    "history-comment": "no dates or dated attributions in comments; keep the reason, the commit keeps the history",
 }
 
 CS_PATTERNS = {
@@ -100,10 +104,19 @@ STRING_LITERAL = re.compile(
 TABLE_DDL = re.compile(r"\b(CREATE|ALTER|DROP)\s+TABLE\b", re.I)
 
 
+COMMENT_LINE = re.compile(r"^\s*(//|\*|/\*|<!--|@\*)")
+HISTORY = re.compile(r"\b20\d\d-\d\d-\d\d\b|\bCaptain'?s?,? ?\(?20\d\d\b")
+
+
 def check_text(text, razor=False, csharp=False):
     """Findings in one file's text, as (line, rule) pairs."""
     lines = text.splitlines()
     findings = []
+    if csharp or razor:
+        allowed = allowed_lines(lines, "history-comment")
+        for number, line in enumerate(lines, 1):
+            if COMMENT_LINE.match(line) and HISTORY.search(line) and number not in allowed:
+                findings.append((number, "history-comment"))
     if csharp:
         allowed = allowed_lines(lines, "raw-ddl")
         for literal in STRING_LITERAL.finditer(text):

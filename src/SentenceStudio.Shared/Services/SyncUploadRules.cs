@@ -20,7 +20,7 @@ public static class SyncUploadRules
     /// <list type="bullet">
     /// <item>quiz answer receipts (phase 2b);</item>
     /// <item>phase 3 rows with no owner (saved before these tables had one, D3), photos stored on
-    /// this device and built-in scenarios (Captain 2026-11-03).</item>
+    /// this device and built-in scenarios.</item>
     /// </list>
     /// Deletes leave the device (Captain 2026-11-04, decision 2): the server applies a delete of
     /// the learner's own row and sends it to their other devices, and leaves out any other delete

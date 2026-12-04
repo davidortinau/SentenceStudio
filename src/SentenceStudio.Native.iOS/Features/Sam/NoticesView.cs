@@ -21,7 +21,7 @@ internal sealed record NoticesPageState(
     string? SamUnavailableText);
 
 /// <summary>
-/// System notices inside Sam (Captain, 2026-11-30: a bell in Sam's header opens them; each is
+/// System notices inside Sam (a bell in Sam's header opens them; each is
 /// a card with what it means and its buttons always visible). Opened from the bell it is a
 /// page pushed over the chat; when Sam cannot be reached it is the panel's only page.
 /// </summary>

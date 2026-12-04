@@ -56,7 +56,7 @@ internal static class DashboardView
                 fillAvailableWidth: true)
             .WithFlexibleWidth();
         items.Add(switcher);
-        // No sync caption here (Captain, 2026-11-30): unconfirmed changes are retried in the
+        // No sync caption here: unconfirmed changes are retried in the
         // background by NativeSyncMonitor, and a sync that keeps failing is a notice in Sam.
         if (state.Mode == NativeDashboardMode.ChooseOwn
             && NativeDashboardPresenter.ShowsChooseOwn(state))

@@ -8,7 +8,7 @@ using SentenceStudio.Native.Notices;
 namespace SentenceStudio.Native.iOS.App;
 
 /// <summary>
-/// What the app does about a failure the learner did not cause (Captain, 2026-11-30: "Unable to
+/// What the app does about a failure the learner did not cause ("Unable to
 /// load plan: An unexpected error occurred" sat on Study for eleven minutes after the phone
 /// suspended the app mid-request, and said nothing he could act on).
 /// </summary>

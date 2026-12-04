@@ -6,7 +6,7 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Features.LearningResources;
 
 /// <summary>
-/// The Resource form's rows (Captain 2026-11-13: the native Form). A short field is a
+/// The Resource form's rows (the native Form). A short field is a
 /// LabeledContent row, its label beside it as in Settings and Contacts; a long text is a
 /// Section with its label as the header; a choice is a system Picker row.
 /// </summary>

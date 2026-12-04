@@ -337,7 +337,7 @@ public sealed partial class NativeQuizPresenter
             return BlockMediaTurn();
 
         // A native-language prompt is answered with target-language options: written, or
-        // audio letters that may be picked at once, as in the source (Captain, 2026-11-03).
+        // audio letters that may be picked at once, as in the source.
         // The target form is shown in feedback either way.
         var responseIsTarget = _mode == "Text"
             || _promptUsesNative && _choices.Length > 0;

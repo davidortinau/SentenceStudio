@@ -6,7 +6,7 @@ using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Data;
 
-// Words get their owner when they are created (Captain 2026-11-06): every creation path sets
+// Words get their owner when they are created: every creation path sets
 // VocabularyWord.UserProfileId to the learner who creates it, and nothing infers an owner after
 // a save. This hook only guards that rule for every save path (repositories, imports, Razor
 // pages, native stores, the Coach):

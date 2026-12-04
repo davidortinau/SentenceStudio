@@ -296,7 +296,7 @@ internal sealed partial class ApplicationScene : IDisposable
 
         var library = BuildLibraryStack();
         var settings = BuildSettingsSplit();
-        // iOS tab shell trial (Captain, 2026-11-05): Study, Library, Settings, and Sam in the
+        // iOS tab shell trial: Study, Library, Settings, and Sam in the
         // trailing search-role slot with his own symbol and name. Selecting Sam's slot opens
         // Sam and keeps the current tab. A sidebar on iPad.
         _samTab = Views.Tab(SamView.Title(_app.SamState, localize),
@@ -313,7 +313,7 @@ internal sealed partial class ApplicationScene : IDisposable
                 Views.Tab(localize("Settings_Title"), "gearshape", settings)
                     .WithAccessibilityIdentifier("native.tab.settings"),
                 _samTab)
-            // Tabs only (Captain 2026-11-12): the tabs stay in the tab bar (at the side on the
+            // Tabs only: the tabs stay in the tab bar (at the side on the
             // iPhone Duo); the Library's split view has its own sidebar of its places.
             .WithTabViewStyle(SwiftTabViewStyle.TabBarOnly);
         // iOS 26 on iPhone: the tab bar shrinks while a page scrolls down (Sam's slot with
@@ -691,7 +691,7 @@ internal sealed partial class ApplicationScene : IDisposable
                     .WithNavigationTitle(_app.ResourceFormTitle)
                     .WithInlineNavigationTitle();
                 _renderedFormVersion = _app.ResourceFormProjectionVersion;
-                // An existing resource's bulk import and quick add (Captain 2026-11-13):
+                // An existing resource's bulk import and quick add:
                 // sheets over the form, outside it, so the form's updates never redraw an
                 // open sheet.
                 _importSheetSlot = Views.VStack();
@@ -800,7 +800,7 @@ internal sealed partial class ApplicationScene : IDisposable
         }
     }
 
-    // Quick add is a sheet (Captain 2026-11-13); the form needs no suggestion popup.
+    // Quick add is a sheet; the form needs no suggestion popup.
     private SwiftView ResourceFormContent() => _app.RenderResourceForm(_style);
 
     /// <summary>

@@ -17,7 +17,7 @@ internal interface ISceneNavigation
 }
 
 /// <summary>
-/// The Library tab as a three-column NavigationSplitView (Captain 2026-11-12: the Library's
+/// The Library tab as a three-column NavigationSplitView (the Library's
 /// sidebar lists only its places; the tabs stay in the tab bar). A place's page (Resources,
 /// Vocabulary, Skills, Minimal Pairs) fills the content column, the item it opens (a word, a
 /// resource, a skill) the detail column, and anything deeper is pushed on the detail column's
@@ -286,7 +286,7 @@ internal sealed class LibrarySplitNavigation : ISceneNavigation
     {
         // Nothing open: the sidebar stays in view with the places and no button (without its
         // button the system keeps it shown). The first choice brings the button and tucks the
-        // sidebar into a drawer (Captain 2026-11-12: "The first selection should show the toggle
+        // sidebar into a drawer ("The first selection should show the toggle
         // button and populate the split view").
         Split.SidebarToggleHidden = _path.Count == 0;
         // With nothing open the list column holds one sentence, so the pinned sidebar gets the

@@ -139,7 +139,7 @@ internal sealed partial class AndroidSliceShell
 
     private const string VocabularyListMenuKey = "vocabulary.list.more";
 
-    /// <summary>The list's overflow menu: Clean Up Duplicates (Captain 2026-11-14).</summary>
+    /// <summary>The list's overflow menu: Clean Up Duplicates.</summary>
     private ComposableNode VocabularyListMenu(VocabularyBrowser vocabulary,
         AndroidVisualPalette palette, bool enabled)
     {
@@ -321,7 +321,7 @@ internal sealed partial class AndroidSliceShell
     /// <summary>
     /// A group to review: its term, what merging would lose (a warning icon and words, not color
     /// alone), its copies with the keeper first, then Merge and Skip. With three or more copies
-    /// each copy has a checkbox (Captain 2026-11-14: "merge some matching duplicates but not
+    /// each copy has a checkbox ("merge some matching duplicates but not
     /// all"): Merge folds the checked ones into the first checked copy.
     /// </summary>
     private ComposableNode VocabularyDuplicateReview(VocabularyBrowser vocabulary,
