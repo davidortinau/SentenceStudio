@@ -37,7 +37,7 @@ internal sealed partial class ApplicationScene
             .WithNavigationTitle(_app.Localize("Settings_Title"))
             .WithInlineNavigationTitle();
         _settingsSidebarSlot.Spacing = 0;
-        _settingsSidebarSlot.WithSplitColumnWidth(320, min: 280, max: 400);
+        _settingsSidebarSlot.WithSplitColumnWidth(320, min: SettingsView.SidebarMinimumWidth, max: 400);
         _renderedSettingsSidebarVersion = _app.SettingsSidebarVersion;
         _renderedSettingsPage = null;
         // The detail column's title is the open page's (set when one opens).
@@ -53,6 +53,9 @@ internal sealed partial class ApplicationScene
         _settingsSplit.SidebarToggleHidden = true;
         _settingsSplit.SplitColumnVisibility = SwiftSplitViewVisibility.All;
         _settingsSplit.PreferredCompactColumn = SwiftSplitViewColumn.Sidebar;
+        // The width the split view has, not the window's: with the Sam panel beside the page an
+        // iPad is still a regular width and two columns would leave the sidebar about 200 points.
+        _settingsSplit.WithSplitCollapsedBelowWidth(SettingsView.TwoColumnMinimumWidth);
         return _settingsSplit.WithAccessibilityIdentifier("native.settings.split");
     }
 

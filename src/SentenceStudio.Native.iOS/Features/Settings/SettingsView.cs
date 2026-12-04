@@ -27,6 +27,15 @@ internal static class SettingsView
         Form(style, [Views.Section(string.Empty,
             Views.IndeterminateProgress(text("Common_Loading")))]);
 
+    /// <summary>The narrowest sidebar column, which shows each row's title whole.</summary>
+    internal const double SidebarMinimumWidth = 280;
+
+    /// <summary>
+    /// Under this width the Settings split view is the one-column list a phone has: the sidebar
+    /// at its narrowest and a page of 360 points.
+    /// </summary>
+    internal const double TwoColumnMinimumWidth = SidebarMinimumWidth + 360;
+
     /// <summary>
     /// The Settings sidebar: the profile row, the settings pages, the Learning Coach (when Sam
     /// is offered) and About. Sign Out is at the bottom of Profile. The open page's row is marked (see <see cref="Row"/>).
