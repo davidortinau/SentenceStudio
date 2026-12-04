@@ -1,19 +1,7 @@
 root = true
 
-# Quality gates (docs/quality-gates.md). Each rule here is an error, so the build stops on a new
-# case; the message says what to do instead. Add a rule here, not a sentence to AGENTS.md.
-[*.cs]
-# A banned API (BannedSymbols.txt): Debug and Trace writes.
-dotnet_diagnostic.RS0030.severity = error
-# A log message must be a constant template, not an interpolated or concatenated string.
-dotnet_diagnostic.CA2254.severity = error
-# async void outside an event handler: an exception in it ends the app.
-dotnet_diagnostic.AsyncFixer03.severity = error
-# The other AsyncFixer rules stay warnings (held by the warning ratchet); an unneeded
-# async/await is only a suggestion.
-dotnet_diagnostic.AsyncFixer01.severity = suggestion
-# An empty catch of every exception is caught by scripts/validate-code-rules.py (no analyzer
-# flags a bare `catch { }`).
+# Analyzer severities are in .globalconfig (docs/quality-gates.md): it also reaches the C# Razor
+# generates, which path-based sections here do not.
 
 [{**/Migrations/**.cs,**/CompiledModels/**.cs,**/*.Designer.cs,**/*.g.cs}]
 generated_code = true

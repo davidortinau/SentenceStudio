@@ -21,6 +21,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+CONFIG_FAULTS = re.compile(r"warning (MultipleGlobalAnalyzerKeys|InvalidSeverityInAnalyzerConfig|MultipleGlobalAnalyzerSections)\b")
 BASELINE = ROOT / "scripts" / "warning-baseline.json"
 
 WARNING = re.compile(
@@ -73,7 +74,13 @@ def main(argv):
         print(__doc__)
         return 2
     mode, build, log = argv[1], argv[2], pathlib.Path(argv[3])
-    now = counts(log.read_text(encoding="utf-8", errors="replace"))
+    text = log.read_text(encoding="utf-8", errors="replace")
+    broken = sorted({m for m in CONFIG_FAULTS.findall(text)})
+    if broken:
+        # A conflicting or invalid analyzer config unsets the gates' severities without an error.
+        print(f"FAIL: {build}: the analyzer configuration is broken ({', '.join(broken)}); the gates are off")
+        return 1
+    now = counts(text)
     baseline = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}
     if mode == "record":
         baseline[build] = now

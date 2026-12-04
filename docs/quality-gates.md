@@ -23,11 +23,15 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | `scripts/validate-platform-neutral-dependencies.py` | CI job | a MAUI or Comet package reaching a platform-neutral project's actual restore or build |
 
 The analyzers come from `Directory.Packages.props` (`GlobalPackageReference`, every project) and
-`Directory.Build.props`; their severities are in the root `.editorconfig`. `lib/` holds vendored
+`Directory.Build.props`; their severities are in the root `.globalconfig`, which the SDK finds by
+itself and which, unlike `.editorconfig` sections, also reaches the C# Razor generates. Never add
+it to a project a second time: duplicated keys are unset, which turns the gates off (the warning
+ratchet fails a build that reports `MultipleGlobalAnalyzerKeys`). `lib/` holds vendored
 code with its own `Directory.Build.props` (HelpKit); the gates do not reach it.
 
 AsyncFixer's other rules stay warnings (blocking calls in async code, fire-and-forget inside a
-`using`), so the ratchet holds their count; AsyncFixer01 (an unneeded async/await) is a suggestion.
+`using`), so the ratchet holds their count; AsyncFixer01 (an unneeded async/await) and Blazor's BL0012 (an unneeded `StateHasChanged`) are
+suggestions.
 
 ## Baselines only go down
 
@@ -60,7 +64,7 @@ Each one needs a reason a reviewer can check. "It was hard" is not one.
 
 1. A banned API: add its documentation ID and the message saying what to use instead to
    `BannedSymbols.txt`.
-2. An analyzer rule: set its severity to `error` in `.editorconfig` and fix what it finds (or
+2. An analyzer rule: set its severity to `error` in `.globalconfig` and fix what it finds (or
    baseline it, as above).
 3. A pattern no analyzer covers: add a rule to `scripts/validate-code-rules.py`, with a test in
    `scripts/tests/test_validate_code_rules.py`.

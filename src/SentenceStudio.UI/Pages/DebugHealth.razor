@@ -26,9 +26,9 @@ else
         <div class="card card-ss p-3 mb-3">
             <h5 class="ss-title3 mb-2"><i class="bi bi-database me-2"></i>@Localize["DebugHealth_Database"]</h5>
             <div class="d-flex flex-column gap-1">
-                <Row Label='@Localize["DebugHealth_CanConnect"]' Value="@dbCanConnect" Ok="@dbCanConnect" />
-                <Row Label='@Localize["DebugHealth_Provider"]' Value="@dbProvider" />
-                <Row Label='@Localize["DebugHealth_TableCount"]' Value="@dbTableCount.ToString()" />
+                @Row(Localize["DebugHealth_CanConnect"], dbCanConnect, dbCanConnect)
+                @Row(Localize["DebugHealth_Provider"], dbProvider)
+                @Row(Localize["DebugHealth_TableCount"], dbTableCount.ToString())
             </div>
         </div>
 
@@ -36,8 +36,8 @@ else
         <div class="card card-ss p-3 mb-3">
             <h5 class="ss-title3 mb-2"><i class="bi bi-arrow-repeat me-2"></i>@Localize["DebugHealth_Migrations"]</h5>
             <div class="d-flex flex-column gap-1">
-                <Row Label='@Localize["DebugHealth_Applied"]' Value="@appliedMigrationCount.ToString()" />
-                <Row Label='@Localize["DebugHealth_Pending"]' Value="@pendingMigrationCount.ToString()" Ok="@(pendingMigrationCount == 0)" />
+                @Row(Localize["DebugHealth_Applied"], appliedMigrationCount.ToString())
+                @Row(Localize["DebugHealth_Pending"], pendingMigrationCount.ToString(), (pendingMigrationCount == 0))
                 @if (appliedMigrations.Any())
                 {
                     <details class="mt-1">
@@ -57,10 +57,10 @@ else
         <div class="card card-ss p-3 mb-3">
             <h5 class="ss-title3 mb-2"><i class="bi bi-person me-2"></i>@Localize["DebugHealth_UserProfile"]</h5>
             <div class="d-flex flex-column gap-1">
-                <Row Label='@Localize["DebugHealth_SignedIn"]' Value="@isSignedIn" Ok="@isSignedIn" />
-                <Row Label='@Localize["DebugHealth_UserName"]' Value="@userName" />
-                <Row Label='@Localize["DebugHealth_ActiveProfileID"]' Value="@activeProfileId" />
-                <Row Label='@Localize["DebugHealth_ProfileCount"]' Value="@profileCount.ToString()" />
+                @Row(Localize["DebugHealth_SignedIn"], isSignedIn, isSignedIn)
+                @Row(Localize["DebugHealth_UserName"], userName)
+                @Row(Localize["DebugHealth_ActiveProfileID"], activeProfileId)
+                @Row(Localize["DebugHealth_ProfileCount"], profileCount.ToString())
             </div>
         </div>
 
@@ -68,8 +68,8 @@ else
         <div class="card card-ss p-3 mb-3">
             <h5 class="ss-title3 mb-2"><i class="bi bi-book me-2"></i>@Localize["DebugHealth_Vocabulary"]</h5>
             <div class="d-flex flex-column gap-1">
-                <Row Label='@Localize["DebugHealth_TotalWords"]' Value="@totalWordCount.ToString()" />
-                <Row Label='@Localize["DebugHealth_WordsWithProgress"]' Value="@wordsWithProgressCount.ToString()" />
+                @Row(Localize["DebugHealth_TotalWords"], totalWordCount.ToString())
+                @Row(Localize["DebugHealth_WordsWithProgress"], wordsWithProgressCount.ToString())
             </div>
         </div>
 
@@ -77,7 +77,7 @@ else
         <div class="card card-ss p-3 mb-3">
             <h5 class="ss-title3 mb-2"><i class="bi bi-collection me-2"></i>@Localize["DebugHealth_Resources"]</h5>
             <div class="d-flex flex-column gap-1">
-                <Row Label='@Localize["DebugHealth_ResourceCount"]' Value="@resourceCount.ToString()" />
+                @Row(Localize["DebugHealth_ResourceCount"], resourceCount.ToString())
             </div>
         </div>
 
@@ -85,8 +85,8 @@ else
         <div class="card card-ss p-3 mb-3">
             <h5 class="ss-title3 mb-2"><i class="bi bi-cloud me-2"></i>@Localize["DebugHealth_APIConnectivity"]</h5>
             <div class="d-flex flex-column gap-1">
-                <Row Label='@Localize["DebugHealth_APIReachable"]' Value="@apiReachable" Ok="@apiReachable" />
-                <Row Label='@Localize["DebugHealth_APIBaseURL"]' Value="@apiBaseUrl" />
+                @Row(Localize["DebugHealth_APIReachable"], apiReachable, apiReachable)
+                @Row(Localize["DebugHealth_APIBaseURL"], apiBaseUrl)
             </div>
         </div>
 
@@ -94,7 +94,7 @@ else
         <div class="card card-ss p-3 mb-3">
             <h5 class="ss-title3 mb-2"><i class="bi bi-arrow-left-right me-2"></i>@Localize["DebugHealth_CoreSync"]</h5>
             <div class="d-flex flex-column gap-1">
-                <Row Label='@Localize["DebugHealth_SyncServiceRegistered"]' Value="@syncServiceRegistered" Ok="@syncServiceRegistered" />
+                @Row(Localize["DebugHealth_SyncServiceRegistered"], syncServiceRegistered, syncServiceRegistered)
             </div>
         </div>
 

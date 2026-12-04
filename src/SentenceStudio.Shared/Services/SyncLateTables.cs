@@ -105,12 +105,15 @@ public static class SyncLateTables
         {
             if (!OwnerColumns.TryGetValue(table, out var ownerColumn))
                 throw new InvalidOperationException($"{table} is not a late-joined sync table.");
+            // The table and column come from OwnerColumns, a fixed list; the owner is a parameter.
+#pragma warning disable EF1002
             total += owner is null
                 ? await db.Database.ExecuteSqlRawAsync(
                     $"UPDATE \"{table}\" SET \"Id\" = \"Id\"", cancellationToken)
                 : await db.Database.ExecuteSqlRawAsync(
                     $"UPDATE \"{table}\" SET \"Id\" = \"Id\" WHERE \"{ownerColumn}\" = {{0}}",
                     [owner], cancellationToken);
+#pragma warning restore EF1002
         }
         if (tables.Count > 0)
             logger.LogInformation(

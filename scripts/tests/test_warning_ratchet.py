@@ -30,5 +30,16 @@ class CountTests(unittest.TestCase):
         self.assertEqual(falls, ["P CS2: 1 -> 0"])
 
 
+class ConfigFaultTests(unittest.TestCase):
+    def test_a_broken_analyzer_config_fails_the_check(self):
+        import tempfile, os
+        with tempfile.NamedTemporaryFile("w", suffix=".log", delete=False) as log:
+            log.write("CSC : warning MultipleGlobalAnalyzerKeys: Multiple global analyzer config files set the same key\n")
+        try:
+            self.assertEqual(ratchet.main(["x", "check", "Api", log.name]), 1)
+        finally:
+            os.unlink(log.name)
+
+
 if __name__ == "__main__":
     unittest.main()
