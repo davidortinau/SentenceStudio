@@ -9,9 +9,8 @@ namespace SentenceStudio.Native.iOS.Next;
 // Waits for Next runtime (each part has an interim form here):
 // - the bar waveform with tap-to-seek (a 0..1 Slider);
 // - BottomInset for the pinned footer (a Section after the card);
-// - a row that stacks its buttons when they are too wide (source WithStackingWhenTooWide);
-//   here the buttons take two rows above 120% text size;
-// - an icon-only Play button with an accessibility label (Play keeps its title);
+// - an icon-only ActionButton (source Play is icon-only; here Play keeps its title and carries
+//   the source accessibility label);
 // - an accessibility adjustable action and value on the play head.
 internal sealed class ShadowingComponent : Component, INextActivity
 {
@@ -166,11 +165,10 @@ internal sealed class ShadowingComponent : Component, INextActivity
         var play = Text(state.IsPlaying ? NativeShadowingText.Pause : NativeShadowingText.Play);
         Element playButton = state.IsBuffering
             ? new Progress(NativeShadowingAccess.Play) { Title = play }
-            // Waits for Next runtime: Button accessibility label. Source Play is icon-only
-            // (play.fill/pause.fill) with an accessibility label; with no label API the titled
-            // button keeps its name, and a title plus symbol does not fit the five-button row.
+            // Source Play is icon-only (play.fill/pause.fill); ActionButton has no icon-only form
+            // and a title plus symbol does not fit the row, so the titled button carries the label.
             : style.Button(NativeShadowingAccess.Play, play, () => Fire(_presenter.TogglePlaybackAsync),
-                compact: true);
+                compact: true, accessibilityText: play);
         var previous = style.Button(NativeShadowingAccess.Previous, Text(NativeShadowingText.Previous),
             () => Fire(_presenter.PreviousAsync), NextButtonRole.Secondary, state.CanGoPrevious, compact: true);
         var next = style.Button(NativeShadowingAccess.Next, Text(NativeShadowingText.Next),
@@ -181,14 +179,26 @@ internal sealed class ShadowingComponent : Component, INextActivity
             playButton,
             Speed(state, NativeShadowingSpeed.Normal, NativeShadowingText.Normal, NativeShadowingAccess.Normal),
         };
-        var rows = new List<Element>();
-        if (style.Appearance.Selection.FontScale > 1.2)
+        // Source WithStackingWhenTooWide (issue 463): one row where Previous, the speeds around
+        // Play, and Next fit at their own widths, one under another where they do not.
+        var rows = new List<Element>
         {
-            rows.Add(Row("native.shadowing.footer.speeds", center));
-            rows.Add(Row("native.shadowing.footer.steps", [previous, next]));
-        }
-        else
-            rows.Add(Row("native.shadowing.footer.row", [previous, .. center, next]));
+            new Surface("native.shadowing.footer.center")
+            {
+                FlexibleWidth = true,
+                FrameAlignment = "center",
+                Children = [new FitStack("native.shadowing.footer.row")
+                {
+                    Spacing = 8,
+                    Children =
+                    [
+                        previous,
+                        new Surface("native.shadowing.footer.speeds") { Axis = "horizontal", Spacing = 8, Children = center },
+                        next,
+                    ],
+                }],
+            },
+        };
         rows.Add(new Surface("native.shadowing.footer.counter")
         {
             FlexibleWidth = true,
@@ -204,15 +214,6 @@ internal sealed class ShadowingComponent : Component, INextActivity
             Children = [new Surface("native.shadowing.footer.stack") { Spacing = 8, FlexibleWidth = true, Children = [.. rows] }],
         };
     }
-
-    private static Surface Row(string id, Element[] children) => new(id)
-    {
-        Axis = "horizontal",
-        Spacing = 8,
-        FlexibleWidth = true,
-        FrameAlignment = "center",
-        Children = children,
-    };
 
     private ActionButton Speed(NativeShadowingState state, float speed, string key, string id) =>
         _host.Style().Button(id, Text(key), () => Fire(token => _presenter.SetSpeedAsync(speed, token)),

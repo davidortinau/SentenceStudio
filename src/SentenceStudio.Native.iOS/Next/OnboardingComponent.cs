@@ -9,9 +9,6 @@ namespace SentenceStudio.Native.iOS.Next;
 /// steps on the shared NativeAuthPresenter onboarding calls. The steps are pages of one Form
 /// (source too), not a paged TabView.
 /// </summary>
-/// <remarks>
-/// Waits for Next runtime: accessibility label "{n} / 6" on the current step dot and on the name field.
-/// </remarks>
 internal sealed class OnboardingComponent(NextApplicationController controller) : Component
 {
     private const string Screen = "native.onboarding.screen";
@@ -97,6 +94,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 {
                     Children = [new TextField("native.onboarding.name")
                     {
+                        AccessibilityText = text("Onboarding_YourName"),
                         Placeholder = text("Onboarding_EnterName"),
                         Value = draft.Name,
                         IsEnabled = !busy,
@@ -221,8 +219,16 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 FlexibleWidth = true,
                 FrameAlignment = "center",
                 Children = [.. Enumerable.Range(0, NextApplicationController.OnboardingSteps).Select(index =>
-                    (Element)NextStyle.Dot(index == step ? "native.onboarding.step" : $"native.onboarding.dot.{index}",
-                        index == step ? appearance.Primary : appearance.InactiveStepDot, 8))],
+                {
+                    var color = index == step ? appearance.Primary : appearance.InactiveStepDot;
+                    return (Element)new Circle(index == step ? "native.onboarding.step" : $"native.onboarding.dot.{index}")
+                    {
+                        Diameter = 8,
+                        FillLight = color.Light,
+                        FillDark = color.Dark,
+                        AccessibilityText = index == step ? $"{step + 1} / {NextApplicationController.OnboardingSteps}" : "",
+                    };
+                })],
             }],
         });
         sections.Add(new Section("native.onboarding.signout.section")
@@ -256,9 +262,10 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
             };
             if (selected == language)
                 row.Add(NextStyle.Glyph(id + ".selected", "checkmark"));
-            // Waits for Next runtime: accessibility selected trait on the chosen row.
             return (Element)new Button(id)
             {
+                AccessibilityText = language,
+                AccessibilitySelected = selected == language,
                 Style = "plain",
                 IsEnabled = !busy,
                 Action = () => choose(language),

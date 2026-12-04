@@ -13,8 +13,7 @@ namespace SentenceStudio.Native.iOS.Next;
 /// </summary>
 /// <remarks>
 /// Delete asks in the system alert, as the source does. Waits for Next runtime: IsEnabled on a
-/// dialog action (the source alert's Delete is disabled; here it only cancels), and the
-/// accessibility label "Save profile" on Save.
+/// dialog action (the source alert's Delete is disabled; here it only cancels).
 /// </remarks>
 internal sealed class ProfileComponent(NextApplicationController controller) : Component
 {
@@ -236,6 +235,7 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
                     Children = [new ActionButton("native.profile.save")
                     {
                         Title = text("Common_Save"),
+                        AccessibilityText = text("Profile_SaveProfile"),
                         IsEnabled = state.CanSave && !controller.IsBusy,
                         Action = controller.SaveProfile,
                     }],

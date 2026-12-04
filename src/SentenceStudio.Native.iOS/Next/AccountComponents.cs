@@ -69,9 +69,6 @@ internal static class AccountParts
 /// Create Account (source Features/Authentication/AccountViews.Register) on the shared
 /// NativeAuthPresenter registration.
 /// </summary>
-/// <remarks>
-/// Waits for Next runtime: accessibility label on each rule row.
-/// </remarks>
 internal sealed class RegisterComponent(NextApplicationController controller) : Component
 {
     private const string Screen = "native.register.screen";
@@ -135,14 +132,16 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
             bool? met = string.IsNullOrEmpty(password) ? null : PasswordPolicy.IsMet(rule, password);
             var id = "native.register.rule." + PasswordPolicy.AutomationSuffix(rule);
             var tone = met switch { true => NextTextTone.Success, false => NextTextTone.Danger, _ => NextTextTone.Secondary };
+            var label = text(PasswordPolicy.LabelKey(rule));
             checks.Add(new HStack(id)
             {
+                AccessibilityText = label,
                 Children =
                 [
                     NextStyle.Glyph(id + ".icon",
                         met switch { true => "checkmark.circle", false => "xmark.circle", _ => "circle" },
                         NextStyle.RoleOf(tone)),
-                    style.Text(id + ".label", text(PasswordPolicy.LabelKey(rule)), SourceTextRole.Caption1, tone),
+                    style.Text(id + ".label", label, SourceTextRole.Caption1, tone),
                 ],
             });
         }

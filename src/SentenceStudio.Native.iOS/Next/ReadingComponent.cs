@@ -13,8 +13,9 @@ namespace SentenceStudio.Native.iOS.Next;
 // - scroll-to an anchor for the current sentence;
 // - typography, color, underline and a selected-sentence tint (the current sentence has a symbol);
 // - determinate progress for audio generation (a caption with the percent);
-// - a toast for success notices (an inline caption);
-// - speech language and the double-tap "play from sentence" accessibility action;
+// - a toast for success notices (an inline caption; Toast is in .8 but not adopted here yet);
+// - speech language (in .8, not adopted here yet) and the double-tap "play from sentence"
+//   accessibility action;
 // - the viewport width for the wide-screen font size slider (not shown, as on a phone).
 internal sealed class ReadingComponent : Component, INextActivity
 {

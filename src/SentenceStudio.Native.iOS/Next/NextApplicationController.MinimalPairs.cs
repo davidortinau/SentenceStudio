@@ -22,6 +22,25 @@ internal sealed partial class NextApplicationController
 
     internal NativeMinimalPairsState PairsState => _pairsState;
 
+    // NativeMessage ids only grow, so a toast the learner closed or that timed out never returns.
+    private long _pairsToastClosedId;
+
+    /// <summary>
+    /// Source scene toast (MinimalPairsScreen.Toast): the newest success or info notice, until
+    /// its timer (the runtime Toast Duration, 3 s as ToastService) or a tap closes it.
+    /// </summary>
+    internal NativeMessage? PairsToast =>
+        NativeMessages.LatestToast(_pairsState.Notices) is { } toast && toast.Id > _pairsToastClosedId
+            ? toast : null;
+
+    internal void ClosePairsToast(long id)
+    {
+        if (id <= _pairsToastClosedId)
+            return;
+        _pairsToastClosedId = id;
+        Publish();
+    }
+
     /// <summary>The create page or a session is pushed over the list.</summary>
     internal bool HasPairsChild => IsPairsOpen && !_pairsChildDismissed
         && _pairsState is { Phase: NativePhase.Ready, Destination: not NativeDestination.TodaysPlan }

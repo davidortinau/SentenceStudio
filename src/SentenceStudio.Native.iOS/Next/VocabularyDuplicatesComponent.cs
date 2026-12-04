@@ -11,8 +11,8 @@ namespace SentenceStudio.Native.iOS.Next;
 /// </summary>
 /// <remarks>
 /// Source NativeForm.CenteredRow puts Merge all and Resolve with AI on the page, centered; here
-/// they are full-width buttons in the summary row. Waits for Next runtime: accessibility
-/// selected/label (the source names each copy with its position for VoiceOver).
+/// they are full-width buttons in the summary row. Each copy is named with its position for
+/// VoiceOver, as in the source.
 /// </remarks>
 internal sealed class VocabularyDuplicatesComponent(NextApplicationController controller) : Component
 {
@@ -151,6 +151,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
                         Symbol = "arrow.uturn.backward",
                         Style = "bordered",
                         IsEnabled = !panel.Running,
+                        AccessibilityText = $"{text("Vocabulary_DuplicatesUndo")}, {decision.DisplayTerm}",
                         Action = () => controller.RunVocabulary(() => browser.UndoDuplicateDecisionAsync(decided)),
                     },
                 ],
@@ -191,16 +192,24 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
             rows.Add(style.Text(id + ".hint", text("Vocabulary_DuplicatesChooseHint"), SourceTextRole.Small,
                 NextTextTone.Secondary));
         var keeper = panel.KeeperOf(group);
-        foreach (var word in VocabularyDuplicateFinder.KeeperFirst(group, keeper))
+        var copies = VocabularyDuplicateFinder.KeeperFirst(group, keeper).ToList();
+        for (var index = 0; index < copies.Count; index++)
         {
+            var word = copies[index];
+            var position = Format(text, "Vocabulary_DuplicatesCopyPosition", index + 1, copies.Count);
             var wordId = $"{Prefix}.word.{word.Id}";
             var copy = CopyRows(panel, group, word, keeper, text);
             if (choice)
             {
                 var included = panel.IsIncluded(word);
-                // Waits for Next runtime: accessibility selected (source WithAccessibilitySelected).
+                var spoken = new List<string> { word.NativeTerm, position,
+                    VocabularyDuplicateFinder.CopyDetails(group, word, text).Replace('\n', ' ') };
+                if (word.Id == keeper)
+                    spoken.Add(text("Vocabulary_DuplicatesKeep"));
                 rows.Add(new Button(wordId + ".choose")
                 {
+                    AccessibilityText = string.Join(", ", spoken),
+                    AccessibilitySelected = included,
                     Action = () => browser.ToggleDuplicateCopy(group.NormalizedTerm, word.Id),
                     Children = [new HStack(wordId + ".choose.row")
                     {
@@ -223,6 +232,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
                     Symbol = "pencil",
                     Style = "bordered",
                     IsEnabled = !panel.Running,
+                    AccessibilityText = $"{text("Vocabulary_DuplicatesEdit")}, {word.NativeTerm}, {position}",
                     Action = () => browser.EditDuplicateCopy(word.Id),
                 },
             };
@@ -233,6 +243,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
                     Symbol = "checkmark.circle",
                     Style = "bordered",
                     IsEnabled = !panel.Running,
+                    AccessibilityText = $"{text("Vocabulary_DuplicatesKeepThis")}, {word.NativeTerm}, {position}",
                     Action = () => browser.ChooseDuplicateKeeper(group.NormalizedTerm, word.Id),
                 });
             rows.Add(new HStack(wordId + ".actions") { Children = [new Spacer(wordId + ".actions.spacer"), .. buttons] });

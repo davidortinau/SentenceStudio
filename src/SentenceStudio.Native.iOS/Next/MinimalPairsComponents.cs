@@ -12,10 +12,12 @@ internal static class MinimalPairsParts
     internal static string Format(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, Text(key), values);
 
+    /// <summary>Source SpeechLanguage: Korean words are read by the Korean voice.</summary>
+    internal const string SpeechLanguage = "ko-KR";
+
     /// <summary>
     /// Source Notices: errors and warnings stay inline with Dismiss until the next action.
-    /// Waits for Next runtime: a toast overlay (source scene toast). Until then success and info
-    /// notices show inline as a caption, as on the Reading page.
+    /// Success and info notices show in the toast (<see cref="WithToast"/>).
     /// </summary>
     internal static Section? Notices(NextApplicationController controller, NativeMinimalPairsState state)
     {
@@ -38,10 +40,42 @@ internal static class MinimalPairsParts
                 Symbol = "xmark",
                 Action = () => controller.RunPairs((presenter, token) => presenter.DismissNoticesAsync(token)),
             });
-        if (NativeMessages.LatestToast(state.Notices) is { } toast)
-            children.Add(new Caption(NativeMessageAccess.Toast) { Value = toast.Format(Text) });
         return children.Count == 0 ? null
             : new Section(NativeMinimalPairsAccess.Notices) { Children = [.. children] };
+    }
+
+    /// <summary>
+    /// Source scene toast (SourceUiMessages.MessageToast): the newest success or info notice over
+    /// the top of the page in the theme's success or info alert colours, for 3 s (source
+    /// ToastService) or until tapped. The Toast stays mounted so the page keeps its identity;
+    /// only the shown page presents it.
+    /// </summary>
+    internal static Toast WithToast(NextApplicationController controller, string key, bool shown, Element page)
+    {
+        var toast = shown ? controller.PairsToast : null;
+        var appearance = controller.Appearance;
+        var success = toast?.Kind == NativeMessageKind.Success;
+        var fill = success ? appearance.SuccessAlertFill : appearance.InfoAlertFill;
+        var ink = success ? appearance.SuccessAlertText : appearance.InfoAlertText;
+        var id = toast?.Id ?? 0;
+        return new Toast(key)
+        {
+            Message = toast?.Format(Text) ?? string.Empty,
+            Symbol = success ? "checkmark.circle.fill" : "info.circle.fill",
+            IsPresented = toast is not null,
+            Duration = NativeToastScheduler.DefaultDuration.TotalSeconds,
+            Edge = "top",
+            BackgroundLight = fill.Light,
+            BackgroundDark = fill.Dark,
+            ForegroundLight = ink.Light,
+            ForegroundDark = ink.Dark,
+            Dismissed = _ =>
+            {
+                if (id != 0)
+                    controller.ClosePairsToast(id);
+            },
+            Children = [page],
+        };
     }
 
     internal static Progress Spinner(string id, string title) => new(id) { Title = title };
@@ -52,23 +86,16 @@ internal static class MinimalPairsParts
 /// Create Pair as the toolbar's Add (+) and Delete asking first.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: Searchable (the system search field), SwipeRow (Study on the leading
-/// edge, Delete on the trailing edge), a navigation subtitle, and accessibility
-/// label/selected/speech language. Until then the search is a TextField, the count is a caption
-/// and the row's ellipsis shows Study and Delete. Delete asks in the system alert, as the source does.
+/// The page is searchable, "{n} pair(s)" is the navigation subtitle, and a row swipes right to
+/// Study and left to Delete, which asks in the system alert, as the source does.
 /// </remarks>
 internal sealed class MinimalPairsListComponent(NextApplicationController controller) : Component
 {
     private const string Prefix = "native.minimalpairs";
     private string _search = string.Empty;
-    private string? _expandedId;
 
-    /// <summary>The source built a new screen on each open, so the search and expanded row start empty.</summary>
-    internal void Reset()
-    {
-        _search = string.Empty;
-        _expandedId = null;
-    }
+    /// <summary>The source built a new screen on each open, so the search starts empty.</summary>
+    internal void Reset() => _search = string.Empty;
 
     private static string Text(string key) => MinimalPairsParts.Text(key);
 
@@ -77,6 +104,7 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
         var state = controller.PairsState;
         var list = state.List;
         var sections = new List<Element>();
+        var subtitle = string.Empty;
         if (state.Page == NativeMinimalPairsPage.List && MinimalPairsParts.Notices(controller, state) is { } notices)
             sections.Add(notices);
 
@@ -117,24 +145,9 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
         else
         {
             var shown = ShownPairs(list);
-            // Waits for Next runtime: navigation subtitle (source Subtitle "{n} pair(s)").
-            sections.Add(new Section(Prefix + ".subtitle.section")
-            {
-                Children = [new Caption(Prefix + ".subtitle")
-                {
-                    Value = MinimalPairsParts.Format(NativeMinimalPairsText.PairCount, shown.Count)
-                }],
-            });
-            // Waits for Next runtime: Searchable (source BrowserPage.PageSearch).
-            sections.Add(new Section(Prefix + ".search.section")
-            {
-                Children = [new TextField(Prefix + ".search")
-                {
-                    Placeholder = Text(NativeMinimalPairsText.Search),
-                    Value = _search,
-                    Changed = OnSearch,
-                }],
-            });
+            // Source Subtitle: "{n} pair(s)" the search shows, once the list has loaded.
+            if (state.Phase == NativePhase.Ready)
+                subtitle = MinimalPairsParts.Format(NativeMinimalPairsText.PairCount, shown.Count);
             var tools = new List<Element> { ModeRow(list) };
             tools.AddRange(StartRow(list));
             sections.Add(new Section(Prefix + ".tools") { Children = [.. tools] });
@@ -145,7 +158,7 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
                 rows.Add(controller.Style.Text(NativeMinimalPairsAccess.NoResults, Text(NativeMinimalPairsText.NoResults),
                     SourceTextRole.Body1, NextTextTone.Secondary));
             foreach (var pair in shown)
-                rows.AddRange(PairRow(pair, list));
+                rows.Add(PairRow(pair, list));
             sections.Add(new Section(NativeMinimalPairsAccess.Pairs) { Children = [.. rows] });
         }
 
@@ -156,6 +169,12 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
             RowBackgroundLight = NextRoles.Card,
             RowBackgroundDark = NextRoles.Card,
             Title = Text(NativeMinimalPairsText.Title),
+            NavigationSubtitle = subtitle,
+            // Source BrowserPage.PageSearch: the system search field, no tokens.
+            SearchEnabled = true,
+            SearchText = _search,
+            SearchPrompt = Text(NativeMinimalPairsText.Search),
+            SearchChanged = OnSearch,
             Children = [.. sections],
         };
         var ready = state.Phase == NativePhase.Ready && list is { IsLoading: false, IsDeleting: false };
@@ -170,13 +189,14 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
             ? list?.PendingDelete : null;
         // The root keeps one key on every path (the alert), so the page updates in place.
         return DeleteAlert(pending is not null && list?.IsDeleting != true ? pending : null,
-            new Toolbar(Prefix + ".toolbar")
-            {
-                Children = [page, new ToolbarItem(NativeMinimalPairsAccess.CreatePair + ".item")
+            MinimalPairsParts.WithToast(controller, Prefix + ".toast", state.Page == NativeMinimalPairsPage.List,
+                new Toolbar(Prefix + ".toolbar")
                 {
-                    Placement = "primaryAction", Children = [add]
-                }],
-            });
+                    Children = [page, new ToolbarItem(NativeMinimalPairsAccess.CreatePair + ".item")
+                    {
+                        Placement = "primaryAction", Children = [add]
+                    }],
+                }));
     }
 
     private void OpenCreate() =>
@@ -279,87 +299,91 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
 
     /// <summary>
     /// A pair row: its icon, "A vs B" and the contrast label, a checkmark when chosen (every pair
-    /// in Mixed). Tap chooses it for Focus.
+    /// in Mixed). Tap chooses it for Focus. Swipe right to Study it (Focus on that pair, then its
+    /// session); swipe left for Delete, which asks first. No action runs on a full swipe.
     /// </summary>
-    private IEnumerable<Element> PairRow(NativeMinimalPairItem pair, NativeMinimalPairsListState list)
+    private Button PairRow(NativeMinimalPairItem pair, NativeMinimalPairsListState list)
     {
         var style = controller.Style;
+        var appearance = controller.Appearance;
         var id = pair.AccessibilityId;
         var vs = Text(NativeMinimalPairsText.Vs);
-        // Waits for Next runtime: accessibility speech language (source WithSpeechLanguage("ko-KR")).
+        var korean = MinimalPairsParts.SpeechLanguage;
         var lines = new List<Element>
         {
-            new HStack(id + ".title")
+            new Surface(id + ".title")
             {
+                Axis = "horizontal",
+                Spacing = 6,
                 Children =
                 [
-                    style.Text(id + ".a", pair.WordA, SourceTextRole.ListTitle),
+                    style.Text(id + ".a", pair.WordA, SourceTextRole.ListTitle, speechLanguage: korean),
                     style.Text(id + ".vs", vs, SourceTextRole.Small, NextTextTone.Secondary),
-                    style.Text(id + ".b", pair.WordB, SourceTextRole.ListTitle),
+                    style.Text(id + ".b", pair.WordB, SourceTextRole.ListTitle, speechLanguage: korean),
                 ],
             },
         };
         if (!string.IsNullOrEmpty(pair.ContrastLabel))
             lines.Add(style.Text(id + ".contrast", pair.ContrastLabel, SourceTextRole.Small, NextTextTone.Secondary));
-        var content = new List<Element>
+        var highlighted = list.IsHighlighted(pair.Id);
+        var primary = appearance.Primary;
+        var label = string.IsNullOrEmpty(pair.ContrastLabel)
+            ? $"{pair.WordA} {vs} {pair.WordB}" : $"{pair.WordA} {vs} {pair.WordB}. {pair.ContrastLabel}";
+        var pairId = pair.Id;
+        return new Button(id)
         {
-            new Symbol(id + ".icon") { Name = "waveform" },
-            new VStack(id + ".terms") { Children = [.. lines] },
-            new Spacer(id + ".spacer"),
-        };
-        // Waits for Next runtime: accessibility selected/label and Hidden (source keeps the
-        // checkmark's space with WithHidden); the checkmark shows only when chosen.
-        if (list.IsHighlighted(pair.Id))
-            content.Add(new Symbol(id + ".check") { Name = "checkmark" });
-        yield return new HStack(id + ".row")
-        {
-            Children =
+            AccessibilityText = label,
+            AccessibilitySelected = highlighted,
+            SpeechLanguage = korean,
+            // Red, not destructive: a destructive swipe action removes its row at once, and
+            // this one asks first.
+            SwipeActions =
             [
-                new Button(id)
+                new SwipeAction
                 {
-                    Action = () => controller.RunPairs((presenter, token) => presenter.SelectPairAsync(pair.Id, token)),
-                    Children = [new HStack(id + ".label") { Children = [.. content] }],
+                    Identifier = "delete",
+                    Title = Text(NativeMinimalPairsText.Delete),
+                    Symbol = "trash",
+                    TintLight = appearance.DangerButtonFill.Light,
+                    TintDark = appearance.DangerButtonFill.Dark,
+                    Edge = "trailing",
                 },
-                // Waits for Next runtime: SwipeRow. Stands in for the row's swipe actions.
-                new Button(NativeMinimalPairsAccess.PairSwipe(pair.Id))
+                new SwipeAction
                 {
-                    Action = () =>
-                    {
-                        _expandedId = _expandedId == pair.Id ? null : pair.Id;
-                        Render("pairs-row-actions");
-                    },
-                    Children = [new Symbol(id + ".swipe.icon") { Name = "ellipsis.circle" }],
+                    Identifier = "study",
+                    Title = Text(NativeMinimalPairsText.Study),
+                    Symbol = "graduationcap",
+                    TintLight = primary.Light,
+                    TintDark = primary.Dark,
+                    Edge = "leading",
                 },
             ],
-        };
-        if (_expandedId != pair.Id)
-            yield break;
-        var primary = controller.Appearance.Primary;
-        var danger = controller.Appearance.Danger;
-        yield return new ActionButton(NativeMinimalPairsAccess.PairStudy(pair.Id))
-        {
-            Title = Text(NativeMinimalPairsText.Study),
-            Symbol = "graduationcap",
-            TintLight = primary.Light,
-            TintDark = primary.Dark,
-            Action = () =>
+            SwipeSelected = action =>
             {
-                _expandedId = null;
-                controller.RunPairsFromList((presenter, token) => presenter.StudyPairAsync(pair.Id, token));
+                if (action == "delete")
+                    controller.RunPairsFromList((presenter, token) => presenter.RequestDeleteAsync(pairId, token));
+                else if (action == "study")
+                    controller.RunPairsFromList((presenter, token) => presenter.StudyPairAsync(pairId, token));
             },
-        };
-        // Red, not destructive: this one asks first (as the source swipe action).
-        yield return new ActionButton(NativeMinimalPairsAccess.PairDelete(pair.Id))
-        {
-            Title = Text(NativeMinimalPairsText.Delete),
-            Symbol = "trash",
-            TintLight = danger.Light,
-            TintDark = danger.Dark,
-            Action = () =>
+            Action = () => controller.RunPairs((presenter, token) => presenter.SelectPairAsync(pairId, token)),
+            Children = [new HStack(id + ".label")
             {
-                _expandedId = null;
-                controller.RunPairsFromList((presenter, token) => presenter.RequestDeleteAsync(pair.Id, token));
-            },
+                Children =
+                [
+                    new Symbol(id + ".icon") { Name = "waveform", ColorLight = primary.Light, ColorDark = primary.Dark },
+                    new VStack(id + ".terms") { Children = [.. lines] },
+                    new Spacer(id + ".spacer"),
+                    // Source WithHidden: the checkmark keeps its place when the pair is not chosen
+                    // (drawn in the row colour and hidden from VoiceOver; Symbol has no Opacity).
+                    new Symbol(id + ".check")
+                    {
+                        Name = "checkmark",
+                        ColorLight = highlighted ? primary.Light : NextRoles.Card,
+                        ColorDark = highlighted ? primary.Dark : NextRoles.Card,
+                        AccessibilityHidden = !highlighted,
+                    },
+                ],
+            }],
         };
     }
 }
@@ -368,7 +392,6 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
 /// The create page (source MinimalPairsScreen.RenderCreate): one grouped Form, Create as the
 /// toolbar's action, each word a Section with its search field and the matching words as rows.
 /// </summary>
-/// <remarks>Waits for Next runtime: accessibility label/selected and speech language.</remarks>
 internal sealed class MinimalPairsCreateComponent(NextApplicationController controller) : Component
 {
     private static string Text(string key) => MinimalPairsParts.Text(key);
@@ -407,6 +430,7 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
                 Title = Text(NativeMinimalPairsText.ContrastLabel),
                 Children = [new TextField(NativeMinimalPairsAccess.ContrastLabel)
                 {
+                    AccessibilityText = Text(NativeMinimalPairsText.ContrastLabel),
                     Placeholder = NativeMinimalPairsText.ContrastPlaceholder,
                     Value = create.ContrastLabel,
                     Changed = controller.SetPairContrast,
@@ -429,23 +453,27 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
             IsEnabled = create?.CanCreate == true,
             Action = () => controller.RunPairs((presenter, token) => presenter.CreatePairAsync(token)),
         };
-        return new Toolbar(NativeMinimalPairsAccess.Create + ".toolbar")
-        {
-            Children = [form, new ToolbarItem(NativeMinimalPairsAccess.CreateSubmit + ".item")
+        return MinimalPairsParts.WithToast(controller, NativeMinimalPairsAccess.Create + ".toast",
+            state.Page == NativeMinimalPairsPage.Create,
+            new Toolbar(NativeMinimalPairsAccess.Create + ".toolbar")
             {
-                Placement = "primaryAction", Children = [submit]
-            }],
-        };
+                Children = [form, new ToolbarItem(NativeMinimalPairsAccess.CreateSubmit + ".item")
+                {
+                    Placement = "primaryAction", Children = [submit]
+                }],
+            });
     }
 
     /// <summary>A word's search field and chosen word, then the matching words (only while searching).</summary>
     private IEnumerable<Element> WordSections(char slot, NativeMinimalPairsCreateState create)
     {
         var isA = slot == 'A';
+        var title = Text(isA ? NativeMinimalPairsText.SelectFirstWord : NativeMinimalPairsText.SelectSecondWord);
         var head = new List<Element>
         {
             new TextField(isA ? NativeMinimalPairsAccess.SearchA : NativeMinimalPairsAccess.SearchB)
             {
+                AccessibilityText = $"{title}. {Text(NativeMinimalPairsText.SearchVocabulary)}",
                 Placeholder = Text(NativeMinimalPairsText.SearchVocabulary),
                 Value = isA ? create.SearchA : create.SearchB,
                 Changed = value => controller.SetPairSearch(slot, value),
@@ -459,7 +487,8 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
                 Children =
                 [
                     new Symbol(id + ".icon") { Name = "checkmark.circle.fill" },
-                    controller.Style.Text(id, chosen.Target, SourceTextRole.Body1, NextTextTone.Primary),
+                    controller.Style.Text(id, chosen.Target, SourceTextRole.Body1, NextTextTone.Primary,
+                        speechLanguage: MinimalPairsParts.SpeechLanguage),
                 ],
             });
         }
@@ -467,7 +496,7 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
         {
             HeaderColorLight = NextRoles.Text,
             HeaderColorDark = NextRoles.Text,
-            Title = Text(isA ? NativeMinimalPairsText.SelectFirstWord : NativeMinimalPairsText.SelectSecondWord),
+            Title = title,
             Children = [.. head],
         };
         yield return new Section(isA ? NativeMinimalPairsAccess.WordsA : NativeMinimalPairsAccess.WordsB)
@@ -486,15 +515,25 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
         foreach (var word in filtered.Take(NativeMinimalPairsCreateState.MaxRows))
         {
             var id = NativeMinimalPairsAccess.WordOption(slot, word.Id);
+            var selected = word.Id == selectedId;
+            var primary = controller.Appearance.Primary;
             var line = new List<Element>
             {
                 controller.Style.Text(id + ".text", $"{word.Target} — {word.Native}", SourceTextRole.Body1),
                 new Spacer(id + ".spacer"),
+                // Source WithHidden: the checkmark keeps its place (row colour, hidden from VoiceOver).
+                new Symbol(id + ".check")
+                {
+                    Name = "checkmark",
+                    ColorLight = selected ? primary.Light : NextRoles.Card,
+                    ColorDark = selected ? primary.Dark : NextRoles.Card,
+                    AccessibilityHidden = !selected,
+                },
             };
-            if (word.Id == selectedId)
-                line.Add(new Symbol(id + ".check") { Name = "checkmark" });
             yield return new Button(id)
             {
+                AccessibilityText = $"{word.Target}, {word.Native}",
+                AccessibilitySelected = selected,
                 Action = () => controller.RunPairs((presenter, token) =>
                     presenter.SelectWordAsync(slot, word.Id, token, clearSearch: true)),
                 Children = [new HStack(id + ".label") { Children = [.. line] }],
@@ -512,8 +551,8 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
 /// answer tiles that show only the target term, Replay and Check Answer, then the summary.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: accessibility label/selected/speech language (the source tile says
-/// "correct"/"incorrect" after Check Answer) and a stacking-when-too-wide row.
+/// After Check Answer the tile's VoiceOver label says "correct" or "incorrect", as the source does.
+/// Replay and Check Answer sit side by side where both fit and stack where they do not (issue 463).
 /// </remarks>
 internal sealed class MinimalPairsSessionComponent(NextApplicationController controller) : Component
 {
@@ -551,16 +590,18 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
             });
         else
             sections.AddRange(Trial(session));
-        return new Form(NativeMinimalPairsAccess.Session)
-        {
-            TabBarHidden = true,
-            BackgroundLight = NextRoles.Page,
-            BackgroundDark = NextRoles.Page,
-            RowBackgroundLight = NextRoles.Card,
-            RowBackgroundDark = NextRoles.Card,
-            Title = Text(NativeMinimalPairsText.Title),
-            Children = [.. sections],
-        };
+        return MinimalPairsParts.WithToast(controller, NativeMinimalPairsAccess.Session + ".toast",
+            state.Page == NativeMinimalPairsPage.Session,
+            new Form(NativeMinimalPairsAccess.Session)
+            {
+                TabBarHidden = true,
+                BackgroundLight = NextRoles.Page,
+                BackgroundDark = NextRoles.Page,
+                RowBackgroundLight = NextRoles.Card,
+                RowBackgroundDark = NextRoles.Card,
+                Title = Text(NativeMinimalPairsText.Title),
+                Children = [.. sections],
+            });
     }
 
     private IEnumerable<Element> Trial(NativeMinimalPairsSessionState session)
@@ -578,6 +619,7 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                 [
                     new HStack(NativeMinimalPairsAccess.CorrectCount)
                     {
+                        AccessibilityText = $"{Text(NativeMinimalPairsText.Correct)} {session.CorrectCount}",
                         Children =
                         [
                             new Symbol(NativeMinimalPairsAccess.CorrectCount + ".icon") { Name = "checkmark" },
@@ -589,6 +631,7 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                     new Spacer(NativeMinimalPairsAccess.Session + ".counts.spacer"),
                     new HStack(NativeMinimalPairsAccess.IncorrectCount)
                     {
+                        AccessibilityText = $"{Text(NativeMinimalPairsText.Incorrect)} {session.IncorrectCount}",
                         Children =
                         [
                             new Symbol(NativeMinimalPairsAccess.IncorrectCount + ".icon") { Name = "xmark" },
@@ -623,26 +666,30 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
         };
         yield return new Section(NativeMinimalPairsAccess.Session + ".actions")
         {
-            Children =
-            [
-                new ActionButton(NativeMinimalPairsAccess.Replay)
-                {
-                    Title = Text(NativeMinimalPairsText.Replay),
-                    Symbol = "speaker.wave.2",
-                    Style = "bordered",
-                    IsEnabled = session.CanReplay,
-                    FullWidth = true,
-                    Action = () => controller.RunPairs((presenter, token) => presenter.ReplayAsync(token)),
-                },
-                new ActionButton(NativeMinimalPairsAccess.CheckAnswer)
-                {
-                    Title = Text(NativeMinimalPairsText.CheckAnswer),
-                    Style = "borderedProminent",
-                    IsEnabled = session.CanCheck,
-                    FullWidth = true,
-                    Action = () => controller.RunPairs((presenter, token) => presenter.CheckAnswerAsync(token)),
-                },
-            ],
+            // Source WithStackingWhenTooWide: side by side where both fit at their own widths.
+            Children = [new FitStack(NativeMinimalPairsAccess.Session + ".actions.row")
+            {
+                Spacing = 12,
+                Children =
+                [
+                    new ActionButton(NativeMinimalPairsAccess.Replay)
+                    {
+                        Title = Text(NativeMinimalPairsText.Replay),
+                        Symbol = "speaker.wave.2",
+                        Style = "bordered",
+                        IsEnabled = session.CanReplay,
+                        AccessibilityText = Text(NativeMinimalPairsText.Replay),
+                        Action = () => controller.RunPairs((presenter, token) => presenter.ReplayAsync(token)),
+                    },
+                    new ActionButton(NativeMinimalPairsAccess.CheckAnswer)
+                    {
+                        Title = Text(NativeMinimalPairsText.CheckAnswer),
+                        Style = "borderedProminent",
+                        IsEnabled = session.CanCheck,
+                        Action = () => controller.RunPairs((presenter, token) => presenter.CheckAnswerAsync(token)),
+                    },
+                ],
+            }],
         };
     }
 
@@ -666,8 +713,18 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
         var check = session.ShowsCheck(tile) ? appearance.InfoAlertText : fill;
         // The tile stays enabled after Check Answer so it keeps its colour; the presenter ignores
         // the tap (CanSelect is false).
+        var label = mark switch
+        {
+            NativeMinimalPairTileMark.SelectedCorrect or NativeMinimalPairTileMark.Answer =>
+                $"{tile.Term}. {Text(NativeMinimalPairsText.AnswerCorrect)}",
+            NativeMinimalPairTileMark.SelectedWrong => $"{tile.Term}. {Text(NativeMinimalPairsText.AnswerIncorrect)}",
+            _ => tile.Term,
+        };
         return new Button(id)
         {
+            AccessibilityText = label,
+            AccessibilitySelected = session.SelectedWordId == tile.WordId,
+            SpeechLanguage = MinimalPairsParts.SpeechLanguage,
             Style = "bootstrap",
             FlexibleWidth = true,
             FrameAlignment = "center",
@@ -700,8 +757,8 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                         Children =
                         [
                             new Spacer(id + ".mark.gap"),
-                            // A plain circle holds the place until the check shows: a symbol in
-                            // the fill color would still be read by VoiceOver (no Hidden API on Next).
+                            // A plain circle in the fill colour holds the place until the check
+                            // shows (source: an empty 20 pt frame); the tile's label is what VoiceOver reads.
                             session.ShowsCheck(tile)
                                 ? new Symbol(id + ".check")
                                 {
@@ -717,7 +774,8 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                                 },
                         ],
                     },
-                    controller.Style.Text(id + ".term", tile.Term, SourceTextRole.Title2),
+                    controller.Style.Text(id + ".term", tile.Term, SourceTextRole.Title2,
+                        speechLanguage: MinimalPairsParts.SpeechLanguage),
                 ],
             }],
         };
@@ -728,6 +786,7 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
         var style = controller.Style;
         Element Line(string key, string value, NextTextTone tone, string id) => new HStack(id)
         {
+            AccessibilityText = $"{Text(key)} {value}",
             Children =
             [
                 style.Text(id + ".label", Text(key), SourceTextRole.Body1),

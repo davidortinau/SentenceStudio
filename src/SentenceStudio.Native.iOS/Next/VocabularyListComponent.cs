@@ -13,10 +13,8 @@ namespace SentenceStudio.Native.iOS.Next;
 /// </summary>
 /// <remarks>
 /// The toolbar filter menu, the select-mode actions menu and the system confirmation dialogs
-/// are as the source does. Waits for Next runtime: Searchable (the system search field with
-/// filter tokens), SwipeRow (row Delete and Study), a navigation subtitle, and accessibility
-/// selected/label. Until then the search is a TextField and the row actions show under the
-/// row's ellipsis.
+/// are as the source does. The system search field carries the filters as tokens, a row swipes
+/// left for Delete, and the count is the navigation subtitle.
 /// </remarks>
 internal sealed class VocabularyListComponent(NextApplicationController controller) : Component
 {
@@ -29,8 +27,6 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
 
     /// <summary>Source VocabularyListView.ChooserRowLimit: the chooser's search finds the rest.</summary>
     internal const int ChooserRowLimit = 100;
-
-    private string? _expandedId;
 
     protected override Element Body()
     {
@@ -49,37 +45,6 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         var ready = !state.Loading && !state.Blocked && state.ErrorKey is null;
         var sections = new List<Element>();
 
-        // Waits for Next runtime: navigation subtitle (source WithNavigationSubtitle shows the count).
-        var subtitle = browser.ListSubtitle(state);
-        if (subtitle.Length > 0)
-            sections.Add(new Section(Prefix + ".subtitle.section")
-            {
-                Children = [new Caption(Prefix + ".subtitle") { Value = subtitle }]
-            });
-
-        // Waits for Next runtime: Searchable (source BrowserPage.PageSearch with filter tokens).
-        // No search while the owner is unknown, as the source does.
-        if (!state.Blocked)
-        {
-            var search = new List<Element>
-            {
-                new TextField(Prefix + ".search")
-                {
-                    Placeholder = text("Vocabulary_SearchPlaceholder"),
-                    Value = state.Filters.FieldText,
-                    Changed = browser.SearchField,
-                },
-            };
-            if (state.Filters.HasActiveFilters)
-                search.Add(new ActionButton(Prefix + ".search.clear")
-                {
-                    Title = text("Vocabulary_ClearFilters"),
-                    Symbol = "xmark",
-                    Action = browser.ClearFilters,
-                });
-            sections.Add(new Section(Prefix + ".search.section") { Children = [.. search] });
-        }
-
         sections.Add(new Section(Prefix + ".list") { Children = [.. Results(state, browser, text)] });
 
         var page = new Form(Prefix + ".screen")
@@ -89,6 +54,16 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             RowBackgroundLight = NextRoles.Card,
             RowBackgroundDark = NextRoles.Card,
             Title = text("Vocabulary_Title"),
+            // Source WithNavigationSubtitle: the count under the title.
+            NavigationSubtitle = browser.ListSubtitle(state),
+            // Source BrowserPage.PageSearch: the system search field with the menu's filters as
+            // tokens. No search while the owner is unknown, as the source does.
+            SearchEnabled = !state.Blocked,
+            SearchText = state.Filters.FieldText,
+            SearchPrompt = text("Vocabulary_SearchPlaceholder"),
+            SearchTokens = [.. SearchTokens(state, text)],
+            SearchChanged = browser.SearchField,
+            SearchTokensChanged = ids => browser.KeepChips(ids.Length == 0 ? [] : ids.Split(';')),
             Children = [.. sections],
         };
         var toolbar = new List<Element> { page };
@@ -354,8 +329,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             if (state.Selecting)
                 yield return SelectRow(word, state.Selected.Contains(word.Id), browser, text);
             else
-                foreach (var element in ListRow(word, browser, text))
-                    yield return element;
+                yield return ListRow(word, browser, text);
         }
         if (state.HiddenWordCount > 0)
             yield return new ActionButton(Prefix + ".loadMore")
@@ -365,73 +339,63 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             };
     }
 
-    private IEnumerable<Element> ListRow(NativeVocabularyEntry word, NextVocabularyBrowser browser,
+    private Element ListRow(NativeVocabularyEntry word, NextVocabularyBrowser browser,
         Func<string, string> text)
     {
         var style = controller.Style;
         var id = $"{Prefix}.card.{word.Id}";
         var status = text(StatusKey(word));
-        // Waits for Next runtime: accessibility label (source "{target}, {native}, {status}").
-        yield return new HStack(id + ".row")
+        // Source Views.SwipeRow: swipe left for Delete, red but not destructive because it asks
+        // first. Its button is "{id}.swipe.delete".
+        // Waits for Next runtime: Choose My Own on Next (source swipe-right Study "{id}.study"
+        // opens Choose My Own with the word's resources; Next has no Choose My Own yet).
+        return new Button(id)
         {
-            Children =
+            AccessibilityText = $"{word.TargetTerm}, {word.NativeTerm}, {status}",
+            SwipeActions =
             [
-                new Button(id)
+                new SwipeAction
                 {
-                    Action = () => controller.OpenVocabularyWord(word.Id),
-                    Children = [new HStack(id + ".label")
+                    Identifier = "delete",
+                    Title = text("Common_Delete"),
+                    Symbol = "trash",
+                    TintLight = controller.Appearance.DangerButtonFill.Light,
+                    TintDark = controller.Appearance.DangerButtonFill.Dark,
+                },
+            ],
+            SwipeSelected = action =>
+            {
+                if (action == "delete")
+                    browser.RequestListDelete(word.Id);
+            },
+            Action = () => controller.OpenVocabularyWord(word.Id),
+            Children = [new HStack(id + ".label")
+            {
+                Children =
+                [
+                    NextStyle.Glyph(id + ".icon", word.LexicalUnitType switch
+                    {
+                        LexicalUnitType.Phrase => "text.quote",
+                        LexicalUnitType.Sentence => "text.alignleft",
+                        _ => "textformat"
+                    }),
+                    new VStack(id + ".terms")
                     {
                         Children =
                         [
-                            NextStyle.Glyph(id + ".icon", word.LexicalUnitType switch
-                            {
-                                LexicalUnitType.Phrase => "text.quote",
-                                LexicalUnitType.Sentence => "text.alignleft",
-                                _ => "textformat"
-                            }),
-                            new VStack(id + ".terms")
-                            {
-                                Children =
-                                [
-                                    style.Text(id + ".target", word.TargetTerm, SourceTextRole.ListTitle),
-                                    style.Text(id + ".native", word.NativeTerm, SourceTextRole.Body2,
-                                        NextTextTone.Secondary),
-                                    style.Text(id + ".details", Details(word, text), SourceTextRole.Small,
-                                        NextTextTone.Secondary),
-                                ],
-                            },
-                            new Spacer(id + ".spacer"),
-                            style.Text(id + ".status", status, SourceTextRole.Small,
-                                word.IsKnown ? NextTextTone.Success : NextTextTone.Secondary),
+                            style.Text(id + ".target", word.TargetTerm, SourceTextRole.ListTitle),
+                            style.Text(id + ".native", word.NativeTerm, SourceTextRole.Body2,
+                                NextTextTone.Secondary),
+                            style.Text(id + ".details", Details(word, text), SourceTextRole.Small,
+                                NextTextTone.Secondary),
                         ],
-                    }],
-                },
-                // Waits for Next runtime: SwipeRow (source Views.SwipeRow "{id}.swipe"). This
-                // button shows the row's swipe actions under it.
-                new Button(id + ".swipe")
-                {
-                    Action = () =>
-                    {
-                        _expandedId = _expandedId == word.Id ? null : word.Id;
-                        Render("vocabulary-row-actions");
                     },
-                    Children = [new Symbol(id + ".swipe.icon") { Name = "ellipsis.circle" }],
-                },
-            ],
+                    new Spacer(id + ".spacer"),
+                    style.Text(id + ".status", status, SourceTextRole.Small,
+                        word.IsKnown ? NextTextTone.Success : NextTextTone.Secondary),
+                ],
+            }],
         };
-        if (_expandedId != word.Id)
-            yield break;
-        // Red, not destructive: it asks first (source).
-        yield return new ActionButton(id + ".delete")
-        {
-            Title = text("Common_Delete"),
-            Symbol = "trash",
-            TintLight = controller.Appearance.DangerButtonFill.Light,
-            TintDark = controller.Appearance.DangerButtonFill.Dark,
-            Action = () => browser.RequestListDelete(word.Id),
-        };
-        // Waits for Next runtime: Choose My Own on Next (source swipe Study "{id}.study" opens
-        // Choose My Own with the word's resources; Next has no Choose My Own yet).
     }
 
     private Element SelectRow(NativeVocabularyEntry word, bool selected, NextVocabularyBrowser browser,
@@ -439,9 +403,10 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
     {
         var style = controller.Style;
         var id = $"{Prefix}.select.{word.Id}";
-        // Waits for Next runtime: accessibility selected (source WithAccessibilitySelected).
         return new Button(id)
         {
+            AccessibilityText = $"{word.TargetTerm}, {word.NativeTerm}, {text(StatusKey(word))}",
+            AccessibilitySelected = selected,
             Action = () => browser.ToggleSelected(word.Id),
             Children = [new HStack(id + ".label")
             {
@@ -594,7 +559,6 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 Value = string.Format(CultureInfo.CurrentCulture, text("Vocabulary_ChooserMore"),
                     matches.Count - ChooserRowLimit)
             });
-        // Waits for Next runtime: Searchable (source Views.Searchable "native.vocabulary.chooser.search").
         return new NavigationStack(Prefix + ".chooser")
         {
             Children = [new Toolbar(Prefix + ".chooser.toolbar")
@@ -608,19 +572,11 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                         RowBackgroundLight = NextRoles.Card,
                         RowBackgroundDark = NextRoles.Card,
                         Title = text(filter.LabelKey),
-                        Children =
-                        [
-                            new Section(Prefix + ".chooser.search.section")
-                            {
-                                Children = [new TextField(Prefix + ".chooser.search")
-                                {
-                                    Placeholder = text("Common_Search"),
-                                    Value = browser.ChooserQuery,
-                                    Changed = browser.SearchChooser,
-                                }],
-                            },
-                            new Section(Prefix + ".chooser.list") { Children = [.. rows] },
-                        ],
+                        // Source Views.Searchable "native.vocabulary.chooser.search".
+                        SearchEnabled = true,
+                        SearchText = browser.ChooserQuery,
+                        SearchChanged = browser.SearchChooser,
+                        Children = [new Section(Prefix + ".chooser.list") { Children = [.. rows] }],
                     },
                     new ToolbarItem(Prefix + ".chooser.cancel.item")
                     {
@@ -645,12 +601,36 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             label.Add(new Symbol(key + ".check") { Name = "checkmark" });
         return new Button(key)
         {
+            AccessibilityText = title,
+            AccessibilitySelected = selected,
             Action = () => browser.ChooseValue(value),
             Children = [new HStack(key + ".label") { Children = [.. label] }],
         };
     }
 
     // ------------------------------------------------------------------ text
+
+    /// <summary>
+    /// Source VocabularyListView.SearchTokens: the filters chosen from the menu (or restored),
+    /// each named with its value as the menu names it.
+    /// </summary>
+    private static List<SearchToken> SearchTokens(VocabularyBrowserList state, Func<string, string> text)
+    {
+        if (state.Filters.ChipFilters.Count == 0)
+            return [];
+        var choices = FilterChoices(state, text);
+        return state.Filters.ChipFilters.Select(filter =>
+            {
+                var choice = choices.FirstOrDefault(item =>
+                    item.Type.Equals(filter.Type, StringComparison.OrdinalIgnoreCase));
+                var known = choice?.Values.Any(value =>
+                    value.Equals(filter.Value, StringComparison.OrdinalIgnoreCase)) == true;
+                var title = known && choice!.ValueLabel is { } name ? name(filter.Value) : filter.Value;
+                return new SearchToken { Identifier = VocabularyFilterState.TokenId(filter), Title = title };
+            })
+            .DistinctBy(token => token.Identifier)
+            .ToList();
+    }
 
     private static string ChoiceTitle(VocabularyFilterChoice filter, string current,
         Func<string, string> text) =>

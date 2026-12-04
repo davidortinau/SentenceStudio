@@ -13,9 +13,8 @@ namespace SentenceStudio.Native.iOS.Next;
 /// </summary>
 /// <remarks>
 /// Delete (trash) and Save are toolbar actions, Delete asks in the system confirmation dialog,
-/// and Add to Resource and each sentence's actions are menus, as the source does. Waits for
-/// Next runtime: SwipeRow (Remove from a resource), a multi-line editor (the mnemonic story),
-/// HorizontalGrid badges, and accessibility label/announcement.
+/// and Add to Resource and each sentence's actions are menus, as the source does. A resource
+/// row swipes left for Remove, the mnemonic story is a TextEditor and badges scroll sideways.
 /// </remarks>
 internal sealed class VocabularyWordComponent(NextApplicationController controller, bool creating) : Component
 {
@@ -31,6 +30,10 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
 
     // ByteImage keeps its picture while it is given the same array.
     private byte[]? _photoBytes;
+
+    // Announcements sit on controls that stay mounted: Next posts one when its request changes.
+    private readonly NextAnnouncer _translationAnnouncer = new();
+    private readonly NextAnnouncer _examplesAnnouncer = new();
 
     protected override Element Body()
     {
@@ -205,7 +208,6 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         Func<string, string> text)
     {
         var draft = state.Draft!;
-        // Waits for Next runtime: accessibility label on the target field and the audio button.
         var rows = new List<Element>
         {
             new LabeledContent(Prefix + ".target.field")
@@ -217,6 +219,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                     [
                         new TextField(Prefix + ".target")
                         {
+                            AccessibilityText = text("VocabWordEdit_TargetLanguageTerm"),
                             Placeholder = text("VocabWordEdit_TargetPlaceholder"),
                             Value = draft.TargetTerm,
                             IsEnabled = !state.Saving,
@@ -263,18 +266,21 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         var result = state.TranslationCheck ?? VocabularyTranslationCheckState.Empty;
         var nameKey = result.Checking
             ? "VocabWordEdit_CheckingTranslation" : "VocabWordEdit_CheckTranslation";
+        var message = result.Message(text);
         yield return new ActionButton(Prefix + ".translation.check")
         {
             Title = text(nameKey),
+            // Source WithAccessibilityAnnouncement on the result notice.
+            Announcement = message ?? string.Empty,
+            AnnouncementRequest = _translationAnnouncer.Request(message),
             Symbol = "checkmark.seal",
             IsEnabled = state.CanCheckTranslation,
             Action = () => controller.RunVocabulary(browser.CheckTranslationAsync),
         };
         if (result.Checking)
             yield return new Progress(Prefix + ".translation.progress") { Title = text(nameKey) };
-        if (result.Message(text) is not { } message)
+        if (message is null)
             yield break;
-        // Waits for Next runtime: accessibility announcement (source WithAccessibilityAnnouncement).
         yield return style.Text(Prefix + ".translation.result", message, SourceTextRole.Body1,
             result.IsError ? NextTextTone.Danger : NextTextTone.Body);
         if (result.Explanation is { } explanation)
@@ -384,13 +390,13 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             Children = [.. fields],
         };
 
-        // Source NativeForm.Editor: a multi-line field four rows high.
+        // Source NativeForm.Editor: a TextEditor four rows high, named by its section.
         var memory = new List<Element>
         {
-            controller.Style.Input(Prefix + ".mnemonic", text("VocabWordEdit_MnemonicStory"),
+            controller.Style.Editor(Prefix + ".mnemonic", text("VocabWordEdit_MnemonicStory"),
                 draft.MnemonicText ?? string.Empty,
                 value => browser.ChangeDraft(nameof(draft.MnemonicText), value),
-                enabled: !state.Saving, multiline: true, minHeight: 88),
+                enabled: !state.Saving, rows: 4),
             Field("VocabWordEdit_MnemonicImageUrl", "VocabWordEdit_MnemonicImageUrl", Prefix + ".image.url",
                 draft.MnemonicImageUri ?? string.Empty, nameof(draft.MnemonicImageUri), state, browser, text),
         };
@@ -434,6 +440,9 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                 Title = text(examples.Generating ? "RefSentences_Generating" : "RefSentences_Generate"),
                 Symbol = "sparkles",
                 IsEnabled = !examples.Generating && !locked,
+                // Source WithAccessibilityAnnouncement on the examples message.
+                Announcement = examples.Message ?? string.Empty,
+                AnnouncementRequest = _examplesAnnouncer.Request(examples.Message),
                 Action = () => controller.RunVocabulary(browser.GenerateExamplesAsync),
             },
         };
@@ -641,11 +650,10 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             labels.Add((text("RefSentences_Flagged"), id + ".flagged", false));
         if (labels.Count == 0)
             return [];
-        // Source badges are rounded surfaces; primary for the strong one, secondary otherwise.
-        // Waits for Next runtime: a sideways-scrolling row (source HorizontalGrid).
-        return [new Surface(id)
+        // Source badges are rounded surfaces in a HorizontalGrid; primary for the strong one,
+        // secondary otherwise.
+        return [new HScroll(id)
         {
-            Axis = "horizontal",
             Spacing = 6,
             Children = [.. labels.Select(badge => (Element)new Surface(badge.Id + ".badge")
             {
@@ -837,18 +845,32 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                 });
                 continue;
             }
-            fields.Add(style.Text(id, resource.Title, SourceTextRole.Body1));
-            // Waits for Next runtime: SwipeRow (source swipe-left Remove on the resource row).
-            if (!state.Saving)
-                fields.Add(new ActionButton(id + ".remove")
+            // Source Views.SwipeRow: swipe left to remove the word from it ("{id}.swipe.remove"),
+            // not while saving.
+            var resourceId = resource.Id;
+            SwipeAction[] remove = state.Saving ? [] :
+            [
+                new SwipeAction
                 {
+                    Identifier = "remove",
                     Title = string.Format(CultureInfo.CurrentCulture,
                         text("VocabWordEdit_RemoveFromResource"), resource.Title),
                     Symbol = "minus.circle",
+                    Role = "destructive",
                     TintLight = controller.Appearance.DangerButtonFill.Light,
                     TintDark = controller.Appearance.DangerButtonFill.Dark,
-                    Action = () => browser.ToggleResource(resource.Id, false),
-                });
+                },
+            ];
+            fields.Add(new HStack(id)
+            {
+                SwipeActions = remove,
+                SwipeSelected = action =>
+                {
+                    if (action == "remove")
+                        browser.ToggleResource(resourceId, false);
+                },
+                Children = [style.Text(id + ".title", resource.Title, SourceTextRole.Body1)],
+            });
         }
         var addable = state.AddableResources.ToList();
         if (addable.Count > 0)

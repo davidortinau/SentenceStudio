@@ -25,14 +25,11 @@ internal static class SkillsText
 /// </summary>
 /// <remarks>
 /// Show (a menu) and Add (+) are toolbar actions and Delete asks first in the system
-/// confirmation dialog, as the source does.
-/// Waits for Next runtime: the system search field (searchable) and row swipe actions. Until
-/// then the search is a TextField and Archive/Restore and Delete are under the open row's
-/// buttons.
+/// confirmation dialog, as the source does. The system search field filters the list, and a
+/// row swipes left for Delete (asks first) and Archive, or Restore in the archive.
 /// </remarks>
 internal sealed class SkillsListComponent(NextApplicationController controller) : Component
 {
-    private string? _expandedId;
 
     protected override Element Body()
     {
@@ -44,16 +41,6 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         var state = skills.ListState;
         var ready = state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
         var sections = new List<Element>();
-
-        sections.Add(new Section("native.skills.tools")
-        {
-            Children = [new TextField("native.skills.search")
-            {
-                Placeholder = text("Common_Search"),
-                Value = state.Search,
-                Changed = skills.SetSearch,
-            }],
-        });
 
         if (state.FeedbackKey is { } feedback)
             sections.Add(new Section("native.skills.feedback.section")
@@ -72,6 +59,11 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             RowBackgroundLight = NextRoles.Card,
             RowBackgroundDark = NextRoles.Card,
             Title = text("Skills_Title"),
+            // Source BrowserPage.PageSearch: the system search field, one outline in every state.
+            SearchEnabled = true,
+            SearchText = state.Search,
+            SearchPrompt = text("Common_Search"),
+            SearchChanged = skills.SetSearch,
             Children = [.. sections],
         };
         // Source SkillsView: the same plain Add (+) as every browse page; new skills are
@@ -162,75 +154,76 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
                 break;
             case SkillsListPhase.Populated:
                 foreach (var profile in state.Profiles)
-                    foreach (var element in Row(profile, state, skills, text))
-                        yield return element;
+                    yield return Row(profile, state, skills, text);
                 break;
         }
     }
 
-    private IEnumerable<Element> Row(SkillProfile profile, SkillsListState state,
+    private Element Row(SkillProfile profile, SkillsListState state,
         SkillsCoordinator skills, Func<string, string> text)
     {
         var id = $"native.skills.item.{profile.Id}";
+        var title = profile.Title ?? string.Empty;
         var lines = new List<Element>
         {
-            new Text(id + ".title") { Value = profile.Title ?? string.Empty }
+            new Text(id + ".title") { Value = title }
         };
         if (!string.IsNullOrEmpty(profile.Description))
             lines.Add(new Caption(id + ".description") { Value = profile.Description });
-        yield return new HStack(id + ".row")
+        var appearance = controller.Appearance;
+        // Source Views.SwipeRow: Delete is red, not destructive, because it asks first; no
+        // action runs on a full swipe. The buttons are "{id}.swipe.{action}".
+        return new Button(id)
         {
-            Children =
+            AccessibilityText = string.IsNullOrEmpty(profile.Description) ? title
+                : $"{title}, {profile.Description}",
+            SwipeActions =
             [
-                new Button(id)
+                new SwipeAction
                 {
-                    Action = () => controller.OpenSkillEdit(profile.Id),
-                    Children = [new HStack(id + ".label")
-                    {
-                        Children =
-                        [
-                            NextStyle.Glyph(id + ".icon", state.Archived ? "archivebox" : "target"),
-                            new VStack(id + ".terms") { Children = [.. lines] },
-                            new Spacer(id + ".spacer"),
-                        ],
-                    }],
+                    Identifier = "delete",
+                    Title = text("Common_Delete"),
+                    Symbol = "trash",
+                    TintLight = appearance.DangerButtonFill.Light,
+                    TintDark = appearance.DangerButtonFill.Dark,
                 },
-                // Stands in for the row's swipe: shows the row's Archive/Restore and Delete.
-                new Button(id + ".swipe")
-                {
-                    Action = () =>
+                state.Archived
+                    ? new SwipeAction
                     {
-                        _expandedId = _expandedId == profile.Id ? null : profile.Id;
-                        Render("skills-row-actions");
+                        Identifier = "restore",
+                        Title = text("Skills_Restore"),
+                        Symbol = "arrow.uturn.backward",
+                        TintLight = appearance.Primary.Light,
+                        TintDark = appearance.Primary.Dark,
+                    }
+                    : new SwipeAction
+                    {
+                        Identifier = "archive",
+                        Title = text("Skills_Archive"),
+                        Symbol = "archivebox",
+                        TintLight = appearance.Accent.Light,
+                        TintDark = appearance.Accent.Dark,
                     },
-                    Children = [new Symbol(id + ".swipe.icon") { Name = "ellipsis.circle" }],
-                },
             ],
-        };
-        if (_expandedId != profile.Id)
-            yield break;
-        yield return state.Archived
-            ? new ActionButton(id + ".restore")
+            SwipeSelected = action =>
             {
-                Title = text("Skills_Restore"),
-                Symbol = "arrow.uturn.backward",
-                IsEnabled = !state.Busy,
-                Action = () => controller.RunSkills(() => skills.ToggleArchivedAsync(profile.Id)),
-            }
-            : new ActionButton(id + ".archive")
+                if (skills.ListState.Busy)
+                    return;
+                if (action == "delete")
+                    skills.RequestListDelete(profile.Id);
+                else
+                    controller.RunSkills(() => skills.ToggleArchivedAsync(profile.Id));
+            },
+            Action = () => controller.OpenSkillEdit(profile.Id),
+            Children = [new HStack(id + ".label")
             {
-                Title = text("Skills_Archive"),
-                Symbol = "archivebox",
-                IsEnabled = !state.Busy,
-                Action = () => controller.RunSkills(() => skills.ToggleArchivedAsync(profile.Id)),
-            };
-        yield return new ActionButton(id + ".delete")
-        {
-            Title = text("Common_Delete"),
-            Symbol = "trash",
-            Role = "destructive",
-            IsEnabled = !state.Busy,
-            Action = () => skills.RequestListDelete(profile.Id),
+                Children =
+                [
+                    NextStyle.Glyph(id + ".icon", state.Archived ? "archivebox" : "target"),
+                    new VStack(id + ".terms") { Children = [.. lines] },
+                    new Spacer(id + ".spacer"),
+                ],
+            }],
         };
     }
 
@@ -366,9 +359,11 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
                 HeaderColorLight = NextRoles.Text,
                 HeaderColorDark = NextRoles.Text,
                 Title = text("SkillAdd_DescriptionLabel"),
-                Children = [controller.Style.Input("native.skills.form.description",
-                    state.Creating ? text("SkillAdd_DescriptionPlaceholder") : string.Empty,
-                    state.Description, skills.SetDescription, enabled: !busy, multiline: true, minHeight: 88)],
+                // Source NativeForm.TextSection: a TextEditor six rows high.
+                Children = [controller.Style.Editor("native.skills.form.description",
+                    text("SkillAdd_DescriptionLabel"), state.Description, skills.SetDescription,
+                    enabled: !busy, rows: 6,
+                    placeholder: state.Creating ? text("SkillAdd_DescriptionPlaceholder") : string.Empty)],
             });
         }
 

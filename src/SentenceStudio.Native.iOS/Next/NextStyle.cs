@@ -118,7 +118,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     /// <summary>Source SourceUiStyle.Text: the role's size, weight, line height, theme face and tone.</summary>
     internal StyledText Text(string key, string value, SourceTextRole role,
         NextTextTone tone = NextTextTone.Body, bool heading = false, bool strong = false,
-        SourceColorPair? color = null)
+        SourceColorPair? color = null, string speechLanguage = "")
     {
         var metrics = SourceUiTypography.For(role, viewportWidth,
             appearance.Selection.FontScale, appearance.Selection.ThemeId);
@@ -134,6 +134,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             FontName = appearance.FontPostScriptName(metrics.Weight, heading, strong) ?? string.Empty,
             ColorLight = colors.Light,
             ColorDark = colors.Dark,
+            SpeechLanguage = speechLanguage,
         };
     }
 
@@ -216,7 +217,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     /// </summary>
     internal ActionButton Button(string key, string title, Action action,
         NextButtonRole role = NextButtonRole.Primary, bool enabled = true, bool fullWidth = false,
-        string symbol = "", bool compact = false)
+        string symbol = "", bool compact = false, string accessibilityText = "")
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = SourceUiTypography.For(SourceTextRole.Button, viewportWidth, 1,
@@ -256,6 +257,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         {
             Title = title,
             Symbol = symbol,
+            AccessibilityText = accessibilityText,
             Style = "bootstrap",
             IsEnabled = enabled,
             Action = action,
@@ -287,6 +289,28 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             ShadowY = hardShadow ? 3 : 0,
             FontSize = metrics.Size,
             FontWeight = appearance.FontWeight(metrics.Weight),
+        };
+    }
+
+    /// <summary>
+    /// Source NativeForm.Editor: a TextEditor at least <paramref name="rows"/> lines of the input
+    /// font high, named <paramref name="label"/>, with the optional placeholder in the tertiary colour.
+    /// </summary>
+    internal TextEditor Editor(string key, string label, string value, Action<string> changed,
+        bool enabled = true, int rows = 3, string placeholder = "")
+    {
+        var font = SourceUiTypography.For(SourceTextRole.Input, viewportWidth,
+            appearance.Selection.FontScale, appearance.Selection.ThemeId);
+        return new TextEditor(key)
+        {
+            AccessibilityText = label,
+            Placeholder = placeholder,
+            Value = value,
+            IsEnabled = enabled,
+            Changed = changed,
+            MinHeight = rows * font.Size * font.LineHeight,
+            PlaceholderColorLight = NextRoles.Tertiary,
+            PlaceholderColorDark = NextRoles.Tertiary,
         };
     }
 
