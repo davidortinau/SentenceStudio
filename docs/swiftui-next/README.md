@@ -76,9 +76,39 @@ and the items below wait for package `.6`.
 - R13: `confirmationDialog` (source `Features/Skills/SkillsView.cs:86-130`).
   Skills delete uses a `Sheet` with Delete/Cancel until then. The sheet content
   has no side padding, because `.5` has no padding API (R3/R4).
-- `IsEnabled` on `Slider` and `Picker`.
-- `Searchable` (Vocabulary and Library search).
+- `IsEnabled` on `Slider` and `Picker`. Vocabulary editor language, type,
+  register and Add to Resource pickers ignore a change while saving
+  (`Next/VocabularyWordComponent.cs:319,339,656`).
+- `Searchable` (Vocabulary and Library search). Vocabulary uses a controlled
+  `TextField` in a `Section`, without filter tokens
+  (`Next/VocabularyListComponent.cs:59,601`).
 - PhotosPicker and WebView (slice 4).
+- Slice 6 Vocabulary (all marked `// Waits for Next runtime:` in
+  `Next/Vocabulary*.cs`):
+  - R11 `Menu`: list filter menu, select actions, example actions, Add to
+    Resource (`VocabularyListComponent.cs:154,232`,
+    `VocabularyWordComponent.cs:527,830`). Filters show as in-page pickers.
+  - R13 `confirmationDialog`: word delete uses a `Sheet`
+    (`VocabularyWordComponent.cs:81`).
+  - `SwipeRow` (swipe actions): list row Study/Delete and resource Remove
+    (`VocabularyListComponent.cs:382`, `VocabularyWordComponent.cs:815`).
+  - Multi-line text editor (`TextEditor`) for the mnemonic story
+    (`VocabularyWordComponent.cs:375`).
+  - Navigation subtitle (`VocabularyListComponent.cs:51`); the count shows in a
+    caption section.
+  - Accessibility label, selected trait and announcement
+    (`VocabularyListComponent.cs:347,415`, `VocabularyWordComponent.cs:199,266`,
+    `VocabularyDuplicatesComponent.cs:186`).
+  - R2 surfaces and a horizontal grid for badges
+    (`VocabularyWordComponent.cs:634`); R1-R4 for duplicate rows
+    (`VocabularyDuplicatesComponent.cs:13`).
+  - Not ported on Next yet: Recent lookups (`VocabularyListComponent.cs:123`)
+    and Choose My Own study from a row (`VocabularyListComponent.cs:406`).
+  - Evidence (Debug, `.5`, dedicated simulator): `slice6/vocab-list.png`,
+    `vocab-search.png`, `vocab-filter.png`, `vocab-edit.png`, `vocab-edited.png`,
+    `vocab-relaunch.png`, `vocab-relaunch-tag.png`, `vocab-add.png`,
+    `vocab-added.png`, `vocab-added-row.png`, `vocab-delete-confirm.png`,
+    `vocab-deleted.png`, `vocab-duplicates.png`.
 
 ## Baseline and evidence
 

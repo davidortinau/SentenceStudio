@@ -13,6 +13,10 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly SkillsListComponent _skillsList;
     private readonly SkillFormComponent _skillAdd;
     private readonly SkillFormComponent _skillEdit;
+    private readonly VocabularyListComponent _vocabularyList;
+    private readonly VocabularyWordComponent _wordAdd;
+    private readonly VocabularyWordComponent _wordEdit;
+    private readonly VocabularyDuplicatesComponent _duplicates;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -29,6 +33,10 @@ internal sealed class NextAppComponent : Component, IDisposable
         _skillsList = new SkillsListComponent(controller);
         _skillAdd = new SkillFormComponent(controller, creating: true);
         _skillEdit = new SkillFormComponent(controller, creating: false);
+        _vocabularyList = new VocabularyListComponent(controller);
+        _wordAdd = new VocabularyWordComponent(controller, creating: true);
+        _wordEdit = new VocabularyWordComponent(controller, creating: false);
+        _duplicates = new VocabularyDuplicatesComponent(controller);
         controller.Changed += OnChanged;
     }
 
@@ -107,13 +115,30 @@ internal sealed class NextAppComponent : Component, IDisposable
     }
 
     // Source ApplicationScene.Library LibraryList: one row per page with its count. Resources
-    // (slice 5), Vocabulary and Minimal pairs join as their pages are ported.
+    // (slice 5) and Minimal pairs join as their pages are ported.
     private NavigationStack LibraryStack()
     {
         var text = NextApplicationController.Text;
         var skills = _controller.Skills;
+        var vocabulary = _controller.Vocabulary;
         var path = new List<Element>();
-        if (skills is not null)
+        var vocabularyFormOpen = false;
+        var duplicatesShown = false;
+        if (vocabulary is not null)
+        {
+            path.Add(new ComponentHost("native.vocabulary.host", _vocabularyList));
+            vocabularyFormOpen = vocabulary.IsFormOpen;
+            // A copy opened from Clean Up Duplicates returns to it; a word from the list closes it.
+            duplicatesShown = vocabulary.DuplicatePanel is not null
+                && (!vocabularyFormOpen || vocabulary.WordFromDuplicates);
+            if (duplicatesShown)
+                path.Add(new ComponentHost("native.vocabulary.duplicates.host", _duplicates));
+            if (vocabularyFormOpen)
+                path.Add(vocabulary.IsCreatingWord
+                    ? new ComponentHost("native.vocabulary.add.host", _wordAdd)
+                    : new ComponentHost("native.vocabulary.edit.host", _wordEdit));
+        }
+        else if (skills is not null)
         {
             path.Add(new ComponentHost("native.skills.host", _skillsList));
             if (skills.IsFormOpen)
@@ -121,6 +146,7 @@ internal sealed class NextAppComponent : Component, IDisposable
                     ? new ComponentHost("native.skills.add.host", _skillAdd)
                     : new ComponentHost("native.skills.edit.host", _skillEdit));
         }
+        var shown = path.Count;
         return new NavigationStack("native.library.stack")
         {
             Children = [new Form("native.library.list")
@@ -128,13 +154,32 @@ internal sealed class NextAppComponent : Component, IDisposable
                 Title = text("Nav_Library"),
                 Children = [new Section("native.library.rows")
                 {
-                    Children = [LibraryRow("native.library.row.skills", "target", "Nav_Skills",
-                        _controller.LibrarySkillCount, _controller.OpenSkills)],
+                    Children =
+                    [
+                        LibraryRow("native.library.row.vocabulary", "character.book.closed", "Nav_Vocabulary",
+                            _controller.LibraryVocabularyCount, _controller.OpenVocabulary),
+                        LibraryRow("native.library.row.skills", "target", "Nav_Skills",
+                            _controller.LibrarySkillCount, _controller.OpenSkills),
+                    ],
                 }],
             }],
             Path = [.. path],
             PathChanged = count =>
             {
+                if (vocabulary is not null)
+                {
+                    if (count == 0)
+                        _controller.CloseVocabulary();
+                    else if (count < shown && vocabularyFormOpen)
+                    {
+                        _controller.CloseVocabularyWord();
+                        if (duplicatesShown && count == 1)
+                            _controller.CloseVocabularyDuplicates();
+                    }
+                    else if (count < shown && duplicatesShown)
+                        _controller.CloseVocabularyDuplicates();
+                    return;
+                }
                 if (count == 0)
                     _controller.CloseSkills();
                 else if (count == 1 && skills is { IsFormOpen: true })
@@ -312,6 +357,15 @@ internal sealed class NextAppComponent : Component, IDisposable
                 _skillsList.Render("skills");
                 if (skills.IsFormOpen)
                     (skills.FormState.Creating ? _skillAdd : _skillEdit).Render("skill-form");
+            }
+            if (_controller.Vocabulary is { } vocabulary)
+            {
+                _vocabularyList.Render("vocabulary");
+                if (vocabulary.DuplicatePanel is not null
+                    && (!vocabulary.IsFormOpen || vocabulary.WordFromDuplicates))
+                    _duplicates.Render("vocabulary-duplicates");
+                if (vocabulary.IsFormOpen)
+                    (vocabulary.IsCreatingWord ? _wordAdd : _wordEdit).Render("vocabulary-word");
             }
         }
         else
