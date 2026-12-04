@@ -67,7 +67,7 @@ public sealed class VocabularyFocusResolver : IVocabularyFocusResolver
             return Empty(request, VocabularyFocusOutcome.NoMatches);
         }
 
-        // NextReviewDate is a UTC instant; due means due by the start of the learner's local day.
+        // NextReviewDate is a UTC instant; due means due by the end of the learner's local day.
         var dueCutoffUtc = _dateContext.DueCutoffUtc();
 
         // The learner's words: those recorded to them (the one ownership rule, Captain

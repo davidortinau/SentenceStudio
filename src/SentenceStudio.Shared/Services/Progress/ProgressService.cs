@@ -1019,12 +1019,11 @@ public class ProgressService : IProgressService
     private Task<int> GetVocabDueCountAsync(DateTime todayKey, CancellationToken ct)
     {
         // todayKey is the plan's calendar-day key (local date labeled UTC). NextReviewDate is a
-        // UTC instant, so count words due by the instant that opens that local day.
+        // UTC instant, so count words due by the last instant of that local day, as the plan does.
         var dateContext = _serviceProvider.GetService(typeof(IPlanDateContext)) as IPlanDateContext;
         var cutoff = dateContext is null
-            ? DateTime.SpecifyKind(todayKey.Date, DateTimeKind.Utc)
-            : DateTime.SpecifyKind(
-                dateContext.ToUtcMidnight(DateOnly.FromDateTime(todayKey)), DateTimeKind.Utc);
+            ? DateTime.SpecifyKind(todayKey.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc)
+            : dateContext.DueCutoffUtc(DateOnly.FromDateTime(todayKey));
         return _progressRepo.GetDueVocabCountAsync(cutoff);
     }
 
