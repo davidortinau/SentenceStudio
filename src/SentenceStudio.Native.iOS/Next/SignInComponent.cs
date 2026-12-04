@@ -5,8 +5,8 @@ namespace SentenceStudio.Native.iOS.Next;
 internal sealed class SignInComponent(
     NextApplicationController controller,
     Func<Element> securePasswordField,
-    Action forgotPassword,
-    Action createAccount) : Component
+    Action? forgotPassword,
+    Action? createAccount) : Component
 {
     protected override Element Body()
     {
@@ -80,23 +80,25 @@ internal sealed class SignInComponent(
                     Action = controller.RetryReadiness,
                 }]
             });
-        sections.Add(new Section("native.auth.forgot.section")
-        {
-            Children = [new ActionButton("native.auth.forgot")
+        if (forgotPassword is not null)
+            sections.Add(new Section("native.auth.forgot.section")
             {
-                Title = text("Login_ForgotPassword"), Action = forgotPassword,
-                IsEnabled = !controller.IsBusy,
-            }]
-        });
-        sections.Add(new Section("native.auth.register.section")
-        {
-            Title = text("Login_NoAccountCreateOne"),
-            Children = [new ActionButton("native.auth.register")
+                Children = [new ActionButton("native.auth.forgot")
+                {
+                    Title = text("Login_ForgotPassword"), Action = forgotPassword,
+                    IsEnabled = !controller.IsBusy,
+                }]
+            });
+        if (createAccount is not null)
+            sections.Add(new Section("native.auth.register.section")
             {
-                Title = text("Login_CreateOne"), Action = createAccount,
-                IsEnabled = !controller.IsBusy,
-            }]
-        });
+                Title = text("Login_NoAccountCreateOne"),
+                Children = [new ActionButton("native.auth.register")
+                {
+                    Title = text("Login_CreateOne"), Action = createAccount,
+                    IsEnabled = !controller.IsBusy,
+                }]
+            });
         return new Form("native.auth.screen") { Children = sections.ToArray() };
     }
 }

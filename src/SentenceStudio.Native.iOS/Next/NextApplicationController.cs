@@ -188,6 +188,12 @@ internal sealed class NextApplicationController : IDisposable
         Publish();
     }
 
+    internal void CloseVoiceQuiz()
+    {
+        CloseSettings();
+        Publish();
+    }
+
     internal void SelectVoiceLanguage(string language)
     {
         if (_settings is not { } settings)

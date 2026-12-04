@@ -8,10 +8,16 @@ The macOS head is unchanged. This branch is not a release.
 `src/SentenceStudio.Native.iOS/Next/` contains the new entry adapter and the
 sign-in, sync-readiness and Voice & Quiz components. They reuse `NativeServices`,
 `NativeAuthPresenter` and `SettingsCoordinator`; those services are unchanged.
-The current entry deliberately blocks sign-in until the runtime supplies secure
-input, scene phase, adaptive navigation/tabs/splits and theme support. The
-prepared feature components are not yet mounted or verified with real controls.
-There is no plaintext-password or old-runtime fallback.
+`NextAppComponent` mounts the slice 1 journey: launch progress, sign-in,
+sync readiness, a one-stack shell (`Dashboard` with Settings > Voice & Quiz and
+Logout) and the Voice & Quiz destination. There is no old-runtime fallback.
+
+Interim, Captain decision required: package `.2` has no SecureField. Debug builds
+use a plain `TextField` for the password so the isolated test account can sign in.
+Release builds show `NativeApp_NextRuntimePending` and cannot sign in. Forgot
+password and registration are hidden until their screens move. Code marked
+"Waits for Next runtime" changes when the runtime supplies secure input, scene
+phase, tabs/split views/navigation paths, theme roles and localization.
 
 The local preview package is
 `lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.2.nupkg`.
@@ -25,12 +31,12 @@ No global NuGet configuration or shared local feed was changed.
 - Connect the secure/revealed input row, control enablement, scene-phase callback,
   navigation paths, tabs and adaptive Settings split when the runtime package arrives.
 - Keep the existing source style roles, stable IDs and English/Korean resources.
-- Run sign-in, Settings navigation, real voice loading, modality validation,
-  Save and relaunch on the dedicated simulator. Capture the matching after images.
 - Preserve the source's Remember Me behavior and auth readiness/Onboarding outcomes.
   Settings entry is owner-gated, but the unchanged preference values are device-wide,
   not account-specific.
-- The new Debug entry compiles; this is not end-to-end slice acceptance.
+- Debug journey verified on the dedicated simulator against the isolated API (see
+  "Slice 1 evidence"). Release is not accepted: no secure input, and NativeAOT is
+  blocked by the separate EF work.
 - The current iOS host suite passes 554 of 555 tests. The remaining failure
   requires the app-entry scene-phase callback, which package `.2` does not expose.
 - The focused shared `NativeQuizSettingsTests` pass 3 of 3 tests.
@@ -60,13 +66,32 @@ an app that also contains the old bridge.
   in its macOS view-host run. Release NativeAOT was not verified; its EF setup
   is assigned separately.
 
+## Slice 1 evidence (Debug, Next `.2`)
+
+- Real sign-in with the canonical account opened the shell; a relaunch restored
+  the session to the [shell](after-shell-restored.png). Logout returned to sign-in.
+- [Voice & Quiz](after-voice-quiz.png) loaded the real Korean voice (Ji-Young).
+- With all modalities off, the coordinator turned Text back on and showed
+  ["At least one question modality is required"](after-voice-quiz-modality-rule.png)
+  in a separate section below Save, as on the old screen.
+- Prompt language, slider (2 s to 5 s) and Save gave
+  ["Preferences saved"](after-voice-quiz-saved.png) in the same location.
+- A Language change replaced the voice row with a loading row, then reloaded the
+  list with that language's stored voice (French: Adam).
+- Back closed the destination. After relaunch the [saved values](after-voice-quiz-relaunch.png)
+  were kept (Native language, Text only, 5 s). The Language picker opens on Korean,
+  as on the old screen (`NativeQuizSettings.Read` defaults to Korean).
+- Test note: on the iOS 27 simulator a synthesized tap does not flip a SwiftUI
+  Toggle; a short drag across the switch does. Pickers and buttons accept taps.
+- Package `.3` (same source commit) adds only a UIKit `NextHost`; it is not used.
+
 ## Isolated test environment
 
 The dedicated simulator is `SentenceStudio SwiftUI Next 964121a6`, iPhone 18 Pro
 on iOS 27.0, UDID `B6FA1D06-2D62-4B69-ACA7-56C4DE01145D`. The installed Debug
 app uses `com.simplyprofound.sentencestudio.native.debug`. The Next-only app
 has been installed over the reference app without uninstalling it or clearing data.
-Its startup screen was captured; the authenticated shell is not mounted yet.
+Build and launch it with `scripts/ios-sim.sh <UDID> --api <isolated API URL>`.
 The prior app and a verified `slice1-simulator-data-backup.tar.gz` archive are
 kept in this session's files. An earlier ZIP backup stalled on temporary app
 files and was stopped before installation; it is not a valid backup.

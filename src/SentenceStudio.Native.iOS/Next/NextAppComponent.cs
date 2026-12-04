@@ -6,11 +6,17 @@ internal sealed class NextAppComponent : Component, IDisposable
 {
     private readonly NextApplicationController _controller;
     private readonly ReadinessComponent _readiness;
+    private readonly SignInComponent _signIn;
+    private readonly QuizSettingsComponent _quiz;
 
     internal NextAppComponent(NextApplicationController controller)
     {
         _controller = controller;
         _readiness = new ReadinessComponent(controller);
+        // Waits for Next runtime: password recovery and registration screens arrive in a later slice.
+        _signIn = new SignInComponent(controller, PasswordField, forgotPassword: null, createAccount: null);
+        _quiz = new QuizSettingsComponent(() => controller.Settings, NextApplicationController.Text,
+            controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
         controller.Changed += OnChanged;
     }
 
@@ -21,29 +27,90 @@ internal sealed class NextAppComponent : Component, IDisposable
             {
                 Title = NextApplicationController.Text("Common_Loading")
             }]
-            : IsWaitingForSync
-                ? [new ComponentHost("native.auth.sync", _readiness)]
-                : [new Form("native.app.runtime-blocked")
-            {
-                Children = [new Section("native.app.runtime-blocked.message")
-                {
-                    // The runtime owner is adding secure input and the adaptive shell.
-                    Children = [new Text("native.app.runtime-blocked.status")
-                    {
-                        Value = NextApplicationController.Text(
-                            _controller.Auth.ErrorKey ?? "NativeApp_NextRuntimePending")
-                    }]
-                }]
-            }]
+            : IsWaitingForSync ? [new ComponentHost("native.auth.sync", _readiness)]
+            : _controller.HasAuthenticatedShell ? [Shell()]
+            : [new ComponentHost("native.auth.signin", _signIn)]
     };
+
+    // Waits for Next runtime: TabView/NavigationSplitView and navigation paths. Until then the
+    // shell is one NavigationStack whose single destination is Voice & Quiz.
+    private Navigation Shell()
+    {
+        var text = NextApplicationController.Text;
+        return new Navigation("native.shell")
+        {
+            Title = text("Nav_Dashboard"),
+            Children = [new Form("native.shell.home")
+            {
+                Title = text("Nav_Dashboard"),
+                Children =
+                [
+                    new Section("native.shell.settings")
+                    {
+                        Title = text("Settings_Title"),
+                        Children = [new ActionButton("native.shell.settings.voice-quiz")
+                        {
+                            Title = text("Settings_VoiceQuizSection"),
+                            Symbol = "speaker.wave.2",
+                            IsEnabled = !_controller.IsBusy,
+                            Action = _controller.OpenVoiceQuiz,
+                        }],
+                    },
+                    new Section("native.shell.account")
+                    {
+                        Children = [new ActionButton("native.shell.signout")
+                        {
+                            Title = text("Nav_Logout"),
+                            Symbol = "rectangle.portrait.and.arrow.right",
+                            IsEnabled = !_controller.IsBusy,
+                            Action = _controller.SignOut,
+                        }],
+                    },
+                ],
+            }],
+            Destination = _controller.Settings.IsOpen
+                ? new ComponentHost("native.settings.host", _quiz)
+                : null,
+            Dismissed = _ => _controller.CloseVoiceQuiz(),
+        };
+    }
+
+    // Waits for Next runtime: SecureField. Debug builds use a plain field only so that the
+    // isolated test account can sign in; Release builds cannot sign in until secure input arrives.
+    private Element PasswordField()
+    {
+#if DEBUG
+        return new TextField(NativeAccess.Password)
+        {
+            Placeholder = NextApplicationController.Text(NativeText.Password),
+            Value = _controller.Password,
+            Changed = _controller.ChangePassword,
+        };
+#else
+        return new Text(NativeAccess.Password)
+        {
+            Value = NextApplicationController.Text("NativeApp_NextRuntimePending")
+        };
+#endif
+    }
 
     private bool IsWaitingForSync => _controller.Auth is
         { UserId: not null, Phase: NativePhase.Loading or NativePhase.PendingSync };
 
     private void OnChanged()
     {
-        if (IsWaitingForSync)
+        // An event re-renders only the component that owns the node, so state from the
+        // controller must render each mounted child component as well.
+        if (_controller.IsLaunching) { }
+        else if (IsWaitingForSync)
             _readiness.Render("readiness");
+        else if (_controller.HasAuthenticatedShell)
+        {
+            if (_controller.Settings.IsOpen)
+                _quiz.Render("settings");
+        }
+        else
+            _signIn.Render("sign-in");
         Render("application");
     }
 
