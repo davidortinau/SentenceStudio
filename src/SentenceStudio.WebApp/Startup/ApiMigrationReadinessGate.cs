@@ -45,7 +45,8 @@ public static class ApiMigrationReadinessGate
         string expectedApplicationMigrationId,
         TimeSpan? timeout = null,
         TimeSpan? retryInterval = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(api);
         ArgumentNullException.ThrowIfNull(getLocalReadiness);
@@ -59,8 +60,11 @@ public static class ApiMigrationReadinessGate
             throw new ArgumentOutOfRangeException(nameof(timeout), "Startup timeout and retry interval must be positive.");
         }
 
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(startupTimeout);
+        // The deadline and the wait between polls run on one clock, so a test can move it
+        // itself and count the polls; the host leaves it out and gets the system clock.
+        var clock = timeProvider ?? TimeProvider.System;
+        using var timeLimit = new CancellationTokenSource(startupTimeout, clock);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeLimit.Token);
         var lastObservation = "no response from the API";
 
         try
@@ -154,7 +158,7 @@ public static class ApiMigrationReadinessGate
                     }
                 }
 
-                await Task.Delay(retryDelay, deadline.Token);
+                await Task.Delay(retryDelay, clock, deadline.Token);
             }
         }
         catch (OperationCanceledException ex) when (
