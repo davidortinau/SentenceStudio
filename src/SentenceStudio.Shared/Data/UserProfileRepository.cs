@@ -164,6 +164,12 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     private static async Task BackfillUserProfileIdsAsync(ApplicationDbContext db)
     {
         bool isSqlite = db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true;
+        // Never on the server: there every learner shares the database, and this guesses an owner
+        // (the first profile, or one with the same language), which AGENTS.md forbids. /auth, which
+        // calls it, is open to anyone. A device's own database keeps the legacy single-user
+        // backfill until the Captain decides (issue 704).
+        if (!isSqlite)
+            return;
         // Quote identifiers for PostgreSQL (PascalCase requires quoting); SQLite is case-insensitive
         string q(string id) => isSqlite ? id : $"\"{id}\"";
 
