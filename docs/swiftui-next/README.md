@@ -20,9 +20,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.6.nupkg`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.7.nupkg`.
 Its SHA-256 is
-`45b11763d809a09b4d18f0d645dd7fed52a3803527727fa3fda627883b5afe5f`.
+`d5eab6dfa1bf7972bc70b7e7405ae80ff815c8f469ab738298463248c7809fde`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
