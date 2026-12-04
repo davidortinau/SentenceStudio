@@ -34,6 +34,31 @@ public sealed class NativeQuizNoWordsLeftTests
         Assert.Null(back.ErrorKey);
     }
 
+    // Review of #731: a completion that fails from the exhausted summary returns that summary with
+    // its save error. It still says no word is left (the head keeps its notice), Continue and
+    // fresh words are refused there, and Done is the retry that completes.
+    [Fact]
+    public async Task Done_FailingOnTheExhaustedSummary_KeepsNoWordsLeft_AndRetryCompletes()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (quiz, summaries) = await FinishEveryWordAsync(fixture);
+        Assert.True(summaries[^1].NoWordsLeft);
+
+        fixture.FaultSessions.FailNextComplete = true;
+        var failed = await quiz.DoneAsync();
+
+        Assert.Equal(NativePhase.Error, failed.Phase);
+        Assert.Equal(NativeDestination.QuizSummary, failed.Destination);
+        Assert.Equal(NativeText.SaveFailed, failed.ErrorKey);
+        Assert.True(failed.NoWordsLeft);
+
+        var retried = await quiz.DoneAsync();
+
+        Assert.Equal(NativePhase.Ready, retried.Phase);
+        Assert.Equal(NativeDestination.TodaysPlan, retried.Destination);
+        Assert.Null(retried.ErrorKey);
+    }
+
     // The summary of that last round says there is nothing left, so a head offers Done alone.
     // Read by name at run time so that this file builds without the fix and the test fails
     // there (docs/admin-feedback-fix.md, "The proof").
@@ -270,6 +295,31 @@ public sealed class NativeQuizNoWordsLeftProductionTests
         Assert.Equal(NativeDestination.VocabularyQuiz, fresh.Destination);
         Assert.Equal("VocabQuiz_NoFreshWords", fresh.ErrorKey);
         await AssertNotKnownAsync(fixture, asked);
+        await AssertOriginalCompletedAsync(fixture, planItemId);
+
+        fixture.Restart();
+        fixture.Activate(UserA);
+        await AssertOriginalCompletedAsync(fixture, planItemId);
+    }
+
+    // Review of #731: Back from the "no other word is ready" notice reached the snapshot save,
+    // which has no batch, round or run row to save for a fresh launch that asked nothing, and
+    // failed. Back leaves for Today's Plan, and the original card stays completed.
+    [Fact]
+    public async Task Back_AfterFreshWordsFoundNoOtherWord_ReachesTodaysPlan_WithoutAnError()
+    {
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
+        await fixture.SeedAsync(UserA, wordCount: 2);
+        var (quiz, planItemId, state) = await OpenSeededAsync(fixture);
+        state = await AnswerEveryWordOutAsync(fixture, quiz, state);
+        var fresh = await StartFreshWordsAsync(quiz);
+        Assert.Equal("VocabQuiz_NoFreshWords", fresh.ErrorKey);
+
+        var back = await quiz.BackAsync();
+
+        Assert.Equal(NativePhase.Ready, back.Phase);
+        Assert.Equal(NativeDestination.TodaysPlan, back.Destination);
+        Assert.Null(back.ErrorKey);
         await AssertOriginalCompletedAsync(fixture, planItemId);
 
         fixture.Restart();

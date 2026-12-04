@@ -798,7 +798,10 @@ internal sealed partial class AndroidSliceShell
                 : stats;
             // Issue 530 (as issue 432 on iOS): a round that left no word says so, because
             // Continue would only finish the quiz.
-            var noWordsLeft = state.Phase == NativePhase.Summary && state.NoWordsLeft;
+            // The notice stays on the summary returned with its save error (Phase Error); only
+            // the actions below are gated on the phase their presenter commands accept.
+            var noWordsLeft = state.NoWordsLeft;
+            var inSummary = state.Phase == NativePhase.Summary;
             var summaryCard = new List<ComposableNode>
             {
                 Heading(Localize(NativeText.QuizSummary), palette, 24),
@@ -832,9 +835,12 @@ internal sealed partial class AndroidSliceShell
             if (state.ErrorKey is not null)
                 viewport.Add(StatusAlert(Localize(state.ErrorKey), palette, error: true));
             if (noWordsLeft)
-                viewport.Add(Action(Localize(NativeText.QuizFreshWords),
-                    "native.quiz.summary.fresh-words", FreshWordsQuiz, !Busy.Value));
-            else if (state.Phase == NativePhase.Summary)
+            {
+                if (inSummary)
+                    viewport.Add(Action(Localize(NativeText.QuizFreshWords),
+                        "native.quiz.summary.fresh-words", FreshWordsQuiz, !Busy.Value));
+            }
+            else if (inSummary)
                 viewport.Add(Action(Localize("VocabQuiz_ContinueQuiz"),
                     "native.quiz.summary.continue", ContinueRound, !Busy.Value));
             viewport.Add(Action(Localize(NativeText.Done), "native.quiz.summary.done",
