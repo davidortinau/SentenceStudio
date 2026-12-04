@@ -85,6 +85,23 @@ an app that also contains the old bridge.
   Toggle; a short drag across the switch does. Pickers and buttons accept taps.
 - Package `.3` (same source commit) adds only a UIKit `NextHost`; it is not used.
 
+## Slice 2 evidence (Debug, Next `.2`)
+
+- The canonical test account is a new learner, so the Dashboard showed the
+  [Welcome page](slice2/01-welcome-next.png). Create Starter Resource made the owned
+  starter resource and loaded [Today's plan](slice2/02-plan-next.png).
+- The Vocabulary Review card opened the [quiz](slice2/03-quiz-next.png). A choice
+  showed ["Correct!" and Next](slice2/04-quiz-feedback-next.png). Ten turns reached
+  the [Session Summary](slice2/05-quiz-summary-next.png); Done returned to the plan with the
+  card [completed](slice2/06-plan-completed-next.png) and a 1-day streak. The values were kept
+  [after relaunch](slice2/07-plan-after-relaunch-next.png).
+- Back in the middle of a quiz saved the run and [returned to the plan](slice2/08-back-mid-quiz-next.png).
+  A save failure on Back keeps the quiz open with Retry, as in the old head.
+- Waits for Next runtime: determinate progress (the plan track), tinted buttons, images from bytes, toolbar and sheets, the timer ring.
+  Only Vocabulary Review cards open; the other activities come in later slices.
+- Text-entry quiz turns and autoplay audio were not reached with the starter data.
+- Waits for slice 3: a learner with no target language sees a message instead of Onboarding.
+
 ## Isolated test environment
 
 The dedicated simulator is `SentenceStudio SwiftUI Next 964121a6`, iPhone 18 Pro

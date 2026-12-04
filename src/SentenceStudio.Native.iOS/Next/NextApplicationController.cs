@@ -10,7 +10,7 @@ using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.iOS.Next;
 
-internal sealed class NextApplicationController : IDisposable
+internal sealed partial class NextApplicationController : IDisposable
 {
     private readonly CancellationTokenSource _lifetime = new();
     private NativeServices? _services;
@@ -213,7 +213,12 @@ internal sealed class NextApplicationController : IDisposable
     {
         Auth = state;
         if (!HasAuthenticatedShell)
+        {
             CloseSettings();
+            CloseStudy();
+        }
+        else
+            StartDashboardIfNeeded();
         Publish();
     }
 
@@ -241,6 +246,8 @@ internal sealed class NextApplicationController : IDisposable
         {
             Publish();
             await action();
+            // Every way into the shell (restore, sign-in, readiness retry) ends here.
+            await LoadDashboardIfNeededAsync();
         }
         catch (OperationCanceledException) when (_disposed)
         {
@@ -253,6 +260,7 @@ internal sealed class NextApplicationController : IDisposable
         {
             IsBusy = false;
             Publish();
+            LeaveQuizIfPending();
         }
     }
 
@@ -264,6 +272,18 @@ internal sealed class NextApplicationController : IDisposable
             _logger.LogError(error, "Next application operation failed.");
         else
             Console.Error.WriteLine($"Next application startup failed: {error}");
+        if (Quiz is { } quiz)
+        {
+            Quiz = quiz with { Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
+            Publish();
+            return;
+        }
+        if (HasAuthenticatedShell && _dashboard is not null)
+        {
+            Dashboard = _dashboard.ReportFailure(NativeText.UnexpectedError);
+            Publish();
+            return;
+        }
         Auth = Auth with { Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
         Publish();
     }
@@ -313,6 +333,9 @@ internal sealed class NextApplicationController : IDisposable
         _disposed = true;
         _lifetime.Cancel();
         CloseSettings();
+        CloseQuiz();
+        if (_dashboard is not null)
+            _dashboard.StateChanged -= OnDashboardChanged;
         if (_auth is not null)
             _auth.StateChanged -= OnAuthChanged;
         _services?.Dispose();

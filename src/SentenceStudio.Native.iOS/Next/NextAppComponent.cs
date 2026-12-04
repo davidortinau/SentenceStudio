@@ -8,6 +8,7 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly ReadinessComponent _readiness;
     private readonly SignInComponent _signIn;
     private readonly QuizSettingsComponent _quiz;
+    private readonly QuizComponent _vocabQuiz;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -17,6 +18,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         _signIn = new SignInComponent(controller, PasswordField, forgotPassword: null, createAccount: null);
         _quiz = new QuizSettingsComponent(() => controller.Settings, NextApplicationController.Text,
             controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
+        _vocabQuiz = new QuizComponent(controller);
         controller.Changed += OnChanged;
     }
 
@@ -33,18 +35,20 @@ internal sealed class NextAppComponent : Component, IDisposable
     };
 
     // Waits for Next runtime: TabView/NavigationSplitView and navigation paths. Until then the
-    // shell is one NavigationStack whose single destination is Voice & Quiz.
+    // shell is one NavigationStack: Study first, then Settings, with one destination at a time
+    // (the vocabulary quiz or Voice & Quiz).
     private Navigation Shell()
     {
         var text = NextApplicationController.Text;
         return new Navigation("native.shell")
         {
-            Title = text("Nav_Dashboard"),
+            Title = text(_controller.Dashboard.IsNewUser ? "Dashboard_Welcome" : "Nav_Study"),
             Children = [new Form("native.shell.home")
             {
-                Title = text("Nav_Dashboard"),
+                Title = text(_controller.Dashboard.IsNewUser ? "Dashboard_Welcome" : "Nav_Study"),
                 Children =
                 [
+                    .. DashboardSections.Create(_controller),
                     new Section("native.shell.settings")
                     {
                         Title = text("Settings_Title"),
@@ -68,10 +72,18 @@ internal sealed class NextAppComponent : Component, IDisposable
                     },
                 ],
             }],
-            Destination = _controller.Settings.IsOpen
-                ? new ComponentHost("native.settings.host", _quiz)
-                : null,
-            Dismissed = _ => _controller.CloseVoiceQuiz(),
+            Destination = _controller.IsQuizOpen
+                ? new ComponentHost("native.quiz.host", _vocabQuiz)
+                : _controller.Settings.IsOpen
+                    ? new ComponentHost("native.settings.host", _quiz)
+                    : null,
+            Dismissed = _ =>
+            {
+                if (_controller.IsQuizOpen)
+                    _controller.LeaveQuiz();
+                else
+                    _controller.CloseVoiceQuiz();
+            },
         };
     }
 
@@ -106,7 +118,9 @@ internal sealed class NextAppComponent : Component, IDisposable
             _readiness.Render("readiness");
         else if (_controller.HasAuthenticatedShell)
         {
-            if (_controller.Settings.IsOpen)
+            if (_controller.IsQuizOpen)
+                _vocabQuiz.Render("quiz");
+            else if (_controller.Settings.IsOpen)
                 _quiz.Render("settings");
         }
         else

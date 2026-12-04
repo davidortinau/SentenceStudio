@@ -1,0 +1,386 @@
+using System.Globalization;
+using Microsoft.SwiftUI.Next.Elements;
+
+namespace SentenceStudio.Native.iOS.Next;
+
+// The vocabulary quiz page. Texts and automation IDs match the old head's QuizView,
+// QuizQuestionView, QuizFeedbackView, QuizSentenceView and QuizSummaryView.
+internal sealed class QuizComponent(NextApplicationController controller) : Component
+{
+    private static string Text(string key) => NextApplicationController.Text(key);
+
+    private static string Format(string key, params object[] values) =>
+        string.Format(CultureInfo.CurrentCulture, Text(key), values);
+
+    protected override Element Body()
+    {
+        var state = controller.Quiz ?? new(NativePhase.Loading, NativeDestination.VocabularyQuiz);
+        var sections = new List<Element>();
+        switch (state.Phase)
+        {
+            case NativePhase.Idle:
+            case NativePhase.Loading when state.Sentence is null:
+                sections.Add(Group("native.quiz.status", new Progress("native.quiz.loading.spinner")
+                {
+                    Title = Text("Common_Loading")
+                }));
+                break;
+            case NativePhase.ResumeChoice:
+                sections.Add(Resume(state));
+                break;
+            case NativePhase.Summary:
+                sections.AddRange(Summary(state));
+                break;
+            case NativePhase.Empty:
+            case NativePhase.Error:
+            case NativePhase.Blocked:
+                sections.AddRange(Failure(state));
+                if (state.Prompt is not null && state.Sentence is null
+                    && state.Destination != NativeDestination.QuizSummary)
+                    sections.AddRange(Question(state));
+                break;
+            default:
+                if (state.Sentence is not null)
+                    sections.AddRange(Sentence(state));
+                else
+                    sections.AddRange(Question(state));
+                break;
+        }
+        if (state.Prompt is not null && state.Sentence is null
+            && state.Phase is NativePhase.Ready or NativePhase.Feedback or NativePhase.Error
+            && state.Destination != NativeDestination.QuizSummary)
+            sections.Add(Counts(state));
+        return new Form(NativeAccess.QuizQuestion + ".page")
+        {
+            Title = Text(NativeText.Quiz),
+            Children = [.. sections],
+        };
+    }
+
+    private Section Resume(NativeQuizState state)
+    {
+        var children = new List<Element>
+        {
+            new Text("native.quiz.resume.prompt") { Value = Text("VocabQuiz_ResumePrompt") },
+        };
+        if (state.ErrorKey is { } error)
+            children.Add(new Caption("native.quiz.error") { Value = Text(error) });
+        else
+            children.Add(Button("native.quiz.resume.continue", Text(NativeText.Resume),
+                "play.fill", controller.ResumeQuiz));
+        children.Add(Button("native.quiz.start-fresh", Text(NativeText.StartFresh),
+            "arrow.counterclockwise", controller.StartFreshQuiz));
+        return new Section(NativeAccess.QuizResume) { Children = [.. children] };
+    }
+
+    private IEnumerable<Element> Question(NativeQuizState state)
+    {
+        var prompt = state.Prompt!;
+        var question = new List<Element>();
+        if (prompt.ShowWrittenPrompt && prompt.PromptText is { Length: > 0 } written)
+            question.Add(new Text(NativeAccess.QuizQuestion) { Value = written });
+        else
+            question.Add(new Text(NativeAccess.QuizQuestion)
+            {
+                Value = Text(prompt.CanPlayPromptAudio && prompt.ShowPhoto
+                    ? "VocabQuiz_ListenLookAnswer"
+                    : prompt.ShowPhoto ? "VocabQuiz_LookAndAnswer" : "VocabQuiz_ListenAndAnswer")
+            });
+        // Waits for Next runtime: Image from bytes (prompt photo and its full-screen overlay).
+        if (prompt.ShowPhoto)
+            question.Add(new Caption(NativeAccess.QuizPhoto)
+            {
+                Value = Text(prompt.PhotoAccessibilityKey)
+            });
+        if (prompt.CanPlayPromptAudio)
+            question.Add(Button("native.quiz.play", Text("VocabWordEdit_PlayAudio"),
+                "speaker.wave.2", controller.PlayQuizPrompt));
+        yield return new Section("native.quiz.prompt") { Children = [.. question] };
+
+        if (state.Mode == "Text")
+            yield return TextAnswer(state);
+        else if (!state.Choices.IsDefaultOrEmpty)
+            yield return Choices(state);
+
+        if (state.Phase == NativePhase.Feedback)
+            yield return Feedback(state);
+
+        var tools = new List<Element>();
+        if (state.CanMarkKnown)
+            tools.Add(Button("native.quiz.mark-known", Text("Vocabulary_MarkKnown"),
+                "checkmark.seal", controller.MarkQuizWordKnown));
+        if (state.Phase is NativePhase.Ready or NativePhase.Feedback && state.Overlay == NativeQuizOverlay.None)
+            tools.Add(Button("native.quiz.use-in-sentence", Text("NativeVocabQuiz_UseInSentence"),
+                "text.bubble", controller.OpenSentenceShortcut));
+        // Waits for Next runtime: toolbar items and a sheet for the learning details overlay.
+        if (tools.Count > 0)
+            yield return new Section("native.quiz.tools") { Children = [.. tools] };
+    }
+
+    private Section Choices(NativeQuizState state)
+    {
+        var buttons = new List<Element>();
+        for (var index = 0; index < state.Choices.Length; index++)
+        {
+            var choice = state.Choices[index];
+            var selected = string.Equals(choice.Text, state.SelectedAnswer,
+                StringComparison.OrdinalIgnoreCase);
+            var correct = state.Phase == NativePhase.Feedback && string.Equals(choice.Text,
+                state.CorrectAnswerAfterGrading, StringComparison.OrdinalIgnoreCase);
+            // Waits for Next runtime: tinted button styles; the symbol marks the graded choices.
+            buttons.Add(Button($"{choice.AccessibilityId}.{index}", choice.Text,
+                correct ? "checkmark.circle.fill"
+                    : selected && state.Phase == NativePhase.Feedback ? "xmark.circle.fill"
+                    : selected ? "largecircle.fill.circle" : "circle",
+                () => controller.SelectQuizChoice(choice.Text),
+                state.Phase == NativePhase.Ready && state.CanSubmit));
+        }
+        return new Section("native.quiz.choices") { Children = [.. buttons] };
+    }
+
+    private Section TextAnswer(NativeQuizState state)
+    {
+        var correcting = state.RequiresCorrection;
+        var children = new List<Element>();
+        if (state.Phase == NativePhase.Ready || correcting)
+        {
+            children.Add(new TextField(NativeAccess.QuizAnswer)
+            {
+                Placeholder = Text(correcting ? NativeText.CorrectionRequired : NativeText.AnswerRequired),
+                Value = controller.QuizAnswer,
+                Changed = controller.ChangeQuizAnswer,
+            });
+            children.Add(Button(correcting ? "native.quiz.correction" : "native.quiz.submit",
+                Text("VocabQuiz_SubmitAnswer"), "arrow.up.circle",
+                correcting ? controller.SubmitQuizCorrection : controller.SubmitQuizText,
+                !string.IsNullOrWhiteSpace(controller.QuizAnswer)));
+            if (correcting)
+                children.Add(Button("native.quiz.override", Text(NativeText.QuizOverride),
+                    "checkmark", controller.OverrideQuizAsCorrect));
+        }
+        else if (state.SelectedAnswer is { Length: > 0 } answered)
+            children.Add(new Text("native.quiz.answered") { Value = answered });
+        return new Section("native.quiz.text-answer") { Children = [.. children] };
+    }
+
+    private Section Feedback(NativeQuizState state)
+    {
+        var status = state.CompleteForm is { Length: > 0 } fullForm && state.AnswerWasCorrect == true
+            ? Format("NativeVocabQuiz_FuzzyFeedback", fullForm)
+            : state.AnswerWasCorrect == true
+                ? Text("NativeVocabQuiz_CorrectFeedback")
+                : state.CorrectAnswerAfterGrading is { Length: > 0 } solution
+                    ? Format("NativeVocabQuiz_IncorrectFeedback", solution.Trim())
+                    : Text(NativeText.QuizIncorrect);
+        var children = new List<Element>
+        {
+            new Text(NativeAccess.QuizFeedback) { Value = status },
+        };
+        if (state.AnswerWasCorrect != true && state.CorrectAnswerAfterGrading is { Length: > 0 } answer)
+            children.Add(new Caption("native.quiz.correct-answer") { Value = answer });
+        if (state.FeedbackMnemonicText is { Length: > 0 } mnemonic)
+            children.Add(new Caption("native.quiz.mnemonic")
+            {
+                Value = $"{Text(NativeText.QuizMnemonic)}: {mnemonic}"
+            });
+        if (!state.RequiresCorrection)
+            // Waits for Next runtime: a countdown ring; the presenter still advances on its timer.
+            children.Add(Button("native.quiz.next", Text(NativeText.QuizNext), "chevron.right",
+                controller.NextQuizTurn));
+        return new Section("native.quiz.feedback.section") { Children = [.. children] };
+    }
+
+    private IEnumerable<Element> Sentence(NativeQuizState state)
+    {
+        var sentence = state.Sentence!;
+        var results = state.SentenceResults;
+        var graded = !results.IsDefaultOrEmpty && !results.All(result => result.GradeUnavailable);
+        var allUnavailable = !results.IsDefaultOrEmpty && results.All(result => result.GradeUnavailable);
+        var submitting = state.IsSentenceSubmitting || controller.IsBusy;
+        yield return new Section("native.quiz.sentence.screen")
+        {
+            Title = Text("VocabQuiz_SentenceShortcut"),
+            Children =
+            [
+                new Text("native.quiz.sentence.instruction")
+                {
+                    Value = Format(sentence.InstructionKey, sentence.TargetLanguageTerm)
+                },
+                new TextField(sentence.AccessibilityId)
+                {
+                    Placeholder = Text("VocabQuiz_SentencePlaceholder"),
+                    Value = controller.SentenceInput,
+                    Changed = controller.ChangeSentenceInput,
+                },
+                new Caption("native.quiz.sentence.only-meaningful") { Value = Text("VocabQuiz_OnlyMeaningful") },
+                new Caption("native.quiz.sentence.separate") { Value = Text("VocabQuiz_SeparateMultiple") },
+                Button("native.quiz.sentence.grade",
+                    Text(submitting ? "Common_Loading"
+                        : allUnavailable ? NativeText.Retry : "VocabQuiz_GradeSentences"),
+                    "checkmark.circle", controller.SubmitSentence,
+                    !submitting && !string.IsNullOrWhiteSpace(controller.SentenceInput)),
+                graded
+                    ? Button("native.quiz.sentence.continue", Text("VocabQuiz_ContinueQuiz"),
+                        "chevron.right", controller.ContinueAfterSentence)
+                    : Button("native.quiz.sentence.cancel", Text("Common_Cancel"),
+                        "xmark", controller.CancelSentence, !state.IsSentenceSubmitting),
+            ],
+        };
+        if (results.IsDefaultOrEmpty)
+            yield break;
+        var rows = new List<Element>();
+        for (var index = 0; index < results.Length; index++)
+        {
+            var result = results[index];
+            var verified = result.HasVerifiedTargetUse && result.TargetUsedForm is { Length: > 0 }
+                && !result.GradeUnavailable;
+            var usage = verified ? result.UsageExplanation
+                : Format(NativeText.SentenceTargetUnconfirmed, sentence.TargetLanguageTerm);
+            var lines = new List<string>
+            {
+                result.Sentence,
+                Text(result.GradeUnavailable ? NativeText.SentenceGradeUnavailable
+                    : result.UsageCorrect ? "VocabQuiz_CountsTowardMastery" : "VocabQuiz_NeedsAnotherTry"),
+            };
+            if (!result.GradeUnavailable)
+            {
+                lines.Add($"{Text("VocabQuiz_TargetWordFeedback")} {usage}");
+                if (result.Accuracy is { } accuracy && result.Fluency is { } fluency)
+                    lines.Add($"{Text("Common_Accuracy")}: {accuracy:F0}% · {Text("Writing_Fluency")}: {fluency:F0}%");
+                if (result.RecommendedSentence is { Length: > 0 } suggested)
+                    lines.Add($"{Text("Common_Suggested")} {suggested}");
+            }
+            rows.Add(new Text($"native.quiz.sentence.result.{index}")
+            {
+                Value = string.Join("\n", lines)
+            });
+        }
+        yield return new Section("native.quiz.sentence.summary")
+        {
+            Title = Text("NativeVocabQuiz_SentenceResults"),
+            Children = [.. rows],
+        };
+    }
+
+    private IEnumerable<Element> Summary(NativeQuizState state)
+    {
+        var header = new List<Element>();
+        if (state.AllWordsKnown)
+            header.Add(new Text("native.quiz.all-known") { Value = Text(NativeText.QuizAllKnown) });
+        else
+        {
+            header.Add(Statistic("correct", state.CorrectCount, NativeText.QuizCorrect));
+            header.Add(Statistic("total", state.TotalTurns, "VocabQuiz_Total"));
+            header.Add(Statistic("mastered", state.WordsMastered, "VocabQuiz_Mastered"));
+            header.Add(Statistic("rounds", state.RoundsCompleted, "VocabQuiz_Rounds"));
+        }
+        if (state.NoWordsLeft)
+            header.Add(new Caption("native.quiz.no-words-left") { Value = Text(NativeText.QuizNoWordsLeft) });
+        yield return new Section(NativeAccess.QuizSummary)
+        {
+            Title = Text(NativeText.QuizSummary),
+            Children = [.. header],
+        };
+        if (!state.Results.IsDefaultOrEmpty)
+        {
+            var rows = new List<Element>();
+            for (var index = 0; index < state.Results.Length; index++)
+            {
+                var result = state.Results[index];
+                var status = result.MarkedKnown ? "Vocabulary_Known"
+                    : result.WasCorrect
+                        ? result.ReadyToRotateOut ? "VocabQuiz_Mastered" : NativeText.QuizCorrect
+                        : NativeText.QuizIncorrect;
+                rows.Add(new HStack($"{NativeAccess.QuizSummaryResult}.{index}")
+                {
+                    Children =
+                    [
+                        new Symbol($"{NativeAccess.QuizSummaryResult}.{index}.icon")
+                        {
+                            Name = result.MarkedKnown ? "checkmark.seal"
+                                : result.WasCorrect ? "checkmark.circle.fill" : "xmark.circle.fill"
+                        },
+                        new VStack($"{NativeAccess.QuizSummaryResult}.{index}.terms")
+                        {
+                            Children =
+                            [
+                                new Text($"{NativeAccess.QuizSummaryResult}.{index}.target")
+                                { Value = result.TargetLanguageTerm },
+                                new Caption($"{NativeAccess.QuizSummaryResult}.{index}.native")
+                                { Value = result.NativeLanguageTerm },
+                            ],
+                        },
+                        new Spacer($"{NativeAccess.QuizSummaryResult}.{index}.spacer"),
+                        new Caption($"{NativeAccess.QuizSummaryResult}.{index}.status")
+                        { Value = Text(status) },
+                    ],
+                });
+            }
+            yield return new Section("native.quiz.summary.results") { Children = [.. rows] };
+        }
+        var actions = new List<Element>();
+        if (state.TotalTurns > 0 && !state.NoWordsLeft)
+            actions.Add(Button("native.quiz.continue", Text("VocabQuiz_ContinueQuiz"),
+                "arrow.right.circle", controller.ContinueQuizRound));
+        if (state.NoWordsLeft)
+            actions.Add(Button("native.quiz.fresh-words", Text(NativeText.QuizFreshWords),
+                "sparkles", controller.StartFreshWords));
+        actions.Add(Button("native.quiz.done", Text(NativeText.Done), "checkmark",
+            controller.FinishQuiz));
+        yield return new Section("native.quiz.summary.actions") { Children = [.. actions] };
+    }
+
+    private IEnumerable<Element> Failure(NativeQuizState state)
+    {
+        var children = new List<Element>();
+        children.Add(new Text("native.quiz.error")
+        {
+            Value = Text(state.ErrorKey ?? NativeText.QuizUnavailable)
+        });
+        if (state.Destination == NativeDestination.QuizSummary)
+            children.Add(new Text(NativeAccess.QuizSummary)
+            {
+                Value = $"{Text(NativeText.QuizSummary)}: {state.CorrectCount}/{state.TotalTurns}"
+            });
+        if (CanRetry(state))
+            children.Add(Button("native.quiz.retry", Text(NativeText.Retry),
+                "arrow.clockwise", controller.RetryQuiz));
+        yield return new Section("native.quiz.failure") { Children = [.. children] };
+    }
+
+    private static bool CanRetry(NativeQuizState state) =>
+        state.Phase == NativePhase.Error && (state.ErrorKey == NativeText.SaveFailed
+            || state.CurrentTurn == 0 && state.ErrorKey == NativeText.ConnectionError);
+
+    private static Section Counts(NativeQuizState state) => new("native.quiz.counts")
+    {
+        Children =
+        [
+            new HStack("native.quiz.counts.row")
+            {
+                Children =
+                [
+                    new Caption("native.quiz.progress")
+                    { Value = $"{state.CurrentTurn} / {state.TurnsInRound}" },
+                    new Spacer("native.quiz.counts.spacer"),
+                    new Caption("native.quiz.correct-count")
+                    { Value = Format("VocabQuiz_CorrectCount", state.CorrectCount) },
+                ],
+            },
+        ],
+    };
+
+    private static Element Statistic(string id, int value, string key) =>
+        new Text($"native.quiz.summary.{id}") { Value = $"{Text(key)}: {value}" };
+
+    private static Section Group(string id, Element child) => new(id) { Children = [child] };
+
+    private ActionButton Button(string id, string title, string symbol, Action action,
+        bool enabled = true) => new(id)
+    {
+        Title = title,
+        Symbol = symbol,
+        IsEnabled = enabled && !controller.IsBusy,
+        Action = action,
+    };
+}
