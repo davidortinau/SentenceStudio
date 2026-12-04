@@ -70,8 +70,8 @@ public sealed class VocabularyFocusResolver : IVocabularyFocusResolver
         // NextReviewDate is a UTC instant; due means due by the start of the learner's local day.
         var dueCutoffUtc = _dateContext.DueCutoffUtc();
 
-        // The learner's words: those recorded to them (the one ownership rule, Captain
-        // 2026-11-06), never a word another learner owns, or no one owns, that one of their
+        // The learner's words: those recorded to them (the one ownership
+        // rule), never a word another learner owns, or no one owns, that one of their
         // resources links or that they have progress on.
         var ownedWords = await _db.VocabularyWords
             .AsNoTracking()

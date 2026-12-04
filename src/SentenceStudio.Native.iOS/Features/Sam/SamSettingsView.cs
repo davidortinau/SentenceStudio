@@ -24,7 +24,7 @@ internal sealed record SamSettingsActions(
 
 /// <summary>
 /// Settings "Learning Coach" and "What Sam remembers" (source Settings.razor coach section +
-/// CoachMemoryPanel) as Form Sections (Captain 2026-11-13, the native form pattern). SwiftUI
+/// CoachMemoryPanel) as Form Sections (the native form pattern). SwiftUI
 /// only; confirmations stay inline in the Section they belong to, with the promise that
 /// Today's Plan and progress are untouched. A row's buttons are bordered system buttons, each
 /// its own target in the row.

@@ -62,14 +62,14 @@ internal static class SkillsView
                 items.Add(EmptyText(style, text("Common_NoResults")));
                 break;
             case SkillsListPhase.Populated:
-                // Captain 2026-11-12: Library lists are native Lists, icons kept, with swipe
+                // Library lists are native Lists, icons kept, with swipe
                 // actions (Delete, and Archive or Restore for skills).
                 items.AddRange(state.Profiles.Select(profile =>
                     Row(profile, state, style, text, actions)));
                 break;
         }
 
-        // Captain 2026-11-13: the system search field, as the other Library lists have. One
+        // The system search field, as the other Library lists have. One
         // outline in every state (a native List under the field), so the page updates in place
         // and the field keeps its focus while typing.
         SwiftView body = BrowserPage.SingleColumn("native.skills", items, style.ViewportWidth,
@@ -78,7 +78,7 @@ internal static class SkillsView
             style);
         body = DeleteConfirmation(body, pendingDeleteTitle, text, actions);
         var ready = state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
-        // Captain 2026-11-10: the same plain Add (+) as every browse page, at every width (the
+        // The same plain Add (+) as every browse page, at every width (the
         // one action the source More menu held).
         var add = BrowserPage.AddButton("native.skills", text("Skills_AddSkillProfile"),
             // New skills are active, so Add belongs to Skill Profiles, not the archive.

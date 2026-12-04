@@ -8,7 +8,7 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 namespace SentenceStudio.Native.iOS.App;
 
 /// <summary>
-/// The Library tab (the Apple Music Library pattern, Captain 2026-11-05): a short native
+/// The Library tab (the Apple Music Library pattern): a short native
 /// list (Resources, Vocabulary, Skills, Minimal Pairs). Each row pushes its page on the
 /// Library stack with its own title and toolbar; the page's editor is pushed above it.
 /// The tab bar stays on the list and the pages, and hides in the editors.

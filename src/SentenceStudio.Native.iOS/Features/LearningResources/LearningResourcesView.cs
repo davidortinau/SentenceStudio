@@ -8,7 +8,7 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 namespace SentenceStudio.Native.iOS.Features.LearningResources;
 
 /// <summary>
-/// The Resources list on the shared browse layout (<see cref="BrowserPage"/>; Captain 2026-11-10:
+/// The Resources list on the shared browse layout (<see cref="BrowserPage"/>;
 /// the same layout and filter and sort options as Vocabulary). Phone: one scrolling column with
 /// type, language and sort in a sheet. Wide: a fixed filter column beside the results, whose own
 /// scroll starts with the count. The toolbar holds the grid/list switch, Filters and Add (+).

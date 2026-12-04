@@ -7,7 +7,7 @@ using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Android;
 
-/// <summary>The tab shell trial's tabs (Captain, 2026-11-05, as on iOS); Sam's slot is an action, not a tab.</summary>
+/// <summary>The tab shell trial's tabs (as on iOS); Sam's slot is an action, not a tab.</summary>
 internal enum ShellTab { Study, Library, Settings }
 
 /// <summary>The Library list rows, in list order; each opens its page above the list.</summary>

@@ -34,8 +34,8 @@ internal static class LearningResourceFieldsView
 
     /// <summary>
     /// A long text (description, transcript, translation) as its own Section: the label is the
-    /// header and the row is a text editor, or the text itself when read only (Captain
-    /// 2026-11-12: nothing on a smart resource is editable).
+    /// header and the row is a text editor, or the text itself when read only
+    /// (nothing on a smart resource is editable).
     /// </summary>
     internal static SwiftView Area(
         SourceUiStyle style,

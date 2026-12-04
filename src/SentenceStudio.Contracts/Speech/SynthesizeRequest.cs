@@ -7,7 +7,7 @@ namespace SentenceStudio.Contracts.Speech;
 /// <remarks>
 /// <para>
 /// Every client (web, MAUI, native iOS/Android, Flutter) sends this shape. The three voice
-/// settings are optional and were added 2026-11-04; a request that omits them (or sends
+/// settings are optional and came after the first clients; a request that omits them (or sends
 /// <c>null</c>) is handled exactly as before they existed: stability 0.75, similarity boost 0.75,
 /// speed 1.0, and the same stored clip.
 /// </para>

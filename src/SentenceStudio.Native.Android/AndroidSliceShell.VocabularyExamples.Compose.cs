@@ -8,8 +8,8 @@ using ComposeButton = AndroidX.Compose.Button;
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// The word editor's Reference Sentences card (source ReferenceSentencesSection, restored at the
-/// Captain's request 2026-11-10, as on iOS): Generate beside the heading, the add row, the AI
+/// The word editor's Reference Sentences card (source ReferenceSentencesSection, restored as on
+/// iOS): Generate beside the heading, the add row, the AI
 /// suggestions to keep or discard, then the owner's sentences, core first, each with its actions
 /// menu. The state and every action are the shared VocabularyBrowser's; each change saves at
 /// once, apart from the word's own Save.

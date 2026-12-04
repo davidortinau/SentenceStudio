@@ -7,8 +7,8 @@ namespace SentenceStudio.Api.Sync;
 /// <summary>
 /// Number Drill keeps one mastery row per learner and bucket, with the same ID on every device
 /// and the web (<see cref="SentenceStudio.Services.Numbers.NumberSyncIdentity"/>). When an upload
-/// conflicts with the stored copy, the copy reviewed most recently wins (Captain 2026-11-02,
-/// docs/sync-all-tables-plan.md D5; <see cref="LatestCopyUploadMerge"/>). Attempts never
+/// conflicts with the stored copy, the copy reviewed most recently wins
+/// (docs/sync-all-tables-plan.md D5; <see cref="LatestCopyUploadMerge"/>). Attempts never
 /// conflict: each has its own ID. Only the authenticated owner's rows are read or written.
 /// </summary>
 internal static class NumberMasteryUploadMerge

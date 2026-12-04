@@ -6,7 +6,7 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Features.Authentication;
 
 /// <summary>
-/// Sign In as a grouped Form (Captain 2026-11-13, the native form pattern): the app mark and
+/// Sign In as a grouped Form (the native form pattern): the app mark and
 /// heading sit on the page above the rows; Email and Password are fields beside their labels,
 /// Remember Me a switch; Sign In is the filled button under them; Forgot Password and Create
 /// One are action rows.

@@ -8,7 +8,7 @@ namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// "Use in a sentence" (source VocabQuiz.razor sentence shortcut): the target
-/// word without its translation (Captain, 2026-11-06; the source also showed the
+/// word without its translation (the source also showed the
 /// native term), one or more learner sentences graded by the source
 /// GradeSentence path, mastery credit only for UsageCorrect results, and
 /// Cancel before grading or Continue quiz after it. When no sentence could be

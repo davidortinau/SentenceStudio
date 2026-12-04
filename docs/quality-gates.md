@@ -43,9 +43,9 @@ ones:
 - `scripts/code-rules-baseline.json`: the findings the code-rules met when they arrived were
   fixed, or marked in place where they are deliberate: telemetry sinks and subscriber isolation
   that must swallow, the drift-warning ignores (held instead by `ApplicationModelDriftTests` and
-  `SqliteMigrationApplicationTests`), and the legacy device schema repairs in `SyncService` and
-  the MAUI builder (issue 703). What it lists is the 188 dated comments the history-comment rule
-  met that are not a simple attribution to strip (issue 711).
+  `SqliteMigrationApplicationTests`), the legacy device schema repairs in `SyncService` and
+  the MAUI builder (issue 703), and a comment naming a document whose file name holds a date
+  (issue 711). It lists nothing now; every finding fails the check.
 - `scripts/warning-baseline.json`: compiler warnings per CI build. After fixing warnings, record the
   lower counts with `scripts/warning-ratchet.py record <build> <build log>` (the CI build matrix's
   `project` name and the output of its `dotnet build`).

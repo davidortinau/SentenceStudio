@@ -7,8 +7,8 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 namespace SentenceStudio.Native.iOS.Features.Vocabulary;
 
 /// <summary>
-/// The word editor's Reference Sentences Section (source ReferenceSentencesSection, restored at
-/// the Captain's request 2026-11-10; native Form rows 2026-11-13): Generate, the add rows, the
+/// The word editor's Reference Sentences Section (source ReferenceSentencesSection, restored as
+/// native Form rows): Generate, the add rows, the
 /// AI suggestions to keep or discard, then the owner's sentences, core first, each with its
 /// actions menu. Every
 /// change saves at once, as the source does; the word's own Save is not involved.
@@ -29,7 +29,7 @@ internal static partial class VocabularyWordEditView
         var examples = state.Examples ?? VocabularyExamplesState.Empty;
         // The word's Save, Delete or a handoff holds the whole editor.
         var locked = state.Saving || state.Deleting || state.HandingOff;
-        // Captain 2026-11-13 (the native form pattern): the card is a Form Section of rows.
+        // The native form pattern: the card is a Form Section of rows.
         // Generate is an accent action row; the add fields are field rows; each sentence is a
         // row with its actions menu.
         var generateLabel = examples.Generating

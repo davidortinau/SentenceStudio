@@ -7,7 +7,7 @@ namespace SentenceStudio.Native;
 public enum NativeMessageKind { Success, Info, Warning, Error }
 
 /// <summary>
-/// How a message is shown (Captain, 2026-11-02, "split by kind"): errors and
+/// How a message is shown ("split by kind"): errors and
 /// warnings that need action are an inline banner that stays until the
 /// learner's next action; success and info are a transient toast that
 /// disappears on its own, like the source toasts.

@@ -30,7 +30,7 @@ internal sealed class ImportContentDrawn
 
 /// <summary>
 /// The source Import Content page (src/SentenceStudio.UI/Pages/ImportContent.razor) in SwiftUI,
-/// as one grouped Form (Captain 2026-11-13, the native form pattern): the Sections of the wizard (source, format hints, auto-detect gate, harvest, preview, target,
+/// as one grouped Form (the native form pattern): the Sections of the wizard (source, format hints, auto-detect gate, harvest, preview, target,
 /// duplicate handling), the commit action, and the results with their filter. Typed text and
 /// the row checkboxes update the coordinator without drawing the page again; what depends on
 /// them here (the Preview button, the selected count, the title error) is updated in place.
@@ -86,7 +86,7 @@ internal static class ImportContentView
             foreach (var row in reusableRows)
                 row.Dispose();
 
-        // Captain 2026-11-13 (the native form pattern): one grouped Form; a drag puts the
+        // The native form pattern: one grouped Form; a drag puts the
         // keyboard away (the paste editor's Return adds a line).
         var page = NativeForm.Page(style, sections, ContentId, ScrollId);
         if (!state.CanCommit)

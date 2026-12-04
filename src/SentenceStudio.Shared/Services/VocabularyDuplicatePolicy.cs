@@ -171,8 +171,8 @@ public static partial class VocabularyDuplicatePolicy
             : text("Vocabulary_DuplicatesNoHistory");
 
     /// <summary>
-    /// A group of three or more copies lets the learner choose which ones merge (Captain
-    /// 2026-11-14: "merge some matching duplicates but not all"); two copies merge or not.
+    /// A group of three or more copies lets the learner choose which ones merge
+    /// ("merge some matching duplicates but not all"); two copies merge or not.
     /// </summary>
     public static bool OffersChoice(int copyCount) => copyCount > 2;
 

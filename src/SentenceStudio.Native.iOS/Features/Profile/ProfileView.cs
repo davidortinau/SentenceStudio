@@ -17,7 +17,7 @@ internal sealed record ProfileFormActions(
     Action Save);
 
 /// <summary>
-/// Profile (Captain 2026-11-13, the native form pattern of departure 84): a grouped Form.
+/// Profile (the native form pattern of departure 84): a grouped Form.
 /// Personal Information holds Name beside its label and the read-only email as a value row;
 /// the languages and the learning preferences are system menu Pickers; Save is the toolbar's
 /// action; Change Password and Danger Zone keep their unavailable controls, disabled, with the
@@ -148,7 +148,7 @@ internal static class ProfileView
                 .WithAccessibilityIdentifier("native.profile.delete.unavailable")));
         sections.Add(Views.Section(string.Empty, signOut));
 
-        // Captain 2026-11-10 (every editor): one Save, the toolbar's action, as plain text.
+        // Every editor: one Save, the toolbar's action, as plain text.
         var save = Views.Button(text("Common_Save"), actions.Save)
             .WithAccessibilityLabel(text("Profile_SaveProfile"))
             .WithAccessibilityIdentifier("native.profile.save");

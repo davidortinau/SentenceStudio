@@ -7,8 +7,8 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 namespace SentenceStudio.Native.iOS.App;
 
 /// <summary>
-/// The Settings tab as a two-column NavigationSplitView, as iOS Settings is (Captain
-/// 2026-11-15): the sidebar lists the pages and stays in view without its toggle; the chosen
+/// The Settings tab as a two-column NavigationSplitView, as iOS Settings is:
+/// the sidebar lists the pages and stays in view without its toggle; the chosen
 /// page fills the detail column. Beside the list Profile opens first. In a compact width (a slab
 /// iPhone, the folded iPhone Duo) the split view collapses to the list, a row pushes its page,
 /// and Back closes it.

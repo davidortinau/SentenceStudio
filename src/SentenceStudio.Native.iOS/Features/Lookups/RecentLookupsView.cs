@@ -128,7 +128,7 @@ internal static class RecentLookupsView
     /// <summary>
     /// The menu's actions: one Button per destination resource and nothing else. The facade's
     /// Menu refuses any action that is not a Button (a heading Text threw and left the page on
-    /// Loading, seen on the simulator 2026-11-04).
+    /// Loading, seen on the simulator).
     /// </summary>
     internal static SwiftView[] DestinationButtons(RecentLookupRow row, Action<string, string> add) =>
         row.Destinations.Select(destination =>

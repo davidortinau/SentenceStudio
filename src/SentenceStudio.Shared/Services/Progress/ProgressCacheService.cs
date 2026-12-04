@@ -9,7 +9,7 @@ namespace SentenceStudio.Services.Progress;
 /// All entries are keyed by userId to prevent cross-profile data bleed.
 /// Backed by <see cref="ConcurrentDictionary{TKey, TValue}"/> because this service is
 /// registered as a Singleton and read/written from many concurrent Blazor circuits + sync
-/// callbacks. Plain Dictionary was a latent race (see Brot incident, 2026-06-12).
+/// callbacks. Plain Dictionary was a latent race (see the Brot incident).
 /// </summary>
 public class ProgressCacheService
 {

@@ -139,7 +139,7 @@ internal sealed partial class AndroidSliceShell
                 "native.profile.password.unavailable")));
 
         viewport.Add(ProfileDangerCard(profile, palette));
-        // Captain 2026-11-15: Logout at the bottom of Profile (it left the Settings list).
+        // Logout at the bottom of Profile (it left the Settings list).
         viewport.Add(SettingsSignOut(palette));
         if (state.ShowDeleteConfirmation)
             page.Add(ProfileDeleteDialog(profile));

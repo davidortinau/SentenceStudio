@@ -17,8 +17,8 @@ public enum VocabularyDuplicateDecider
 }
 
 /// <summary>
-/// A decision about one learner's duplicate copies of a target term (Captain 2026-11-14,
-/// docs/duplicate-merge-ai-plan.md, "Remembering decisions"). A kept-apart decision hides its
+/// A decision about one learner's duplicate copies of a target term
+/// (docs/duplicate-merge-ai-plan.md, "Remembering decisions"). A kept-apart decision hides its
 /// copies from the duplicate scan until a new copy of the term arrives; a merged decision holds
 /// what the copies were before the merge, so the learner can undo it. Owner-scoped and synced to
 /// the owner's devices. Its ID comes from owner, kind, term and copies

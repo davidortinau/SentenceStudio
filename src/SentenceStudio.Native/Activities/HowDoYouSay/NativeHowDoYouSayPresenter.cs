@@ -253,8 +253,8 @@ public sealed class NativeHowDoYouSayPresenter(
     /// <summary>
     /// Source PlayHistoryItem: the playing row pauses (stops); any other row plays from its cached
     /// file. An entry synced from another device has no clip here yet, so it is synthesized again
-    /// in the entry's own voice and the entry points at the new clip (Captain 2026-11-02,
-    /// docs/sync-all-tables-plan.md D4).
+    /// in the entry's own voice and the entry points at the new clip
+    /// (docs/sync-all-tables-plan.md D4).
     /// </summary>
     public async Task<NativeHowDoYouSayState> TogglePlayAsync(
         string id, CancellationToken cancellationToken = default)

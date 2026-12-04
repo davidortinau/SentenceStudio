@@ -122,7 +122,7 @@ internal sealed class NativeSyncStoreBindings(
     /// the store uploaded name owners and none of them is this one. Rows nobody can be proven to
     /// own (no owner, deleted since, legacy tables) prove nothing either way: an old MAUI
     /// database always holds some, and requiring every row to prove the owner left such an
-    /// install unable to sync at all (Captain 2026-11-04, decision 1).
+    /// install unable to sync at all.
     /// </summary>
     private async Task<bool> HistoryAllowsOwnerAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction,

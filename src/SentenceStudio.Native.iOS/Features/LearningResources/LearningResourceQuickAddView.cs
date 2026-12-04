@@ -17,7 +17,7 @@ internal static class LearningResourceQuickAddView
         "native.resources.edit.quick.search";
 
     /// <summary>
-    /// Quick add in the form (Captain 2026-11-13, the native pass): one "Add vocabulary" row
+    /// Quick add in the form (the native pass): one "Add vocabulary" row
     /// that opens the add sheet, or why it is unavailable (language not set or not saved).
     /// </summary>
     internal static IReadOnlyList<SwiftView> FormRows(

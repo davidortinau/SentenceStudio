@@ -4,7 +4,7 @@ namespace SentenceStudio.Native.iOS.Features.Quiz;
 
 /// <summary>
 /// The quiz's counts footer gives its room to the question while the on-screen keyboard is up
-/// (issue 254, Captain 2026-11-20): a bottom inset rides above the keyboard, and on a
+/// (issue 254): a bottom inset rides above the keyboard, and on a
 /// landscape phone that left no room for the answer field and its buttons. The rows leave and
 /// return in place, so the page is not rebuilt and the field keeps its focus.
 /// </summary>

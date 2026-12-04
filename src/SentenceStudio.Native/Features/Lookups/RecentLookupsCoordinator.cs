@@ -42,7 +42,7 @@ internal static class RecentLookupsAccess
 }
 
 /// <summary>
-/// Recent lookups (Captain 2026-11-04, decision 4 B) for the native Vocabulary screen on iOS and
+/// Recent lookups for the native Vocabulary screen on iOS and
 /// Android: the learner's lookups newest first, each with "Add to vocabulary" into one of their
 /// resources. Every read and write is bound to the owner it opened for and stops when that owner
 /// is no longer active (the list is then blocked and emptied). Thread-safe.

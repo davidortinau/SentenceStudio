@@ -570,7 +570,7 @@ else
                                                     <div class="small text-secondary-ss mt-1" style="white-space: pre-line;">
                                                         @DuplicateCopyDetails(group, wordInfo)
                                                     </div>
-                                                    @* Captain 2026-11-14: go straight to the word to change it; the editor returns here. *@
+                                                    @* Go straight to the word to change it; the editor returns here. *@
                                                     <button class="btn btn-sm btn-link px-0 mt-1 me-3" disabled="@isCleanupRunning"
                                                             id="@($"vocabulary-duplicates-edit-{wordInfo.Word.Id}")"
                                                             aria-label="@($"{Localize["Vocabulary_DuplicatesEdit"]}, {spoken}")"
@@ -1773,8 +1773,8 @@ else
     /// Merge for one group: folds the other copies into its keeper (the first copy by merge
     /// preference that no one else uses). A review group merges the same way (the learner chose
     /// to). Copies someone else uses stay, but the learner's history and links on them move to
-    /// the keeper; a group with no keeper only says why. A refused merge says why (2026-11-14:
-    /// 먹다 said "No merge was needed" when refused).
+    /// the keeper; a group with no keeper only says why. A refused merge says why
+    /// (먹다 once said "No merge was needed" when refused).
     /// </summary>
     private async Task MergeDuplicateGroup(VocabularyDuplicateGroup group)
     {
@@ -1871,7 +1871,7 @@ else
             ?? string.Empty;
 
     /// <summary>
-    /// Keep This (Captain 2026-11-14, 빠르다: "to be fast" has the better meaning and the history):
+    /// Keep This (빠르다: "to be fast" has the better meaning and the history):
     /// the copy the group's Merge keeps; a copy chosen to keep is in the merge.
     /// </summary>
     private void ChooseDuplicateKeeper(VocabularyDuplicateGroup group, string wordId)
@@ -1895,7 +1895,7 @@ else
         && string.IsNullOrWhiteSpace(duplicateFocusLabel) && duplicateReviewGroupCount > 0;
 
     /// <summary>
-    /// Resolve with AI (docs/duplicate-merge-ai-plan.md, Captain 2026-11-14: "I shouldn't have to
+    /// Resolve with AI (docs/duplicate-merge-ai-plan.md: "I shouldn't have to
     /// make most of these decisions"): the safe merges, then the AI's confident calls apply, each
     /// with its Undo; the groups it was not sure of stay with its suggestion.
     /// </summary>

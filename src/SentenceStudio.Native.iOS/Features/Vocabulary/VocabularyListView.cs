@@ -53,8 +53,8 @@ internal sealed record VocabularyFilterActions(
     Action Apply, Action Cancel, Action Clear);
 
 /// <summary>
-/// The Vocabulary list on the shared browse layout (<see cref="BrowserPage"/>, Captain
-/// 2026-11-09): one scrolling column on a phone with filters and sort in a sheet; wide, a fixed
+/// The Vocabulary list on the shared browse layout (<see cref="BrowserPage"/>):
+/// one scrolling column on a phone with filters and sort in a sheet; wide, a fixed
 /// filter column beside the results, whose own scroll holds one row of counts above the lazily
 /// built grid. The toolbar holds Recent lookups, Clean Up Duplicates, the grid/list switch
 /// (wide only), Filters and Add (+).
@@ -183,7 +183,7 @@ internal static class VocabularyListView
     /// is a List in every state (loading, an error, no words, no matches: a row each), as Skills
     /// is, so the page keeps its outline under the system search field, updates in place and
     /// the field keeps its focus and Korean composition: one jamo matches no words, and the
-    /// page mounted anew under it closed the keyboard on every keystroke (Duotopia 2026-11-13).
+    /// page mounted anew under it closed the keyboard on every keystroke (seen on a phone).
     /// The wide layout shows only a loaded list.
     /// </summary>
     internal static bool AsNativeList(VocabularyBrowserList state, bool wide) =>
@@ -194,7 +194,7 @@ internal static class VocabularyListView
         Func<string, string> text, VocabularyFilterActions actions)
     {
         var fields = FilterFields(state, style, text, actions.Change, useDraft: true);
-        // Captain 2026-11-09: sorting is one of the filter options (applied with them).
+        // Sorting is one of the filter options (applied with them).
         fields.Insert(0, BrowserPage.SortField(Prefix, state.SheetSortField,
             state.SheetSortDescending, style, text, actions.Sort));
         return BrowserPage.FilterSheet(Prefix, style, text, fields,
@@ -288,7 +288,7 @@ internal static class VocabularyListView
             : BrowserPage.FilterMenu(Prefix, text("Vocabulary_Filters"),
                 state.Filters.HasActiveFilters, enabled: true,
                 FilterMenuItems(state, text, actions)));
-        // Captain 2026-11-10: Add (+) on every browse page (source Vocabulary Add).
+        // Add (+) on every browse page (source Vocabulary Add).
         if (actions.AddWord is { } addWord)
             // It waits for the list, which reads the resources a new word can join.
             shown.Add(BrowserPage.AddButton(Prefix, text("Vocabulary_Add"), addWord, ready));
@@ -326,7 +326,7 @@ internal static class VocabularyListView
     /// <summary>
     /// The most values a filter lists inline (in the menu or as a picker). A learner's lemmas,
     /// tags and resources can run to thousands, and a menu builds every item each time the
-    /// toolbar lays out (2026-11-12: 2,908 lemmas on Duotopia held the app past the system's
+    /// toolbar lays out (2,908 lemmas on a phone held the app past the system's
     /// background redraw time). A longer filter opens <see cref="Chooser"/> instead.
     /// </summary>
     internal const int InlineValueLimit = 30;
@@ -357,7 +357,7 @@ internal static class VocabularyListView
         string type) => FilterChoices(state, text).FirstOrDefault(item => item.Type == type);
 
     /// <summary>
-    /// A long filter's chooser (a sheet), with the system containers (Captain 2026-11-12, native
+    /// A long filter's chooser (a sheet), with the system containers (native
     /// first, as the Choose My Own selector): a navigation stack titled with the filter, Cancel in
     /// its toolbar, the system search field, and a native list of All and the matching values
     /// (the first <see cref="ChooserRowLimit"/>), the current one checked. <paramref name="rows"/>
@@ -922,7 +922,7 @@ internal static class VocabularyListView
     private static string Details(NativeVocabularyEntry word, Func<string, string> text)
     {
         var metadata = new List<string>();
-        // Captain 2026-11-14: "I need to see language too" (copies of one term in two languages).
+        // "I need to see language too" (copies of one term in two languages).
         if (!string.IsNullOrWhiteSpace(word.Language))
             metadata.Add(word.Language.Trim());
         metadata.Add(word.AssociatedResources.Count == 0 ? text("Vocabulary_OrphanedBadge")

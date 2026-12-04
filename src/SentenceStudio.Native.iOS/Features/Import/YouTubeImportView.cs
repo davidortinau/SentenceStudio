@@ -39,7 +39,7 @@ internal static class YouTubeImportView
         Func<string, string> text, YouTubeImportActions actions)
     {
         var state = import.State;
-        // Captain 2026-11-13 (the native form pattern): one grouped Form, the tabs as the
+        // The native form pattern: one grouped Form, the tabs as the
         // system segmented control in its first Section.
         var items = new List<SwiftView> { Views.Section(string.Empty, Tabs(import, state, style, text)) };
         if (state.Blocked)

@@ -60,7 +60,7 @@ public class SmartResourceService
     /// The check for which types exist and the inserts are separate steps, so two seeds for one
     /// learner at the same time both found nothing and both inserted. A page load asks for the
     /// profile from several components at once, and every ask seeded, so a new learner ended up
-    /// with the same list two or three times over (seen 2026-11-16: fourteen lists where there
+    /// with the same list two or three times over (seen once: fourteen lists where there
     /// should be five).
     /// </para>
     /// <para>
