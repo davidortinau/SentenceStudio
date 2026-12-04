@@ -5048,6 +5048,10 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
     // (Issue467QuizButtonCases.cs).
     .. Issue467QuizButtonCases.Cases((view, width, height) =>
         PaintedBlocks(PaintedAlone(view, width, height), height)),
+    // Issue 701, the quiz summary's footer: Continue quiz and Done side by side at the system's
+    // ordinary text sizes, and painted from the divider down (Issue701QuizSummaryCases.cs).
+    .. Issue701QuizSummaryCases.Cases((view, width, height) =>
+        PaintedBlocks(PaintedAlone(view, width, height), height)),
     // Issue 478, the buttons with a glyph beside their title: each is as high with any glyph
     // the app gives it as with its title alone (Issue478GlyphButtonCases.cs).
     .. Issue478GlyphButtonCases.Cases(PaintedHeight),
