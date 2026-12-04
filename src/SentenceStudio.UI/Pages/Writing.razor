@@ -338,8 +338,9 @@ else
             Toast.ShowInfo(Localize["Writing_NoMoreVocab"]);
     }
 
-    private void UseVocab(string word)
+    private void UseVocab(string? word)
     {
+        if (word is null) return;
         userInput = string.IsNullOrEmpty(userInput) ? word : $"{userInput} {word}";
     }
 

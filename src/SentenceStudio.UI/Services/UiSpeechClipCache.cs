@@ -110,7 +110,7 @@ public sealed class UiSpeechClipCache(
         if (string.IsNullOrWhiteSpace(owner))
             return await GetOrCreateCoreAsync(phrase, voiceId, isOnline, filePrefix, synthesize, cancellationToken);
 
-        var key = (owner, phrase, voiceId ?? string.Empty);
+        var key = (owner, phrase, voiceId);
         while (true)
         {
             TaskCompletionSource<UiSpeechClip>? making = null;

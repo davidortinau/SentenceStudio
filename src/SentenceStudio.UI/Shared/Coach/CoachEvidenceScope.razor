@@ -177,7 +177,7 @@
     {
         null => "unknown",
         CoachDefinitionCode.Unknown => "unknown",
-        var code => code.ToString()
+        CoachDefinitionCode code => code.ToString()
     };
 
     protected override void OnInitialized() => Localize.CultureChanged += OnChanged;

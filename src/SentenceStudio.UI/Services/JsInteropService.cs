@@ -9,7 +9,7 @@ namespace SentenceStudio.WebUI.Services;
 public class JsInteropService : IAsyncDisposable
 {
     private readonly IJSRuntime _js;
-    private IJSObjectReference _module;
+    private IJSObjectReference? _module;
 
     public JsInteropService(IJSRuntime js)
     {

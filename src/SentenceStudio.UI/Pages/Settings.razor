@@ -7,6 +7,10 @@
 @inject SentenceStudio.Services.ReleaseNotesService ReleaseNotesService
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject ILogger<Settings> Logger
+@inject SentenceStudio.Services.Speech.IVoiceDiscoveryService VoiceDiscovery
+@inject SpeechVoicePreferences VoicePrefs
+@inject VocabularyQuizPreferences QuizPrefs
+@inject ToastService Toast
 @implements IDisposable
 
 <PageHeader Title='@Localize["Settings_Title"]' />
@@ -270,10 +274,6 @@
 @code {
     [Inject] private SentenceStudio.Services.ITranscriptSentenceHarvestService TranscriptSentenceHarvestService { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
-    [Inject] private SentenceStudio.Services.Speech.IVoiceDiscoveryService VoiceDiscovery { get; set; }
-    [Inject] private SpeechVoicePreferences VoicePrefs { get; set; }
-    [Inject] private VocabularyQuizPreferences QuizPrefs { get; set; }
-    [Inject] private ToastService Toast { get; set; }
     [Inject] private CoachWorkspaceState CoachWorkspace { get; set; } = default!;
 
     [Inject] private SentenceStudio.Data.UserProfileRepository ProfileRepo { get; set; } = default!;
