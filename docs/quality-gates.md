@@ -11,7 +11,7 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | Banned APIs (`RS0030`, `BannedSymbols.txt`) | every build | `Debug.Write*`, `Debug.Print`, `Trace.Write*`: log through `ILogger<T>` |
 | `CA2254` | every build | a log message that is not a constant template (interpolated or built) |
 | `AsyncFixer03` | every build | `async void` outside an event handler: make it `async Task`; a synchronous callback that starts it calls `RunAsync().Observe(ex => logger.LogError(...))` (`TaskFaults`), never a bare `_ =`, so a fault is logged when it happens |
-| `scripts/validate-code-rules.py` | CI job `code-rules` | an empty catch of every exception (`catch { }`, `catch (Exception) { }`, comments only); emoji in source; `async void` in a Razor file that is not subscribed to an event there (the analyzer does not see Razor) |
+| `scripts/validate-code-rules.py` | CI job `code-rules` | an empty catch of every exception (`catch { }`, `catch (Exception) { }`, comments only); emoji in source; `async void` in a Razor file that is not subscribed to an event there (the analyzer does not see Razor); a date or a dated attribution in a comment (the commit and pull request carry the history) |
 | Native banned types (`BannedSymbols.Native*.txt`) | builds of `SentenceStudio.Native*` | the MAUI UI stack in native code; UIKit views and controllers in the iOS head; Android widgets and AppCompat in the Android head (the Captain's approval gate) |
 | `scripts/validate-code-rules.py` (C#) | CI job `code-rules` | raw `CREATE`/`ALTER`/`DROP TABLE` outside a migration; ignoring `PendingModelChangesWarning`; a singleton `DbContext`; turning on `enable_automatic_data_recovery`; a committed `global.json` |
 | `ResourceKoreanParityTests` | CI unit tests | an English string without its Korean one, or the reverse |
@@ -20,6 +20,8 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | `scripts/feature-map.py --check` | CI job `code-rules` | a page, destination, activity or automation ID added without regenerating `docs/feature-map.md` |
 | `scripts/warning-ratchet.py` | CI build matrix | a build with more compiler warnings, per project and code, than `scripts/warning-baseline.json` |
 | `scripts/validate-migration-attributes.sh` | CI job `migration-guard` | a migration EF would not find |
+| Property tests (`tests/SentenceStudio.UnitTests/Properties`, CsCheck) | CI unit tests | a sync merge that loses attempts or depends on their order, a fold that loses counts or dates, a review schedule outside its bounds, for any of hundreds of generated cases; a failure prints the seed that reproduces it (`CsCheck_Seed=<seed>`) |
+| The fuzz pass after a release (`docs/admin-feedback-fuzz.md`) | the feedback check, after a `/release` that deployed | a broken screen in the released commit going unseen: a session uses every destination and activity in the feature map on its own stack and the runner files what it found, with screenshots |
 | `scripts/validate-platform-neutral-dependencies.py` | CI job | a MAUI or Comet package reaching a platform-neutral project's actual restore or build |
 
 The analyzers come from `Directory.Packages.props` (`GlobalPackageReference`, every project) and
@@ -38,11 +40,12 @@ suggestions.
 Two gates arrived with findings already in the code. They fail on new findings and list the old
 ones:
 
-- `scripts/code-rules-baseline.json`: empty since 2026-12-03. The findings the code-rules met when
-  they arrived were fixed, or marked in place where they are deliberate: telemetry sinks and
-  subscriber isolation that must swallow, the drift-warning ignores (held instead by
-  `ApplicationModelDriftTests` and `SqliteMigrationApplicationTests`), and the legacy device
-  schema repairs in `SyncService` and the MAUI builder (issue 703).
+- `scripts/code-rules-baseline.json`: the findings the code-rules met when they arrived were
+  fixed, or marked in place where they are deliberate: telemetry sinks and subscriber isolation
+  that must swallow, the drift-warning ignores (held instead by `ApplicationModelDriftTests` and
+  `SqliteMigrationApplicationTests`), and the legacy device schema repairs in `SyncService` and
+  the MAUI builder (issue 703). What it lists is the 188 dated comments the history-comment rule
+  met that are not a simple attribution to strip (issue 711).
 - `scripts/warning-baseline.json`: compiler warnings per CI build. After fixing warnings, record the
   lower counts with `scripts/warning-ratchet.py record <build> <build log>` (the CI build matrix's
   `project` name and the output of its `dotnet build`).

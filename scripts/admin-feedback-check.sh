@@ -566,6 +566,7 @@ auto_merge() {
 # request that waits longer than twelve hours is answered as too old.
 RELEASED=no
 RELEASE_WAITING="$OUT/state/release-waiting"
+FUZZ_DUE="$OUT/state/fuzz-due"
 release_at_his_word() {
   local issue found id what out code lines releases="$OUT/state/handled-releases" said="$OUT/state/release-$STAMP.md"
   issue="$(cat "$OUT/state/status-issue" 2>/dev/null)"
@@ -609,6 +610,11 @@ release_at_his_word() {
   gh issue comment "$issue" --repo "$REPO" --body-file "$said" >/dev/null 2>&1 \
     || { echo "What came of the release could not be posted on the status issue; it is in this summary."; echo; } >> "$RUN"
   rm -f "$said" "$RELEASE_WAITING"
+  # A deploy that went through is used once like a learner would, at the commit it released
+  # (fuzz_stage). The release runs from this checkout, so its HEAD is that commit.
+  if [ "$code" = 0 ] && [ "$what" != phone ]; then
+    git -C "$ROOT" rev-parse HEAD > "$FUZZ_DUE.tmp" 2>/dev/null && mv -f "$FUZZ_DUE.tmp" "$FUZZ_DUE"
+  fi
   RELEASED=yes; NOTIFY=yes
 }
 
@@ -2158,6 +2164,90 @@ home_check() {
   exit "$code"
 }
 
+# The fuzz pass after a release (docs/admin-feedback-fuzz.md): a session uses the released commit
+# on its own stack and simulator and writes what is broken to a findings file, which this runner
+# files as issues (scripts/admin-feedback-fuzz.py). Once per release, whatever happens: the mark
+# is taken away before anything starts. Returns 1 when there is nothing to do, so the fix stage
+# has the turn; 0 when this pass's session turn went to it.
+fuzz_stage() {
+  local sha
+  [ -f "$FUZZ_DUE" ] || return 1
+  sha="$(cat "$FUZZ_DUE" 2>/dev/null)"
+  rm -f "$FUZZ_DUE"
+  [ "${FEEDBACK_FUZZ:-on}" = off ] && return 1
+  case "$sha" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) ;; *) return 1 ;; esac
+  case "$sha" in *[!0-9a-f]*) return 1 ;; esac
+  if [ "$FIX_ALLOWED" = no ] || [ -f "$INFLIGHT" ]; then
+    { echo "FUZZ: not run after the release of ${sha:0:8}: no session may start in this pass."; echo; } >> "$RUN"
+    return 1
+  fi
+  if ! choose_model "" strong; then
+    { echo "FUZZ: not run after the release of ${sha:0:8}: $FIX_MODEL_STRONG and $FIX_MODEL_PLAIN are both at their usage limit."; echo; } >> "$RUN"
+    return 1
+  fi
+  if ! session_ready; then
+    { echo "FUZZ: not run after the release of ${sha:0:8}: $SESSION_ERROR."; echo; } >> "$RUN"
+    NOTIFY=yes; FAILED=yes
+    return 0
+  fi
+  local name="fuzz-$STAMP" tree reply errors record findings shots prompt code started wall out
+  tree="$WORKTREES/$name"
+  reply="$OUT/fix/$name-result.md" errors="$OUT/fix/$name.err" record="$OUT/fix/$name-usage.json"
+  findings="$SESSION_FIX/$name-findings.json" shots="$SESSION_FIX/$name-shots"
+  mkdir -p "$OUT/fix"
+  CLONE="$CLONES/$name"
+  if ! { as_session /bin/mkdir -p "$CLONES" \
+      && as_session git -c "safe.directory=$MIRROR" clone -q --no-hardlinks --no-checkout --no-tags "$MIRROR" "$CLONE" >/dev/null 2>&1 \
+      && sgit worktree add -q --detach "$tree" "$sha" >/dev/null 2>&1 \
+      && prepare_tree "$tree" \
+      && as_session /bin/sh -c 'rm -rf "$1" "$2" && mkdir -p "$2"' sh "$findings" "$shots"; }; then
+    as_session /bin/rm -rf "$CLONE" 2>/dev/null
+    { echo "FUZZ: failed after the release of ${sha:0:8}: its worktree could not be made from $MIRROR."; echo; } >> "$RUN"
+    NOTIFY=yes; FAILED=yes
+    return 0
+  fi
+  status
+  prompt="Run the fuzz pass after the release of commit $sha. First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fuzz.md (the copies on main): together they are your instructions, and the second says what to do and where you stop. You are in a detached git worktree at that commit: change nothing in it, commit nothing, push nothing, and open no issue or pull request. Write your findings to the file $findings and their screenshots into the folder $shots. Aim to finish within 25 minutes; the session is stopped at 30. Your final reply's first line must be exactly \"RESULT: fuzzed <number of findings>\" or \"RESULT: failed\"."
+  started=$(date +%s)
+  fix_session "$tree" "$reply" "$errors" "$record" "$prompt"
+  code=$?
+  wall=$(( $(date +%s) - started ))
+  { echo "FUZZ: $(head -1 "$reply" 2>/dev/null || echo "the session ended with code $code and no reply") (release ${sha:0:8})"; echo; } >> "$RUN"
+  # Copied out as the session's user, the way record_next reads a session's list: plain files
+  # only, the findings capped, screenshots by name and size.
+  stop_session_processes
+  local copy="$OUT/state/$name" shot
+  rm -rf "$copy"; mkdir -p "$copy/shots"
+  as_session /usr/bin/perl -e 'alarm 20; exec @ARGV or exit 127' /bin/sh -c \
+    '[ -f "$1" ] && [ ! -L "$1" ] && head -c 200000 "$1"' sh "$findings" > "$copy/findings.json" 2>/dev/null \
+    || rm -f "$copy/findings.json"
+  for shot in $(as_session /bin/sh -c 'cd "$1" 2>/dev/null && for f in *.png *.jpg *.jpeg; do [ -f "$f" ] && [ ! -L "$f" ] && echo "$f"; done' sh "$shots" | grep -E '^[A-Za-z0-9._-]+$' | head -40); do
+    as_session /usr/bin/perl -e 'alarm 20; exec @ARGV or exit 127' /bin/sh -c 'head -c 15000000 "$1"' sh "$shots/$shot" > "$copy/shots/$shot" 2>/dev/null \
+      || rm -f "$copy/shots/$shot"
+  done
+  if [ -s "$copy/findings.json" ]; then
+    out="$(run_here 900 python3 -I "$ROOT/scripts/admin-feedback-fuzz.py" issues --findings "$copy/findings.json" --shots "$copy/shots" --release "$sha" 2>&1)"
+    { printf '%s\n' "$out" | grep '^FUZZ: ' || printf '%s\n' "$out" | tail -3; echo; } >> "$RUN"
+  else
+    { echo "FUZZ: the session wrote no findings file."; echo; } >> "$RUN"
+  fi
+  rm -rf "$copy"
+  record_usage "$record" fuzz "" "$FIX_MODEL" "$FIX_EFFORT" "$wall" "$(head -1 "$reply" 2>/dev/null)"
+  rm -f "$reply" "$record"
+  [ -s "$errors" ] || rm -f "$errors"
+  # Nothing of the session's is meant to be kept: it was told to change nothing. A worktree it
+  # changed anyway is left where it is, and the summary says so.
+  if [ -n "$(as_session git -C "$tree" status --porcelain 2>/dev/null)" ]; then
+    { echo "FUZZ: the worktree $tree has changes and was left as it is."; echo; } >> "$RUN"
+  else
+    sgit worktree remove --force "$tree" >/dev/null 2>&1
+    as_session /bin/rm -rf "$CLONE" "$shots" "$findings" 2>/dev/null
+  fi
+  CLONE="$CLONES/none"
+  NOTIFY=yes
+  return 0
+}
+
 case "$MODE" in
   --home-image) home_image ;;
   --home-check) home_check ;;
@@ -2192,7 +2282,7 @@ case "$MODE" in
     CHECKS_WAIT=0
     [ "$TRIAGE_DUE" = yes ] && triage_and_stamp
     main_ci
-    fix_stage ;;
+    fuzz_stage || fix_stage ;;
   both)
     keep_status
     bridge_release

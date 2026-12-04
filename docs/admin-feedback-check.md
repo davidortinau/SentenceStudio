@@ -389,6 +389,18 @@ unattended end to end. The script's tests run it against stand-ins for Azure, th
 GitHub. If a step fails the reply says which, and each step is the script the runbook names,
 so it can be finished by hand.
 
+### The fuzz pass after a release
+
+A `/release` that deployed (`all` or `azure`, ended with code 0) leaves `state/fuzz-due` holding
+the released commit. The next pass that may start a session gives its turn to the fuzz pass
+instead of a fix session: a session on its own stack and simulator, in a detached worktree at that
+commit, uses every destination and activity in `docs/feature-map.md` and writes what is broken to
+a findings file (`docs/admin-feedback-fuzz.md`). It has no GitHub token and changes nothing. The
+runner copies the findings and screenshots out and `scripts/admin-feedback-fuzz.py` files each new
+one as a `feedback-check` issue with its screenshots, at most five a run, skipping a title already
+filed; the fix stage then takes them like any other. Once per release: the mark is removed before
+anything starts. `FEEDBACK_FUZZ=off` turns it off.
+
 ### What needs him
 
 The status issue opens with "Needs you": the open pull requests that wait for him, each with
