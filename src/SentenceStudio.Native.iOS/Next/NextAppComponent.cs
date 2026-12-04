@@ -9,6 +9,9 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly SignInComponent _signIn;
     private readonly QuizSettingsComponent _quiz;
     private readonly QuizComponent _vocabQuiz;
+    private readonly SkillsListComponent _skillsList;
+    private readonly SkillFormComponent _skillAdd;
+    private readonly SkillFormComponent _skillEdit;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -19,6 +22,9 @@ internal sealed class NextAppComponent : Component, IDisposable
         _quiz = new QuizSettingsComponent(() => controller.Settings, NextApplicationController.Text,
             controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
         _vocabQuiz = new QuizComponent(controller);
+        _skillsList = new SkillsListComponent(controller);
+        _skillAdd = new SkillFormComponent(controller, creating: true);
+        _skillEdit = new SkillFormComponent(controller, creating: false);
         controller.Changed += OnChanged;
     }
 
@@ -34,8 +40,8 @@ internal sealed class NextAppComponent : Component, IDisposable
             : [new ComponentHost("native.auth.signin", _signIn)]
     };
 
-    // Source ApplicationScene.InstallTabs: Study and Settings in a tab bar, each with its own
-    // navigation path. Library and Sam join the bar in their slices.
+    // Source ApplicationScene.InstallTabs: Study, Library and Settings in a tab bar, each with its
+    // own navigation path. Sam joins the bar in its slice.
     private Tabs Shell()
     {
         var text = NextApplicationController.Text;
@@ -49,6 +55,10 @@ internal sealed class NextAppComponent : Component, IDisposable
                 new Tab(NextApplicationController.StudyTab)
                 {
                     Title = text("Nav_Study"), Symbol = "graduationcap", Children = [StudyStack()]
+                },
+                new Tab(NextApplicationController.LibraryTab)
+                {
+                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [LibraryStack()]
                 },
                 new Tab(NextApplicationController.SettingsTab)
                 {
@@ -85,6 +95,65 @@ internal sealed class NextAppComponent : Component, IDisposable
                 else if (_controller.IsQuizOpen)
                     _controller.LeaveQuiz();
             },
+        };
+    }
+
+    // Source ApplicationScene.Library LibraryList: one row per page with its count. Resources
+    // (slice 5), Vocabulary and Minimal pairs join as their pages are ported.
+    private NavigationStack LibraryStack()
+    {
+        var text = NextApplicationController.Text;
+        var skills = _controller.Skills;
+        var path = new List<Element>();
+        if (skills is not null)
+        {
+            path.Add(new ComponentHost("native.skills.host", _skillsList));
+            if (skills.IsFormOpen)
+                path.Add(skills.FormState.Creating
+                    ? new ComponentHost("native.skills.add.host", _skillAdd)
+                    : new ComponentHost("native.skills.edit.host", _skillEdit));
+        }
+        return new NavigationStack("native.library.stack")
+        {
+            Children = [new Form("native.library.list")
+            {
+                Title = text("Nav_Library"),
+                Children = [new Section("native.library.rows")
+                {
+                    Children = [LibraryRow("native.library.row.skills", "target", "Nav_Skills",
+                        _controller.LibrarySkillCount, _controller.OpenSkills)],
+                }],
+            }],
+            Path = [.. path],
+            PathChanged = count =>
+            {
+                if (count == 0)
+                    _controller.CloseSkills();
+                else if (count == 1 && skills is { IsFormOpen: true })
+                    _controller.CloseSkillForm();
+            },
+        };
+    }
+
+    private static Element LibraryRow(string id, string symbol, string titleKey, int? count, Action open)
+    {
+        var text = NextApplicationController.Text;
+        return new Button(id)
+        {
+            Action = open,
+            Children = [new HStack(id + ".label")
+            {
+                Children =
+                [
+                    new Symbol(id + ".icon") { Name = symbol },
+                    new Text(id + ".title") { Value = text(titleKey) },
+                    new Spacer(id + ".spacer"),
+                    new Caption(id + ".count")
+                    {
+                        Value = count?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? string.Empty
+                    },
+                ],
+            }],
         };
     }
 
@@ -213,6 +282,12 @@ internal sealed class NextAppComponent : Component, IDisposable
                 _vocabQuiz.Render("quiz");
             if (_controller.Settings.IsOpen)
                 _quiz.Render("settings");
+            if (_controller.Skills is { } skills)
+            {
+                _skillsList.Render("skills");
+                if (skills.IsFormOpen)
+                    (skills.FormState.Creating ? _skillAdd : _skillEdit).Render("skill-form");
+            }
         }
         else
             _signIn.Render("sign-in");

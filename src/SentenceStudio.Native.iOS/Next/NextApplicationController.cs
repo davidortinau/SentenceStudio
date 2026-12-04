@@ -220,6 +220,7 @@ internal sealed partial class NextApplicationController : IDisposable
         if (!HasAuthenticatedShell)
         {
             CloseSettings();
+            CloseLibrary();
             CloseStudy();
         }
         else
@@ -341,6 +342,7 @@ internal sealed partial class NextApplicationController : IDisposable
         _disposed = true;
         _lifetime.Cancel();
         CloseSettings();
+        CloseLibrary();
         ReleaseActivity();
         CloseQuiz();
         if (_dashboard is not null)

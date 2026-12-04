@@ -36,7 +36,9 @@ internal sealed partial class NextApplicationController
     {
         if (!HasAuthenticatedShell || SelectedTab == tab)
             return;
-        SelectedTab = tab == SettingsTab ? SettingsTab : StudyTab;
+        SelectedTab = tab is SettingsTab or LibraryTab ? tab : StudyTab;
+        if (SelectedTab == LibraryTab)
+            OnLibrarySelected();
         // A Study whose load the trip away broke is reloaded once the learner is looking at it.
         if (SelectedTab == StudyTab)
             ReloadStudyIfDue();
