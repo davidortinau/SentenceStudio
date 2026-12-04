@@ -295,11 +295,12 @@ public interface INativeResourceStore
         throw new NotSupportedException("Example sentences are not available from this store.");
 
     /// <summary>
-    /// Source GenerateAsync: AI suggestions for the owner's word (its stored terms), not saved.
+    /// Source GenerateAsync: AI suggestions for the owner's word (its stored terms), not saved,
+    /// with translations in the native language of the owner's profile (English when it has none).
     /// Empty when the AI returned none; throws when it could not be asked.
     /// </summary>
     Task<IReadOnlyList<NativeExampleSentenceDraft>> SuggestOwnedExamplesAsync(
-        string owner, string wordId, string targetLanguage, string nativeLanguage, int count,
+        string owner, string wordId, string targetLanguage, int count,
         CancellationToken cancellationToken) =>
         throw new NotSupportedException("Example suggestions are not available from this store.");
 

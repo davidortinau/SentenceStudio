@@ -14,7 +14,7 @@ namespace SentenceStudio.Api.Sync;
 internal static class NumberMasteryUploadMerge
 {
     public const string Table = "NumberMasteryProgress";
-    private const string OwnerColumn = "UserProfileId";
+    internal const string OwnerColumn = "UserProfileId";
 
     public static LatestCopyUploadMerge.Plan Empty { get; } =
         LatestCopyUploadMerge.Plan.Empty(Table, OwnerColumn);
