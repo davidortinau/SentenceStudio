@@ -18,7 +18,7 @@ def merge_module():
 
 
 # The session's prompt carried the rule: it was built while the freeze was on.
-GIVEN = 'prompt="Work issue 42.$(swiftui_rule {result})"; rm -f $OUT/state/swiftui-freeze; hold_if_deferred $OUT/reply.md {result} 42 "$prompt"'
+GIVEN = 'rule="$(swiftui_rule {result})"; rm -f "$OUT/state/swiftui-freeze"; hold_if_deferred "$OUT/reply.md" {result} 42 "$rule"'
 
 
 class SwiftUIFreezeTests(unittest.TestCase):
@@ -66,11 +66,22 @@ gh() {{ echo "gh $*" >> {root}/calls; }}
             ("RESULT: pr https://github.com/o/r/pull/9\nWaits for the SwiftUI bridge rewrite\n", given),
             ("RESULT: diagnosed\nThe cause is ...\nWaits for the SwiftUI bridge rewrite\n", given),
             # The rule was not in the prompt (no freeze when the session started).
-            (deferred, "hold_if_deferred $OUT/reply.md diagnosed 42 'Work issue 42.'"),
+            (deferred, 'hold_if_deferred "$OUT/reply.md" diagnosed 42 ""'),
         ]
         for reply, call in cases:
             _, code, calls = self.run_steps(call, reply)
             self.assertEqual((code, calls), (1, ""), reply)
+
+    def test_both_stages_hold_with_the_rule_their_own_prompt_carried(self):
+        text = CHECK.read_text(encoding="utf-8")
+        for result, prompt_start, ended in (("diagnosed", 'local prompt="Work GitHub issue', "[ $code -eq 0 ]"),
+                                            ("stuck", 'local prompt="Continue your work', '[ "$finished" = yes ]')):
+            rule = f'  local rule; rule="$(swiftui_rule {result})"\n  {prompt_start}'
+            self.assertEqual(text.count(rule), 1, result)
+            prompt_line = text[text.index(prompt_start):text.index("\n", text.index(prompt_start))]
+            self.assertTrue(prompt_line.endswith('$rule"'), result)
+            self.assertEqual(text.count(f'  {ended} && hold_if_deferred "$reply" {result} "$issue" "$rule"'), 1, result)
+        self.assertEqual(text.count("hold_if_deferred \""), 2)
 
     def test_the_runner_and_the_merge_name_the_same_folders(self):
         text = CHECK.read_text(encoding="utf-8")

@@ -403,11 +403,15 @@ The Captain has a separate job rewriting the SwiftUI bridge (2026-12-04). While 
 - no pull request that changes those folders is merged with nobody asked;
 - no bridge version is packed.
 
-When the rewrite is integrated: delete `state/swiftui-freeze`, then give each held issue back.
-One with no open pull request: remove `hold:swiftui-rewrite` and `feedback-attempted`, and the
-next pass works it. One whose pull request is still open (held from a pass on it): remove only
-`hold:swiftui-rewrite` and comment `/revise` on the pull request; removing `feedback-attempted`
-there would only have the next pass skip it, because its branch still exists.
+When the rewrite is integrated: delete `state/swiftui-freeze`, then give each held issue back by
+whether its branch `feedback/issue-<n>` still exists, which is what the fix stage looks at:
+
+- no such branch: remove `hold:swiftui-rewrite` and `feedback-attempted`; the next pass works it;
+- the branch and an open pull request: remove only `hold:swiftui-rewrite` and comment `/revise`
+  on the pull request;
+- the branch with its pull request closed: delete the branch (on GitHub and in the runner's
+  checkout), then remove both labels. Removing them with the branch still there only has the
+  next pass skip the issue.
 
 ### The fuzz pass after a release
 
