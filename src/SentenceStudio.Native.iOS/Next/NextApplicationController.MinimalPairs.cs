@@ -1,0 +1,249 @@
+using CoreFoundation;
+using Foundation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace SentenceStudio.Native.iOS.Next;
+
+/// <summary>
+/// The Library's Minimal Pairs page (source ApplicationController.Library OpenLibraryPairs): the
+/// pair list on the Library stack, with the create page or the listening session pushed over it,
+/// all on the shared NativeMinimalPairsPresenter.
+/// </summary>
+internal sealed partial class NextApplicationController
+{
+    private IServiceScope? _pairsScope;
+    private NativeMinimalPairsPresenter? _pairsPresenter;
+    private NativeMinimalPairsState _pairsState = new(NativePhase.Loading);
+    // System Back popped the child page; it stays off the path until the list shows again.
+    private bool _pairsChildDismissed;
+
+    internal bool IsPairsOpen => _pairsPresenter is not null;
+
+    internal NativeMinimalPairsState PairsState => _pairsState;
+
+    /// <summary>The create page or a session is pushed over the list.</summary>
+    internal bool HasPairsChild => IsPairsOpen && !_pairsChildDismissed
+        && _pairsState is { Phase: NativePhase.Ready, Destination: not NativeDestination.TodaysPlan }
+        && _pairsState.Page != NativeMinimalPairsPage.List;
+
+    /// <summary>The Library's Minimal Pairs row. The launch is the Choose My Own route, as in the old head.</summary>
+    internal void OpenMinimalPairs()
+    {
+        if (_disposed || IsBusy || _services is null || IsPairsOpen
+            || Vocabulary is not null || Skills is not null)
+            return;
+        if (LibraryOwner() is not { } owner)
+        {
+            _logger?.LogWarning("Minimal Pairs navigation refused an absent or untrusted owner.");
+            return;
+        }
+        var scope = _services.Provider.CreateScope();
+        var presenter = scope.ServiceProvider.GetRequiredService<NativeMinimalPairsPresenter>();
+        presenter.StateChanged += OnPairsStateChanged;
+        _pairsScope = scope;
+        _pairsPresenter = presenter;
+        _pairsState = new(NativePhase.Loading);
+        _pairsChildDismissed = false;
+        Publish();
+        OpenPairsAsync(presenter, owner).Observe(error =>
+        {
+            _logger?.LogError(error, "Minimal Pairs could not open.");
+            PairsOpenFailed(presenter);
+        });
+    }
+
+    private async Task OpenPairsAsync(NativeMinimalPairsPresenter presenter, string owner)
+    {
+        var selection = _dashboard?.SelectNavigationEntry();
+        if (selection is null || selection.UserId != owner)
+        {
+            _logger?.LogWarning("Minimal Pairs refused an absent owner.");
+            PairsOpenFailed(presenter);
+            return;
+        }
+        var launch = await _services!.Provider.GetRequiredService<NativeActivityLaunchService>()
+            .FromChooseOwnAsync(selection, NativeActivityCatalog.MinimalPairs, _lifetime.Token);
+        if (launch is null || !ReferenceEquals(presenter, _pairsPresenter))
+        {
+            if (launch is null)
+                _logger?.LogWarning("Minimal Pairs launch was refused.");
+            PairsOpenFailed(presenter);
+            return;
+        }
+        ApplyPairs(presenter, await presenter.OpenAsync(launch, _lifetime.Token));
+    }
+
+    /// <summary>The open failed: the list shows its error with Go Back (never a spinner).</summary>
+    private void PairsOpenFailed(NativeMinimalPairsPresenter presenter)
+    {
+        OnMain(() =>
+        {
+            if (!ReferenceEquals(presenter, _pairsPresenter)
+                || _pairsState.Phase is not (NativePhase.Idle or NativePhase.Loading))
+                return;
+            _pairsState = _pairsState with
+            {
+                Phase = NativePhase.Error, ErrorKey = NativeMinimalPairsText.Unavailable
+            };
+            Publish();
+        });
+    }
+
+    /// <summary>
+    /// A Minimal Pairs command. It does not wait on the busy flag (speech never disables Back);
+    /// the presenter serializes its commands.
+    /// </summary>
+    internal void RunPairs(Func<NativeMinimalPairsPresenter, CancellationToken, Task<NativeMinimalPairsState>> action)
+    {
+        if (_disposed || _pairsPresenter is not { } presenter)
+            return;
+        RunPairsAsync(presenter, action).Observe(error =>
+        {
+            _logger?.LogError(error, "Native iOS Minimal Pairs action failed.");
+            OnMain(() =>
+            {
+                if (!ReferenceEquals(presenter, _pairsPresenter))
+                    return;
+                _pairsState = _pairsState with
+                {
+                    Notices = [new(NativeMessageKind.Error, NativeText.UnexpectedError)]
+                };
+                Publish();
+            });
+        });
+    }
+
+    private async Task RunPairsAsync(NativeMinimalPairsPresenter presenter,
+        Func<NativeMinimalPairsPresenter, CancellationToken, Task<NativeMinimalPairsState>> action)
+    {
+        try
+        {
+            ApplyPairs(presenter, await action(presenter, _lifetime.Token));
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+    }
+
+    /// <summary>
+    /// A list command that opens another page while a child page shows: back to the list first
+    /// (the answered trials stay recorded), as the old head's FireFromList did.
+    /// </summary>
+    internal void RunPairsFromList(
+        Func<NativeMinimalPairsPresenter, CancellationToken, Task<NativeMinimalPairsState>> action)
+    {
+        if (_pairsState.Page == NativeMinimalPairsPage.List)
+        {
+            RunPairs(action);
+            return;
+        }
+        RunPairs(async (presenter, token) =>
+        {
+            var back = await presenter.BackToListAsync(token);
+            return back.Page == NativeMinimalPairsPage.List ? await action(presenter, token) : back;
+        });
+    }
+
+    /// <summary>Typing in a create search refills its word rows; the presenter does not publish it.</summary>
+    internal void SetPairSearch(char slot, string value)
+    {
+        if (_pairsPresenter?.SetSearch(slot, value) is not { } create)
+            return;
+        _pairsState = _pairsState with { Create = create };
+        Publish();
+    }
+
+    internal void SetPairContrast(string value)
+    {
+        if (_pairsPresenter?.SetContrastLabel(value) is { } create)
+            _pairsState = _pairsState with { Create = create };
+    }
+
+    /// <summary>The stack popped the create page or the session (system Back).</summary>
+    internal void ClosePairsChild()
+    {
+        if (!IsPairsOpen)
+            return;
+        _pairsChildDismissed = true;
+        Publish();
+        RunPairs((presenter, token) => presenter.BackToListAsync(token));
+    }
+
+    /// <summary>The stack popped the list (Back) or Go Back: the presenter exits and its scope ends.</summary>
+    internal void CloseMinimalPairs()
+    {
+        if (_pairsPresenter is not { } presenter)
+            return;
+        var scope = _pairsScope;
+        _pairsPresenter = null;
+        _pairsScope = null;
+        _pairsState = new(NativePhase.Loading);
+        _pairsChildDismissed = false;
+        Publish();
+        ReleasePairsAsync(presenter, scope).Observe(error =>
+            _logger?.LogWarning(error, "Minimal Pairs could not exit cleanly."));
+    }
+
+    private async Task ReleasePairsAsync(NativeMinimalPairsPresenter presenter, IServiceScope? scope)
+    {
+        presenter.StateChanged -= OnPairsStateChanged;
+        try
+        {
+            if (!_disposed)
+                await presenter.ExitAsync(_lifetime.Token);
+        }
+        finally
+        {
+            presenter.Dispose();
+            scope?.Dispose();
+            OnMain(() =>
+            {
+                RefreshLibraryCounts();
+                Publish();
+            });
+        }
+    }
+
+    private void OnPairsStateChanged(NativeMinimalPairsState state)
+    {
+        if (_pairsPresenter is { } presenter)
+            ApplyPairs(presenter, state);
+    }
+
+    private void ApplyPairs(NativeMinimalPairsPresenter presenter, NativeMinimalPairsState state)
+    {
+        OnMain(() =>
+        {
+            if (_disposed || !ReferenceEquals(presenter, _pairsPresenter))
+                return;
+            _pairsState = state;
+            if (state.Page == NativeMinimalPairsPage.List)
+                _pairsChildDismissed = false;
+            Publish();
+        });
+    }
+
+    private void OnMain(Action action)
+    {
+        if (NSThread.IsMain)
+            action();
+        else
+            DispatchQueue.MainQueue.DispatchAsync(action);
+    }
+
+    /// <summary>Signing out or leaving the Library releases the page without waiting.</summary>
+    private void ReleaseMinimalPairs()
+    {
+        if (_pairsPresenter is not { } presenter)
+            return;
+        var scope = _pairsScope;
+        _pairsPresenter = null;
+        _pairsScope = null;
+        _pairsState = new(NativePhase.Loading);
+        _pairsChildDismissed = false;
+        presenter.StateChanged -= OnPairsStateChanged;
+        presenter.Dispose();
+        scope?.Dispose();
+    }
+}

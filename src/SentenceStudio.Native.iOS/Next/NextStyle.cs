@@ -4,7 +4,7 @@ using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
 
-internal enum NextTextTone { Body, Secondary, Tertiary, Primary, OnPrimary, Success, Danger }
+internal enum NextTextTone { Body, Secondary, Tertiary, Primary, OnPrimary, Success, Danger, Warning }
 
 /// <summary>
 /// The released SourceUiStyle roles on Next: the theme root and the type roles, from the same
@@ -91,6 +91,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         NextTextTone.OnPrimary => appearance.OnPrimary,
         NextTextTone.Success => appearance.Success,
         NextTextTone.Danger => appearance.Danger,
+        NextTextTone.Warning => appearance.Warning,
         _ => appearance.Text,
     };
 }

@@ -62,7 +62,8 @@ internal sealed partial class NextApplicationController
     /// <summary>The Library's Skills row (source ApplicationController.OpenSkills).</summary>
     internal void OpenSkills()
     {
-        if (_disposed || IsBusy || _services is null || Skills is not null || Vocabulary is not null)
+        if (_disposed || IsBusy || _services is null || Skills is not null || Vocabulary is not null
+            || IsPairsOpen)
             return;
         if (LibraryOwner() is not { } owner)
         {
@@ -141,6 +142,7 @@ internal sealed partial class NextApplicationController
         Interlocked.Increment(ref _libraryCountGeneration);
         _libraryCounts = null;
         CloseVocabularyBrowser();
+        ReleaseMinimalPairs();
         if (_skills is not { } skills)
             return;
         _skills = null;

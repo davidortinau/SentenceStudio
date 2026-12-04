@@ -17,6 +17,9 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly VocabularyWordComponent _wordAdd;
     private readonly VocabularyWordComponent _wordEdit;
     private readonly VocabularyDuplicatesComponent _duplicates;
+    private readonly MinimalPairsListComponent _pairsList;
+    private readonly MinimalPairsCreateComponent _pairCreate;
+    private readonly MinimalPairsSessionComponent _pairSession;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -37,6 +40,9 @@ internal sealed class NextAppComponent : Component, IDisposable
         _wordAdd = new VocabularyWordComponent(controller, creating: true);
         _wordEdit = new VocabularyWordComponent(controller, creating: false);
         _duplicates = new VocabularyDuplicatesComponent(controller);
+        _pairsList = new MinimalPairsListComponent(controller);
+        _pairCreate = new MinimalPairsCreateComponent(controller);
+        _pairSession = new MinimalPairsSessionComponent(controller);
         controller.Changed += OnChanged;
     }
 
@@ -115,7 +121,7 @@ internal sealed class NextAppComponent : Component, IDisposable
     }
 
     // Source ApplicationScene.Library LibraryList: one row per page with its count. Resources
-    // (slice 5) and Minimal pairs join as their pages are ported.
+    // (slice 5) join as their page is ported.
     private NavigationStack LibraryStack()
     {
         var text = NextApplicationController.Text;
@@ -124,7 +130,17 @@ internal sealed class NextAppComponent : Component, IDisposable
         var path = new List<Element>();
         var vocabularyFormOpen = false;
         var duplicatesShown = false;
-        if (vocabulary is not null)
+        var pairsOpen = _controller.IsPairsOpen;
+        var pairsChild = _controller.HasPairsChild;
+        if (pairsOpen)
+        {
+            path.Add(new ComponentHost("native.minimalpairs.host", _pairsList));
+            if (pairsChild)
+                path.Add(_controller.PairsState.Page == NativeMinimalPairsPage.Create
+                    ? new ComponentHost("native.minimalpairs.create.host", _pairCreate)
+                    : new ComponentHost("native.minimalpairs.session.host", _pairSession));
+        }
+        else if (vocabulary is not null)
         {
             path.Add(new ComponentHost("native.vocabulary.host", _vocabularyList));
             vocabularyFormOpen = vocabulary.IsFormOpen;
@@ -160,12 +176,22 @@ internal sealed class NextAppComponent : Component, IDisposable
                             _controller.LibraryVocabularyCount, _controller.OpenVocabulary),
                         LibraryRow("native.library.row.skills", "target", "Nav_Skills",
                             _controller.LibrarySkillCount, _controller.OpenSkills),
+                        LibraryRow("native.library.row.minimal-pairs", "waveform", "Nav_MinimalPairs",
+                            _controller.LibraryPairCount, OpenMinimalPairs),
                     ],
                 }],
             }],
             Path = [.. path],
             PathChanged = count =>
             {
+                if (pairsOpen)
+                {
+                    if (count == 0)
+                        _controller.CloseMinimalPairs();
+                    else if (count < shown && pairsChild)
+                        _controller.ClosePairsChild();
+                    return;
+                }
                 if (vocabulary is not null)
                 {
                     if (count == 0)
@@ -186,6 +212,12 @@ internal sealed class NextAppComponent : Component, IDisposable
                     _controller.CloseSkillForm();
             },
         };
+    }
+
+    private void OpenMinimalPairs()
+    {
+        _pairsList.Reset();
+        _controller.OpenMinimalPairs();
     }
 
     private static Element LibraryRow(string id, string symbol, string titleKey, int? count, Action open)
@@ -357,6 +389,13 @@ internal sealed class NextAppComponent : Component, IDisposable
                 _skillsList.Render("skills");
                 if (skills.IsFormOpen)
                     (skills.FormState.Creating ? _skillAdd : _skillEdit).Render("skill-form");
+            }
+            if (_controller.IsPairsOpen)
+            {
+                _pairsList.Render("minimal-pairs");
+                if (_controller.HasPairsChild)
+                    (_controller.PairsState.Page == NativeMinimalPairsPage.Create ? (Component)_pairCreate
+                        : _pairSession).Render("minimal-pairs-child");
             }
             if (_controller.Vocabulary is { } vocabulary)
             {

@@ -109,6 +109,29 @@ and the items below wait for package `.6`.
     `vocab-relaunch.png`, `vocab-relaunch-tag.png`, `vocab-add.png`,
     `vocab-added.png`, `vocab-added-row.png`, `vocab-delete-confirm.png`,
     `vocab-deleted.png`, `vocab-duplicates.png`.
+- Slice 6 Minimal Pairs (all marked `// Waits for Next runtime:` in
+  `Next/MinimalPairsComponents.cs`):
+  - `Searchable`: the list search is a controlled `TextField` (`:55,130`).
+  - `SwipeRow`: row Study/Delete show from the row's ellipsis button (`:55,338`).
+  - R13 `confirmationDialog`: pair delete uses a `Sheet` (`:56,184`).
+  - Navigation subtitle "{n} pair(s)"; the count shows in a caption (`:122`).
+  - Toast overlay: success/info notices show inline as a caption (`:17`).
+  - Accessibility label, selected trait, speech language `ko-KR`, and `Hidden`
+    (keep the checkmark space) (`:304,325,386,521`).
+  - R1/R12: rounded tile surfaces with a coloured border, and a disabled tinted
+    tile. Tiles stay enabled and a `CanSelect` guard ignores late taps
+    (`:521,656`).
+  - Stack the tile row when it is too wide (`:521`).
+  - The source has no edit-pair page and no Study plan type for Minimal Pairs.
+    Choose My Own and Library quick-add launch are not ported on Next yet.
+  - Evidence (Debug, `.5`, dedicated simulator): `slice6/pairs-library-row.png`,
+    `pairs-empty.png`, `pairs-create.png`, `pairs-list.png`,
+    `pairs-relaunch-count.png`, `pairs-session.png`,
+    `pairs-session-audio-notice.png`, `pairs-feedback.png`, `pairs-summary.png`,
+    `pairs-delete-sheet.png`, `pairs-deleted.png`,
+    `pairs-relaunch-after-delete.png`. The isolated API did not answer
+    `/api/v1/speech/synthesize` within 10 s, so the audio notice shows and no
+    playback was heard.
 
 ## Baseline and evidence
 

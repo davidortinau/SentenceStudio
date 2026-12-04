@@ -19,7 +19,8 @@ internal sealed partial class NextApplicationController
     /// <summary>The Library's Vocabulary row (source ApplicationController.OpenVocabulary).</summary>
     internal void OpenVocabulary()
     {
-        if (_disposed || IsBusy || _services is null || Vocabulary is not null || Skills is not null)
+        if (_disposed || IsBusy || _services is null || Vocabulary is not null || Skills is not null
+            || IsPairsOpen)
             return;
         if (LibraryOwner() is not { } owner)
         {
