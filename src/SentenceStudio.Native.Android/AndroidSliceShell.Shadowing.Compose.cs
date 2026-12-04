@@ -185,24 +185,74 @@ internal sealed partial class AndroidSliceShell
         return Card(palette, NativeShadowingAccess.Card, [.. children]);
     }
 
-    private static ComposableNode ShadowingWaveform(NativeShadowingState state,
+    /// <summary>Width of the bars row in pixels, written by the layout and read by the tap handler (the handler is keyed once).</summary>
+    private float _shadowingSeekWidthPixels;
+
+    /// <summary>
+    /// Source WaveformDisplay: a touch anywhere on the bars moves the play head there, playing
+    /// or paused. The tap's x offset (pixels) over the row's width (pixels) is the fraction of the clip.
+    /// </summary>
+    private void SeekShadowing(float x)
+    {
+        var fraction = NativeShadowingWaveform.FractionAt(x, _shadowingSeekWidthPixels);
+        if (fraction is { } at)
+            ShadowingCommand((presenter, token) => presenter.SeekAsync(at, token));
+    }
+
+    /// <summary>
+    /// A screen reader's adjustment of the bars (TalkBack's increase and decrease, or a set
+    /// value): moves the play head to the value it names, a fraction of the clip.
+    /// </summary>
+    private bool AdjustShadowingPosition(float value)
+    {
+        if (!float.IsFinite(value))
+            return false;
+        ShadowingCommand((presenter, token) => presenter.SeekAsync(Math.Clamp(value, 0f, 1f), token));
+        return true;
+    }
+
+    private ComposableNode ShadowingWaveform(NativeShadowingState state,
         AndroidVisualPalette palette)
     {
-        var bars = new Row(Arrangement.SpacedBy(2), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth().Height(60).Padding(horizontal: 4),
-        };
-        for (var i = 0; i < NativeShadowingWaveform.BarCount; i++)
-            bars.Add(new Box
-            {
-                Modifier = Modifier.Weight(1f)
-                    .Height((int)Math.Max(2, NativeShadowingWaveform.Bars[i] * 60))
-                    .Clip(1)
-                    .Background(NativeShadowingWaveform.IsPlayed(i, state.Position)
-                        ? palette.Accent : palette.Border)
-            });
         var elapsed = NativeShadowingWaveform.FormatTime(state.Position * state.DurationSeconds);
         var total = NativeShadowingWaveform.FormatTime(state.DurationSeconds);
+        var seekLabel = Localize(NativeShadowingText.Position);
+        var seekValue = NativeShadowingWaveform.PositionValue(state);
+        var bars = new BoxWithConstraints(layout =>
+        {
+            var density = activity.Resources?.DisplayMetrics?.Density ?? 1f;
+            if (!float.IsFinite(density) || density <= 0)
+                density = 1f;
+            _shadowingSeekWidthPixels = layout.MaxWidth.Value * density;
+            var row = new Row(Arrangement.SpacedBy(2), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxSize().Padding(horizontal: 4),
+            };
+            for (var i = 0; i < NativeShadowingWaveform.BarCount; i++)
+                row.Add(new Box
+                {
+                    Modifier = Modifier.Weight(1f)
+                        .Height((int)Math.Max(2, NativeShadowingWaveform.Bars[i] * 60))
+                        .Clip(1)
+                        .Background(NativeShadowingWaveform.IsPlayed(i, state.Position)
+                            ? palette.Accent : palette.Border)
+                });
+            return row;
+        })
+        {
+            Modifier = Modifier.FillMaxWidth().Height(60)
+                .DetectTapGestures(onTap: location => SeekShadowing(location.X), key: "shadowing-seek")
+                .TestTag(NativeShadowingAccess.Seek)
+                .Semantics(semantics =>
+                {
+                    // One adjustable control to a screen reader: name, current value, range and
+                    // the set-progress action (the facade keeps these members for R8).
+                    semantics.ContentDescription(seekLabel);
+                    semantics.StateDescription(seekValue);
+                    semantics.Progress((float)Math.Clamp(state.Position, 0, 1), new FloatRange(0f, 1f),
+                        AdjustShadowingPosition, NativeShadowingWaveform.AdjustStepCount);
+                }),
+        };
         var surface = new Surface
         {
             Modifier = Modifier.FillMaxWidth().TestTag(NativeShadowingAccess.Waveform)
