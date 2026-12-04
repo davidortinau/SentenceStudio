@@ -79,7 +79,8 @@ Learning.
   and the review interval and ease reset (interval 1, ease 2.5), so the word is due at once and is
   asked by typing first (0.5 is the quiz's typing threshold, `VocabularyQuizItem.cs:46-48,128-130`;
   a miss drops it to multiple choice). History and counts are kept.
-- **Start over**: mark = StartedOver, `UserDeclaredAt` = now; score, streaks and schedule to zero.
+- **Start over**: mark = StartedOver, `UserDeclaredAt` = now; score and streaks to zero, the schedule back to its start and due at
+  once (as Practice again).
   History and counts are kept.
 - **An answer in practice** (live scoring only): the score is calculated as today. Then, in
   Learner-led, a word that was Known before the answer or is Known by score after it, and has no

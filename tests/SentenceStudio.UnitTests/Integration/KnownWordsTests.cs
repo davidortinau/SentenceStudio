@@ -136,8 +136,25 @@ public class KnownWordsTests : IClassFixture<PlanGenerationTestFixture>
 
         var row = Row(word);
         row.VerificationState.Should().Be(VerificationStatus.StartedOver);
-        (row.MasteryScore, row.CurrentStreak, row.NextReviewDate).Should().Be((0f, 0f, null));
+        (row.MasteryScore, row.CurrentStreak).Should().Be((0f, 0f));
+        row.NextReviewDate.Should().Be(row.UserDeclaredAt, "a word started over is due at once");
         row.TotalAttempts.Should().Be(3, "history and counts are kept");
+    }
+
+    [Fact]
+    public async Task AWordStartedOver_IsDueAtOnce_AndInTheDailyReviewPool()
+    {
+        var word = SeedWords(1)[0];
+        for (var i = 0; i < 3; i++)
+            await _service.RecordAttemptAsync(Attempt(word, correct: true));
+        await _service.SetLearnerMarkAsync([word], VocabularyLearnerAction.StartOver, UserA);
+
+        var due = await _repo.GetDueVocabularyAsync(DateTime.UtcNow.AddMinutes(1), UserA);
+
+        due.Select(p => p.VocabularyWordId).Should().BeEquivalentTo([word], "a practised word that was started over is not lost between new and due");
+        (await _repo.GetDueVocabCountAsync(DateTime.UtcNow.AddMinutes(1), UserA)).Should().Be(1);
+        var counts = await _repo.GetVocabSummaryCountsAsync(UserA);
+        (counts.New, counts.Review).Should().Be((0, 1));
     }
 
     [Fact]

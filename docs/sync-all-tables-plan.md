@@ -724,7 +724,7 @@ chosen for practice while the learner has other words.
   mark 5, `UserDeclaredAt` now, `MasteryScore` 0.5, `CurrentStreak` 0,
   `ProductionInStreak` 0, `ReviewInterval` 1, `EaseFactor` 2.5, `NextReviewDate` now. Counts and
   history are kept.
-- Start over: mark 6 and the same reset with `MasteryScore` 0 and `NextReviewDate` null.
+- Start over: mark 6 and the same reset with `MasteryScore` 0 and `NextReviewDate` now (due at once, as Practice again).
 - A live answer: the score is calculated as before. Then, in Learner-led only, a row with no
   Known mark that was Known before the answer or is Known by score after it gets mark 4. Stamped
   on an unmarked row the stamp sets no `UserDeclaredAt`; stamped over mark 5 or 6 (the word grew

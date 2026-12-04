@@ -40,7 +40,7 @@ public static class VocabularyKnownMarks
     public static void PracticeAgain(VocabularyProgress progress, DateTime at) =>
         Reopen(progress, VerificationStatus.Reopened, new VocabularyScoreReset(at, FromZero: false));
 
-    /// <summary>Start over: as Practice again, from a score of zero.</summary>
+    /// <summary>Start over: as Practice again, from a score of zero; due at once.</summary>
     public static void StartOver(VocabularyProgress progress, DateTime at) =>
         Reopen(progress, VerificationStatus.StartedOver, new VocabularyScoreReset(at, FromZero: true));
 
@@ -61,7 +61,8 @@ public static class VocabularyKnownMarks
 
     /// <summary>
     /// The numbers of a reset, the same live and in a replay: streaks to zero, the schedule back to
-    /// its start, and the score to zero (Start over) or typing level, due at once (Practice again).
+    /// its start, and the score to zero (Start over) or typing level (Practice again), due at once
+    /// either way. A null date would leave a practised word neither new (it has attempts) nor due.
     /// </summary>
     public static void ApplyReset(VocabularyProgress progress, VocabularyScoreReset reset)
     {
@@ -70,7 +71,7 @@ public static class VocabularyKnownMarks
         progress.ProductionInStreak = 0;
         progress.ReviewInterval = 1;
         progress.EaseFactor = 2.5f;
-        progress.NextReviewDate = reset.FromZero ? null : reset.At;
+        progress.NextReviewDate = reset.At;
     }
 
     /// <summary>
