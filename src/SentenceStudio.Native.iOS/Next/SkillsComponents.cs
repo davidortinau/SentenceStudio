@@ -30,6 +30,13 @@ internal static class SkillsText
 /// </remarks>
 internal sealed class SkillsListComponent(NextApplicationController controller) : Component
 {
+    // Source ApplicationController.SkillsSubtitle: the count under the title.
+    private static string Subtitle(SkillsListState state, bool ready, Func<string, string> text) =>
+        !ready
+            ? (state.Archived ? text("Skills_ShowArchived") : string.Empty)
+            : string.Format(CultureInfo.CurrentCulture,
+                text(state.Archived ? "Skills_ArchivedCount" : "Skills_ProfileCount"),
+                state.Profiles.Count);
 
     protected override Element Body()
     {
@@ -59,6 +66,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             RowBackgroundLight = NextRoles.Card,
             RowBackgroundDark = NextRoles.Card,
             Title = text("Skills_Title"),
+            NavigationSubtitle = Subtitle(state, ready, text),
             // Source BrowserPage.PageSearch: the system search field, one outline in every state.
             SearchEnabled = true,
             SearchText = state.Search,
