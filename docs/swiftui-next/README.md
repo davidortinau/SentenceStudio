@@ -102,6 +102,25 @@ an app that also contains the old bridge.
 - Text-entry quiz turns and autoplay audio were not reached with the starter data.
 - Waits for slice 3: a learner with no target language sees a message instead of Onboarding.
 
+## Slice 3 evidence (Debug, Next `.2`)
+
+- Test data: one owned transcript resource ("Slice 3 Test Passage") and two plan rows
+  (Reading, Shadowing) were inserted into the simulator database only (inserts, after a
+  backup). The starter resource has no transcript.
+- The Reading card opened [Reading](slice3/reading-next.png): title, passage sentences,
+  and per-word buttons. Play/Previous/Next are disabled while there is no audio.
+  A word tap opened the [word panel](slice3/reading-word-panel-next.png) with the real
+  AI definition, Remember This Word and Close. Close removed the panel; Back returned
+  to the refreshed plan.
+- The Shadowing card opened [Shadowing](slice3/shadowing-next.png). Next moved to 2 of 4
+  and Slow showed the [checkmark](slice3/shadowing-next-slow.png).
+- The isolated backend has no speech service, so both screens show the audio-failure
+  text. Playback, seek, and the playing sentence highlight were not reached.
+- Waits for Next runtime: flow/wrap layout for word rows, sheet for the word panel,
+  scroll-to, bottom inset, typography and tint, several buttons in one row,
+  determinate progress, waveform and adjustable accessibility actions, toast,
+  viewport width.
+
 ## Isolated test environment
 
 The dedicated simulator is `SentenceStudio SwiftUI Next 964121a6`, iPhone 18 Pro

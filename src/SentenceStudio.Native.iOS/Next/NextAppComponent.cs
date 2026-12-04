@@ -72,18 +72,49 @@ internal sealed class NextAppComponent : Component, IDisposable
                     },
                 ],
             }],
-            Destination = _controller.IsQuizOpen
+            Destination = _controller.IsActivityOpen
+                ? _controller.IsActivityPopPending ? null : ActivityPage()
+                : _controller.IsQuizOpen
                 ? new ComponentHost("native.quiz.host", _vocabQuiz)
                 : _controller.Settings.IsOpen
                     ? new ComponentHost("native.settings.host", _quiz)
                     : null,
             Dismissed = _ =>
             {
-                if (_controller.IsQuizOpen)
+                if (_controller.IsActivityOpen)
+                    _controller.LeaveActivity();
+                else if (_controller.IsQuizOpen)
                     _controller.LeaveQuiz();
                 else
                     _controller.CloseVoiceQuiz();
             },
+        };
+    }
+
+    // Source ActivityOpenFailureView: the shared error with Go Back when the open threw.
+    private Element ActivityPage()
+    {
+        var activity = _controller.Activity!;
+        if (!_controller.HasActivityOpenFailed)
+            return new ComponentHost(_controller.ActivityHostId, activity.Component);
+        var text = NextApplicationController.Text;
+        return new Form(_controller.ActivityHostId + ".failed")
+        {
+            Title = text(activity.TitleKey),
+            Children = [new Section("native.activity.open-failed")
+            {
+                Children =
+                [
+                    new Text("native.activity.open-failed.message") { Value = text(NativeText.UnexpectedError) },
+                    new ActionButton("native.activity.open-failed.back")
+                    {
+                        Title = text("Common_GoBack"),
+                        Symbol = "chevron.backward",
+                        IsEnabled = !_controller.IsBusy,
+                        Action = _controller.ExitActivity,
+                    },
+                ],
+            }],
         };
     }
 
@@ -118,7 +149,9 @@ internal sealed class NextAppComponent : Component, IDisposable
             _readiness.Render("readiness");
         else if (_controller.HasAuthenticatedShell)
         {
-            if (_controller.IsQuizOpen)
+            if (_controller.IsActivityOpen && !_controller.HasActivityOpenFailed)
+                _controller.Activity!.Component.Render("activity");
+            else if (_controller.IsQuizOpen)
                 _vocabQuiz.Render("quiz");
             else if (_controller.Settings.IsOpen)
                 _quiz.Render("settings");

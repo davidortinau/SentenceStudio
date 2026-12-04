@@ -121,11 +121,12 @@ internal static class DashboardSections
             if (card.IsCompleted)
                 metadata += " \u00b7 " + Text("PlanSummary_Completed");
             // Waits for Next runtime: a two-line button label; the title carries both lines.
-            // Waits for slices 4-7: the other activities open once their pages exist.
+            // Waits for slices 4-8: the other activities open once their pages exist.
             cards.Add(Button($"{NativeAccess.PlanCard}.{card.Id}", $"{name}\n{metadata}",
                 card.IsCompleted ? "checkmark.circle.fill" : ActivitySymbol(card.Activity),
                 () => controller.OpenPlanCard(card.Id),
-                !busy && card.Activity == PlanActivityType.VocabularyReview));
+                !busy && (card.Activity == PlanActivityType.VocabularyReview
+                    || NextActivities.Supports(card.Activity))));
         }
         yield return new Section("native.plan.cards")
         {

@@ -131,11 +131,16 @@ internal sealed partial class NextApplicationController
 
     internal void OpenPlanCard(string cardId)
     {
-        if (_dashboard is null || IsQuizOpen || Settings.IsOpen
+        if (_dashboard is null || IsQuizOpen || Settings.IsOpen || IsActivityOpen
             || Dashboard.Cards.IsDefaultOrEmpty
-            || Dashboard.Cards.FirstOrDefault(card => card.Id == cardId)
-                is not { Activity: PlanActivityType.VocabularyReview })
+            || Dashboard.Cards.FirstOrDefault(card => card.Id == cardId) is not { } card)
             return;
+        if (card.Activity != PlanActivityType.VocabularyReview)
+        {
+            if (NextActivities.Supports(card.Activity))
+                Run(() => OpenActivityCardAsync(cardId));
+            return;
+        }
         Run(async () =>
         {
             var launch = await _dashboard.SelectAssignedQuizAsync(cardId, _lifetime.Token);
@@ -545,6 +550,7 @@ internal sealed partial class NextApplicationController
 
     private void CloseStudy()
     {
+        ReleaseActivity();
         CloseQuiz();
         _dashboardOwner = null;
         DashboardStarterErrorKey = null;

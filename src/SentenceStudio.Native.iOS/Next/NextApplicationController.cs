@@ -147,7 +147,7 @@ internal sealed partial class NextApplicationController : IDisposable
 
     internal void OpenVoiceQuiz()
     {
-        if (_disposed || IsBusy)
+        if (_disposed || IsBusy || IsActivityOpen || IsQuizOpen)
             return;
         if (_services is null)
             throw new InvalidOperationException("Application services have not initialized.");
@@ -261,6 +261,7 @@ internal sealed partial class NextApplicationController : IDisposable
             IsBusy = false;
             Publish();
             LeaveQuizIfPending();
+            LeaveActivityIfPending();
         }
     }
 
@@ -333,6 +334,7 @@ internal sealed partial class NextApplicationController : IDisposable
         _disposed = true;
         _lifetime.Cancel();
         CloseSettings();
+        ReleaseActivity();
         CloseQuiz();
         if (_dashboard is not null)
             _dashboard.StateChanged -= OnDashboardChanged;
