@@ -83,6 +83,44 @@ else
             <input type="text" class="form-control form-control-ss" @bind="nativeLanguageTerm"
                    placeholder='@Localize["VocabWordEdit_NativePlaceholder"]' />
         </div>
+
+        @if (IsExistingWord)
+        {
+            <div class="mb-1">
+                <button class="btn btn-sm btn-outline-secondary" type="button" id="vocab-word-edit-check-translation"
+                        @onclick="CheckTranslation"
+                        disabled="@(isSaving || translationCheck.Checking || !WordEditTranslationCheck.CanCheck(targetLanguageTerm, nativeLanguageTerm))">
+                    @if (translationCheck.Checking)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        @Localize["VocabWordEdit_CheckingTranslation"]
+                    }
+                    else
+                    {
+                        <i class="bi bi-translate me-1" aria-hidden="true"></i>@Localize["VocabWordEdit_CheckTranslation"]
+                    }
+                </button>
+                <div role="status" aria-live="polite" id="vocab-word-edit-translation-result">
+                    @if (translationCheck.Message(key => Localize[key]) is { } translationMessage)
+                    {
+                        <div class="@(translationCheck.IsError ? "alert alert-danger" : "alert alert-info") py-2 mt-2 mb-0">
+                            <div>@translationMessage</div>
+                            @if (!string.IsNullOrWhiteSpace(translationCheck.Explanation))
+                            {
+                                <div class="ss-body2 mt-1">@translationCheck.Explanation</div>
+                            }
+                            @if (translationCheck.SuggestionAppliesTo(targetLanguageTerm, wordLanguage))
+                            {
+                                <button class="btn btn-sm btn-ss-primary mt-2" type="button" id="vocab-word-edit-use-translation"
+                                        @onclick="UseSuggestedTranslation">
+                                    @Localize["VocabWordEdit_UseSuggestedTranslation"]
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
     </div>
 
     @* Encoding & Memory Aids *@
@@ -489,7 +527,9 @@ else
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private IServiceProvider _serviceProvider { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.IAiService AiService { get; set; } = default!;
 
+    private WordEditTranslationCheck translationCheck = default!;
     private VocabularyWord word = new();
     private bool isLoading = true;
     private bool isSaving;
@@ -583,6 +623,8 @@ else
     {
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
+        translationCheck = new WordEditTranslationCheck(
+            async prompt => await AiService.SendPrompt<SentenceStudio.Services.DTOs.TranslationCheckDto>(prompt));
         await LoadData();
     }
 
@@ -1099,6 +1141,29 @@ else
             ? "/vocabulary"
             : $"/vocabulary?{string.Join("&", queryParts)}";
         NavManager.NavigateTo(url);
+    }
+
+    /// <summary>
+    /// Asks whether the native term translates the target term as typed now, in the learner's own
+    /// language. Nothing is stored: Use Suggested Translation fills the field and Save stores it.
+    /// </summary>
+    private async Task CheckTranslation()
+    {
+        if (!IsExistingWord || isSaving)
+            return;
+        var learnerLanguage = (await ProfileRepo.GetAsync())?.NativeLanguage;
+        await translationCheck.CheckAsync(targetLanguageTerm, nativeLanguageTerm, wordLanguage, learnerLanguage,
+            ex =>
+            {
+                Logger.LogError(ex, "Translation check failed");
+                return Task.CompletedTask;
+            });
+    }
+
+    private void UseSuggestedTranslation()
+    {
+        if (translationCheck.TryUseSuggestion(targetLanguageTerm, wordLanguage) is { } suggestion)
+            nativeLanguageTerm = suggestion;
     }
 
     private void OpenDuplicateManager()
