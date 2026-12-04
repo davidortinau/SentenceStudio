@@ -589,11 +589,40 @@ internal sealed partial class ApplicationController : IDisposable
             isTablet: style.ViewportWidth >= 768);
 
     internal SwiftView RenderDashboardContent(SourceUiStyle style) =>
-        DashboardView.WithToolbar(RenderDashboard(style), style, Text,
+        DashboardView.WithToolbar(
+            DashboardView.WithPlanToast(RenderDashboard(style), style, Text,
+                DashboardPlanToast, DismissDashboardPlanToast),
+            style, Text,
             _dashboardState.IsNewUser, _busy, _dashboardRefreshing,
             CanRegeneratePlan,
             new DashboardToolbarActions(RefreshDashboard, RegeneratePlan,
                 OpenActivityLog));
+
+    private NativeToastScheduler? _dashboardPlanToasts;
+
+    /// <summary>What Regenerate Plan did (same plan, or a changed one), shown once as a toast.</summary>
+    private NativeMessage? DashboardPlanToast
+    {
+        get
+        {
+            var toasts = _dashboardPlanToasts ??= CreateDashboardPlanToasts();
+            toasts.Offer(_dashboardState.PlanNotice);
+            return toasts.Current;
+        }
+    }
+
+    private void DismissDashboardPlanToast()
+    {
+        if (_dashboardPlanToasts?.Dismiss() == true)
+            Publish();
+    }
+
+    private NativeToastScheduler CreateDashboardPlanToasts()
+    {
+        var toasts = new NativeToastScheduler();
+        toasts.Changed += Publish;
+        return toasts;
+    }
 
     private async Task CreateDashboardStarterAsync()
     {
@@ -1424,6 +1453,7 @@ internal sealed partial class ApplicationController : IDisposable
         StopNotices();
         _libraryPairsToasts?.Dispose();
         _importContentToasts?.Dispose();
+        _dashboardPlanToasts?.Dispose();
         _youTubeImportToasts?.Dispose();
         _youTubeChannelToasts?.Dispose();
         _resources?.Dispose();

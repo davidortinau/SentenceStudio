@@ -201,7 +201,12 @@ public sealed partial class NativeDashboardPresenter(
                     LongestStreak: generated.Streak.LongestStreak,
                     Narrative: generated.Narrative,
                     Rationale: generated.Rationale,
-                    VocabSummary: vocabSummary), owner);
+                    VocabSummary: vocabSummary)
+                {
+                    PlanNotice = PlanUnchanged(current, generated)
+                        ? NativeMessage.Info(NativeText.PlanRegeneratedSame)
+                        : NativeMessage.Success(NativeText.PlanRegeneratedChanged)
+                }, owner);
         }
         catch (HttpRequestException ex)
         {
@@ -602,6 +607,19 @@ public sealed partial class NativeDashboardPresenter(
             _numberErrorKey = NativeText.NumberInsightError;
         }
     }
+
+    /// <summary>
+    /// True when the replacement offers the same cards as the plan it replaced: the same ids
+    /// in the same order, with the same activity, resource, skill and focus words.
+    /// </summary>
+    internal static bool PlanUnchanged(TodaysPlanDto? before, TodaysPlanDto after) =>
+        before is not null && before.Items.Count == after.Items.Count
+        && before.Items.Zip(after.Items).All(pair =>
+            pair.First.Id == pair.Second.Id
+            && pair.First.ActivityType == pair.Second.ActivityType
+            && pair.First.ResourceId == pair.Second.ResourceId
+            && pair.First.SkillId == pair.Second.SkillId
+            && pair.First.FocusVocabularyIds.SequenceEqual(pair.Second.FocusVocabularyIds));
 
     private static ImmutableArray<NativePlanCard> MapCards(
         IEnumerable<PlanItemDto> items, IReadOnlyDictionary<string, string> resourceTitles) =>

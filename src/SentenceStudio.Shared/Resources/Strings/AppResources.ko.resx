@@ -889,6 +889,14 @@
     <value>계획 다시 생성</value>
     <comment>Dashboard: regenerate plan menu item</comment>
   </data>
+  <data name="Dashboard_PlanRegeneratedSame" xml:space="preserve">
+    <value>계획이 그대로입니다. 오늘 복습할 단어로 만들어지며, 연습하면 달라집니다.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan came out the same</comment>
+  </data>
+  <data name="Dashboard_PlanRegeneratedChanged" xml:space="preserve">
+    <value>계획이 바뀌었습니다.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan changed</comment>
+  </data>
   <data name="Dashboard_NewUserTitle" xml:space="preserve">
     <value>언어 학습 여정을 시작하세요</value>
     <comment>Dashboard: new user hero title</comment>

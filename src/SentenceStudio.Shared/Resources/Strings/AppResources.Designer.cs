@@ -5701,6 +5701,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Your plan changed..
+        /// </summary>
+        internal static string Dashboard_PlanRegeneratedChanged {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanRegeneratedChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your plan is the same: it is built from the words due today, and it changes as you practice..
+        /// </summary>
+        internal static string Dashboard_PlanRegeneratedSame {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanRegeneratedSame", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Preview plan vocabulary.
         /// </summary>
         internal static string Dashboard_PreviewPlanVocabulary {

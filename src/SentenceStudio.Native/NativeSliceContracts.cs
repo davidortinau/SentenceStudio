@@ -48,6 +48,8 @@ public static class NativeText
     public const string NoPlan = "Dashboard_NoPlanYet";
     public const string PlanError = "Dashboard_UnableToLoadPlan";
     public const string PlanGenerationError = "Dashboard_UnableToGeneratePlan";
+    public const string PlanRegeneratedSame = "Dashboard_PlanRegeneratedSame";
+    public const string PlanRegeneratedChanged = "Dashboard_PlanRegeneratedChanged";
     public const string PlanNetworkError = "Dashboard_NetworkErrorTryAgain";
     /// <summary>A request was cut off (the app left the foreground, the connection dropped): not "unexpected".</summary>
     public const string ConnectionInterrupted = "NativeCommon_ConnectionInterrupted";
@@ -250,6 +252,11 @@ public sealed record NativeDashboardState(
     public bool StatisticsLoading { get; init; }
     /// <summary>The owner's current profile name, read on every load (source WelcomeMessage).</summary>
     public string? ProfileName { get; init; }
+    /// <summary>
+    /// What a Regenerate Plan did, to be shown once as a toast: the plan is the same as before,
+    /// or it changed. Null for every other load.
+    /// </summary>
+    public NativeMessage? PlanNotice { get; init; }
     public NativeChooseOwnState? ChooseOwn { get; init; }
 
     public ImmutableArray<TagInsightDto> StrugglingCategories =>
