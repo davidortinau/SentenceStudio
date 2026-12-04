@@ -74,14 +74,30 @@ internal static class LatestCopyUploadMerge
     {
         if (plan.StoredWins.Count == 0)
             return;
-        // One statement while the upload lock is held. Table and column names are constants.
+        var (table, ownerColumn) = TouchedTables.FirstOrDefault(entry =>
+            entry.Table == plan.Table && entry.OwnerColumn == plan.OwnerColumn);
+        if (table is null)
+            throw new InvalidOperationException(
+                $"Stored winners of {plan.Table}.{plan.OwnerColumn} are not touched: it is not in {nameof(TouchedTables)}.");
+        // One statement while the upload lock is held. A name cannot be a SQL parameter, so the
+        // table and owner column come only from TouchedTables; the owner and the IDs are parameters.
         var ids = plan.StoredWins.ToArray();
         var placeholders = string.Join(", ", ids.Select((_, index) => "{" + (index + 1) + "}"));
+#pragma warning disable EF1003
         await db.Database.ExecuteSqlRawAsync(
-            "UPDATE \"" + plan.Table + "\" SET \"Id\" = \"Id\" WHERE \"" + plan.OwnerColumn
+            "UPDATE \"" + table + "\" SET \"Id\" = \"Id\" WHERE \"" + ownerColumn
                 + "\" = {0} AND \"Id\" IN (" + placeholders + ")",
             [owner, .. ids], ct);
+#pragma warning restore EF1003
     }
+
+    /// <summary>The only tables whose stored winners are touched, each with its owner column.</summary>
+    internal static readonly IReadOnlyList<(string Table, string OwnerColumn)> TouchedTables =
+    [
+        (NumberMasteryUploadMerge.Table, NumberMasteryUploadMerge.OwnerColumn),
+        (ActivitySessionUploadMerge.Table, ActivitySessionUploadMerge.OwnerColumn),
+        (VocabularyLookupUploadMerge.Table, VocabularyLookupUploadMerge.OwnerColumn),
+    ];
 
     internal static bool UploadIsNewer(DateTime? uploaded, DateTime? stored) =>
         uploaded is { } upload && (stored is not { } kept || Utc(upload) > Utc(kept));

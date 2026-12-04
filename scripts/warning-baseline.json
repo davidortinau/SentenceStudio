@@ -5,8 +5,7 @@
       "CS0618": 1,
       "CS8524": 3,
       "CS8604": 1,
-      "CS8625": 1,
-      "EF1003": 1
+      "CS8625": 1
     },
     "SentenceStudio.Shared": {
       "AsyncFixer02": 3,
@@ -55,8 +54,7 @@
       "CS0618": 1,
       "CS8524": 3,
       "CS8604": 1,
-      "CS8625": 1,
-      "EF1003": 1
+      "CS8625": 1
     },
     "SentenceStudio.Shared": {
       "AsyncFixer02": 3,
