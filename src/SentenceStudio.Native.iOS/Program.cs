@@ -18,8 +18,7 @@ public static class Program
         {
             var root = scene.Root;
             DispatchQueue.MainQueue.DispatchAsync(controller.Start);
-            // Scene-phase recovery waits for the runtime's scene contract.
-            NextApplication.Run(root);
+            NextApplication.Run(root, controller.OnScenePhaseChanged);
         }
         finally
         {

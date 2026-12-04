@@ -14,7 +14,7 @@ internal sealed class NextAppComponent : Component, IDisposable
     {
         _controller = controller;
         _readiness = new ReadinessComponent(controller);
-        // Waits for Next runtime: password recovery and registration screens arrive in a later slice.
+        // Password recovery and registration screens arrive in slice 8 (onboarding).
         _signIn = new SignInComponent(controller, PasswordField, forgotPassword: null, createAccount: null);
         _quiz = new QuizSettingsComponent(() => controller.Settings, NextApplicationController.Text,
             controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
@@ -34,24 +34,72 @@ internal sealed class NextAppComponent : Component, IDisposable
             : [new ComponentHost("native.auth.signin", _signIn)]
     };
 
-    // Waits for Next runtime: TabView/NavigationSplitView and navigation paths. Until then the
-    // shell is one NavigationStack: Study first, then Settings, with one destination at a time
-    // (the vocabulary quiz or Voice & Quiz).
-    private Navigation Shell()
+    // Source ApplicationScene.InstallTabs: Study and Settings in a tab bar, each with its own
+    // navigation path. Library and Sam join the bar in their slices.
+    private Tabs Shell()
     {
         var text = NextApplicationController.Text;
-        return new Navigation("native.shell")
+        return new Tabs("native.shell")
         {
-            Title = text(_controller.Dashboard.IsNewUser ? "Dashboard_Welcome" : "Nav_Study"),
+            Selection = _controller.SelectedTab,
+            Style = "tabBarOnly",
+            Changed = _controller.SelectTab,
+            Children =
+            [
+                new Tab(NextApplicationController.StudyTab)
+                {
+                    Title = text("Nav_Study"), Symbol = "graduationcap", Children = [StudyStack()]
+                },
+                new Tab(NextApplicationController.SettingsTab)
+                {
+                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [SettingsStack()]
+                },
+            ],
+        };
+    }
+
+    private NavigationStack StudyStack()
+    {
+        var text = NextApplicationController.Text;
+        var title = text(_controller.Dashboard.IsNewUser ? "Dashboard_Welcome" : "Nav_Study");
+        Element? page = _controller.IsActivityOpen
+            ? _controller.IsActivityPopPending ? null : ActivityPage()
+            : _controller.IsQuizOpen ? new ComponentHost("native.quiz.host", _vocabQuiz)
+            : null;
+        return new NavigationStack("native.study.stack")
+        {
             Children = [new Form("native.shell.home")
             {
-                Title = text(_controller.Dashboard.IsNewUser ? "Dashboard_Welcome" : "Nav_Study"),
+                Title = title,
+                Children = [.. DashboardSections.Create(_controller)],
+            }],
+            Path = page is null ? [] : [page],
+            // A refused pop (a save failure keeps the quiz open) keeps the page in the path,
+            // and the next render shows it again.
+            PathChanged = count =>
+            {
+                if (count > 0)
+                    return;
+                if (_controller.IsActivityOpen)
+                    _controller.LeaveActivity();
+                else if (_controller.IsQuizOpen)
+                    _controller.LeaveQuiz();
+            },
+        };
+    }
+
+    private NavigationStack SettingsStack()
+    {
+        var text = NextApplicationController.Text;
+        return new NavigationStack("native.settings.stack")
+        {
+            Children = [new Form("native.settings.home")
+            {
+                Title = text("Settings_Title"),
                 Children =
                 [
-                    .. DashboardSections.Create(_controller),
                     new Section("native.shell.settings")
                     {
-                        Title = text("Settings_Title"),
                         Children = [new ActionButton("native.shell.settings.voice-quiz")
                         {
                             Title = text("Settings_VoiceQuizSection"),
@@ -72,20 +120,11 @@ internal sealed class NextAppComponent : Component, IDisposable
                     },
                 ],
             }],
-            Destination = _controller.IsActivityOpen
-                ? _controller.IsActivityPopPending ? null : ActivityPage()
-                : _controller.IsQuizOpen
-                ? new ComponentHost("native.quiz.host", _vocabQuiz)
-                : _controller.Settings.IsOpen
-                    ? new ComponentHost("native.settings.host", _quiz)
-                    : null,
-            Dismissed = _ =>
+            Path = _controller.Settings.IsOpen
+                ? [new ComponentHost("native.settings.host", _quiz)] : [],
+            PathChanged = count =>
             {
-                if (_controller.IsActivityOpen)
-                    _controller.LeaveActivity();
-                else if (_controller.IsQuizOpen)
-                    _controller.LeaveQuiz();
-                else
+                if (count == 0 && _controller.Settings.IsOpen)
                     _controller.CloseVoiceQuiz();
             },
         };
@@ -118,23 +157,41 @@ internal sealed class NextAppComponent : Component, IDisposable
         };
     }
 
-    // Waits for Next runtime: SecureField. Debug builds use a plain field only so that the
-    // isolated test account can sign in; Release builds cannot sign in until secure input arrives.
+    // Source SignInView.SecretField: the field beside its label, with the show/hide button at
+    // the row's end (its own target, so tapping the field does not toggle it).
     private Element PasswordField()
     {
-#if DEBUG
-        return new TextField(NativeAccess.Password)
+        var text = NextApplicationController.Text;
+        var enabled = !_controller.IsBusy;
+        var label = text(NativeText.Password);
+        var placeholder = text("Common_PasswordPlaceholder");
+        Element input = _controller.ShowPassword
+            ? new TextField(NativeAccess.Password + ".visible")
+            {
+                Placeholder = placeholder, Value = _controller.Password, IsEnabled = enabled,
+                Changed = _controller.ChangePassword,
+            }
+            : new SecureField(NativeAccess.Password)
+            {
+                Placeholder = placeholder, Value = _controller.Password, IsEnabled = enabled,
+                Changed = _controller.ChangePassword,
+            };
+        return new LabeledContent("native.auth.password.row")
         {
-            Placeholder = NextApplicationController.Text(NativeText.Password),
-            Value = _controller.Password,
-            Changed = _controller.ChangePassword,
+            Title = label,
+            Children =
+            [
+                input,
+                new Button(NativeAccess.PasswordVisibility)
+                {
+                    Action = _controller.TogglePassword,
+                    Children = [new Symbol(NativeAccess.PasswordVisibility + ".icon")
+                    {
+                        Name = _controller.ShowPassword ? "eye.slash" : "eye"
+                    }],
+                },
+            ],
         };
-#else
-        return new Text(NativeAccess.Password)
-        {
-            Value = NextApplicationController.Text("NativeApp_NextRuntimePending")
-        };
-#endif
     }
 
     private bool IsWaitingForSync => _controller.Auth is
@@ -149,11 +206,12 @@ internal sealed class NextAppComponent : Component, IDisposable
             _readiness.Render("readiness");
         else if (_controller.HasAuthenticatedShell)
         {
+            // Each tab keeps its own page, so both can be mounted at once.
             if (_controller.IsActivityOpen && !_controller.HasActivityOpenFailed)
                 _controller.Activity!.Component.Render("activity");
             else if (_controller.IsQuizOpen)
                 _vocabQuiz.Render("quiz");
-            else if (_controller.Settings.IsOpen)
+            if (_controller.Settings.IsOpen)
                 _quiz.Render("settings");
         }
         else

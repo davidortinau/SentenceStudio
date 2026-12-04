@@ -9,40 +9,38 @@ The macOS head is unchanged. This branch is not a release.
 sign-in, sync-readiness and Voice & Quiz components. They reuse `NativeServices`,
 `NativeAuthPresenter` and `SettingsCoordinator`; those services are unchanged.
 `NextAppComponent` mounts the slice 1 journey: launch progress, sign-in,
-sync readiness, a one-stack shell (`Dashboard` with Settings > Voice & Quiz and
-Logout) and the Voice & Quiz destination. There is no old-runtime fallback.
+sync readiness, a tab shell (Study and Settings tabs, each with its own
+navigation stack) and the Voice & Quiz destination. There is no old-runtime fallback.
 
-Interim, Captain decision required: package `.2` has no SecureField. Debug builds
-use a plain `TextField` for the password so the isolated test account can sign in.
-Release builds show `NativeApp_NextRuntimePending` and cannot sign in. Forgot
-password and registration are hidden until their screens move. Code marked
-"Waits for Next runtime" changes when the runtime supplies secure input, scene
-phase, tabs/split views/navigation paths, theme roles and localization.
+Since package `.4` the password row uses `SecureField` with a reveal button in
+every configuration; the Debug plain-text password is removed. Forgot password
+and registration are hidden until their screens move (slice 8). Code marked
+"Waits for Next runtime" changes when the runtime supplies the `.5` items
+(determinate progress, button styles, images from bytes, toolbar, sheets).
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.2.nupkg`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.4.nupkg`.
 Its SHA-256 is
-`539e53a35b8db293802f2450ed0201043e1b8cd9b246c1af4dab1ad5671dbf83`.
+`a7484392fb1deca24e4339ace3ca1774c001917318b20a4ac024e054f1d7ede7`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
 ## Pending slice acceptance
 
-- Connect the secure/revealed input row, control enablement, scene-phase callback,
-  navigation paths, tabs and adaptive Settings split when the runtime package arrives.
+- Done with `.4`: secure/revealed input row, control enablement (text fields,
+  toggles, action buttons), scene-phase callback, navigation paths and tabs.
+  The adaptive Settings split is for iPad and is not connected yet.
 - Keep the existing source style roles, stable IDs and English/Korean resources.
 - Preserve the source's Remember Me behavior and auth readiness/Onboarding outcomes.
   Settings entry is owner-gated, but the unchanged preference values are device-wide,
   not account-specific.
 - Debug journey verified on the dedicated simulator against the isolated API (see
-  "Slice 1 evidence"). Release is not accepted: no secure input, and NativeAOT is
-  blocked by the separate EF work.
-- The current iOS host suite passes 554 of 555 tests. The remaining failure
-  requires the app-entry scene-phase callback, which package `.2` does not expose.
+  "Package .4 evidence"). Release is not accepted: NativeAOT is blocked by the
+  separate EF work.
+- The iOS host suite passes 555 of 555 tests.
 - The focused shared `NativeQuizSettingsTests` pass 3 of 3 tests.
 - The old SwiftUI view-host tests remain reference coverage only; they do not
-  validate the Next app's rendering. Lifecycle coverage remains blocked until
-  the new runtime callback is connected; no failing gate is skipped.
+  validate the Next app's rendering.
 
 The iOS build uses `bin/Next/` to keep old app outputs separate.
 `scripts/ios-build.sh` checks the Next framework against its package and rejects
@@ -120,6 +118,24 @@ an app that also contains the old bridge.
   scroll-to, bottom inset, typography and tint, several buttons in one row,
   determinate progress, waveform and adjustable accessibility actions, toast,
   viewport width.
+
+## Package .4 evidence (Debug)
+
+- [Launch](slice1-4/01-launch.png) restored the session into the tab shell.
+- Settings > [Voice & Quiz](slice1-4/02-voice-quiz.png); Mixed + Save showed
+  ["Preferences saved"](slice1-4/03-voice-quiz-saved.png).
+- The Study tab opened [Reading](slice1-4/04-reading-in-study-tab.png) while Voice & Quiz
+  stayed open in the Settings tab. Back in each tab returned to its
+  [root](slice1-4/05-study-after-back.png).
+- Home then relaunch logged "The app left the foreground" and "returned to the
+  foreground" from the scene-phase callback. After terminate and relaunch,
+  [Mixed was kept](slice1-4/06-voice-quiz-after-relaunch.png).
+- Logout showed the [SecureField sign-in](slice1-4/07-sign-in-secure.png), the
+  [masked](slice1-4/08-password-masked.png) and [revealed](slice1-4/09-password-revealed.png)
+  password. Sign-in returned to the [Study tab](slice1-4/10-signed-in-study-tab.png).
+- Test notes: the tab bar is not in the accessibility tree (tap by position).
+  The reveal swap removes the SecureField, so iOS offers "Save Password?" before
+  sign-in; dismiss it with Not Now.
 
 ## Isolated test environment
 

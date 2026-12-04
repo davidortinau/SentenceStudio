@@ -117,7 +117,7 @@ public sealed class NativeHeadContractTests
         Assert.DoesNotContain("Preferences.Default.Clear(", preferences);
 
         var program = File.ReadAllText(Path.Combine(HeadPath, "Program.cs"));
-        Assert.Contains("NextApplication.Run(root)", program);
+        Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged)", program);
         Assert.DoesNotContain("SwiftUIApplication", program);
         Assert.DoesNotContain("Platform.Init(", program);
         Assert.DoesNotContain("SceneDelegate", program);

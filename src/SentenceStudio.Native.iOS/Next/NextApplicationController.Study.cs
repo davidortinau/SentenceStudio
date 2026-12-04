@@ -131,7 +131,7 @@ internal sealed partial class NextApplicationController
 
     internal void OpenPlanCard(string cardId)
     {
-        if (_dashboard is null || IsQuizOpen || Settings.IsOpen || IsActivityOpen
+        if (_dashboard is null || IsQuizOpen || IsActivityOpen
             || Dashboard.Cards.IsDefaultOrEmpty
             || Dashboard.Cards.FirstOrDefault(card => card.Id == cardId) is not { } card)
             return;
@@ -548,8 +548,46 @@ internal sealed partial class NextApplicationController
         SentenceInput = string.Empty;
     }
 
+    private async Task SaveOpenStudyAsync()
+    {
+        if (_activity is { } screen)
+        {
+            try
+            {
+                await screen.ExitAsync(_lifetime.Token);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !_lifetime.IsCancellationRequested)
+            {
+                _logger?.LogError(ex, "Next activity {Title} save before sign-out failed.", screen.TitleKey);
+            }
+            finally
+            {
+                ReleaseActivity();
+            }
+        }
+        if (_quiz is { } quiz && Quiz is { CurrentTurn: > 0 })
+        {
+            CancelAutoAdvance();
+            try
+            {
+                await quiz.BackAsync(_lifetime.Token);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !_lifetime.IsCancellationRequested)
+            {
+                _logger?.LogError(ex, "Next quiz save before sign-out failed.");
+            }
+            finally
+            {
+                CloseQuiz();
+            }
+        }
+    }
+
     private void CloseStudy()
     {
+        SelectedTab = StudyTab;
+        _studyReloadArmed = false;
+        _studyReloadsLeft = 0;
         ReleaseActivity();
         CloseQuiz();
         _dashboardOwner = null;

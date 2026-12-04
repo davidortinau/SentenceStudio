@@ -12,7 +12,7 @@ public sealed class NativeSwiftUIPresentationContractTests
         var controller = Source("Next/NextApplicationController.cs");
         var manifest = Source("Info.plist");
 
-        Assert.Contains("NextApplication.Run(root)", program);
+        Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged)", program);
         Assert.Contains("DispatchQueue.MainQueue.DispatchAsync(controller.Start)", program);
         Assert.Contains("new NextAppComponent(controller)", program);
         Assert.Contains("new VStack(\"native.app.root\")", scene);

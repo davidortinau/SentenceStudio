@@ -74,6 +74,8 @@ internal sealed partial class NextApplicationController : IDisposable
                     ErrorKey: NativeText.SignInUnavailable);
                 return;
             }
+            // Before the session is restored, so the sync confirmation sees the owner arrive.
+            StartSyncMonitor(_services.Provider);
             _auth = _services.Provider.GetRequiredService<NativeAuthPresenter>();
             _auth.StateChanged += OnAuthChanged;
             Auth = await _auth.RestoreAsync(_lifetime.Token);
@@ -140,6 +142,9 @@ internal sealed partial class NextApplicationController : IDisposable
         if (_auth is null)
             throw new InvalidOperationException("Authentication has not initialized.");
         CloseSettings();
+        // Sign Out is on the Settings tab, so a Study page can still be open.
+        // Save it while the owner is still active.
+        await SaveOpenStudyAsync();
         Auth = await _auth.SignOutAsync(_lifetime.Token);
         Password = string.Empty;
         ShowPassword = false;
@@ -147,7 +152,7 @@ internal sealed partial class NextApplicationController : IDisposable
 
     internal void OpenVoiceQuiz()
     {
-        if (_disposed || IsBusy || IsActivityOpen || IsQuizOpen)
+        if (_disposed || IsBusy)
             return;
         if (_services is null)
             throw new InvalidOperationException("Application services have not initialized.");
@@ -262,6 +267,8 @@ internal sealed partial class NextApplicationController : IDisposable
             Publish();
             LeaveQuizIfPending();
             LeaveActivityIfPending();
+            // The load in flight when the app came back has ended.
+            ReloadStudyIfDue();
         }
     }
 

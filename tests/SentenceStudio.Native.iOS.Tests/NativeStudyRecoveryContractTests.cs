@@ -15,25 +15,28 @@ public sealed class NativeStudyRecoveryContractTests
     [Fact]
     public void TheAppHearsWhenItComesBack_AndReloadsWhatTheTripAwayBroke()
     {
-        Assert.Contains("SwiftUIApplication.Run(scene.Root, controller.OnScenePhaseChanged);",
+        Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged);",
             Source("Program.cs"));
-        var recovery = Source("App/ApplicationController.Recovery.cs");
-        var phase = SourceSlice.Between(recovery, "internal void OnScenePhaseChanged(",
+        var shell = Source("Next/NextApplicationController.Shell.cs");
+        var phase = SourceSlice.Between(shell, "internal void OnScenePhaseChanged(",
             "private void ReloadStudyIfDue()");
         // Only a real trip to the background counts, and the background sync wakes with it.
-        Assert.Contains("if (phase == SwiftUIScenePhase.Background)", phase);
+        Assert.Contains("if (phase == NextScenePhase.Background)", phase);
         Assert.Contains("_syncMonitor?.Nudge();", phase);
         // Armed only by a load that was running or had already failed: a healthy Study is
         // never reloaded behind the learner's back.
-        Assert.Contains("_busy || _dashboardRefreshing", phase);
-        Assert.Contains("_dashboardState.Phase is NativePhase.Error or NativePhase.Loading", phase);
-        var reload = SourceSlice.Between(recovery, "private void ReloadStudyIfDue()",
-            "private void OnShellActionFailed(");
+        Assert.Contains("IsBusy || Dashboard.Phase is NativePhase.Error or NativePhase.Loading", phase);
+        var reload = SourceSlice.From(shell, "private void ReloadStudyIfDue()");
         Assert.Contains("if (!_studyReloadArmed", reload);
         // It waits for the learner to be on Study, and tries once more a little later.
-        Assert.Contains("if (_selectedTab != NativeTabs.Study)\n            return;", reload);
+        Assert.Contains("if (SelectedTab != StudyTab)\n            return;", reload);
         Assert.Contains("DispatchQueue.MainQueue.DispatchAfter(", reload);
         Assert.Equal(2, Regex.Matches(reload, @"RefreshDashboard\(\);").Count);
+        // Every action's end asks again, so the load in flight at the return is followed up.
+        Assert.Contains("ReloadStudyIfDue();", SourceSlice.From(
+            Source("Next/NextApplicationController.cs"), "IsBusy = false;")[..300]);
+        Assert.Contains("StartSyncMonitor(_services.Provider);",
+            Source("Next/NextApplicationController.cs"));
     }
 
     [Fact]

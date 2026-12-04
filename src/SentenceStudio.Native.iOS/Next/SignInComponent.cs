@@ -47,6 +47,7 @@ internal sealed class SignInComponent(
                         {
                             Placeholder = text("Common_EmailPlaceholder"),
                             Value = controller.Email,
+                            IsEnabled = !controller.IsBusy,
                             Changed = controller.ChangeEmail,
                         },
                     ],
@@ -56,6 +57,7 @@ internal sealed class SignInComponent(
                 {
                     Title = text(NativeText.RememberMe),
                     IsOn = controller.RememberMe,
+                    IsEnabled = !controller.IsBusy,
                     Changed = controller.ChangeRememberMe,
                 },
             ],
