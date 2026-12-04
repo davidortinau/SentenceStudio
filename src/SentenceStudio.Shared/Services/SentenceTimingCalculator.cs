@@ -18,8 +18,8 @@ public class SentenceTimingCalculator
     private static readonly Stopwatch _perfWatch = new Stopwatch();
 
     // PERFORMANCE: Cache split sentences to avoid repeated parsing
-    private string _cachedTranscript = null;
-    private List<string> _cachedSentences = null;
+    private string? _cachedTranscript = null;
+    private List<string>? _cachedSentences = null;
 
     public SentenceTimingCalculator(ILogger<SentenceTimingCalculator> logger)
     {

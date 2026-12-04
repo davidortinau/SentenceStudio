@@ -1439,7 +1439,7 @@ public class ContentImportService : IContentImportService
                 bool isNewResource = false;
 
                 // Step 1: Get or create the target resource
-                LearningResource targetResource;
+                LearningResource? targetResource;
 
                 if (commit.Target.Mode == ImportTargetMode.Existing)
                 {

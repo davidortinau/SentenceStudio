@@ -330,7 +330,7 @@ public class ProgressService : IProgressService
                 var profile = await _userProfileRepo.GetAsync();
                 _logger.LogInformation(
                     "NumberDrill plan item converted: user={UserId} dueOnly={DueOnly}",
-                    profile?.Id ?? "unknown", numberDrillItem.RouteParameters.ContainsKey("DueOnly"));
+                    profile?.Id ?? "unknown", numberDrillItem.RouteParameters?.ContainsKey("DueOnly") == true);
             }
 
             // Add streak info

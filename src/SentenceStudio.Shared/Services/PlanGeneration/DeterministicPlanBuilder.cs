@@ -652,7 +652,7 @@ public class DeterministicPlanBuilder
     /// </summary>
     private async Task<List<PlannedActivity>> BuildActivitySequenceAsync(
         SelectedResource resource,
-        SkillInfo skill,
+        SkillInfo? skill,
         VocabularyReviewBlock? vocabReview,
         int sessionMinutes,
         DateTime today,
@@ -830,7 +830,7 @@ public class DeterministicPlanBuilder
         List<PlannedActivity> activities,
         int sessionMinutes,
         SelectedResource resource,
-        SkillInfo skill,
+        SkillInfo? skill,
         IReadOnlyList<string> focusVocabularyIds,
         HashSet<string> yesterdayActivities,
         List<string> recentActivityTypes,
