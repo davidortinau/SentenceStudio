@@ -402,7 +402,11 @@ else
             }
             else
             {
-                await JS.InvokeVoidAsync("audioInterop.stop");
+                try
+                {
+                    await JS.InvokeVoidAsync("audioInterop.stop");
+                }
+                catch (JSDisconnectedException) { }
                 _browserAudioAttempted = false;
                 isAudioPlaying = false;
                 StopPlaybackTimer();
@@ -610,7 +614,11 @@ else
         if (_browserAudioAttempted)
         {
             _browserAudioAttempted = false;
-            await JS.InvokeVoidAsync("audioInterop.stop");
+            try
+            {
+                await JS.InvokeVoidAsync("audioInterop.stop");
+            }
+            catch (JSDisconnectedException) { }
         }
     }
 

@@ -758,7 +758,14 @@ else
     {
         if (firstRender)
         {
-            jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+            try
+            {
+                jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
             dotNetRef = DotNetObjectReference.Create(this);
 
             if (!isTodaysPlanMode)
@@ -1370,14 +1377,20 @@ else
         if (jsModule is null)
             return;
 
-        await jsModule.InvokeVoidAsync(
-            "setTomSelectValues",
-            "resourceSelect",
-            selectedResourceIds.ToArray());
-        await jsModule.InvokeVoidAsync(
-            "setTomSelectValues",
-            "skillSelect",
-            string.IsNullOrEmpty(selectedSkillId) ? Array.Empty<string>() : [selectedSkillId]);
+        try
+        {
+            await jsModule.InvokeVoidAsync(
+                "setTomSelectValues",
+                "resourceSelect",
+                selectedResourceIds.ToArray());
+            await jsModule.InvokeVoidAsync(
+                "setTomSelectValues",
+                "skillSelect",
+                string.IsNullOrEmpty(selectedSkillId) ? Array.Empty<string>() : [selectedSkillId]);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
     private void RefuseChooseOwnNavigation(int rejectedCount)

@@ -50,7 +50,10 @@ public sealed class JsAppearanceCookieChannel : IAppearanceCookieChannel
     {
         try
         {
-            var module = await GetModuleAsync(cancellationToken).ConfigureAwait(false);
+            var module = _module ??= await _js.InvokeAsync<IJSObjectReference>(
+                "import",
+                cancellationToken,
+                ModulePath).ConfigureAwait(false);
             return await module.InvokeAsync<string?>(
                 "readAppearanceCookie",
                 cancellationToken,
@@ -69,7 +72,10 @@ public sealed class JsAppearanceCookieChannel : IAppearanceCookieChannel
     {
         try
         {
-            var module = await GetModuleAsync(cancellationToken).ConfigureAwait(false);
+            var module = _module ??= await _js.InvokeAsync<IJSObjectReference>(
+                "import",
+                cancellationToken,
+                ModulePath).ConfigureAwait(false);
             await module.InvokeVoidAsync(
                 "writeAppearanceCookie",
                 cancellationToken,
@@ -82,14 +88,6 @@ public sealed class JsAppearanceCookieChannel : IAppearanceCookieChannel
             // Nothing to do: the in-memory state is already correct for this circuit, and the next
             // successful write will persist it.
         }
-    }
-
-    private async ValueTask<IJSObjectReference> GetModuleAsync(CancellationToken cancellationToken)
-    {
-        return _module ??= await _js.InvokeAsync<IJSObjectReference>(
-            "import",
-            cancellationToken,
-            ModulePath).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -75,11 +75,10 @@
             return;
         }
 
-        module ??= await JS.InvokeAsync<IJSObjectReference>(
-            "import", "./_content/SentenceStudio.UI/js/app.js");
-
         try
         {
+            module ??= await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/SentenceStudio.UI/js/app.js");
             await module.InvokeVoidAsync("focusElement", DialogId);
             focused = true;
         }
