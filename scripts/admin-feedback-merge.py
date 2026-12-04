@@ -119,7 +119,7 @@ def enabled():
     return os.environ.get("FEEDBACK_AUTO_MERGE", "on").strip().lower() != "off"
 
 
-# While the SwiftUI bridge is being rewritten (state/swiftui-freeze, Captain 2026-12-04), nothing
+# While the SwiftUI bridge is being rewritten (state/swiftui-freeze), nothing
 # that renders or tests iOS views through the bridge is merged with nobody asked. Kept in step
 # with SWIFTUI_PATHS in scripts/admin-feedback-check.sh (a test compares them).
 SWIFTUI_FREEZE = OUT / "state" / "swiftui-freeze"

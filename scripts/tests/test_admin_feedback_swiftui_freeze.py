@@ -17,6 +17,10 @@ def merge_module():
     return module
 
 
+# The session's prompt carried the rule: it was built while the freeze was on.
+GIVEN = 'prompt="Work issue 42.$(swiftui_rule {result})"; rm -f $OUT/state/swiftui-freeze; hold_if_deferred $OUT/reply.md {result} 42 "$prompt"'
+
+
 class SwiftUIFreezeTests(unittest.TestCase):
     """The freeze's pieces in scripts/admin-feedback-check.sh, taken out and run with stand-ins."""
 
@@ -44,24 +48,28 @@ gh() {{ echo "gh $*" >> {root}/calls; }}
     def test_the_rule_names_the_folders_and_the_result_of_its_stage(self):
         said, _, _ = self.run_steps("swiftui_rule stuck")
         self.assertIn("tests/SentenceStudio.Native.SwiftUIViews.Tests/", said)
-        self.assertIn('reply "RESULT: stuck" with the second line exactly "Waits for the SwiftUI bridge rewrite"', said)
+        self.assertIn('reply "RESULT: stuck" with the next line exactly "Waits for the SwiftUI bridge rewrite"', said)
         self.assertEqual(self.run_steps("swiftui_rule stuck", frozen=False)[0], "")
 
     def test_a_deferral_holds_the_issue(self):
-        for second in ("Waits for the SwiftUI bridge rewrite", "**Waits for the SwiftUI bridge rewrite.**"):
-            _, code, calls = self.run_steps("hold_if_deferred $OUT/reply.md diagnosed 42",
+        for second in ("Waits for the SwiftUI bridge rewrite", "**Waits for the SwiftUI bridge rewrite.**",
+                       "\n  Waits for the SwiftUI bridge rewrite"):
+            _, code, calls = self.run_steps(GIVEN.format(result="diagnosed"),
                                             f"RESULT: diagnosed\n{second}\nThe quiz screen needs ...\n")
             self.assertEqual(code, 0, second)
             self.assertIn("gh issue edit 42 --repo o/r --add-label hold:swiftui-rewrite", calls)
 
     def test_anything_else_does_not(self):
+        deferred = "RESULT: diagnosed\nWaits for the SwiftUI bridge rewrite\n"
+        given = GIVEN.format(result="diagnosed")
         cases = [
-            ("RESULT: pr https://github.com/o/r/pull/9\nWaits for the SwiftUI bridge rewrite\n", True),
-            ("RESULT: diagnosed\nThe cause is ...\nWaits for the SwiftUI bridge rewrite\n", True),
-            ("RESULT: diagnosed\nWaits for the SwiftUI bridge rewrite\n", False),
+            ("RESULT: pr https://github.com/o/r/pull/9\nWaits for the SwiftUI bridge rewrite\n", given),
+            ("RESULT: diagnosed\nThe cause is ...\nWaits for the SwiftUI bridge rewrite\n", given),
+            # The rule was not in the prompt (no freeze when the session started).
+            (deferred, "hold_if_deferred $OUT/reply.md diagnosed 42 'Work issue 42.'"),
         ]
-        for reply, frozen in cases:
-            _, code, calls = self.run_steps("hold_if_deferred $OUT/reply.md diagnosed 42", reply, frozen)
+        for reply, call in cases:
+            _, code, calls = self.run_steps(call, reply)
             self.assertEqual((code, calls), (1, ""), reply)
 
     def test_the_runner_and_the_merge_name_the_same_folders(self):

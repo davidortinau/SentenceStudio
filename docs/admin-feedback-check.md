@@ -398,13 +398,16 @@ The Captain has a separate job rewriting the SwiftUI bridge (2026-12-04). While 
   or `tests/SentenceStudio.Native.SwiftUIViews.Tests/`, nothing in the bridge and no bridge version
   pin (their prompt says so); shared code is fine;
 - work that cannot be done without them is deferred: an issue's session replies `RESULT: diagnosed`,
-  a pass on a pull request `RESULT: stuck`, with the second line `Waits for the SwiftUI bridge
+  a pass on a pull request `RESULT: stuck`, with the next line `Waits for the SwiftUI bridge
   rewrite`, and the runner labels the issue `hold:swiftui-rewrite`, which keeps it out of the queue;
 - no pull request that changes those folders is merged with nobody asked;
 - no bridge version is packed.
 
-When the rewrite is integrated: delete `state/swiftui-freeze`, then remove `hold:swiftui-rewrite`
-and `feedback-attempted` from the held issues to have them worked.
+When the rewrite is integrated: delete `state/swiftui-freeze`, then give each held issue back.
+One with no open pull request: remove `hold:swiftui-rewrite` and `feedback-attempted`, and the
+next pass works it. One whose pull request is still open (held from a pass on it): remove only
+`hold:swiftui-rewrite` and comment `/revise` on the pull request; removing `feedback-attempted`
+there would only have the next pass skip it, because its branch still exists.
 
 ### The fuzz pass after a release
 

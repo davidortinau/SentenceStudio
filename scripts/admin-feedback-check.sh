@@ -569,8 +569,8 @@ auto_merge() {
 RELEASED=no
 RELEASE_WAITING="$OUT/state/release-waiting"
 FUZZ_DUE="$OUT/state/fuzz-due"
-# Present while the SwiftUI bridge is being rewritten (Captain, 2026-12-04): sessions leave the
-# iOS and macOS views and the bridge alone, and defer an issue that needs them.
+# Present while the SwiftUI bridge is being rewritten: sessions leave the iOS views and the
+# bridge alone, and defer work that needs them (docs/admin-feedback-check.md).
 SWIFTUI_FREEZE="$OUT/state/swiftui-freeze"
 SWIFTUI_DEFERRED="Waits for the SwiftUI bridge rewrite"
 # What renders or tests iOS views through the bridge. Kept in step with SWIFTUI_PATHS in
@@ -580,15 +580,17 @@ SWIFTUI_PATHS="src/SentenceStudio.Native.iOS/ tests/SentenceStudio.Native.iOS.Te
 # for an issue, "stuck" for a pass on a pull request.
 swiftui_rule() {
   [ -f "$SWIFTUI_FREEZE" ] || return 0
-  printf '%s' " The SwiftUI bridge is being rewritten, so for now change nothing in these folders: $(printf '%s' "$SWIFTUI_PATHS" | sed 's/ /, /g'); nothing in the bridge (~/work/Microsoft.SwiftUI or a clone of it) and no bridge version pin. Shared code (src/SentenceStudio.Native/, the web, the API) is fine. If the work cannot be done without those, change nothing, push nothing, and reply \"RESULT: $1\" with the second line exactly \"$SWIFTUI_DEFERRED\", then what the change would be."
+  printf '%s' " The SwiftUI bridge is being rewritten, so for now change nothing in these folders: $(printf '%s' "$SWIFTUI_PATHS" | sed 's/ /, /g'); nothing in the bridge (~/work/Microsoft.SwiftUI or a clone of it) and no bridge version pin. Shared code (src/SentenceStudio.Native/, the web, the API) is fine. If the work cannot be done without those, change nothing, push nothing, and reply \"RESULT: $1\" with the next line exactly \"$SWIFTUI_DEFERRED\", then what the change would be."
 }
 # Whether a reply ($1) deferred for the rewrite with the result $2: then the issue ($3) is held,
-# so it is easy to find and give back when the freeze ends. Markdown and a final full stop on
-# the second line are not held against it.
+# so it is easy to find and give back when the freeze ends. Only when the session's prompt ($4)
+# carried the rule, so the freeze ending during a session drops nothing it deferred. The marker
+# is the first line after the result that is not blank; markdown and a final full stop on it
+# are not held against it.
 hold_if_deferred() {
-  [ -f "$SWIFTUI_FREEZE" ] || return 1
+  case "$4" in *"$SWIFTUI_DEFERRED"*) ;; *) return 1 ;; esac
   [ "$(head -1 "$1" 2>/dev/null)" = "RESULT: $2" ] || return 1
-  [ "$(sed -n 2p "$1" 2>/dev/null | tr -d '*_`' | sed 's/^[[:space:]]*//; s/[[:space:].]*$//')" = "$SWIFTUI_DEFERRED" ] || return 1
+  [ "$(sed 1d "$1" 2>/dev/null | tr -d '*_`' | sed 's/^[[:space:]]*//; s/[[:space:].]*$//' | grep -m1 -v '^$')" = "$SWIFTUI_DEFERRED" ] || return 1
   gh label create hold:swiftui-rewrite --repo "$REPO" --color c5def5 \
     --description "Needs iOS views or the bridge: waits for the SwiftUI bridge rewrite" >/dev/null 2>&1 || true
   gh issue edit "$3" --repo "$REPO" --add-label hold:swiftui-rewrite >/dev/null 2>&1 || true
@@ -1903,7 +1905,7 @@ follow_up_stage() {
   # What the pull request leaves for later is posted before it can be merged again. A pass
   # that did not end with the pull request brought up to date may have done part of the list
   # and not said so: that list no longer counts until a pass records it again.
-  hold_if_deferred "$reply" stuck "$issue"
+  hold_if_deferred "$reply" stuck "$issue" "$prompt"
   case "$finished $result_line" in
     "yes RESULT: pr"*) record_next "$pr" "$issue" "$next" ;;
     *) [ "$(python3 -I "$ROOT/scripts/admin-feedback-next.py" stale --pr "$pr" 2>/dev/null)" != yes ] \
@@ -2111,7 +2113,7 @@ fix_stage() {
   stop_session_processes
   # It has had its go, whatever came of it: it is not picked again until someone asks.
   gh issue edit "$issue" --repo "$REPO" --add-label feedback-attempted >/dev/null 2>&1 || true
-  hold_if_deferred "$reply" diagnosed "$issue"
+  hold_if_deferred "$reply" diagnosed "$issue" "$prompt"
   rm -f "$INFLIGHT"
   [ -s "$errors" ] || rm -f "$errors"
   NOTIFY=yes
