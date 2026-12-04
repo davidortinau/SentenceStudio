@@ -17,7 +17,6 @@ public static class BlazorUIServiceExtensions
         services.AddScoped<BlazorLocalizationService>();
         services.AddSingleton<BlazorNavigationService>();
         services.AddScoped<NavigationMemoryService>();
-        services.AddScoped<JsInteropService>();
         // One shared coach workspace per circuit. Scoped (not singleton) so two learners on the
         // server never share a coach session, and so the wide overlay and the /coach route are
         // compositions over the same instance.

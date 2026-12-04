@@ -74,10 +74,16 @@
             return;
         }
 
-        module = await JS.InvokeAsync<IJSObjectReference>(
-            "import", "./_content/SentenceStudio.UI/js/app.js");
-        selfRef = DotNetObjectReference.Create(this);
-        await module.InvokeVoidAsync("bindComposerEnter", CoachElementIds.Composer, selfRef);
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/SentenceStudio.UI/js/app.js");
+            selfRef = DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("bindComposerEnter", CoachElementIds.Composer, selfRef);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
     /// <summary>

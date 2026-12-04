@@ -273,16 +273,23 @@
         if (firstRender)
         {
             await AttachWebViewErrorsAsync();
-            jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+            try
+            {
+                jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
 
-            // On the web the appearance cookie is read synchronously during SSR, but this render
-            // runs inside the circuit, where HttpContext is gone and the state may still be the
-            // default. Seed it from the browser before painting. No-op on MAUI, where the device
-            // preference was already read in the service constructor.
-            await ThemeService.EnsureLoadedAsync();
+                // On the web the appearance cookie is read synchronously during SSR, but this render
+                // runs inside the circuit, where HttpContext is gone and the state may still be the
+                // default. Seed it from the browser before painting. No-op on MAUI, where the device
+                // preference was already read in the service constructor.
+                await ThemeService.EnsureLoadedAsync();
 
-            await jsModule.InvokeVoidAsync("applyTheme", ThemeService.CurrentTheme, ThemeService.CurrentMode);
-            await jsModule.InvokeVoidAsync("setFontScale", ThemeService.FontScale);
+                await jsModule.InvokeVoidAsync("applyTheme", ThemeService.CurrentTheme, ThemeService.CurrentMode);
+                await jsModule.InvokeVoidAsync("setFontScale", ThemeService.FontScale);
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
 
             // Subscribed to this circuit's own ThemeService instance. On the web that instance is
             // scoped, so this handler can only ever be reached by a change made in this browser.

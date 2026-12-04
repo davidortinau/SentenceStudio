@@ -397,7 +397,11 @@ else
             if (isAudioPlaying)
             {
                 // Pause keeps the clip loaded, so a seek and the next Play go on from there.
-                await JS.InvokeVoidAsync("audioInterop.pause");
+                try
+                {
+                    await JS.InvokeVoidAsync("audioInterop.pause");
+                }
+                catch (JSDisconnectedException) { }
                 isAudioPlaying = false;
                 StopPlaybackTimer();
             }
@@ -639,7 +643,11 @@ else
         if (_browserAudioAttempted)
         {
             _browserAudioAttempted = false;
-            await JS.InvokeVoidAsync("audioInterop.stop");
+            try
+            {
+                await JS.InvokeVoidAsync("audioInterop.stop");
+            }
+            catch (JSDisconnectedException) { }
         }
     }
 
