@@ -1294,6 +1294,12 @@ public sealed partial class NativeQuizPresenter
                     ErrorKey: NativeText.QuizUnavailable })
                 return SetState(new(NativePhase.Ready, NativeDestination.TodaysPlan,
                     Elapsed: _clock.Stop(), HasPendingSync: _pendingSync));
+            // A quiz that asked nothing (no fresh words, no word to ask) has no batch, round or
+            // activity row to snapshot, so Back only leaves it.
+            if (State is { Phase: NativePhase.Empty, Prompt: null,
+                    Destination: NativeDestination.VocabularyQuiz })
+                return SetState(new(NativePhase.Ready, NativeDestination.TodaysPlan,
+                    Elapsed: _clock.Stop(), HasPendingSync: _pendingSync));
             if (_needsResumeAfterCommitFailure)
             {
                 // Q25b at the last turn can have an in-memory summary cursor

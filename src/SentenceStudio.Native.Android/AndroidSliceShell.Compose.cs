@@ -796,9 +796,21 @@ internal sealed partial class AndroidSliceShell
                 ? Body(Localize(NativeText.QuizAllKnown), palette,
                     modifier: Modifier.TestTag("native.quiz.summary.all-known"))
                 : stats;
-            viewport.Add(Card(palette, NativeAccess.QuizSummary,
+            // Issue 530 (as issue 432 on iOS): a round that left no word says so, because
+            // Continue would only finish the quiz.
+            // The notice stays on the summary returned with its save error (Phase Error); only
+            // the actions below are gated on the phase their presenter commands accept.
+            var noWordsLeft = state.NoWordsLeft;
+            var inSummary = state.Phase == NativePhase.Summary;
+            var summaryCard = new List<ComposableNode>
+            {
                 Heading(Localize(NativeText.QuizSummary), palette, 24),
-                counts));
+                counts,
+            };
+            if (noWordsLeft)
+                summaryCard.Add(Body(Localize(NativeText.QuizNoWordsLeft), palette,
+                    modifier: Modifier.TestTag("native.quiz.summary.no-words-left")));
+            viewport.Add(Card(palette, NativeAccess.QuizSummary, summaryCard.ToArray()));
             var results = state.Results.IsDefault ? [] : state.Results;
             for (var index = 0; index < results.Length; index++)
             {
@@ -822,7 +834,13 @@ internal sealed partial class AndroidSliceShell
             }
             if (state.ErrorKey is not null)
                 viewport.Add(StatusAlert(Localize(state.ErrorKey), palette, error: true));
-            if (state.Phase == NativePhase.Summary)
+            if (noWordsLeft)
+            {
+                if (inSummary)
+                    viewport.Add(Action(Localize(NativeText.QuizFreshWords),
+                        "native.quiz.summary.fresh-words", FreshWordsQuiz, !Busy.Value));
+            }
+            else if (inSummary)
                 viewport.Add(Action(Localize("VocabQuiz_ContinueQuiz"),
                     "native.quiz.summary.continue", ContinueRound, !Busy.Value));
             viewport.Add(Action(Localize(NativeText.Done), "native.quiz.summary.done",
@@ -845,7 +863,9 @@ internal sealed partial class AndroidSliceShell
                 ? Localize("Common_Loading")
                 : Localize(state.ErrorKey ?? NativeText.QuizUnavailable),
                 palette, error: state.Phase is NativePhase.Error or NativePhase.Blocked,
-                automationId: "native.quiz.status"));
+                automationId: state.Phase == NativePhase.Empty
+                    && state.ErrorKey == NativeText.QuizNoFreshWords
+                    ? "native.quiz.no-fresh-words" : "native.quiz.status"));
             if (QuizRetryAction() is { } retry)
                 viewport.Add(retry);
         }
