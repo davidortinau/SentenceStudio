@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.iOS.Next;
@@ -98,8 +99,12 @@ internal static class DashboardSections
             {
                 Value = Format("Dashboard_BestStreak", state.LongestStreak)
             });
-        summary.Add(new Text("native.plan.progress.title") { Value = Text("Dashboard_TodaysProgress") });
-        // Waits for Next runtime: determinate Progress (value and total) for the plan track.
+        summary.Add(new Progress("native.plan.progress.bar")
+        {
+            Title = Text("Dashboard_TodaysProgress"),
+            Value = state.CompletedCount,
+            Total = Math.Max(1, state.TotalCount),
+        });
         summary.Add(new Caption("native.plan.progress.count")
         {
             Value = Format("Dashboard_ProgressCounts", state.CompletedCount, state.TotalCount,
@@ -120,9 +125,8 @@ internal static class DashboardSections
                 metadata += " \u00b7 " + Format("Dashboard_VocabDueCount", card.VocabDueCount.Value);
             if (card.IsCompleted)
                 metadata += " \u00b7 " + Text("PlanSummary_Completed");
-            // Waits for Next runtime: a two-line button label; the title carries both lines.
             // Waits for slices 4-8: the other activities open once their pages exist.
-            cards.Add(Button($"{NativeAccess.PlanCard}.{card.Id}", $"{name}\n{metadata}",
+            cards.Add(PlanCard(controller.Style, $"{NativeAccess.PlanCard}.{card.Id}", name, metadata,
                 card.IsCompleted ? "checkmark.circle.fill" : ActivitySymbol(card.Activity),
                 () => controller.OpenPlanCard(card.Id),
                 !busy && (card.Activity == PlanActivityType.VocabularyReview
@@ -201,6 +205,34 @@ internal static class DashboardSections
         PlanActivityType.VideoWatching => "play.circle",
         PlanActivityType.NumberDrill => "number",
         _ => "circle",
+    };
+
+    // Source PlanCardView: the activity symbol beside its name over the metadata line.
+    private static Button PlanCard(NextStyle style, string id, string name, string metadata,
+        string symbol, Action action, bool enabled) => new(id)
+    {
+        IsEnabled = enabled,
+        Action = action,
+        Children =
+        [
+            new HStack(id + ".content")
+            {
+                Children =
+                [
+                    new Symbol(id + ".symbol") { Name = symbol },
+                    new VStack(id + ".lines")
+                    {
+                        Children =
+                        [
+                            style.Text(id + ".title", name, SourceTextRole.Body1Strong),
+                            style.Text(id + ".metadata", metadata, SourceTextRole.Caption1,
+                                NextTextTone.Secondary),
+                        ],
+                    },
+                    new Spacer(id + ".gap"),
+                ],
+            },
+        ],
     };
 
     private static ActionButton Button(string id, string title, string symbol, Action action,

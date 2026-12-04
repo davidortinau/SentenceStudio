@@ -150,7 +150,9 @@ internal sealed partial class NextApplicationController : IDisposable
         ShowPassword = false;
     });
 
-    internal void OpenVoiceQuiz()
+    internal void OpenVoiceQuiz() => OpenSettingsPage(NativeSettingsPage.VoiceQuiz);
+
+    internal void OpenSettingsPage(NativeSettingsPage page)
     {
         if (_disposed || IsBusy)
             return;
@@ -182,8 +184,9 @@ internal sealed partial class NextApplicationController : IDisposable
             settings.Changed += Publish;
             _settings = settings;
         }
+        SettingsPage = page;
         var state = _settings.State;
-        if (state.Quiz is { } quiz
+        if (page == NativeSettingsPage.VoiceQuiz && state.Quiz is { } quiz
             && (state.VoiceLoading || state.VoiceErrorKey is not null))
         {
             _voiceOperationErrorKey = null;
@@ -233,6 +236,7 @@ internal sealed partial class NextApplicationController : IDisposable
         if (_settings is not { } settings)
             return;
         _settings = null;
+        SettingsPage = null;
         _voiceOperationErrorKey = null;
         settings.Changed -= Publish;
         settings.Dispose();

@@ -16,6 +16,7 @@ internal sealed partial class NextApplicationController
     private CancellationTokenSource? _autoAdvance;
     private CancellationTokenSource? _autoPlay;
     private string? _autoPlayTurnId;
+    private string? _photoShownTurn;
     private bool _leavePending;
 
     internal NativeDashboardState Dashboard { get; private set; } = new(NativePhase.Loading);
@@ -260,6 +261,65 @@ internal sealed partial class NextApplicationController
         });
     }
 
+    internal void OpenQuizDetails() => SetQuizOverlay(quiz => quiz.OpenDetails());
+
+    internal void OpenQuizPhoto() => SetQuizOverlay(quiz => quiz.OpenPhoto());
+
+    // Sheet and Cover call Dismissed on a swipe too; the presenter state must close with them.
+    internal void DismissQuizOverlay(string _)
+    {
+        if (Quiz?.Overlay is null or NativeQuizOverlay.None)
+            return;
+        SetQuizOverlay(quiz => quiz.DismissOverlay());
+    }
+
+    internal void ToggleQuizPhoto()
+    {
+        if (_quiz is not { } quiz || Quiz is not { TurnId: { } turn, Prompt: { } prompt })
+            return;
+        var visible = !prompt.PhotoRequested;
+        _photoShownTurn = null;
+        Run(async () => SetQuiz(await quiz.SetPhotoVisibleAsync(visible, turn, _lifetime.Token)));
+    }
+
+    internal void ToggleQuizPhotoText()
+    {
+        if (_quiz is not { } quiz || Quiz is not { TurnId: { } turn, Prompt: { } prompt })
+            return;
+        var show = !prompt.ShowTextWithPhoto;
+        Run(async () => SetQuiz(await quiz.SetPhotoTextVisibleAsync(show, turn, _lifetime.Token)));
+    }
+
+    // Waits for Next runtime: ByteImage has no rendered or failed callback in .5, so the photo
+    // counts as drawn once its node is in the tree; a decode failure is not reported.
+    internal void QuizPhotoShown(string turnId)
+    {
+        if (_quiz is not { } quiz || Quiz?.TurnId != turnId || _photoShownTurn == turnId)
+            return;
+        _photoShownTurn = turnId;
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (_disposed || !ReferenceEquals(_quiz, quiz) || Quiz?.TurnId != turnId)
+                return;
+            Run(async () => SetQuiz(await quiz.PhotoRenderedAsync(turnId, _lifetime.Token)));
+        });
+    }
+
+    // The fraction of the auto-advance delay that is left, for the countdown bar.
+    internal double QuizCountdownElapsedMs(NativeQuizState state) =>
+        state.FeedbackStartedAt is { } started
+            ? Math.Clamp((DateTimeOffset.UtcNow - started).TotalMilliseconds, 0,
+                state.AutoAdvanceDurationMs)
+            : 0;
+
+    private void SetQuizOverlay(Func<NativeQuizPresenter, NativeQuizState> command)
+    {
+        if (_quiz is not { } quiz)
+            return;
+        SetQuiz(command(quiz));
+        Publish();
+    }
+
     internal void ResumeQuiz() => QuizCommand(quiz => quiz.ResumeAsync(_lifetime.Token));
 
     internal void StartFreshQuiz() => QuizCommand(quiz => quiz.StartFreshAsync(_lifetime.Token));
@@ -496,6 +556,28 @@ internal sealed partial class NextApplicationController
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _autoAdvance = cancellation;
         RunAutoAdvanceAsync(quiz, cancellation).Observe(ReportFailure);
+        TickCountdownAsync(quiz, cancellation.Token).Observe(ReportFailure);
+    }
+
+    // The released footer shows the auto-advance delay as a filling bar; C# drives its value.
+    private async Task TickCountdownAsync(NativeQuizPresenter quiz, CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(100, token);
+                DispatchQueue.MainQueue.DispatchAsync(() =>
+                {
+                    if (!_disposed && !token.IsCancellationRequested && ReferenceEquals(_quiz, quiz)
+                        && Quiz is { Phase: NativePhase.Feedback })
+                        Publish();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private async Task RunAutoAdvanceAsync(

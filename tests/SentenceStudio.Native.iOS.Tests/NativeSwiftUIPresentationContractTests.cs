@@ -15,7 +15,8 @@ public sealed class NativeSwiftUIPresentationContractTests
         Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged)", program);
         Assert.Contains("DispatchQueue.MainQueue.DispatchAsync(controller.Start)", program);
         Assert.Contains("new NextAppComponent(controller)", program);
-        Assert.Contains("new VStack(\"native.app.root\")", scene);
+        Assert.Contains("Style.Root(\"native.app.theme\"", scene);
+        Assert.Contains("VStack Content() => new(\"native.app.root\")", scene);
         Assert.Contains("NativeServices.Create()", controller);
         Assert.Contains("await _auth.RestoreAsync(_lifetime.Token)", controller);
         Assert.DoesNotContain("UIApplication.Main(", program);

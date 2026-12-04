@@ -8,6 +8,7 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly ReadinessComponent _readiness;
     private readonly SignInComponent _signIn;
     private readonly QuizSettingsComponent _quiz;
+    private readonly AppearanceComponent _appearance;
     private readonly QuizComponent _vocabQuiz;
     private readonly SkillsListComponent _skillsList;
     private readonly SkillFormComponent _skillAdd;
@@ -21,6 +22,9 @@ internal sealed class NextAppComponent : Component, IDisposable
         _signIn = new SignInComponent(controller, PasswordField, forgotPassword: null, createAccount: null);
         _quiz = new QuizSettingsComponent(() => controller.Settings, NextApplicationController.Text,
             controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
+        _appearance = new AppearanceComponent(() => controller.Style, () => controller.Settings,
+            NextApplicationController.Text, controller.SelectTheme, controller.SelectMode,
+            controller.SetFontScale);
         _vocabQuiz = new QuizComponent(controller);
         _skillsList = new SkillsListComponent(controller);
         _skillAdd = new SkillFormComponent(controller, creating: true);
@@ -28,7 +32,11 @@ internal sealed class NextAppComponent : Component, IDisposable
         controller.Changed += OnChanged;
     }
 
-    protected override Element Body() => new VStack("native.app.root")
+    // Source ApplicationScene: the theme's tint, text, page colours and mode around the whole app.
+    protected override Element Body() => _controller.Style.Root("native.app.theme", Content(),
+        _controller.ChangeDynamicType, _controller.ChangeViewportWidth);
+
+    private VStack Content() => new("native.app.root")
     {
         Children = _controller.IsLaunching
             ? [new Progress("native.app.loading")
@@ -169,13 +177,23 @@ internal sealed class NextAppComponent : Component, IDisposable
                 [
                     new Section("native.shell.settings")
                     {
-                        Children = [new ActionButton("native.shell.settings.voice-quiz")
-                        {
-                            Title = text("Settings_VoiceQuizSection"),
-                            Symbol = "speaker.wave.2",
-                            IsEnabled = !_controller.IsBusy,
-                            Action = _controller.OpenVoiceQuiz,
-                        }],
+                        Children =
+                        [
+                            new ActionButton("native.settings.row.appearance")
+                            {
+                                Title = text("Settings_AppearanceSection"),
+                                Symbol = "paintbrush",
+                                IsEnabled = !_controller.IsBusy,
+                                Action = _controller.OpenAppearance,
+                            },
+                            new ActionButton("native.shell.settings.voice-quiz")
+                            {
+                                Title = text("Settings_VoiceQuizSection"),
+                                Symbol = "speaker.wave.2",
+                                IsEnabled = !_controller.IsBusy,
+                                Action = _controller.OpenVoiceQuiz,
+                            },
+                        ],
                     },
                     new Section("native.shell.account")
                     {
@@ -189,11 +207,16 @@ internal sealed class NextAppComponent : Component, IDisposable
                     },
                 ],
             }],
-            Path = _controller.Settings.IsOpen
-                ? [new ComponentHost("native.settings.host", _quiz)] : [],
+            Path = _controller.SettingsPage switch
+            {
+                NativeSettingsPage.Appearance =>
+                    [new ComponentHost("native.settings.appearance.host", _appearance)],
+                NativeSettingsPage.VoiceQuiz => [new ComponentHost("native.settings.host", _quiz)],
+                _ => [],
+            },
             PathChanged = count =>
             {
-                if (count == 0 && _controller.Settings.IsOpen)
+                if (count == 0 && _controller.SettingsPage is not null)
                     _controller.CloseVoiceQuiz();
             },
         };
@@ -280,7 +303,9 @@ internal sealed class NextAppComponent : Component, IDisposable
                 _controller.Activity!.Component.Render("activity");
             else if (_controller.IsQuizOpen)
                 _vocabQuiz.Render("quiz");
-            if (_controller.Settings.IsOpen)
+            if (_controller.SettingsPage == NativeSettingsPage.Appearance)
+                _appearance.Render("appearance");
+            else if (_controller.SettingsPage == NativeSettingsPage.VoiceQuiz)
                 _quiz.Render("settings");
             if (_controller.Skills is { } skills)
             {

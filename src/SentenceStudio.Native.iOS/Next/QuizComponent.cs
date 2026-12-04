@@ -1,5 +1,7 @@
 using System.Globalization;
 using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.iOS.Next;
 
@@ -50,10 +52,185 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             && state.Phase is NativePhase.Ready or NativePhase.Feedback or NativePhase.Error
             && state.Destination != NativeDestination.QuizSummary)
             sections.Add(Counts(state));
-        return new Form(NativeAccess.QuizQuestion + ".page")
+        var page = new Form(NativeAccess.QuizQuestion + ".page")
         {
             Title = Text(NativeText.Quiz),
             Children = [.. sections],
+        };
+        // The root keys stay the same on every render; only the presented destinations change.
+        return new Cover("native.quiz.photo.cover")
+        {
+            Destination = state.Overlay == NativeQuizOverlay.FullscreenPhoto
+                && state.Prompt?.Photo is { Bytes.Length: > 0 } photo
+                    ? FullPhoto(state, photo) : null,
+            Dismissed = controller.DismissQuizOverlay,
+            Children =
+            [
+                new Sheet("native.quiz.details.sheet")
+                {
+                    Destination = state.Overlay == NativeQuizOverlay.LearningDetails
+                        && state.Details is { } details ? Details(details) : null,
+                    Detents = "medium,large",
+                    Dismissed = controller.DismissQuizOverlay,
+                    Children = [WithToolbar(state, page)],
+                },
+            ],
+        };
+    }
+
+    // Source QuizView.WithToolbarAndPhoto: Mark known, Use in sentence and the photo text
+    // toggle are secondary toolbar actions.
+    private Toolbar WithToolbar(NativeQuizState state, Element page)
+    {
+        var children = new List<Element> { page };
+        var open = state is { Phase: NativePhase.Ready, Sentence: null };
+        if (state.CanMarkKnown)
+            children.Add(ToolbarAction("native.quiz.mark-known", Text("Vocabulary_MarkKnown"),
+                "checkmark.circle", controller.MarkQuizWordKnown));
+        if (open)
+            children.Add(ToolbarAction("native.quiz.use-in-sentence",
+                Text("NativeVocabQuiz_UseInSentence"), "text.bubble", controller.OpenSentenceShortcut));
+        if (open && state.Prompt?.CanTogglePhotoText == true)
+            children.Add(ToolbarAction("native.quiz.photo-text",
+                Text(state.Prompt.ShowTextWithPhoto
+                    ? "VocabQuiz_HideText" : "VocabQuiz_ShowText"),
+                "textformat", controller.ToggleQuizPhotoText));
+        // Waits for Next runtime: a toolbar Menu; the source groups these under "More".
+        return new Toolbar("native.quiz.toolbar") { Children = [.. children] };
+    }
+
+    private ToolbarItem ToolbarAction(string id, string title, string symbol, Action action) =>
+        new(id + ".item")
+        {
+            Placement = "secondaryAction",
+            Children = [Button(id, title, symbol, action)],
+        };
+
+    private Element FullPhoto(NativeQuizState state, NativeQuizPhotoAsset photo) =>
+        new VStack("native.quiz.photo.screen")
+        {
+            Children =
+            [
+                new HStack("native.quiz.photo.bar")
+                {
+                    Children =
+                    [
+                        new Spacer("native.quiz.photo.bar.gap"),
+                        new Button("native.quiz.photo.close")
+                        {
+                            Action = () => controller.DismissQuizOverlay(string.Empty),
+                            Children = [new Symbol("native.quiz.photo.close.symbol") { Name = "xmark" }],
+                        },
+                    ],
+                },
+                new ByteImage("native.quiz.photo.zoom")
+                {
+                    Data = photo.Bytes,
+                    ContentMode = "fit",
+                    Zoomable = true,
+                    Label = Text(state.Prompt!.PhotoAccessibilityKey),
+                },
+            ],
+        };
+
+    private Form Details(NativeQuizLearningDetails details)
+    {
+        var style = controller.Style;
+        Element Value(string key, string value, string id) => new VStack(id)
+        {
+            Children =
+            [
+                style.Text(id + ".label", Text(key), SourceTextRole.Caption1, NextTextTone.Secondary),
+                style.Text(id + ".value", value, SourceTextRole.Body2Strong),
+            ],
+        };
+        var status = Text(details.Status switch
+        {
+            LearningStatus.Known => "VocabWordEdit_StatusKnown",
+            LearningStatus.Learning => "VocabWordEdit_StatusLearning",
+            _ => "VocabWordEdit_StatusUnknown",
+        });
+        var culture = CultureInfo.CurrentCulture;
+        var context = new List<Element>
+        {
+            Value("NativeVocabQuiz_Details_QuizMode", Text(details.Mode == "Text"
+                ? "NativeVocabQuiz_Details_TextMode"
+                : "NativeVocabQuiz_Details_MultipleChoiceMode"), "native.quiz.details.mode"),
+            Value("NativeVocabQuiz_Details_DueOnly", Text(details.DueOnly ? "Yes" : "No"),
+                "native.quiz.details.due-only"),
+            Value("NativeVocabQuiz_Details_WhyMode", Text(details.WhyModeKey),
+                "native.quiz.details.why-mode"),
+        };
+        if (details.WhyModeKey == "NativeVocabQuiz_ModeFocusRecognition")
+            context.Add(Value("NativeVocabQuiz_Details_RecognitionDemonstrations",
+                $"{details.RecognitionDemonstrations}/3",
+                "native.quiz.details.recognition-demonstrations"));
+        // Waits for Next runtime: LazyVGrid and a rounded badge surface (R1, R5); the
+        // metrics stack in one column and the status is tinted text.
+        return new Form("native.quiz.details.screen")
+        {
+            Title = Text("VocabQuiz_LearningDetails"),
+            Children =
+            [
+                new Section("native.quiz.details.metrics")
+                {
+                    Children =
+                    [
+                        new HStack("native.quiz.details.heading.row")
+                        {
+                            Children =
+                            [
+                                new Symbol("native.quiz.details.heading.symbol") { Name = "info.circle" },
+                                style.Text("native.quiz.details.heading", Text("VocabQuiz_LearningDetails"),
+                                    SourceTextRole.Title3, heading: true),
+                                new Spacer("native.quiz.details.heading.gap"),
+                                new Button("native.quiz.details.close")
+                                {
+                                            Action = () => controller.DismissQuizOverlay(string.Empty),
+                                    Children = [new Symbol("native.quiz.details.close.symbol") { Name = "xmark" }],
+                                },
+                            ],
+                        },
+                        style.Text("native.quiz.details.status", status, SourceTextRole.BadgeSmall,
+                            details.Status == LearningStatus.Known ? NextTextTone.Success : NextTextTone.Secondary),
+                        Value("NativeVocabQuiz_Details_TotalAttempts",
+                            details.TotalAttempts.ToString(culture), "native.quiz.details.total-attempts"),
+                        Value("NativeVocabQuiz_Details_CorrectAttempts",
+                            details.CorrectAttempts.ToString(culture), "native.quiz.details.correct-attempts"),
+                        Value("Accuracy", details.Accuracy.ToString("P0", culture), "native.quiz.details.accuracy"),
+                        Value("NativeVocabQuiz_Details_CurrentStreak",
+                            details.CurrentStreak.ToString("F1", culture), "native.quiz.details.current-streak"),
+                        Value("NativeVocabQuiz_Details_ProductionInStreak",
+                            $"{details.ProductionInStreak} / 2", "native.quiz.details.production"),
+                        Value("NativeVocabQuiz_Details_EffectiveStreak",
+                            details.EffectiveStreak.ToString("F1", culture), "native.quiz.details.effective-streak"),
+                        Value("NativeVocabQuiz_Details_MasteryScore",
+                            details.MasteryScore.ToString("P0", culture), "native.quiz.details.mastery"),
+                    ],
+                },
+                new Section("native.quiz.details.srs")
+                {
+                    Title = Text("NativeVocabQuiz_Details_SrsSchedule"),
+                    Children =
+                    [
+                        Value("VocabWordEdit_NextReviewLabel",
+                            details.NextReviewDate?.ToLocalTime().ToString("d", culture) ?? Text("NotScheduled"),
+                            "native.quiz.details.next-review"),
+                        Value("NativeVocabQuiz_Details_ReviewInterval",
+                            string.Format(culture, Text("NativeVocabQuiz_Details_Days"), details.ReviewInterval),
+                            "native.quiz.details.interval"),
+                        Value("NativeVocabQuiz_Details_EaseFactor",
+                            details.EaseFactor.ToString("F2", culture), "native.quiz.details.ease"),
+                        Value("NativeVocabQuiz_Details_IsDueForReview",
+                            Text(details.IsDueForReview ? "Yes" : "No"), "native.quiz.details.due"),
+                    ],
+                },
+                new Section("native.quiz.details.context")
+                {
+                    Title = Text("NativeVocabQuiz_Details_QuizContext"),
+                    Children = [.. context],
+                },
+            ],
         };
     }
 
@@ -86,15 +263,40 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                     ? "VocabQuiz_ListenLookAnswer"
                     : prompt.ShowPhoto ? "VocabQuiz_LookAndAnswer" : "VocabQuiz_ListenAndAnswer")
             });
-        // Waits for Next runtime: Image from bytes (prompt photo and its full-screen overlay).
-        if (prompt.ShowPhoto)
-            question.Add(new Caption(NativeAccess.QuizPhoto)
-            {
-                Value = Text(prompt.PhotoAccessibilityKey)
-            });
+        var actions = new List<Element>();
         if (prompt.CanPlayPromptAudio)
-            question.Add(Button("native.quiz.play", Text("VocabWordEdit_PlayAudio"),
+            actions.Add(Button("native.quiz.play", Text("VocabWordEdit_PlayAudio"),
                 "speaker.wave.2", controller.PlayQuizPrompt));
+        var open = state.Phase is NativePhase.Ready or NativePhase.Feedback;
+        if (open)
+            actions.Add(Button(NativeAccess.QuizDetails, Text("VocabQuiz_LearningDetails"),
+                "info.circle", controller.OpenQuizDetails, !controller.IsBusy));
+        if (prompt.Photo is not null && (prompt.PhotoRequested || prompt.ShowPhoto || prompt.CanTogglePhoto))
+            actions.Add(Button("native.quiz.photo.toggle", Text(prompt.ShowPhoto
+                    ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"),
+                prompt.ShowPhoto ? "eye.slash" : "photo", controller.ToggleQuizPhoto, !controller.IsBusy));
+        if (actions.Count > 0)
+            question.Add(new HStack("native.quiz.prompt.actions") { Children = [.. actions] });
+        if (open && prompt.PhotoRequested && prompt.Photo is { Bytes.Length: > 0 } photo
+            && state.TurnId is { } turnId)
+        {
+            question.Add(new Button("native.quiz.photo.thumbnail")
+            {
+                IsEnabled = !controller.IsBusy && prompt.ShowPhoto,
+                Action = controller.OpenQuizPhoto,
+                Children =
+                [
+                    new ByteImage("native.quiz.photo.image")
+                    {
+                        Data = photo.Bytes,
+                        ContentMode = "fit",
+                        Height = 160,
+                        Label = Text(prompt.PhotoAccessibilityKey),
+                    },
+                ],
+            });
+            controller.QuizPhotoShown(turnId);
+        }
         yield return new Section("native.quiz.prompt") { Children = [.. question] };
 
         if (state.Mode == "Text")
@@ -105,16 +307,6 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
         if (state.Phase == NativePhase.Feedback)
             yield return Feedback(state);
 
-        var tools = new List<Element>();
-        if (state.CanMarkKnown)
-            tools.Add(Button("native.quiz.mark-known", Text("Vocabulary_MarkKnown"),
-                "checkmark.seal", controller.MarkQuizWordKnown));
-        if (state.Phase is NativePhase.Ready or NativePhase.Feedback && state.Overlay == NativeQuizOverlay.None)
-            tools.Add(Button("native.quiz.use-in-sentence", Text("NativeVocabQuiz_UseInSentence"),
-                "text.bubble", controller.OpenSentenceShortcut));
-        // Waits for Next runtime: toolbar items and a sheet for the learning details overlay.
-        if (tools.Count > 0)
-            yield return new Section("native.quiz.tools") { Children = [.. tools] };
     }
 
     private Section Choices(NativeQuizState state)
@@ -127,13 +319,24 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                 StringComparison.OrdinalIgnoreCase);
             var correct = state.Phase == NativePhase.Feedback && string.Equals(choice.Text,
                 state.CorrectAnswerAfterGrading, StringComparison.OrdinalIgnoreCase);
-            // Waits for Next runtime: tinted button styles; the symbol marks the graded choices.
-            buttons.Add(Button($"{choice.AccessibilityId}.{index}", choice.Text,
-                correct ? "checkmark.circle.fill"
-                    : selected && state.Phase == NativePhase.Feedback ? "xmark.circle.fill"
+            var wrong = selected && state.Phase == NativePhase.Feedback && !correct;
+            // Waits for Next runtime (R1, R12): source QuizQuestionView.QuizChoice fills a rounded
+            // surface with Success/Danger and white text; a disabled tinted ActionButton draws gray.
+            var tint = correct ? controller.Style.Appearance.Success
+                : wrong ? controller.Style.Appearance.Danger
+                : controller.Style.Appearance.Primary;
+            buttons.Add(new ActionButton($"{choice.AccessibilityId}.{index}")
+            {
+                Title = choice.Text,
+                Symbol = correct ? "checkmark.circle.fill" : wrong ? "xmark.circle.fill"
                     : selected ? "largecircle.fill.circle" : "circle",
-                () => controller.SelectQuizChoice(choice.Text),
-                state.Phase == NativePhase.Ready && state.CanSubmit));
+                IsEnabled = state.Phase == NativePhase.Ready && state.CanSubmit && !controller.IsBusy,
+                Action = () => controller.SelectQuizChoice(choice.Text),
+                Style = correct || wrong || selected ? "borderedProminent" : "bordered",
+                TintLight = tint.Light,
+                TintDark = tint.Dark,
+                FullWidth = true,
+            });
         }
         return new Section("native.quiz.choices") { Children = [.. buttons] };
     }
@@ -184,7 +387,6 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                 Value = $"{Text(NativeText.QuizMnemonic)}: {mnemonic}"
             });
         if (!state.RequiresCorrection)
-            // Waits for Next runtime: a countdown ring; the presenter still advances on its timer.
             children.Add(Button("native.quiz.next", Text(NativeText.QuizNext), "chevron.right",
                 controller.NextQuizTurn));
         return new Section("native.quiz.feedback.section") { Children = [.. children] };
@@ -352,10 +554,11 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
         state.Phase == NativePhase.Error && (state.ErrorKey == NativeText.SaveFailed
             || state.CurrentTurn == 0 && state.ErrorKey == NativeText.ConnectionError);
 
-    private static Section Counts(NativeQuizState state) => new("native.quiz.counts")
+    private Section Counts(NativeQuizState state) => new("native.quiz.counts")
     {
         Children =
         [
+            .. Countdown(state),
             new HStack("native.quiz.counts.row")
             {
                 Children =
@@ -369,6 +572,23 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             },
         ],
     };
+
+    // Source QuizView footer: the auto-advance delay fills a bar above the counts.
+    private IEnumerable<Element> Countdown(NativeQuizState state)
+    {
+        if (state is not { Phase: NativePhase.Feedback, RequiresCorrection: false,
+            FeedbackStartedAt: not null, AutoAdvanceDurationMs: > 0 })
+            yield break;
+        var tint = controller.Style.Appearance.Primary;
+        yield return new Progress("native.quiz.auto-advance.progress")
+        {
+            Title = Text(NativeText.QuizNext),
+            Value = controller.QuizCountdownElapsedMs(state),
+            Total = state.AutoAdvanceDurationMs,
+            TintLight = tint.Light,
+            TintDark = tint.Dark,
+        };
+    }
 
     private static Element Statistic(string id, int value, string key) =>
         new Text($"native.quiz.summary.{id}") { Value = $"{Text(key)}: {value}" };

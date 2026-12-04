@@ -14,14 +14,15 @@ navigation stack) and the Voice & Quiz destination. There is no old-runtime fall
 
 Since package `.4` the password row uses `SecureField` with a reveal button in
 every configuration; the Debug plain-text password is removed. Forgot password
-and registration are hidden until their screens move (slice 8). Code marked
-"Waits for Next runtime" changes when the runtime supplies the `.5` items
-(determinate progress, button styles, images from bytes, toolbar, sheets).
+and registration are hidden until their screens move (slice 8). Package `.5`
+closed the determinate progress, button style/role/tint, image-from-bytes,
+toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
+Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.4.nupkg`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.5.nupkg`.
 Its SHA-256 is
-`a7484392fb1deca24e4339ace3ca1774c001917318b20a4ac024e054f1d7ede7`.
+`2c9f2f135b2081cc9510b43e45362bb2d950720d9336acf7fe0d440ce8e706bd`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -45,6 +46,36 @@ No global NuGet configuration or shared local feed was changed.
 The iOS build uses `bin/Next/` to keep old app outputs separate.
 `scripts/ios-build.sh` checks the Next framework against its package and rejects
 an app that also contains the old bridge.
+
+## Appearance and visual parity
+
+`docs/swiftui-next/visual-system.md` maps the released theme system (10 themes,
+Light/Dark/System, font scale 0.85-1.5, theme fonts) to Next. `NextStyle` builds the
+root `Theme` and `StyledText` from the source catalog; `AppearanceComponent` is the
+Settings > Appearance screen on Next.
+
+Verified on the dedicated simulator (Debug, `.5`): Sketchy, Light and 150% restyle
+the app at runtime (tab bar included) and are kept after terminate and relaunch.
+Evidence: `parity/appearance-sketchy-light-150-after-relaunch.png`,
+`parity/appearance-seoulpop-light-150-after.png`. The simulator was set back to
+Seoul Pop, Dark, 100%.
+
+Parity is NOT accepted. Old-bridge "before" pairs and the slice 1-3 restyle with
+`StyledText` roles (Settings rows still use the system font and size) are open,
+and the items below wait for package `.6`.
+
+## Runtime gaps
+
+- R1-R4 (requested for `.6`): container background, row/card surfaces, font roles
+  for system controls. The Form/List grouped background hides the theme page color
+  (source `SourceUiAppearance`).
+- R10: `ByteImage` rendered and failed callbacks (Quiz photo).
+- R11: `Menu` (source overflow and selector menus).
+- R12: a disabled tinted button draws gray, so graded quiz choices lose the
+  Success/Danger fill (source `Features/Quiz/QuizQuestionView.cs:298-360`).
+- `IsEnabled` on `Slider` and `Picker`.
+- `Searchable` (Vocabulary and Library search).
+- PhotosPicker and WebView (slice 4).
 
 ## Baseline and evidence
 
