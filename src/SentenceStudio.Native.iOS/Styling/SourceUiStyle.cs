@@ -48,7 +48,7 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
         {
             SourceTextTone.Secondary => appearance.SecondaryText,
             SourceTextTone.Tertiary => appearance.TertiaryText,
-            SourceTextTone.Primary => appearance.Primary,
+            SourceTextTone.Primary => appearance.PrimaryText,
             SourceTextTone.OnPrimary => appearance.OnPrimary,
             SourceTextTone.PlainCard => appearance.PlainCardText,
             SourceTextTone.Success => appearance.Success,
@@ -87,7 +87,7 @@ internal sealed class SourceUiStyle(SourceUiAppearance appearance, double viewpo
         view.WithForegroundColor(appearance.Text.Light, appearance.Text.Dark)
             .WithBackgroundColor(appearance.BodyBackground.Light,
                 appearance.BodyBackground.Dark)
-            .WithTintColor(appearance.Primary.Light, appearance.Primary.Dark);
+            .WithTintColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark);
 
     /// <summary>
     /// Source activity-input-bar: the controls docked under an activity's content

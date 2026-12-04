@@ -81,8 +81,8 @@ internal static class ActivityLogView
         SourceUiStyle style, Func<string, string> text, Action refresh)
     {
         var button = Views.Button(Views.Label(text("Common_Refresh"), "arrow.clockwise"), refresh)
-            .WithTintColor(style.Appearance.Primary.Light,
-                style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light,
+                style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier("native.activity-log.refresh");
         return button;
     }

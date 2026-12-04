@@ -63,10 +63,10 @@ internal static class PlanCardView
                 ? "checkmark.circle.fill" : ActivitySymbol(card.Activity))
                 .WithForegroundColor(card.IsCompleted
                         ? style.Appearance.Success.Light
-                        : style.Appearance.Primary.Light,
+                        : style.Appearance.PrimaryText.Light,
                     card.IsCompleted
                         ? style.Appearance.Success.Dark
-                        : style.Appearance.Primary.Dark),
+                        : style.Appearance.PrimaryText.Dark),
             description,
             Views.Image("chevron.right")
                 .WithForegroundColor(style.Appearance.SecondaryText.Light,

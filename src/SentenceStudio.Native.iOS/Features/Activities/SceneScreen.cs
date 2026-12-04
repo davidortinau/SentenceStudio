@@ -461,7 +461,7 @@ internal sealed class SceneScreen : IActivityScreen
                 .WithAccessibilityIdentifier($"{item.AccessibilityId}.current"));
         if (selecting)
             marks.Add(Views.Image(item.IsChecked ? "checkmark.circle.fill" : "circle")
-                .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+                .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
                 .WithAccessibilityIdentifier($"{item.AccessibilityId}.checked"));
         if (marks.Count > 0)
         {

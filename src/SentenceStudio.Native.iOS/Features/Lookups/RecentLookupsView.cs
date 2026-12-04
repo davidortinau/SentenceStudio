@@ -115,7 +115,7 @@ internal static class RecentLookupsView
         var face = Views.HStack(
                 Views.Image(adding ? "hourglass" : "plus.circle"),
                 Views.Text(text("Lookups_AddToVocabulary")))
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark);
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark);
         face.Spacing = 6;
         var menu = Views.Menu(face, DestinationButtons(row, add))
             .WithMinimumHeight(SourceUiLayout.MinimumTouchHeight)

@@ -37,8 +37,8 @@ internal static class LearningResourceRowView
                 "Vocabulary List" => "rectangle.stack",
                 "Article" => "doc.text",
                 _ => "folder",
-            }).WithForegroundColor(style.Appearance.Primary.Light,
-                style.Appearance.Primary.Dark);
+            }).WithForegroundColor(style.Appearance.PrimaryText.Light,
+                style.Appearance.PrimaryText.Dark);
         var name = style.Text(Views.Text(title),
                 list ? SourceTextRole.ListTitle : SourceTextRole.Title3,
                 sourceHeading: !list)

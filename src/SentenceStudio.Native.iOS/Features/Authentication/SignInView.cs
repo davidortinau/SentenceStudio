@@ -141,7 +141,7 @@ internal static class SignInView
         input.IsEnabled = enabled;
         var visibility = Views.Button(Views.Image(show ? "eye.slash" : "eye"), toggle)
             .WithButtonStyle(SwiftButtonStyle.Plain)
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityLabel(text(show ? NativeText.HidePassword : NativeText.ShowPassword))
             .WithAccessibilityIdentifier(visibilityId);
         visibility.IsEnabled = enabled;

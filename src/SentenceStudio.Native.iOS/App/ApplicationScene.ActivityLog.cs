@@ -51,7 +51,7 @@ internal sealed partial class ApplicationScene
         ActivityLogView.UpdateToolbar(
             _activityLogToolbar, _app.ActivityLogState, _style);
         Find(_activityLogToolbar, "native.activity-log.refresh")?.WithTintColor(
-            _style.Appearance.Primary.Light, _style.Appearance.Primary.Dark);
+            _style.Appearance.PrimaryText.Light, _style.Appearance.PrimaryText.Dark);
     }
 
     private void DropActivityLogReferences()

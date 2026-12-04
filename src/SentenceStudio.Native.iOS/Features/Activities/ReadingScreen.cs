@@ -276,7 +276,7 @@ internal sealed class ReadingScreen : IActivityScreen
                 .WithPadding(size * 0.25, 2, size * 0.25, 2)
                 .WithSpeechLanguage(word is null ? null : speech);
             if (word?.IsVocabulary == true)
-                labelView.WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+                labelView.WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
                     .WithUnderline();
             else
                 labelView.WithForegroundColor(appearance.Text.Light, appearance.Text.Dark);
