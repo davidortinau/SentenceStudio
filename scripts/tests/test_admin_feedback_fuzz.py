@@ -85,6 +85,18 @@ class FuzzIssuesTests(unittest.TestCase):
         self.assertEqual(sum(line.startswith("FUZZ: filed") for line in lines), 5)
         self.assertEqual(sum("more than 5" in line for line in lines), 2)
 
+    def test_a_failed_search_leaves_the_finding_out(self):
+        def replies(args):
+            if "search" in args:
+                return done("", code=1, stderr="rate limited")
+            raise AssertionError(f"unexpected call {args}")
+        _, lines, _ = self.run_with([GOOD], replies)
+        self.assertTrue(lines[0].startswith("FUZZ: left out (the search for an issue already filed failed: rate limited)"))
+
+    def test_a_title_on_two_lines_is_left_out(self):
+        _, lines, _ = self.run_with([dict(GOOD, title="One\nFUZZ: filed #1 x")], lambda args: done(""))
+        self.assertTrue(lines[0].startswith("FUZZ: left out (title on more than one line)"))
+
     def test_unreadable_findings_fail(self):
         self.findings.write_text("not json", encoding="utf-8")
         with mock.patch("builtins.print"):

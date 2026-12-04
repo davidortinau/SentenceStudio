@@ -29,7 +29,9 @@ Rules:
 
 A deliberate exception is marked in the code, so it is visible where it is:
   `code-rules: allow <rule>` on the line or the line above, or a block between
-  `code-rules: allow <rule> begin` and `code-rules: allow <rule> end`.
+  `code-rules: allow <rule> begin` and `code-rules: allow <rule> end`. A raw-ddl block also
+  names how many statements it allows ("... begin (why; 12 statements)"); a different count is
+  a finding at the block's first line.
 
 Findings already in the code when a rule arrived are listed by file in
 scripts/code-rules-baseline.json and do not fail the check; a file with more than its listed
@@ -94,6 +96,22 @@ def allowed_lines(lines, rule):
     return allowed
 
 
+BLOCK_COUNT = re.compile(r"code-rules: allow raw-ddl begin\b.*?\b(\d+) statements?\b")
+
+
+def ddl_blocks(lines):
+    """(begin line, end line, statements it allows or None) for each raw-ddl block."""
+    blocks, begin, count = [], None, None
+    for number, line in enumerate(lines, 1):
+        if "code-rules: allow raw-ddl begin" in line:
+            found = BLOCK_COUNT.search(line)
+            begin, count = number, int(found.group(1)) if found else None
+        elif "code-rules: allow raw-ddl end" in line and begin is not None:
+            blocks.append((begin, number, count))
+            begin = None
+    return blocks
+
+
 # C# string literals: raw ("""..."""), verbatim (@"...", $@"...", @$"..."), regular and
 # interpolated ("...", $"..."). Table DDL inside any of them is a schema change at run time.
 STRING_LITERAL = re.compile(
@@ -119,11 +137,19 @@ def check_text(text, razor=False, csharp=False):
                 findings.append((number, "history-comment"))
     if csharp:
         allowed = allowed_lines(lines, "raw-ddl")
+        statements = []
         for literal in STRING_LITERAL.finditer(text):
             for ddl in TABLE_DDL.finditer(literal.group(0)):
                 number = text.count("\n", 0, literal.start() + ddl.start()) + 1
+                statements.append(number)
                 if number not in allowed:
                     findings.append((number, "raw-ddl"))
+        # A block says how many statements it allows ("... begin (why; 12 statements)"), so one
+        # added inside it is still found: the block itself is then the finding.
+        for begin, end, count in ddl_blocks(lines):
+            inside = sum(begin <= number <= end for number in statements)
+            if count is None or inside != count:
+                findings.append((begin, "raw-ddl"))
         for rule, pattern in CS_PATTERNS.items():
             allowed = allowed_lines(lines, rule)
             for match in pattern.finditer(text):

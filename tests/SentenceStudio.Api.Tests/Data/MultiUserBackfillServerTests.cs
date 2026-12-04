@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Data;
 
 namespace SentenceStudio.Api.Tests.Data;
@@ -20,9 +19,14 @@ public sealed class MultiUserBackfillServerTests
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql("Host=127.0.0.1;Port=1;Database=unused;Timeout=1;Command Timeout=1"));
         using var provider = services.BuildServiceProvider();
-        var repository = new UserProfileRepository(provider, NullLogger<UserProfileRepository>.Instance);
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // The backfill itself, not EnsureMultiUserBackfillAsync: that one runs once per process
+        // (a static flag other tests set), so it would pass here without running anything.
+        var method = typeof(UserProfileRepository).GetMethod(
+            "BackfillUserProfileIdsAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
-        var backfill = repository.EnsureMultiUserBackfillAsync();
+        var backfill = (Task)method.Invoke(null, [db])!;
 
         await backfill; // throws if it tried the database
         Assert.True(backfill.IsCompletedSuccessfully);

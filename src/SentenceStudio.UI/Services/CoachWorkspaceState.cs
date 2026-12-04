@@ -34,11 +34,6 @@ public sealed partial class CoachWorkspaceState : IDisposable
 
     private readonly ICoachApiClient _client;
 
-    /// <summary>The ways a call to the coach API fails without anything here being wrong: the
-    /// server is unreachable or refused, the call timed out or was cancelled.</summary>
-    private static bool IsServerUnreachable(Exception exception) => exception is
-        HttpRequestException or SentenceStudio.Services.Api.CoachApiException
-        or System.Text.Json.JsonException or TimeoutException or OperationCanceledException;
     private readonly CoachConversationDirectory? _directory;
     // Written on whichever thread a turn's answer came back on, read by the page on its own:
     // see SnapshotList. The same holds for the receipts, evidence and revisions below.
@@ -1348,9 +1343,9 @@ public sealed partial class CoachWorkspaceState : IDisposable
                     IsCancelRequested = cancelled.CancelRequested;
                 }
             }
-            catch (Exception ex) when (IsServerUnreachable(ex))
+            // code-rules: allow empty-catch (the cancel is advisory: Stop releases the UI whatever the server call did)
+            catch (Exception)
             {
-                // Cancel is advisory. Stop must always release the UI.
             }
 
             AbandonRun();
@@ -1365,9 +1360,9 @@ public sealed partial class CoachWorkspaceState : IDisposable
                 timeout.CancelAfter(ServerCancelTimeout);
                 await _client.CancelSessionAsync(sessionId, timeout.Token).ConfigureAwait(false);
             }
-            catch (Exception ex) when (IsServerUnreachable(ex))
+            // code-rules: allow empty-catch (the cancel is advisory: the server's own timeout releases the slot, and Stop releases the UI whatever the call did)
+            catch (Exception)
             {
-                // Cancel is advisory; the server's own timeout releases the slot.
             }
         }
 

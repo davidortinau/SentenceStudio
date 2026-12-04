@@ -104,7 +104,7 @@ public class ProgressMergeProperties
             {
                 var sources = rows.Select((row, i) => { var copy = Copy(row); copy.Id = $"p{i}"; return copy; }).ToArray();
                 foreach (var context in contexts)
-                    context.VocabularyProgressId = sources[Math.Abs(context.Id.GetHashCode()) % sources.Length].Id;
+                    context.VocabularyProgressId = sources[int.Parse(context.Id.AsSpan(1)) % sources.Length].Id;
                 var keeper = new VocabularyProgress { Id = "keeper", UserId = "u", VocabularyWordId = "w",
                     FirstSeenAt = T0.AddDays(90), CreatedAt = T0.AddDays(90), LastPracticedAt = T0 };
 

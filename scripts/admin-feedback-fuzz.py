@@ -34,6 +34,8 @@ def problem_of(finding, shots):
             return f"no {key}"
     if len(finding["title"]) > MAX_TITLE:
         return "title too long"
+    if any(c in finding["title"] for c in "\r\n"):
+        return "title on more than one line"
     steps = finding.get("steps")
     if not isinstance(steps, list) or not steps or not all(isinstance(s, str) and s.strip() for s in steps):
         return "no steps"
@@ -57,9 +59,17 @@ def run(*args):
     return subprocess.run(list(args), capture_output=True, text=True, cwd=HERE.parent)
 
 
+class SearchFailed(Exception):
+    pass
+
+
 def already_filed(title):
-    """The number of an issue with this exact title, or None."""
-    found = run("bash", str(HERE / "admin-feedback-issue.sh"), "search", title)
+    """The number of an issue with this exact title, or None. Raises SearchFailed when GitHub
+    could not be asked: a finding is then left out rather than filed a second time."""
+    words = re.sub(r'["\\]', " ", title).strip()
+    found = run("bash", str(HERE / "admin-feedback-issue.sh"), "search", f'"{words}" in:title')
+    if found.returncode != 0:
+        raise SearchFailed((found.stderr or found.stdout).strip()[:200] or f"exit {found.returncode}")
     for line in found.stdout.splitlines():
         match = re.match(r"#(\d+) \[\w+\] (.*)$", line.strip())
         if match and match.group(2).strip().casefold() == title.strip().casefold():
@@ -102,7 +112,11 @@ def issues(findings_file, shots, release, most):
         if why:
             print(f"FUZZ: left out ({why}) {title}")
             continue
-        number = already_filed(title)
+        try:
+            number = already_filed(title)
+        except SearchFailed as error:
+            print(f"FUZZ: left out (the search for an issue already filed failed: {error}) {title}")
+            continue
         if number is not None:
             print(f"FUZZ: already filed #{number} {title}")
             continue

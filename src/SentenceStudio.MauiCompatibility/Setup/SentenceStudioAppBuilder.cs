@@ -401,7 +401,7 @@ public static class SentenceStudioAppBuilder
             "LearningResource",
         ];
 
-        // code-rules: allow raw-ddl begin (legacy device databases: adds columns a skipped migration left out; see issue 703)
+        // code-rules: allow raw-ddl begin (legacy device databases: adds columns a skipped migration left out; see issue 703; 3 statements)
         private static readonly (string Table, string Column, string AlterSql)[]
             ExistingMobileCompatibilityColumns =
         [

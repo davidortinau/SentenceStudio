@@ -567,6 +567,8 @@ auto_merge() {
 RELEASED=no
 RELEASE_WAITING="$OUT/state/release-waiting"
 FUZZ_DUE="$OUT/state/fuzz-due"
+# Where scripts/admin-feedback-release.sh builds what it deploys (its TREE).
+RELEASE_TREE="${FEEDBACK_RELEASE_TREE:-$HOME/work/copilot-worktrees/SentenceStudio/release}"
 release_at_his_word() {
   local issue found id what out code lines releases="$OUT/state/handled-releases" said="$OUT/state/release-$STAMP.md"
   issue="$(cat "$OUT/state/status-issue" 2>/dev/null)"
@@ -611,9 +613,9 @@ release_at_his_word() {
     || { echo "What came of the release could not be posted on the status issue; it is in this summary."; echo; } >> "$RUN"
   rm -f "$said" "$RELEASE_WAITING"
   # A deploy that went through is used once like a learner would, at the commit it released
-  # (fuzz_stage). The release runs from this checkout, so its HEAD is that commit.
+  # (fuzz_stage): the release builds and deploys from its own worktree, so that worktree's HEAD.
   if [ "$code" = 0 ] && [ "$what" != phone ]; then
-    git -C "$ROOT" rev-parse HEAD > "$FUZZ_DUE.tmp" 2>/dev/null && mv -f "$FUZZ_DUE.tmp" "$FUZZ_DUE"
+    git -C "$RELEASE_TREE" rev-parse HEAD > "$FUZZ_DUE.tmp" 2>/dev/null && mv -f "$FUZZ_DUE.tmp" "$FUZZ_DUE"
   fi
   RELEASED=yes; NOTIFY=yes
 }
@@ -1640,7 +1642,7 @@ rules_changed() {
 
 # A run that died while its session was running (a shutdown, a logout) wrote no summary and
 # posted nothing. The next run says what was lost. The record is "issue <runner's pid> <n>
-# <tree>" or "follow-up <runner's pid> <pr> <ids> <tree>". Returns 1 when that runner is still
+# <tree>", "follow-up <runner's pid> <pr> <ids> <tree>" or "fuzz <runner's pid> 0 <tree>". Returns 1 when that runner is still
 # alive, which means its session is too and no other fix work may start.
 settle_interrupted() {
   local kind pid what ids tree note="$OUT/state/interrupted-$STAMP.tmp" state
@@ -1657,7 +1659,17 @@ settle_interrupted() {
   # A record from before 2026-11-24 names a worktree in the Captain's own folders.
   local kept=no; { [ -e "$tree" ] || { session_places && there "$tree"; }; } && kept=yes
   state="is gone"; [ "$kept" = yes ] && state="is still there"
-  if [ "$kind" = follow-up ]; then
+  if [ "$kind" = fuzz ]; then
+    # Nothing of a fuzz session's is meant to be kept; a worktree it changed anyway stays.
+    if [ "$kept" = yes ] && [ -z "$(as_session git -C "$tree" status --porcelain 2>/dev/null)" ]; then
+      CLONE="$CLONES/${tree##*/}"
+      remove_tree "$tree"
+      as_session /bin/rm -rf "$CLONE" 2>/dev/null
+      CLONE="$CLONES/none"
+      state="was removed"
+    fi
+    { echo "FUZZ: interrupted"; echo; echo "An earlier run ended while its fuzz session after a release was still running. Nothing it found was filed. Its worktree $tree $state."; echo; } >> "$RUN"
+  elif [ "$kind" = follow-up ]; then
     { echo "FIX RESULT: interrupted pull request #$what"; echo; echo "An earlier run ended while its follow-up session on pull request #$what was still running, or just after it. Nothing was posted then. Its worktree $tree $state$([ "$kept" = yes ] && echo ": look at what it holds, then remove it (docs/admin-feedback-check.md, \"A worktree that was kept\")")."; echo; } >> "$RUN"
     name_pass "$ids"
     if [ "$kept" = yes ]; then
@@ -2173,18 +2185,17 @@ fuzz_stage() {
   local sha
   [ -f "$FUZZ_DUE" ] || return 1
   sha="$(cat "$FUZZ_DUE" 2>/dev/null)"
-  rm -f "$FUZZ_DUE"
-  [ "${FEEDBACK_FUZZ:-on}" = off ] && return 1
-  case "$sha" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) ;; *) return 1 ;; esac
-  case "$sha" in *[!0-9a-f]*) return 1 ;; esac
-  if [ "$FIX_ALLOWED" = no ] || [ -f "$INFLIGHT" ]; then
-    { echo "FUZZ: not run after the release of ${sha:0:8}: no session may start in this pass."; echo; } >> "$RUN"
-    return 1
-  fi
+  [ "${FEEDBACK_FUZZ:-on}" = off ] && { rm -f "$FUZZ_DUE"; return 1; }
+  case "$sha" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) ;; *) rm -f "$FUZZ_DUE"; return 1 ;; esac
+  case "$sha" in *[!0-9a-f]*) rm -f "$FUZZ_DUE"; return 1 ;; esac
+  # Waits, still due, for a pass that may start a session (an earlier session is settled by
+  # the fix stage first) and a model that is not at its limit.
+  [ "$FIX_ALLOWED" = no ] || [ -f "$INFLIGHT" ] && return 1
   if ! choose_model "" strong; then
-    { echo "FUZZ: not run after the release of ${sha:0:8}: $FIX_MODEL_STRONG and $FIX_MODEL_PLAIN are both at their usage limit."; echo; } >> "$RUN"
+    { echo "FUZZ: waiting to run after the release of ${sha:0:8}: $FIX_MODEL_STRONG and $FIX_MODEL_PLAIN are both at their usage limit."; echo; } >> "$RUN"
     return 1
   fi
+  rm -f "$FUZZ_DUE"
   if ! session_ready; then
     { echo "FUZZ: not run after the release of ${sha:0:8}: $SESSION_ERROR."; echo; } >> "$RUN"
     NOTIFY=yes; FAILED=yes
@@ -2206,6 +2217,7 @@ fuzz_stage() {
     NOTIFY=yes; FAILED=yes
     return 0
   fi
+  printf 'fuzz %s 0 %s\n' "$$" "$tree" > "$INFLIGHT"
   status
   prompt="Run the fuzz pass after the release of commit $sha. First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fuzz.md (the copies on main): together they are your instructions, and the second says what to do and where you stop. You are in a detached git worktree at that commit: change nothing in it, commit nothing, push nothing, and open no issue or pull request. Write your findings to the file $findings and their screenshots into the folder $shots. Aim to finish within 25 minutes; the session is stopped at 30. Your final reply's first line must be exactly \"RESULT: fuzzed <number of findings>\" or \"RESULT: failed\"."
   started=$(date +%s)
@@ -2240,10 +2252,11 @@ fuzz_stage() {
   if [ -n "$(as_session git -C "$tree" status --porcelain 2>/dev/null)" ]; then
     { echo "FUZZ: the worktree $tree has changes and was left as it is."; echo; } >> "$RUN"
   else
-    sgit worktree remove --force "$tree" >/dev/null 2>&1
+    remove_tree "$tree"
     as_session /bin/rm -rf "$CLONE" "$shots" "$findings" 2>/dev/null
   fi
   CLONE="$CLONES/none"
+  rm -f "$INFLIGHT"
   NOTIFY=yes
   return 0
 }

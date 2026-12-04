@@ -84,6 +84,15 @@ class CSharpRuleTests(unittest.TestCase):
         self.assertEqual(self.check(verbatim), ["raw-ddl"])
         self.assertEqual(self.check(raw), ["raw-ddl"])
 
+    def test_a_block_allows_exactly_the_statements_it_names(self):
+        def block(count, statements):
+            body = "".join(f'Run("ALTER TABLE t{i} ADD COLUMN x");\n' for i in range(statements))
+            return f"// code-rules: allow raw-ddl begin (legacy; {count})\n{body}// code-rules: allow raw-ddl end\n"
+        self.assertEqual(self.check(block("2 statements", 2)), [])
+        self.assertEqual(self.check(block("2 statements", 3)), ["raw-ddl"])
+        self.assertEqual(self.check(block("1 statement", 1)), [])
+        self.assertEqual(self.check(block("no count", 1)), ["raw-ddl"])
+
     def test_ddl_words_outside_a_string_are_not(self):
         self.assertEqual(self.check("// we never ALTER TABLE here\nvar x = 1;\n"), [])
 

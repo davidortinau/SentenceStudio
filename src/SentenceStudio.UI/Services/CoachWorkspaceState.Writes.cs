@@ -414,9 +414,9 @@ public sealed partial class CoachWorkspaceState
         {
             throw;
         }
-        catch (Exception ex) when (IsServerUnreachable(ex))
+        // code-rules: allow empty-catch (a refresh is optional: the card stays as the server last said, and a failure must not end the circuit from a click)
+        catch (Exception)
         {
-            // The card stays as the server last said; a guess would be worse than a few seconds' age.
         }
     }
 
