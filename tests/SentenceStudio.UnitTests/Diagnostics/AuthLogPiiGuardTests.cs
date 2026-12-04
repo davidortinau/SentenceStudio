@@ -38,7 +38,6 @@ public class AuthLogPiiGuardTests
     [
         Path.Combine("src", "SentenceStudio.Shared", "Services", "ConsoleEmailSender.cs"),
         Path.Combine("src", "SentenceStudio.Shared", "Services", "SmtpEmailSender.cs"),
-        Path.Combine("src", "SentenceStudio.Shared", "Data", "DataRecoveryService.cs"),
         Path.Combine("src", "SentenceStudio.AppLib", "Services", "IdentityAuthService.cs"),
         Path.Combine("src", "SentenceStudio.UI", "Pages", "LoginPage.razor"),
         Path.Combine("src", "SentenceStudio.UI", "Pages", "RegisterPage.razor"),

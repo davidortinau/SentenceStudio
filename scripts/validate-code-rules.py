@@ -15,10 +15,6 @@ Rules:
   pending-model-changes  Ignoring PendingModelChangesWarning: the check that a model change has
                its migration (AGENTS.md, Data, owners and migrations).
   singleton-dbcontext  A DbContext registered as a singleton (AGENTS.md, Product rules).
-  data-recovery-on  enable_automatic_data_recovery set to true: ask the Captain first; the
-               incident and its safeguards are at the top of
-               tests/SentenceStudio.UnitTests/Data/DataRecoveryServiceTests.cs
-               (AGENTS.md, Data, owners and migrations).
   history-comment  A date or a dated attribution in a comment ("Captain, 2026-11-14"): the commit
                and the pull request carry history; a comment says why the code is as it is
                (AGENTS.md, Working style).
@@ -68,7 +64,6 @@ MESSAGES = {
     "raw-ddl": "a schema change outside a migration; write an EF migration for both providers",
     "pending-model-changes": "do not ignore PendingModelChangesWarning; add the missing migration",
     "singleton-dbcontext": "a DbContext is scoped or made by a factory, never a singleton",
-    "data-recovery-on": "automatic data recovery stays off (the cross-tenant incident); ask the Captain",
     "global-json": "global.json is developer-specific; remove it from git (it is in .gitignore)",
     "history-comment": "no dates or dated attributions in comments; keep the reason, the commit keeps the history",
 }
@@ -77,7 +72,6 @@ CS_PATTERNS = {
     # Ignored, or logged instead of thrown: either way the missing migration ships.
     "pending-model-changes": re.compile(r"\b(Ignore|Log)\([^;]*?PendingModelChangesWarning", re.S),
     "singleton-dbcontext": re.compile(r"AddSingleton<\s*\w*DbContext\s*>"),
-    "data-recovery-on": re.compile(r"\"enable_automatic_data_recovery\"\s*[,:]\s*true"),
 }
 
 

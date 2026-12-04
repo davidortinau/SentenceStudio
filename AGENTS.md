@@ -141,9 +141,7 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - **Owner scoping:** every read, write, sync, export, media, preference, history, Sam and
   background operation resolves the owner from the trusted user scope, and passes the active
   user ID. An absent owner means no data and no write, logged; never an unfiltered query, never a
-  guessed owner. Prove two-user isolation with real database tests. No automatic orphan recovery
-  without the Captain's approval in that turn and the safeguards in
-  `docs/engineering-guide-full.md` ("DataRecoveryService").
+  guessed owner. Prove two-user isolation with real database tests.
 - **Migrations:** a shared schema change has both PostgreSQL and SQLite migrations
   (`.squad/skills/ef-dual-provider-migrations/SKILL.md`, `scripts/validate-migration-attributes.sh`,
   `scripts/validate-mobile-migrations.sh`), proven in `__EFMigrationsHistory` on scratch SQLite.

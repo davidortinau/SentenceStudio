@@ -211,10 +211,6 @@ Rules:
 - Never fall through to an unfiltered query.
 - Applies to read AND write paths: write methods with no active user should refuse, not create orphan rows.
 
-**DataRecoveryService gates (NON-NEGOTIABLE — see RCA `.squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md`):**
-- `DataRecoveryService.RecoverOrphanedDataAsync` must pass three safeguards before any UPDATE/DELETE runs: (1) email mismatch abort — orphan `UserProfile.Email` != new user's email means a different human, not a server-wipe recovery; (2) temporal sanity abort — orphan data older than the new account's `CreatedAt` by >1 day is temporally impossible (and if the new user's profile has not yet synced locally but orphan timestamps exist, this is also an ABORT — defense in depth); (3) first-run gate — per-user preference `_data_recovery_complete_{userId}="true"` makes the service one-shot per account. Email addresses in the abort warning log are masked (`dav***@ortinau.com`). If any safeguard fails, abort and log `[OrphanRecovery] ABORTED` at Warning.
-- Calling `RecoverOrphanedDataAsync` is additionally gated by the `enable_automatic_data_recovery` preference flag (default `false`) in `IdentityAuthService.StoreTokens`. Flip to `true` only after a confirmed server wipe.
-
 This rule applies to every repository, every method, every PR. If you're touching a repository, audit it before declaring the task done.
 
 ## Pre-completion checklist — the `Verified:` line
