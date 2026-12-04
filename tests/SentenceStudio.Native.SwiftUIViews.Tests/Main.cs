@@ -1095,6 +1095,41 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         Assert(Find(creating, "native.vocabulary.edit.translation.check") is null);
         Assert(used == 0 && checkedNow == 0);
     }),
+    // Issue 511: a check's result refills the terms card; the two term fields stay the same
+    // views, since a replaced field is a new SwiftUI view and loses the keyboard.
+    ("Word editor: a translation check's result refills the terms card without replacing its term fields (issue 511)", () =>
+    {
+        var open = WordState(history: false);
+        SwiftView? slot = null;
+        var actions = WordActions(registerSection: (section, view) =>
+        {
+            if (section == VocabularyEditSection.Terms)
+                slot = view;
+        }) with { CheckTranslation = () => { }, UseSuggestedTranslation = () => { } };
+        using var page = VocabularyWordEditView.Page(open, style, key => key, actions);
+        var terms = slot ?? throw new Exception("The terms card was not registered.");
+        var fields = new[] { terms.Children[0], terms.Children[1] };
+        var fieldIds = fields.Select(field => field.AccessibilityIdentifier).ToArray();
+        var suggestion = new VocabularyTranslationCheckState(false,
+            VocabularyTranslationCheckOutcome.Suggestion, "따라 말하다", "do",
+            "to repeat (after someone)", "It means saying something after another person.",
+            VocabularyTranslationCheckState.LanguageOf(open.Draft!));
+        var checkedWord = open with
+        {
+            Draft = open.Draft! with { TargetTerm = "따라 말하다" }, TranslationCheck = suggestion
+        };
+        VocabularyWordEditView.RefillTermsActions(terms, checkedWord, style, key => key, actions);
+        Assert(terms.Children.Count > 2 && ReferenceEquals(terms.Children[0], fields[0])
+            && ReferenceEquals(terms.Children[1], fields[1]));
+        Assert(Find(terms, "native.vocabulary.edit.translation.result") is not null);
+        Assert(Find(terms, "native.vocabulary.edit.translation.use") is not null);
+        Assert(terms.Children.Count(row => row.AccessibilityIdentifier == "native.vocabulary.edit.duplicates") == 1);
+        // A second result replaces the first one's rows, not adds to them.
+        VocabularyWordEditView.RefillTermsActions(terms, open, style, key => key, actions);
+        Assert(ReferenceEquals(terms.Children[0], fields[0]) && ReferenceEquals(terms.Children[1], fields[1]));
+        Assert(Find(terms, "native.vocabulary.edit.translation.result") is null);
+        Assert(terms.Children.Count(row => row.AccessibilityIdentifier == "native.vocabulary.edit.translation.check") == 1);
+    }),
     // Captain 2026-11-10: the source's Reference Sentences were missing from the editor.
     ("Word editor: Reference Sentences have Generate, the add row, suggestions and sentences core first", () =>
     {

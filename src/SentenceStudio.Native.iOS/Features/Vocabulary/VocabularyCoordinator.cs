@@ -542,7 +542,11 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
         else if (section == VocabularyEditSection.Progress)
             card = VocabularyWordEditView.ProgressCard(detail, state, style, Text, actions);
         else if (section == VocabularyEditSection.Terms)
-            card = VocabularyWordEditView.TermsCard(state, style, Text, actions);
+        {
+            // The term fields stay mounted: replacing one takes the keyboard from the learner.
+            VocabularyWordEditView.RefillTermsActions(slot, state, style, Text, actions);
+            return true;
+        }
         else
             card = VocabularyWordEditView.ResourceCard(detail, state, style, Text, actions);
         // The card is a Section: its rows and header move into the mounted Section, which
