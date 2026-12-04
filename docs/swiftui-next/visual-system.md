@@ -1,8 +1,9 @@
 # Released iOS visual system and its Next mapping
 
 Source of truth: the released old-bridge iOS head. Every path is under `src/`.
-Acceptance: each Next screen must match the released screen in the same theme,
-mode and font scale (see `parity/`).
+Goal: each Next screen is restyled toward the released screen in the same
+theme, mode and font scale. The pairs in `parity/` record progress and every
+difference found. Only Captain accepts parity.
 
 ## 1. Appearance selection
 

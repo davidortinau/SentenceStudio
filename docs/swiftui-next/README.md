@@ -55,12 +55,13 @@ root `Theme` (palette with `@role` colors, theme fonts, `FontScale`) and the typ
 button, card and row roles from the source catalog; `AppearanceComponent` is the
 Settings > Appearance screen on Next.
 
-On package `.6` the slice 1-3 screens, Skills, Vocabulary (list, word,
+On packages `.6`-`.8` the slice 1-3 screens, Skills, Vocabulary (list, word,
 duplicates), Minimal Pairs, Appearance and the slice 8 Settings/Profile screens
 use the theme palette, theme fonts, Bootstrap buttons, cards and row surfaces.
 The tab bar is hidden on pushed pages, as in the source.
-Before/after pairs against the released old-bridge build, and every remaining
-difference with its blocking gap: `parity/README.md`.
+Before/after pairs against the released old-bridge build, and every
+difference found: `parity/README.md`. Every pair is progress, not accepted
+parity; only Captain accepts parity.
 
 Verified on the dedicated simulator (Debug): a theme, mode or text-size change
 restyles the running app (tab bar included) and is kept after a relaunch
@@ -97,100 +98,64 @@ Closed by `.7` (package commit `d575853a`, adoption in commit
   source. Sign-in Return does not move focus in the source, so it is unchanged.
 - Evidence: `parity/README.md`, "Dialogs, menus and secure fields (`.7`)".
 
+API adopted in `.8` (package commit `ba047a34`, adoption in commits `20a76af7`
+and `4cb866e6`). This is progress toward the released app, not parity; only
+Captain accepts parity:
+
+- `SwipeActions`: Vocabulary list rows (Delete, asks first), Vocabulary word
+  resource Remove, Skills rows and Minimal Pairs rows (Delete). The Minimal
+  Pairs ellipsis button is removed.
+- Page search (`SearchEnabled`, `SearchText`, `SearchPrompt`, `SearchTokens`,
+  `SearchSuggestedTokens`): Vocabulary (with filter tokens; the `TextField`
+  work-around is removed), Skills and Minimal Pairs.
+- `NavigationSubtitle`: Vocabulary "{n} word(s)", Skills "{n} skill profile(s)"
+  and Minimal Pairs "{n} pair(s)"; the caption rows are removed.
+- `TextEditor`: the Vocabulary mnemonic story and the skill description.
+- `HScroll`: the Vocabulary word badge row. `FitStack`: the Minimal Pairs tile
+  row and action rows.
+- `Toast`: Minimal Pairs create and delete notices.
+- Accessibility (`AccessibilityText`, `AccessibilitySelected`,
+  `AccessibilityHidden`, `Announcement`, `SpeechLanguage` `ko-KR`): Vocabulary
+  list, word and duplicates; Minimal Pairs; Register password rules;
+  Onboarding step dots, name field and language rows; Profile Save.
+- Evidence: `parity/README.md`, "Package `.8` pairs".
+
 Open:
 
-- R12: a disabled tinted `borderedProminent` button draws gray (still open on
-  `.7`).
+- R12: a disabled tinted `borderedProminent` button draws gray.
 - `IsEnabled` on a `DialogAction`: the source Profile delete alert keeps Delete
-  disabled (`SettingsPagesComponents.cs:15`); on Next it looks enabled and only
-  closes the alert (no delete). The old build also draws it enabled.
-
-- The segmented Picker and the large navigation title use the system font
-  (known `.6` gap; the runtime does not use a UIKit appearance proxy).
+  disabled (`Next/SettingsPagesComponents.cs:15`); on Next it looks enabled and
+  only closes the alert (no delete). The old build also draws it enabled.
+- System font: the segmented Picker and the large navigation title use the
+  system font. Picker and Toggle row labels use the theme font; the released
+  app uses the system font. The runtime adds a per-control font opt-out in
+  `.9`; until then the labels keep the theme font.
 - Navigation title display mode: the source uses an inline title on every
-  pushed page (`App/ApplicationScene.Activities.cs:73,212`); Next shows a large
-  title.
-- Button accessibility label: icon-only buttons (Shadowing Play
-  `Next/ShadowingComponent.cs:168`, Quiz prompt info) keep a title.
+  pushed page (`App/ApplicationScene.Activities.cs:73,212`); some Next pages
+  show a large title.
+- Icon-only `ActionButton`: Shadowing Play keeps its title
+  (`Next/ShadowingComponent.cs:12`).
 - Strikethrough and opacity on a completed plan card
   (`Next/DashboardSections.cs:220`).
-- R10: `ByteImage` rendered and failed callbacks (Quiz photo).
-- `BottomInset` (pinned footer), the Shadowing waveform, `StackingWhenTooWide`
-  and a flow layout (`Next/ReadingComponent.cs:9-18`,
-  `Next/ShadowingComponent.cs:9-15`); `HorizontalGrid`
-  (`Next/VocabularyWordComponent.cs:650`).
-- `Searchable` (Vocabulary and Library search). Vocabulary uses a controlled
-  `TextField` in a `Section`, without filter tokens
-  (`Next/VocabularyListComponent.cs:59,601`).
+- R10: `ByteImage` rendered and failed callbacks (Quiz photo,
+  `Next/NextApplicationController.Study.cs:296`).
+- Reading and Shadowing (`Next/ReadingComponent.cs:9`,
+  `Next/ShadowingComponent.cs:9`): flow layout, `BottomInset`, word-panel sheet,
+  scroll-to anchor, waveform, adjustable action. `Toast` and `SpeechLanguage`
+  exist in `.8` but are not adopted in Reading yet.
+- `.8` limits seen on the simulator: swipe buttons have no accessibility label
+  (source "Delete {label}") and use the id `<key>.swipe.<id>` (source
+  `{id}.delete`); the `TextEditor` takes its accessibility label from the
+  placeholder and its background cannot be hidden; `Toast` has no kind prefix;
+  on iOS 26 a search moves the field to the top and hides the navigation bar;
+  selecting a token clears typed text.
 - PhotosPicker and WebView (slice 4).
-- Slice 6 Vocabulary (all marked `// Waits for Next runtime:` in
-  `Next/Vocabulary*.cs`; R11 `Menu` and R13 dialogs are closed by `.7`):
-  - `SwipeRow` (swipe actions): list row Study/Delete and resource Remove
-    (`VocabularyListComponent.cs:382`, `VocabularyWordComponent.cs:815`).
-  - Multi-line text editor (`TextEditor`) for the mnemonic story
-    (`VocabularyWordComponent.cs:375`).
-  - Navigation subtitle (`VocabularyListComponent.cs:51`); the count shows in a
-    caption section.
-  - Accessibility label, selected trait and announcement
-    (`VocabularyListComponent.cs:347,415`, `VocabularyWordComponent.cs:199,266`,
-    `VocabularyDuplicatesComponent.cs:186`).
-  - R2 surfaces and a horizontal grid for badges
-    (`VocabularyWordComponent.cs:634`); R1-R4 for duplicate rows
-    (`VocabularyDuplicatesComponent.cs:13`).
-  - Not ported on Next yet: Recent lookups (`VocabularyListComponent.cs:123`)
-    and Choose My Own study from a row (`VocabularyListComponent.cs:406`).
-  - Evidence (Debug, `.5`, dedicated simulator): `slice6/vocab-list.png`,
-    `vocab-search.png`, `vocab-filter.png`, `vocab-edit.png`, `vocab-edited.png`,
-    `vocab-relaunch.png`, `vocab-relaunch-tag.png`, `vocab-add.png`,
-    `vocab-added.png`, `vocab-added-row.png`, `vocab-delete-confirm.png`,
-    `vocab-deleted.png`, `vocab-duplicates.png`.
-- Slice 6 Minimal Pairs (all marked `// Waits for Next runtime:` in
-  `Next/MinimalPairsComponents.cs`):
-  - `Searchable`: the list search is a controlled `TextField` (`:55,130`).
-  - `SwipeRow`: row Study/Delete show from the row's ellipsis button (`:55,338`).
-  - Delete asks in an `Alert` (closed by `.7`).
-  - Navigation subtitle "{n} pair(s)"; the count shows in a caption (`:122`).
-  - Toast overlay: success/info notices show inline as a caption (`:17`).
-  - Accessibility label, selected trait, speech language `ko-KR`, and `Hidden`
-    (keep the checkmark space) (`:304,325,386,521`).
-  - R1/R12: rounded tile surfaces with a coloured border, and a disabled tinted
-    tile. Tiles stay enabled and a `CanSelect` guard ignores late taps
-    (`:521,656`).
-  - Stack the tile row when it is too wide (`:521`).
-  - The source has no edit-pair page and no Study plan type for Minimal Pairs.
-    Choose My Own and Library quick-add launch are not ported on Next yet.
-  - Evidence (Debug, `.5`, dedicated simulator): `slice6/pairs-library-row.png`,
-    `pairs-empty.png`, `pairs-create.png`, `pairs-list.png`,
-    `pairs-relaunch-count.png`, `pairs-session.png`,
-    `pairs-session-audio-notice.png`, `pairs-feedback.png`, `pairs-summary.png`,
-    `pairs-delete-sheet.png`, `pairs-deleted.png`,
-    `pairs-relaunch-after-delete.png`. The isolated API did not answer
-    `/api/v1/speech/synthesize` within 10 s, so the audio notice shows and no
-    playback was heard.
-- Slice 8 Account, Onboarding, Profile and Settings (all marked
-  `// Waits for Next runtime:`):
-  - R2/R4 symbol tint: Register envelope and password-rule icons; the rule text
-    carries the Success/Danger color (`Next/AccountComponents.cs:74`).
-  - Accessibility label on each password-rule row (`AccountComponents.cs:75`),
-    on the current onboarding step dot and name field
-    (`OnboardingComponent.cs:15`), and "Save profile" on Save
-    (`SettingsPagesComponents.cs:17`).
-  - R3/R4 centered rows and hidden row backgrounds for the onboarding start
-    button, Back/Next pair and step dots; R2 tint for progress markers
-    (`OnboardingComponent.cs:13`).
-  - Accessibility selected trait on the chosen language row
-    (`OnboardingComponent.cs:241`).
-  - `Picker` `IsEnabled` and the Profile delete dialog are closed by `.7`.
-  - Onboarding is not a paged `TabView` in the source either; no new gap.
-  - Coach (Sam) row is not ported: Sam is not on Next yet.
-  - Evidence (Debug, `.5`, dedicated simulator, isolated API): `slice8/`
-    `settings-home.png`, `learning-mode-practice-led.png`, `about-whats-new.png`,
-    `profile-saved.png`, `profile-relaunch.png`, `profile-delete-confirm.png`,
-    `sign-out.png`, `register-validation.png`, `register-success.png` (opens
-    onboarding), `onboarding-welcome.png`, `onboarding-native.png`,
-    `onboarding-name.png`, `onboarding-preferences.png`, `onboarding-finish.png`,
-    `onboarding-shell.png`, `forgot-sent.png`, `signin-restored.png`,
-    `learning-mode-reopen.png`.
+- Not ported on Next yet (product scope): Vocabulary Recent lookups
+  (`Next/VocabularyListComponent.cs:103`), Choose My Own from a Vocabulary row
+  swipe (`:350`) or a Minimal Pairs row, Sam (coach row and tab).
+
+Earlier evidence (Debug, `.5`, dedicated simulator) stays in `slice6/` and
+`slice8/`.
 
 ## Baseline and evidence
 
