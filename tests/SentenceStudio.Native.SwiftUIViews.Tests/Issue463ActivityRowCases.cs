@@ -9,8 +9,9 @@ using SentenceStudio.Native.iOS.Styling;
 using Views = Microsoft.SwiftUI.SwiftUI;
 
 // Issue 463, the rows of buttons an activity screen shows during a round, drawn at a phone's
-// widths (330 and 402 points) at the default and the largest app text size, in English and
-// Korean, each in the room its page leaves it (the screen less the page's gutter on each side).
+// widths (330 and 402 points; Minimal Pairs' row also at 320) at the default and the largest
+// app text size, in English and Korean, each in the room its page leaves it (the screen less
+// the page's gutter on each side).
 //
 // Three rows did not fit and are taken from the real screens (the screen's own private builder,
 // run on a screen made without its presenter, which a round's words and audio would need):
@@ -80,25 +81,34 @@ static class Issue463ActivityRowCases
                 var host = new ActivityScreenHost(null!, Words, () => { }, _ => { }, () => { }, null, CancellationToken.None);
 
                 // Minimal Pairs, from the real screen: side by side where the two fit at their
-                // own widths, one under the other where they do not, each on one line.
-                var pairs = (MinimalPairsScreen)RuntimeHelpers.GetUninitializedObject(typeof(MinimalPairsScreen));
-                typeof(MinimalPairsScreen).GetField("_host", Private)!.SetValue(pairs, host);
-                var session = new NativeMinimalPairsSessionState(false, TotalTrials: 10,
-                    Left: new NativeMinimalPairTile("a", "불"), Right: new NativeMinimalPairTile("b", "풀"),
-                    SelectedWordId: "a");
-                using (var page = (SwiftView)typeof(MinimalPairsScreen).GetMethod("RenderSession", Private)!
-                    .Invoke(pairs, [new NativeMinimalPairsState(NativePhase.Ready, Session: session), session, look])!)
+                // own widths, one under the other where they do not, each on one line. The pair
+                // fits in 330 points at every size, so it is also drawn in 320 (an iPad app in
+                // Slide Over or a third of Split View), where in English at the largest text
+                // size it has to stack.
+                foreach (var pairsScreen in screen == 330d ? new[] { 320d, screen } : [screen])
                 {
-                    var name = $"Minimal Pairs, Replay and Check answer {at}";
-                    var row = Parent(page, NativeMinimalPairsAccess.Replay)
-                        ?? throw new Exception($"{name}: the session has no button {NativeMinimalPairsAccess.Replay}.");
-                    if (row.Kind != "hstack" || row.Children.Count != 2)
-                        throw new Exception($"{name}: Replay is no longer in a row of two; draw the row it is in now.");
-                    var (oneRow, stacked, right, line) = Measured(box, row, room, name);
-                    lines.Add(line);
-                    if (!right)
-                        wrong.Add(line);
-                    (pairsOneRow, pairsStacked) = (pairsOneRow + (oneRow ? 1 : 0), pairsStacked + (stacked ? 1 : 0));
+                    var pairsLook = new SourceUiStyle(SourceUiAppearance.FromSelection(
+                        AppearanceSelection.Default.WithFontScale(scale)), pairsScreen);
+                    var pairsRoom = pairsScreen - 2 * SourceUiLayout.PageGutter(pairsScreen);
+                    var pairs = (MinimalPairsScreen)RuntimeHelpers.GetUninitializedObject(typeof(MinimalPairsScreen));
+                    typeof(MinimalPairsScreen).GetField("_host", Private)!.SetValue(pairs, host);
+                    var session = new NativeMinimalPairsSessionState(false, TotalTrials: 10,
+                        Left: new NativeMinimalPairTile("a", "불"), Right: new NativeMinimalPairTile("b", "풀"),
+                        SelectedWordId: "a");
+                    using (var page = (SwiftView)typeof(MinimalPairsScreen).GetMethod("RenderSession", Private)!
+                        .Invoke(pairs, [new NativeMinimalPairsState(NativePhase.Ready, Session: session), session, pairsLook])!)
+                    {
+                        var name = $"Minimal Pairs, Replay and Check answer ({language}, text size {scale:0.##}, {pairsScreen} points)";
+                        var row = Parent(page, NativeMinimalPairsAccess.Replay)
+                            ?? throw new Exception($"{name}: the session has no button {NativeMinimalPairsAccess.Replay}.");
+                        if (row.Kind != "hstack" || row.Children.Count != 2)
+                            throw new Exception($"{name}: Replay is no longer in a row of two; draw the row it is in now.");
+                        var (oneRow, stacked, right, line) = Measured(box, row, pairsRoom, name);
+                        lines.Add(line);
+                        if (!right)
+                            wrong.Add(line);
+                        (pairsOneRow, pairsStacked) = (pairsOneRow + (oneRow ? 1 : 0), pairsStacked + (stacked ? 1 : 0));
+                    }
                 }
 
                 // Shadowing, from the real screen (the second of three sentences, so Previous
