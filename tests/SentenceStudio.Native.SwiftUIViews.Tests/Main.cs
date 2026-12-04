@@ -1130,6 +1130,46 @@ RecentLookupsState Ready(params RecentLookupRow[] rows) =>
         Assert(Find(terms, "native.vocabulary.edit.translation.result") is null);
         Assert(terms.Children.Count(row => row.AccessibilityIdentifier == "native.vocabulary.edit.translation.check") == 1);
     }),
+    // Review of #730: the kept fields must show a draft the browser changed (Use Suggested
+    // Translation), and must not be written when only a result arrives.
+    ("Word editor: Use Suggested Translation shows the suggestion in the kept native term field, and a result alone leaves typed text (issue 511)", () =>
+    {
+        var open = WordState(history: false);
+        SwiftView? slot = null;
+        var actions = WordActions(registerSection: (section, view) =>
+        {
+            if (section == VocabularyEditSection.Terms)
+                slot = view;
+        }) with { CheckTranslation = () => { }, UseSuggestedTranslation = () => { } };
+        using var page = VocabularyWordEditView.Page(open, style, key => key, actions);
+        var terms = slot ?? throw new Exception("The terms card was not registered.");
+        var native = Find(terms, "native.vocabulary.edit.native") ?? throw new Exception("The native term field is missing.");
+        var target = Find(terms, "native.vocabulary.edit.target") ?? throw new Exception("The target term field is missing.");
+        // The learner types; the draft follows, as the browser does.
+        native.Text = "do it";
+        var typed = open with { Draft = open.Draft! with { NativeTerm = "do it" } };
+        var suggestion = new VocabularyTranslationCheckState(false,
+            VocabularyTranslationCheckOutcome.Suggestion, typed.Draft!.TargetTerm, "do it",
+            "to repeat (after someone)", "It means saying something after another person.",
+            VocabularyTranslationCheckState.LanguageOf(typed.Draft!));
+        var withResult = typed with { TranslationCheck = suggestion };
+        VocabularyWordEditView.RefillTermsActions(terms, withResult, style, key => key, actions);
+        Assert(ReferenceEquals(Find(terms, "native.vocabulary.edit.native"), native) && native.Text == "do it");
+        Assert(Find(terms, "native.vocabulary.edit.translation.use") is not null);
+        // Use Suggested Translation: the draft (what Save stores) holds the suggestion.
+        var applied = withResult with
+        {
+            Draft = withResult.Draft! with { NativeTerm = "to repeat (after someone)" },
+            TranslationCheck = VocabularyTranslationCheckState.Empty
+        };
+        var targetText = target.Text;
+        VocabularyWordEditView.RefillTermsActions(terms, applied, style, key => key, actions);
+        Assert(ReferenceEquals(Find(terms, "native.vocabulary.edit.native"), native)
+            && ReferenceEquals(Find(terms, "native.vocabulary.edit.target"), target));
+        Assert(native.Text == applied.Draft!.NativeTerm && native.Text == "to repeat (after someone)");
+        Assert(target.Text == targetText);
+        Assert(Find(terms, "native.vocabulary.edit.translation.result") is null);
+    }),
     // Captain 2026-11-10: the source's Reference Sentences were missing from the editor.
     ("Word editor: Reference Sentences have Generate, the add row, suggestions and sentences core first", () =>
     {

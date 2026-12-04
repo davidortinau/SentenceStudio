@@ -216,12 +216,16 @@ internal static partial class VocabularyWordEditView
     /// Draws the terms card's rows after its two term fields again in the mounted card, and
     /// leaves the fields themselves in place: a field that is replaced is a new SwiftUI view and
     /// loses the keyboard and the cursor, which a Check Translation result arriving while the
-    /// learner types would otherwise take.
+    /// learner types would otherwise take. A field whose text is not the draft's (Use Suggested
+    /// Translation changed the draft) is set to it; typed text already is the draft, so it is
+    /// not written again.
     /// </summary>
     internal static void RefillTermsActions(
         SwiftView slot, VocabularyBrowserEdit state, SourceUiStyle style,
         Func<string, string> text, VocabularyEditActions actions)
     {
+        ShowDraftTerm(slot, "native.vocabulary.edit.target", state.Draft!.TargetTerm);
+        ShowDraftTerm(slot, "native.vocabulary.edit.native", state.Draft.NativeTerm);
         while (slot.Children.Count > TermFieldCount)
         {
             var previous = slot.Children[TermFieldCount];
@@ -231,6 +235,18 @@ internal static partial class VocabularyWordEditView
         foreach (var row in TermsActionRows(state, style, text, actions))
             slot.Add(row);
     }
+
+    private static void ShowDraftTerm(SwiftView slot, string id, string term)
+    {
+        if (FindInput(slot, id) is { } input
+            && !string.Equals(input.Text, term, StringComparison.Ordinal))
+            input.Text = term;
+    }
+
+    private static SwiftView? FindInput(SwiftView view, string id) =>
+        view.AccessibilityIdentifier == id
+            ? view
+            : view.Children.Select(child => FindInput(child, id)).FirstOrDefault(found => found is not null);
 
     /// <summary>The target and native term fields, the first rows of the terms card.</summary>
     private const int TermFieldCount = 2;
