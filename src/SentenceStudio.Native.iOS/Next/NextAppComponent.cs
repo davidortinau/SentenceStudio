@@ -7,6 +7,12 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly NextApplicationController _controller;
     private readonly ReadinessComponent _readiness;
     private readonly SignInComponent _signIn;
+    private readonly RegisterComponent _register;
+    private readonly ForgotPasswordComponent _forgot;
+    private readonly OnboardingComponent _onboarding;
+    private readonly ProfileComponent _profile;
+    private readonly LearningModeComponent _learningMode;
+    private readonly AboutComponent _about;
     private readonly QuizSettingsComponent _quiz;
     private readonly AppearanceComponent _appearance;
     private readonly QuizComponent _vocabQuiz;
@@ -25,8 +31,14 @@ internal sealed class NextAppComponent : Component, IDisposable
     {
         _controller = controller;
         _readiness = new ReadinessComponent(controller);
-        // Password recovery and registration screens arrive in slice 8 (onboarding).
-        _signIn = new SignInComponent(controller, PasswordField, forgotPassword: null, createAccount: null);
+        _signIn = new SignInComponent(controller, PasswordField, forgotPassword: controller.OpenRecovery,
+            createAccount: controller.OpenRegister);
+        _register = new RegisterComponent(controller);
+        _forgot = new ForgotPasswordComponent(controller);
+        _onboarding = new OnboardingComponent(controller);
+        _profile = new ProfileComponent(controller);
+        _learningMode = new LearningModeComponent(controller);
+        _about = new AboutComponent(controller);
         _quiz = new QuizSettingsComponent(() => controller.Settings, NextApplicationController.Text,
             controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
         _appearance = new AppearanceComponent(() => controller.Style, () => controller.Settings,
@@ -59,7 +71,23 @@ internal sealed class NextAppComponent : Component, IDisposable
             }]
             : IsWaitingForSync ? [new ComponentHost("native.auth.sync", _readiness)]
             : _controller.HasAuthenticatedShell ? [Shell()]
-            : [new ComponentHost("native.auth.signin", _signIn)]
+            : _controller.IsOnboardingRoute ? [new ComponentHost("native.onboarding.host", _onboarding)]
+            : [AccountEntry()]
+    };
+
+    // Source ApplicationScene: Sign In, Create Account and Reset Password replace each other.
+    private ComponentHost AccountEntry() => _controller.AccountEntry switch
+    {
+        NextAccountEntry.Register => new ComponentHost("native.auth.register", _register),
+        NextAccountEntry.Recovery => new ComponentHost("native.auth.recovery", _forgot),
+        _ => new ComponentHost("native.auth.signin", _signIn),
+    };
+
+    private Component AccountComponent => _controller.AccountEntry switch
+    {
+        NextAccountEntry.Register => _register,
+        NextAccountEntry.Recovery => _forgot,
+        _ => _signIn,
     };
 
     // Source ApplicationScene.InstallTabs: Study, Library and Settings in a tab bar, each with its
@@ -252,6 +280,10 @@ internal sealed class NextAppComponent : Component, IDisposable
                 Title = text("Settings_Title"),
                 Children =
                 [
+                    new Section("native.settings.profile.section")
+                    {
+                        Children = [ProfileRow()],
+                    },
                     new Section("native.shell.settings")
                     {
                         Children =
@@ -270,25 +302,36 @@ internal sealed class NextAppComponent : Component, IDisposable
                                 IsEnabled = !_controller.IsBusy,
                                 Action = _controller.OpenVoiceQuiz,
                             },
+                            new ActionButton("native.settings.row.learning-mode")
+                            {
+                                Title = text("LearningMode_Title"),
+                                Symbol = "slider.horizontal.3",
+                                IsEnabled = !_controller.IsBusy,
+                                Action = _controller.OpenLearningMode,
+                            },
                         ],
                     },
-                    new Section("native.shell.account")
+                    new Section("native.settings.about.section")
                     {
-                        Children = [new ActionButton("native.shell.signout")
+                        Children = [new ActionButton("native.settings.row.about")
                         {
-                            Title = text("Nav_Logout"),
-                            Symbol = "rectangle.portrait.and.arrow.right",
+                            Title = text("Settings_AboutSection"),
+                            Symbol = "info.circle",
                             IsEnabled = !_controller.IsBusy,
-                            Action = _controller.SignOut,
+                            Action = _controller.OpenAbout,
                         }],
                     },
                 ],
             }],
             Path = _controller.SettingsPage switch
             {
+                NativeSettingsPage.Profile => [new ComponentHost("native.settings.profile.host", _profile)],
                 NativeSettingsPage.Appearance =>
                     [new ComponentHost("native.settings.appearance.host", _appearance)],
                 NativeSettingsPage.VoiceQuiz => [new ComponentHost("native.settings.host", _quiz)],
+                NativeSettingsPage.LearningMode =>
+                    [new ComponentHost("native.settings.learning-mode.host", _learningMode)],
+                NativeSettingsPage.About => [new ComponentHost("native.settings.about.host", _about)],
                 _ => [],
             },
             PathChanged = count =>
@@ -296,6 +339,34 @@ internal sealed class NextAppComponent : Component, IDisposable
                 if (count == 0 && _controller.SettingsPage is not null)
                     _controller.CloseVoiceQuiz();
             },
+        };
+    }
+
+    // Source SettingsView ProfileRow: the learner's name and language pair, opening Profile.
+    private Button ProfileRow()
+    {
+        var text = NextApplicationController.Text;
+        const string id = "native.settings.profile";
+        var summary = _controller.ProfileSummary;
+        var name = string.IsNullOrWhiteSpace(summary?.Name) ? text("Nav_Profile") : summary.Value.Name;
+        var pair = summary is { } value
+            ? NativeProfileSummaryText.LanguagePair(value.Native, value.Target, text) : null;
+        var lines = new List<Element> { new Text(id + ".name") { Value = name } };
+        if (pair is not null)
+            lines.Add(new Caption(id + ".languages") { Value = pair });
+        return new Button(id)
+        {
+            IsEnabled = !_controller.IsBusy,
+            Action = _controller.OpenProfile,
+            Children = [new HStack(id + ".label")
+            {
+                Children =
+                [
+                    new Symbol(id + ".icon") { Name = "person.crop.circle.fill" },
+                    new VStack(id + ".text") { Children = [.. lines] },
+                    new Spacer(id + ".spacer"),
+                ],
+            }],
         };
     }
 
@@ -380,10 +451,14 @@ internal sealed class NextAppComponent : Component, IDisposable
                 _controller.Activity!.Component.Render("activity");
             else if (_controller.IsQuizOpen)
                 _vocabQuiz.Render("quiz");
-            if (_controller.SettingsPage == NativeSettingsPage.Appearance)
-                _appearance.Render("appearance");
-            else if (_controller.SettingsPage == NativeSettingsPage.VoiceQuiz)
-                _quiz.Render("settings");
+            switch (_controller.SettingsPage)
+            {
+                case NativeSettingsPage.Appearance: _appearance.Render("appearance"); break;
+                case NativeSettingsPage.VoiceQuiz: _quiz.Render("settings"); break;
+                case NativeSettingsPage.Profile: _profile.Render("profile"); break;
+                case NativeSettingsPage.LearningMode: _learningMode.Render("learning-mode"); break;
+                case NativeSettingsPage.About: _about.Render("about"); break;
+            }
             if (_controller.Skills is { } skills)
             {
                 _skillsList.Render("skills");
@@ -407,8 +482,10 @@ internal sealed class NextAppComponent : Component, IDisposable
                     (vocabulary.IsCreatingWord ? _wordAdd : _wordEdit).Render("vocabulary-word");
             }
         }
+        else if (_controller.IsOnboardingRoute)
+            _onboarding.Render("onboarding");
         else
-            _signIn.Render("sign-in");
+            AccountComponent.Render("account");
         Render("application");
     }
 

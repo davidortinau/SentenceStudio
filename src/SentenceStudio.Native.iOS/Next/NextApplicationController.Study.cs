@@ -87,15 +87,18 @@ internal sealed partial class NextApplicationController
                     DashboardStarterErrorKey = "Dashboard_StarterCreateFailed";
                     return;
                 }
-                // Waits for slice 3 (onboarding): the source sends a learner with no target
-                // language to onboarding; until that page exists the message asks for it.
                 if (string.IsNullOrWhiteSpace(profile.TargetLanguage))
                 {
-                    DashboardStarterErrorKey = "NativeResources_SetTargetLanguage";
+                    // Source Index.razor:804-811: no target language sends the learner to onboarding.
+                    if (!await RouteToOnboardingForMissingTargetLanguageAsync())
+                        DashboardStarterErrorKey = "NativeResources_SetTargetLanguage";
                     return;
                 }
                 var created = await _services.Provider.GetRequiredService<NativeResourcePresenter>()
                     .CreateStarterAsync(_lifetime.Token);
+                if (created.ErrorKey == "NativeResources_SetTargetLanguage"
+                    && await RouteToOnboardingForMissingTargetLanguageAsync())
+                    return;
                 if (created.Result is NativeResourceMutationResult.Success
                     or NativeResourceMutationResult.AlreadyPresent)
                 {

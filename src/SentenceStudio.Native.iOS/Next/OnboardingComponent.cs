@@ -1,0 +1,300 @@
+using System.Globalization;
+using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
+
+namespace SentenceStudio.Native.iOS.Next;
+
+/// <summary>
+/// First-run onboarding (source Features/Onboarding/OnboardingView and Onboarding.razor): six
+/// steps on the shared NativeAuthPresenter onboarding calls. The steps are pages of one Form
+/// (source too), not a paged TabView.
+/// </summary>
+/// <remarks>
+/// Waits for Next runtime: centered rows and hidden row backgrounds (R3/R4) for the start
+/// button, the Back/Next pair and the step dots; symbol tint (R2) for the progress markers;
+/// accessibility label "{n} / 6" on the current step dot and on the name field.
+/// </remarks>
+internal sealed class OnboardingComponent(NextApplicationController controller) : Component
+{
+    private const string Screen = "native.onboarding.screen";
+
+    protected override Element Body()
+    {
+        var text = NextApplicationController.Text;
+        // The draft loads for this owner first; the root keeps its key on this path too.
+        if (!controller.IsOnboardingShown)
+            return new Form(Screen)
+            {
+                Children = [new Section("native.onboarding.loading.section")
+                {
+                    Children = [new Progress("native.onboarding.loading") { Title = text("Common_Loading") }],
+                }],
+            };
+        var style = controller.Style;
+        var appearance = controller.Appearance;
+        var busy = controller.IsBusy;
+        var step = controller.OnboardingStep;
+        var draft = controller.OnboardingDraft;
+        var sections = new List<Element>
+        {
+            new Section("native.onboarding.heading.section")
+            {
+                Children = [style.Text("native.onboarding.heading", text(step switch
+                {
+                    0 => "Onboarding_Welcome",
+                    1 => "Onboarding_NativeLanguage",
+                    2 => "Onboarding_TargetLanguage",
+                    3 => "Onboarding_YourName",
+                    4 => "Onboarding_LearningPreferences",
+                    _ => "Onboarding_AllSet",
+                }), step == 0 ? SourceTextRole.Display : SourceTextRole.Title1, heading: true)],
+            },
+        };
+        var notices = new List<Element>();
+        if (controller.Auth.HasPendingSync)
+            notices.Add(style.Text("native.onboarding.sync.pending",
+                $"{text("DebugHealth_CoreSync")}: {text("DebugHealth_Pending")}", SourceTextRole.Body2,
+                NextTextTone.Secondary));
+        if (controller.OnboardingErrorKey is { } error)
+            notices.Add(style.Text("native.onboarding.error", text(error), SourceTextRole.Body2,
+                NextTextTone.Danger));
+        if (notices.Count > 0)
+            sections.Add(new Section("native.onboarding.notices") { Children = [.. notices] });
+
+        switch (step)
+        {
+            case 0:
+                sections.Add(Intro(style, text("Onboarding_SetupJourney")));
+                sections.Add(new Section("native.onboarding.start.section")
+                {
+                    Children = [new ActionButton("native.onboarding.start")
+                    {
+                        Title = text("Onboarding_GetStarted"),
+                        Style = "borderedProminent",
+                        IsEnabled = !busy,
+                        Action = controller.NextOnboardingStep,
+                    }],
+                });
+                break;
+            case 1:
+                sections.Add(Languages("native", NativeOnboardingOptions.NativeLanguages,
+                    draft.NativeLanguage, busy, language => controller.ChooseOnboardingLanguage(true, language)));
+                break;
+            case 2:
+                sections.Add(Languages("target", NativeOnboardingOptions.TargetLanguages,
+                    draft.TargetLanguage, busy, language => controller.ChooseOnboardingLanguage(false, language)));
+                break;
+            case 3:
+                sections.Add(new Section("native.onboarding.name.section")
+                {
+                    Children = [new TextField("native.onboarding.name")
+                    {
+                        Placeholder = text("Onboarding_EnterName"),
+                        Value = draft.Name,
+                        IsEnabled = !busy,
+                        Changed = name => controller.ChangeOnboardingDraft(controller.OnboardingDraft with { Name = name }),
+                    }],
+                });
+                if (controller.OnboardingNamesLoading)
+                    sections.Add(new Section("native.onboarding.names.section")
+                    {
+                        Children = [new HStack("native.onboarding.names.loading")
+                        {
+                            Children =
+                            [
+                                new Progress("native.onboarding.names.progress"),
+                                style.Text("native.onboarding.names.loading.label",
+                                    text("Onboarding_GeneratingNames"), SourceTextRole.Body2, NextTextTone.Secondary),
+                            ],
+                        }],
+                    });
+                else if (!controller.OnboardingNames.IsDefaultOrEmpty)
+                    sections.Add(new Section("native.onboarding.names.section")
+                    {
+                        Title = text("Onboarding_OrChooseSuggested"),
+                        Children = [.. controller.OnboardingNames.Select((name, index) =>
+                            (Element)new ActionButton($"native.onboarding.names.{index}")
+                            {
+                                Title = name,
+                                IsEnabled = !busy,
+                                Action = () => controller.ChooseOnboardingName(name),
+                            })],
+                    });
+                break;
+            case 4:
+                sections.Add(Preferences(text, draft, busy));
+                break;
+            default:
+                sections.Add(Intro(style, text("Onboarding_CreateStarterContent")));
+                if (busy)
+                {
+                    string[] keys = controller.OnboardingCreatingStarter
+                        ? ["Onboarding_SavingProfile", "Onboarding_GeneratingVocab", "Onboarding_CreatingSkillProfile"]
+                        : ["Onboarding_SavingProfile"];
+                    var done = controller.OnboardingStepsDone;
+                    sections.Add(new Section("native.onboarding.steps")
+                    {
+                        Children = [.. keys.Select((key, index) =>
+                        {
+                            var id = $"native.onboarding.progress.{index}";
+                            Element marker = index == done
+                                ? new Progress(id + ".marker")
+                                : new Symbol(id + ".marker")
+                                {
+                                    Name = index < done ? "checkmark.circle.fill" : "circle"
+                                };
+                            return (Element)new HStack(id)
+                            {
+                                Children = [marker, style.Text(id + ".label", text(key), SourceTextRole.Body2)],
+                            };
+                        })],
+                    });
+                }
+                else
+                {
+                    sections.Add(new Section("native.onboarding.finish.section")
+                    {
+                        Children = [new ActionButton("native.onboarding.finish.starter")
+                        {
+                            Title = text("Onboarding_CreateStarter"),
+                            Style = "borderedProminent",
+                            Action = () => controller.FinishOnboarding(true),
+                        }],
+                    });
+                    sections.Add(new Section("native.onboarding.skip.section")
+                    {
+                        Children = [new ActionButton("native.onboarding.finish.skip")
+                        {
+                            Title = text("Onboarding_SkipSetup"),
+                            Action = () => controller.FinishOnboarding(false),
+                        }],
+                    });
+                }
+                break;
+        }
+
+        if (step is > 0 and < NextApplicationController.OnboardingSteps - 1)
+            sections.Add(new Section("native.onboarding.navigation")
+            {
+                Children = [new HStack("native.onboarding.navigation.row")
+                {
+                    Children =
+                    [
+                        new ActionButton("native.onboarding.back")
+                        {
+                            Title = text("Onboarding_Back"),
+                            Style = "bordered",
+                            IsEnabled = !busy,
+                            Action = controller.BackOnboardingStep,
+                        },
+                        new ActionButton("native.onboarding.next")
+                        {
+                            Title = text("Onboarding_Next"),
+                            Style = "borderedProminent",
+                            IsEnabled = controller.CanGoNextOnboarding,
+                            Action = controller.NextOnboardingStep,
+                        },
+                    ],
+                }],
+            });
+
+        sections.Add(new Section("native.onboarding.progress.section")
+        {
+            Children = [new HStack("native.onboarding.progress")
+            {
+                Children = [.. Enumerable.Range(0, NextApplicationController.OnboardingSteps).Select(index =>
+                    (Element)style.Dot(index == step ? "native.onboarding.step" : $"native.onboarding.dot.{index}",
+                        index == step ? appearance.Primary : appearance.InactiveStepDot, 8))],
+            }],
+        });
+        sections.Add(new Section("native.onboarding.signout.section")
+        {
+            Children = [new ActionButton("native.onboarding.signout")
+            {
+                Title = text("Nav_Logout"),
+                Symbol = "arrow.left.square",
+                IsEnabled = !busy,
+                Action = controller.SignOut,
+            }],
+        });
+        return new Form(Screen) { Children = [.. sections] };
+    }
+
+    private static Section Intro(NextStyle style, string value) => new("native.onboarding.intro.section")
+    {
+        Children = [style.Text("native.onboarding.intro", value, SourceTextRole.Body1)],
+    };
+
+    private static Section Languages(string kind, IEnumerable<string> languages, string selected,
+        bool busy, Action<string> choose) => new($"native.onboarding.{kind}.section")
+    {
+        Children = [.. languages.Select(language =>
+        {
+            var id = $"native.onboarding.{kind}.{language}";
+            var row = new List<Element>
+            {
+                new Text(id + ".title") { Value = language },
+                new Spacer(id + ".spacer"),
+            };
+            if (selected == language)
+                row.Add(new Symbol(id + ".selected") { Name = "checkmark" });
+            // Waits for Next runtime: accessibility selected trait on the chosen row.
+            return (Element)new Button(id)
+            {
+                Style = "plain",
+                IsEnabled = !busy,
+                Action = () => choose(language),
+                Children = [new HStack(id + ".row") { Children = [.. row] }],
+            };
+        })],
+    };
+
+    private Section Preferences(Func<string, string> text, NativeOnboardingDraft draft, bool busy)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        // A stored length outside the options (saved by another client) stays, first.
+        var minutes = NativeOnboardingOptions.SessionMinutes.ToList();
+        if (!minutes.Contains(draft.PreferredSessionMinutes))
+            minutes.Insert(0, draft.PreferredSessionMinutes);
+        // Waits for Next runtime: Picker IsEnabled; a change while busy is ignored instead.
+        return new Section("native.onboarding.preferences")
+        {
+            Children =
+            [
+                new Picker("native.onboarding.minutes")
+                {
+                    Title = text("Onboarding_StudyDuration"),
+                    Style = "menu",
+                    Options = [.. minutes.Select(value => new PickerOption
+                    {
+                        Value = value.ToString(CultureInfo.InvariantCulture),
+                        Title = $"{value.ToString(culture)} {text("PlanMinutesLabel")}",
+                    })],
+                    Selection = draft.PreferredSessionMinutes.ToString(CultureInfo.InvariantCulture),
+                    Changed = value =>
+                    {
+                        if (!busy && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                                out var chosen) && minutes.Contains(chosen))
+                            controller.ChangeOnboardingDraft(controller.OnboardingDraft with
+                            {
+                                PreferredSessionMinutes = chosen
+                            });
+                    },
+                },
+                new Picker("native.onboarding.level")
+                {
+                    Title = text("Onboarding_TargetLevel"),
+                    Style = "menu",
+                    Options = [.. NativeOnboardingOptions.CefrLevels.Select(value =>
+                        new PickerOption { Value = value, Title = value })],
+                    Selection = draft.TargetCefrLevel,
+                    Changed = value =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(value))
+                            controller.ChangeOnboardingDraft(controller.OnboardingDraft with { TargetCefrLevel = value });
+                    },
+                },
+            ],
+        };
+    }
+}

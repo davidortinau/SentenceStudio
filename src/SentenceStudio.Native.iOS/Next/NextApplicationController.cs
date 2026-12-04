@@ -142,12 +142,14 @@ internal sealed partial class NextApplicationController : IDisposable
         if (_auth is null)
             throw new InvalidOperationException("Authentication has not initialized.");
         CloseSettings();
+        CloseSettingsPages(force: true);
         // Sign Out is on the Settings tab, so a Study page can still be open.
         // Save it while the owner is still active.
         await SaveOpenStudyAsync();
         Auth = await _auth.SignOutAsync(_lifetime.Token);
         Password = string.Empty;
         ShowPassword = false;
+        LeaveOnboardingIfDone();
     });
 
     internal void OpenVoiceQuiz() => OpenSettingsPage(NativeSettingsPage.VoiceQuiz);
@@ -223,16 +225,20 @@ internal sealed partial class NextApplicationController : IDisposable
         if (!HasAuthenticatedShell)
         {
             CloseSettings();
+            CloseSettingsPages(force: true);
             CloseLibrary();
             CloseStudy();
         }
         else
             StartDashboardIfNeeded();
+        LeaveOnboardingIfDone();
+        StartOnboardingIfNeeded();
         Publish();
     }
 
     private void CloseSettings()
     {
+        CloseSettingsPages(force: false);
         if (_settings is not { } settings)
             return;
         _settings = null;
@@ -258,6 +264,11 @@ internal sealed partial class NextApplicationController : IDisposable
             await action();
             // Every way into the shell (restore, sign-in, readiness retry) ends here.
             await LoadDashboardIfNeededAsync();
+            // Every way into onboarding (sign-in, registration, restore) ends here too.
+            LeaveOnboardingIfDone();
+            await EnterOnboardingIfNeededAsync();
+            if (HasAuthenticatedShell && _profileSummary?.Owner != Auth.UserId)
+                await RefreshProfileSummaryAsync();
         }
         catch (OperationCanceledException) when (_disposed)
         {
@@ -346,6 +357,8 @@ internal sealed partial class NextApplicationController : IDisposable
         _disposed = true;
         _lifetime.Cancel();
         CloseSettings();
+        CloseSettingsPages(force: true);
+        ResetOnboardingNames();
         CloseLibrary();
         ReleaseActivity();
         CloseQuiz();

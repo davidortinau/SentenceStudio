@@ -132,6 +132,34 @@ and the items below wait for package `.6`.
     `pairs-relaunch-after-delete.png`. The isolated API did not answer
     `/api/v1/speech/synthesize` within 10 s, so the audio notice shows and no
     playback was heard.
+- Slice 8 Account, Onboarding, Profile and Settings (all marked
+  `// Waits for Next runtime:`):
+  - R2/R4 symbol tint: Register envelope and password-rule icons; the rule text
+    carries the Success/Danger color (`Next/AccountComponents.cs:74`).
+  - Accessibility label on each password-rule row (`AccountComponents.cs:75`),
+    on the current onboarding step dot and name field
+    (`OnboardingComponent.cs:15`), and "Save profile" on Save
+    (`SettingsPagesComponents.cs:17`).
+  - R3/R4 centered rows and hidden row backgrounds for the onboarding start
+    button, Back/Next pair and step dots; R2 tint for progress markers
+    (`OnboardingComponent.cs:13`).
+  - Accessibility selected trait on the chosen language row
+    (`OnboardingComponent.cs:241`).
+  - `Picker` `IsEnabled`: onboarding preferences and Profile pickers ignore a
+    change while busy (`OnboardingComponent.cs:259`,
+    `SettingsPagesComponents.cs:16,297`).
+  - R13 `confirmationDialog`: Profile delete uses a `Sheet`
+    (`SettingsPagesComponents.cs:15`).
+  - Onboarding is not a paged `TabView` in the source either; no new gap.
+  - Coach (Sam) row is not ported: Sam is not on Next yet.
+  - Evidence (Debug, `.5`, dedicated simulator, isolated API): `slice8/`
+    `settings-home.png`, `learning-mode-practice-led.png`, `about-whats-new.png`,
+    `profile-saved.png`, `profile-relaunch.png`, `profile-delete-confirm.png`,
+    `sign-out.png`, `register-validation.png`, `register-success.png` (opens
+    onboarding), `onboarding-welcome.png`, `onboarding-native.png`,
+    `onboarding-name.png`, `onboarding-preferences.png`, `onboarding-finish.png`,
+    `onboarding-shell.png`, `forgot-sent.png`, `signin-restored.png`,
+    `learning-mode-reopen.png`.
 
 ## Baseline and evidence
 
