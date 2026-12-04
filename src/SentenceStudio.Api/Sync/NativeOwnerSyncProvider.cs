@@ -121,7 +121,7 @@ internal sealed class NativeOwnerSyncProvider(
             await command.ExecuteNonQueryAsync(ct);
         }
 
-        // Only the server decides word owners (Captain 2026-11-06): a word the device creates is
+        // Only the server decides word owners: a word the device creates is
         // recorded to the authenticated learner, its creator; a stored word keeps its stored
         // owner (the placement below applies only the learner's own). A client value never
         // decides it: it could blank a stored owner or name someone else.
@@ -844,7 +844,7 @@ internal sealed class NativeOwnerSyncProvider(
     }
 
     /// <summary>
-    /// The owner's rows that decide what else a device may hold (Captain 2026-11-06: "There is
+    /// The owner's rows that decide what else a device may hold ("There is
     /// no reason for a mobile device to sync any data for another user/owner than the one logged
     /// in."): their resources, the words recorded to them (whether or not a resource links them),
     /// their progress on those words, and their minimal pairs of two such words. Before, a device got the words its owner's resources

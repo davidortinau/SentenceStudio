@@ -71,7 +71,6 @@ namespace SentenceStudio.Services
                 });
             }
 
-            //Debug.WriteLine(prompt);
 
             try
             {

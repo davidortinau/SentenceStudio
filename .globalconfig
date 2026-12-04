@@ -1,0 +1,19 @@
+is_global = true
+
+# Quality gates (docs/quality-gates.md). A global analyzer config applies to every file a project
+# compiles, including the C# Razor generates from .razor files, which .editorconfig sections do
+# not reach. Each rule here is an error, so the build stops on a new case; the message says what to
+# do instead. Add a rule here, not a sentence to AGENTS.md.
+
+# A banned API (BannedSymbols*.txt).
+dotnet_diagnostic.RS0030.severity = error
+# A log message must be a constant template, not an interpolated or concatenated string.
+dotnet_diagnostic.CA2254.severity = error
+# async void outside an event handler: an exception in it ends the app.
+dotnet_diagnostic.AsyncFixer03.severity = error
+# The other AsyncFixer rules stay warnings (held by the warning ratchet); an unneeded async/await
+# is only a suggestion.
+dotnet_diagnostic.AsyncFixer01.severity = suggestion
+# Blazor's "StateHasChanged is unnecessary" (BL0012): a redundant render costs nothing, and removing
+# one risks a missed render where the method is also called outside an event handler.
+dotnet_diagnostic.BL0012.severity = suggestion

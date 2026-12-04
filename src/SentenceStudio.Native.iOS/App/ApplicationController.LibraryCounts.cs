@@ -7,7 +7,7 @@ using SentenceStudio.Services;
 namespace SentenceStudio.Native.iOS.App;
 
 /// <summary>
-/// The Library list's counts (Captain 2026-11-13: "Still missing counts"). Resources keeps the
+/// The Library list's counts ("Still missing counts"). Resources keeps the
 /// count its list read; the other rows read one COUNT each, for the signed-in owner only: when
 /// Library shows (again only after a sync brought rows, as Resources reads), and always when one
 /// of its pages closes or a Skills change finishes.

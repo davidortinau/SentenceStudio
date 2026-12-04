@@ -651,7 +651,7 @@ public sealed class NativeMinimalPairsPresenter(
                 return refused;
             if (_list.IsLoading)
                 return State;
-            // A message stays until the learner's next action (Captain, 2026-11-02).
+            // A message stays until the learner's next action.
             if (_page == NativeMinimalPairsPage.List)
                 _notices = [];
             command();

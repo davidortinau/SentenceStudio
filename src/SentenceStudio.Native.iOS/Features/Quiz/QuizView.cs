@@ -55,7 +55,7 @@ internal static class QuizView
         var countsFooter = false;
         // Like the source quiz, no sync caption: pending writes are still recorded and
         // retried by the presenter, and connection failures show through ErrorKey
-        // (Captain, 2026-11-06).
+        //.
         if (state.Phase == NativePhase.Loading && state.Sentence is null)
         {
             items.Add(Views.IndeterminateProgress(text("Common_Loading"))
@@ -112,7 +112,7 @@ internal static class QuizView
                         continueAfterSentence, actions.SentenceFocusChanged);
                     break;
                 }
-                // Issue 254 (Captain, 2026-11-20): "I was correct" shares Submit's row, so the
+                // Issue 254: "I was correct" shares Submit's row, so the
                 // correction fits above the keyboard on a landscape phone.
                 var besideSubmit = state is {
                     Phase: NativePhase.Feedback, Mode: "Text", RequiresCorrection: true }
@@ -244,7 +244,7 @@ internal static class QuizView
         Action? markKnown = null)
     {
         var actions = new List<SwiftView>();
-        // docs/known-words-plan.md (Captain 2026-11-14): a secondary toolbar item, offered for
+        // docs/known-words-plan.md: a secondary toolbar item, offered for
         // every question in Learner-led and always enabled.
         if (markKnown is not null && state.CanMarkKnown)
             actions.Add(Views.Button(Views.Label(text("Vocabulary_MarkKnown"), "checkmark.circle"),

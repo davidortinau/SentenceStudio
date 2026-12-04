@@ -766,7 +766,7 @@ else
         }
     }
 
-    private async void SetMode(bool todaysPlan)
+    private async Task SetMode(bool todaysPlan)
     {
         if (isTodaysPlanMode == todaysPlan) return;
         isTodaysPlanMode = todaysPlan;
@@ -1479,7 +1479,7 @@ else
                 await jsModule.InvokeVoidAsync("destroyTomSelect", "skillSelect");
                 await jsModule.DisposeAsync();
             }
-            catch { }
+            catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
         }
         dotNetRef?.Dispose();
     }

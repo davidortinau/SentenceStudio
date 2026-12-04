@@ -105,7 +105,7 @@ internal sealed class SkillsCoordinator : IDisposable
             _listFeedbackIsError, _listBusy, _search);
 
     /// <summary>
-    /// The search field (Captain 2026-11-13: a search field like the other Library lists):
+    /// The search field (a search field like the other Library lists):
     /// narrows the loaded skills by title or description as the learner types.
     /// </summary>
     internal void SetSearch(string value)
@@ -568,7 +568,7 @@ internal sealed class SkillsCoordinator : IDisposable
             : Task.FromResult(false);
 
     /// <summary>
-    /// The editor's Archive or Restore (Captain 2026-11-13: the detail toolbar offers the
+    /// The editor's Archive or Restore (the detail toolbar offers the
     /// row's actions too). The editor stays open with its unsaved text; only the archive flag
     /// changes.
     /// </summary>

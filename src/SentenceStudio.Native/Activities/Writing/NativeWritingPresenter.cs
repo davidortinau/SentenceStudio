@@ -108,7 +108,7 @@ public sealed class NativeWritingPresenter(
                 return State;
             var word = NativeShownTerm.Of(_blocks[index].TargetLanguageTerm);
             _draft = string.IsNullOrEmpty(_draft) ? word : $"{_draft} {word}";
-            // A message stays until the learner's next action (Captain, 2026-11-02).
+            // A message stays until the learner's next action.
             _notices = [];
             return PublishReady();
         }
@@ -135,7 +135,7 @@ public sealed class NativeWritingPresenter(
             if (_state.Phase != NativePhase.Ready)
                 return State;
             Shuffle();
-            // A message stays until the learner's next action (Captain, 2026-11-02).
+            // A message stays until the learner's next action.
             _notices = WritingActivityVocabularyFilter.CanOfferNewBlocks(_vocabulary)
                 ? []
                 : [new(NativeMessageKind.Info, NativeWritingText.NoMoreVocabulary)];
@@ -608,7 +608,7 @@ public sealed class NativeWritingPresenter(
             if (_vocabulary.Count == 0)
                 return Empty(null);
             Shuffle();
-            // A message stays until the learner's next action (Captain, 2026-11-02).
+            // A message stays until the learner's next action.
             _notices = [];
             return PublishReady();
         }

@@ -23,6 +23,9 @@ namespace SentenceStudio.Services.Api;
 /// conversation down with it. A new call site that forgets the options is a call site that is
 /// strict again, which is why the read path funnels through a single
 /// <see cref="ReadAsync{T}"/> helper instead of calling <c>ReadFromJsonAsync</c> per method.
+/// The one exception is the availability read, which the NativeAOT dashboard makes: it uses
+/// <see cref="CoachJsonContext.AvailabilityResponse"/>, the same options with source-generated
+/// metadata.
 /// </para>
 /// <para>
 /// It is deliberately the client's options and not the server's. The API keeps strict binding, so
@@ -69,7 +72,14 @@ public sealed class CoachApiClient : ICoachApiClient
 
         await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
-        return await ReadAsync<CoachAvailabilityResponse>(response, cancellationToken).ConfigureAwait(false)
+        if (response.Content.Headers.ContentLength == 0)
+        {
+            return Unavailable();
+        }
+
+        // The source-generated context, because the dashboard reads this on the NativeAOT heads.
+        return await response.Content.ReadFromJsonAsync(
+                CoachJsonContext.AvailabilityResponse, cancellationToken).ConfigureAwait(false)
             ?? Unavailable();
     }
 

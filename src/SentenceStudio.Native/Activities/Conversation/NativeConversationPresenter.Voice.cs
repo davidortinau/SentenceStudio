@@ -11,7 +11,7 @@ namespace SentenceStudio.Native;
 /// partner. Spoken turns join the same thread as typed turns, so the chat can continue in text
 /// afterwards. Like the demo, voice turns are not graded or scored and nothing is saved.
 ///
-/// Voice starts by having the partner read its last message aloud (Captain, 2026-11-06: "read the
+/// Voice starts by having the partner read its last message aloud ("read the
 /// initial message not add a new message"); the session leaves that turn's transcript out, so the
 /// spoken line stays the existing bubble.
 /// The pace menu sets the partner's speaking speed and the pause before it answers; both are kept

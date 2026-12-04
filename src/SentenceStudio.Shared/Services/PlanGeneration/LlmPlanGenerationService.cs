@@ -47,7 +47,7 @@ public class LlmPlanGenerationService : ILlmPlanGenerationService
     {
         try
         {
-            _logger.LogInformation("🎯 Starting plan generation with deterministic builder");
+            _logger.LogInformation("Starting plan generation with deterministic builder");
 
             // Step 1: Generate deterministic plan (90% of work - fast, reliable, pedagogically sound)
             // Phase B: userProfileId left null so the builder falls back to the
@@ -58,18 +58,18 @@ public class LlmPlanGenerationService : ILlmPlanGenerationService
 
             if (planSkeleton == null)
             {
-                _logger.LogWarning("❌ Deterministic plan builder returned null");
+                _logger.LogWarning("Deterministic plan builder returned null");
                 return null;
             }
 
-            _logger.LogInformation("✅ Deterministic plan built: {ActivityCount} activities, {Minutes}min total",
+            _logger.LogInformation("Deterministic plan built: {ActivityCount} activities, {Minutes}min total",
                 planSkeleton.Activities.Count, planSkeleton.TotalMinutes);
-            _logger.LogInformation("📚 Primary resource: {ResourceTitle} (ID: {ResourceId})",
+            _logger.LogInformation("Primary resource: {ResourceTitle} (ID: {ResourceId})",
                 planSkeleton.PrimaryResource.Title, planSkeleton.PrimaryResource.Id);
 
             if (planSkeleton.VocabularyReview != null)
             {
-                _logger.LogInformation("📝 Vocab review: {WordCount} words (~{Minutes}min)",
+                _logger.LogInformation("Vocab review: {WordCount} words (~{Minutes}min)",
                     planSkeleton.VocabularyReview.WordCount, planSkeleton.VocabularyReview.EstimatedMinutes);
             }
 
@@ -91,14 +91,14 @@ public class LlmPlanGenerationService : ILlmPlanGenerationService
                 Narrative = planSkeleton.Narrative
             };
 
-            _logger.LogInformation("✅ Plan ready with {ActivityCount} activities", response.Activities.Count);
-            _logger.LogInformation("💡 Rationale: {Rationale}", response.Rationale);
+            _logger.LogInformation("Plan ready with {ActivityCount} activities", response.Activities.Count);
+            _logger.LogInformation("Rationale: {Rationale}", response.Rationale);
 
             return response;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Plan generation failed");
+            _logger.LogError(ex, "Plan generation failed");
             return null;
         }
     }

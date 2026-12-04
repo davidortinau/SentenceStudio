@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace SentenceStudio.Services.Plans;
 
@@ -33,6 +35,7 @@ internal static class PlanFactsSerializer
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = false,
+        TypeInfoResolver = PlanFactsJsonContext.Default,
     };
 
     /// <summary>
@@ -44,7 +47,13 @@ internal static class PlanFactsSerializer
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         WriteIndented = false,
+        TypeInfoResolver = PlanFactsJsonContext.Default,
     };
+
+    // Source-generated metadata (NativeAOT has no reflection JSON); the options above still
+    // decide the names, so the wire format is unchanged.
+    private static JsonTypeInfo<T> WriteInfo<T>() => (JsonTypeInfo<T>)WriteOptions.GetTypeInfo(typeof(T));
+    private static JsonTypeInfo<T> ReadInfo<T>() => (JsonTypeInfo<T>)ReadOptions.GetTypeInfo(typeof(T));
 
     /// <summary>The source of a focus set the planner derived.</summary>
     public const string PlannerFocusSource = "deterministic-srs";
@@ -60,7 +69,7 @@ internal static class PlanFactsSerializer
         {
             VocabularyIds = normalized,
             Source = source,
-        }, WriteOptions);
+        }, WriteInfo<FocusVocabularyFactsDto>());
     }
 
     /// <summary>The source of a focus set the learner chose through Sam ("study food words").</summary>
@@ -76,7 +85,7 @@ internal static class PlanFactsSerializer
             return false;
         try
         {
-            var facts = JsonSerializer.Deserialize<FocusVocabularyFactsDto>(json, ReadOptions);
+            var facts = JsonSerializer.Deserialize(json, ReadInfo<FocusVocabularyFactsDto>());
             return string.Equals(facts?.Source, CoachFocusSource, StringComparison.Ordinal);
         }
         catch (JsonException)
@@ -94,7 +103,7 @@ internal static class PlanFactsSerializer
 
         try
         {
-            var facts = JsonSerializer.Deserialize<FocusVocabularyFactsDto>(json, ReadOptions);
+            var facts = JsonSerializer.Deserialize(json, ReadInfo<FocusVocabularyFactsDto>());
             return NormalizeFocusVocabularyIds(facts?.VocabularyIds);
         }
         catch (JsonException)
@@ -113,7 +122,7 @@ internal static class PlanFactsSerializer
         return JsonSerializer.Serialize(new RationaleFactsDto
         {
             ResourceSelectionReason = resourceSelectionReason,
-        }, WriteOptions);
+        }, WriteInfo<RationaleFactsDto>());
     }
 
     public static RationaleFactsDto? DeserializeRationaleFacts(string? json)
@@ -124,7 +133,7 @@ internal static class PlanFactsSerializer
         }
         try
         {
-            return JsonSerializer.Deserialize<RationaleFactsDto>(json, ReadOptions);
+            return JsonSerializer.Deserialize(json, ReadInfo<RationaleFactsDto>());
         }
         catch (JsonException)
         {
@@ -138,7 +147,7 @@ internal static class PlanFactsSerializer
         {
             return null;
         }
-        return JsonSerializer.Serialize(facts, WriteOptions);
+        return JsonSerializer.Serialize(facts, WriteInfo<NarrativeFactsDto>());
     }
 
     public static NarrativeFactsDto? DeserializeNarrativeFacts(string? json)
@@ -149,7 +158,7 @@ internal static class PlanFactsSerializer
         }
         try
         {
-            return JsonSerializer.Deserialize<NarrativeFactsDto>(json, ReadOptions);
+            return JsonSerializer.Deserialize(json, ReadInfo<NarrativeFactsDto>());
         }
         catch (JsonException)
         {
@@ -174,7 +183,7 @@ internal static class PlanFactsSerializer
         }
         try
         {
-            var ids = JsonSerializer.Deserialize<List<string>>(json, ReadOptions);
+            var ids = JsonSerializer.Deserialize(json, ReadInfo<List<string>>());
             return NormalizeFocusVocabularyIds(ids);
         }
         catch (JsonException)
@@ -182,6 +191,14 @@ internal static class PlanFactsSerializer
             return new List<string>();
         }
     }
+}
+
+[JsonSerializable(typeof(FocusVocabularyFactsDto))]
+[JsonSerializable(typeof(RationaleFactsDto))]
+[JsonSerializable(typeof(NarrativeFactsDto))]
+[JsonSerializable(typeof(List<string>))]
+internal sealed partial class PlanFactsJsonContext : JsonSerializerContext
+{
 }
 
 internal sealed class FocusVocabularyFactsDto

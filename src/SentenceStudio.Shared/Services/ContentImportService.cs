@@ -485,9 +485,9 @@ public class ContentImportService : IContentImportService
                 using var doc = JsonDocument.Parse(content);
                 return ("JSON", null);
             }
-            catch
+            catch (JsonException)
             {
-                // Not valid JSON, continue to delimiter detection
+                // Not JSON: delimiter detection follows.
             }
         }
 
@@ -1958,7 +1958,7 @@ public class ContentImportService : IContentImportService
 
                     // Each kept row's source sentence becomes an example on its word (the learner's,
                     // linked to the target resource), unless the word already has that sentence
-                    // (Captain, 2026-11-06: "If the vocab was part of a sentence then retaining that
+                    // ("If the vocab was part of a sentence then retaining that
                     // as an example sentence on the vocab entry should occur."). Only a real
                     // target-language sentence from the pasted text is kept: an example is a quiz
                     // hint, and a line such as "사과 - apple" would show the answer

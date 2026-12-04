@@ -22,7 +22,7 @@ internal static class ApplicationImportRoutes
 }
 
 /// <summary>
-/// The Library's import pages (Captain, 2026-11-06: quick-add "including the import
+/// The Library's import pages (quick-add "including the import
 /// features"): Import Content (source /import-content). Each is a browse-level page pushed
 /// on the Library stack, so the tab bar stays, as on the other Library pages; it has no
 /// Save or Cancel (the source page is left like any other page), and Back waits only while

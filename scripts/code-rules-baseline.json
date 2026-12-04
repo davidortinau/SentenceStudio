@@ -1,0 +1,389 @@
+{
+  "src/SentenceStudio.Api/Admin/AdminReportsEndpoints.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Api/Coach/Application/CoachSessionService.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Api/Coach/Operations/CoachWriteOwnership.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Api/Coach/Operations/Handlers/CoachPreferenceHandler.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Api/Program.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Api/Sync/NativeOwnerSyncProvider.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Api/Sync/NativeSyncStoreBindings.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Api/Sync/NumberMasteryUploadMerge.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Api/Sync/SyncAccessOptions.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Api/Sync/VocabularyLookupUploadMerge.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.AppLib/ServiceCollectionExtentions.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Contracts/Speech/SynthesizeRequest.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Contracts/Speech/SynthesizeResponse.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Contracts/Speech/SynthesizeTimestampedResponse.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.MauiCompatibility/Setup/SentenceStudioAppBuilder.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidQuizTurnPolicy.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.Appearance.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.Conversation.Compose.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.Launch.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.Messages.Compose.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.Profile.Compose.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.QuizSentence.Compose.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.ResourceForm.Compose.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.SettingsPages.Compose.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.Skills.Compose.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.Tabs.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.Vocabulary.Compose.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.VocabularyDuplicates.Compose.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Native.Android/AndroidSliceShell.VocabularyExamples.Compose.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/AndroidVoiceAudio.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.Android/MainActivity.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Native.iOS/App/ApplicationController.Library.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/App/ApplicationController.Sam.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/App/ApplicationController.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.iOS/App/ApplicationScene.Library.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/App/ApplicationScene.Settings.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/App/ApplicationScene.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.iOS/Features/Activities/MinimalPairsScreen.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.iOS/Features/Authentication/AccountViews.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Authentication/SignInView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Browse/BrowserPage.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.iOS/Features/Dashboard/DashboardView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Import/ImportContentView.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.iOS/Features/Import/YouTubeChannelView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Import/YouTubeImportView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceFieldsView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceQuickAddView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourceView.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourcesCoordinator.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.iOS/Features/LearningResources/LearningResourcesView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Lookups/RecentLookupsView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Onboarding/OnboardingView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Profile/ProfileView.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.iOS/Features/Quiz/QuizKeyboardFooter.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Quiz/QuizSentenceView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Sam/SamFloatingEntry.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Sam/SamSettingsView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Settings/AppearanceSettingsView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Settings/QuizSettingsView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Settings/SettingsView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Skills/SkillProfileFormView.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Native.iOS/Features/Skills/SkillsView.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Native.iOS/Features/Vocabulary/VocabularyCoordinator.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Vocabulary/VocabularyDuplicatesView.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Features/Vocabulary/VocabularyListView.cs": {
+    "history-comment": 7
+  },
+  "src/SentenceStudio.Native.iOS/Features/Vocabulary/VocabularyWordEditView.Examples.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native.iOS/Features/Vocabulary/VocabularyWordEditView.cs": {
+    "history-comment": 6
+  },
+  "src/SentenceStudio.Native.iOS/Platform/NativeAppLog.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native.iOS/Platform/NativeAudioSession.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Activities/Conversation/NativeConversationAi.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Activities/HowDoYouSay/NativeHowDoYouSayPresenter.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Activities/MinimalPairs/NativeMinimalPairStore.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Activities/NativeMessage.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Activities/NumberDrill/NativeNumberDrillPresenter.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native/Activities/Shadowing/NativeShadowingAudio.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Activities/Writing/NativeWritingPresenter.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Adapters/NativeLocalOnlyMappingExportProvider.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Adapters/NativeResourceStore.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Features/Lookups/RecentLookupsCoordinator.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Features/Settings/LearningModeSetting.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Features/Settings/NativeSettingsPage.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Features/Skills/SkillsCoordinator.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Features/Vocabulary/VocabularyBrowser.Marks.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Features/Vocabulary/VocabularyBrowser.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Native/Features/Vocabulary/VocabularyDuplicates.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Native/NativeDashboardPresenter.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/NativeQuizPresenter.Commands.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/NativeQuizPresenter.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native/NativeResourceContracts.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Native/NativeSliceContracts.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Native/Sam/NativeSamPresenter.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Data/ActiveOwner.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Data/ApplicationDbContext.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Data/LearningResourceRepository.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Shared/Data/VocabularyDuplicateResult.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Data/VocabularyLookupRepository.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Data/VocabularyProgressRepository.cs": {
+    "history-comment": 3
+  },
+  "src/SentenceStudio.Shared/Data/VocabularyWordDependents.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Diagnostics/AuthLogRedaction.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/ActivitySession.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/Conversation.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/ConversationMemoryState.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/DailyPlan.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/LearningMode.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/SceneImage.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/VocabularyDuplicateDecision.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/VocabularyLookup.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Models/VocabularyQuizItem.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/Numbers/NumberSyncIdentity.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/OwnerCheckedSyncProvider.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/PlanGeneration/DeterministicPlanBuilder.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/Plans/VocabularyFocusResolver.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/Progress/ProgressCacheService.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/Progress/ProgressService.cs": {
+    "history-comment": 4
+  },
+  "src/SentenceStudio.Shared/Services/SmartResourceService.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/SyncIds.cs": {
+    "history-comment": 6
+  },
+  "src/SentenceStudio.Shared/Services/SyncLateTables.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/SyncUploadRules.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.Shared/Services/VocabQuizLaunchValidator.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/VocabularyClassificationBackfillService.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/VocabularyDuplicatePolicy.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/Services/VocabularyKnownRule.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.Shared/SharedSyncRegistration.cs": {
+    "history-comment": 2
+  },
+  "src/SentenceStudio.UI/Pages/RecentLookups.razor": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.UI/Pages/ResourceEdit.razor": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.UI/Pages/Vocabulary.razor": {
+    "history-comment": 4
+  },
+  "src/SentenceStudio.UI/Services/FeedbackRouteCategoryMap.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.UI/Services/UiSpeechClipCache.cs": {
+    "history-comment": 1
+  },
+  "src/SentenceStudio.UI/Shared/Sam/SamOverlayVisualState.cs": {
+    "history-comment": 2
+  }
+}

@@ -48,7 +48,7 @@ public sealed record VocabularyDuplicateAiCall(
     /// <summary>The AI did not answer this group's batch (unreachable, failed or offline).</summary>
     public bool Unanswered => Problem == NoAnswer;
 
-    /// <summary>Sure enough to apply without asking (Captain 2026-11-14: confident calls apply).</summary>
+    /// <summary>Sure enough to apply without asking (confident calls apply).</summary>
     public bool IsSure => Usable && Confidence >= (Verdict == VocabularyDuplicateAiVerdict.Mixed
         ? VocabularyDuplicateResolver.MixedThreshold : VocabularyDuplicateResolver.AutoThreshold);
 

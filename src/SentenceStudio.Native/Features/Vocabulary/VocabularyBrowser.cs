@@ -175,7 +175,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
     private bool _listMode;
     /// <summary>The phone filter sheet's sort until Apply (null while the sheet is closed).</summary>
     private (string Field, bool Descending)? _sheetSort;
-    /// <summary>The wide layout's filter column is hidden (Captain 2026-11-09: the toolbar's Filters button shows and hides it).</summary>
+    /// <summary>The wide layout's filter column is hidden (the toolbar's Filters button shows and hides it).</summary>
     private bool _filterPanelHidden;
     private bool _listOpen;
     private bool _formOpen;

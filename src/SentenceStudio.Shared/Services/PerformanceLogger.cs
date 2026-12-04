@@ -57,8 +57,6 @@ public class PerformanceLogger
         }
         _measurements[operationName].Add(elapsedMs);
         
-        // Log result with appropriate emoji based on performance
-        var emoji = elapsedMs <= warningThresholdMs ? "✅" : "⚠️";
         var perfLevel = elapsedMs switch
         {
             <= 1.0 => "EXCELLENT",
@@ -125,7 +123,7 @@ public class PerformanceLogger
         }
         
         var summary = new System.Text.StringBuilder();
-        summary.AppendLine("🏴‍☠️ Performance Summary:");
+        summary.AppendLine("Performance Summary:");
         summary.AppendLine("======================");
         
         foreach (var (operation, measurements) in _measurements.OrderBy(x => x.Key))
@@ -139,11 +137,11 @@ public class PerformanceLogger
                 
                 var rating = avg switch
                 {
-                    <= 1.0 => "🚀 EXCELLENT",
-                    <= 5.0 => "✅ GOOD",
-                    <= 10.0 => "⚠️ OK",
-                    <= 50.0 => "🐌 SLOW",
-                    _ => "🔥 VERY SLOW"
+                    <= 1.0 => "EXCELLENT",
+                    <= 5.0 => "GOOD",
+                    <= 10.0 => "OK",
+                    <= 50.0 => "SLOW",
+                    _ => "VERY SLOW"
                 };
                 
                 summary.AppendLine($"{rating} {operation}:");

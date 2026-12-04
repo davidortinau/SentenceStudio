@@ -293,7 +293,7 @@
         Preferences.Set(PromptCollapsedPrefKey, isPromptCollapsed);
     }
 
-    private async void GoBack()
+    private async Task GoBack()
     {
         await SaveNow(silent: true);
         NavManager.NavigateTo("/diary");
@@ -306,6 +306,13 @@
         Localize.CultureChanged -= OnCultureChanged;
         autosaveTimer?.Stop();
         autosaveTimer?.Dispose();
-        try { await SaveNow(silent: true); } catch { /* best-effort flush */ }
+        try
+        {
+            await SaveNow(silent: true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The diary's last save on leaving the editor failed.");
+        }
     }
 }

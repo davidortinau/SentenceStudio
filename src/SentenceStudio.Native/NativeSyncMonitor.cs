@@ -22,7 +22,7 @@ public sealed record NativeSyncStatus(
 }
 
 /// <summary>
-/// Confirms local writes with the server in the background (Captain, 2026-11-30: "Sync is
+/// Confirms local writes with the server in the background ("Sync is
 /// pending" stayed on the Study page after ordinary use). A local write sets
 /// <see cref="NativePendingWrites"/>; the repository's own fire-and-forget trigger uploads it
 /// but returns no receipt, so the flag used to stay until a screen ran a confirmed sync. This

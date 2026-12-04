@@ -136,7 +136,7 @@ internal sealed partial class AndroidSliceShell
         if (!string.IsNullOrWhiteSpace(Error.Value))
             viewport.Add(StatusAlert(Error.Value, palette, error: true,
                 automationId: "native.settings.error"));
-        // Sign out is at the bottom of Profile (Captain 2026-11-15); the Debug preview has no
+        // Sign out is at the bottom of Profile; the Debug preview has no
         // Profile, so its exit stays here.
         if (_preview)
             viewport.Add(SettingsSignOut(palette));

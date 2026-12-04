@@ -1,0 +1,7 @@
+root = true
+
+# Analyzer severities are in .globalconfig (docs/quality-gates.md): it also reaches the C# Razor
+# generates, which path-based sections here do not.
+
+[{**/Migrations/**.cs,**/CompiledModels/**.cs,**/*.Designer.cs,**/*.g.cs}]
+generated_code = true

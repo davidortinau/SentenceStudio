@@ -198,7 +198,7 @@ else
     {
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
-        Logger.LogInformation("🎯 Shadowing initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
+        Logger.LogInformation("Shadowing initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
         activityTimerLease = ActivityTimer.StartSession("Shadowing", PlanItemId, ResourceIdParam, SkillIdParam);
         _useJsAudio = !AudioPlayerFactory.CanPlayLocally;
         fromPlan = FromPlanParam;

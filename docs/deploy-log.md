@@ -48,3 +48,4 @@ passed and the line could not be written (this file cannot be written, the disk 
 - 2026-11-29 03:28 UTC `57d60e61bb06eeb61382fea19448f8c1c2478e47` Merge pull request #386 from davidortinau/feedback/issue-352 (API revision `api--0000050`)
 - 2026-11-30 05:46 UTC (11:46 PM CST Nov 29) `01fc3cb1d393b9fdd627dfcae7eee56a52d4bb28` Row test: a row that paints its own surface is compared by what is on it (issue 397) (#501) (API revision `api--0000051`)
 - 2026-12-02 03:07 UTC (9:07 PM CST Dec 1) `3b819927ef9316901432f4231a0336b489688fc5` Merge pull request #528 from davidortinau/feedback/issue-416 (API revision `api--0000052`)
+- 2026-12-03 20:50 UTC (2:50 PM CST Dec 3) `e356e707a8e35457591aa7a3189cfd11878e55de` Use source-generated JSON on NativeAOT sign-in, plan facts, and sync resend paths (#700) (API revision `api--0000053`)

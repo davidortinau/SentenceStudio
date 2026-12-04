@@ -268,7 +268,7 @@ internal static class LearningResourcesView
 
     /// <summary>Source: the count above the resources, shown while there are some.</summary>
     /// <summary>
-    /// The count under the page title (Captain 2026-11-12: "Put the count with the title like
+    /// The count under the page title ("Put the count with the title like
     /// Notes"); empty until resources are shown.
     /// </summary>
     internal static string CountText(NativeResourceListState state, Func<string, string> text) =>
@@ -367,7 +367,7 @@ internal static class LearningResourcesView
     }
 
     /// <summary>
-    /// A native List row (Captain 2026-11-12: native rows, icons kept): swipe left to delete
+    /// A native List row (native rows, icons kept): swipe left to delete
     /// (not a smart resource, which the system maintains), swipe right to study it.
     /// </summary>
     private static SwiftView ListRow(NativeResourceItem resource, Func<string, string> text,

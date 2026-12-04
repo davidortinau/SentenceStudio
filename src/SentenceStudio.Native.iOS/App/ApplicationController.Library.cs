@@ -14,7 +14,7 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 
 namespace SentenceStudio.Native.iOS.App;
 
-/// <summary>The iOS tab shell trial (Captain, 2026-11-05): Study, Library, Settings, and Sam's own slot.</summary>
+/// <summary>The iOS tab shell trial: Study, Library, Settings, and Sam's own slot.</summary>
 internal static class NativeTabs
 {
     internal const int Study = 0;
@@ -218,7 +218,7 @@ internal sealed partial class ApplicationController
         Publish();
     }
 
-    // The Resources page's browse layout (Captain 2026-11-10: as Vocabulary's).
+    // The Resources page's browse layout (as Vocabulary's).
     internal bool IsResourceFilterPresented => _resources?.IsFilterSheetPresented == true;
     internal string ResourcesArrangement => _resources?.Arrangement ?? string.Empty;
     internal object? ResourcesRenderKey => _resources?.RenderKey;
@@ -589,7 +589,7 @@ internal sealed partial class ApplicationController
                 var reason = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
                     ?? NativeSamAvailabilityText.Unreachable);
                 // With notifications to show, Sam's panel opens on them alone and carries the
-                // reason (Captain, 2026-11-30); with none, the answer is the alert as before.
+                // reason; with none, the answer is the alert as before.
                 _samSlotPhase = SamSlotPhase.Idle;
                 if (!TryOpenNoticesAlone(reason))
                 {

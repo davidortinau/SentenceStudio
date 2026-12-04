@@ -177,7 +177,7 @@ internal static class VocabularyListView
     }
 
     /// <summary>
-    /// The words show as a native List (Captain 2026-11-12: Library lists are native lists with
+    /// The words show as a native List (Library lists are native lists with
     /// swipe actions): always in one column (a phone, the Library split view's list column),
     /// and in list mode on a wide page (its grid stays a grid). One column
     /// is a List in every state (loading, an error, no words, no matches: a row each), as Skills
@@ -269,7 +269,7 @@ internal static class VocabularyListView
                 .WithAccessibilityLabel(text("Lookups_Title"))
                 .WithAccessibilityIdentifier(
                     SentenceStudio.Native.Features.Lookups.RecentLookupsAccess.Open));
-        // Clean Up Duplicates (Captain 2026-11-14): its own page, beside the list.
+        // Clean Up Duplicates: its own page, beside the list.
         if (actions.OpenDuplicates is { } openDuplicates)
             shown.Add(Views.Button(Views.Image("square.on.square"), openDuplicates)
                 .WithAccessibilityLabel(text("Vocabulary_DuplicatesCleanUp"))
@@ -542,7 +542,7 @@ internal static class VocabularyListView
     }
 
     /// <summary>
-    /// The total and each status count in one row (Captain 2026-11-09), scrolling sideways when
+    /// The total and each status count in one row, scrolling sideways when
     /// it does not fit (large text, a narrow window) rather than stacking.
     /// </summary>
     private static SwiftView StatsRow(
@@ -824,7 +824,7 @@ internal static class VocabularyListView
     }
 
     /// <summary>
-    /// A native List row (Captain 2026-11-12: native rows, icons kept): the word's type icon,
+    /// A native List row (native rows, icons kept): the word's type icon,
     /// its terms and details, and its status in words. Swipe left to delete it (asks first),
     /// right to study the resources it belongs to.
     /// </summary>

@@ -215,6 +215,16 @@ class StatusTests(unittest.TestCase):
         paused.write_text(f"{int(time.time()) - 1}\n", encoding="utf-8")
         self.assertEqual(status.paused_note(), "")
 
+    def test_a_model_at_its_usage_limit_is_said_until_it_resets(self):
+        limits = self.dir / "state" / "model-limits"
+        self.assertEqual(status.limits_note(limits), "")
+        limits.mkdir(parents=True)
+        (limits / "claude-opus-5-5").write_text(f"{int(time.time()) + 600}\n", encoding="utf-8")
+        (limits / "claude-sonnet-5-5").write_text(f"{int(time.time()) - 1}\n", encoding="utf-8")
+        note = status.limits_note(limits)
+        self.assertTrue(note.startswith("At its usage limit: claude-opus-5-5 until "), note)
+        self.assertNotIn("sonnet", note)
+
     # ---- what needs him (2026-12-02)
 
     def test_what_needs_him_comes_first_and_says_nothing_when_nothing_does(self):

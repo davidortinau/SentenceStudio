@@ -53,6 +53,7 @@ internal sealed class StartupDbContextFactory(PostgresApplicationStartupLock sta
         NpgsqlConnection connection, IEnumerable<IInterceptor> interceptors)
         => new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql(connection)
+            // code-rules: allow pending-model-changes (the legacy timestamp switch makes every DateTime column differ from the snapshot; ApplicationModelDriftTests checks every other change; issue 712)
             .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning))
             .AddInterceptors(interceptors)
             .Options;

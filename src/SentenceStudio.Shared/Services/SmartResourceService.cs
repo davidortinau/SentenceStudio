@@ -137,7 +137,7 @@ public class SmartResourceService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Error initializing smart resources");
+            _logger.LogError(ex, "Error initializing smart resources");
             throw;
         }
         finally
@@ -235,7 +235,7 @@ public class SmartResourceService
 
     private async Task CreateMissingSmartResourcesAsync(string targetLanguage, string userId, List<string> toFill, bool onServer)
     {
-        _logger.LogInformation("🎯 Initializing smart resources for language: {Language}", targetLanguage);
+        _logger.LogInformation("Initializing smart resources for language: {Language}", targetLanguage);
 
         try
         {
@@ -330,24 +330,24 @@ public class SmartResourceService
                     def.Id = SyncIds.SmartResource(userId, def.SmartResourceType!);
                 if (existingTypes.Contains(def.SmartResourceType!))
                 {
-                    _logger.LogDebug("↪️ Smart resource type '{Type}' already exists, skipping create", def.SmartResourceType);
+                    _logger.LogDebug("↪Smart resource type '{Type}' already exists, skipping create", def.SmartResourceType);
                     continue;
                 }
 
                 await _resourceRepo.SaveResourceAsync(def, userId);
                 toFill.Add(def.Id);
                 createdCount++;
-                _logger.LogInformation("✅ Created smart resource: {Title} ({Type})", def.Title, def.SmartResourceType);
+                _logger.LogInformation("Created smart resource: {Title} ({Type})", def.Title, def.SmartResourceType);
             }
 
             if (createdCount == 0)
             {
-                _logger.LogInformation("✅ All smart resources already exist, no seeding required");
+                _logger.LogInformation("All smart resources already exist, no seeding required");
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Error creating smart resources");
+            _logger.LogError(ex, "Error creating smart resources");
             throw;
         }
     }
@@ -371,11 +371,11 @@ public class SmartResourceService
             var resource = await _resourceRepo.GetResourceAsync(resourceId, userId);
             if (resource == null || !resource.IsSmartResource)
             {
-                _logger.LogWarning("⚠️ Resource {ResourceId} is not a smart resource, skipping refresh", resourceId);
+                _logger.LogWarning("Resource {ResourceId} is not a smart resource, skipping refresh", resourceId);
                 return false;
             }
 
-            _logger.LogDebug("🔄 Refreshing smart resource: {Title} (Type: {Type})",
+            _logger.LogDebug("Refreshing smart resource: {Title} (Type: {Type})",
                 resource.Title, resource.SmartResourceType);
 
             // A list of a type this build has no rule for (none, or one a newer build added) is
@@ -389,7 +389,7 @@ public class SmartResourceService
             // Get vocabulary IDs based on smart resource type
             var vocabularyWordIds = await GetSmartResourceVocabularyIdsAsync(resource.SmartResourceType!, userId);
 
-            _logger.LogInformation("📚 Smart resource '{Title}' found {Count} words",
+            _logger.LogInformation("Smart resource '{Title}' found {Count} words",
                 resource.Title, vocabularyWordIds.Count);
 
             // Write only the difference. The links sync, so replacing every link on each refresh
@@ -408,7 +408,7 @@ public class SmartResourceService
                 }
 
                 linksWritten?.Invoke();
-                _logger.LogDebug("🗑️ Removed {Count} word associations that no longer belong", leaving.Count);
+                _logger.LogDebug("Removed {Count} word associations that no longer belong", leaving.Count);
             }
 
             var entering = wanted.Where(id => !existingWordIds.Contains(id)).ToList();
@@ -420,14 +420,14 @@ public class SmartResourceService
                 }
 
                 linksWritten?.Invoke();
-                _logger.LogDebug("✅ Associated {Count} new words", entering.Count);
+                _logger.LogDebug("Associated {Count} new words", entering.Count);
             }
 
             return leaving.Count > 0 || entering.Count > 0;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Error refreshing smart resource {ResourceId}", resourceId);
+            _logger.LogError(ex, "Error refreshing smart resource {ResourceId}", resourceId);
             throw;
         }
     }
@@ -441,7 +441,7 @@ public class SmartResourceService
     /// <returns>How many lists had a link written.</returns>
     public async Task<int> RefreshAllSmartResourcesAsync(string userId = "", Action? linksWritten = null)
     {
-        _logger.LogInformation("🔄 Refreshing all smart resources");
+        _logger.LogInformation("Refreshing all smart resources");
 
         try
         {
@@ -456,12 +456,12 @@ public class SmartResourceService
                 }
             }
 
-            _logger.LogInformation("✅ Refreshed {Count} smart resources", smartResources.Count);
+            _logger.LogInformation("Refreshed {Count} smart resources", smartResources.Count);
             return changed;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Error refreshing all smart resources");
+            _logger.LogError(ex, "Error refreshing all smart resources");
             throw;
         }
     }
@@ -518,7 +518,7 @@ public class SmartResourceService
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        _logger.LogDebug("📅 Daily Review found {Count} due words (cutoff {Cutoff:yyyy-MM-dd} user-local)",
+        _logger.LogDebug("Daily Review found {Count} due words (cutoff {Cutoff:yyyy-MM-dd} user-local)",
             wordIds.Count, dateContext.UserLocalDate);
         return wordIds;
     }
@@ -549,7 +549,7 @@ public class SmartResourceService
             .Select(w => w.Id)
             .ToList();
 
-        _logger.LogDebug("✨ New Words found {Count} unpracticed words", newWordIds.Count);
+        _logger.LogDebug("New Words found {Count} unpracticed words", newWordIds.Count);
         return newWordIds;
     }
 
@@ -572,7 +572,7 @@ public class SmartResourceService
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        _logger.LogDebug("💪 Struggling Words found {Count} words needing attention", strugglingWordIds.Count);
+        _logger.LogDebug("Struggling Words found {Count} words needing attention", strugglingWordIds.Count);
         return strugglingWordIds;
     }
 
@@ -592,7 +592,7 @@ public class SmartResourceService
 
         if (userWordIds.Count == 0 || string.IsNullOrWhiteSpace(userId))
         {
-            _logger.LogDebug("📝 Phrases found 0 phrase entries (no user progress)");
+            _logger.LogDebug("Phrases found 0 phrase entries (no user progress)");
             return new List<string>();
         }
 
@@ -605,7 +605,7 @@ public class SmartResourceService
             .Select(w => w.Id)
             .ToListAsync();
 
-        _logger.LogDebug("📝 Phrases found {Count} phrase entries", phraseWordIds.Count);
+        _logger.LogDebug("Phrases found {Count} phrase entries", phraseWordIds.Count);
         return phraseWordIds;
     }
 
@@ -625,7 +625,7 @@ public class SmartResourceService
 
         if (userWordIds.Count == 0 || string.IsNullOrWhiteSpace(userId))
         {
-            _logger.LogDebug("📖 Sentences found 0 sentence entries (no user progress)");
+            _logger.LogDebug("Sentences found 0 sentence entries (no user progress)");
             return new List<string>();
         }
 
@@ -638,7 +638,7 @@ public class SmartResourceService
             .Select(w => w.Id)
             .ToListAsync();
 
-        _logger.LogDebug("📖 Sentences found {Count} sentence entries", sentenceWordIds.Count);
+        _logger.LogDebug("Sentences found {Count} sentence entries", sentenceWordIds.Count);
         return sentenceWordIds;
     }
 }

@@ -607,7 +607,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ SaveResourceAsync error");
+            _logger.LogError(ex, "SaveResourceAsync error");
             // UXDivers popup removed - error already logged above
             return string.Empty;
         }
@@ -766,7 +766,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                     }
 
                     // The resource's links cascade with it; its words, and the learner's progress
-                    // and history on them, stay. Under the owner-only rule (Captain 2026-11-06) a
+                    // and history on them, stay. Under the owner-only rule a
                     // word stays in its owner's vocabulary when its last resource goes, so its
                     // history stays with it. The orphan sweep that deleted that progress here
                     // (Brot incident, 2026-06-12) is retired (review of bf701c42, finding 3): the
@@ -790,7 +790,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ DeleteResourceAsync error for resource {ResourceId}", resourceId);
+            _logger.LogError(ex, "DeleteResourceAsync error for resource {ResourceId}", resourceId);
             return -1;
         }
     }
@@ -1064,7 +1064,9 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // False is how this method reports a failure. Not every caller checks it, so the
+            // log is the only place the cause is sure to be kept.
+            _logger.LogError(ex, "Adding vocabulary word {WordId} to resource {ResourceId} failed.", vocabularyWordId, resourceId);
             return false;
         }
     }
@@ -1112,7 +1114,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // As in AddVocabularyToResourceAsync: false reaches the caller, the cause is logged.
+            _logger.LogError(ex, "Removing vocabulary word {WordId} from resource {ResourceId} failed.", vocabularyWordId, resourceId);
             return false;
         }
     }
@@ -1775,15 +1778,42 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 .Where(vw => vocabularyWordIds.Contains(vw.Id))
                 .ToListAsync();
 
+            var smartLinks = new List<ResourceVocabularyMapping>();
             foreach (var word in vocabularyWords)
             {
-                if (!resource.Vocabulary.Contains(word))
+                if (resource.Vocabulary.Contains(word))
+                {
+                    continue;
+                }
+
+                if (resource.IsSmartResource)
+                {
+                    // Every client refills a smart list from the learner's progress. The link's
+                    // ID comes from the list and the word, so two clients that add the same word
+                    // before they sync make one row, not two for the pair.
+                    var link = new ResourceVocabularyMapping
+                    {
+                        Id = SentenceStudio.Services.SyncIds.SmartResourceLink(resource.Id, word.Id),
+                        ResourceId = resource.Id,
+                        VocabularyWordId = word.Id
+                    };
+                    smartLinks.Add(link);
+                    db.ResourceVocabularyMappings.Add(link);
+                }
+                else
                 {
                     resource.Vocabulary.Add(word);
                 }
             }
 
-            await db.SaveChangesAsync();
+            if (smartLinks.Count > 0)
+            {
+                await SaveSmartLinksAsync(db, smartLinks);
+            }
+            else
+            {
+                await db.SaveChangesAsync();
+            }
 
             _syncService?.TriggerSyncAsync().ConfigureAwait(false);
 
@@ -1791,8 +1821,64 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            _logger.LogError(ex, "Associating words with resource {ResourceId} failed.", resourceId);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Saves a smart list's new links, which are all the context has to save. A link's ID is
+    /// fixed by the list and the word, so another writer (a sync upload on the server, a
+    /// download on a device) can store the same row after the list was read and before this
+    /// save. The save then fails on that row's key and writes nothing: the link is already
+    /// there, so it is left out and the others are saved. A failure with no such row behind it
+    /// is thrown as it was.
+    /// </summary>
+    private static async Task SaveSmartLinksAsync(
+        ApplicationDbContext db, List<ResourceVocabularyMapping> smartLinks)
+    {
+        var pending = smartLinks;
+        while (true)
+        {
+            try
+            {
+                await db.SaveChangesAsync();
+                return;
+            }
+            catch (DbUpdateException)
+            {
+                var ids = pending.Select(link => link.Id).ToList();
+                var stored = await db.ResourceVocabularyMappings.AsNoTracking()
+                    .Where(link => ids.Contains(link.Id))
+                    .Select(link => new { link.Id, link.ResourceId, link.VocabularyWordId })
+                    .ToListAsync();
+                // Only the same list and word under that ID is this link already made.
+                var left = pending
+                    .Where(link => !stored.Any(row => row.Id == link.Id
+                        && row.ResourceId == link.ResourceId
+                        && row.VocabularyWordId == link.VocabularyWordId))
+                    .ToList();
+                if (left.Count == pending.Count)
+                {
+                    throw;
+                }
+
+                // New instances, tracked alone: the failed ones are tied to the tracked list
+                // and words, which a detached link would leave in the list's collection.
+                db.ChangeTracker.Clear();
+                pending = left
+                    .Select(link => new ResourceVocabularyMapping
+                    {
+                        Id = link.Id, ResourceId = link.ResourceId, VocabularyWordId = link.VocabularyWordId
+                    })
+                    .ToList();
+                if (pending.Count == 0)
+                {
+                    return;
+                }
+
+                db.ResourceVocabularyMappings.AddRange(pending);
+            }
         }
     }
 
@@ -1840,7 +1926,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // As in AddVocabularyToResourceAsync: false reaches the caller, the cause is logged.
+            _logger.LogError(ex, "Removing {Count} words from resource {ResourceId} failed.", vocabularyWordIds?.Count ?? 0, resourceId);
             return false;
         }
     }

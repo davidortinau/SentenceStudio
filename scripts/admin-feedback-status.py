@@ -557,12 +557,33 @@ def update(cap, windows, handled, note, show=False, spare=False):
         return write(cap, windows, handled, note)
 
 
+def limits_note(folder=None):
+    """Which fix models are at their usage limits (state/model-limits, written by
+    scripts/admin-feedback-check.sh when a session hit one), and until when."""
+    folder = folder or OUT / "state" / "model-limits"
+    held = []
+    try:
+        names = sorted(p.name for p in folder.iterdir())
+    except OSError:
+        return ""
+    for name in names:
+        try:
+            until = int((folder / name).read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            continue
+        if until > time.time():
+            held.append(f"{name} until {local(time.gmtime(until))}")
+    if not held:
+        return ""
+    return "At its usage limit: " + "; ".join(held) + "."
+
+
 def write(cap, windows, handled, note, show=False):
     records = usage()
     today = sessions_today(records)
     capped = (f"The daily cap of {cap} fix sessions is reached; work waiting starts after {clock(cap_day_ends())}."
               if today >= cap else "")
-    note = " ".join(part for part in (paused_note(), capped, note) if part)
+    note = " ".join(part for part in (paused_note(), capped, limits_note(), note) if part)
     queue, prs, waiting_on_you, *more = gather(windows, handled)
     packing, bridge = bridge_note()
     # No session runs while a version of the bridge is packed or a release runs, and the check

@@ -103,7 +103,7 @@ internal static class QuizSummaryView
             .WithAccessibilityIdentifier(NativeAccess.QuizSummary));
         if (state.Phase == NativePhase.Summary)
         {
-            // Issue 225 (Captain, 2026-11-15): Continue and Done stay on screen below the
+            // Issue 225: Continue and Done stay on screen below the
             // scrolling results, so a landscape phone reaches them without scrolling.
             var actions = new List<SwiftView>();
             if (state.TotalTurns > 0 && !state.NoWordsLeft)

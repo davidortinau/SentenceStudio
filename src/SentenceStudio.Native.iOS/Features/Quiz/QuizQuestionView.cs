@@ -163,7 +163,7 @@ internal static class QuizQuestionView
                     .WithAccessibilityIdentifier("native.quiz.feedback.mnemonic"));
             }
         }
-        // Issue 225 (Captain, 2026-11-15): a multiple-choice result shows only on the
+        // Issue 225: a multiple-choice result shows only on the
         // options, so the graded question still fits a landscape screen. Audio choices show
         // letters, so they keep the written answer; text answers keep the whole result, and
         // so does a turn whose answer matches none of the options.
@@ -172,7 +172,7 @@ internal static class QuizQuestionView
             && state.CanPlayAnswerAudio;
         var choicesShowResult = state.Mode == "MultipleChoice"
             && !state.Choices.IsDefault && state.Choices.Any(choice => IsCorrectChoice(state, choice.Text));
-        // Issue 254 (Captain, 2026-11-20): a wrong typed answer's banner already gives the
+        // Issue 254: a wrong typed answer's banner already gives the
         // answer, so the line is not repeated above it and the field stays above the keyboard.
         var bannerGivesAnswer = state.Mode == "Text" && state.AnswerWasCorrect != true;
         var showAnswerLine = (!choicesShowResult || audioChoices) && !bannerGivesAnswer;
@@ -315,7 +315,7 @@ internal static class QuizQuestionView
             : neutralDisabled && sourceClass
                 ? style.Appearance.BootstrapNeutralDisabledBorder
                 : style.Appearance.BootstrapButtonBorder;
-        // Issue 328 (Captain, 2026-11-27): a term can be stored with white space around it,
+        // Issue 328: a term can be stored with white space around it,
         // and SwiftUI draws it: a line break after "to die" made its option a line taller
         // than the others. Only what is shown and read out is trimmed; the option still
         // answers with the stored term, which the turn is graded and saved by.

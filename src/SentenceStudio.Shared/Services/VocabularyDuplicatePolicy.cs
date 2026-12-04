@@ -200,7 +200,7 @@ public static partial class VocabularyDuplicatePolicy
     }
 
     /// <summary>
-    /// No language: blank or "Unknown" (Captain 2026-11-14: a merge kept "Unknown" beside a
+    /// No language: blank or "Unknown" (a merge kept "Unknown" beside a
     /// Korean copy). It never differs from another copy, and a merge fills it.
     /// </summary>
     public static bool IsUnknownLanguage(string? language) =>

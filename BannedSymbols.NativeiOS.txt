@@ -1,0 +1,16 @@
+T:UIKit.UIView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UIViewController;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UINavigationController;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UITabBarController;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UIWindow;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UIButton;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UILabel;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UITableView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UICollectionView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UIStackView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UIAlertController;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UIScrollView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UITextField;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UITextView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UIImageView;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge
+T:UIKit.UIBarButtonItem;App-authored UIKit UI needs the Captain's approval for that exact use (AGENTS.md, Native UI); write it in SwiftUI through the bridge

@@ -8,7 +8,7 @@ namespace SentenceStudio.Native.iOS.Features.Import;
 
 /// <summary>
 /// The source Channel Detail page (src/SentenceStudio.UI/Pages/ChannelDetail.razor) in SwiftUI,
-/// as one grouped Form (Captain 2026-11-13): the channel Section with Save Channel in the toolbar
+/// as one grouped Form: the channel Section with Save Channel in the toolbar
 /// (Back leaves without saving), and on an existing channel the video discovery Section. Typing the link updates the coordinator without drawing the page again; Save's
 /// availability follows it in place.
 /// </summary>

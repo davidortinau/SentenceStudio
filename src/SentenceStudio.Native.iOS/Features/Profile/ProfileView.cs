@@ -21,7 +21,7 @@ internal sealed record ProfileFormActions(
 /// Personal Information holds Name beside its label and the read-only email as a value row;
 /// the languages and the learning preferences are system menu Pickers; Save is the toolbar's
 /// action; Change Password and Danger Zone keep their unavailable controls, disabled, with the
-/// reason. Sign Out is the last row in every state (Captain 2026-11-15: Logout at the bottom
+/// reason. Sign Out is the last row in every state (Logout at the bottom
 /// of Profile), so a profile that cannot load never leaves the learner unable to sign out.
 /// </summary>
 internal static class ProfileView

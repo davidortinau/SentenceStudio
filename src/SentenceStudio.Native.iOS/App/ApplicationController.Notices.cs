@@ -9,7 +9,7 @@ using SentenceStudio.Native.Notices;
 namespace SentenceStudio.Native.iOS.App;
 
 /// <summary>
-/// System notices in Sam (Captain, 2026-11-30): the unread count on Sam's entries and on the
+/// System notices in Sam: the unread count on Sam's entries and on the
 /// bell in his header, the notifications page (pushed over the chat, or alone when Sam cannot
 /// be reached), the Sync now button and the toast that announces a new notice.
 /// </summary>
@@ -274,7 +274,10 @@ internal sealed partial class ApplicationController
     /// said on the card; a confirmed sync resolves the notice, which moves to Earlier as
     /// "Synced", and Study is refreshed so what came down is shown.
     /// </summary>
-    private async void RunNoticeSync()
+    private void RunNoticeSync() =>
+        RunNoticeSyncAsync().Observe(ex => _logger?.LogError(ex, "Sync now failed after the sync."));
+
+    private async Task RunNoticeSyncAsync()
     {
         if (_noticeSyncBusy || _disposed || _syncMonitor is not { } monitor)
             return;

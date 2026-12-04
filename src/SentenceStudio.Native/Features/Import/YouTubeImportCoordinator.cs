@@ -252,7 +252,7 @@ public sealed class YouTubeImportCoordinator : IDisposable
             return;
         _tab = tab;
         _error = null;
-        // The learner's next action clears the banners (Captain, 2026-11-02).
+        // The learner's next action clears the banners.
         _messages = [];
         Notify();
     }

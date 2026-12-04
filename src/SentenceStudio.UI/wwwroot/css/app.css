@@ -1473,7 +1473,7 @@ h3:focus,
 }
 
 /*
- * ⚠️ TRAP — empty-div chrome strip (see decisions Publish #9, 2026-05-07)
+ * TRAP — empty-div chrome strip (see decisions Publish #9, 2026-05-07)
  *
  * This class paints visible chrome (border-top + padding + safe-area-inset-bottom)
  * EVEN WHEN THE DIV HAS ZERO CHILDREN. An empty `<div class="activity-input-bar"></div>`

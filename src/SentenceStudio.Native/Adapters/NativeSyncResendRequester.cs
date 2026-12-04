@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -46,7 +48,8 @@ public sealed class NativeSyncResendRequester(
             Timeout = TimeSpan.FromSeconds(30)
         };
         using var reply = await client.PostAsJsonAsync(SyncResendQueue.Route,
-            new SyncResendRequest([.. tables]), cancellationToken);
+            new SyncResendRequest([.. tables]), SyncResendJsonContext.Default.SyncResendRequest,
+            cancellationToken);
         if (!reply.IsSuccessStatusCode)
         {
             logger.LogWarning("Sync re-send request returned {Status}.", (int)reply.StatusCode);
@@ -55,6 +58,12 @@ public sealed class NativeSyncResendRequester(
         return true;
     }
 }
+
+// NativeAOT trims the reflection metadata of SyncResendRequest.Tables, so reflection JSON
+// sent "{}" and the API returned 400. Web defaults keep the "tables" wire name.
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(SyncResendRequest))]
+internal sealed partial class SyncResendJsonContext : JsonSerializerContext;
 
 public static class NativeSyncResendRegistration
 {

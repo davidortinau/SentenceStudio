@@ -76,7 +76,7 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
     internal void OnDuplicatesPopped() => CloseDuplicates();
 
     /// <summary>
-    /// The open word came from the duplicate page's Edit (Captain 2026-11-14: "go directly to a
+    /// The open word came from the duplicate page's Edit ("go directly to a
     /// vocabulary word so that I can modify the entry"): it opens above that page, and Save or
     /// Back returns to it (the page scans again after a save or delete).
     /// </summary>
@@ -278,7 +278,7 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
     }
 
     /// <summary>
-    /// The count under the Vocabulary title (Captain 2026-11-12: "We are missing the count", as
+    /// The count under the Vocabulary title ("We are missing the count", as
     /// Resources has): the owner's words, or how many of them match while a search or filter
     /// is on. Empty while the list loads or cannot show. Read from the state the list was last
     /// drawn with, so a redraw filters the words once.

@@ -40,6 +40,8 @@ checks.
   is as the runner posted it and holds nothing his merge would file under the appetite. A
   list from before the bar (its items name no kind), one that could not be taken, or one he
   was not shown waits for his merge, because his merge is what accepts it.
+- A pull request that changes what a learner sees shows it: a screenshot from the evidence
+  branch, or a reasoned "Evidence: none" (scripts/validate-pr-evidence.py).
 - The runner's own run of the session's proof on this head was "verified" and its look at
   the diff found "nothing to look at" (scripts/admin-feedback-verify.py). These two are a
   measure of the work and not a lock: they are made in the session's own checkout, which is
@@ -89,6 +91,7 @@ def sibling(name):
 
 
 pr = sibling("admin-feedback-pr")
+evidence = sibling("validate-pr-evidence")
 later = sibling("admin-feedback-next")
 
 OUT = Path(os.environ.get("FEEDBACK_CHECK_DIR") or os.path.expanduser("~/sstudio-feedback-check"))
@@ -169,6 +172,16 @@ def runner_checked(number, head):
     if found.get("diff") != "clean":
         return f"the diff has something to look at ({found.get('diff')})"
     return ""
+
+
+def evidence_says(number, files):
+    """Why a pull request that changes UI does not show it, or nothing
+    (scripts/validate-pr-evidence.py; docs/quality-gates.md)."""
+    paths = [str(file.get("filename") or "") for file in files]
+    if not evidence.ui_files(paths):
+        return ""
+    found = pr.gh_lines("api", f"repos/{pr.REPO}/pulls/{number}", "--jq", "{body}")
+    return evidence.says((found[0] if found else {}).get("body") or "", paths)
 
 
 def required_passed(head):
@@ -303,7 +316,8 @@ def why_not(item, handled, running, appetite="bar"):
     said = runner_checked(item["pr"], head)
     if said:
         return said
-    said = allowed(files_of(item["pr"]))
+    files = files_of(item["pr"])
+    said = allowed(files) or evidence_says(item["pr"], files)
     if said:
         return said
     words = pr.review_of(head, item["pr"])

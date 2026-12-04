@@ -144,7 +144,7 @@ public sealed class NativeHowDoYouSayPresenter(
                 return State;
             _voiceId = voiceId;
             voicePreferences.SetVoiceForLanguage(_language, voiceId);
-            // A message stays until the learner's next action (Captain, 2026-11-02).
+            // A message stays until the learner's next action.
             _notice = null;
             return PublishReady();
         }

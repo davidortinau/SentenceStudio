@@ -39,7 +39,7 @@ internal sealed partial class LearningResourcesCoordinator : IDisposable
     private string _quickNativeTerm = string.Empty;
     private string _pasteText = string.Empty;
     private string _delimiter = "comma";
-    // The add sheet (Captain 2026-11-13: quick add is a sheet with the system search field).
+    // The add sheet (quick add is a sheet with the system search field).
     private SwiftView? _addWordsSearch;
     private SwiftView? _addWordsList;
     private string? _lastAddedTerm;
@@ -358,7 +358,7 @@ internal sealed partial class LearningResourcesCoordinator : IDisposable
     }
 
     /// <summary>
-    /// Quick add (Captain 2026-11-13): the system search field over a list of the learner's
+    /// Quick add: the system search field over a list of the learner's
     /// matching words; tap one to add it, or add the typed word as a new one. Done closes.
     /// </summary>
     private SwiftView RenderAddWordsSheet(SourceUiStyle style)
@@ -521,7 +521,7 @@ internal sealed partial class LearningResourcesCoordinator : IDisposable
     }
 
     /// <summary>
-    /// The bulk import sheet (Captain 2026-11-13): the pasted words and their delimiter, then a
+    /// The bulk import sheet: the pasted words and their delimiter, then a
     /// file to import instead; Cancel and Import in its toolbar.
     /// </summary>
     internal SwiftView RenderImportSheet(SourceUiStyle style)
@@ -1614,7 +1614,7 @@ internal sealed partial class LearningResourcesCoordinator : IDisposable
             && state.Phase is (NativeResourceDetailPhase.Ready
                 or NativeResourceDetailPhase.Creating
                 or NativeResourceDetailPhase.SaveError);
-        // The toolbar's plain Save (Captain 2026-11-10: no filled Save on any editor).
+        // The toolbar's plain Save (no filled Save on any editor).
         foreach (var button in _saveButtons)
             button.IsEnabled = available;
     }

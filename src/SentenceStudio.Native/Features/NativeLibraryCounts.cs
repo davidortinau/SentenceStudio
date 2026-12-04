@@ -11,7 +11,7 @@ namespace SentenceStudio.Native;
 public sealed record NativeLibraryCountSet(int Words, int Skills, int Pairs);
 
 /// <summary>
-/// The Library list's counts (Captain 2026-11-13: every row shows its count), read with one
+/// The Library list's counts (every row shows its count), read with one
 /// COUNT per section, so the rows have numbers without loading each page. Each count uses
 /// the rule its page lists by; an empty owner reads nothing.
 /// </summary>

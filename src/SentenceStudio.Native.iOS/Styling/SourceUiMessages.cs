@@ -5,10 +5,10 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 namespace SentenceStudio.Native.iOS.Styling;
 
 /// <summary>
-/// The message presentations. In an activity (Captain, 2026-11-02): an error or
+/// The message presentations. In an activity: an error or
 /// warning is an inline banner that stays until the learner's next action; a
 /// success or info message is a transient toast over the page. On any screen
-/// (Captain, 2026-11-30): a message that stands where content would be, such as a
+///: a message that stands where content would be, such as a
 /// load that failed, is the same block and never plain coloured text. Each shows a
 /// kind icon whose accessibility label names the kind, so meaning never relies
 /// on color alone, on the theme's alert surface for that kind.

@@ -1,0 +1,129 @@
+{
+  "Api": {
+    "SentenceStudio.Api": {
+      "AsyncFixer02": 4,
+      "CS0618": 1,
+      "CS8524": 3,
+      "CS8604": 1,
+      "CS8625": 1,
+      "EF1003": 1
+    },
+    "SentenceStudio.Shared": {
+      "AsyncFixer02": 3,
+      "CS0067": 1,
+      "CS0105": 1,
+      "CS0168": 3,
+      "CS0618": 35,
+      "CS8600": 3,
+      "CS8601": 13,
+      "CS8602": 17,
+      "CS8603": 7,
+      "CS8604": 6,
+      "CS8612": 1,
+      "CS8618": 20,
+      "CS8619": 2,
+      "CS8620": 1,
+      "CS8625": 6,
+      "EF1003": 2
+    }
+  },
+  "AppLib": {
+    "SentenceStudio.AppLib": {
+      "AsyncFixer02": 1,
+      "BL0013": 1,
+      "CS0105": 1,
+      "CS0618": 2,
+      "SYSLIB1034": 1
+    },
+    "SentenceStudio.Shared": {
+      "AsyncFixer02": 3,
+      "CS0067": 1,
+      "CS0105": 1,
+      "CS0168": 3,
+      "CS0618": 35,
+      "CS8600": 3,
+      "CS8601": 13,
+      "CS8602": 17,
+      "CS8603": 7,
+      "CS8604": 6,
+      "CS8612": 1,
+      "CS8618": 20,
+      "CS8619": 2,
+      "CS8620": 1,
+      "CS8625": 6,
+      "EF1003": 2
+    }
+  },
+  "SamOpportunityDigest": {
+    "SamOpportunityDigest": {
+      "AsyncFixer02": 1
+    },
+    "SentenceStudio.Api": {
+      "AsyncFixer02": 4,
+      "CS0618": 1,
+      "CS8524": 3,
+      "CS8604": 1,
+      "CS8625": 1,
+      "EF1003": 1
+    },
+    "SentenceStudio.Shared": {
+      "AsyncFixer02": 3,
+      "CS0067": 1,
+      "CS0105": 1,
+      "CS0168": 3,
+      "CS0618": 35,
+      "CS8600": 3,
+      "CS8601": 13,
+      "CS8602": 17,
+      "CS8603": 7,
+      "CS8604": 6,
+      "CS8612": 1,
+      "CS8618": 20,
+      "CS8619": 2,
+      "CS8620": 1,
+      "CS8625": 6,
+      "EF1003": 2
+    }
+  },
+  "WebApp": {
+    "SentenceStudio.AppLib": {
+      "AsyncFixer02": 1,
+      "BL0013": 1,
+      "CS0105": 1,
+      "CS0618": 2,
+      "SYSLIB1034": 1
+    },
+    "SentenceStudio.Shared": {
+      "AsyncFixer02": 3,
+      "CS0067": 1,
+      "CS0105": 1,
+      "CS0168": 3,
+      "CS0618": 35,
+      "CS8600": 3,
+      "CS8601": 13,
+      "CS8602": 17,
+      "CS8603": 7,
+      "CS8604": 6,
+      "CS8612": 1,
+      "CS8618": 20,
+      "CS8619": 2,
+      "CS8620": 1,
+      "CS8625": 6,
+      "EF1003": 2
+    },
+    "SentenceStudio.UI": {
+      "BL0016": 38,
+      "CS0162": 3,
+      "CS0618": 7,
+      "CS4014": 2,
+      "CS8602": 1,
+      "CS8603": 4,
+      "CS8604": 8,
+      "CS8618": 24
+    },
+    "SentenceStudio.WebApp": {
+      "BL0013": 2,
+      "BL0016": 2
+    }
+  }
+}

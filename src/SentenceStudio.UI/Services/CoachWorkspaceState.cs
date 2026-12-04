@@ -33,6 +33,7 @@ public sealed partial class CoachWorkspaceState : IDisposable
     private const string LocalMessageIdPrefix = "local:";
 
     private readonly ICoachApiClient _client;
+
     private readonly CoachConversationDirectory? _directory;
     // Written on whichever thread a turn's answer came back on, read by the page on its own:
     // see SnapshotList. The same holds for the receipts, evidence and revisions below.
@@ -1342,9 +1343,9 @@ public sealed partial class CoachWorkspaceState : IDisposable
                     IsCancelRequested = cancelled.CancelRequested;
                 }
             }
+            // code-rules: allow empty-catch (the cancel is advisory: Stop releases the UI whatever the server call did)
             catch (Exception)
             {
-                // Cancel is advisory here too. Stop must always release the UI.
             }
 
             AbandonRun();
@@ -1359,10 +1360,9 @@ public sealed partial class CoachWorkspaceState : IDisposable
                 timeout.CancelAfter(ServerCancelTimeout);
                 await _client.CancelSessionAsync(sessionId, timeout.Token).ConfigureAwait(false);
             }
+            // code-rules: allow empty-catch (the cancel is advisory: the server's own timeout releases the slot, and Stop releases the UI whatever the call did)
             catch (Exception)
             {
-                // Cancel is advisory. The run is abandoned locally regardless, and the server's
-                // own timeout will release the slot if this call never landed.
             }
         }
 

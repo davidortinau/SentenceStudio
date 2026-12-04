@@ -4,7 +4,7 @@ using System.Net.Sockets;
 namespace SentenceStudio.Native;
 
 /// <summary>
-/// Tells a request that was cut off from any other failure (Captain, 2026-11-30: Study showed
+/// Tells a request that was cut off from any other failure (Study showed
 /// "Unable to load plan: An unexpected error occurred" after the phone suspended the app
 /// mid-request and iOS tore the connection down). A dropped connection does not always arrive
 /// as <see cref="HttpRequestException"/>: reading a response that dies under it raises an

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using AppKit;
 using Foundation;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -22,6 +23,8 @@ public static class MacOSAppMenu
     private static bool _authSubscribed;
 
     private static IServiceProvider? Services => IPlatformApplication.Current?.Services;
+
+    private static ILogger? Logger => Services?.GetService<ILoggerFactory>()?.CreateLogger(typeof(MacOSAppMenu).FullName!);
 
     // The AppKit head does not provide MAUI Essentials' MainThread implementation
     // (calling it throws NotImplementedInReferenceAssemblyException), so marshal to the
@@ -91,9 +94,10 @@ public static class MacOSAppMenu
             var state = await provider.GetAuthenticationStateAsync();
             SetAuthenticated(state.User?.Identity?.IsAuthenticated ?? false);
         }
-        catch
+        catch (Exception ex)
         {
-            // Best-effort title sync; default ("Log Out") stays if state can't be read.
+            // The title keeps its default ("Log Out").
+            Logger?.LogDebug(ex, "The Account menu could not read the sign-in state.");
         }
     }
 
@@ -115,7 +119,7 @@ public static class MacOSAppMenu
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[MacOSAppMenu] Logout step '{what}' failed: {ex.GetType().Name}");
+            Logger?.LogWarning("Logout step {Step} failed ({FailureType}).", what, ex.GetType().Name);
         }
     }
 
@@ -127,7 +131,7 @@ public static class MacOSAppMenu
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[MacOSAppMenu] Logout step '{what}' failed: {ex.GetType().Name}");
+            Logger?.LogWarning("Logout step {Step} failed ({FailureType}).", what, ex.GetType().Name);
         }
     }
 
@@ -145,42 +149,45 @@ public static class MacOSAppMenu
         // Uniform reset: always clear auth + return to the login screen. Robust regardless of
         // the tracked title, and lands on login even from pages that aren't [Authorize]-gated
         // (e.g. onboarding) or behind a sync overlay.
-        OnMainThread(async () =>
+        OnMainThread(() => SignOutAndShowLoginAsync().Observe(ex =>
+            Logger?.LogError(ex, "Logout from the Account menu failed.")));
+    }
+
+    private static async Task SignOutAndShowLoginAsync()
+    {
+        // Each step is isolated. This is the native escape hatch: it exists for the case where
+        // the in-app UI is already misbehaving, so one failing step must not skip the ones
+        // after it — and above all must not skip the navigation, which is what actually gets
+        // the learner off a signed-in screen. A single try/catch around the whole block meant
+        // an exception anywhere left the app sitting on the previous account's dashboard.
+        var services = Services;
+
+        if (services is not null)
         {
-            // Each step is isolated. This is the native escape hatch: it exists for the case where
-            // the in-app UI is already misbehaving, so one failing step must not skip the ones
-            // after it — and above all must not skip the navigation, which is what actually gets
-            // the learner off a signed-in screen. A single try/catch around the whole block meant
-            // an exception anywhere left the app sitting on the previous account's dashboard.
-            var services = Services;
+            Step("invalidate caches", () => services.GetService<ProgressCacheService>()?.InvalidateAll());
 
-            if (services is not null)
+            await StepAsync("sign out", async () =>
             {
-                Step("invalidate caches", () => services.GetService<ProgressCacheService>()?.InvalidateAll());
+                if (services.GetService<AuthenticationStateProvider>() is MauiAuthenticationStateProvider auth)
+                    await auth.LogOutAsync();
+            });
 
-                await StepAsync("sign out", async () =>
-                {
-                    if (services.GetService<AuthenticationStateProvider>() is MauiAuthenticationStateProvider auth)
-                        await auth.LogOutAsync();
-                });
+            Step("clear auth preferences", () =>
+            {
+                var prefs = services.GetService<IPreferencesService>();
+                prefs?.Set("app_is_authenticated", false);
+                prefs?.Remove("active_profile_id");
+            });
 
-                Step("clear auth preferences", () =>
-                {
-                    var prefs = services.GetService<IPreferencesService>();
-                    prefs?.Set("app_is_authenticated", false);
-                    prefs?.Remove("active_profile_id");
-                });
+            Step("clear cached profile", () =>
+            {
+                var appState = services.GetService<IAppState>();
+                if (appState is not null)
+                    appState.CurrentUserProfile = null;
+            });
+        }
 
-                Step("clear cached profile", () =>
-                {
-                    var appState = services.GetService<IAppState>();
-                    if (appState is not null)
-                        appState.CurrentUserProfile = null;
-                });
-            }
-
-            // Always runs, whatever happened above.
-            Step("navigate to login", MacOSBlazorHostPage.NavigateToLogin);
-        });
+        // Always runs, whatever happened above.
+        Step("navigate to login", MacOSBlazorHostPage.NavigateToLogin);
     }
 }

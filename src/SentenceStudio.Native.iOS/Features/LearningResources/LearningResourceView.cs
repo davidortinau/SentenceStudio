@@ -13,7 +13,7 @@ namespace SentenceStudio.Native.iOS.Features.LearningResources;
 internal static class LearningResourceView
 {
     /// <summary>
-    /// The Resource form as a native grouped Form (Captain 2026-11-13): status rows first, then
+    /// The Resource form as a native grouped Form: status rows first, then
     /// Basic Info (label-beside rows and system pickers), the long texts as their own Sections,
     /// and the vocabulary (native rows, swipe to remove).
     /// </summary>

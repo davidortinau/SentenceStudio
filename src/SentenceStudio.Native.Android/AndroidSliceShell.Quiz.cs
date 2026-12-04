@@ -68,7 +68,7 @@ internal sealed partial class AndroidSliceShell
     /// <summary>
     /// The turn's question is on screen. When the presenter asks for its autoplay, the prompt
     /// plays once, beside the quiz rather than as a busy action, as the source starts
-    /// PlayWordAudio without awaiting it (Captain, 2026-11-06: see the quiz, then hear it).
+    /// PlayWordAudio without awaiting it (see the quiz, then hear it).
     /// The presenter's StateChanged publishes the heard prompt or its playback failure.
     /// </summary>
     private void OnQuizPromptShown(string turnId, bool autoPlay)

@@ -894,7 +894,7 @@ else
     private int duplicateBlockedGroupCount;
     // Review groups the learner skipped while the panel is open.
     private readonly HashSet<string> skippedDuplicateTerms = new(StringComparer.Ordinal);
-    // Copies the learner left out of their group's Merge (Captain 2026-11-14: "merge some
+    // Copies the learner left out of their group's Merge ("merge some
     // matching duplicates but not all").
     private readonly HashSet<string> excludedDuplicateWordIds = new(StringComparer.Ordinal);
     // The copy the learner chose to keep, by group term (Keep This).
@@ -1520,7 +1520,7 @@ else
         {
             await JS.InvokeVoidAsync("localStorage.setItem", "vocab-view-mode", mode);
         }
-        catch { /* ignore if JS not available */ }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
     }
 
     private async Task SetSort(string field)
@@ -1539,7 +1539,7 @@ else
         {
             await JS.InvokeVoidAsync("localStorage.setItem", "vocab-sort", $"{sortField}:{(sortDescending ? "desc" : "asc")}");
         }
-        catch { /* ignore if JS not available */ }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -1555,7 +1555,7 @@ else
                     StateHasChanged();
                 }
             }
-            catch { /* ignore if JS not available */ }
+            catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
 
             try
             {
@@ -1573,7 +1573,7 @@ else
                     }
                 }
             }
-            catch { /* ignore if JS not available */ }
+            catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
         }
 
         if (pendingCleanupScroll)
@@ -1881,7 +1881,7 @@ else
     }
 
     /// <summary>
-    /// Edit on a copy (Captain 2026-11-14: "go directly to a vocabulary word so that I can modify
+    /// Edit on a copy ("go directly to a vocabulary word so that I can modify
     /// the entry"): the word editor opens and returns to this panel (BuildEditUrl).
     /// </summary>
     private void EditDuplicateCopy(string wordId) => NavManager.NavigateTo(BuildEditUrl(wordId));
@@ -2034,7 +2034,7 @@ else
     }
 
     /// <summary>
-    /// Merge all (Captain 2026-11-14: "I almost always do all of them at once with no review"):
+    /// Merge all ("I almost always do all of them at once with no review"):
     /// every safe group on every page in one step. A panel focused on one word merges only its
     /// own safe group.
     /// </summary>
@@ -2156,7 +2156,7 @@ else
             lines.Add($"{Localize["VocabWordEdit_Lemma"]}: {(string.IsNullOrWhiteSpace(word.Lemma) ? Localize["VocabWordEdit_NotSet"] : word.Lemma.Trim())}");
         // The learner's own history on this copy (the keeper is the copy they have learned).
         lines.Add(VocabularyDuplicatePolicy.HistoryText(wordInfo.Mastery, wordInfo.Attempts, key => Localize[key]));
-        // Every copy's language and kind (Captain 2026-11-14: "I need to see language too").
+        // Every copy's language and kind ("I need to see language too").
         lines.Insert(0, $"{(string.IsNullOrWhiteSpace(word.Language) ? Localize["VocabWordEdit_NotSet"] : word.Language)} | {Localize[LexicalTypeKey(word.LexicalUnitType)]}");
         lines.Add(GetMemoryAidSummary(wordInfo));
         return string.Join("\n", lines);

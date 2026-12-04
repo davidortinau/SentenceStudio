@@ -59,7 +59,7 @@ internal sealed partial class ApplicationScene
         }
     }
 
-    // The duplicate page (Captain 2026-11-14: "The cramped space in the split view doesn't
+    // The duplicate page ("The cramped space in the split view doesn't
     // work"): pushed above the Vocabulary list, so the Library split view shows it in the detail
     // column beside the list (with Full screen), and a phone shows it full width.
     private SwiftView? _duplicatesSlot;
@@ -205,7 +205,7 @@ internal sealed partial class ApplicationScene
 
         // A word opened from the list beside the duplicate page (the split view): the page
         // gives the detail column to the word, as another list row would. A word the page's own
-        // Edit opened goes above the page instead, and Back returns to it (Captain 2026-11-14).
+        // Edit opened goes above the page instead, and Back returns to it.
         if (_app.IsVocabularyWordOpen && _duplicatesSlot is not null && _vocabularyWordSlot is null
             && !_app.IsVocabularyWordFromDuplicates)
             _app.CloseVocabularyDuplicates();

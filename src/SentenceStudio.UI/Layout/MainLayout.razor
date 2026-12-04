@@ -326,9 +326,9 @@
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Silently fail if release notes service is unavailable
+            ServiceProvider.GetService<ILogger<MainLayout>>()?.LogWarning(ex, "What's New could not be read; it is not shown this time.");
         }
     }
 
@@ -359,9 +359,9 @@
                 await InvokeAsync(StateHasChanged);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Version check is non-critical — fail silently
+            ServiceProvider.GetService<ILogger<MainLayout>>()?.LogWarning(ex, "The update check failed; no update notice is shown.");
         }
     }
 
@@ -430,7 +430,7 @@
             if (jsModule != null)
                 await jsModule.InvokeVoidAsync("resetScroll");
         }
-        catch { /* component may be disposed */ }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
 
         await InvokeAsync(StateHasChanged);
     }

@@ -62,8 +62,8 @@ check's own GitHub App, never the Captain's login. Never go around that: do not 
 keychain. The app cannot push to `main` or change workflows; if a fix needs a workflow change,
 make the rest and describe that part in the pull request. For the same reason, a push that
 brings in commits from `main` that change `.github/workflows` is refused: on a follow-up pass,
-do not merge or rebase onto `main` unless the Captain asks, and if he does and the push is
-refused, say so in your result.
+do not merge `main` in unless the Captain asks (never rebase: history is not rewritten), and if
+he does and the push is refused, say so in your result.
 
 When the issue names report ids, the runner has read each report's codes for you (when it
 failed, how the turn ended, which tools ran) and your prompt names the file they are in: it is
@@ -278,8 +278,18 @@ Then:
 - Branch `feedback/issue-<n>`, base `main`. Push only that branch.
 - Title: what the change does. Body: the problem, the cause, the fix, how it was checked (the
   commands and their results, including anything that failed or was skipped), "Choices made
-  for you", "Next", "Left undone", then "Activity log". Refer to the issue with `Fixes #<n>` when
-  the change resolves it and `Refs #<n>` when it does not.
+  for you", "Evidence", "Next", "Left undone", then "Activity log". Refer to the issue with
+  `Fixes #<n>` when the change resolves it and `Refs #<n>` when it does not.
+- **"Evidence"**, when the change touches what a learner sees (a Razor page or component, a
+  native screen or presenter, styles, the strings in `AppResources`): screenshots of the screen
+  after your change, and before it when that shows the difference, from your session stack and
+  simulator, put there with `scripts/pr-evidence.sh` (it prints the lines to paste). Only
+  screenshots of your own stack with the test accounts: the repository is public and nothing
+  pushed to it can be taken back. When nothing on screen changed (an identifier, a refactor),
+  the section holds one line instead: `## Evidence`, then `Evidence: none - <why nothing on
+  screen changed>`. Run
+  `scripts/validate-pr-evidence.py <pull request number>` after opening it: the automatic merge
+  asks the same question and waits for the Captain when it fails.
 - **"Choices made for you" is a record, not a list of questions.** (Captain, 2026-11-24: the
   heading used until then, "For the Captain to decide", promised him a decision and then asked
   nothing.) Merging accepts every choice in it, and the section says so in its first line:
@@ -529,8 +539,10 @@ How:
    neighbouring ports of this Mac, and you must never drive one of his. Your `ailoha` refuses
    to run without `AILOHA_AGENT_PORT`, or with a port that no app of yours listens on; do not
    go around it.
-4. `scripts/session-sim.sh screenshot <file>` writes a PNG you can read. Describe what it
-   shows in the pull request; do not commit it.
+4. `scripts/session-sim.sh screenshot <file>` writes a PNG you can read. Put the ones that show
+   your change in the pull request with `scripts/pr-evidence.sh add <n> <file>...`, which saves
+   them on the `evidence` branch and prints the Markdown to paste under "## Evidence" (see "The
+   pull request"). Never commit a screenshot to your branch.
 5. `scripts/session-sim.sh down` and `scripts/session-stack.sh down` when you are done, in
    either order (about ten seconds). The container `ss-session-pg` stays up: it is the test
    database, not part of the stack. (The runner ends whatever is left, but a stack left up

@@ -17,7 +17,7 @@ internal sealed record YouTubeImportActions(
 
 /// <summary>
 /// The source Media Import page (src/SentenceStudio.UI/Pages/MediaImport.razor) in SwiftUI, as
-/// one grouped Form (Captain 2026-11-13): Refresh and Add Channel in the toolbar, the tabs as a
+/// one grouped Form: Refresh and Add Channel in the toolbar, the tabs as a
 /// segmented control, and the My Channels, Single Video and Import History Sections. Typing the link or the transcript updates the
 /// coordinator without drawing the page again; the Fetch button's availability follows the link
 /// in place.

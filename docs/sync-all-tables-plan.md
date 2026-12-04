@@ -631,6 +631,21 @@ owner check accepts it for the same owner: `NativeOwnerSyncPostgresTests`,
 `SmartListMadeOnAPhoneBeforeItsFirstSync_IsTheServersRow`). Lists made before this keep the
 GUID they were made with.
 
+**One link per list and word (2026-12-02, issue 506).** Every client refills the smart lists
+from the learner's progress (issue 490), so two clients can add the same word to the same list
+before they sync. A link a refill adds to a smart list (`ResourceVocabularyMapping`) is created
+with the ID `"sl:" + hex(first 16 bytes of SHA-256(UTF-8(list U+001F word)))`, lower-case hex,
+where `list` is the smart list's ID as stored (an `sr:` ID, or the GUID of a list made before
+the fixed IDs) and `word` is the word's ID (`SyncIds.SmartResourceLink`, used by
+`LearningResourceRepository.BulkAssociateWordsWithResourceAsync` for a smart list). Test vector
+(checked in `SmartResourceCopiesTests`): list `sr:c4e8cc8fdaca586ec9375d2b3727ebce`, word
+`word-1` is `sl:263eacbbde55f88f42223add416b98a0`. A second client's insert of the same link
+reaches the server as an update of the one row. A word that leaves a list and comes back gets
+the same ID again, so a delete one client has not uploaded yet can remove a link another
+client has since put back; the next refill on any client restores it. Links made before this,
+and the links of every other list, keep the GUID they were made with; the index on the pair is
+still not unique.
+
 **Copies already stored.** The server folds them: when the web app (the one host that seeds
 smart lists on the server's PostgreSQL database; the API does not seed them) first sets up a
 learner's lists in a process, it keeps one list of each type and folds the others into it

@@ -6,7 +6,7 @@ namespace SentenceStudio.Native.iOS.Features.LearningResources;
 
 /// <summary>
 /// The Resources list's sort, grid/list switch, filter column, phone filter sheet and page
-/// width (Captain 2026-11-10: the Resources page follows the Vocabulary list's layout and filter
+/// width (the Resources page follows the Vocabulary list's layout and filter
 /// and sort options). The rules are the shared presenter's; this adds the redraws.
 /// </summary>
 internal sealed partial class LearningResourcesCoordinator
