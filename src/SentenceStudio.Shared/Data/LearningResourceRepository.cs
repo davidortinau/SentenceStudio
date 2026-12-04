@@ -1064,7 +1064,9 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // False is how this method reports a failure. Not every caller checks it, so the
+            // log is the only place the cause is sure to be kept.
+            _logger.LogError(ex, "Adding vocabulary word {WordId} to resource {ResourceId} failed.", vocabularyWordId, resourceId);
             return false;
         }
     }
@@ -1112,7 +1114,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // As in AddVocabularyToResourceAsync: false reaches the caller, the cause is logged.
+            _logger.LogError(ex, "Removing vocabulary word {WordId} from resource {ResourceId} failed.", vocabularyWordId, resourceId);
             return false;
         }
     }
@@ -1923,7 +1926,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // As in AddVocabularyToResourceAsync: false reaches the caller, the cause is logged.
+            _logger.LogError(ex, "Removing {Count} words from resource {ResourceId} failed.", vocabularyWordIds?.Count ?? 0, resourceId);
             return false;
         }
     }
