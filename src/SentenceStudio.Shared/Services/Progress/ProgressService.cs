@@ -1367,7 +1367,9 @@ public class ProgressService : IProgressService
 
         // NextReviewDate is a UTC instant on every store (VocabularyProgressService
         // writes DateTime.UtcNow; VocabularyProgress.IsDueForReview reads UtcNow).
-        var now = DateTime.UtcNow;
+        // A word the plan holds because it is due by the end of the local day stays in it.
+        var now = (_serviceProvider.GetService(typeof(IPlanDateContext)) as IPlanDateContext)?.DueCutoffUtc()
+            ?? DateTime.UtcNow;
         var freshIds = new List<string>(allFocusIds.Count);
         var mode = await _progressRepo.GetLearningModeAsync();
 
