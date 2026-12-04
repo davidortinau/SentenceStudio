@@ -290,6 +290,49 @@ public sealed class VocabularyExampleSentencesTests
     }
 
     [Fact]
+    public async Task Browser_Generate_AsksForTranslationsInTheLearnersOwnLanguage_FromTheOwnersProfile()
+    {
+        using var fixture = new NativeSliceFixture(resourceAiEnabled: true);
+        await fixture.SeedAsync(A);
+        await fixture.SeedAsync(NativeSliceFixture.UserB);
+        await SetNativeLanguageAsync(fixture, A, " Spanish ");
+        await SetNativeLanguageAsync(fixture, NativeSliceFixture.UserB, "German");
+        fixture.Activate(A);
+        fixture.ResourceAi.ExampleResponse = new GeneratedExampleSentencesDto
+        {
+            Sentences = [new() { TargetSentence = "물 한 병 주세요.", NativeSentence = "Una botella de agua, por favor." }]
+        };
+        using var browser = Create(fixture);
+        Assert.True(await browser.OpenAsync(A));
+        await browser.OpenWordAsync(fixture.WordId(A, 0));
+
+        await browser.GenerateExamplesAsync();
+
+        // The owner's language, not the other profile's and not a constant.
+        var prompt = fixture.ResourceAi.LastPrompt!;
+        Assert.Contains("Spanish", prompt);
+        Assert.DoesNotContain("English", prompt);
+        Assert.DoesNotContain("German", prompt);
+        Assert.Single(browser.EditState.Examples!.Suggestions);
+
+        // A profile with no native language: English.
+        await SetNativeLanguageAsync(fixture, A, " ");
+        await browser.GenerateExamplesAsync();
+        Assert.Contains("English", fixture.ResourceAi.LastPrompt);
+        Assert.DoesNotContain("Spanish", fixture.ResourceAi.LastPrompt);
+    }
+
+    private static async Task SetNativeLanguageAsync(
+        NativeSliceFixture fixture, string owner, string language)
+    {
+        using var scope = fixture.Scope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var profile = await db.UserProfiles.SingleAsync(user => user.Id == owner);
+        profile.NativeLanguage = language;
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task Browser_WithoutAnAiGateway_GenerateSaysItFailed()
     {
         using var fixture = new NativeSliceFixture();
