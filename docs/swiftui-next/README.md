@@ -73,6 +73,9 @@ and the items below wait for package `.6`.
 - R11: `Menu` (source overflow and selector menus).
 - R12: a disabled tinted button draws gray, so graded quiz choices lose the
   Success/Danger fill (source `Features/Quiz/QuizQuestionView.cs:298-360`).
+- R13: `confirmationDialog` (source `Features/Skills/SkillsView.cs:86-130`).
+  Skills delete uses a `Sheet` with Delete/Cancel until then. The sheet content
+  has no side padding, because `.5` has no padding API (R3/R4).
 - `IsEnabled` on `Slider` and `Picker`.
 - `Searchable` (Vocabulary and Library search).
 - PhotosPicker and WebView (slice 4).

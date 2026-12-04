@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.SwiftUI.Next.Elements;
 using SentenceStudio.Native.iOS.Platform;
+using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.iOS.Next;
@@ -23,10 +24,11 @@ internal static class SkillsText
 /// The Skills list (source Features/Skills/SkillsView) on the shared SkillsCoordinator.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: the system search field (searchable), the toolbar Show menu and Add
-/// (+), row swipe actions, and the delete confirmation dialog. Until then these are in the page:
-/// a search TextField, a segmented Show picker, an Add button, Archive/Restore and Delete under
-/// the open row's buttons, and an inline confirmation section. Delete still always asks first.
+/// Add (+) is a toolbar action and Delete asks first in a sheet, as the source does.
+/// Waits for Next runtime: the system search field (searchable), the toolbar Show menu (R11),
+/// row swipe actions, and a confirmation dialog (R13). Until then the search is a TextField,
+/// Show is a segmented picker, Archive/Restore and Delete are under the open row's buttons, and
+/// the confirmation is a small sheet with the source's destructive Delete and Cancel.
 /// </remarks>
 internal sealed class SkillsListComponent(NextApplicationController controller) : Component
 {
@@ -37,17 +39,13 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         var text = NextApplicationController.Text;
         var skills = controller.Skills;
         if (skills is null)
-            return new Form("native.skills.screen") { Title = text("Skills_Title") };
+            return Confirmation("native.skills.delete.dialog", null, "native.skills.delete",
+                () => { }, () => { },
+                new Form("native.skills.screen") { Title = text("Skills_Title") },
+                controller.Appearance.DangerButtonFill);
         var state = skills.ListState;
         var ready = state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
         var sections = new List<Element>();
-
-        if (skills.PendingListDeleteTitle is { } pending)
-            sections.Add(Confirmation("native.skills.delete.dialog",
-                string.Format(CultureInfo.CurrentCulture, text("Skills_DeleteConfirm"), pending),
-                "native.skills.delete",
-                () => controller.RunSkills(skills.ConfirmListDeleteAsync),
-                skills.CancelListDelete));
 
         var tools = new List<Element>
         {
@@ -70,14 +68,6 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
                 Changed = value => controller.RunSkills(() => skills.ShowArchivedAsync(value == "archived")),
             },
         };
-        if (!state.Archived)
-            tools.Add(new ActionButton("native.skills.add")
-            {
-                Title = text("Skills_AddSkillProfile"),
-                Symbol = "plus",
-                IsEnabled = ready && !state.Busy,
-                Action = () => controller.OpenSkillCreate(),
-            });
         sections.Add(new Section("native.skills.tools") { Children = [.. tools] });
 
         if (state.FeedbackKey is { } feedback)
@@ -90,11 +80,35 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             });
 
         sections.Add(new Section("native.skills") { Children = [.. Rows(state, skills, text)] });
-        return new Form("native.skills.screen")
+        var page = new Form("native.skills.screen")
         {
             Title = text("Skills_Title"),
             Children = [.. sections],
         };
+        // Source SkillsView: the same plain Add (+) as every browse page; new skills are
+        // active, so Add belongs to Skill Profiles, not the archive.
+        var add = new ActionButton("native.skills.add")
+        {
+            Title = text("Skills_AddSkillProfile"),
+            Symbol = "plus",
+            IsEnabled = ready && !state.Busy && !state.Archived,
+            Action = () => controller.OpenSkillCreate(),
+        };
+        var pending = skills.PendingListDeleteTitle;
+        return Confirmation("native.skills.delete.dialog",
+            pending is null ? null
+                : string.Format(CultureInfo.CurrentCulture, text("Skills_DeleteConfirm"), pending),
+            "native.skills.delete",
+            () => controller.RunSkills(skills.ConfirmListDeleteAsync),
+            skills.CancelListDelete,
+            new Toolbar("native.skills.toolbar")
+            {
+                Children = [page, new ToolbarItem("native.skills.add.item")
+                {
+                    Placement = "primaryAction", Children = [add]
+                }],
+            },
+            controller.Appearance.DangerButtonFill);
     }
 
     private IEnumerable<Element> Rows(SkillsListState state, SkillsCoordinator skills,
@@ -203,30 +217,52 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         {
             Title = text("Common_Delete"),
             Symbol = "trash",
+            Role = "destructive",
             IsEnabled = !state.Busy,
             Action = () => skills.RequestListDelete(profile.Id),
         };
     }
 
-    /// <summary>Stands in for the confirmation dialog: the question with Delete and Cancel.</summary>
-    internal static Section Confirmation(string id, string message, string actionId,
-        Action confirm, Action cancel)
+    /// <summary>
+    /// Stands in for the source confirmation dialog (R13): a small sheet over the page, shown
+    /// while a delete waits, with a destructive Delete and Cancel. A swipe down cancels.
+    /// The sheet keeps one key, so the page updates in place.
+    /// </summary>
+    internal static Sheet Confirmation(string id, string? message, string actionId,
+        Action confirm, Action cancel, Element page, SourceColorPair danger)
     {
         var text = NextApplicationController.Text;
-        return new Section(id)
+        return new Sheet(id)
         {
-            Children =
-            [
-                new Text(id + ".message") { Value = message },
-                new ActionButton(actionId + ".confirm")
-                {
-                    Title = text("Common_Delete"), Symbol = "trash", Action = confirm
-                },
-                new ActionButton(actionId + ".cancel")
-                {
-                    Title = text("Common_Cancel"), Symbol = "xmark", Action = cancel
-                },
-            ],
+            Destination = message is null ? null : new VStack(id + ".content")
+            {
+                Children =
+                [
+                    new Text(id + ".message") { Value = message },
+                    new ActionButton(actionId + ".confirm")
+                    {
+                        Title = text("Common_Delete"),
+                        Role = "destructive",
+                        Style = "borderedProminent",
+                        TintLight = danger.Light,
+                        TintDark = danger.Dark,
+                        FullWidth = true,
+                        Action = confirm,
+                    },
+                    new ActionButton(actionId + ".cancel")
+                    {
+                        Title = text("Common_Cancel"),
+                        Role = "cancel",
+                        Style = "bordered",
+                        FullWidth = true,
+                        Action = cancel,
+                    },
+                ],
+            },
+            Detents = "height:220",
+            DragIndicator = "visible",
+            Dismissed = _ => cancel(),
+            Children = [page],
         };
     }
 }
@@ -235,9 +271,9 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
 /// The skill editor (source Features/Skills/SkillProfileFormView) on the shared SkillsCoordinator.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: toolbar Save, Archive/Restore and Delete; the delete confirmation
-/// dialog; a multi-line description editor. Until then the actions are buttons in the page, the
-/// confirmation is an inline section, and the description is a one-line TextField.
+/// Save, Archive/Restore and Delete are toolbar actions, as the source does.
+/// Waits for Next runtime: a confirmation dialog (R13) and a multi-line description editor.
+/// Until then the confirmation is a small sheet and the description is a one-line TextField.
 /// </remarks>
 internal sealed class SkillFormComponent(NextApplicationController controller, bool creating) : Component
 {
@@ -249,7 +285,10 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
         var text = NextApplicationController.Text;
         var skills = controller.Skills;
         if (skills is not { IsFormOpen: true } || skills.FormState.Creating != creating)
-            return new Form(ScreenId) { Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") };
+            return SkillsListComponent.Confirmation(ScreenId + ".delete", null,
+                "native.skills.edit.delete", () => { }, () => { },
+                new Form(ScreenId) { Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") },
+                controller.Appearance.DangerButtonFill);
         var state = skills.FormState;
         var busy = state.Phase is SkillFormPhase.Saving or SkillFormPhase.Deleting;
         var editable = state.Phase is SkillFormPhase.Creating
@@ -257,11 +296,6 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
             or SkillFormPhase.DeleteError or SkillFormPhase.Saving
             or SkillFormPhase.Deleting;
         var sections = new List<Element>();
-
-        if (skills.IsDeleteConfirmationPresented && !skills.IsDeletePending)
-            sections.Add(SkillsListComponent.Confirmation("native.skills.edit.delete",
-                text("SkillEdit_DeleteMessage"), "native.skills.edit.delete",
-                () => controller.RunSkills(skills.ConfirmDeleteAsync), skills.CancelDelete));
 
         var notices = new List<Element>();
         if (state.Phase is SkillFormPhase.Loading or SkillFormPhase.Saving or SkillFormPhase.Deleting)
@@ -338,29 +372,46 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
                     Changed = skills.SetDescription,
                 }],
             });
-            sections.Add(new Section("native.skills.form.actions") { Children = [.. Actions(state, busy, skills, text)] });
         }
 
-        return new Form(ScreenId)
+        var page = new Form(ScreenId)
         {
             Title = text(state.Creating ? "SkillAdd_Title" : "SkillEdit_Title"),
             Children = [.. sections],
         };
+        var toolbar = new List<Element> { page };
+        if (editable)
+            toolbar.AddRange(Actions(state, busy, skills, text).Select((action, index) =>
+                new ToolbarItem($"{ScreenId}.action.{index}")
+                {
+                    Placement = "primaryAction", Children = [action]
+                }));
+        return SkillsListComponent.Confirmation(ScreenId + ".delete",
+            skills.IsDeleteConfirmationPresented && !skills.IsDeletePending
+                ? text("SkillEdit_DeleteMessage") : null,
+            "native.skills.edit.delete",
+            () => controller.RunSkills(skills.ConfirmDeleteAsync), skills.CancelDelete,
+            new Toolbar(ScreenId + ".toolbar") { Children = [.. toolbar] },
+            controller.Appearance.DangerButtonFill);
     }
 
-    private IEnumerable<Element> Actions(SkillProfileFormState state, bool busy,
+    // Source SkillProfileFormView: Archive or Restore and Delete are icons (titled for
+    // VoiceOver), then one plain-text Save as the toolbar's last action.
+    private IEnumerable<ActionButton> Actions(SkillProfileFormState state, bool busy,
         SkillsCoordinator skills, Func<string, string> text)
     {
         var enabled = !busy && !state.Busy;
-        yield return new ActionButton("native.skills.form.save")
+        var save = new ActionButton("native.skills.form.save")
         {
             Title = text("Common_Save"),
-            Symbol = "checkmark",
             IsEnabled = enabled,
             Action = () => controller.RunSkills(skills.SaveAsync),
         };
         if (state.Creating)
+        {
+            yield return save;
             yield break;
+        }
         yield return new ActionButton(state.Archived ? "native.skills.form.restore" : "native.skills.form.archive")
         {
             Title = text(state.Archived ? "Skills_Restore" : "Skills_Archive"),
@@ -372,8 +423,10 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
         {
             Title = text("Common_Delete"),
             Symbol = "trash",
+            Role = "destructive",
             IsEnabled = enabled,
             Action = skills.RequestDelete,
         };
+        yield return save;
     }
 }
