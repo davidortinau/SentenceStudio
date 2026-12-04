@@ -15,9 +15,10 @@ Rules:
   pending-model-changes  Ignoring PendingModelChangesWarning: the check that a model change has
                its migration (AGENTS.md, Data, owners and migrations).
   singleton-dbcontext  A DbContext registered as a singleton (AGENTS.md, Product rules).
-  data-recovery-on  enable_automatic_data_recovery set to true: read
-               .squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md
-               first (AGENTS.md, Data, owners and migrations).
+  data-recovery-on  enable_automatic_data_recovery set to true: ask the Captain first; the
+               incident and its safeguards are at the top of
+               tests/SentenceStudio.UnitTests/Data/DataRecoveryServiceTests.cs
+               (AGENTS.md, Data, owners and migrations).
   history-comment  A date or a dated attribution in a comment ("Captain, 2026-11-14"): the commit
                and the pull request carry history; a comment says why the code is as it is
                (AGENTS.md, Working style).

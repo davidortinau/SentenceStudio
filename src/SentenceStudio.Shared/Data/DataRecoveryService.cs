@@ -17,7 +17,7 @@ namespace SentenceStudio.Data;
 ///   2. Temporal sanity abort — orphan records pre-date the new account's CreatedAt by more than 1 day.
 ///   3. First-run gate — per-user preference "_data_recovery_complete_{userId}"="true" makes the service one-shot idempotent per account.
 ///
-/// See also: .squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md
+/// See also: the header of tests/SentenceStudio.UnitTests/Data/DataRecoveryServiceTests.cs (the incident and its regression tests).
 /// </summary>
 public class DataRecoveryService
 {

@@ -4,7 +4,7 @@
 // Captain's 8 months of data (2,584 rows) to squad-jayne's account when squad-jayne signed
 // in to his Mac Catalyst for E2E testing. CoreSync then propagated the corruption to Postgres.
 //
-// Full RCA: .squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md
+// The full RCA was never committed (git-ignored Squad decisions inbox); this header is the record.
 //
 // Three safeguards are verified here:
 //   1. Email mismatch abort — the exact production scenario (different email = different human).

@@ -529,9 +529,12 @@ detail, review, evidence, notices, and export must not cross owners.
 ## DataRecoveryService
 
 Do not invoke automatic orphan recovery or enable
-`enable_automatic_data_recovery` without reading:
-
-`.squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md`
+`enable_automatic_data_recovery` without the Captain's approval in that turn.
+The incident behind this rule is summarized at the top of
+`tests/SentenceStudio.UnitTests/Data/DataRecoveryServiceTests.cs`, whose
+regression tests hold the safeguards. The full root-cause write-up
+(`captain-rca-datarecoveryservice-cross-tenant-corruption.md`, once in the
+git-ignored Squad decisions inbox) was never committed.
 
 All safeguards must pass:
 
