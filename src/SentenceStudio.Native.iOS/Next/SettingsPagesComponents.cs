@@ -132,6 +132,8 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
         // Save sends only the editable fields; email is read-only so an edit is never dropped.
         sections.Add(new Section("native.profile.personal")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("Profile_PersonalInformation"),
             Children =
             [
@@ -151,6 +153,8 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
             .Select(language => new PickerOption { Value = language, Title = language }).ToArray();
         sections.Add(new Section("native.profile.languages")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("Profile_LanguageSettings"),
             Children =
             [
@@ -168,6 +172,8 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
         });
         sections.Add(new Section("native.profile.preferences")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("Profile_LearningPreferences"),
             Children =
             [
@@ -194,6 +200,8 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
         // controls stay, disabled, with the reason.
         sections.Add(new Section("native.profile.password")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("Profile_ChangePassword"),
             Children =
             [
@@ -215,6 +223,8 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
         });
         sections.Add(new Section("native.profile.danger")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("Profile_DangerZone"),
             Children =
             [
@@ -339,6 +349,10 @@ internal sealed class LearningModeComponent(NextApplicationController controller
         }
         return new Form("native.settings.learning-mode.screen")
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = text("LearningMode_Title"),
             Children = [new Section("native.settings.learning-mode.section") { Children = [.. rows] }],
         };
@@ -372,6 +386,10 @@ internal sealed class AboutComponent(NextApplicationController controller) : Com
                 notice == "Settings_NoReleaseNotes" ? NextTextTone.Secondary : NextTextTone.Danger));
         var page = new Form("native.settings.about.screen")
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = text("Settings_AboutSection"),
             Children =
             [
@@ -415,6 +433,8 @@ internal sealed class AboutComponent(NextApplicationController controller) : Com
         };
         sections.AddRange(notes.Sections.Select((section, sectionIndex) => (Element)new Section($"{WhatsNew}.section.{sectionIndex}")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = section.Title,
             Children = [.. section.Items.Select((item, itemIndex) =>
             {
@@ -431,6 +451,6 @@ internal sealed class AboutComponent(NextApplicationController controller) : Com
                     : style.Text(id, item.Text, SourceTextRole.Body1);
             })],
         }));
-        return new Form(WhatsNew) { Title = text("Settings_WhatsNew"), Children = [.. sections] };
+        return new Form(WhatsNew) { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Settings_WhatsNew"), Children = [.. sections] };
     }
 }

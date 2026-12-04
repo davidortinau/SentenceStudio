@@ -1,4 +1,5 @@
 using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
 
@@ -99,6 +100,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             Selection = _controller.SelectedTab,
             Style = "tabBarOnly",
+            MinimizeBehavior = "onScrollDown",
             Changed = _controller.SelectTab,
             Children =
             [
@@ -128,11 +130,7 @@ internal sealed class NextAppComponent : Component, IDisposable
             : null;
         return new NavigationStack("native.study.stack")
         {
-            Children = [new Form("native.shell.home")
-            {
-                Title = title,
-                Children = [.. DashboardSections.Create(_controller)],
-            }],
+            Children = [DashboardSections.Page(_controller, title)],
             Path = page is null ? [] : [page],
             // A refused pop (a save failure keeps the quiz open) keeps the page in the path,
             // and the next render shows it again.
@@ -195,6 +193,10 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             Children = [new Form("native.library.list")
             {
+                BackgroundLight = NextRoles.Page,
+                BackgroundDark = NextRoles.Page,
+                RowBackgroundLight = NextRoles.Card,
+                RowBackgroundDark = NextRoles.Card,
                 Title = text("Nav_Library"),
                 Children = [new Section("native.library.rows")
                 {
@@ -248,25 +250,30 @@ internal sealed class NextAppComponent : Component, IDisposable
         _controller.OpenMinimalPairs();
     }
 
-    private static Element LibraryRow(string id, string symbol, string titleKey, int? count, Action open)
+    private Element LibraryRow(string id, string symbol, string titleKey, int? count, Action open) =>
+        NavRow(id, symbol, NextApplicationController.Text(titleKey), open,
+            count?.ToString(System.Globalization.CultureInfo.CurrentCulture));
+
+    // Source SourceUiStyle.NavigationRowLabel: a primary-tinted leading glyph, body title, optional
+    // secondary count and a secondary chevron.
+    private Button NavRow(string id, string symbol, string title, Action open, string? count = null,
+        bool enabled = true)
     {
-        var text = NextApplicationController.Text;
+        var style = _controller.Style;
+        var children = new List<Element>
+        {
+            NextStyle.Glyph(id + ".icon", symbol),
+            style.Text(id + ".title", title, SourceTextRole.Body1),
+            new Spacer(id + ".spacer"),
+        };
+        if (!string.IsNullOrEmpty(count))
+            children.Add(style.Text(id + ".count", count, SourceTextRole.Body1, NextTextTone.Secondary));
+        children.Add(NextStyle.Glyph(id + ".chevron", "chevron.right", NextRoles.Secondary, 13));
         return new Button(id)
         {
+            IsEnabled = enabled,
             Action = open,
-            Children = [new HStack(id + ".label")
-            {
-                Children =
-                [
-                    new Symbol(id + ".icon") { Name = symbol },
-                    new Text(id + ".title") { Value = text(titleKey) },
-                    new Spacer(id + ".spacer"),
-                    new Caption(id + ".count")
-                    {
-                        Value = count?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? string.Empty
-                    },
-                ],
-            }],
+            Children = [new HStack(id + ".label") { Children = [.. children] }],
         };
     }
 
@@ -277,6 +284,10 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             Children = [new Form("native.settings.home")
             {
+                BackgroundLight = NextRoles.Page,
+                BackgroundDark = NextRoles.Page,
+                RowBackgroundLight = NextRoles.Card,
+                RowBackgroundDark = NextRoles.Card,
                 Title = text("Settings_Title"),
                 Children =
                 [
@@ -288,38 +299,14 @@ internal sealed class NextAppComponent : Component, IDisposable
                     {
                         Children =
                         [
-                            new ActionButton("native.settings.row.appearance")
-                            {
-                                Title = text("Settings_AppearanceSection"),
-                                Symbol = "paintbrush",
-                                IsEnabled = !_controller.IsBusy,
-                                Action = _controller.OpenAppearance,
-                            },
-                            new ActionButton("native.shell.settings.voice-quiz")
-                            {
-                                Title = text("Settings_VoiceQuizSection"),
-                                Symbol = "speaker.wave.2",
-                                IsEnabled = !_controller.IsBusy,
-                                Action = _controller.OpenVoiceQuiz,
-                            },
-                            new ActionButton("native.settings.row.learning-mode")
-                            {
-                                Title = text("LearningMode_Title"),
-                                Symbol = "slider.horizontal.3",
-                                IsEnabled = !_controller.IsBusy,
-                                Action = _controller.OpenLearningMode,
-                            },
+                            NavRow("native.settings.row.appearance", "paintbrush", text("Settings_AppearanceSection"), _controller.OpenAppearance, enabled: !_controller.IsBusy),
+                            NavRow("native.shell.settings.voice-quiz", "speaker.wave.2", text("Settings_VoiceQuizSection"), _controller.OpenVoiceQuiz, enabled: !_controller.IsBusy),
+                            NavRow("native.settings.row.learning-mode", "slider.horizontal.3", text("LearningMode_Title"), _controller.OpenLearningMode, enabled: !_controller.IsBusy),
                         ],
                     },
                     new Section("native.settings.about.section")
                     {
-                        Children = [new ActionButton("native.settings.row.about")
-                        {
-                            Title = text("Settings_AboutSection"),
-                            Symbol = "info.circle",
-                            IsEnabled = !_controller.IsBusy,
-                            Action = _controller.OpenAbout,
-                        }],
+                        Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, enabled: !_controller.IsBusy)],
                     },
                 ],
             }],
@@ -351,9 +338,10 @@ internal sealed class NextAppComponent : Component, IDisposable
         var name = string.IsNullOrWhiteSpace(summary?.Name) ? text("Nav_Profile") : summary.Value.Name;
         var pair = summary is { } value
             ? NativeProfileSummaryText.LanguagePair(value.Native, value.Target, text) : null;
-        var lines = new List<Element> { new Text(id + ".name") { Value = name } };
+        var style = _controller.Style;
+        var lines = new List<Element> { style.Text(id + ".name", name, SourceTextRole.Title3, heading: true) };
         if (pair is not null)
-            lines.Add(new Caption(id + ".languages") { Value = pair });
+            lines.Add(style.Text(id + ".languages", pair, SourceTextRole.Body2, NextTextTone.Secondary));
         return new Button(id)
         {
             IsEnabled = !_controller.IsBusy,
@@ -362,9 +350,10 @@ internal sealed class NextAppComponent : Component, IDisposable
             {
                 Children =
                 [
-                    new Symbol(id + ".icon") { Name = "person.crop.circle.fill" },
+                    NextStyle.Glyph(id + ".icon", "person.circle.fill", NextRoles.Primary, 40),
                     new VStack(id + ".text") { Children = [.. lines] },
                     new Spacer(id + ".spacer"),
+                    NextStyle.Glyph(id + ".chevron", "chevron.right", NextRoles.Secondary, 13),
                 ],
             }],
         };
@@ -379,6 +368,11 @@ internal sealed class NextAppComponent : Component, IDisposable
         var text = NextApplicationController.Text;
         return new Form(_controller.ActivityHostId + ".failed")
         {
+            TabBarHidden = true,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = text(activity.TitleKey),
             Children = [new Section("native.activity.open-failed")
             {

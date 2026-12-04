@@ -71,9 +71,7 @@ internal static class AccountParts
 /// NativeAuthPresenter registration.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: symbol tint (R2/R4) for the envelope and the rule icons; the rule
-/// text carries the Success/Danger color. Waits for Next runtime: accessibility label on
-/// each rule row.
+/// Waits for Next runtime: accessibility label on each rule row.
 /// </remarks>
 internal sealed class RegisterComponent(NextApplicationController controller) : Component
 {
@@ -91,7 +89,7 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
             {
                 Children =
                 [
-                    new Symbol("native.register.sent.icon") { Name = "envelope.badge" },
+                    NextStyle.Glyph("native.register.sent.icon", "envelope.badge", NextRoles.Primary, 48),
                     style.Text("native.register.complete", text("Register_CheckYourEmail"),
                         SourceTextRole.Title2, heading: true),
                     style.Text("native.register.sent.detail", string.Format(CultureInfo.CurrentCulture,
@@ -109,7 +107,7 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
                     Action = controller.OpenSignIn,
                 }],
             });
-            return new Form(Screen) { Children = [.. sections] };
+            return new Form(Screen) { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
         }
 
         if (controller.AccountErrorKey is { } error)
@@ -137,16 +135,15 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
         {
             bool? met = string.IsNullOrEmpty(password) ? null : PasswordPolicy.IsMet(rule, password);
             var id = "native.register.rule." + PasswordPolicy.AutomationSuffix(rule);
+            var tone = met switch { true => NextTextTone.Success, false => NextTextTone.Danger, _ => NextTextTone.Secondary };
             checks.Add(new HStack(id)
             {
                 Children =
                 [
-                    new Symbol(id + ".icon")
-                    {
-                        Name = met switch { true => "checkmark.circle", false => "xmark.circle", _ => "circle" }
-                    },
-                    style.Text(id + ".label", text(PasswordPolicy.LabelKey(rule)), SourceTextRole.Caption1,
-                        met switch { true => NextTextTone.Success, false => NextTextTone.Danger, _ => NextTextTone.Secondary }),
+                    NextStyle.Glyph(id + ".icon",
+                        met switch { true => "checkmark.circle", false => "xmark.circle", _ => "circle" },
+                        NextStyle.RoleOf(tone)),
+                    style.Text(id + ".label", text(PasswordPolicy.LabelKey(rule)), SourceTextRole.Caption1, tone),
                 ],
             });
         }
@@ -155,7 +152,7 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
             {
                 Children =
                 [
-                    new Symbol("native.register.mismatch.icon") { Name = "exclamationmark.triangle" },
+                    NextStyle.Glyph("native.register.mismatch.icon", "exclamationmark.triangle", NextRoles.Danger),
                     style.Text("native.register.mismatch.label", text("Register_PasswordsDoNotMatch"),
                         SourceTextRole.Caption1, NextTextTone.Danger),
                 ],
@@ -186,6 +183,8 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
         });
         sections.Add(new Section("native.register.sign-in.section")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("Register_AlreadyHaveAccount"),
             Children = [new ActionButton("native.register.sign-in")
             {
@@ -194,7 +193,7 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
                 Action = controller.OpenSignIn,
             }],
         });
-        return new Form(Screen) { Children = [.. sections] };
+        return new Form(Screen) { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
     }
 }
 
@@ -226,7 +225,7 @@ internal sealed class ForgotPasswordComponent(NextApplicationController controll
                     Action = controller.OpenSignIn,
                 }],
             });
-            return new Form(Screen) { Children = [.. sections] };
+            return new Form(Screen) { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
         }
 
         if (controller.AccountErrorKey is { } error)
@@ -265,6 +264,6 @@ internal sealed class ForgotPasswordComponent(NextApplicationController controll
                 Action = controller.OpenSignIn,
             }],
         });
-        return new Form(Screen) { Children = [.. sections] };
+        return new Form(Screen) { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
     }
 }

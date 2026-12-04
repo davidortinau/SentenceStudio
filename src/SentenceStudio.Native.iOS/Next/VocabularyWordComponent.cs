@@ -42,6 +42,11 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                 {
                     Children = [new Form(ScreenId)
                     {
+                        TabBarHidden = true,
+                        BackgroundLight = NextRoles.Page,
+                        BackgroundDark = NextRoles.Page,
+                        RowBackgroundLight = NextRoles.Card,
+                        RowBackgroundDark = NextRoles.Card,
                         Title = text(creating ? "VocabWordEdit_AddTitle" : "VocabWordEdit_EditTitle")
                     }]
                 },
@@ -50,6 +55,11 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         var sections = Sections(state, browser, text);
         var page = new Form(ScreenId)
         {
+            TabBarHidden = true,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = browser.WordFormTitle,
             Children = [.. sections],
         };
@@ -170,6 +180,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                         $"{constituent.TargetTerm} · {constituent.NativeTerm}", SourceTextRole.Body2)));
             sections.Add(new Section(Prefix + ".constituents")
             {
+                HeaderColorLight = NextRoles.Text,
+                HeaderColorDark = NextRoles.Text,
                 Title = text("NativeVocabulary_Constituents"),
                 Children = [.. constituents],
             });
@@ -240,6 +252,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         }
         return new Section(Prefix + ".terms")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("VocabWordEdit_VocabularyTerms"),
             Children = [.. rows],
         };
@@ -368,20 +382,19 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             draft.Tags ?? string.Empty, nameof(draft.Tags), state, browser, text));
         yield return new Section(Prefix + ".encoding.section")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("VocabWordEdit_EncodingMemoryAids"),
             Children = [.. fields],
         };
 
-        // Waits for Next runtime: a multi-line text editor (source NativeForm.Editor, 4 rows).
+        // Source NativeForm.Editor: a multi-line field four rows high.
         var memory = new List<Element>
         {
-            new TextField(Prefix + ".mnemonic")
-            {
-                Placeholder = text("VocabWordEdit_MnemonicStory"),
-                Value = draft.MnemonicText ?? string.Empty,
-                IsEnabled = !state.Saving,
-                Changed = value => browser.ChangeDraft(nameof(draft.MnemonicText), value),
-            },
+            controller.Style.Input(Prefix + ".mnemonic", text("VocabWordEdit_MnemonicStory"),
+                draft.MnemonicText ?? string.Empty,
+                value => browser.ChangeDraft(nameof(draft.MnemonicText), value),
+                enabled: !state.Saving, multiline: true, minHeight: 88),
             Field("VocabWordEdit_MnemonicImageUrl", "VocabWordEdit_MnemonicImageUrl", Prefix + ".image.url",
                 draft.MnemonicImageUri ?? string.Empty, nameof(draft.MnemonicImageUri), state, browser, text),
         };
@@ -401,6 +414,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             _photoBytes = null;
         yield return new Section(Prefix + ".mnemonic.section")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("VocabWordEdit_MnemonicStory"),
             Children = [.. memory],
         };
@@ -505,6 +520,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         }
         return new Section(Prefix + ".examples")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("RefSentences_Title"),
             Children = [.. rows],
         };
@@ -631,13 +648,27 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             labels.Add((text("RefSentences_Flagged"), id + ".flagged", false));
         if (labels.Count == 0)
             return [];
-        // Waits for Next runtime: R2 surfaces and HorizontalGrid (source rounded badges in a
-        // row that scrolls sideways). Until then the badges are one line of text.
-        return [new HStack(id)
+        // Source badges are rounded surfaces; primary for the strong one, secondary otherwise.
+        // Waits for Next runtime: a sideways-scrolling row (source HorizontalGrid).
+        return [new Surface(id)
         {
-            Children = [.. labels.Select(badge => (Element)style.Text(badge.Id, badge.Label,
-                SourceTextRole.BadgeSmall, badge.Strong ? NextTextTone.Primary : NextTextTone.Secondary,
-                strong: badge.Strong))],
+            Axis = "horizontal",
+            Spacing = 6,
+            Children = [.. labels.Select(badge => (Element)new Surface(badge.Id + ".badge")
+            {
+                PaddingTop = 4,
+                PaddingBottom = 4,
+                PaddingLeading = 8,
+                PaddingTrailing = 8,
+                CornerRadius = 10,
+                FillLight = badge.Strong ? NextRoles.Primary : controller.Appearance.SecondarySurface.Light,
+                FillDark = badge.Strong ? NextRoles.Primary : controller.Appearance.SecondarySurface.Dark,
+                BorderLight = badge.Strong ? NextRoles.Primary : NextRoles.Border,
+                BorderDark = badge.Strong ? NextRoles.Primary : NextRoles.Border,
+                BorderWidth = 1,
+                Children = [style.Text(badge.Id, badge.Label, SourceTextRole.BadgeSmall,
+                    badge.Strong ? NextTextTone.OnPrimary : NextTextTone.Body)],
+            })],
         }];
     }
 
@@ -741,6 +772,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             Add(VocabularyLearnerAction.StartOver, Prefix + ".start-over", "arrow.uturn.backward");
         return new Section(Prefix + ".progress")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("VocabWordEdit_LearningProgress"),
             Children = [.. rows],
         };
@@ -771,6 +804,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         }
         return new Section(Prefix + ".history")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("VocabWordEdit_HistoryTitle"),
             Children = [.. items],
         };
@@ -850,6 +885,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         }
         return new Section(Prefix + ".resources")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("VocabWordEdit_ResourceAssociations"),
             Children = [.. fields],
         };
@@ -880,6 +917,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             }));
         return new Section(Prefix + ".resources")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("VocabWordEdit_ResourceAssociations"),
             Children = [.. fields],
         };

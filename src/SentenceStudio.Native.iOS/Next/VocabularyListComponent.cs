@@ -41,7 +41,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             {
                 Children = [new Toolbar(Prefix + ".toolbar")
                 {
-                    Children = [new Form(Prefix + ".screen") { Title = text("Vocabulary_Title") }]
+                    Children = [new Form(Prefix + ".screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Vocabulary_Title") }]
                 }],
             };
         var state = browser.ListState;
@@ -88,6 +88,10 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
 
         var page = new Form(Prefix + ".screen")
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = text("Vocabulary_Title"),
             Children = [.. sections],
         };
@@ -207,6 +211,8 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         });
         return new Section(Prefix + ".filters")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("Vocabulary_Filters"),
             Children = [.. children],
         };
@@ -276,6 +282,8 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         });
         return new Section(Prefix + ".select.actions")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("NativeVocabulary_BulkActions"),
             Children = [.. children],
         };
@@ -356,12 +364,12 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                     {
                         Children =
                         [
-                            new Symbol(id + ".icon") { Name = word.LexicalUnitType switch
+                            NextStyle.Glyph(id + ".icon", word.LexicalUnitType switch
                             {
                                 LexicalUnitType.Phrase => "text.quote",
                                 LexicalUnitType.Sentence => "text.alignleft",
                                 _ => "textformat"
-                            } },
+                            }),
                             new VStack(id + ".terms")
                             {
                                 Children =
@@ -532,6 +540,10 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 [
                     new Form(Prefix + ".select.tags.screen")
                     {
+                        BackgroundLight = NextRoles.Page,
+                        BackgroundDark = NextRoles.Page,
+                        RowBackgroundLight = NextRoles.Card,
+                        RowBackgroundDark = NextRoles.Card,
                         Title = text("Vocabulary_BulkActionAddTags"),
                         Children = [new Section(Prefix + ".select.tags.form")
                         {
@@ -607,6 +619,10 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 [
                     new Form(Prefix + ".chooser.screen")
                     {
+                        BackgroundLight = NextRoles.Page,
+                        BackgroundDark = NextRoles.Page,
+                        RowBackgroundLight = NextRoles.Card,
+                        RowBackgroundDark = NextRoles.Card,
                         Title = text(filter.LabelKey),
                         Children =
                         [

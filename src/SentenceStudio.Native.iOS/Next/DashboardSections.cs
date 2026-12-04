@@ -14,9 +14,24 @@ internal static class DashboardSections
     private static string Format(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, Text(key), values);
 
-    internal static IEnumerable<Section> Create(NextApplicationController controller)
+    /// <summary>
+    /// The Study page: source DashboardView draws the plan as cards in a scroll view on the
+    /// page colour, not as a grouped list.
+    /// </summary>
+    internal static Scroll Page(NextApplicationController controller, string title) => new("native.shell.home")
+    {
+        Title = title,
+        Spacing = SourceUiLayout.PageGap,
+        Padding = SourceUiLayout.PhoneGutter,
+        BackgroundLight = NextRoles.Page,
+        BackgroundDark = NextRoles.Page,
+        Children = [.. Create(controller)],
+    };
+
+    private static IEnumerable<Element> Create(NextApplicationController controller)
     {
         var state = controller.Dashboard;
+        var style = controller.Style;
         var busy = controller.IsBusy;
         if (state.IsNewUser)
         {
@@ -25,94 +40,92 @@ internal static class DashboardSections
             yield break;
         }
         if (state.ProfileName is { Length: > 0 } name)
-            yield return new Section("native.dashboard.header")
-            {
-                Children = [new Text("native.dashboard.welcome")
-                {
-                    Value = Format("Dashboard_WelcomeGreeting", name)
-                }],
-            };
+            yield return style.Text("native.dashboard.welcome", Format("Dashboard_WelcomeGreeting", name),
+                SourceTextRole.Title3, heading: true);
         switch (state.Phase)
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                yield return new Section("native.dashboard.status")
-                {
-                    Children = [new Progress("native.dashboard.loading.spinner")
-                    {
-                        Title = Text("Common_Loading")
-                    }],
-                };
+                yield return new Progress("native.dashboard.loading.spinner") { Title = Text("Common_Loading") };
                 break;
             case NativePhase.PendingSync:
-                yield return new Section("native.dashboard.sync.pending")
-                {
-                    Children =
-                    [
-                        new Text("native.dashboard.sync.pending.text") { Value = Text("Native_SyncPending") },
-                        Button("native.dashboard.sync.retry", Text(NativeText.Retry),
-                            "arrow.clockwise", controller.GeneratePlan, !busy),
-                    ],
-                };
+                yield return style.Card("native.dashboard.sync.pending",
+                [
+                    style.Text("native.dashboard.sync.pending.text", Text("Native_SyncPending"),
+                        SourceTextRole.Title3, heading: true),
+                    style.Button("native.dashboard.sync.retry", Text(NativeText.Retry), controller.GeneratePlan,
+                        NextButtonRole.Secondary, !busy),
+                ], padding: SourceUiLayout.LargeCardInset);
                 break;
             case NativePhase.Empty:
-                yield return new Section("native.plan.empty")
-                {
-                    Children =
-                    [
-                        new Text("native.dashboard.status.text") { Value = Text(state.ErrorKey ?? NativeText.NoPlan) },
-                        Button("native.dashboard.generate", Text("Dashboard_GeneratePlan"),
-                            "wand.and.stars", controller.GeneratePlan, !busy),
-                    ],
-                };
+                yield return style.Card("native.plan.empty",
+                [
+                    style.Text("native.dashboard.status.text", Text(state.ErrorKey ?? NativeText.NoPlan),
+                        SourceTextRole.Body1),
+                    style.Button("native.dashboard.generate", Text("Dashboard_GeneratePlan"), controller.GeneratePlan,
+                        enabled: !busy),
+                ], padding: SourceUiLayout.LargeCardInset);
                 break;
             case NativePhase.Ready:
-                foreach (var section in Plan(state, controller, busy))
-                    yield return section;
+                foreach (var element in Plan(state, controller, busy))
+                    yield return element;
                 break;
             default:
-                yield return new Section("native.dashboard.status")
-                {
-                    Children =
-                    [
-                        new Text("native.dashboard.status.text")
-                        {
-                            Value = PlanErrorText(state.ErrorKey)
-                        },
-                        Button("native.dashboard.retry", Text(NativeText.Retry),
-                            "arrow.clockwise", controller.GeneratePlan, !busy),
-                    ],
-                };
+                yield return style.Alert("native.dashboard.status", PlanErrorText(state.ErrorKey),
+                    NativeMessageKind.Error);
+                yield return style.Button("native.dashboard.retry", Text(NativeText.Retry), controller.GeneratePlan,
+                    enabled: !busy);
                 break;
         }
     }
 
-    private static IEnumerable<Section> Plan(
+    private static IEnumerable<Element> Plan(
         NativeDashboardState state, NextApplicationController controller, bool busy)
     {
-        var summary = new List<Element>
+        var style = controller.Style;
+        // Source TodaysPlanView: the yellow streak badge, then the best streak.
+        if (state.CurrentStreak > 0)
         {
-            new Text("native.plan.streak") { Value = Format("Dashboard_DayStreak", state.CurrentStreak) },
-        };
-        if (state.LongestStreak > state.CurrentStreak)
-            summary.Add(new Caption("native.plan.best-streak")
+            var streak = new List<Element>
             {
-                Value = Format("Dashboard_BestStreak", state.LongestStreak)
-            });
-        summary.Add(new Progress("native.plan.progress.bar")
-        {
-            Title = Text("Dashboard_TodaysProgress"),
-            Value = state.CompletedCount,
-            Total = Math.Max(1, state.TotalCount),
-        });
-        summary.Add(new Caption("native.plan.progress.count")
-        {
-            Value = Format("Dashboard_ProgressCounts", state.CompletedCount, state.TotalCount,
-                state.MinutesSpent, state.EstimatedTotalMinutes)
-        });
-        yield return new Section("native.plan.progress") { Children = [.. summary] };
+                new Surface("native.plan.streak")
+                {
+                    PaddingTop = 4,
+                    PaddingBottom = 4,
+                    PaddingLeading = 8,
+                    PaddingTrailing = 8,
+                    CornerRadius = style.Appearance.BootstrapRadius,
+                    FillLight = "#FFC233",
+                    FillDark = "#FFC233",
+                    Children = [style.Text("native.plan.streak.text", Format("Dashboard_DayStreak", state.CurrentStreak),
+                        SourceTextRole.Badge, color: new("#212529", "#212529"))],
+                },
+            };
+            if (state.LongestStreak > state.CurrentStreak)
+                streak.Add(style.Text("native.plan.best-streak", Format("Dashboard_BestStreak", state.LongestStreak),
+                    SourceTextRole.Small, NextTextTone.Secondary));
+            yield return new Surface("native.plan.streak.row")
+            {
+                Axis = "horizontal",
+                Spacing = SourceUiLayout.ItemGap,
+                Children = [.. streak],
+            };
+        }
+        yield return style.Card("native.plan.progress",
+        [
+            style.Text("native.plan.progress.title", Text("Dashboard_TodaysProgress"), SourceTextRole.Body1Strong),
+            style.Text("native.plan.progress.count", Format("Dashboard_ProgressCounts", state.CompletedCount,
+                state.TotalCount, state.MinutesSpent, state.EstimatedTotalMinutes), SourceTextRole.Small,
+                NextTextTone.Secondary),
+            new Progress("native.plan.progress.bar")
+            {
+                Value = Math.Clamp(state.CompletedCount, 0, Math.Max(1, state.TotalCount)),
+                Total = Math.Max(1, state.TotalCount),
+                TintLight = NextRoles.Success,
+                TintDark = NextRoles.Success,
+            },
+        ]);
 
-        var cards = new List<Element>();
         foreach (var card in state.Cards.IsDefault ? [] : state.Cards)
         {
             var name = card.TitleKey is { } key ? Text(key) : card.Title;
@@ -123,63 +136,58 @@ internal static class DashboardSections
                 ? $"{card.ResourceTitle} \u00b7 {minutes}" : minutes;
             if (card.VocabDueCount > 0)
                 metadata += " \u00b7 " + Format("Dashboard_VocabDueCount", card.VocabDueCount.Value);
-            if (card.IsCompleted)
-                metadata += " \u00b7 " + Text("PlanSummary_Completed");
             // Waits for slices 4-8: the other activities open once their pages exist.
-            cards.Add(PlanCard(controller.Style, $"{NativeAccess.PlanCard}.{card.Id}", name, metadata,
-                card.IsCompleted ? "checkmark.circle.fill" : ActivitySymbol(card.Activity),
+            yield return PlanCard(style, card, name, metadata,
                 () => controller.OpenPlanCard(card.Id),
                 !busy && (card.Activity == PlanActivityType.VocabularyReview
-                    || NextActivities.Supports(card.Activity))));
+                    || NextActivities.Supports(card.Activity)));
         }
-        yield return new Section("native.plan.cards")
-        {
-            Title = Text(NativeText.Today),
-            Children = [.. cards],
-        };
     }
 
-    // Source DashboardWelcomeView: the new learner's two choices.
-    private static IEnumerable<Section> Welcome(NextApplicationController controller, bool busy)
+    // Source DashboardWelcomeView: the new learner's two choices as cards.
+    private static IEnumerable<Element> Welcome(NextApplicationController controller, bool busy)
     {
+        var style = controller.Style;
         var starterBusy = controller.DashboardStarterBusy;
         var intro = new List<Element>
         {
-            new Symbol("native.dashboard.newuser.symbol") { Name = "translate" },
-            new Text("native.dashboard.newuser.title") { Value = Text("Dashboard_NewUserTitle") },
-            new Caption("native.dashboard.newuser.description") { Value = Text("Dashboard_NewUserDescription") },
+            NextStyle.Glyph("native.dashboard.newuser.symbol", "translate", size: 40),
+            style.Text("native.dashboard.newuser.title", Text("Dashboard_NewUserTitle"), SourceTextRole.Title2,
+                heading: true),
+            style.Text("native.dashboard.newuser.description", Text("Dashboard_NewUserDescription"),
+                SourceTextRole.Body1, NextTextTone.Secondary),
         };
         if (controller.DashboardStarterErrorKey is { } error)
-            intro.Add(new Text("native.dashboard.newuser.error") { Value = Text(error) });
-        yield return new Section("native.dashboard.newuser") { Children = [.. intro] };
-        yield return new Section("native.dashboard.newuser.starter.card")
+            intro.Add(style.Alert("native.dashboard.newuser.error", Text(error), NativeMessageKind.Error, compact: true));
+        yield return new Surface("native.dashboard.newuser")
         {
-            Title = Text("Dashboard_QuickStart"),
-            Children =
-            [
-                new Caption("native.dashboard.newuser.starter.description")
-                {
-                    Value = Text("NativeDashboard_QuickStartDescription")
-                },
-                Button("native.dashboard.newuser.starter",
-                    Text(starterBusy ? "Dashboard_SettingUp" : "Dashboard_CreateStarterResource"),
-                    "paperplane.fill", controller.CreateDashboardStarter, !busy && !starterBusy),
-            ],
+            Spacing = SourceUiLayout.ItemGap,
+            Alignment = "center",
+            FlexibleWidth = true,
+            FrameAlignment = "center",
+            Children = [.. intro],
         };
-        yield return new Section("native.dashboard.newuser.add.card")
-        {
-            Title = Text("Dashboard_CreateYourOwn"),
-            Children =
-            [
-                new Caption("native.dashboard.newuser.add.description")
-                {
-                    Value = Text("Dashboard_CreateYourOwnDescription")
-                },
-                // Waits for slice 3 (Resources): Add a resource opens the resource editor.
-                Button("native.dashboard.newuser.add", Text("Dashboard_AddAResource"),
-                    "square.and.pencil", static () => { }, false),
-            ],
-        };
+        yield return style.Card("native.dashboard.newuser.starter.card",
+        [
+            style.Text("native.dashboard.newuser.starter.title", Text("Dashboard_QuickStart"), SourceTextRole.Title3,
+                heading: true),
+            style.Text("native.dashboard.newuser.starter.description", Text("NativeDashboard_QuickStartDescription"),
+                SourceTextRole.Small, NextTextTone.Secondary),
+            style.Button("native.dashboard.newuser.starter",
+                Text(starterBusy ? "Dashboard_SettingUp" : "Dashboard_CreateStarterResource"),
+                controller.CreateDashboardStarter, enabled: !busy && !starterBusy, fullWidth: true,
+                symbol: "paperplane.fill"),
+        ], padding: SourceUiLayout.LargeCardInset);
+        yield return style.Card("native.dashboard.newuser.add.card",
+        [
+            style.Text("native.dashboard.newuser.add.title", Text("Dashboard_CreateYourOwn"), SourceTextRole.Title3,
+                heading: true),
+            style.Text("native.dashboard.newuser.add.description", Text("Dashboard_CreateYourOwnDescription"),
+                SourceTextRole.Small, NextTextTone.Secondary),
+            // Waits for slice 3 (Resources): Add a resource opens the resource editor.
+            style.Button("native.dashboard.newuser.add", Text("Dashboard_AddAResource"), static () => { },
+                NextButtonRole.Secondary, enabled: false, fullWidth: true, symbol: "square.and.pencil"),
+        ], padding: SourceUiLayout.LargeCardInset);
     }
 
     internal static string PlanErrorText(string? errorKey)
@@ -207,40 +215,60 @@ internal static class DashboardSections
         _ => "circle",
     };
 
-    // Source PlanCardView: the activity symbol beside its name over the metadata line.
-    private static Button PlanCard(NextStyle style, string id, string name, string metadata,
-        string symbol, Action action, bool enabled) => new(id)
+    // Source PlanCardView: a card button with the tinted activity symbol, the name over the
+    // metadata, and a chevron; a completed card is dimmed with a green check and "completed".
+    // Waits for Next runtime: strikethrough on StyledText and opacity (source draws a completed
+    // title struck through at 0.75 opacity).
+    private static Button PlanCard(NextStyle style, NativePlanCard card, string name, string metadata,
+        Action action, bool enabled)
     {
-        IsEnabled = enabled,
-        Action = action,
-        Children =
-        [
-            new HStack(id + ".content")
-            {
-                Children =
-                [
-                    new Symbol(id + ".symbol") { Name = symbol },
-                    new VStack(id + ".lines")
-                    {
-                        Children =
-                        [
-                            style.Text(id + ".title", name, SourceTextRole.Body1Strong),
-                            style.Text(id + ".metadata", metadata, SourceTextRole.Caption1,
-                                NextTextTone.Secondary),
-                        ],
-                    },
-                    new Spacer(id + ".gap"),
-                ],
-            },
-        ],
-    };
-
-    private static ActionButton Button(string id, string title, string symbol, Action action,
-        bool enabled) => new(id)
-    {
-        Title = title,
-        Symbol = symbol,
-        IsEnabled = enabled,
-        Action = action,
-    };
+        var id = $"{NativeAccess.PlanCard}.{card.Id}";
+        var lines = new List<Element>
+        {
+            style.Text(id + ".title", name, SourceTextRole.Body1Strong,
+                card.IsCompleted ? NextTextTone.Secondary : NextTextTone.Body),
+            style.Text(id + ".metadata", metadata, SourceTextRole.Small, NextTextTone.Secondary),
+        };
+        if (card.IsCompleted)
+            lines.Add(style.Text(id + ".completed", Text("PlanSummary_Completed"), SourceTextRole.Small,
+                NextTextTone.Success));
+        return new Button(id)
+        {
+            Style = "plain",
+            IsEnabled = enabled,
+            Action = action,
+            Children =
+            [
+                new Surface(id + ".content")
+                {
+                    Axis = "horizontal",
+                    Spacing = SourceUiLayout.PageGap,
+                    FlexibleWidth = true,
+                    FrameAlignment = "leading",
+                    MinHeight = SourceUiLayout.MinimumTouchHeight,
+                    PaddingTop = SourceUiLayout.CardInset,
+                    PaddingBottom = SourceUiLayout.CardInset,
+                    PaddingLeading = SourceUiLayout.CardInset,
+                    PaddingTrailing = SourceUiLayout.CardInset,
+                    CornerRadius = 16,
+                    FillLight = NextRoles.Card,
+                    FillDark = NextRoles.Card,
+                    Children =
+                    [
+                        NextStyle.Glyph(id + ".symbol", card.IsCompleted ? "checkmark.circle.fill"
+                            : ActivitySymbol(card.Activity), card.IsCompleted ? NextRoles.Success : NextRoles.Primary,
+                            size: 22),
+                        new Surface(id + ".lines")
+                        {
+                            Spacing = SourceUiLayout.ItemGap,
+                            FlexibleWidth = true,
+                            FrameAlignment = "leading",
+                            Children = [.. lines],
+                        },
+                        NextStyle.Glyph($"native.plan.card.chevron.{card.Id}", "chevron.right", NextRoles.Secondary),
+                    ],
+                },
+            ],
+        };
+    }
 }

@@ -26,6 +26,10 @@ internal sealed class AppearanceComponent(
         if (state is not { IsOpen: true, OwnerBlocked: false })
             return new Form("native.settings.appearance.form")
             {
+                BackgroundLight = NextRoles.Page,
+                BackgroundDark = NextRoles.Page,
+                RowBackgroundLight = NextRoles.Card,
+                RowBackgroundDark = NextRoles.Card,
                 Title = text("Settings_AppearanceSection"),
                 Children = [new Section("native.settings.appearance.unavailable.section")
                 {
@@ -42,10 +46,15 @@ internal sealed class AppearanceComponent(
             {
                 Children =
                 [
-                    new VStack("native.settings.theme.group")
+                    new Surface("native.settings.theme.group")
                     {
+                        Alignment = "leading",
+                        FlexibleWidth = true,
+                        FrameAlignment = "leading",
+                        Spacing = SourceUiLayout.ItemGap,
                         Children = [style.Text("native.settings.theme.label",
-                            text("Settings_ThemeLabel"), SourceTextRole.Body1), .. Swatches(style)],
+                            text("Settings_ThemeLabel"), SourceTextRole.Body1),
+                            Swatches(style, text, selectTheme)],
                     },
                     new Picker("native.settings.mode")
                     {
@@ -102,21 +111,27 @@ internal sealed class AppearanceComponent(
             });
         return new Form("native.settings.appearance.form")
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = text("Settings_AppearanceSection"),
             Children = sections.ToArray(),
         };
     }
 
-    // Source: a 2-column LazyVGrid of swatch buttons. Next has no grid (request R6), so each
-    // pair of themes is an HStack row in catalog order.
-    private IEnumerable<Element> Swatches(NextStyle style) =>
-        ThemeCatalog.All.Chunk(2).Select((pair, row) => (Element)new HStack(
-            $"native.settings.theme.row.{row}")
-        {
-            Children = pair.Select(theme => Swatch(style, theme)).ToArray(),
-        });
+    // Source: a 2-column LazyVGrid of bordered swatch cards at the theme radius.
+    private static Element Swatches(NextStyle style, Func<string, string> text,
+        Action<string> selectTheme) => new VGrid("native.settings.theme.grid")
+    {
+        Columns = 2,
+        Spacing = SourceUiLayout.ItemGap,
+        RowSpacing = SourceUiLayout.ItemGap,
+        Children = ThemeCatalog.All.Select(theme => Swatch(style, text, selectTheme, theme)).ToArray(),
+    };
 
-    private Element Swatch(NextStyle style, ThemeDescriptor theme)
+    private static Element Swatch(NextStyle style, Func<string, string> text,
+        Action<string> selectTheme, ThemeDescriptor theme)
     {
         var chosen = style.Selection.ThemeId == theme.Id;
         return new Button($"native.settings.theme.{theme.Id}")
@@ -125,22 +140,43 @@ internal sealed class AppearanceComponent(
             Action = () => selectTheme(theme.Id),
             Children =
             [
-                new VStack($"native.settings.theme.{theme.Id}.content")
+                new Surface($"native.settings.theme.{theme.Id}.content")
                 {
+                    Spacing = SourceUiLayout.ItemGap,
+                    FlexibleWidth = true,
+                    FrameAlignment = "center",
+                    MinHeight = SourceUiLayout.MinimumTouchHeight,
+                    PaddingTop = 8,
+                    PaddingLeading = 8,
+                    PaddingBottom = 8,
+                    PaddingTrailing = 8,
+                    CornerRadius = style.Appearance.BootstrapRadius,
+                    FillLight = NextRoles.Page,
+                    FillDark = NextRoles.Page,
+                    BorderLight = NextRoles.Border,
+                    BorderDark = NextRoles.Border,
+                    BorderWidth = 1,
                     Children =
                     [
                         new HStack($"native.settings.theme.{theme.Id}.colors")
                         {
                             Children =
                             [
-                                style.Dot($"native.settings.theme.{theme.Id}.primary",
-                                    new(theme.Light.Primary.Hex, theme.Dark.Primary.Hex), 24),
-                                style.Dot($"native.settings.theme.{theme.Id}.accent",
-                                    new(theme.Light.Accent.Hex, theme.Dark.Accent.Hex), 24),
-                                new Symbol($"native.settings.theme.{theme.Id}.chosen")
+                                new Circle($"native.settings.theme.{theme.Id}.primary")
                                 {
-                                    Name = chosen ? "checkmark.circle.fill" : "circle",
+                                    Diameter = 24,
+                                    FillLight = theme.Light.Primary.Hex,
+                                    FillDark = theme.Dark.Primary.Hex,
                                 },
+                                new Circle($"native.settings.theme.{theme.Id}.accent")
+                                {
+                                    Diameter = 24,
+                                    FillLight = theme.Light.Accent.Hex,
+                                    FillDark = theme.Dark.Accent.Hex,
+                                },
+                                // Source: an untinted body-size Image, so the text colour.
+                                NextStyle.Glyph($"native.settings.theme.{theme.Id}.chosen",
+                                    chosen ? "checkmark.circle.fill" : "circle", NextRoles.Text, 22),
                             ],
                         },
                         style.Text($"native.settings.theme.{theme.Id}.name",

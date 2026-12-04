@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
 
@@ -8,9 +9,9 @@ namespace SentenceStudio.Native.iOS.Next;
 // Waits for Next runtime (each part has an interim form here):
 // - the bar waveform with tap-to-seek (a 0..1 Slider);
 // - BottomInset for the pinned footer (a Section after the card);
-// - typography and the primary/secondary style of the selected speed (the selected
-//   speed has a check mark symbol);
-// - buttons that share one row (each button has its own row);
+// - a row that stacks its buttons when they are too wide (source WithStackingWhenTooWide);
+//   here the buttons take two rows above 120% text size;
+// - an icon-only Play button with an accessibility label (Play keeps its title);
 // - an accessibility adjustable action and value on the play head.
 internal sealed class ShadowingComponent : Component, INextActivity
 {
@@ -88,6 +89,11 @@ internal sealed class ShadowingComponent : Component, INextActivity
         };
         return new Form(NativeShadowingAccess.Screen)
         {
+            TabBarHidden = true,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = Text(NativeShadowingText.Title),
             Children = sections,
         };
@@ -109,14 +115,18 @@ internal sealed class ShadowingComponent : Component, INextActivity
 
     private Section Card(NativeShadowingState state, NativeShadowingSentence sentence)
     {
+        var style = _host.Style();
+        // Source SentenceCard: the sentence in Display, the translation and notes in secondary.
         var children = new List<Element>
         {
-            new Text(NativeShadowingAccess.Target) { Value = sentence.TargetText },
+            style.Text(NativeShadowingAccess.Target, sentence.TargetText, SourceTextRole.Display),
         };
         if (state.ShowTranslation && sentence.NativeText is { } translation)
-            children.Add(new Caption(NativeShadowingAccess.Translation) { Value = translation });
+            children.Add(style.Text(NativeShadowingAccess.Translation, translation, SourceTextRole.Body1,
+                NextTextTone.Secondary));
         if (!string.IsNullOrWhiteSpace(sentence.PronunciationNotes))
-            children.Add(new Caption(NativeShadowingAccess.Pronunciation) { Value = sentence.PronunciationNotes });
+            children.Add(style.Text(NativeShadowingAccess.Pronunciation, sentence.PronunciationNotes,
+                SourceTextRole.Small, NextTextTone.Secondary));
         if (sentence.HasTranslation)
             children.Add(new ActionButton(NativeShadowingAccess.TranslationToggle)
             {
@@ -148,51 +158,65 @@ internal sealed class ShadowingComponent : Component, INextActivity
         return new Section(NativeShadowingAccess.Card) { Children = [.. children] };
     }
 
-    // Source footer: Prev, Slow, Play/Pause, Normal, Next and "n / total".
+    // Source footer: secondary Prev and Next, the selected speed primary, Play primary, and
+    // "n / total" in Caption1 secondary, on the page.
     private Section Footer(NativeShadowingState state)
     {
+        var style = _host.Style();
         var play = Text(state.IsPlaying ? NativeShadowingText.Pause : NativeShadowingText.Play);
-        Element playRow = state.IsBuffering
+        Element playButton = state.IsBuffering
             ? new Progress(NativeShadowingAccess.Play) { Title = play }
-            : new ActionButton(NativeShadowingAccess.Play)
-            {
-                Title = play,
-                Symbol = state.IsPlaying ? "pause.fill" : "play.fill",
-                Action = () => Fire(_presenter.TogglePlaybackAsync),
-            };
+            // Waits for Next runtime: Button accessibility label. Source Play is icon-only
+            // (play.fill/pause.fill) with an accessibility label; with no label API the titled
+            // button keeps its name, and a title plus symbol does not fit the five-button row.
+            : style.Button(NativeShadowingAccess.Play, play, () => Fire(_presenter.TogglePlaybackAsync),
+                compact: true);
+        var previous = style.Button(NativeShadowingAccess.Previous, Text(NativeShadowingText.Previous),
+            () => Fire(_presenter.PreviousAsync), NextButtonRole.Secondary, state.CanGoPrevious, compact: true);
+        var next = style.Button(NativeShadowingAccess.Next, Text(NativeShadowingText.Next),
+            () => Fire(_presenter.NextAsync), NextButtonRole.Secondary, state.CanGoNext, compact: true);
+        var center = new Element[]
+        {
+            Speed(state, NativeShadowingSpeed.Slow, NativeShadowingText.Slow, NativeShadowingAccess.Slow),
+            playButton,
+            Speed(state, NativeShadowingSpeed.Normal, NativeShadowingText.Normal, NativeShadowingAccess.Normal),
+        };
+        var rows = new List<Element>();
+        if (style.Appearance.Selection.FontScale > 1.2)
+        {
+            rows.Add(Row("native.shadowing.footer.speeds", center));
+            rows.Add(Row("native.shadowing.footer.steps", [previous, next]));
+        }
+        else
+            rows.Add(Row("native.shadowing.footer.row", [previous, .. center, next]));
+        rows.Add(new Surface("native.shadowing.footer.counter")
+        {
+            FlexibleWidth = true,
+            FrameAlignment = "center",
+            Children = [style.Text(NativeShadowingAccess.Counter, $"{state.Index + 1} / {state.Count}",
+                SourceTextRole.Caption1, NextTextTone.Secondary)],
+        });
         return new Section("native.shadowing.footer")
         {
-            Children =
-            [
-                new ActionButton(NativeShadowingAccess.Previous)
-                {
-                    Title = Text(NativeShadowingText.Previous),
-                    Symbol = "backward.end.fill",
-                    IsEnabled = state.CanGoPrevious,
-                    Action = () => Fire(_presenter.PreviousAsync),
-                },
-                Speed(state, NativeShadowingSpeed.Slow, NativeShadowingText.Slow, NativeShadowingAccess.Slow, "tortoise"),
-                playRow,
-                Speed(state, NativeShadowingSpeed.Normal, NativeShadowingText.Normal, NativeShadowingAccess.Normal, "hare"),
-                new ActionButton(NativeShadowingAccess.Next)
-                {
-                    Title = Text(NativeShadowingText.Next),
-                    Symbol = "forward.end.fill",
-                    IsEnabled = state.CanGoNext,
-                    Action = () => Fire(_presenter.NextAsync),
-                },
-                new Caption(NativeShadowingAccess.Counter) { Value = $"{state.Index + 1} / {state.Count}" },
-            ],
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
+            RowSeparator = "hidden",
+            Children = [new Surface("native.shadowing.footer.stack") { Spacing = 8, FlexibleWidth = true, Children = [.. rows] }],
         };
     }
 
-    private ActionButton Speed(NativeShadowingState state, float speed, string key, string id, string symbol) =>
-        new(id)
-        {
-            Title = Text(key),
-            Symbol = state.Speed == speed ? "checkmark.circle.fill" : symbol,
-            Action = () => Fire(token => _presenter.SetSpeedAsync(speed, token)),
-        };
+    private static Surface Row(string id, Element[] children) => new(id)
+    {
+        Axis = "horizontal",
+        Spacing = 8,
+        FlexibleWidth = true,
+        FrameAlignment = "center",
+        Children = children,
+    };
+
+    private ActionButton Speed(NativeShadowingState state, float speed, string key, string id) =>
+        _host.Style().Button(id, Text(key), () => Fire(token => _presenter.SetSpeedAsync(speed, token)),
+            state.Speed == speed ? NextButtonRole.Primary : NextButtonRole.Secondary, !state.IsBuffering, compact: true);
 
     public void Dispose()
     {

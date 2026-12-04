@@ -10,9 +10,7 @@ namespace SentenceStudio.Native.iOS.Next;
 /// (source too), not a paged TabView.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: centered rows and hidden row backgrounds (R3/R4) for the start
-/// button, the Back/Next pair and the step dots; symbol tint (R2) for the progress markers;
-/// accessibility label "{n} / 6" on the current step dot and on the name field.
+/// Waits for Next runtime: accessibility label "{n} / 6" on the current step dot and on the name field.
 /// </remarks>
 internal sealed class OnboardingComponent(NextApplicationController controller) : Component
 {
@@ -25,6 +23,10 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
         if (!controller.IsOnboardingShown)
             return new Form(Screen)
             {
+                BackgroundLight = NextRoles.Page,
+                BackgroundDark = NextRoles.Page,
+                RowBackgroundLight = NextRoles.Card,
+                RowBackgroundDark = NextRoles.Card,
                 Children = [new Section("native.onboarding.loading.section")
                 {
                     Children = [new Progress("native.onboarding.loading") { Title = text("Common_Loading") }],
@@ -111,6 +113,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 else if (!controller.OnboardingNames.IsDefaultOrEmpty)
                     sections.Add(new Section("native.onboarding.names.section")
                     {
+                        HeaderColorLight = NextRoles.Text,
+                        HeaderColorDark = NextRoles.Text,
                         Title = text("Onboarding_OrChooseSuggested"),
                         Children = [.. controller.OnboardingNames.Select((name, index) =>
                             (Element)new ActionButton($"native.onboarding.names.{index}")
@@ -139,10 +143,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                             var id = $"native.onboarding.progress.{index}";
                             Element marker = index == done
                                 ? new Progress(id + ".marker")
-                                : new Symbol(id + ".marker")
-                                {
-                                    Name = index < done ? "checkmark.circle.fill" : "circle"
-                                };
+                                : NextStyle.Glyph(id + ".marker", index < done ? "checkmark.circle.fill" : "circle",
+                                    index < done ? NextRoles.Success : NextRoles.Secondary);
                             return (Element)new HStack(id)
                             {
                                 Children = [marker, style.Text(id + ".label", text(key), SourceTextRole.Body2)],
@@ -176,6 +178,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
         if (step is > 0 and < NextApplicationController.OnboardingSteps - 1)
             sections.Add(new Section("native.onboarding.navigation")
             {
+                RowBackgroundLight = NextRoles.Page,
+                RowBackgroundDark = NextRoles.Page,
                 Children = [new HStack("native.onboarding.navigation.row")
                 {
                     Children =
@@ -200,10 +204,16 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
 
         sections.Add(new Section("native.onboarding.progress.section")
         {
-            Children = [new HStack("native.onboarding.progress")
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
+            Children = [new Surface("native.onboarding.progress")
             {
+                Axis = "horizontal",
+                Spacing = 8,
+                FlexibleWidth = true,
+                FrameAlignment = "center",
                 Children = [.. Enumerable.Range(0, NextApplicationController.OnboardingSteps).Select(index =>
-                    (Element)style.Dot(index == step ? "native.onboarding.step" : $"native.onboarding.dot.{index}",
+                    (Element)NextStyle.Dot(index == step ? "native.onboarding.step" : $"native.onboarding.dot.{index}",
                         index == step ? appearance.Primary : appearance.InactiveStepDot, 8))],
             }],
         });
@@ -217,7 +227,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 Action = controller.SignOut,
             }],
         });
-        return new Form(Screen) { Children = [.. sections] };
+        return new Form(Screen) { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
     }
 
     private static Section Intro(NextStyle style, string value) => new("native.onboarding.intro.section")
@@ -237,7 +247,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 new Spacer(id + ".spacer"),
             };
             if (selected == language)
-                row.Add(new Symbol(id + ".selected") { Name = "checkmark" });
+                row.Add(NextStyle.Glyph(id + ".selected", "checkmark"));
             // Waits for Next runtime: accessibility selected trait on the chosen row.
             return (Element)new Button(id)
             {

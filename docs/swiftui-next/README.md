@@ -51,31 +51,54 @@ an app that also contains the old bridge.
 
 `docs/swiftui-next/visual-system.md` maps the released theme system (10 themes,
 Light/Dark/System, font scale 0.85-1.5, theme fonts) to Next. `NextStyle` builds the
-root `Theme` and `StyledText` from the source catalog; `AppearanceComponent` is the
+root `Theme` (palette with `@role` colors, theme fonts, `FontScale`) and the type,
+button, card and row roles from the source catalog; `AppearanceComponent` is the
 Settings > Appearance screen on Next.
 
-Verified on the dedicated simulator (Debug, `.5`): Sketchy, Light and 150% restyle
-the app at runtime (tab bar included) and are kept after terminate and relaunch.
-Evidence: `parity/appearance-sketchy-light-150-after-relaunch.png`,
-`parity/appearance-seoulpop-light-150-after.png`. The simulator was set back to
-Seoul Pop, Dark, 100%.
+On package `.6` the slice 1-3 screens, Skills, Vocabulary (list, word,
+duplicates), Minimal Pairs, Appearance and the slice 8 Settings/Profile screens
+use the theme palette, theme fonts, Bootstrap buttons, cards and row surfaces.
+The tab bar is hidden on pushed pages, as in the source.
+Before/after pairs against the released old-bridge build, and every remaining
+difference with its blocking gap: `parity/README.md`.
 
-Parity is NOT accepted. Old-bridge "before" pairs and the slice 1-3 restyle with
-`StyledText` roles (Settings rows still use the system font and size) are open,
-and the items below wait for package `.6`.
+Verified on the dedicated simulator (Debug): a theme, mode or text-size change
+restyles the running app (tab bar included) and is kept after a relaunch
+(`parity/dashboard-seoulpop-dark-150-after-relaunch.png`, and the `.5`
+evidence `parity/appearance-sketchy-light-150-after-relaunch.png`). The
+simulator was set back to Seoul Pop, Dark, 100%.
 
 ## Runtime gaps
 
-- R1-R4 (requested for `.6`): container background, row/card surfaces, font roles
-  for system controls. The Form/List grouped background hides the theme page color
-  (source `SourceUiAppearance`).
+Closed by `.6`: R1-R4 (theme palette, page background, row/card surfaces,
+`StyledText` and theme fonts, box/buttonBox/rows/page groups, `Surface`,
+`Circle`, `VGrid`, `Scroll`), symbol tint and size, multi-line `TextField`
+(mnemonic story, skill description), sheet side padding (box group), and tab
+bar hidden on pushed pages (page group `TabBarHidden`). R12 is closed: graded
+quiz tiles keep the Success/Danger fill
+(`parity/quiz-graded-seoulpop-dark-after.png`). Items below that name these
+are history; the code markers for them are removed.
+
+Open:
+
+- The segmented Picker and the large navigation title use the system font
+  (known `.6` gap; the runtime does not use a UIKit appearance proxy).
+- Navigation title display mode: the source uses an inline title on every
+  pushed page (`App/ApplicationScene.Activities.cs:73,212`); Next shows a large
+  title.
+- Button accessibility label: icon-only buttons (Shadowing Play
+  `Next/ShadowingComponent.cs:168`, Quiz prompt info) keep a title.
+- Strikethrough and opacity on a completed plan card
+  (`Next/DashboardSections.cs:220`).
 - R10: `ByteImage` rendered and failed callbacks (Quiz photo).
 - R11: `Menu` (source overflow and selector menus).
-- R12: a disabled tinted button draws gray, so graded quiz choices lose the
-  Success/Danger fill (source `Features/Quiz/QuizQuestionView.cs:298-360`).
 - R13: `confirmationDialog` (source `Features/Skills/SkillsView.cs:86-130`).
-  Skills delete uses a `Sheet` with Delete/Cancel until then. The sheet content
-  has no side padding, because `.5` has no padding API (R3/R4).
+  Skills delete uses a `Sheet` with Delete/Cancel until then (the `.6` box
+  group gives it side padding).
+- `BottomInset` (pinned footer), the Shadowing waveform, `StackingWhenTooWide`
+  and a flow layout (`Next/ReadingComponent.cs:9-18`,
+  `Next/ShadowingComponent.cs:9-15`); `HorizontalGrid`
+  (`Next/VocabularyWordComponent.cs:650`).
 - `IsEnabled` on `Slider` and `Picker`. Vocabulary editor language, type,
   register and Add to Resource pickers ignore a change while saving
   (`Next/VocabularyWordComponent.cs:319,339,656`).

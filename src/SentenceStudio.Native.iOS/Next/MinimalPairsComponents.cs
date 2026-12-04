@@ -104,16 +104,14 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
         else if (list.IsEmpty)
             sections.Add(new Section(NativeMinimalPairsAccess.Empty)
             {
+                RowBackgroundLight = NextRoles.Page,
+                RowBackgroundDark = NextRoles.Page,
                 Children =
                 [
                     controller.Style.Text(Prefix + ".empty.text", Text(NativeMinimalPairsText.NoPairs),
-                        SourceTextRole.Body1, NextTextTone.Secondary),
-                    new ActionButton(NativeMinimalPairsAccess.CreateFirstPair)
-                    {
-                        Title = Text(NativeMinimalPairsText.CreateFirstPair),
-                        Style = "borderedProminent",
-                        Action = OpenCreate,
-                    },
+                        SourceTextRole.Body1),
+                    controller.Style.Button(NativeMinimalPairsAccess.CreateFirstPair,
+                        Text(NativeMinimalPairsText.CreateFirstPair), OpenCreate),
                 ],
             });
         else
@@ -153,6 +151,10 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
 
         var page = new Form(NativeMinimalPairsAccess.List)
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = Text(NativeMinimalPairsText.Title),
             Children = [.. sections],
         };
@@ -417,6 +419,8 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
             sections.AddRange(WordSections('B', create));
             sections.Add(new Section(NativeMinimalPairsAccess.ContrastLabel + ".section")
             {
+                HeaderColorLight = NextRoles.Text,
+                HeaderColorDark = NextRoles.Text,
                 Title = Text(NativeMinimalPairsText.ContrastLabel),
                 Children = [new TextField(NativeMinimalPairsAccess.ContrastLabel)
                 {
@@ -428,6 +432,11 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
         }
         var form = new Form(NativeMinimalPairsAccess.Create)
         {
+            TabBarHidden = true,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = Text(NativeMinimalPairsText.CreateTitle),
             Children = [.. sections],
         };
@@ -473,6 +482,8 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
         }
         yield return new Section((isA ? NativeMinimalPairsAccess.WordsA : NativeMinimalPairsAccess.WordsB) + ".head")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = Text(isA ? NativeMinimalPairsText.SelectFirstWord : NativeMinimalPairsText.SelectSecondWord),
             Children = [.. head],
         };
@@ -518,10 +529,8 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
 /// answer tiles that show only the target term, Replay and Check Answer, then the summary.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: R1/R12 rounded tile surfaces with a coloured border (source
-/// WithRoundedSurface by tile mark), accessibility label/selected/speech language (the source
-/// tile says "correct"/"incorrect" after Check Answer), and a stacking-when-too-wide row.
-/// Until then each tile is a full-width tinted button and the marks are its tint and symbol.
+/// Waits for Next runtime: accessibility label/selected/speech language (the source tile says
+/// "correct"/"incorrect" after Check Answer) and a stacking-when-too-wide row.
 /// </remarks>
 internal sealed class MinimalPairsSessionComponent(NextApplicationController controller) : Component
 {
@@ -561,6 +570,11 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
             sections.AddRange(Trial(session));
         return new Form(NativeMinimalPairsAccess.Session)
         {
+            TabBarHidden = true,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = Text(NativeMinimalPairsText.Title),
             Children = [.. sections],
         };
@@ -611,8 +625,12 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
         yield return new Section(NativeMinimalPairsAccess.Session + ".header") { Children = [.. header] };
         yield return new Section(NativeMinimalPairsAccess.Session + ".tiles")
         {
-            Children = [new HStack(NativeMinimalPairsAccess.Session + ".tiles.row")
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
+            Children = [new Surface(NativeMinimalPairsAccess.Session + ".tiles.row")
             {
+                Axis = "horizontal",
+                Spacing = 12,
                 Children =
                 [
                     Tile(session.Left!, session, NativeMinimalPairsAccess.LeftTile),
@@ -649,33 +667,76 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
     /// An answer tile: the target term only. Before Check Answer both tiles look the same except
     /// the chosen one; afterwards the source colours and the check icon appear on the answer.
     /// </summary>
-    private ActionButton Tile(NativeMinimalPairTile tile, NativeMinimalPairsSessionState session, string id)
+    private Button Tile(NativeMinimalPairTile tile, NativeMinimalPairsSessionState session, string id)
     {
         var appearance = controller.Appearance;
         var mark = session.MarkFor(tile);
-        // Waits for Next runtime (R1, R12): source tiles are rounded surfaces whose border shows
-        // the mark; a disabled tinted button draws gray, so the tile stays enabled after Check
-        // Answer to keep its colour and the presenter ignores the tap (CanSelect is false).
-        var tint = mark switch
+        var (border, fill) = mark switch
         {
-            NativeMinimalPairTileMark.Selected => appearance.Success,
-            NativeMinimalPairTileMark.SelectedCorrect or NativeMinimalPairTileMark.Answer => appearance.InfoAlertBorder,
-            NativeMinimalPairTileMark.SelectedWrong => appearance.DangerAlertBorder,
-            _ => appearance.Primary,
+            NativeMinimalPairTileMark.Selected => (appearance.Success, appearance.CardSurface),
+            NativeMinimalPairTileMark.SelectedCorrect or NativeMinimalPairTileMark.Answer =>
+                (appearance.InfoAlertBorder, appearance.InfoAlertFill),
+            NativeMinimalPairTileMark.SelectedWrong => (appearance.DangerAlertBorder, appearance.DangerAlertFill),
+            _ => (appearance.Border, appearance.CardSurface),
         };
-        return new ActionButton(id)
+        // The check keeps its place on both tiles; it shows only on the answer after Check Answer.
+        var check = session.ShowsCheck(tile) ? appearance.InfoAlertText : fill;
+        // The tile stays enabled after Check Answer so it keeps its colour; the presenter ignores
+        // the tap (CanSelect is false).
+        return new Button(id)
         {
-            Title = tile.Term,
-            Symbol = session.ShowsCheck(tile) ? "checkmark" : string.Empty,
-            Style = mark == NativeMinimalPairTileMark.None ? "bordered" : "borderedProminent",
-            TintLight = tint.Light,
-            TintDark = tint.Dark,
-            FullWidth = true,
+            Style = "bootstrap",
+            FlexibleWidth = true,
+            FrameAlignment = "center",
+            MinHeight = 150,
+            PaddingTop = 8,
+            PaddingBottom = 8,
+            PaddingLeading = 8,
+            PaddingTrailing = 8,
+            CornerRadius = 16,
+            FillLight = fill.Light,
+            FillDark = fill.Dark,
+            BorderLight = border.Light,
+            BorderDark = border.Dark,
+            BorderWidth = 3,
             Action = () =>
             {
                 if (controller.PairsState.Session is { CanSelect: true })
                     controller.RunPairs((presenter, token) => presenter.SelectAnswerAsync(tile.WordId, token));
             },
+            Children = [new Surface(id + ".body")
+            {
+                Alignment = "center",
+                FlexibleWidth = true,
+                FrameAlignment = "center",
+                Spacing = 24,
+                Children =
+                [
+                    new HStack(id + ".mark")
+                    {
+                        Children =
+                        [
+                            new Spacer(id + ".mark.gap"),
+                            // A plain circle holds the place until the check shows: a symbol in
+                            // the fill color would still be read by VoiceOver (no Hidden API on Next).
+                            session.ShowsCheck(tile)
+                                ? new Symbol(id + ".check")
+                                {
+                                    Name = "checkmark",
+                                    ColorLight = check.Light,
+                                    ColorDark = check.Dark,
+                                }
+                                : new Circle(id + ".check.space")
+                                {
+                                    Diameter = 17,
+                                    FillLight = fill.Light,
+                                    FillDark = fill.Dark,
+                                },
+                        ],
+                    },
+                    controller.Style.Text(id + ".term", tile.Term, SourceTextRole.Title2),
+                ],
+            }],
         };
     }
 

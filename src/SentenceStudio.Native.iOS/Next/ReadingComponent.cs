@@ -116,6 +116,11 @@ internal sealed class ReadingComponent : Component, INextActivity
         }
         return new Form(NativeReadingAccess.Screen)
         {
+            TabBarHidden = true,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = Text(NativeReadingText.Title),
             Children = [.. sections],
         };

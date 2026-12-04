@@ -20,7 +20,8 @@ internal sealed record NextActivityHost(
     Action Publish,
     Action Exit,
     ILogger? Logger,
-    CancellationToken Lifetime);
+    CancellationToken Lifetime,
+    Func<NextStyle> Style);
 
 internal static class NextActivities
 {
@@ -83,7 +84,7 @@ internal sealed partial class NextApplicationController
         // One DI scope per activity page, disposed with it.
         _activityScope = _services.Provider.CreateScope();
         _activity = NextActivities.Create(launch.Route, new NextActivityHost(
-            _activityScope.ServiceProvider, Publish, ExitActivity, _logger, _lifetime.Token));
+            _activityScope.ServiceProvider, Publish, ExitActivity, _logger, _lifetime.Token, () => Style));
         if (_activity is null)
         {
             ReleaseActivity();

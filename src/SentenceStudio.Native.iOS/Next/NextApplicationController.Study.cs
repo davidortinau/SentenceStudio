@@ -293,7 +293,7 @@ internal sealed partial class NextApplicationController
         Run(async () => SetQuiz(await quiz.SetPhotoTextVisibleAsync(show, turn, _lifetime.Token)));
     }
 
-    // Waits for Next runtime: ByteImage has no rendered or failed callback in .5, so the photo
+    // Waits for Next runtime: ByteImage has no rendered or failed callback (.6 too), so the photo
     // counts as drawn once its node is in the tree; a decode failure is not reported.
     internal void QuizPhotoShown(string turnId)
     {

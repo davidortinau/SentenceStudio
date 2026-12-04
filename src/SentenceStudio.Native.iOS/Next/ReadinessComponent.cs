@@ -51,6 +51,6 @@ internal sealed class ReadinessComponent(NextApplicationController controller) :
                     },
                 ],
             });
-        return new Form("native.auth.sync.screen") { Children = sections.ToArray() };
+        return new Form("native.auth.sync.screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = sections.ToArray() };
     }
 }

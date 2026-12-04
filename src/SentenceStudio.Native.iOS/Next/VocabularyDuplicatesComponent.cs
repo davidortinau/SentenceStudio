@@ -10,7 +10,8 @@ namespace SentenceStudio.Native.iOS.Next;
 /// review (choose copies, Keep This, Edit, Merge, Keep Apart, Skip) and the ones that cannot merge.
 /// </summary>
 /// <remarks>
-/// Waits for Next runtime: R1–R4 (surfaces, symbol tints, centered rows) and accessibility
+/// Source NativeForm.CenteredRow puts Merge all and Resolve with AI on the page, centered; here
+/// they are full-width buttons in the summary row. Waits for Next runtime: accessibility
 /// selected/label (the source names each copy with its position for VoiceOver).
 /// </remarks>
 internal sealed class VocabularyDuplicatesComponent(NextApplicationController controller) : Component
@@ -24,6 +25,10 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         if (browser?.DuplicatePanel is not { } panel)
             return new Form(Prefix)
             {
+                BackgroundLight = NextRoles.Page,
+                BackgroundDark = NextRoles.Page,
+                RowBackgroundLight = NextRoles.Card,
+                RowBackgroundDark = NextRoles.Card,
                 Title = text("Vocabulary_DuplicatesCleanUp"),
                 Children = [new Section(Prefix + ".loading")
                 {
@@ -38,6 +43,8 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         {
             sections.Add(new Section(Prefix + ".review")
             {
+                HeaderColorLight = NextRoles.Text,
+                HeaderColorDark = NextRoles.Text,
                 Title = text("Vocabulary_DuplicatesNeedReview"),
                 Children = [controller.Style.Text(Prefix + ".review.note",
                     text("Vocabulary_DuplicatesNeedReviewNote"), SourceTextRole.Small, NextTextTone.Secondary)],
@@ -48,6 +55,8 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         if (blocked.Count > 0)
             sections.Add(new Section(Prefix + ".cantmerge")
             {
+                HeaderColorLight = NextRoles.Text,
+                HeaderColorDark = NextRoles.Text,
                 Title = text("Vocabulary_DuplicatesCantMerge"),
                 Children = [.. blocked.SelectMany(group => BlockedRows(panel, group, browser, text))],
             });
@@ -63,6 +72,10 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
             });
         return new Form(Prefix)
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = browser.DuplicatesTitle,
             Children = [.. sections],
         };
@@ -145,6 +158,8 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         }
         return new Section(Prefix + ".decisions")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = text("Vocabulary_DuplicatesAiReport"),
             Children = [.. rows],
         };
@@ -161,7 +176,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
             {
                 Children =
                 [
-                    new Symbol(id + ".warning.icon") { Name = "exclamationmark.triangle.fill" },
+                    NextStyle.Glyph(id + ".warning.icon", "exclamationmark.triangle.fill", NextRoles.Warning),
                     style.Text(id + ".differences",
                         string.Join(", ", VocabularyDuplicateFinder.Differences(group, text)),
                         SourceTextRole.Body2, strong: true),
@@ -191,10 +206,8 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
                     {
                         Children =
                         [
-                            new Symbol(wordId + ".choose.mark")
-                            {
-                                Name = included ? "checkmark.circle.fill" : "circle"
-                            },
+                            NextStyle.Glyph(wordId + ".choose.mark", included ? "checkmark.circle.fill" : "circle",
+                                included ? NextRoles.Primary : NextRoles.Secondary),
                             new VStack(wordId) { Children = [.. copy] },
                         ],
                     }],
@@ -253,6 +266,8 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         });
         return new Section(id)
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = group.DisplayTerm,
             Children = [.. rows],
         };
@@ -304,7 +319,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         {
             Children =
             [
-                new Symbol(id + ".icon") { Name = symbol },
+                NextStyle.Glyph(id + ".icon", symbol, NextStyle.RoleOf(tone)),
                 controller.Style.Text(id, label, SourceTextRole.Small, tone),
             ],
         };

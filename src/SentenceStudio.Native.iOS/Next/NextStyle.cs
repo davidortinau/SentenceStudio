@@ -4,6 +4,29 @@ using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
 
+/// <summary>The palette role references the root Theme defines (NextStyle.Palette).</summary>
+internal static class NextRoles
+{
+    internal const string Text = "@text";
+    internal const string Secondary = "@secondary";
+    internal const string Tertiary = "@tertiary";
+    internal const string Page = "@page";
+    internal const string Card = "@card";
+    internal const string Elevated = "@elevated";
+    internal const string Track = "@track";
+    internal const string Border = "@border";
+    internal const string Primary = "@primary";
+    internal const string Accent = "@accent";
+    internal const string OnPrimary = "@onPrimary";
+    internal const string Success = "@success";
+    internal const string Danger = "@danger";
+    internal const string Warning = "@warning";
+    internal const string DangerFill = "@dangerFill";
+    internal const string ButtonBorder = "@buttonBorder";
+}
+
+internal enum NextButtonRole { Primary, Secondary, Outline, Login, Danger }
+
 internal enum NextTextTone { Body, Secondary, Tertiary, Primary, OnPrimary, Success, Danger, Warning }
 
 /// <summary>
@@ -36,6 +59,14 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     internal Theme Root(string key, Element child, Action<string> dynamicTypeChanged,
         Action<double> widthChanged) => new(key)
     {
+        Palette = Palette(),
+        FontName = appearance.FontPostScriptName(400) ?? string.Empty,
+        BoldFontName = appearance.FontPostScriptName(700) ?? string.Empty,
+        HeadingFontName = appearance.FontPostScriptName(400, sourceHeading: true) ?? string.Empty,
+        HeadingBoldFontName = appearance.FontPostScriptName(700, sourceHeading: true) ?? string.Empty,
+        // Source SourceUiStyle.TextScale: system controls and plain text take the app's text size.
+        FontScale = appearance.Selection.FontScale,
+        BodySize = 17,
         TintLight = appearance.Primary.Light,
         TintDark = appearance.Primary.Dark,
         ForegroundLight = appearance.Text.Light,
@@ -53,15 +84,47 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         Children = [child],
     };
 
+    /// <summary>
+    /// The palette roles (NextRoles) from the same SourceUiAppearance values the old bridge drew,
+    /// so a theme, mode or text size change restyles every role reference at runtime.
+    /// </summary>
+    private string Palette()
+    {
+        static string Role(string name, SourceColorPair pair) => $"{name}={pair.Light}/{pair.Dark}";
+        return string.Join(';',
+            Role("text", appearance.Text),
+            Role("secondary", appearance.SecondaryText),
+            Role("tertiary", appearance.TertiaryText),
+            Role("page", appearance.BodyBackground),
+            Role("card", appearance.CardSurface),
+            Role("elevated", appearance.ElevatedSurface),
+            Role("track", appearance.ProgressTrack),
+            Role("border", appearance.Border),
+            Role("primary", appearance.Primary),
+            Role("accent", appearance.Accent),
+            Role("onPrimary", appearance.OnPrimary),
+            Role("success", appearance.Success),
+            Role("danger", appearance.Danger),
+            Role("warning", appearance.Warning),
+            Role("dangerFill", appearance.DangerButtonFill),
+            Role("buttonBorder", appearance.BootstrapButtonBorder),
+            Role("loginFill", appearance.BootstrapPrimaryFill),
+            Role("loginBorder", appearance.BootstrapPrimaryBorder),
+            Role("loginText", appearance.BootstrapPrimaryForeground),
+            Role("loginDisabledFill", appearance.BootstrapPrimaryDisabledFill),
+            Role("loginDisabledBorder", appearance.BootstrapPrimaryDisabledBorder));
+    }
+
     /// <summary>Source SourceUiStyle.Text: the role's size, weight, line height, theme face and tone.</summary>
     internal StyledText Text(string key, string value, SourceTextRole role,
-        NextTextTone tone = NextTextTone.Body, bool heading = false, bool strong = false)
+        NextTextTone tone = NextTextTone.Body, bool heading = false, bool strong = false,
+        SourceColorPair? color = null)
     {
         var metrics = SourceUiTypography.For(role, viewportWidth,
             appearance.Selection.FontScale, appearance.Selection.ThemeId);
         // Source WithTypography draws the role at the system text size as well.
         var size = metrics.Size * SourceUiLayout.DynamicTypeScale(dynamicType);
-        var color = Tone(tone);
+        var colors = color ?? Tone(tone);
         return new StyledText(key)
         {
             Value = value,
@@ -69,18 +132,199 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             Weight = appearance.FontWeight(metrics.Weight, heading, strong),
             LineHeight = metrics.LineHeight,
             FontName = appearance.FontPostScriptName(metrics.Weight, heading, strong) ?? string.Empty,
-            ColorLight = color.Light,
-            ColorDark = color.Dark,
+            ColorLight = colors.Light,
+            ColorDark = colors.Dark,
         };
     }
 
-    /// <summary>A filled circle drawn as text in the role's colours (no Circle shape on Next yet, request R5).</summary>
-    internal StyledText Dot(string key, SourceColorPair color, double size) => new(key)
+    /// <summary>Source Views.Circle: a filled circle in the colour pair.</summary>
+    internal static Circle Dot(string key, SourceColorPair color, double size) => new(key)
     {
-        Value = "\u25CF",
+        Diameter = size,
+        FillLight = color.Light,
+        FillDark = color.Dark,
+    };
+
+    /// <summary>
+    /// Source SourceUiStyle.Card: a rounded card on the card surface, padded 16, full width;
+    /// elevated cards add the source shadow.
+    /// </summary>
+    internal Surface Card(string key, Element[] children, bool elevated = false, double spacing = 8,
+        bool bordered = false, double padding = SourceUiLayout.CardInset) => new(key)
+    {
+        Spacing = spacing,
+        Alignment = "leading",
+        FlexibleWidth = true,
+        FrameAlignment = "leading",
+        PaddingTop = padding,
+        PaddingLeading = padding,
+        PaddingBottom = padding,
+        PaddingTrailing = padding,
+        CornerRadius = 16,
+        FillLight = elevated ? NextRoles.Elevated : bordered ? NextRoles.Page : NextRoles.Card,
+        FillDark = elevated ? NextRoles.Elevated : bordered ? NextRoles.Page : NextRoles.Card,
+        BorderLight = bordered ? NextRoles.Border : string.Empty,
+        BorderDark = bordered ? NextRoles.Border : string.Empty,
+        BorderWidth = bordered ? 1 : 0,
+        ShadowColorLight = elevated ? "#000000" : string.Empty,
+        ShadowColorDark = elevated ? "#000000" : string.Empty,
+        ShadowRadius = elevated ? 15 : 0,
+        ShadowOpacity = elevated ? 0.15 : 0,
+        ShadowY = elevated ? 4 : 0,
+        Children = children,
+    };
+
+    /// <summary>
+    /// Source SourceUiStyle.Alert: the theme's Bootstrap alert fill, text and border for a
+    /// message kind, at the theme radius.
+    /// </summary>
+    internal Surface Alert(string key, string message, NativeMessageKind kind, bool compact = false)
+    {
+        var (fill, text, border) = kind switch
+        {
+            NativeMessageKind.Success => (appearance.SuccessAlertFill, appearance.SuccessAlertText,
+                appearance.SuccessAlertBorder),
+            NativeMessageKind.Info => (appearance.InfoAlertFill, appearance.InfoAlertText,
+                appearance.InfoAlertBorder),
+            NativeMessageKind.Warning => (appearance.WarningAlertFill, appearance.WarningAlertText,
+                appearance.WarningAlertBorder),
+            _ => (appearance.DangerAlertFill, appearance.DangerAlertText, appearance.DangerAlertBorder),
+        };
+        var vertical = compact ? 8 : 16;
+        return new Surface(key)
+        {
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
+            Alignment = "leading",
+            PaddingTop = vertical,
+            PaddingBottom = vertical,
+            PaddingLeading = 16,
+            PaddingTrailing = 16,
+            CornerRadius = appearance.BootstrapRadius,
+            FillLight = fill.Light,
+            FillDark = fill.Dark,
+            BorderLight = border.Light,
+            BorderDark = border.Dark,
+            BorderWidth = 1,
+            Children = [Text(key + ".text", message, SourceTextRole.Body1, color: text)],
+        };
+    }
+
+    /// <summary>
+    /// Source SourceUiStyle.SourceButton: a Bootstrap button with the theme radius, border width,
+    /// sketchy corners, Brite hard shadow, button type role and 0.65 disabled opacity.
+    /// </summary>
+    internal ActionButton Button(string key, string title, Action action,
+        NextButtonRole role = NextButtonRole.Primary, bool enabled = true, bool fullWidth = false,
+        string symbol = "", bool compact = false)
+    {
+        // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
+        var metrics = SourceUiTypography.For(SourceTextRole.Button, viewportWidth, 1,
+            appearance.Selection.ThemeId);
+        var theme = appearance.Selection.ThemeId;
+        SourceColorPair? fill = role switch
+        {
+            NextButtonRole.Primary => appearance.Primary,
+            NextButtonRole.Secondary => appearance.CardSurface,
+            NextButtonRole.Login => appearance.BootstrapPrimaryFill,
+            NextButtonRole.Danger => appearance.DangerButtonFill,
+            _ => appearance.BootstrapOutlineSecondaryFill,
+        };
+        var border = role switch
+        {
+            NextButtonRole.Primary => appearance.Primary,
+            NextButtonRole.Login => appearance.BootstrapPrimaryBorder,
+            NextButtonRole.Danger => appearance.DangerButtonFill,
+            _ => appearance.BootstrapButtonBorder,
+        };
+        var foreground = role switch
+        {
+            NextButtonRole.Primary => appearance.OnPrimary,
+            NextButtonRole.Outline => appearance.SecondaryText,
+            NextButtonRole.Login => appearance.BootstrapPrimaryForeground,
+            NextButtonRole.Danger => appearance.DangerButtonText,
+            _ => appearance.Text,
+        };
+        var sketchyCorners = theme == "sketchy"
+            && role is NextButtonRole.Outline or NextButtonRole.Login;
+        var hardShadow = theme == "brite"
+            && role is NextButtonRole.Primary or NextButtonRole.Secondary or NextButtonRole.Login;
+        // Source ShadowingScreen.Compact: footer buttons use 8/10 label padding.
+        var vertical = compact ? 8 : role == NextButtonRole.Outline ? 6 : 10;
+        var horizontal = compact ? 10 : SourceUiAppearance.BootstrapCustomButtonHorizontalPadding(viewportWidth);
+        return new ActionButton(key)
+        {
+            Title = title,
+            Symbol = symbol,
+            Style = "bootstrap",
+            IsEnabled = enabled,
+            Action = action,
+            FlexibleWidth = fullWidth,
+            FrameAlignment = "center",
+            MinHeight = SourceUiLayout.MinimumTouchHeight,
+            PaddingTop = vertical,
+            PaddingBottom = vertical,
+            PaddingLeading = horizontal,
+            PaddingTrailing = horizontal,
+            CornerRadius = appearance.BootstrapRadius,
+            Corners = sketchyCorners ? "255,25,25,225,225,25,25,255" : string.Empty,
+            FillLight = fill?.Light ?? string.Empty,
+            FillDark = fill?.Dark ?? string.Empty,
+            BorderLight = border.Light,
+            BorderDark = border.Dark,
+            BorderWidth = appearance.BootstrapBaseButtonBorderWidth,
+            ForegroundLight = foreground.Light,
+            ForegroundDark = foreground.Dark,
+            DisabledFillLight = role == NextButtonRole.Login ? appearance.BootstrapPrimaryDisabledFill.Light : string.Empty,
+            DisabledFillDark = role == NextButtonRole.Login ? appearance.BootstrapPrimaryDisabledFill.Dark : string.Empty,
+            DisabledBorderLight = role == NextButtonRole.Login ? appearance.BootstrapPrimaryDisabledBorder.Light : string.Empty,
+            DisabledBorderDark = role == NextButtonRole.Login ? appearance.BootstrapPrimaryDisabledBorder.Dark : string.Empty,
+            DisabledOpacity = 0.65,
+            ShadowColorLight = hardShadow ? "#000000" : string.Empty,
+            ShadowColorDark = hardShadow ? "#000000" : string.Empty,
+            ShadowOpacity = hardShadow ? 1 : 0,
+            ShadowX = hardShadow ? 3 : 0,
+            ShadowY = hardShadow ? 3 : 0,
+            FontSize = metrics.Size,
+            FontWeight = appearance.FontWeight(metrics.Weight),
+        };
+    }
+
+    /// <summary>Source SourceUiStyle.TextInput: the input role's placeholder colour.</summary>
+    internal TextField Input(string key, string placeholder, string value, Action<string> changed,
+        bool enabled = true, bool multiline = false, double minHeight = 0) => new(key)
+    {
+        Placeholder = placeholder,
+        Value = value,
+        IsEnabled = enabled,
+        Changed = changed,
+        Multiline = multiline,
+        MinHeight = minHeight,
+        PlaceholderColorLight = NextRoles.Tertiary,
+        PlaceholderColorDark = NextRoles.Tertiary,
+    };
+
+    /// <summary>A theme-tinted SF Symbol (source leading row glyphs and card icons).</summary>
+    internal static Symbol Glyph(string key, string name, string role = NextRoles.Primary,
+        double size = 0) => new(key)
+    {
+        Name = name,
+        ColorLight = role,
+        ColorDark = role,
         Size = size,
-        ColorLight = color.Light,
-        ColorDark = color.Dark,
+    };
+
+    /// <summary>The palette role of a text tone, for tinting a symbol like its text.</summary>
+    internal static string RoleOf(NextTextTone tone) => tone switch
+    {
+        NextTextTone.Secondary => NextRoles.Secondary,
+        NextTextTone.Tertiary => NextRoles.Tertiary,
+        NextTextTone.Primary => NextRoles.Primary,
+        NextTextTone.OnPrimary => NextRoles.OnPrimary,
+        NextTextTone.Success => NextRoles.Success,
+        NextTextTone.Danger => NextRoles.Danger,
+        NextTextTone.Warning => NextRoles.Warning,
+        _ => NextRoles.Text,
     };
 
     private SourceColorPair Tone(NextTextTone tone) => tone switch

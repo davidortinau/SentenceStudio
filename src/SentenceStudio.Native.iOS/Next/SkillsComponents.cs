@@ -41,7 +41,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         if (skills is null)
             return Confirmation("native.skills.delete.dialog", null, "native.skills.delete",
                 () => { }, () => { },
-                new Form("native.skills.screen") { Title = text("Skills_Title") },
+                new Form("native.skills.screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Skills_Title") },
                 controller.Appearance.DangerButtonFill);
         var state = skills.ListState;
         var ready = state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
@@ -82,6 +82,10 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         sections.Add(new Section("native.skills") { Children = [.. Rows(state, skills, text)] });
         var page = new Form("native.skills.screen")
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = text("Skills_Title"),
             Children = [.. sections],
         };
@@ -178,7 +182,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
                     {
                         Children =
                         [
-                            new Symbol(id + ".icon") { Name = state.Archived ? "archivebox" : "target" },
+                            NextStyle.Glyph(id + ".icon", state.Archived ? "archivebox" : "target"),
                             new VStack(id + ".terms") { Children = [.. lines] },
                             new Spacer(id + ".spacer"),
                         ],
@@ -272,8 +276,8 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
 /// </summary>
 /// <remarks>
 /// Save, Archive/Restore and Delete are toolbar actions, as the source does.
-/// Waits for Next runtime: a confirmation dialog (R13) and a multi-line description editor.
-/// Until then the confirmation is a small sheet and the description is a one-line TextField.
+/// Waits for Next runtime: a confirmation dialog (R13). Until then the confirmation is a small
+/// sheet.
 /// </remarks>
 internal sealed class SkillFormComponent(NextApplicationController controller, bool creating) : Component
 {
@@ -287,7 +291,7 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
         if (skills is not { IsFormOpen: true } || skills.FormState.Creating != creating)
             return SkillsListComponent.Confirmation(ScreenId + ".delete", null,
                 "native.skills.edit.delete", () => { }, () => { },
-                new Form(ScreenId) { Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") },
+                new Form(ScreenId) { TabBarHidden = true, BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") },
                 controller.Appearance.DangerButtonFill);
         var state = skills.FormState;
         var busy = state.Phase is SkillFormPhase.Saving or SkillFormPhase.Deleting;
@@ -363,19 +367,22 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
             sections.Add(new Section("native.skills.form.basic") { Children = [.. basic] });
             sections.Add(new Section("native.skills.form.description.section")
             {
+                HeaderColorLight = NextRoles.Text,
+                HeaderColorDark = NextRoles.Text,
                 Title = text("SkillAdd_DescriptionLabel"),
-                Children = [new TextField("native.skills.form.description")
-                {
-                    Placeholder = state.Creating ? text("SkillAdd_DescriptionPlaceholder") : string.Empty,
-                    Value = state.Description,
-                    IsEnabled = !busy,
-                    Changed = skills.SetDescription,
-                }],
+                Children = [controller.Style.Input("native.skills.form.description",
+                    state.Creating ? text("SkillAdd_DescriptionPlaceholder") : string.Empty,
+                    state.Description, skills.SetDescription, enabled: !busy, multiline: true, minHeight: 88)],
             });
         }
 
         var page = new Form(ScreenId)
         {
+            TabBarHidden = true,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = text(state.Creating ? "SkillAdd_Title" : "SkillEdit_Title"),
             Children = [.. sections],
         };

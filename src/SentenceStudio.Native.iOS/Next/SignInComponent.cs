@@ -94,6 +94,8 @@ internal sealed class SignInComponent(
         if (createAccount is not null)
             sections.Add(new Section("native.auth.register.section")
             {
+                HeaderColorLight = NextRoles.Text,
+                HeaderColorDark = NextRoles.Text,
                 Title = text("Login_NoAccountCreateOne"),
                 Children = [new ActionButton("native.auth.register")
                 {
@@ -101,6 +103,6 @@ internal sealed class SignInComponent(
                     IsEnabled = !controller.IsBusy,
                 }]
             });
-        return new Form("native.auth.screen") { Children = sections.ToArray() };
+        return new Form("native.auth.screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = sections.ToArray() };
     }
 }

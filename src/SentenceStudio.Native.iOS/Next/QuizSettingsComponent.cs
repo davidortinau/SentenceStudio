@@ -17,6 +17,10 @@ internal sealed class QuizSettingsComponent(
         var state = readState();
         return new Form("native.settings.form")
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = text("Settings_VoiceQuizSection"),
             Children = state is { IsOpen: true, OwnerBlocked: false, Quiz: { } quiz }
                 ? Sections(quiz, state)
@@ -103,6 +107,8 @@ internal sealed class QuizSettingsComponent(
             new Section("native.settings.quiz.section.voice") { Children = voice.ToArray() },
             new Section("native.settings.quiz.section.modalities")
             {
+                HeaderColorLight = NextRoles.Text,
+                HeaderColorDark = NextRoles.Text,
                 Title = text("Settings_PromptModalitiesLabel"),
                 Children =
                 [

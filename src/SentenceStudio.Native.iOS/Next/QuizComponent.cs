@@ -54,6 +54,11 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             sections.Add(Counts(state));
         var page = new Form(NativeAccess.QuizQuestion + ".page")
         {
+            TabBarHidden = true,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = Text(NativeText.Quiz),
             Children = [.. sections],
         };
@@ -165,10 +170,13 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             context.Add(Value("NativeVocabQuiz_Details_RecognitionDemonstrations",
                 $"{details.RecognitionDemonstrations}/3",
                 "native.quiz.details.recognition-demonstrations"));
-        // Waits for Next runtime: LazyVGrid and a rounded badge surface (R1, R5); the
-        // metrics stack in one column and the status is tinted text.
+        // Source LearningDetailsView: a status badge over a two-column metric grid.
         return new Form("native.quiz.details.screen")
         {
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
             Title = Text("VocabQuiz_LearningDetails"),
             Children =
             [
@@ -191,25 +199,46 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                                 },
                             ],
                         },
-                        style.Text("native.quiz.details.status", status, SourceTextRole.BadgeSmall,
-                            details.Status == LearningStatus.Known ? NextTextTone.Success : NextTextTone.Secondary),
-                        Value("NativeVocabQuiz_Details_TotalAttempts",
-                            details.TotalAttempts.ToString(culture), "native.quiz.details.total-attempts"),
-                        Value("NativeVocabQuiz_Details_CorrectAttempts",
-                            details.CorrectAttempts.ToString(culture), "native.quiz.details.correct-attempts"),
-                        Value("Accuracy", details.Accuracy.ToString("P0", culture), "native.quiz.details.accuracy"),
-                        Value("NativeVocabQuiz_Details_CurrentStreak",
-                            details.CurrentStreak.ToString("F1", culture), "native.quiz.details.current-streak"),
-                        Value("NativeVocabQuiz_Details_ProductionInStreak",
-                            $"{details.ProductionInStreak} / 2", "native.quiz.details.production"),
-                        Value("NativeVocabQuiz_Details_EffectiveStreak",
-                            details.EffectiveStreak.ToString("F1", culture), "native.quiz.details.effective-streak"),
-                        Value("NativeVocabQuiz_Details_MasteryScore",
-                            details.MasteryScore.ToString("P0", culture), "native.quiz.details.mastery"),
+                        new Surface("native.quiz.details.status.badge")
+                        {
+                            PaddingTop = 4,
+                            PaddingBottom = 4,
+                            PaddingLeading = 10,
+                            PaddingTrailing = 10,
+                            CornerRadius = 12,
+                            FillLight = details.Status == LearningStatus.Known ? NextRoles.Success : NextRoles.Track,
+                            FillDark = details.Status == LearningStatus.Known ? NextRoles.Success : NextRoles.Track,
+                            Children = [style.Text("native.quiz.details.status", status, SourceTextRole.BadgeSmall,
+                                details.Status == LearningStatus.Known ? NextTextTone.OnPrimary : NextTextTone.Body)],
+                        },
+                        new VGrid("native.quiz.details.grid")
+                        {
+                            Columns = 2,
+                            Spacing = 12,
+                            RowSpacing = 12,
+                            Children =
+                            [
+                                Value("NativeVocabQuiz_Details_TotalAttempts",
+                                    details.TotalAttempts.ToString(culture), "native.quiz.details.total-attempts"),
+                                Value("NativeVocabQuiz_Details_CorrectAttempts",
+                                    details.CorrectAttempts.ToString(culture), "native.quiz.details.correct-attempts"),
+                                Value("Accuracy", details.Accuracy.ToString("P0", culture), "native.quiz.details.accuracy"),
+                                Value("NativeVocabQuiz_Details_CurrentStreak",
+                                    details.CurrentStreak.ToString("F1", culture), "native.quiz.details.current-streak"),
+                                Value("NativeVocabQuiz_Details_ProductionInStreak",
+                                    $"{details.ProductionInStreak} / 2", "native.quiz.details.production"),
+                                Value("NativeVocabQuiz_Details_EffectiveStreak",
+                                    details.EffectiveStreak.ToString("F1", culture), "native.quiz.details.effective-streak"),
+                                Value("NativeVocabQuiz_Details_MasteryScore",
+                                    details.MasteryScore.ToString("P0", culture), "native.quiz.details.mastery"),
+                            ],
+                        },
                     ],
                 },
                 new Section("native.quiz.details.srs")
                 {
+                    HeaderColorLight = NextRoles.Text,
+                    HeaderColorDark = NextRoles.Text,
                     Title = Text("NativeVocabQuiz_Details_SrsSchedule"),
                     Children =
                     [
@@ -227,6 +256,8 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                 },
                 new Section("native.quiz.details.context")
                 {
+                    HeaderColorLight = NextRoles.Text,
+                    HeaderColorDark = NextRoles.Text,
                     Title = Text("NativeVocabQuiz_Details_QuizContext"),
                     Children = [.. context],
                 },
@@ -254,15 +285,20 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
     {
         var prompt = state.Prompt!;
         var question = new List<Element>();
-        if (prompt.ShowWrittenPrompt && prompt.PromptText is { Length: > 0 } written)
-            question.Add(new Text(NativeAccess.QuizQuestion) { Value = written });
-        else
-            question.Add(new Text(NativeAccess.QuizQuestion)
-            {
-                Value = Text(prompt.CanPlayPromptAudio && prompt.ShowPhoto
-                    ? "VocabQuiz_ListenLookAnswer"
-                    : prompt.ShowPhoto ? "VocabQuiz_LookAndAnswer" : "VocabQuiz_ListenAndAnswer")
-            });
+        // Source QuizQuestionView: the prompt is a centered Display line in the primary tone.
+        var promptText = prompt.ShowWrittenPrompt && prompt.PromptText is { Length: > 0 } written
+            ? written
+            : Text(prompt.CanPlayPromptAudio && prompt.ShowPhoto
+                ? "VocabQuiz_ListenLookAnswer"
+                : prompt.ShowPhoto ? "VocabQuiz_LookAndAnswer" : "VocabQuiz_ListenAndAnswer");
+        question.Add(new Surface(NativeAccess.QuizQuestion + ".frame")
+        {
+            Alignment = "center",
+            FlexibleWidth = true,
+            FrameAlignment = "center",
+            Children = [controller.Style.Text(NativeAccess.QuizQuestion, promptText, SourceTextRole.Display,
+                NextTextTone.Primary)],
+        });
         var actions = new List<Element>();
         if (prompt.CanPlayPromptAudio)
             actions.Add(Button("native.quiz.play", Text("VocabWordEdit_PlayAudio"),
@@ -297,7 +333,16 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             });
             controller.QuizPhotoShown(turnId);
         }
-        yield return new Section("native.quiz.prompt") { Children = [.. question] };
+        // Source: the prompt sits on the page. The source info.circle is an icon-only circle
+        // (SourceUiStyle.QuizPromptIconButton); it keeps its title here until Next has an
+        // accessibility label for an icon-only Button.
+        yield return new Section("native.quiz.prompt")
+        {
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
+            RowSeparator = "hidden",
+            Children = [.. question],
+        };
 
         if (state.Mode == "Text")
             yield return TextAnswer(state);
@@ -320,25 +365,73 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             var correct = state.Phase == NativePhase.Feedback && string.Equals(choice.Text,
                 state.CorrectAnswerAfterGrading, StringComparison.OrdinalIgnoreCase);
             var wrong = selected && state.Phase == NativePhase.Feedback && !correct;
-            // Waits for Next runtime (R1, R12): source QuizQuestionView.QuizChoice fills a rounded
-            // surface with Success/Danger and white text; a disabled tinted ActionButton draws gray.
-            var tint = correct ? controller.Style.Appearance.Success
-                : wrong ? controller.Style.Appearance.Danger
-                : controller.Style.Appearance.Primary;
-            buttons.Add(new ActionButton($"{choice.AccessibilityId}.{index}")
-            {
-                Title = choice.Text,
-                Symbol = correct ? "checkmark.circle.fill" : wrong ? "xmark.circle.fill"
-                    : selected ? "largecircle.fill.circle" : "circle",
-                IsEnabled = state.Phase == NativePhase.Ready && state.CanSubmit && !controller.IsBusy,
-                Action = () => controller.SelectQuizChoice(choice.Text),
-                Style = correct || wrong || selected ? "borderedProminent" : "bordered",
-                TintLight = tint.Light,
-                TintDark = tint.Dark,
-                FullWidth = true,
-            });
+            buttons.Add(Choice($"{choice.AccessibilityId}.{index}", choice.Text, correct, wrong,
+                state.Phase == NativePhase.Ready && state.CanSubmit && !controller.IsBusy,
+                () => controller.SelectQuizChoice(choice.Text)));
         }
-        return new Section("native.quiz.choices") { Children = [.. buttons] };
+        return new Section("native.quiz.choices")
+        {
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
+            RowSeparator = "hidden",
+            Children = [.. buttons],
+        };
+    }
+
+    // Source QuizQuestionView.QuizChoice: a bordered tile at the theme radius with a Title3
+    // answer; a graded tile fills Success or Danger with white text and its result mark.
+    // The width of checkmark.circle.fill at the body size.
+    private const double MarkDiameter = 20;
+
+    private Button Choice(string id, string answer, bool correct, bool wrong, bool enabled, Action select)
+    {
+        var style = controller.Style;
+        var appearance = style.Appearance;
+        var graded = correct || wrong;
+        var fill = correct ? appearance.Success : wrong ? appearance.Danger : appearance.BodyBackground;
+        var border = graded ? fill : appearance.BootstrapButtonBorder;
+        var white = new SourceColorPair("#FFFFFF", "#FFFFFF");
+        return new Button(id)
+        {
+            Style = "bootstrap",
+            Action = select,
+            IsEnabled = enabled,
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
+            MinHeight = SourceUiLayout.MinimumTouchHeight,
+            PaddingTop = 16,
+            PaddingBottom = 16,
+            PaddingLeading = 16,
+            PaddingTrailing = 16,
+            CornerRadius = appearance.BootstrapRadius,
+            FillLight = fill.Light,
+            FillDark = fill.Dark,
+            BorderLight = border.Light,
+            BorderDark = border.Dark,
+            BorderWidth = 1,
+            DisabledOpacity = 1,
+            Children = [new HStack(id + ".label")
+            {
+                Children =
+                [
+                    style.Text(id + ".text", answer.Trim(), SourceTextRole.Title3,
+                        color: graded ? white : null),
+                    new Spacer(id + ".gap"),
+                    // The mark keeps its place on every tile, so grading does not move the text.
+                    // Until a tile is graded a plain circle in the tile color holds the place:
+                    // a hidden symbol would still be read by VoiceOver (no Hidden API on Next).
+                    graded
+                        ? NextStyle.Glyph(id + ".mark", wrong ? "xmark.circle.fill" : "checkmark.circle.fill",
+                            "#FFFFFF")
+                        : new Circle(id + ".mark.space")
+                        {
+                            Diameter = MarkDiameter,
+                            FillLight = NextRoles.Page,
+                            FillDark = NextRoles.Page,
+                        },
+                ],
+            }],
+        };
     }
 
     private Section TextAnswer(NativeQuizState state)
@@ -401,6 +494,8 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
         var submitting = state.IsSentenceSubmitting || controller.IsBusy;
         yield return new Section("native.quiz.sentence.screen")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = Text("VocabQuiz_SentenceShortcut"),
             Children =
             [
@@ -459,6 +554,8 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
         }
         yield return new Section("native.quiz.sentence.summary")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = Text("NativeVocabQuiz_SentenceResults"),
             Children = [.. rows],
         };
@@ -480,6 +577,8 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             header.Add(new Caption("native.quiz.no-words-left") { Value = Text(NativeText.QuizNoWordsLeft) });
         yield return new Section(NativeAccess.QuizSummary)
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = Text(NativeText.QuizSummary),
             Children = [.. header],
         };
@@ -556,6 +655,8 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
 
     private Section Counts(NativeQuizState state) => new("native.quiz.counts")
     {
+        RowBackgroundLight = NextRoles.Page,
+        RowBackgroundDark = NextRoles.Page,
         Children =
         [
             .. Countdown(state),
@@ -563,11 +664,23 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             {
                 Children =
                 [
-                    new Caption("native.quiz.progress")
-                    { Value = $"{state.CurrentTurn} / {state.TurnsInRound}" },
+                    controller.Style.Text("native.quiz.progress", $"{state.CurrentTurn} / {state.TurnsInRound}",
+                        SourceTextRole.Body1, NextTextTone.Secondary),
                     new Spacer("native.quiz.counts.spacer"),
-                    new Caption("native.quiz.correct-count")
-                    { Value = Format("VocabQuiz_CorrectCount", state.CorrectCount) },
+                    // Source QuizView footer: the count is a white badge on a Success capsule.
+                    new Surface("native.quiz.correct-count.badge")
+                    {
+                        PaddingTop = 4,
+                        PaddingBottom = 4,
+                        PaddingLeading = 12,
+                        PaddingTrailing = 12,
+                        CornerRadius = 16,
+                        FillLight = NextRoles.Success,
+                        FillDark = NextRoles.Success,
+                        Children = [controller.Style.Text("native.quiz.correct-count",
+                            Format("VocabQuiz_CorrectCount", state.CorrectCount), SourceTextRole.BadgeSmall,
+                            color: new SourceColorPair("#FFFFFF", "#FFFFFF"))],
+                    },
                 ],
             },
         ],
