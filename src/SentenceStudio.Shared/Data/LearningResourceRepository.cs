@@ -9,7 +9,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<LearningResourceRepository> _logger;
-    private ISyncService _syncService;
+    private ISyncService? _syncService;
     private readonly IFileSystemService _fileSystem;
     private readonly SentenceStudio.Abstractions.IPreferencesService? _preferences;
 

@@ -6,9 +6,9 @@ namespace SentenceStudio.Data;
 public partial class UserProfileRepository : SentenceStudio.Application.Learners.ILearnerProfileQueries
 {
     private readonly IServiceProvider _serviceProvider;
-    private ISyncService _syncService;
+    private ISyncService? _syncService;
     private readonly ILogger<UserProfileRepository> _logger;
-    private readonly SentenceStudio.Abstractions.IPreferencesService _preferences;
+    private readonly SentenceStudio.Abstractions.IPreferencesService? _preferences;
     // The system clock unless the host registers another (a test of the refresh interval does).
     private readonly TimeProvider _clock;
 
