@@ -972,8 +972,8 @@ public class DeterministicPlanBuilder
 
             resources.Add(new PlanResourceSummary(
                 primaryResource.Id,
-                primaryResource.Title,
-                primaryResource.MediaType,
+                primaryResource.Title ?? string.Empty,
+                primaryResource.MediaType ?? string.Empty,
                 resourceCoverageReason));
         }
 
@@ -1005,7 +1005,7 @@ public class DeterministicPlanBuilder
             // Analyze categories from Tags — separate untested from genuinely struggling
             var allTagInsights = dueWords
                 .Where(w => w.VocabularyWord?.Tags != null)
-                .SelectMany(w => w.VocabularyWord.Tags
+                .SelectMany(w => (w.VocabularyWord?.Tags ?? string.Empty)
                     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Select(tag => new { Tag = tag, Progress = w }))
                 .GroupBy(x => x.Tag)
@@ -1080,7 +1080,7 @@ public class DeterministicPlanBuilder
                 .Select(g => g.First())
                 .Select(w => new PlanPreviewWord(
                     w.VocabularyWordId,
-                    w.VocabularyWord!.TargetLanguageTerm.Trim(),
+                    w.VocabularyWord!.TargetLanguageTerm!.Trim(),
                     w.VocabularyWord.NativeLanguageTerm!.Trim()))
                 .ToList();
 
@@ -1292,9 +1292,9 @@ public class VocabularyReviewBlock
 public class SelectedResource
 {
     public string Id { get; set; } = string.Empty;
-    public string Title { get; set; }
-    public string MediaType { get; set; }
-    public string Language { get; set; }
+    public string? Title { get; set; }
+    public string? MediaType { get; set; }
+    public string? Language { get; set; }
     public int VocabularyCount { get; set; }
     public int? DaysSinceLastUse { get; set; }
     public string SelectionReason { get; set; }
@@ -1309,8 +1309,8 @@ public class SelectedResource
 public class SkillInfo
 {
     public string Id { get; set; } = string.Empty;
-    public string Title { get; set; }
-    public string Description { get; set; }
+    public string? Title { get; set; }
+    public string? Description { get; set; }
 }
 
 /// <summary>

@@ -1400,7 +1400,7 @@ public class ContentImportService : IContentImportService
         // the SourceText that round-tripped through the preview.
         var transcriptText = !string.IsNullOrEmpty(commit.TranscriptText)
             ? commit.TranscriptText
-            : commit.Preview?.SourceText;
+            : commit.Preview.SourceText;
 
         // BUG-1 fix: Resolve the active user so imported resources are scoped correctly.
         // Matches the pattern in LearningResourceRepository.SaveAsync (ActiveUserId from prefs).
