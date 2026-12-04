@@ -50,6 +50,51 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         return existing?.Receipt;
     }
 
+    public async Task<IReadOnlySet<string>> FindAnsweredWordIdsAsync(
+        string userId, string launchContextKey, string? sourceSessionId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(launchContextKey))
+            throw new ArgumentException("A quiz receipt read needs an owner and a launch context.");
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        RequireSqlite(db);
+        NativeQuizOwnerGuard.RequireActiveOwner(
+            userId, userScope, preferences, cancellationToken);
+
+        // ReceiptKey is the JSON array [context, turn]: the context's own prefix matches
+        // only that context, never another one that starts with the same text.
+        var prefix = JsonSerializer.Serialize(new[] { launchContextKey }, JsonOptions)[..^1] + ",";
+        var states = await db.ActivitySessions.AsNoTracking()
+            .Where(row => row.UserId == userId && row.ActivityType == ReceiptActivityType
+                && row.LaunchContextKey.StartsWith(prefix))
+            .Select(row => row.StateJson)
+            .ToListAsync(cancellationToken);
+        var words = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var json in states)
+        {
+            StoredAttemptReceipt journal;
+            try
+            {
+                journal = JsonSerializer.Deserialize<StoredAttemptReceipt>(json, JsonOptions)
+                    ?? throw new JsonException("Quiz attempt receipt is empty.");
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException(
+                    "The persisted quiz attempt receipt is invalid.", ex);
+            }
+            if (journal.UserId == userId && journal.LaunchContextKey == launchContextKey
+                && (sourceSessionId is null || journal.SourceSessionId == sourceSessionId))
+                words.Add(journal.Attempt?.VocabularyWordId
+                    ?? throw new InvalidOperationException("Quiz attempt receipt identity is invalid."));
+        }
+        NativeQuizOwnerGuard.RequireActiveOwner(
+            userId, userScope, preferences, cancellationToken);
+        return words;
+    }
+
     public async Task<NativeQuizCommitReceipt> CommitAsync(
         string userId, string launchContextKey, string turnId,
         VocabularyAttempt attempt, CancellationToken cancellationToken)

@@ -175,6 +175,12 @@ public sealed class NativeProductionSyncInterleavingTests
             CancellationToken cancellationToken) =>
             inner.FindAsync(userId, launchContextKey, turnId, cancellationToken);
 
+        public Task<IReadOnlySet<string>> FindAnsweredWordIdsAsync(
+            string userId, string launchContextKey, string? sourceSessionId,
+            CancellationToken cancellationToken) =>
+            inner.FindAnsweredWordIdsAsync(
+                userId, launchContextKey, sourceSessionId, cancellationToken);
+
         public async Task<NativeQuizCommitReceipt> CommitAsync(
             string userId, string launchContextKey, string turnId,
             VocabularyAttempt attempt, CancellationToken cancellationToken)
