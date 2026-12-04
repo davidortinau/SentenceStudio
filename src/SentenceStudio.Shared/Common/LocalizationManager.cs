@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace SentenceStudio;
 
 public class LocalizationManager : INotifyPropertyChanged {
-    public event PropertyChangedEventHandler PropertyChanged;
+    public event PropertyChangedEventHandler? PropertyChanged;
     private static readonly Lazy<LocalizationManager> _instance = new(()=> new LocalizationManager());
     private static ILogger<LocalizationManager>? _logger;
 

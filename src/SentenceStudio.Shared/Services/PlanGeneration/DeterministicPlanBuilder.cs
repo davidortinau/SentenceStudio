@@ -1292,12 +1292,12 @@ public class VocabularyReviewBlock
 public class SelectedResource
 {
     public string Id { get; set; } = string.Empty;
-    public string Title { get; set; }
-    public string MediaType { get; set; }
-    public string Language { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string MediaType { get; set; } = string.Empty;
+    public string Language { get; set; } = string.Empty;
     public int VocabularyCount { get; set; }
     public int? DaysSinceLastUse { get; set; }
-    public string SelectionReason { get; set; }
+    public string SelectionReason { get; set; } = string.Empty;
     public bool HasAudio { get; set; }
     public bool HasTranscript { get; set; }
     public string? YouTubeUrl { get; set; }
@@ -1309,8 +1309,8 @@ public class SelectedResource
 public class SkillInfo
 {
     public string Id { get; set; } = string.Empty;
-    public string Title { get; set; }
-    public string Description { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -1324,7 +1324,7 @@ public class PlanSkeleton
     public VocabularyReviewBlock? VocabularyReview { get; set; }
     public List<string> FocusVocabularyIds { get; set; } = new();
     public int TotalMinutes { get; set; }
-    public string ResourceSelectionReason { get; set; }
+    public string ResourceSelectionReason { get; set; } = string.Empty;
     public PlanNarrative? Narrative { get; set; }
 }
 
@@ -1333,12 +1333,12 @@ public class PlanSkeleton
 /// </summary>
 public class PlannedActivity
 {
-    public string ActivityType { get; set; }
+    public string ActivityType { get; set; } = string.Empty;
     public string? ResourceId { get; set; }
     public string? SkillId { get; set; }
     public int EstimatedMinutes { get; set; }
     public int Priority { get; set; }
-    public string Rationale { get; set; }
+    public string Rationale { get; set; } = string.Empty;
     public List<string> FocusVocabularyIds { get; set; } = new();
 }
 
@@ -1347,7 +1347,7 @@ public class PlannedActivity
 /// </summary>
 internal class ResourceCandidate
 {
-    public LearningResource Resource { get; set; }
+    public required LearningResource Resource { get; init; }
     public DateTime? LastUsed { get; set; }
     public int? DaysSinceLastUse { get; set; }
     public int VocabCount { get; set; }

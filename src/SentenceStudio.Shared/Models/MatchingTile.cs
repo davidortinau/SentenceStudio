@@ -8,8 +8,8 @@ namespace SentenceStudio.Pages.VocabularyMatching;
 public class MatchingTile
 {
     public int Id { get; set; }
-    public string Text { get; set; }
-    public string Language { get; set; } // "native" or "target"
+    public string Text { get; set; } = string.Empty;
+    public string Language { get; set; } = string.Empty; // "native" or "target"
     public string VocabularyWordId { get; set; } = string.Empty;
     public bool IsSelected { get; set; }
     public bool IsMatched { get; set; }
@@ -25,10 +25,4 @@ public class MatchingTile
 
     public bool IsKnown => SentenceStudio.Services.VocabularyKnownRule.IsKnown(Progress, LearningMode);
     public float MasteryProgress => Progress?.MasteryScore ?? 0f;
-}
-
-public class WordWithProgress
-{
-    public VocabularyWord Word { get; set; }
-    public SentenceStudio.Shared.Models.VocabularyProgress Progress { get; set; }
 }
