@@ -43,6 +43,14 @@ internal static class DashboardSections
         if (state.ProfileName is { Length: > 0 } name)
             yield return style.Text("native.dashboard.welcome", Format("Dashboard_WelcomeGreeting", name),
                 SourceTextRole.Title3, heading: true);
+        // Source Index.razor:105-117: every returning-learner Dashboard shows the mode switch.
+        yield return DashboardChooseOwn.ModeSwitch(controller);
+        if (state.Mode == NativeDashboardMode.ChooseOwn && NativeDashboardPresenter.ShowsChooseOwn(state))
+        {
+            foreach (var element in DashboardChooseOwn.ChooseOwn(controller))
+                yield return element;
+            yield break;
+        }
         switch (state.Phase)
         {
             case NativePhase.Idle:
@@ -74,8 +82,10 @@ internal static class DashboardSections
             default:
                 yield return style.Alert("native.dashboard.status", PlanErrorText(state.ErrorKey),
                     NativeMessageKind.Error);
-                yield return style.Button("native.dashboard.retry", Text(NativeText.Retry), controller.GeneratePlan,
-                    enabled: !busy);
+                if (state.Phase == NativePhase.Error)
+                    yield return style.Button("native.dashboard.retry", Text(NativeText.Retry),
+                        state.Mode == NativeDashboardMode.ChooseOwn ? controller.RetryChooseOwn : controller.GeneratePlan,
+                        enabled: !busy);
                 break;
         }
     }
@@ -126,6 +136,8 @@ internal static class DashboardSections
                 TintDark = NextRoles.Success,
             },
         ]);
+        if (DashboardChooseOwn.Insight(controller) is { } insight)
+            yield return insight;
 
         foreach (var card in state.Cards.IsDefault ? [] : state.Cards)
         {
@@ -137,7 +149,6 @@ internal static class DashboardSections
                 ? $"{card.ResourceTitle} \u00b7 {minutes}" : minutes;
             if (card.VocabDueCount > 0)
                 metadata += " \u00b7 " + Format("Dashboard_VocabDueCount", card.VocabDueCount.Value);
-            // Waits for slice 8B part 2: the other activities open once their pages exist.
             yield return PlanCard(style, card, name, metadata,
                 () => controller.OpenPlanCard(card.Id),
                 !busy && (card.Activity == PlanActivityType.VocabularyReview

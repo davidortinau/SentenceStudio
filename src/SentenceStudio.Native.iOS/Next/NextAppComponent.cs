@@ -196,14 +196,19 @@ internal sealed class NextAppComponent : Component, IDisposable
             ? _controller.IsActivityPopPending ? null : ActivityPage()
             : _controller.IsQuizOpen ? new ComponentHost("native.quiz.host", _vocabQuiz)
             : null;
+        var child = page is not null && !_controller.HasActivityOpenFailed
+            && _controller.Activity is INextChildPageActivity parent
+                ? parent.ChildPage(_controller.ActivityHostId + ".child") : null;
         return new NavigationStack("native.study.stack")
         {
-            Children = [DashboardSections.Page(_controller, title)],
-            Path = page is null ? [] : [page],
+            Children = [ChooseOwnSheet(DashboardSections.Page(_controller, title))],
+            Path = page is null ? [] : child is null ? [page] : [page, child],
             // A refused pop (a save failure keeps the quiz open) keeps the page in the path,
             // and the next render shows it again.
             PathChanged = count =>
             {
+                if (count == 1 && _controller.Activity is INextChildPageActivity owner)
+                    owner.OnChildPopped();
                 if (count > 0)
                     return;
                 if (_controller.IsActivityOpen)
@@ -213,6 +218,24 @@ internal sealed class NextAppComponent : Component, IDisposable
             },
         };
     }
+
+    // Source ApplicationScene _selectorSheet: the Choose My Own resource or skill selector
+    // in its own navigation stack, over the Study page.
+    private Sheet ChooseOwnSheet(Element dashboard) => new("native.dashboard.chooseown.sheet")
+    {
+        Destination = _controller.ChooseOwnSelector is null ? null
+            : new NavigationStack("native.dashboard.chooseown.sheet.stack")
+            {
+                Children = [DashboardChooseOwn.SelectorPage(_controller)],
+            },
+        Detents = "large",
+        Dismissed = reason =>
+        {
+            if (!NextPresentation.ByApp(reason))
+                _controller.DismissChooseOwnSelector();
+        },
+        Children = [dashboard],
+    };
 
     // Source ApplicationScene.Library LibraryList: one row per page with its count, then the
     // Quick Add tiles.
@@ -658,7 +681,11 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             // Each tab keeps its own page, so both can be mounted at once.
             if (_controller.IsActivityOpen && !_controller.HasActivityOpenFailed)
+            {
                 _controller.Activity!.Component.Render("activity");
+                if (_controller.Activity is INextChildPageActivity childOwner)
+                    childOwner.RenderChildPage("activity");
+            }
             else if (_controller.IsQuizOpen)
                 _vocabQuiz.Render("quiz");
             switch (_controller.SettingsPage)

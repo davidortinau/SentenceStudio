@@ -46,6 +46,9 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     internal AppearanceSelection Selection => appearance.Selection;
     internal double ViewportWidth => viewportWidth;
 
+    /// <summary>The system text size index (3 is the default, "large").</summary>
+    internal int DynamicType => dynamicType;
+
     internal static int DynamicTypeIndex(string name)
     {
         var index = Array.IndexOf(DynamicTypeNames, name);
@@ -298,7 +301,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         string symbol = "", bool compact = false, string accessibilityText = "",
         bool customAvailability = false, double? horizontalPadding = null, bool selected = false,
         SourceTextRole textRole = SourceTextRole.Button, double? verticalPadding = null,
-        double minHeight = SourceUiLayout.MinimumTouchHeight)
+        double minHeight = SourceUiLayout.MinimumTouchHeight, bool fixedWidth = false)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = SourceUiTypography.For(textRole, viewportWidth, 1,
@@ -355,6 +358,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             IsEnabled = enabled,
             Action = action,
             FlexibleWidth = fullWidth,
+            FixedWidth = fixedWidth,
             FrameAlignment = "center",
             MinHeight = minHeight,
             PaddingTop = vertical,
@@ -429,7 +433,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     /// Source SourceUiStyle.Input box: padding 8/12 on the body background, the theme radius, a
     /// 1-point border and the minimum touch height.
     /// </summary>
-    internal Surface InputBox(string key, TextField field) => new(key)
+    internal Surface InputBox(string key, Element field) => new(key)
     {
         FlexibleWidth = true,
         MinHeight = SourceUiLayout.MinimumTouchHeight,

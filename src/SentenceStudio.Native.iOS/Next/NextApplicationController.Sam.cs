@@ -423,7 +423,7 @@ internal sealed partial class NextApplicationController
                 resources, launch.SkillId, []);
             var activity = await _services.Provider.GetRequiredService<NativeActivityLaunchService>()
                 .FromChooseOwnAsync(selection, route, _lifetime.Token);
-            // Waits for slice 8B part 2: a route Next does not draw yet cannot open from Sam either.
+            // A route Next does not draw cannot open from Sam either.
             if (activity is null || !NextActivities.SupportsRoute(activity.Route))
             {
                 _sam?.ReportActivityNotOpened();

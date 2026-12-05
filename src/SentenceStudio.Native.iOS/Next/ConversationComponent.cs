@@ -1,0 +1,719 @@
+using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
+
+namespace SentenceStudio.Native.iOS.Next;
+
+// Source ConversationScreen: toolbar scenario and language menus; persona and learner bubbles with
+// corrections, comprehension and Listen; the reply indicator; the Playing audio / Stop bar. The
+// composer follows Messages: a round quick-phrases button before a capsule field, Return sends,
+// and the waveform button in the field starts voice mode. In voice mode a panel (status, input
+// level, the pace menu, End) takes the composer's place.
+internal sealed class ConversationComponent : Component, INextActivity
+{
+    private const double ComposerHeight = 40;
+    private readonly NextActivityHost _host;
+    private readonly NativeConversationPresenter _presenter;
+    private NativeConversationState _state = new(NativePhase.Loading, IsStarting: true);
+    private string _typed = string.Empty;
+    private int _typedVersion = -1;
+    private int _chatKey;
+    private long _scrollVersion;
+    private long _toastClosedId;
+
+    internal ConversationComponent(NextActivityHost host)
+    {
+        _host = host;
+        _presenter = host.Services.GetRequiredService<NativeConversationPresenter>();
+        _presenter.StateChanged += OnStateChanged;
+    }
+
+    public string TitleKey => NativeConversationText.Title;
+
+    Component INextActivity.Component => this;
+
+    public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>
+        _state = await _presenter.OpenAsync(launch, cancellationToken);
+
+    public async Task ExitAsync(CancellationToken cancellationToken) =>
+        _state = await _presenter.ExitAsync(cancellationToken);
+
+    private static string Text(string key) => NextApplicationController.Text(key);
+
+    private void OnStateChanged(NativeConversationState state)
+    {
+        _state = state;
+        _host.Publish();
+    }
+
+    // Commands bypass the controller's busy gate so a slow reply never disables Back; the
+    // presenter serializes them.
+    private void Fire(Func<CancellationToken, Task<NativeConversationState>> action) => _ = FireAsync(action);
+
+    private async Task FireAsync(Func<CancellationToken, Task<NativeConversationState>> action)
+    {
+        try
+        {
+            _state = await action(_host.Lifetime);
+        }
+        catch (OperationCanceledException) when (_host.Lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _host.Logger?.LogError(ex, "Next Conversation action failed.");
+            _state = _state with { Notices = [new(NativeMessageKind.Error, NativeText.UnexpectedError)] };
+        }
+        _host.Publish();
+    }
+
+    /// <summary>Changes when anything a bubble shows changes; the mic level alone leaves it alone.</summary>
+    internal static int ChatKey(NativeConversationState state)
+    {
+        var hash = new HashCode();
+        hash.Add(state.IsWaitingForReply);
+        foreach (var message in state.Messages.IsDefault ? [] : state.Messages)
+        {
+            hash.Add(message.Index);
+            hash.Add(message.IsUser);
+            hash.Add(message.Text);
+            hash.Add(message.IsVoice);
+            hash.Add(message.IsTranscribing);
+            hash.Add(message.Comprehension);
+            hash.Add(message.Corrections.IsDefault ? 0 : message.Corrections.Length);
+            hash.Add(message.ToolNotes.IsDefault ? 0 : message.ToolNotes.Length);
+        }
+        return hash.ToHashCode();
+    }
+
+    protected override Element Body()
+    {
+        var state = _state;
+        var style = _host.Style();
+        var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
+        var ready = state.Phase == NativePhase.Ready && state.Destination == NativeDestination.Activity;
+        var chatKey = ChatKey(state);
+        if (chatKey != _chatKey)
+        {
+            _chatKey = chatKey;
+            _scrollVersion++;
+        }
+        var rows = new List<Element>();
+        Element? footer = null;
+        if (state.Phase is NativePhase.Idle or NativePhase.Loading)
+        {
+            var starting = Text(NativeConversationText.Starting);
+            rows.Add(new Surface("native.conversation.loading.frame")
+            {
+                Spacing = 16,
+                FlexibleWidth = true,
+                Alignment = "center",
+                FrameAlignment = "center",
+                PaddingTop = 32,
+                Children =
+                [
+                    new Progress(NativeConversationAccess.Loading) { Title = string.Empty, AccessibilityText = starting },
+                    style.Text("native.conversation.loading.text", starting, SourceTextRole.Body1,
+                        NextTextTone.Secondary),
+                ],
+            });
+        }
+        else if (ready)
+        {
+            if (NextActivityParts.Banners(NativeConversationAccess.Notices, NativeConversationAccess.Notice,
+                    NativeMessages.Banners(state.Notices), style, () => Fire(_presenter.DismissNoticesAsync),
+                    NativeConversationAccess.DismissNotices, Text(NativeConversationText.Dismiss)) is { } notices)
+                rows.Add(notices);
+            rows.AddRange(ChatRows(state, style));
+            footer = Footer(state, style, gutter);
+        }
+        else
+        {
+            rows.Add(style.InlineMessage(NativeConversationAccess.Blocked,
+                Text(state.ErrorKey ?? NativeConversationText.Unavailable), NativeMessageKind.Error, Text));
+            rows.Add(style.Button(NativeConversationAccess.BlockedBack, Text(NativeConversationText.GoBack),
+                _host.Exit, NextButtonRole.Secondary));
+        }
+        var stream = new Surface(NativeConversationAccess.Messages)
+        {
+            Spacing = 8,
+            FlexibleWidth = true,
+            Alignment = "leading",
+            FrameAlignment = "leading",
+            PaddingTop = ready ? 8 : 16,
+            PaddingBottom = 8,
+            PaddingLeading = gutter,
+            PaddingTrailing = gutter,
+            Children = [.. rows],
+        };
+        var scroll = new Scroll(NativeConversationAccess.Screen)
+        {
+            Title = Text(NativeConversationText.Title),
+            TitleDisplayMode = "inline",
+            TabBarHidden = true,
+            Padding = 0,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            // Source Scroll.anchoredToBottom: the newest message (or the reply indicator) stays in view.
+            ScrollTarget = ready && rows.Count > 0 ? rows[^1].Key : string.Empty,
+            ScrollAnchor = "bottom",
+            ScrollRequest = _scrollVersion,
+            ScrollAnimated = true,
+            ScrollDismissesKeyboard = "interactively",
+            Children = [stream],
+        };
+        var inset = new BottomInset("native.conversation.inset")
+        {
+            Spacing = 0,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            Children = footer is null ? [scroll] : [scroll, footer],
+        };
+        // The root stays the same Toolbar on every path; the menus are its items.
+        var toolbar = new List<Element> { inset };
+        if (state.Phase != NativePhase.Blocked && state.Destination == NativeDestination.Activity)
+        {
+            if (ready && !state.Scenarios.IsDefaultOrEmpty)
+                toolbar.Add(new ToolbarItem(NativeConversationAccess.Scenario + ".item")
+                {
+                    Placement = "primaryAction",
+                    Children = [ScenarioMenu(state)],
+                });
+            toolbar.Add(new ToolbarItem(NativeConversationAccess.Language + ".item")
+            {
+                Placement = "primaryAction",
+                Children = [LanguageMenu(state, style)],
+            });
+        }
+        var page = new Toolbar("native.conversation.toolbar") { Children = [.. toolbar] };
+        var toast = NativeMessages.LatestToast(state.Notices) is { } latest && latest.Id > _toastClosedId
+            ? latest : null;
+        return style.MessageToast("native.conversation.toast", toast, id =>
+        {
+            if (id <= _toastClosedId)
+                return;
+            _toastClosedId = id;
+            _host.Publish();
+        }, page);
+    }
+
+    // ---- Toolbar menus ----
+
+    // Source: a toolbar menu instead of the web picker above the chat. Titled, so a toolbar out of
+    // room lists it in its "More" menu (issue #218).
+    private Menu ScenarioMenu(NativeConversationState state)
+    {
+        var selected = state.ActiveScenarioId ?? state.Scenarios[0].Id;
+        var name = state.Scenarios.FirstOrDefault(item => item.Id == selected)?.DisplayName ?? string.Empty;
+        return new Menu(NativeConversationAccess.Scenario)
+        {
+            Title = Text(NativeConversationText.Scenario),
+            Symbol = "theatermasks",
+            IconOnly = true,
+            AccessibilityText = $"{Text(NativeConversationText.Scenario)}, {name}",
+            Children =
+            [
+                .. state.Scenarios.Select(item =>
+                {
+                    var id = item.Id;
+                    return Choice($"{NativeConversationAccess.Scenario}.{id}", item.DisplayName, id == selected,
+                        token => _presenter.SelectScenarioAsync(id, token));
+                }),
+            ],
+        };
+    }
+
+    private Menu LanguageMenu(NativeConversationState state, NextStyle style)
+    {
+        // Source: the translate icon, with the language name from md widths up.
+        var wide = style.ViewportWidth >= 768;
+        return new Menu(NativeConversationAccess.Language)
+        {
+            Title = wide ? state.TargetLanguage : Text(NativeConversationText.ChangeLanguage),
+            Symbol = "translate",
+            IconOnly = !wide,
+            AccessibilityText = $"{Text(NativeConversationText.ChangeLanguage)}, {state.TargetLanguage}",
+            Children =
+            [
+                .. NativeConversationState.Languages.Select(language => Choice(
+                    $"{NativeConversationAccess.LanguageOption}.{language}", language,
+                    language == state.TargetLanguage, token => _presenter.SelectLanguageAsync(language, token))),
+            ],
+        };
+    }
+
+    /// <summary>A menu choice; the current one has a checkmark.</summary>
+    private ActionButton Choice(string id, string title, bool active,
+        Func<CancellationToken, Task<NativeConversationState>> action) => new(id)
+    {
+        Title = title,
+        Symbol = active ? "checkmark" : string.Empty,
+        AccessibilitySelected = active,
+        Action = () => Fire(action),
+    };
+
+    // ---- Chat ----
+
+    private IEnumerable<Element> ChatRows(NativeConversationState state, NextStyle style)
+    {
+        foreach (var message in state.Messages.IsDefault ? [] : state.Messages)
+            yield return Bubble(message, style);
+        if (state.IsWaitingForReply)
+            yield return new Surface(NativeConversationAccess.Typing + ".row")
+            {
+                FlexibleWidth = true,
+                FrameAlignment = "leading",
+                Children =
+                [
+                    new Surface(NativeConversationAccess.Typing)
+                    {
+                        PaddingTop = 12,
+                        PaddingBottom = 12,
+                        PaddingLeading = 16,
+                        PaddingTrailing = 16,
+                        CornerRadius = 16,
+                        FillLight = NextRoles.Card,
+                        FillDark = NextRoles.Card,
+                        Children = [new Progress(NativeConversationAccess.Typing + ".progress")
+                        {
+                            Title = string.Empty,
+                            AccessibilityText = Text("Common_Loading"),
+                        }],
+                    },
+                ],
+            };
+    }
+
+    private Surface Bubble(NativeConversationMessage message, NextStyle style)
+    {
+        var appearance = style.Appearance;
+        var id = message.AccessibilityId;
+        var rows = new List<Element>();
+        var noteIndex = 0;
+        foreach (var note in message.ToolNotes.IsDefault ? [] : message.ToolNotes)
+        {
+            var noteId = $"{id}.tool.{noteIndex++}";
+            rows.Add(new Surface(noteId)
+            {
+                Axis = "horizontal",
+                Spacing = 4,
+                Alignment = "center",
+                Children =
+                [
+                    NextStyle.Glyph(noteId + ".icon", "book.closed", NextRoles.Secondary),
+                    style.Text(noteId + ".text", note.Format(Text), SourceTextRole.Caption1, NextTextTone.Secondary),
+                ],
+            });
+        }
+        Element body = message.IsTranscribing
+            ? style.Text($"{id}.text", Text(NativeConversationText.VoiceTranscribing), SourceTextRole.Body1,
+                NextTextTone.Secondary)
+            : style.Text($"{id}.text", message.Text, SourceTextRole.Body1);
+        if (message.IsVoice)
+            // Source demo: a small microphone marks a spoken turn.
+            body = new Surface($"{id}.spoken")
+            {
+                Axis = "horizontal",
+                Spacing = 6,
+                Alignment = "center",
+                Children =
+                [
+                    new Symbol($"{id}.mic")
+                    {
+                        Name = "mic.fill",
+                        ColorLight = NextRoles.Secondary,
+                        ColorDark = NextRoles.Secondary,
+                        AccessibilityText = Text(NativeConversationText.Voice),
+                    },
+                    body,
+                ],
+            };
+        rows.Add(body);
+        if (!message.Corrections.IsDefaultOrEmpty)
+        {
+            var corrections = new List<Element> { new Divider($"{id}.corrections.divider") };
+            var index = 0;
+            foreach (var correction in message.Corrections)
+            {
+                var itemId = $"{id}.correction.{index++}";
+                var block = new List<Element>
+                {
+                    new Surface(itemId + ".change")
+                    {
+                        Axis = "horizontal",
+                        Spacing = 4,
+                        Children =
+                        [
+                            style.Text(itemId + ".original", correction.Original ?? string.Empty, SourceTextRole.Small,
+                                NextTextTone.Danger, strikethrough: true),
+                            style.Text(itemId + ".arrow", "→", SourceTextRole.Small),
+                            style.Text(itemId + ".corrected", correction.Corrected ?? string.Empty,
+                                SourceTextRole.SmallStrong, NextTextTone.Success),
+                        ],
+                    },
+                };
+                if (!string.IsNullOrEmpty(correction.Explanation))
+                    block.Add(style.Text(itemId + ".explanation", correction.Explanation, SourceTextRole.Small,
+                        NextTextTone.Secondary));
+                corrections.Add(new Surface(itemId)
+                {
+                    Spacing = 2,
+                    Alignment = "leading",
+                    Children = [.. block],
+                });
+            }
+            rows.Add(new Surface($"{id}.corrections")
+            {
+                Spacing = 4,
+                Alignment = "leading",
+                Children = [.. corrections],
+            });
+        }
+        if (message.ShowsComprehension)
+            rows.Add(style.Text($"{id}.comprehension", string.Format(CultureInfo.CurrentCulture,
+                    Text(NativeConversationText.Comprehension), (int)message.Comprehension), SourceTextRole.Small,
+                NextTextTone.Secondary));
+        if (message.CanListen)
+            rows.Add(new Button($"{id}.listen")
+            {
+                Style = "plain",
+                AccessibilityText = Text(NativeConversationText.Listen),
+                Action = () => Fire(token => _presenter.ListenAsync(message.Index, token)),
+                Children =
+                [
+                    new Surface($"{id}.listen.label")
+                    {
+                        Axis = "horizontal",
+                        Spacing = 8,
+                        Alignment = "center",
+                        Children =
+                        [
+                            NextStyle.Glyph($"{id}.listen.icon", "speaker.wave.2"),
+                            style.Text($"{id}.listen.text", Text(NativeConversationText.Listen), SourceTextRole.Body2,
+                                NextTextTone.Primary),
+                        ],
+                    },
+                ],
+            });
+        // Source bg-primary bg-opacity-10 for the learner; the card surface for the persona.
+        var fill = message.IsUser
+            ? new SourceColorPair(Blend(appearance.Primary.Light, appearance.BodyBackground.Light, 0.1),
+                Blend(appearance.Primary.Dark, appearance.BodyBackground.Dark, 0.1))
+            : appearance.CardSurface;
+        var bubble = new Surface(id)
+        {
+            Spacing = 4,
+            Alignment = "leading",
+            PaddingTop = 12,
+            PaddingBottom = 12,
+            PaddingLeading = 16,
+            PaddingTrailing = 16,
+            CornerRadius = 16,
+            FillLight = fill.Light,
+            FillDark = fill.Dark,
+            Children = [.. rows],
+        };
+        // Source: a content-sized bubble up to 75% width, learner bubbles on the right.
+        var inset = style.ViewportWidth * 0.25;
+        return new Surface(id + ".row")
+        {
+            FlexibleWidth = true,
+            FrameAlignment = message.IsUser ? "trailing" : "leading",
+            PaddingLeading = message.IsUser ? inset : 0,
+            PaddingTrailing = message.IsUser ? 0 : inset,
+            Children = [bubble],
+        };
+    }
+
+    // ---- Footer: audio bar, then the composer or the voice panel ----
+
+    private Surface Footer(NativeConversationState state, NextStyle style, double gutter)
+    {
+        var children = new List<Element>();
+        if (state.IsPlayingAudio)
+            children.Add(style.Card(NativeConversationAccess.Audio,
+            [
+                new Surface(NativeConversationAccess.Audio + ".row")
+                {
+                    Axis = "horizontal",
+                    Spacing = 8,
+                    FlexibleWidth = true,
+                    Alignment = "center",
+                    Children =
+                    [
+                        style.Button(NativeConversationAccess.AudioStop, Text(NativeConversationText.Stop),
+                            () => Fire(_presenter.StopAudioAsync), NextButtonRole.Secondary, symbol: "stop.fill",
+                            horizontalPadding: 12),
+                        style.Text(NativeConversationAccess.Audio + ".text", Text(NativeConversationText.PlayingAudio),
+                            SourceTextRole.Caption1, NextTextTone.Secondary),
+                        new Surface(NativeConversationAccess.Audio + ".spacer") { FlexibleWidth = true },
+                    ],
+                },
+            ], padding: 8));
+        children.Add(state.IsVoiceOn ? VoicePanel(state, style) : Composer(state, style));
+        return new Surface("native.conversation.footer")
+        {
+            Spacing = 8,
+            FlexibleWidth = true,
+            PaddingTop = 8,
+            PaddingBottom = 8,
+            PaddingLeading = gutter,
+            PaddingTrailing = gutter,
+            FillLight = style.Appearance.BodyBackground.Light,
+            FillDark = style.Appearance.BodyBackground.Dark,
+            Children = [.. children],
+        };
+    }
+
+    private Surface Composer(NativeConversationState state, NextStyle style)
+    {
+        // Only presenter-made draft changes (a quick phrase, a sent turn) replace the field text;
+        // typing never round-trips, so a Hangul composition is not replaced.
+        if (_typedVersion != state.DraftVersion)
+        {
+            _typedVersion = state.DraftVersion;
+            _typed = state.Draft;
+        }
+        var placeholder = Text(NativeConversationText.TypeMessage);
+        var field = new TextField(NativeConversationAccess.Input)
+        {
+            Placeholder = placeholder,
+            Value = _typed,
+            IsEnabled = state.CanEdit,
+            PlaceholderColorLight = NextRoles.Tertiary,
+            PlaceholderColorDark = NextRoles.Tertiary,
+            AccessibilityText = placeholder,
+            LayoutPriority = 1,
+            SubmitBehavior = "dismiss",
+            Changed = value =>
+            {
+                _typed = value;
+                _presenter.SetDraft(value);
+            },
+            Submitted = _ => Fire(_presenter.SendAsync),
+        };
+        var capsule = new List<Element> { field };
+        if (state.IsVoiceAvailable)
+            capsule.Add(new Button(NativeConversationAccess.VoiceStart)
+            {
+                Style = "plain",
+                IsEnabled = state.CanStartVoice,
+                MinHeight = ComposerHeight - 8,
+                AccessibilityText = Text(NativeConversationText.VoiceStart),
+                Action = () => Fire(_presenter.StartVoiceAsync),
+                Children = [NextStyle.Glyph(NativeConversationAccess.VoiceStart + ".icon", "waveform",
+                    NextRoles.Secondary, 19 * style.Appearance.Selection.FontScale)],
+            });
+        var appearance = style.Appearance;
+        var rows = new List<Element>();
+        if (state.ShowQuickPhrases)
+            rows.Add(new VGrid("native.conversation.quick-phrases")
+            {
+                Columns = style.ViewportWidth < 600 ? 2 : 4,
+                Spacing = 8,
+                RowSpacing = 8,
+                Children =
+                [
+                    .. NativeConversationState.QuickPhrases.Select((phrase, index) => style.Button(
+                        $"{NativeConversationAccess.QuickPhrase}.{index}", phrase,
+                        () => Fire(token => _presenter.UseQuickPhraseAsync(index, token)), NextButtonRole.Outline,
+                        fullWidth: true)),
+                ],
+            });
+        rows.Add(new Surface(NativeConversationAccess.Composer)
+        {
+            Axis = "horizontal",
+            Spacing = 8,
+            FlexibleWidth = true,
+            Alignment = "center",
+            Children =
+            [
+                // Source chat-quote toggle (its title reuses the placeholder text; native names it).
+                new Button(NativeConversationAccess.QuickPhrasesToggle)
+                {
+                    Style = "bootstrap",
+                    IsEnabled = state.CanEdit,
+                    MinHeight = ComposerHeight,
+                    CornerRadius = ComposerHeight / 2,
+                    PaddingTop = 0,
+                    PaddingBottom = 0,
+                    PaddingLeading = 10,
+                    PaddingTrailing = 10,
+                    FillLight = appearance.CardSurface.Light,
+                    FillDark = appearance.CardSurface.Dark,
+                    BorderLight = NextRoles.Border,
+                    BorderDark = NextRoles.Border,
+                    BorderWidth = 1,
+                    AccessibilityText = Text(NativeConversationText.QuickPhrases),
+                    Action = () => Fire(_presenter.ToggleQuickPhrasesAsync),
+                    Children = [NextStyle.Glyph(NativeConversationAccess.QuickPhrasesToggle + ".icon", "quote.bubble",
+                        NextRoles.Text, 17 * appearance.Selection.FontScale)],
+                },
+                new Surface(NativeConversationAccess.Composer + ".capsule")
+                {
+                    Axis = "horizontal",
+                    Spacing = 8,
+                    FlexibleWidth = true,
+                    Alignment = "center",
+                    MinHeight = ComposerHeight,
+                    PaddingTop = 4,
+                    PaddingBottom = 4,
+                    PaddingLeading = 14,
+                    PaddingTrailing = 8,
+                    CornerRadius = ComposerHeight / 2,
+                    FillLight = appearance.CardSurface.Light,
+                    FillDark = appearance.CardSurface.Dark,
+                    BorderLight = NextRoles.Border,
+                    BorderDark = NextRoles.Border,
+                    BorderWidth = 1,
+                    Children = [.. capsule],
+                },
+            ],
+        });
+        return new Surface("native.conversation.composer.stack")
+        {
+            Spacing = 8,
+            FlexibleWidth = true,
+            Children = [.. rows],
+        };
+    }
+
+    // Voice mode: what is happening (connecting, listening, partner speaking), the input level,
+    // the pace menu, and End.
+    private Surface VoicePanel(NativeConversationState state, NextStyle style)
+    {
+        var status = state.Voice switch
+        {
+            NativeConversationVoice.Connecting => Text(NativeConversationText.VoiceConnecting),
+            NativeConversationVoice.PartnerSpeaking => string.Format(CultureInfo.CurrentCulture,
+                Text(NativeConversationText.VoiceSpeaking), state.PartnerName),
+            _ => Text(NativeConversationText.VoiceListening),
+        };
+        Element indicator = state.Voice == NativeConversationVoice.Connecting
+            ? new Progress(NativeConversationAccess.VoiceStatus + ".progress") { Title = string.Empty, AccessibilityText = status }
+            : NextStyle.Glyph(NativeConversationAccess.VoiceStatus + ".icon",
+                state.Voice == NativeConversationVoice.PartnerSpeaking ? "speaker.wave.2.fill" : "mic.fill");
+        var appearance = style.Appearance;
+        return new Surface(NativeConversationAccess.VoicePanel)
+        {
+            Axis = "horizontal",
+            Spacing = 12,
+            FlexibleWidth = true,
+            Alignment = "center",
+            PaddingTop = 8,
+            PaddingBottom = 8,
+            PaddingLeading = 16,
+            PaddingTrailing = 8,
+            CornerRadius = 24,
+            FillLight = appearance.CardSurface.Light,
+            FillDark = appearance.CardSurface.Dark,
+            BorderLight = NextRoles.Border,
+            BorderDark = NextRoles.Border,
+            BorderWidth = 1,
+            Children =
+            [
+                new Surface(NativeConversationAccess.VoicePanel + ".middle")
+                {
+                    Spacing = 6,
+                    FlexibleWidth = true,
+                    Alignment = "leading",
+                    FrameAlignment = "leading",
+                    Children =
+                    [
+                        new Surface(NativeConversationAccess.VoicePanel + ".status")
+                        {
+                            Axis = "horizontal",
+                            Spacing = 8,
+                            Alignment = "center",
+                            Children =
+                            [
+                                indicator,
+                                style.Text(NativeConversationAccess.VoiceStatus, status, SourceTextRole.Body2),
+                            ],
+                        },
+                        new Progress(NativeConversationAccess.VoiceLevel)
+                        {
+                            Title = string.Empty,
+                            Value = state.Voice == NativeConversationVoice.Listening ? state.MicLevel : 0,
+                            Total = 1,
+                            TintLight = NextRoles.Primary,
+                            TintDark = NextRoles.Primary,
+                            AccessibilityText = Text(NativeConversationText.VoiceListening),
+                        },
+                    ],
+                },
+                PaceMenu(state, style),
+                style.Button(NativeConversationAccess.VoiceStop, Text(NativeConversationText.VoiceEnd),
+                    () => Fire(_presenter.StopVoiceAsync), NextButtonRole.Secondary, symbol: "stop.fill",
+                    horizontalPadding: 12),
+            ],
+        };
+    }
+
+    // The partner's speaking speed and the pause before it answers, each a titled section with
+    // the current choice checked.
+    private Menu PaceMenu(NativeConversationState state, NextStyle style)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        string Speed(int percent) => string.Format(culture, Text(NativeConversationText.VoiceSpeedOption), percent);
+        string Pause(int milliseconds) => string.Format(culture, Text(NativeConversationText.VoicePauseOption),
+            (milliseconds / 1000.0).ToString("0.#", culture));
+        // Waits for Next runtime: a Menu label symbol size, colour and padding (source 19-point
+        // primary slider glyph in a 44-point target, Features/Activities/ConversationScreen.cs:325-329).
+        return new Menu(NativeConversationAccess.VoicePace)
+        {
+            Title = Text(NativeConversationText.VoicePace),
+            Symbol = "slider.horizontal.3",
+            IconOnly = true,
+            AccessibilityText =
+                $"{Text(NativeConversationText.VoicePace)}, {Speed(state.VoiceSpeedPercent)}, {Pause(state.VoicePauseMilliseconds)}",
+            Children =
+            [
+                new Section(NativeConversationAccess.VoiceSpeed)
+                {
+                    Title = Text(NativeConversationText.VoiceSpeed),
+                    Children =
+                    [
+                        .. NativeConversationState.VoiceSpeeds.Select(percent => Choice(
+                            $"{NativeConversationAccess.VoiceSpeed}.{percent}", Speed(percent),
+                            percent == state.VoiceSpeedPercent, token => _presenter.SetVoiceSpeedAsync(percent, token))),
+                    ],
+                },
+                new Section(NativeConversationAccess.VoicePause)
+                {
+                    Title = Text(NativeConversationText.VoicePause),
+                    Children =
+                    [
+                        .. NativeConversationState.VoicePauses.Select(milliseconds => Choice(
+                            $"{NativeConversationAccess.VoicePause}.{milliseconds}", Pause(milliseconds),
+                            milliseconds == state.VoicePauseMilliseconds,
+                            token => _presenter.SetVoicePauseAsync(milliseconds, token))),
+                    ],
+                },
+            ],
+        };
+    }
+
+    /// <summary>Source bg-primary bg-opacity-10: the primary colour at 10% over the page background.</summary>
+    internal static string Blend(string foreground, string background, double alpha)
+    {
+        static (int R, int G, int B) Parse(string hex) => (
+            int.Parse(hex.AsSpan(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            int.Parse(hex.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            int.Parse(hex.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+        var f = Parse(foreground);
+        var b = Parse(background);
+        int Mix(int top, int bottom) => (int)Math.Round(top * alpha + bottom * (1 - alpha));
+        return string.Create(CultureInfo.InvariantCulture,
+            $"#{Mix(f.R, b.R):X2}{Mix(f.G, b.G):X2}{Mix(f.B, b.B):X2}");
+    }
+
+    public void Dispose()
+    {
+        _presenter.StateChanged -= OnStateChanged;
+        _presenter.Dispose();
+    }
+}

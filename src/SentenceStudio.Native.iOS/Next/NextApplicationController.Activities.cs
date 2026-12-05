@@ -14,6 +14,19 @@ internal interface INextActivity : IDisposable
     Task ExitAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>An activity with a second page on the Study stack (source HasChildPage/OnChildPopped).</summary>
+internal interface INextChildPageActivity
+{
+    /// <summary>The child page, or null when the activity shows only its own page.</summary>
+    Element? ChildPage(string hostId);
+
+    /// <summary>The child page left the stack (Back or the swipe).</summary>
+    void OnChildPopped();
+
+    /// <summary>Renders the mounted child page; the activity render does not reach its component.</summary>
+    void RenderChildPage(string reason);
+}
+
 /// <summary>What an activity page gets from the controller: its scope services and the way back.</summary>
 internal sealed record NextActivityHost(
     IServiceProvider Services,
@@ -25,7 +38,6 @@ internal sealed record NextActivityHost(
 
 internal static class NextActivities
 {
-    // Waits for slice 8B part 2: the other routes in NativeActivityCatalog.
     internal static bool Supports(PlanActivityType type) =>
         NativeActivityCatalog.ForPlanType(type)?.Route is { } route && SupportsRoute(route);
 
@@ -34,7 +46,9 @@ internal static class NextActivities
             or NativeActivityCatalog.Scene or NativeActivityCatalog.VideoWatching
             or NativeActivityCatalog.VocabularyMatching or NativeActivityCatalog.Cloze
             or NativeActivityCatalog.Translation or NativeActivityCatalog.NumberDrill
-            or NativeActivityCatalog.Writing;
+            or NativeActivityCatalog.Writing or NativeActivityCatalog.HowDoYouSay
+            or NativeActivityCatalog.WordAssociation or NativeActivityCatalog.Conversation
+            or NativeActivityCatalog.Diary or NativeActivityCatalog.FlashcardPreview;
 
     internal static INextActivity? Create(string route, NextActivityHost host) => route switch
     {
@@ -47,6 +61,11 @@ internal static class NextActivities
         NativeActivityCatalog.Translation => new TranslationComponent(host),
         NativeActivityCatalog.NumberDrill => new NumberDrillComponent(host),
         NativeActivityCatalog.Writing => new WritingComponent(host),
+        NativeActivityCatalog.HowDoYouSay => new HowDoYouSayComponent(host),
+        NativeActivityCatalog.WordAssociation => new WordAssociationComponent(host),
+        NativeActivityCatalog.Conversation => new ConversationComponent(host),
+        NativeActivityCatalog.Diary => new DiaryComponent(host),
+        NativeActivityCatalog.FlashcardPreview => new FlashcardComponent(host),
         _ => null,
     };
 }

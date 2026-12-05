@@ -234,8 +234,8 @@ internal static class NextActivityParts
             return null;
         var rows = new List<Element>();
         for (var index = 0; index < banners.Count; index++)
-            rows.Add(style.Alert(banners.Count == 1 && dismiss is null ? rowPrefix : $"{rowPrefix}.{index}",
-                banners[index].Format(Text), banners[index].Kind, compact: true));
+            rows.Add(style.InlineMessage(banners.Count == 1 && dismiss is null ? rowPrefix : $"{rowPrefix}.{index}",
+                banners[index].Format(Text), banners[index].Kind, Text));
         var stack = new Surface(key) { Spacing = 6, FlexibleWidth = true, Children = [.. rows] };
         if (dismiss is null)
             return stack;
