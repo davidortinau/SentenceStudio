@@ -67,6 +67,43 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         text.Should().Contain("1 resource(s)");
     }
 
+    /// <summary>Issue 559: the filter selects and the small-screen filter panel drew English literals.</summary>
+    [Fact]
+    public async Task InKorean_TheFilterControls_AreKorean()
+    {
+        // No row is drawn here (the list waits for a viewport), so every option and label is a filter's.
+        await using var fixture = await SeededFixtureAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        var text = fixture.Renderer.RenderedText(id);
+
+        foreach (var korean in new[]
+        {
+            "모든 단어", "연결됨", "고아 단어", "모든 상태", "알고 있음", "학습 중", "모름", "모든 리소스",
+            "모든 언어", "연결", "유형", "상태", "리소스", "언어", "필터"
+        })
+            text.Should().Contain(korean);
+        foreach (var english in new[]
+        {
+            "All Words", "Associated", "Orphaned", "All Status", "All Resources", "All Languages",
+            "Association", "Type", "Status", "Resource", "Language", "Filters", "Known", "Learning", "Unknown"
+        })
+            text.Should().NotMatchRegex($@"\b{english}\b", "no filter label is left in English");
+    }
+
+    [Fact]
+    public async Task InEnglish_TheFilterControls_KeepTheirWords()
+    {
+        await using var fixture = await SeededFixtureAsync("en");
+        var (id, _) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        var text = fixture.Renderer.RenderedText(id);
+
+        text.Should().Contain("All Words").And.Contain("Orphaned").And.Contain("All Status")
+            .And.Contain("All Resources").And.Contain("All Languages").And.Contain("Association")
+            .And.Contain("Filters");
+    }
+
     [Fact]
     public async Task InKorean_TheStatusSuggestions_AreKorean_AndStillInsertTheFilterValue()
     {
