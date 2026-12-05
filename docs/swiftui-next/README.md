@@ -306,6 +306,17 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   old minimized bar also shows the Sam (샘) bubble; Next has no Sam tab.
 - Hidden tab bar after Back (check 2, Study > Reading card > Back): does not
   occur on `.11`; no app change.
+- Minimized tab bar carries over to the next page (R3-2, `.24` and `.25`):
+  after a scroll minimizes the bar, a pushed page (Voice & Quiz, Back,
+  Appearance) still shows the minimized bar until a tap. The released app
+  expands it on the next page (slice-gate-20261205-r2 `R-save-reopen-bottom`).
+  The app setting is the same in both: source
+  `App/ApplicationScene.cs:321-322` (`OnScrollDown` on iPhone) and
+  `Next/NextAppComponent.cs:169` (`MinimizeBehavior = "onScrollDown"`). The
+  runtime applies only `.tabBarMinimizeBehavior(.onScrollDown)`
+  (`Runtime.swift:1078-1085`, `Views.g.swift:2251` at `a27a6fef`); the
+  difference is in its tab and navigation hosting. No app control; runtime
+  gap, no workaround.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit
 "build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.
