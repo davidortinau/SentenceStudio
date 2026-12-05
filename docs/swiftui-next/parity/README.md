@@ -600,6 +600,99 @@ Not compared or not verified: the AI error state (the API had a key, so no
 error was seen), iPad, VoiceOver, Hangul typing, 150% text, a write
 confirmation from Sam, memory candidates, and rename/close of a conversation.
 
+## Slice 8B part 1 pairs (Matching, Cloze, Translation, Number Drill, Writing)
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.13`
+(`Next/VocabularyMatchingComponent.cs`, `Next/ClozeComponent.cs`,
+`Next/TranslationComponent.cs`, `Next/NumberDrillComponent.cs`,
+`Next/WritingComponent.cs`, `Next/NextActivityParts.cs`). Each screen uses
+the same shared presenter as the old head (`NativeMatchingPresenter`,
+`NativeClozePresenter`, `NativeTranslationPresenter`,
+`NativeNumberDrillPresenter`, `NativeWritingPresenter`). No data is fake.
+Before images are from the old-bridge reference build (`slice1-reference`,
+`001c7f55`), installed over the same app on the same simulator (iPhone,
+402x874, iOS 26). Each pair image has the source on the left and Next on the
+right. Account: the Squad test account, local isolated API. Both builds open
+each activity from the same Study plan item.
+
+Same data: the vocabulary, the plan and the account are the same. The AI
+sentences (Cloze, Translation), the AI grade text (Translation, Writing), the
+Number Drill items and the Matching tile shuffle change on each run, so the
+item text in a pair is different. The flow and the state are the same.
+Every pair is **progress — not accepted**.
+
+| Pair | State | Observed differences | Status |
+|---|---|---|---|
+| [matching-hidden-seoulpop-dark](8b-matching-hidden-seoulpop-dark-pair.png) | first board, native tiles hidden (default) | Source tiles are tall and fill the page height. Next tiles are about 43 pt high (gap: `Surface.FlexibleHeight`). Both keep empty slots for hidden tiles. | progress — not accepted |
+| [matching-menu-seoulpop-dark](8b-matching-menu-seoulpop-dark-pair.png) | toolbar menu open | Same item (Show All) and position. | progress — not accepted |
+| [matching-first-seoulpop-dark](8b-matching-first-seoulpop-dark-pair.png) | Show All | Tile height (see above). | progress — not accepted |
+| [matching-selected-seoulpop-dark](8b-matching-selected-seoulpop-dark-pair.png) | one tile selected | Same selected fill. Tile height. | progress — not accepted |
+| [matching-wrong-seoulpop-dark](8b-matching-wrong-seoulpop-dark-pair.png) | after a mismatch (misses 1) | Neither build shows a wrong-match flash. The miss count is 1 in both. | progress — not accepted |
+| [matching-correct-seoulpop-dark](8b-matching-correct-seoulpop-dark-pair.png) | first pair matched | Matched tiles fade in both. | progress — not accepted |
+| [matching-correct2-seoulpop-dark](8b-matching-correct2-seoulpop-dark-pair.png) | second pair matched | Same. | progress — not accepted |
+| [matching-complete-seoulpop-dark](8b-matching-complete-seoulpop-dark-pair.png) | completion view | Source stats card is 320 wide. The Next card takes its content width (gap: maximum width). | progress — not accepted |
+| [matching-menu-seoulpop-light](8b-matching-menu-seoulpop-light-pair.png) | menu, light | Same as dark. | progress — not accepted |
+| [matching-first-seoulpop-light](8b-matching-first-seoulpop-light-pair.png) | Show All, light | Tile height. | progress — not accepted |
+| [matching-hidden-sketchy-dark](8b-matching-hidden-sketchy-dark-pair.png) | first board, Sketchy dark | Tile height. The source navigation title and tab label use the Sketchy font; Next uses the system font. | progress — not accepted |
+| [matching-first-sketchy-dark](8b-matching-first-sketchy-dark-pair.png) | Show All, Sketchy dark | Same as above. | progress — not accepted |
+| [cloze-loading-seoulpop-light](8b-cloze-loading-seoulpop-light-pair.png) | loading sentences | Same spinner and text. | progress — not accepted |
+| [cloze-first-seoulpop-dark](8b-cloze-first-seoulpop-dark-pair.png) | first item, Type mode | Source previous/next arrows are tall capsules. Next arrows are small circles. | progress — not accepted |
+| [cloze-first-seoulpop-light](8b-cloze-first-seoulpop-light-pair.png) | first item, light | Arrows (see above). The Next arrows are faint in light. | progress — not accepted |
+| [cloze-choices-seoulpop-dark](8b-cloze-choices-seoulpop-dark-pair.png) | Choices mode | Same choice grid and Type/GO row. Arrows. | progress — not accepted |
+| [cloze-wrong-seoulpop-dark](8b-cloze-wrong-seoulpop-dark-pair.png) | wrong choice | Graded choices dim to half opacity in both (Next `DisabledOpacity = 0.5`). | progress — not accepted |
+| [cloze-correct-seoulpop-dark](8b-cloze-correct-seoulpop-dark-pair.png) | correct choice, item 2 | Same. Arrows. | progress — not accepted |
+| [cloze-summary-seoulpop-dark](8b-cloze-summary-seoulpop-dark-pair.png) | summary (5 correct, 3 incorrect, 62%) | Source card is 340 wide. The Next card takes its content width (gap). | progress — not accepted |
+| [translation-loading-seoulpop-dark](8b-translation-loading-seoulpop-dark-pair.png) | loading | Same. | progress — not accepted |
+| [translation-intro-seoulpop-dark](8b-translation-intro-seoulpop-dark-pair.png) | intro card | Next row spacing is a little smaller. | progress — not accepted |
+| [translation-intro-seoulpop-light](8b-translation-intro-seoulpop-light-pair.png) | intro, light | Same as dark. | progress — not accepted |
+| [translation-first-seoulpop-dark](8b-translation-first-seoulpop-dark-pair.png) | first item, Type mode | The prompt wraps differently (different AI sentence). | progress — not accepted |
+| [translation-first-seoulpop-light](8b-translation-first-seoulpop-light-pair.png) | first item, light | Same. | progress — not accepted |
+| [translation-keyboard-seoulpop-dark](8b-translation-keyboard-seoulpop-dark-pair.png) | field focused, keyboard open | The input bar moves above the keyboard in both. | progress — not accepted |
+| [translation-typed-seoulpop-dark](8b-translation-typed-seoulpop-dark-pair.png) | "Abc" typed | Same. | progress — not accepted |
+| [translation-grading-seoulpop-dark](8b-translation-grading-seoulpop-dark-pair.png) | grading after Return | The keyboard closes on Return in both. | progress — not accepted |
+| [translation-wrong-seoulpop-dark](8b-translation-wrong-seoulpop-dark-pair.png) | graded wrong ("Abc") | Next shows the "Graded! Accuracy: 0%" toast; the source toast was closed at capture time. | progress — not accepted |
+| [translation-blocks-seoulpop-dark](8b-translation-blocks-seoulpop-dark-pair.png) | item 2, Blocks mode | Same block chips. | progress — not accepted |
+| [translation-blocksfilled-seoulpop-dark](8b-translation-blocksfilled-seoulpop-dark-pair.png) | all blocks tapped | Same. | progress — not accepted |
+| [translation-correct-seoulpop-dark](8b-translation-correct-seoulpop-dark-pair.png) | graded correct | The source shows the "Graded!" toast; the Next toast was closed at capture time. | progress — not accepted |
+| [translation-summary-seoulpop-dark](8b-translation-summary-seoulpop-dark-pair.png) | summary (Graded 2, 50%) | Card width (gap). | progress — not accepted |
+| [numberdrill-setup-seoulpop-dark](8b-numberdrill-setup-seoulpop-dark-pair.png) | setup, Items 10 | Same. | progress — not accepted |
+| [numberdrill-setup-seoulpop-light](8b-numberdrill-setup-seoulpop-light-pair.png) | setup, light | Same. | progress — not accepted |
+| [numberdrill-first-seoulpop-dark](8b-numberdrill-first-seoulpop-dark-pair.png) | first item | Next shows the keyboard (the field takes focus, as the source `FocusRequested`, `NumberDrillScreen.cs:334-337`). The source keyboard was not open at capture time. | progress — not accepted |
+| [numberdrill-hint-seoulpop-dark](8b-numberdrill-hint-seoulpop-dark-pair.png) | hint open | Same hint text position. | progress — not accepted |
+| [numberdrill-keyboard-seoulpop-dark](8b-numberdrill-keyboard-seoulpop-dark-pair.png) | field focused | Source: the bottom bar is above the keyboard. Next: the bar was under the keyboard at capture time (transition). | progress — not accepted |
+| [numberdrill-wrong-seoulpop-dark](8b-numberdrill-wrong-seoulpop-dark-pair.png) | "Abc" + Return, WrongFormat | Same card. The "I was correct" button is wider in Next. | progress — not accepted |
+| [numberdrill-second-seoulpop-dark](8b-numberdrill-second-seoulpop-dark-pair.png) | item 2 after "I was correct" | "I was correct" moves to the next item in both. | progress — not accepted |
+| [numberdrill-summary-seoulpop-dark](8b-numberdrill-summary-seoulpop-dark-pair.png) | summary (1/5, WrongFormat) | Card spacing and width are different. | progress — not accepted |
+| [writing-first-seoulpop-dark](8b-writing-first-seoulpop-dark-pair.png) | first, vocabulary chips | Source chips size to their content. Next chips have equal width. | progress — not accepted |
+| [writing-first-seoulpop-light](8b-writing-first-seoulpop-light-pair.png) | first, light | Same as dark. | progress — not accepted |
+| [writing-keyboard-seoulpop-dark](8b-writing-keyboard-seoulpop-dark-pair.png) | "Abc" typed, keyboard open | Same. | progress — not accepted |
+| [writing-grading-seoulpop-dark](8b-writing-grading-seoulpop-dark-pair.png) | grading after Return | The keyboard closes on Return in both. | progress — not accepted |
+| [writing-graded-seoulpop-dark](8b-writing-graded-seoulpop-dark-pair.png) | graded ("Abc") | Next shows the "Graded!" toast; the source had none at capture time. The AI suggestion text is different. The chips reshuffle in both. | progress — not accepted |
+| [writing-details-seoulpop-dark](8b-writing-details-seoulpop-dark-pair.png) | details open | Same sections. | progress — not accepted |
+| [writing-three-seoulpop-dark](8b-writing-three-seoulpop-dark-pair.png) | three sentences | Same list. | progress — not accepted |
+| [writing-summary-seoulpop-dark](8b-writing-summary-seoulpop-dark-pair.png) | summary (Graded 3, 0%) | Card width (gap). | progress — not accepted |
+
+Behavior:
+
+- Item transitions: the five activities change items with no animation in
+  both builds. Cloze moves to the next item 1.2 s after a correct choice in
+  both. Matching fades a matched pair in both.
+- Keyboard: Return submits in Translation, Number Drill and Writing
+  (`TextField.Submitted`). Translation and Writing close the keyboard after
+  Return. Number Drill gives the field focus on each new item.
+- Toasts: the "Graded!" toast shows in both builds; the timing in the
+  captures is different.
+- Routes: `NextActivities.SupportsRoute` now includes the five routes, so the
+  Study plan items open them on Next. The Study "Choose My Own" picker is not
+  on Next yet (see "Not ported on Next yet").
+- Dashboard: the source has the "Today's Plan / Choose My Own" switch and an
+  Insight card; Next has neither (known).
+
+Not verified: the empty and error states on the simulator (no capture),
+Number Drill audio, iPad width limits, VoiceOver, Hangul typing, 150% text,
+and a true correct Number Drill answer. AI grading worked on the isolated API
+in this run, but the text is from a live model and changes on each run.
+
 ## What still differs
 
 Runtime gaps (each needs a Next API; no UIKit work-around is used):

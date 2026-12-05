@@ -264,6 +264,26 @@ New runtime gaps found with `.11`:
 
 Open:
 
+- Slice 8B part 1: `Surface.FlexibleHeight`, so the Matching tile rows share
+  the height below the status row (source
+  `Features/Activities/VocabularyMatchingScreen.cs:111-119,186-196`; marker
+  `Next/VocabularyMatchingComponent.cs:105`).
+- Slice 8B part 1: a maximum width on a view (SwiftUI `.frame(maxWidth:)`
+  with a fixed value, centred): Matching grid 1100
+  (`VocabularyMatchingScreen.cs:193-195`; marker
+  `Next/VocabularyMatchingComponent.cs:221`), Matching stats card 320
+  (`VocabularyMatchingCompleteView.cs:36`; marker `:300`), Cloze stats card
+  340 (`ClozeScreen.cs:253`; marker `Next/ClozeComponent.cs:239`),
+  Translation intro card 560 (`TranslationScreen.cs:162`; marker
+  `Next/TranslationComponent.cs:164`), Translation stats card 340
+  (`TranslationScreen.cs:373`; marker `:364`), Number Drill content column
+  640 (`NumberDrillScreen.cs:105`; marker `Next/NumberDrillComponent.cs:98`),
+  Writing stats card 340 (`WritingScreen.cs:350`; marker
+  `Next/WritingComponent.cs:355`). Pairs: `parity/README.md`, "Slice 8B part
+  1 pairs" (progress — not accepted).
+- Note: the Next `Button` default `DisabledOpacity` is 1.0; a disabled
+  SwiftUI plain button draws at 0.5. Cloze sets `DisabledOpacity = 0.5` on
+  its choices (`Next/ClozeComponent.cs`).
 - R12: a disabled tinted `borderedProminent` button draws gray.
 - R10: `ByteImage` rendered and failed callbacks (Quiz photo,
   `Next/NextApplicationController.Study.cs:296`).
