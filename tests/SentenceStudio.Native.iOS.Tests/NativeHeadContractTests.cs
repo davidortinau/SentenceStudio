@@ -42,18 +42,41 @@ public sealed class NativeHeadContractTests
         Assert.Contains(project.Descendants("PackageReference"),
             reference => reference.Attribute("Include")?.Value == "Microsoft.Maui.Essentials");
         Assert.Equal("true", project.Descendants("UseMauiEssentials").Single().Value);
-        // The head and the view tests draw through one bridge, so the two projects pin one
-        // exact version. The number is not repeated here: a test that named it fell behind the
-        // project whenever a bridge change edited the two project files and not this one
-        // (issue 358).
-        var bridge = BridgeVersion(project);
+        // The head and the view tests draw through one bridge. Its version is written once, in
+        // SwiftUIBridge.props beside the head's project file, and both project files take it
+        // from there. The number is not repeated here: a test that named it fell behind the
+        // project whenever a bridge change edited the project files and not this one
+        // (issue 358). Neither is it written in the view tests' project file: the feedback
+        // check's proof puts back only what lies outside the test projects, so a version
+        // written there stayed at a fix's new bridge and the proof passed both ways
+        // (issue 470).
+        var bridgeProps = Path.Combine(HeadPath, BridgePropsFile);
+        Assert.True(File.Exists(bridgeProps),
+            $"{BridgePropsFile} is not beside SentenceStudio.Native.iOS.csproj: it is the one "
+            + "place the version of Microsoft.SwiftUI is written.");
+        var bridge = XDocument.Load(bridgeProps).Descendants("SwiftUIBridgeVersion").Single().Value;
         Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$", bridge);
-        var viewTests = BridgeVersion(XDocument.Load(Path.Combine(
-            ViewTestsPath, "SentenceStudio.Native.SwiftUIViews.Tests.csproj")));
-        Assert.True(bridge == viewTests,
-            $"SentenceStudio.Native.iOS.csproj pins Microsoft.SwiftUI {bridge} and "
-            + $"SentenceStudio.Native.SwiftUIViews.Tests.csproj pins {viewTests}: the view tests "
-            + "must draw through the bridge the app ships.");
+        var viewTests = XDocument.Load(Path.Combine(
+            ViewTestsPath, "SentenceStudio.Native.SwiftUIViews.Tests.csproj"));
+        foreach (var (name, file, import) in new[]
+        {
+            ("SentenceStudio.Native.iOS.csproj", project, BridgePropsFile),
+            ("SentenceStudio.Native.SwiftUIViews.Tests.csproj", viewTests,
+                "../../src/SentenceStudio.Native.iOS/" + BridgePropsFile),
+        })
+        {
+            Assert.True(BridgeVersion(file) == "$(SwiftUIBridgeVersion)",
+                $"{name} names Microsoft.SwiftUI {BridgeVersion(file)}: it must take the version "
+                + $"from {BridgePropsFile} as $(SwiftUIBridgeVersion), so that the view tests "
+                + "draw through the bridge the app ships and no version is written twice.");
+            Assert.True(
+                file.Descendants("Import").Count(item => item.Attribute("Project")?.Value == import) == 1,
+                $"{name} must import {import} once, with no condition.");
+            Assert.DoesNotContain(file.Descendants("Import"), item =>
+                item.Attribute("Project")?.Value == import && item.Attribute("Condition") is not null);
+            // No second definition that would win over the imported one.
+            Assert.Empty(file.Descendants("SwiftUIBridgeVersion"));
+        }
         Assert.DoesNotContain(project.Descendants("PackageReference"), reference =>
         {
             var packageId = reference.Attribute("Include")?.Value ?? string.Empty;
@@ -515,6 +538,9 @@ public sealed class NativeHeadContractTests
     private static string ViewTestsPath => Path.GetFullPath(
         Path.Combine(Path.GetDirectoryName(CurrentFile())!, "../SentenceStudio.Native.SwiftUIViews.Tests"));
 
+    private const string BridgePropsFile = "SwiftUIBridge.props";
+
+    // What a project file writes as the version of Microsoft.SwiftUI: the property, not a number.
     private static string BridgeVersion(XDocument project) =>
         project.Descendants("PackageVersion")
             .Single(item => item.Attribute("Include")?.Value == "Microsoft.SwiftUI")

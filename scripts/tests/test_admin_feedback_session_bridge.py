@@ -4,6 +4,7 @@ The bridge is a folder made here; its native build, dotnet, the managed test pro
 swift are stand-ins that say what the real ones say. Nothing is built."""
 
 import os
+import re
 import stat
 import subprocess
 import tempfile
@@ -91,19 +92,35 @@ class SessionBridgeTestStepTests(unittest.TestCase):
     def mark(self, name):
         (self.stub / name).write_text("", encoding="utf-8")
 
-    def run_step(self):
+    def run_step(self, step="test"):
         env = {
             "HOME": str(self.dir), "PATH": f"{self.stub / 'bin'}:/usr/bin:/bin:/usr/sbin:/sbin",
             "SESSION_BRIDGE": str(self.bridge), "SESSION_BRIDGE_LOGS": str(self.dir / "logs"),
             "STUB": str(self.stub), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
         }
-        return subprocess.run(["/bin/bash", str(SCRIPT), "test"], capture_output=True, text=True, env=env, timeout=120)
+        return subprocess.run(["/bin/bash", str(SCRIPT), step], capture_output=True, text=True, env=env, timeout=120)
 
     def ran(self):
         try:
             return (self.stub / "ran.log").read_text(encoding="utf-8").splitlines()
         except OSError:
             return []
+
+    def test_where_says_the_version_written_in_the_one_props_file(self):
+        # The version is written once, in a props file beside the app's project file, and not in
+        # either project file any more (issue 470): where must still say it.
+        root = SCRIPT.parent.parent
+        props = (root / "src/SentenceStudio.Native.iOS/SwiftUIBridge.props").read_text(encoding="utf-8")
+        written = re.findall(r"<SwiftUIBridgeVersion>([^<]+)</SwiftUIBridgeVersion>", props)
+        self.assertEqual(len(written), 1, "the props file writes the version once")
+        for project in ("src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj",
+                        "tests/SentenceStudio.Native.SwiftUIViews.Tests/SentenceStudio.Native.SwiftUIViews.Tests.csproj"):
+            self.assertIn('<PackageVersion Include="Microsoft.SwiftUI" Version="$(SwiftUIBridgeVersion)" />',
+                          (root / project).read_text(encoding="utf-8"), project)
+        done = self.run_step("where")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(f"PINNED={written[0]}", done.stdout.splitlines())
+        self.assertRegex(written[0], r"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$")
 
     def test_the_swift_tests_run_after_the_managed_ones_and_their_count_is_said(self):
         done = self.run_step()

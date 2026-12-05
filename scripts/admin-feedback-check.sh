@@ -1257,8 +1257,9 @@ bridge_ready() {
         -m "left uncommitted by a session, found $(his_time '%Y-%m-%d %-I:%M %p %Z')" 2>/dev/null \
       || { BRIDGE_NOTE="The SwiftUI bridge in $BRIDGE has uncommitted changes that could not be set aside; it was left as it is."; return 0; }
   fi
-  pinned="$(sed -n 's/.*<PackageVersion Include="Microsoft\.SwiftUI" Version="\([A-Za-z0-9.-]*\)".*/\1/p' \
-    "$ROOT/src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj" 2>/dev/null | head -1)"
+  # The one file that writes the pinned version (issue 470).
+  pinned="$(sed -n 's/.*<SwiftUIBridgeVersion>\([A-Za-z0-9.-]*\)<\/SwiftUIBridgeVersion>.*/\1/p' \
+    "$ROOT/src/SentenceStudio.Native.iOS/SwiftUIBridge.props" 2>/dev/null | head -1)"
   base=origin/main
   if [ -n "$pinned" ] && bgit rev-parse -q --verify "refs/tags/v$pinned^{commit}" >/dev/null 2>&1 \
      && ! bgit merge-base --is-ancestor "refs/tags/v$pinned" origin/main 2>/dev/null; then

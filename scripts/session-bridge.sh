@@ -44,7 +44,9 @@ ROOT="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)"
 BRIDGE="${SESSION_BRIDGE:-$HOME/sstudio/bridge}"
 BRIDGE_REPO="${SESSION_BRIDGE_REPO:-davidortinau/Microsoft.SwiftUI}"
 PROJECT="$BRIDGE/src/Microsoft.SwiftUI/Microsoft.SwiftUI.csproj"
-PINS="$ROOT/src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj"
+# The one file that writes the version this worktree pins; the app's project file and the view
+# tests' both import it (issue 470).
+PINS="$ROOT/src/SentenceStudio.Native.iOS/SwiftUIBridge.props"
 VIEW_TESTS="$ROOT/tests/SentenceStudio.Native.SwiftUIViews.Tests"
 PACKAGES="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
 # Where the logs of the steps go.
@@ -88,7 +90,7 @@ version_in() {
 import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 if sys.argv[2] == "pin":
-    found = re.search(r'<PackageVersion\s+Include="Microsoft\.SwiftUI"\s+Version="([^"]+)"', text)
+    found = re.search(r"<SwiftUIBridgeVersion>\s*([^<\s]+)\s*</SwiftUIBridgeVersion>", text)
 else:
     found = re.search(r"<Version>\s*([^<\s]+)\s*</Version>", text)
 print(found.group(1) if found else "")
@@ -240,7 +242,7 @@ pack() {
   # takes it afresh. (scripts/ios-build.sh does the same for the app.)
   [ ! -d "$VIEW_TESTS" ] || rm -rf "$VIEW_TESTS/obj" "$VIEW_TESTS/bin"
   packed
-  say "packed. Pin $VERSION in the two project files that name Microsoft.SwiftUI, then build."
+  say "packed. Pin $VERSION in src/SentenceStudio.Native.iOS/SwiftUIBridge.props (the app and the view tests both read it), then build."
 }
 
 bridge_tests() {

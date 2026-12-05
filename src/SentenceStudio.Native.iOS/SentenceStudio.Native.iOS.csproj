@@ -94,8 +94,12 @@
     </AssemblyAttribute>
   </ItemGroup>
 
+  <!-- The bridge's version is written once, in SwiftUIBridge.props, which the view tests'
+       project file imports too (issue 470). -->
+  <Import Project="SwiftUIBridge.props" />
+
   <ItemGroup>
-    <PackageVersion Include="Microsoft.SwiftUI" Version="0.1.0-preview.76" />
+    <PackageVersion Include="Microsoft.SwiftUI" Version="$(SwiftUIBridgeVersion)" />
     <PackageReference Include="Microsoft.SwiftUI" />
     <PackageReference Include="Microsoft.Maui.Essentials" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
