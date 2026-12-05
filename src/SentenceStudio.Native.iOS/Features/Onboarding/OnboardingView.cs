@@ -353,7 +353,7 @@ internal static class OnboardingView
         var line = Views.HStack(
                 style.Text(Views.Text(label), SourceTextRole.Body1).WithFlexibleWidth(),
                 Views.Image("checkmark")
-                    .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+                    .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
                     .WithHidden(!selected))
             .WithFlexibleWidth();
         // The row's ink is set (a Form button is otherwise accent), so a disabled row dims itself.

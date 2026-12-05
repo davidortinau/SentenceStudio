@@ -156,7 +156,7 @@ internal sealed class TranslationScreen : IActivityScreen
         var intro = Views.VStack(
                 Views.HStack(
                     Views.Image("bookmark.fill").WithForegroundColor(
-                        style.Appearance.Primary.Light, style.Appearance.Primary.Dark),
+                        style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark),
                     style.Text(Views.Text(text(NativeTranslationText.IntroTitle)),
                         SourceTextRole.Title1, sourceHeading: true)),
                 style.Card(card, maxWidth: 560),

@@ -240,7 +240,7 @@ internal static class AccountViews
         {
             var progress = Views.VStack(
                     Views.IndeterminateProgress(text("MainLayout_Syncing"))
-                        .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+                        .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
                         .WithAccessibilityIdentifier("native.auth.sync.progress"),
                     style.Text(Views.Text(
                             $"{text("MainLayout_SyncingDescription")}\n{text("MainLayout_ThisMayTakeAMoment")}"),

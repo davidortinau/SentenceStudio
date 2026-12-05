@@ -658,7 +658,7 @@ internal static class VocabularyListView
         children.Add(Views.Button(text("Common_LoadMore"), more)
             .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center)
             .WithMinimumHeight(SourceUiLayout.MinimumTouchHeight)
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier("native.vocabulary.loadMore"));
     }
 
@@ -837,7 +837,7 @@ internal static class VocabularyListView
                 LexicalUnitType.Sentence => "text.alignleft",
                 _ => "textformat"
             })
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark);
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark);
         var target = style.Text(Views.Text(word.TargetTerm), SourceTextRole.ListTitle)
             .WithLineLimit(1)
             .WithFlexibleWidth()
@@ -879,7 +879,7 @@ internal static class VocabularyListView
             : new[] {
                 Views.Button(Views.Label(text("Library_StudyThis"), "graduationcap"),
                         () => study(word.Id))
-                    .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+                    .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
                     .WithAccessibilityIdentifier($"native.vocabulary.card.{word.Id}.study")
             };
         return Views.SwipeRow(row, trailing, leading)
@@ -894,7 +894,7 @@ internal static class VocabularyListView
         SourceUiStyle style, Func<string, string> text, VocabularyListActions actions)
     {
         var mark = Views.Image(selected ? "checkmark.circle.fill" : "circle")
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark);
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark);
         var target = style.Text(Views.Text(word.TargetTerm), SourceTextRole.ListTitle)
             .WithLineLimit(1)
             .WithFlexibleWidth();

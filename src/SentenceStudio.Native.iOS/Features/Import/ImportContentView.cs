@@ -723,7 +723,7 @@ internal static class ImportContentView
         var text = Views.VStack(lines.ToArray()).WithFlexibleWidth();
         text.Spacing = 2;
         var check = Views.Image("checkmark")
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithHidden(!selected);
         var row = Views.HStack(text, check).WithFlexibleWidth();
         row.Spacing = SourceUiLayout.ItemGap;

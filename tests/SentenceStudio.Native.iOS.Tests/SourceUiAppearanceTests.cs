@@ -18,6 +18,46 @@ public sealed class SourceUiAppearanceTests
         Assert.True(Contrast(appearance.Danger.Light, "#FFFFFF") < 4.5);
     }
 
+    [Theory]
+    [InlineData("sketchy")]
+    [InlineData("flatly")]
+    [InlineData("seoul-pop")]
+    [InlineData("slate")]
+    [InlineData("vapor")]
+    [InlineData("brite")]
+    public void AccentText_ReadsOnThePageAndCards_InEveryThemeAndMode(string themeId)
+    {
+        var appearance = SourceUiAppearance.FromSelection(
+            new AppearanceSelection(themeId, ThemeMode.Dark, 1));
+        var accent = AccentTextColors(appearance);
+        foreach (var surface in new[]
+        {
+            appearance.BodyBackground, appearance.CardSurface, appearance.SecondarySurface
+        })
+        {
+            // Slate and Vapor keep a dark page in light mode while their catalogue surface is light.
+            if (themeId is not ("slate" or "vapor"))
+                Assert.True(Contrast(accent.Light, surface.Light) >= 4.5,
+                    $"{themeId} light accent text {accent.Light} on {surface.Light}");
+            Assert.True(Contrast(accent.Dark, surface.Dark) >= 4.5,
+                $"{themeId} dark accent text {accent.Dark} on {surface.Dark}");
+        }
+    }
+
+    [Fact]
+    public void AccentText_KeepsThePrimaryWhereItAlreadyReads()
+    {
+        var appearance = SourceUiAppearance.FromSelection(
+            new AppearanceSelection("seoul-pop", ThemeMode.Dark, 1));
+        Assert.Equal(appearance.Primary, AccentTextColors(appearance));
+    }
+
+    // The colour pair the heads draw selected rows, tab labels, picker values and action rows in.
+    private static SourceColorPair AccentTextColors(SourceUiAppearance appearance) =>
+        (SourceColorPair)(typeof(SourceUiAppearance).GetProperty("PrimaryText",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+            | System.Reflection.BindingFlags.Public)?.GetValue(appearance) ?? appearance.Primary);
+
     private static double Luminance(string hex)
     {
         double Channel(int offset)

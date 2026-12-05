@@ -90,7 +90,7 @@ internal static class LearningResourceFieldsView
         return Views.Picker(label, picker.Options, picker.SelectedIndex,
                 next => picker.Select(next, changed))
             .WithPickerStyle(SwiftPickerStyle.Menu)
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier(id);
     }
 }

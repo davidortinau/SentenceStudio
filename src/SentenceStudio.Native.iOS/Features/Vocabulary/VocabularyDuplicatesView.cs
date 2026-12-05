@@ -140,8 +140,8 @@ internal static class VocabularyDuplicatesView
             var decided = decision.Id;
             var button = Views.Button(Views.Label(text("Vocabulary_DuplicatesUndo"), "arrow.uturn.backward"), () => undo(decided))
                 .WithButtonStyle(SwiftButtonStyle.Bordered)
-                .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
-                .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+                .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
+                .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
                 .WithAccessibilityLabel($"{text("Vocabulary_DuplicatesUndo")}, {decision.DisplayTerm}")
                 .WithAccessibilityIdentifier($"{id}.undo");
             button.IsEnabled = !panel.Running;
@@ -257,8 +257,8 @@ internal static class VocabularyDuplicatesView
     {
         var button = Views.Button(Views.Label(label, symbol), action)
             .WithButtonStyle(SwiftButtonStyle.Bordered)
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityLabel($"{label}, {word.NativeTerm}, {position}")
             .WithAccessibilityIdentifier(id);
         button.IsEnabled = !panel.Running;

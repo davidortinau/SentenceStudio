@@ -150,7 +150,7 @@ internal static class SettingsView
         var row = Views.HStack(
                 Views.Image(symbol)
                     .WithFixedSymbolSize(20)
-                    .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark),
+                    .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark),
                 style.Text(Views.Text(title), SourceTextRole.Body1,
                         selected ? SourceTextTone.Primary : SourceTextTone.Body,
                         strongElement: selected)
@@ -173,7 +173,7 @@ internal static class SettingsView
         return selected
             ? Views.Image("checkmark")
                 .WithFixedSymbolSize(15)
-                .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+                .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
             : Views.Image("chevron.right")
                 .WithFixedSymbolSize(13)
                 .WithForegroundColor(appearance.SecondaryText.Light, appearance.SecondaryText.Dark);
@@ -210,7 +210,7 @@ internal static class SettingsView
         var row = Views.HStack(
                 Views.Image("person.crop.circle.fill")
                     .WithFixedSymbolSize(40)
-                    .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark),
+                    .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark),
                 labels,
                 Trailing(style, selected))
             .WithFlexibleWidth();

@@ -354,7 +354,7 @@ internal sealed class MinimalPairsScreen : IActivityScreen
                 list.Pairs.Length)
             : text(NativeMinimalPairsText.StartSession);
         var start = Views.Button(Views.Label(label, "play.fill"), () => FireFromList(_presenter.StartSessionAsync))
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithMinimumHeight(SourceUiLayout.MinimumTouchHeight)
             .WithAccessibilityIdentifier(NativeMinimalPairsAccess.StartSession);
         start.IsEnabled = list.CanStart;
@@ -393,10 +393,10 @@ internal sealed class MinimalPairsScreen : IActivityScreen
         terms.Spacing = 2;
         var highlighted = list.IsHighlighted(pair.Id);
         var check = Views.Image("checkmark")
-            .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+            .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
             .WithHidden(!highlighted);
         var icon = Views.Image("waveform")
-            .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark);
+            .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark);
         var content = Views.HStack(icon, terms, check).WithFlexibleWidth();
         content.Spacing = SourceUiLayout.ItemGap;
         var label = string.IsNullOrEmpty(pair.ContrastLabel)
@@ -507,7 +507,7 @@ internal sealed class MinimalPairsScreen : IActivityScreen
             var word = Views.Text(chosen.Target).WithSpeechLanguage(SpeechLanguage)
                 .WithAccessibilityIdentifier(isA ? NativeMinimalPairsAccess.SelectedA : NativeMinimalPairsAccess.SelectedB);
             var chosenRow = Views.HStack(Views.Image("checkmark.circle.fill"), word)
-                .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark);
+                .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark);
             chosenRow.Spacing = SourceUiLayout.ItemGap;
             head.Add(chosenRow);
         }
@@ -562,7 +562,7 @@ internal sealed class MinimalPairsScreen : IActivityScreen
         {
             var selected = word.Id == selectedId;
             var check = Views.Image("checkmark")
-                .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+                .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
                 .WithHidden(!selected);
             var line = Views.HStack(
                     style.Text(Views.Text($"{word.Target} — {word.Native}"), SourceTextRole.Body1)

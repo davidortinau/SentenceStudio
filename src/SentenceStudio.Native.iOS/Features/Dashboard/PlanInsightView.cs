@@ -22,8 +22,8 @@ internal static class PlanInsightView
         {
             var insightHeader = Views.HStack(
                 Views.Image("lightbulb")
-                    .WithForegroundColor(style.Appearance.Primary.Light,
-                        style.Appearance.Primary.Dark),
+                    .WithForegroundColor(style.Appearance.PrimaryText.Light,
+                        style.Appearance.PrimaryText.Dark),
                 style.Text(Views.Text(text("Dashboard_TodaysInsight")),
                     SourceTextRole.Body2)
                     .WithFlexibleWidth(),
@@ -56,8 +56,8 @@ internal static class PlanInsightView
                     var title = Views.HStack(
                             Views.Image(ResourceSymbol(resource.MediaType))
                                 .WithForegroundColor(
-                                    style.Appearance.Primary.Light,
-                                    style.Appearance.Primary.Dark),
+                                    style.Appearance.PrimaryText.Light,
+                                    style.Appearance.PrimaryText.Dark),
                             style.Text(Views.Text(resource.Title),
                                 SourceTextRole.Body2Strong,
                                 SourceTextTone.Primary));

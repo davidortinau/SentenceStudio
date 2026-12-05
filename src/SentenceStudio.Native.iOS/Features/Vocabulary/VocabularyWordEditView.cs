@@ -345,7 +345,7 @@ internal static partial class VocabularyWordEditView
                 actions.PlayAudio)
             // Its own target: an automatic-style button would make the whole Form row play.
             .WithButtonStyle(SwiftButtonStyle.Plain)
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityLabel(text("VocabWordEdit_PlayAudio"))
             .WithAccessibilityIdentifier("native.vocabulary.edit.audio");
         play.IsEnabled = !state.PlayingAudio && !state.Saving

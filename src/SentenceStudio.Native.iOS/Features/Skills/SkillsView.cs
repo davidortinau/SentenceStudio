@@ -156,7 +156,7 @@ internal static class SkillsView
         var terms = Views.VStack(lines.ToArray()).WithFlexibleWidth();
         terms.Spacing = 2;
         var icon = Views.Image(state.Archived ? "archivebox" : "target")
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark);
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark);
         var label = Views.HStack(icon, terms).WithFlexibleWidth();
         label.Spacing = SourceUiLayout.ItemGap;
         var row = Views.Button(label, () => actions.Edit(profile.Id))

@@ -105,7 +105,7 @@ internal static class DashboardView
         SourceUiStyle style, Func<string, string> text, bool isBusy, Action openHistory)
     {
         var button = Views.Button(Views.Label(text("Nav_History"), "calendar"), openHistory)
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier("native.study.history");
         button.IsEnabled = !isBusy;
         return button;
@@ -116,7 +116,7 @@ internal static class DashboardView
     {
         var button = Views.Button(Views.Label(text(NativeText.Regenerate), "wand.and.stars"),
                 regenerate)
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier("native.dashboard.regenerate");
         button.IsEnabled = !isBusy;
         return button;
@@ -132,8 +132,8 @@ internal static class DashboardView
             : Views.Label(text("Common_Refresh"), "arrow.clockwise");
         var button = Views.Button(indicator, refresh)
             .WithAccessibilityLabel(text("Common_Refresh"))
-            .WithTintColor(style.Appearance.Primary.Light,
-                style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light,
+                style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier("native.dashboard.refresh");
         button.IsEnabled = !isBusy;
         return button;

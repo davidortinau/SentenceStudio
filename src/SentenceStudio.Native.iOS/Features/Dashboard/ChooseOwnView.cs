@@ -106,8 +106,8 @@ internal static class ChooseOwnView
             {
                 var content = style.Card(Views.VStack(
                     Views.Image(ChooseOwnSymbol(activity.Route))
-                        .WithForegroundColor(style.Appearance.Primary.Light,
-                            style.Appearance.Primary.Dark),
+                        .WithForegroundColor(style.Appearance.PrimaryText.Light,
+                            style.Appearance.PrimaryText.Dark),
                     style.Text(Views.Text(text(activity.LabelKey)),
                             SourceTextRole.Body1Strong)
                         .WithAccessibilityIdentifier(

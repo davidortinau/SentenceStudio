@@ -337,7 +337,7 @@ internal sealed class ConversationScreen : IActivityScreen
         var appearance = style.Appearance;
         var label = Views.Image("slider.horizontal.3")
             .WithFixedSymbolSize(19 * appearance.Selection.FontScale)
-            .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+            .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
             // A 44-point target around the 19-point symbol.
             .WithPadding(13, 12, 13, 12);
         return Views.Menu(label,
@@ -497,7 +497,7 @@ internal sealed class ConversationScreen : IActivityScreen
                             SourceTextTone.Primary)),
                     () => Fire(token => _presenter.ListenAsync(message.Index, token)))
                 .WithButtonStyle(SwiftButtonStyle.Plain)
-                .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+                .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
                 .WithAccessibilityLabel(text(NativeConversationText.Listen))
                 .WithAccessibilityIdentifier($"{id}.listen");
             rows.Add(listen);

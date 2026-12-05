@@ -48,6 +48,22 @@ internal sealed class SourceUiAppearance
         Selection.Theme.Light.Surface.Hex, Selection.Theme.Dark.Surface.Hex);
     internal SourceColorPair Primary => new(
         Selection.Theme.Light.Primary.Hex, Selection.Theme.Dark.Primary.Hex);
+    /// <summary>
+    /// The colour for text, symbols and tints that sit on the page or a card, as links do in the
+    /// web app: <see cref="Primary"/> when it reads at 4.5:1 there, else the body text colour.
+    /// Sketchy's (#333333) and Flatly's (#2C3E50) primary are dark; on their dark surfaces they
+    /// almost vanish. Fills (buttons, switches, swipe actions) keep <see cref="Primary"/>.
+    /// </summary>
+    internal SourceColorPair PrimaryText => new(
+        ReadableOnSurfaces(Primary.Light, BodyBackground.Light, Light),
+        ReadableOnSurfaces(Primary.Dark, BodyBackground.Dark, Dark));
+    private static string ReadableOnSurfaces(string primary, string page, SourceCssPalette palette)
+    {
+        var color = SrgbColor.Parse(primary);
+        var reads = new[] { page, palette.CardSurface, palette.SecondarySurface }
+            .All(surface => color.ContrastRatio(SrgbColor.Parse(surface)) >= 4.5);
+        return reads ? primary : palette.Text;
+    }
     internal SourceColorPair Accent => new(
         Selection.Theme.Light.Accent.Hex, Selection.Theme.Dark.Accent.Hex);
     internal SourceColorPair Text => Pair(p => p.Text);

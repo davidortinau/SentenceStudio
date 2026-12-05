@@ -21,7 +21,7 @@ internal static class QuizSettingsView
         Action<Func<QuizSettingsDraft, QuizSettingsDraft>> quizChanged,
         Action saveQuiz, bool voiceLoading, string? voiceErrorKey)
     {
-        var tint = style.Appearance.Primary;
+        var tint = style.Appearance.PrimaryText;
         var languages = Views.Picker(text("Settings_LanguageLabel"),
                 NativeQuizSettings.Languages.Select(language =>
                     new SwiftPickerOption(language,

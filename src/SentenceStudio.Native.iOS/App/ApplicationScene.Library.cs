@@ -169,7 +169,7 @@ internal sealed partial class ApplicationScene
             var content = Views.VStack(
                     Views.Image(item.Symbol)
                         .WithFixedSymbolSize(22)
-                        .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+                        .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
                         .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center),
                     _style.Text(Views.Text(title), SourceTextRole.Caption1)
                         .WithFlexibleWidth(alignment: SwiftHorizontalAlignment.Center))
@@ -217,7 +217,7 @@ internal sealed partial class ApplicationScene
         {
             Views.Image(symbol)
                 .WithFixedSymbolSize(20)
-                .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark),
+                .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark),
             _style.Text(Views.Text(title), SourceTextRole.Body1,
                 selected ? SourceTextTone.Primary : SourceTextTone.Body,
                 strongElement: selected)
@@ -231,7 +231,7 @@ internal sealed partial class ApplicationScene
         items.Add(selected
             ? Views.Image("checkmark")
                 .WithFixedSymbolSize(15)
-                .WithForegroundColor(appearance.Primary.Light, appearance.Primary.Dark)
+                .WithForegroundColor(appearance.PrimaryText.Light, appearance.PrimaryText.Dark)
             : Views.Image("chevron.right")
                 .WithFixedSymbolSize(13)
                 .WithForegroundColor(appearance.SecondaryText.Light, appearance.SecondaryText.Dark));

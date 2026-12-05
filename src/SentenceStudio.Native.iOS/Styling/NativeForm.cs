@@ -84,7 +84,7 @@ internal static class NativeForm
         IReadOnlyList<string> options, int selected, string id, Action<int> changed) =>
         Views.Picker(label, options, selected, changed)
             .WithPickerStyle(SwiftPickerStyle.Menu)
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier(id);
 
     /// <summary>
@@ -117,15 +117,15 @@ internal static class NativeForm
                 finally { restoring = false; }
             })
             .WithPickerStyle(SwiftPickerStyle.Menu)
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier(id);
         return picker;
     }
 
     /// <summary>A Form action row in the accent color, as a system Form draws its buttons.</summary>
     internal static SwiftView Action(SourceUiStyle style, SwiftView button) =>
-        button.WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark);
+        button.WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark);
 
     /// <summary>An action row with a symbol.</summary>
     internal static SwiftView Action(SourceUiStyle style, string title, string symbol,
@@ -137,9 +137,9 @@ internal static class NativeForm
     internal static SwiftView Bordered(SourceUiStyle style, string title, Action action, string id) =>
         Views.Button(title, action)
             .WithButtonStyle(SwiftButtonStyle.Bordered)
-            .WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             // The Form's text ink would otherwise replace the accent label.
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
             .WithAccessibilityIdentifier(id);
 
     /// <summary>A system prominent (filled) accent button; its own target in a Form row.</summary>

@@ -239,8 +239,8 @@ internal static class LearningResourceVocabularyView
     /// <summary>A Form action row in the app's accent color, as a system Form draws its buttons.</summary>
     internal static SwiftView Action(SourceUiStyle style, SwiftView button) =>
         // The page's text color would otherwise win over the tint inside a Form row.
-        button.WithTintColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark)
-            .WithForegroundColor(style.Appearance.Primary.Light, style.Appearance.Primary.Dark);
+        button.WithTintColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark)
+            .WithForegroundColor(style.Appearance.PrimaryText.Light, style.Appearance.PrimaryText.Dark);
 
     /// <summary>Remove: destructive (red), so the row leaves at once; no confirmation, as before.</summary>
     private static SwiftView RemoveAction(

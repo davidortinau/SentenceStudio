@@ -20,8 +20,8 @@ internal static class DashboardWelcomeView
         var items = new List<SwiftView>();
         var introduction = Views.VStack(
             Views.Image("translate")
-                .WithForegroundColor(style.Appearance.Primary.Light,
-                    style.Appearance.Primary.Dark),
+                .WithForegroundColor(style.Appearance.PrimaryText.Light,
+                    style.Appearance.PrimaryText.Dark),
             style.Text(Views.Text(text("Dashboard_NewUserTitle")),
                     SourceTextRole.Title1, sourceHeading: true)
                 .WithAccessibilityIdentifier("native.dashboard.newuser.title"),
@@ -46,8 +46,8 @@ internal static class DashboardWelcomeView
             SourceButtonRole.Primary, !busy && !starterBusy);
         var starter = Views.VStack(
             Views.Image("paperplane.fill")
-                .WithForegroundColor(style.Appearance.Primary.Light,
-                    style.Appearance.Primary.Dark),
+                .WithForegroundColor(style.Appearance.PrimaryText.Light,
+                    style.Appearance.PrimaryText.Dark),
             style.Text(Views.Text(text("Dashboard_QuickStart")),
                 SourceTextRole.Title3, sourceHeading: true),
             style.Text(Views.Text(text("NativeDashboard_QuickStartDescription")),
@@ -62,8 +62,8 @@ internal static class DashboardWelcomeView
             SourceButtonRole.FilledSecondary, !busy && !starterBusy);
         var add = Views.VStack(
             Views.Image("square.and.pencil")
-                .WithForegroundColor(style.Appearance.Primary.Light,
-                    style.Appearance.Primary.Dark),
+                .WithForegroundColor(style.Appearance.PrimaryText.Light,
+                    style.Appearance.PrimaryText.Dark),
             style.Text(Views.Text(text("Dashboard_CreateYourOwn")),
                 SourceTextRole.Title3, sourceHeading: true),
             style.Text(Views.Text(text("Dashboard_CreateYourOwnDescription")),
