@@ -23,7 +23,7 @@ internal static class DashboardSections
         TitleDisplayMode = "inline",
         Title = title,
         Spacing = SourceUiLayout.PageGap,
-        Padding = SourceUiLayout.PhoneGutter,
+        Padding = SourceUiLayout.PageGutter(controller.Style.ViewportWidth),
         BackgroundLight = NextRoles.Page,
         BackgroundDark = NextRoles.Page,
         Children = [.. Create(controller)],
@@ -40,22 +40,49 @@ internal static class DashboardSections
                 yield return section;
             yield break;
         }
-        if (state.ProfileName is { Length: > 0 } name)
+        // Source DashboardView.cs:33-40: the greeting is on a tablet width (768 pt and wider)
+        // only, as a Title1 heading. The owner's profile name covers the first render.
+        var name = state.ProfileName ?? controller.ProfileSummary?.Name;
+        if (style.ViewportWidth >= SourceUiLayout.DesktopWidth && !string.IsNullOrWhiteSpace(name))
             yield return style.Text("native.dashboard.welcome", Format("Dashboard_WelcomeGreeting", name),
-                SourceTextRole.Title3, heading: true);
+                SourceTextRole.Title1, heading: true);
         // Source Index.razor:105-117: every returning-learner Dashboard shows the mode switch.
         yield return DashboardChooseOwn.ModeSwitch(controller);
         if (state.Mode == NativeDashboardMode.ChooseOwn && NativeDashboardPresenter.ShowsChooseOwn(state))
         {
             foreach (var element in DashboardChooseOwn.ChooseOwn(controller))
                 yield return element;
-            yield break;
         }
+        else
+        {
+            foreach (var element in Phase(controller, state, busy))
+                yield return element;
+            // Source TodaysPlanView.cs:31-38: a pending sync shows only its card.
+            if (state.Phase == NativePhase.PendingSync)
+                yield break;
+        }
+        // Source DashboardView.cs:68-76: the statistics, then the busy indicator.
+        foreach (var element in DashboardStatistics.Sections(controller))
+            yield return element;
+        if (busy)
+        {
+            yield return new Progress("native.dashboard.busy.spinner") { Title = Text("Common_Loading") };
+            yield return style.Text("native.dashboard.busy", Text("Common_Loading"), SourceTextRole.Body2,
+                NextTextTone.Secondary);
+        }
+    }
+
+    private static IEnumerable<Element> Phase(NextApplicationController controller, NativeDashboardState state,
+        bool busy)
+    {
+        var style = controller.Style;
         switch (state.Phase)
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
                 yield return new Progress("native.dashboard.loading.spinner") { Title = Text("Common_Loading") };
+                yield return style.Text("native.dashboard.status", Text("Common_Loading"), SourceTextRole.Body1,
+                    NextTextTone.Secondary);
                 break;
             case NativePhase.PendingSync:
                 yield return style.Card("native.dashboard.sync.pending",
