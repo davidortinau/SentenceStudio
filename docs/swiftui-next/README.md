@@ -20,9 +20,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.10.nupkg`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.11.nupkg`.
 Its SHA-256 is
-`16954cdcd72db3ef4eaa14009a30d8fe3ac3fe67c6f6922dc5cdc7cb240236b6`.
+`368bfe5a059c3521dc5ed5155f6acda71ec6ab186494c64c5c6d95941a67bf49`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -55,7 +55,7 @@ root `Theme` (palette with `@role` colors, theme fonts, `FontScale`) and the typ
 button, card and row roles from the source catalog; `AppearanceComponent` is the
 Settings > Appearance screen on Next.
 
-On packages `.6`-`.9` the slice 1-3 screens, Skills, Vocabulary (list, word,
+On packages `.6`-`.10` the slice 1-3 screens, Skills, Vocabulary (list, word,
 duplicates), Minimal Pairs, Appearance and the slice 8 Settings/Profile screens
 use the theme palette, theme fonts, Bootstrap buttons, cards and row surfaces.
 The tab bar is hidden on pushed pages, as in the source.
@@ -145,37 +145,116 @@ Evidence: `parity/README.md`, "Package `.9` pairs".
 - The Appearance slider `Step` is removed (no tick marks; the released app has
   none). The controller snaps the value to 5%.
 
+API adopted in `.10` (package commit `cace08f2`, adoption in commit
+"feat(ios): plain lists, submit, alignment, reading gestures on Next .10").
+Each item is progress, not accepted parity; only Captain accepts parity.
+Evidence: `parity/README.md`, "Package `.10` pairs".
+
+- `ListStyle = "plain"`, bottom-bar search placement and `SearchKeepsToolbar`
+  on Vocabulary, Resources, Skills and Minimal Pairs (the source lists are
+  plain there; Settings and the Library home are grouped in the source and stay
+  grouped); pairs p10-resources-list-seoulpop-dark, p10-vocab-scrolled-seoulpop-dark,
+  p10-skills-list-seoulpop-dark, p10-vocab-search-seoulpop-dark show the change
+  (progress — not accepted).
+- Swipe actions with `AccessibilityText` and the id `{id}.delete`; pairs
+  p10-vocab-swipe-seoulpop-dark and p10-minimal-pairs-swipe-seoulpop-dark show
+  the change (progress — not accepted). VoiceOver not checked.
+- `TextEditor.HidesBackground` and its own accessibility label; pair
+  p10-vocab-word-mnemonic-keyboard-seoulpop-dark shows the change (progress —
+  not accepted).
+- `Toast` with `KindLabel`, `CloseLabel` and `Placement = "inset"` (Minimal
+  Pairs, Import Content, Scene, Reading); pair
+  p10-minimal-pairs-created-toast-seoulpop-dark shows the change (progress —
+  not accepted).
+- `TextField.Submitted` and `SubmitBehavior`: Scene Return grades, Quiz Return
+  submits, Register Return closes the keyboard once; pairs
+  p10-scene-return-transition-seoulpop-dark and
+  p10-scene-return-result-seoulpop-dark show the change (progress — not
+  accepted). Register Return is not verified at runtime.
+- `TextAlignment = "trailing"` on Profile, Register and resource field values;
+  pairs p10-profile-seoulpop-dark and p10-resource-detail-seoulpop-dark show
+  the change (progress — not accepted).
+- `Progress` with no title; pair p10-scene-grading-seoulpop-dark shows the
+  centered spinner (progress — not accepted).
+- `PhotosPicker.BorderRadius` and `Sheet.DragIndicator = "hidden"` (Scene
+  gallery, Reading word sheet); pair p10-scene-gallery-seoulpop-dark shows the
+  change (progress — not accepted).
+- `Page.DismissKeyboardOnTap` on Scene; after image
+  `parity/p10-scene-tap-dismiss-seoulpop-dark-after.png` (no before image;
+  progress — not accepted).
+- Reading: `Divider`, `StyledText.Underline`, `ScrollTarget`/`ScrollAnchor`/
+  `ScrollAnimated`, `DoubleTap*` and `Toast` for success notices; pair
+  p10-reading-seoulpop-dark shows the divider (progress — not accepted).
+  Underline, double-tap and scroll-to are not verified (no vocabulary words
+  and no audio in the test passage).
+- Hidden tab bar after Back (Study > Reading > Back, Study > Scene > Back):
+  does not occur on `.10`; no app change.
+
+API adopted in `.11` (runtime commit `1c024ae`, package commit
+"build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.11", adoption in
+commit "feat(ios): file import and scroll-dismiss keyboard on Next .11"). Each
+item is progress, not accepted parity; only Captain accepts parity. Evidence:
+`parity/README.md`, "Package `.11` pairs".
+
+- `FileImporter` on the resource form, around the bulk-import `Sheet`, as in
+  the source (`App/ApplicationScene.cs:700-703`). Content types
+  `public.plain-text;public.comma-separated-values-text`, one file, `MaxBytes`
+  1048576. The Add Resource "Choose File" row (Vocabulary List type) and the
+  edit-page Bulk import > Choose File both use it. Each file goes through the
+  existing `NextResourcesBrowser` import parse, with the same owner checks.
+  `readFailed`/`accessDenied`/`tooLarge` show the source messages. API adopted
+  in `.11`; pairs p11-file-import-picker and p11-file-import-txt-result show
+  the change (progress — not accepted). After-only images:
+  p11-file-import-csv-result, p11-file-import-too-large, p11-file-import-cancel,
+  p11-file-import-saved, p11-bulk-import-sheet.
+- `Page.ScrollDismissesKeyboard = "interactively"` on the resource form
+  (`LearningResourceView.cs:228`) and on the Next forms whose sources use
+  `NativeForm.Page` (`Styling/NativeForm.cs:22`) or set it directly
+  (`Features/Quiz/QuizView.cs`): Account, Sign-in, Import Content, Minimal Pairs, Onboarding, Skills,
+  Vocabulary word, Quiz, Settings pages). API adopted in `.11`; pairs
+  p11-resource-scroll-dismiss-keyboard and p11-resource-scroll-dismiss-dragged
+  show the change (progress — not accepted). The old build keeps the keyboard
+  after a drag; Next dismisses it.
+- Tab bar minimize (check 1): both builds minimize to the selected tab when
+  the list scrolls. The first tap on the minimized bar expands it; the second
+  tap selects a tab. `MinimizeBehavior` is kept. Pairs p11-tabbar-minimized,
+  p11-tabbar-expanded and p11-tabbar-selected (progress — not accepted). The
+  old minimized bar also shows the Sam (샘) bubble; Next has no Sam tab.
+- Hidden tab bar after Back (check 2, Study > Reading card > Back): does not
+  occur on `.11`; no app change.
+
+New runtime gaps found with `.11`:
+
+- A `Form` `Button` with the automatic style takes taps only on its label, not
+  on the full row. Repro: Library > Resources > Starter Vocabulary > tap the
+  Bulk import row at its right side; nothing happens. Tap the label; the sheet
+  opens. UI tests tap the label.
+- `Sheet.Dismissed` is raised only when the user dismisses the sheet. It is
+  not raised when C# closes it (runtime `Views.g.swift` `NXTSheetView`; the
+  binding setter calls `dismissed` only for a SwiftUI write). Thus the source
+  sequence "close the bulk sheet, then present the file chooser in the sheet
+  `onDismiss`" cannot be ported. Next closes the sheet and sets
+  `FileImporter.IsPresented` in one update; this works on the simulator. A
+  test that deferred the chooser to `Dismissed` showed no picker (sheet closed,
+  no chooser after 11 s). Risk (not observed): if SwiftUI drops the chooser
+  presentation, `IsFileImporterPresented` stays true until the form closes.
+- The Files picker takes about 8-14 s to appear on the simulator; while it is
+  up, the accessibility dump of the app is empty (out-of-process view).
+
 Open:
 
 - R12: a disabled tinted `borderedProminent` button draws gray.
-- Runtime requests (not in `.9`): plain list style, section spacing and row
-  insets on `Form`/`List` (released Settings and Library lists are plain;
-  Next draws inset cards); `TextField` text alignment (Profile values are
-  trailing in the source); `Divider`; `StyledText` underline, scroll-to anchor
-  and a double-tap accessibility action (Reading, `Next/ReadingComponent.cs:9`).
-- Reading uses an inline alert for success notices; `Toast` exists since
-  `.8` but is not adopted in Reading yet.
 - R10: `ByteImage` rendered and failed callbacks (Quiz photo,
   `Next/NextApplicationController.Study.cs:296`).
-- `.8` limits seen on the simulator: swipe buttons have no accessibility label
-  (source "Delete {label}") and use the id `<key>.swipe.<id>` (source
-  `{id}.delete`); the `TextEditor` takes its accessibility label from the
-  placeholder and its background cannot be hidden; `Toast` has no kind prefix;
-  on iOS 26 a search moves the field to the top and hides the navigation bar;
-  selecting a token clears typed text.
-- Slice 4 (Scene, Video Watching) uses `PhotosPicker`, `ByteImage` and `WebView`.
-  Gaps seen: `TextField` has no submit callback (source grades on Return);
-  `Progress` with no title keeps an empty label line, so an icon-sized spinner
-  is above the center (`Views.g.swift:1802`). See "Slice 4 evidence".
-- Slice 5 (Library resources, Import Content): no `FileImporter` node, so the
-  vocabulary file row and Choose File are not ported
-  (`Features/LearningResources/LearningResourcesCoordinator.cs:285-302,615-637,1506-1533`,
-  `App/ApplicationScene.cs:700-703`); no `TextField` submit
-  (`LearningResourcesCoordinator.cs:381`); no plain list style; no `TextField`
-  alignment; no `ScrollDismissesKeyboard` (`LearningResourceView.cs:228`).
-- Not ported on Next yet (product scope): Vocabulary Recent lookups
-  (`Next/VocabularyListComponent.cs:103`), Choose My Own from a Vocabulary row
-  swipe (`:350`) or a Minimal Pairs row, Sam (coach row and tab).
+- A search submit callback: the Resources quick-add words field is a page
+  search; the source adds the words on Return
+  (`LearningResourcesCoordinator.cs:381,399`). `.10` has `TextField.Submitted`
+  but no search submit (marker in `Next/ResourceFormComponent.cs`).
+- Reading viewport-width slider (`Next/ReadingComponent.cs:11`).
+- Not ported on Next yet (product scope): YouTube import, Create Pair tile,
+  Vocabulary Recent lookups (`Next/VocabularyListComponent.cs:109`), Choose My
+  Own from a Vocabulary row swipe (`:358`) or a Minimal Pairs row, Sam (coach
+  row and tab).
 
 Earlier evidence (Debug, `.5`, dedicated simulator) stays in `slice6/` and
 `slice8/`.
@@ -290,8 +369,8 @@ Earlier evidence (Debug, `.5`, dedicated simulator) stays in `slice6/` and
   relaunch showed Resources 2 and Vocabulary 100 (the counts before the tests).
 - A stale Library resource count after an import was found and fixed
   (`Next/NextApplicationController.Import.cs`, `RefreshResourceCount`).
-- Not ported (recorded in `parity/README.md`): the file importer (runtime gap),
-  YouTube Import and YouTube Channel, Create Pair and YouTube Quick add tiles,
+- Not ported (recorded in `parity/README.md`): the file importer (ported
+  later with `.11`), YouTube Import and YouTube Channel, Create Pair and YouTube Quick add tiles,
   the iPad split view, the Study This swipe, `OpenImportedWord`, the Library
   error row.
 - Pairs and differences: `parity/README.md`, "Slice 5 pairs". Every pair is

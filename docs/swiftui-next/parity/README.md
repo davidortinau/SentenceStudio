@@ -1,4 +1,4 @@
-# iOS parity progress: old bridge (before) and Next `.6`-`.9` (after)
+# iOS parity progress: old bridge (before) and Next `.6`-`.10` (after)
 
 Status: every pair in this file is **progress — not accepted**. Visual and
 behavioral parity with the released app is not achieved. Only Captain accepts
@@ -13,7 +13,7 @@ from the old source.
   pairs), `.7` (dialog, menu and secure-field pairs) and `.8` (swipe, search,
   toast, text editor and signed-out pairs) and `.9` (the pairs listed in
   "Package `.9` pairs"; they replace the earlier after images of the same
-  name), Debug,
+  name) and `.10` (the `p10-*` pairs in "Package `.10` pairs"), Debug,
   installed with `scripts/ios-sim.sh B6FA1D06-2D62-4B69-ACA7-56C4DE01145D --api http://localhost:50689`.
 - The two builds were installed over each other on the same simulator
   (`B6FA1D06-2D62-4B69-ACA7-56C4DE01145D`, bundle id
@@ -91,19 +91,19 @@ journeys and deleted after.
 |---|---|---|---|
 | Vocabulary list | [pair](vocab-list-seoulpop-dark-pair.png) | Old: plain list, no large title at the top, Recent lookups (clock) toolbar item, Sam (쌤) tab. Next: rows in an inset card, title with "100 word(s)" subtitle, tags wrap to a second line. | progress — not accepted |
 | Vocabulary scrolled | [pair](vocab-scrolled-seoulpop-dark-pair.png) | Both minimize the tab bar on scroll. Old: the search field stays at the bottom beside the minimized tab bar, the title collapses. Next: no search field shows, the inline title and subtitle stay. | progress — not accepted |
-| Vocabulary search, typed query | [pair](vocab-search-seoulpop-dark-pair.png) | Old: the search field stays at the bottom, the navigation bar stays, filter icon is filled. Next (iOS 26 searchable): the field moves to the top and the navigation bar hides. | progress — not accepted |
+| Vocabulary search, typed query | [pair](vocab-search-seoulpop-dark-pair.png) | Old: the search field stays at the bottom, the navigation bar stays, filter icon is filled. Next (iOS 26 searchable): the field moves to the top and the navigation bar hides. `.10`: see p10-vocab-search-seoulpop-dark (field at the bottom, navigation bar kept). | progress — not accepted |
 | Vocabulary search, filter token | [pair](vocab-search-token-seoulpop-dark-pair.png) | Old: the filter is a query text (`status:learning`). Next: a token; selecting it dismisses the keyboard and clears the typed text. | progress — not accepted |
 | Vocabulary word, mnemonic editor | [pair](vocab-word-mnemonic-seoulpop-dark-pair.png) | Old: the page scrolls so the editor and its text stay above the keyboard; the editor has no placeholder. Next: the keyboard covers most of the editor; the editor background and inset differ. Before has typed text; after is an empty editor on an existing word (no change saved). | progress — not accepted |
 | Vocabulary delete dialog | [pair](vocab-delete-dialog-seoulpop-dark-pair.png) | Both show a popover with Cancel hidden. Old: the first delete threw `ObjectDisposedException` (old-build bug). | progress — not accepted |
 | Minimal Pairs create | [pair](minimal-pairs-create-seoulpop-dark-pair.png) | Old: inline title, Create button enabled look differs, divider rows. Next: large title, fields in cards, Create disabled until two words. Old dismisses the keyboard after a word is selected; Next keeps it up. | progress — not accepted |
-| Minimal Pairs created | [pair](minimal-pairs-created-toast-seoulpop-dark-pair.png) | Old: no toast shows, although the source has a toast layer (`App/ApplicationScene.Library.cs:489-511`). Next: green capsule toast over the Focus/Mixed picker, no "{Kind}:" prefix, no close button. Next list: inset card and row card; old: plain list. | progress — not accepted |
+| Minimal Pairs created | [pair](minimal-pairs-created-toast-seoulpop-dark-pair.png) | Old: no toast shows, although the source has a toast layer (`App/ApplicationScene.Library.cs:489-511`). Next: green capsule toast over the Focus/Mixed picker, no "{Kind}:" prefix, no close button. Next list: inset card and row card; old: plain list. `.10`: see p10-minimal-pairs-created-toast-seoulpop-dark (inset toast, close button, kind label). | progress — not accepted |
 | Minimal Pairs list | [pair](minimal-pairs-list-seoulpop-dark-pair.png) | As above, without the toast. | progress — not accepted |
-| Minimal Pairs row swipe | [pair](minimal-pairs-swipe-seoulpop-dark-pair.png) | Old: red circle with a trash icon and a "Delete" caption below. Next: red capsule with icon and "Delete" title; the row content is clipped at the leading edge. Next swipe button has no accessibility label (source "Delete {label}") and id `<key>.swipe.delete` (source `{id}.delete`). | progress — not accepted |
+| Minimal Pairs row swipe | [pair](minimal-pairs-swipe-seoulpop-dark-pair.png) | Old: red circle with a trash icon and a "Delete" caption below. Next: red capsule with icon and "Delete" title; the row content is clipped at the leading edge. Next swipe button has no accessibility label (source "Delete {label}") and id `<key>.swipe.delete` (source `{id}.delete`). `.10`: see p10-minimal-pairs-swipe-seoulpop-dark and p10-vocab-swipe-seoulpop-dark (id `{id}.delete`, accessibility label). | progress — not accepted |
 | Minimal Pairs delete dialog | [pair](minimal-pairs-delete-dialog-seoulpop-dark-pair.png) | Old: no title, centered message. Next: title "Confirm Delete", left-aligned message, Delete drawn in the accent color. | progress — not accepted |
 | Minimal Pairs deleted | [pair](minimal-pairs-deleted-seoulpop-dark-pair.png) | Old: no toast. Next: "Pair deleted." toast over the empty-state text; the empty page shows an inline title after delete, a large title on first open. | progress — not accepted |
-| Skills list | [pair](skills-seoulpop-dark-pair.png) | Both: inline title "Skill Profiles" with "4 skill profile(s)", filter and + toolbar. Old: plain list with bold titles. Next: inset card, regular-weight titles. Swipe tint: Next `DangerButtonFill`, source `Danger`. | progress — not accepted |
+| Skills list | [pair](skills-seoulpop-dark-pair.png) | Both: inline title "Skill Profiles" with "4 skill profile(s)", filter and + toolbar. Old: plain list with bold titles. Next: inset card, regular-weight titles. Swipe tint: Next `DangerButtonFill`, source `Danger`. `.10`: see p10-skills-list-seoulpop-dark (plain list). | progress — not accepted |
 | Sign In | [pair](signin-seoulpop-dark-pair.png) | Old: centered large logo, bold "SentenceStudio", large centered heading, no card; Sign In is a small left capsule. Next: header card row with a small gray logo, regular text and a divider; Sign In is a full-width row with an arrow. Old secure-field dots are black on the dark card; Next dots are white. | progress — not accepted |
-| Register (validation) | [pair](register-seoulpop-dark-pair.png) | Old: values aligned to the right of labels, eye icon in the accent color, taller rule card; the eye toggle clears the Password field; the page does not scroll the rules above the keyboard. Next: values follow labels, gray eye icon, different rule inset. After shows Password "a" and Confirm "aa", so it has an extra "Passwords do not match." row. Return: old dismisses; Next moves focus first, a second Return dismisses. A tap outside does not dismiss the keyboard in either build. | progress — not accepted |
+| Register (validation) | [pair](register-seoulpop-dark-pair.png) | Old: values aligned to the right of labels, eye icon in the accent color, taller rule card; the eye toggle clears the Password field; the page does not scroll the rules above the keyboard. Next: values follow labels, gray eye icon, different rule inset. After shows Password "a" and Confirm "aa", so it has an extra "Passwords do not match." row. Return: old dismisses; Next moves focus first, a second Return dismisses. A tap outside does not dismiss the keyboard in either build. `.10`: Return closes the keyboard once (`SubmitBehavior = "dismiss"`); not verified at runtime. | progress — not accepted |
 | Forgot password | [pair](forgot-password-seoulpop-dark-pair.png) | Old: centered header, no card; Send Reset Link is a small left capsule with dark text. Next: header card, full-width button in a card with white text. | progress — not accepted |
 | Onboarding, welcome | [pair](onboarding-welcome-seoulpop-dark-pair.png) | Old: centered "Welcome" title with no card, secondary subtitle color, Get Started without a card and with dark text. Next: title in a card, aligned left, primary subtitle color, Get Started in a card with white text; step dots spaced wider (8 vs source 4). | progress — not accepted |
 | Onboarding, native language | [pair](onboarding-language-seoulpop-dark-pair.png) | Old: Next button near the center, apart from Back; title without a card. Next: Next beside Back; title in a card. | progress — not accepted |
@@ -141,7 +141,7 @@ on both builds is the same. Every pair is **progress — not accepted**.
 | [shadowing-seoulpop-dark](shadowing-seoulpop-dark-pair.png) | `BottomInset` footer, icon-only `ActionButton` Play with `AccessibilityText`, `Waveform` (shown only when audio is ready) | Next shows the audio failure alert (speech endpoint fails on the isolated API). Next buttons are filled and the selected speed is filled, from the source (`Features/Activities/ShadowingScreen.cs:263`); the old build draws them outlined. The sentence differs (generated content). | progress — not accepted |
 | [reading-seoulpop-dark](reading-seoulpop-dark-pair.png) | `Flow` passage, `BottomInset` footer, word `Sheet` (`fraction:0.45`) | Next footer is dimmed (`CanNavigate` is false while audio fails). The released Play box is wider. | progress — not accepted |
 | reading-word-sheet (`reading-word-sheet-seoulpop-dark-after.png`, after only) | word-panel `Sheet` | No before: the old build was not opened on this state. | progress — not accepted |
-| [profile-seoulpop-dark](profile-seoulpop-dark-pair.png) | inline title, theme page background, Picker `SystemFont` | Text field values: leading on Next, trailing on released (no `TextField` alignment API). The Save toolbar color differs (accent on Next, white on released). | progress — not accepted |
+| [profile-seoulpop-dark](profile-seoulpop-dark-pair.png) | inline title, theme page background, Picker `SystemFont` | Text field values: leading on Next, trailing on released (no `TextField` alignment API). The Save toolbar color differs (accent on Next, white on released). `.10`: see p10-profile-seoulpop-dark (trailing values). | progress — not accepted |
 | [profile-delete-dialog-seoulpop-dark](profile-delete-dialog-seoulpop-dark-pair.png) | `DialogAction.IsEnabled = false` on Delete, as the source | The released alert does not draw Delete as disabled either. Delete was not confirmed. On Next the first Cancel tap did not close the alert; a second tap (by identifier `native.profile.delete.cancel`) closed it (possibly tap timing; not reproduced). | progress — not accepted |
 
 Not captured again on `.9`: the light Profile, Reading and Shadowing after
@@ -157,6 +157,103 @@ on both builds; the Next tab bar minimizes on scroll; the alert and the word
 sheet open and close as system presentations. Keyboard, empty and loading
 states were not compared again on `.9`.
 
+## Package `.10` pairs
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.10` (package commit
+`cace08f2`). Files are `p10-<state>-before.png`, `-after.png` and `-pair.png`;
+the earlier pairs of the same state stay as history. Before images: the
+existing old-bridge images, or new old-bridge images (`slice1-reference`,
+`001c7f55`, installed over the same app) where no before image of that state
+existed (vocab-swipe, vocab-word-mnemonic-keyboard, scene-typed,
+scene-return-transition, scene-return-result). All in Seoul Pop, Dark, 100%,
+unless the name says light. Every pair is **progress — not accepted**.
+
+| Pair | .10 API used | Observed differences | Status |
+|---|---|---|---|
+| [p10-settings-seoulpop-dark](p10-settings-seoulpop-dark-pair.png), [light](p10-settings-seoulpop-light-pair.png) | none new (the source Settings is a grouped list, `Features/Settings/SettingsView.cs`; it stays grouped) | Next rows are a few points shorter. The released app has the "Sam, your learning coach" row and the 쌤 tab (slice 7, not ported). | progress — not accepted |
+| [p10-library-seoulpop-dark](p10-library-seoulpop-dark-pair.png), [light](p10-library-seoulpop-light-pair.png) | none new (the source Library home is grouped; it stays grouped) | Quick add has 3 tiles on Next and 5 on the released app (Create Pair, YouTube Import not ported). The "Quick add" header is gray on Next, white on the released app. Row heights differ by a few points. | progress — not accepted |
+| [p10-resources-list-seoulpop-dark](p10-resources-list-seoulpop-dark-pair.png) | `ListStyle = "plain"`, `SearchPlacement = "bottomBar"`, `SearchKeepsToolbar`; swipe Delete `AutomationId` `{id}.delete` and `AccessibilityText` | The released rows show as separate rounded cards with space between them; Next plain rows are one full-width band with separators. Next wraps a long title onto 2 lines; the released app truncates it. The search pill is behind the tab bar on both builds until a scroll. | progress — not accepted |
+| [p10-resource-detail-seoulpop-dark](p10-resource-detail-seoulpop-dark-pair.png) | `TextField.TextAlignment = "trailing"` on the field values | Values are trailing on both builds. Section spacing differs. | progress — not accepted |
+| [p10-profile-seoulpop-dark](p10-profile-seoulpop-dark-pair.png) | `TextAlignment = "trailing"` on Name and Email | Values are trailing on both builds. The Save toolbar color differs (accent on Next, white on the released app). | progress — not accepted |
+| [p10-skills-list-seoulpop-dark](p10-skills-list-seoulpop-dark-pair.png) | `ListStyle = "plain"`, bottom-bar search, swipe `AutomationId`/`AccessibilityText` | Next plain rows are on the row surface (navy); the released rows are on the page background. The released title is bold and the description is on one line; on Next the title is regular weight and the description wraps. | progress — not accepted |
+| [p10-vocab-scrolled-seoulpop-dark](p10-vocab-scrolled-seoulpop-dark-pair.png) | `ListStyle = "plain"`, `SearchPlacement = "bottomBar"` | Both show the search beside the minimized tab bar. Next rows are navy, the released rows are black. Next metadata wraps onto 2 lines; the released metadata is 1 line. | progress — not accepted |
+| [p10-vocab-search-seoulpop-dark](p10-vocab-search-seoulpop-dark-pair.png) | `SearchPlacement = "bottomBar"`, `SearchKeepsToolbar = true` | The navigation bar and the toolbar stay while the user types, and the field is at the bottom on both builds. The released toolbar has the Recent lookups (clock) item; Next shows the title "Vocabulary / 1 of 100 words" (not ported: Recent lookups). | progress — not accepted |
+| [p10-vocab-swipe-seoulpop-dark](p10-vocab-swipe-seoulpop-dark-pair.png) | `SwipeAction` red circle with caption, `AccessibilityText`, `AutomationId` | Both show a red circle with a trash icon and a "Delete" caption. Next draws the circle on the navy row surface; the released app on black. | progress — not accepted |
+| [p10-vocab-word-mnemonic-keyboard-seoulpop-dark](p10-vocab-word-mnemonic-keyboard-seoulpop-dark-pair.png) | `TextEditor.HidesBackground`, its own `AccessibilityText`, keyboard avoidance | The editor stays above the keyboard on both builds. Next scrolls the editor higher than the released app. Different words (before 배우다, after 내일); the typed text was not saved on either build. | progress — not accepted |
+| [p10-minimal-pairs-swipe-seoulpop-dark](p10-minimal-pairs-swipe-seoulpop-dark-pair.png) | `ListStyle = "plain"`, swipe `AccessibilityText`/`AutomationId` | The after image is a full swipe: Next draws a wide capsule with the icon and title; the released short swipe is a circle with a caption. Next rows are navy. Next shows the bottom search; the released app shows the tab bar. | progress — not accepted |
+| [p10-minimal-pairs-created-toast-seoulpop-dark](p10-minimal-pairs-created-toast-seoulpop-dark-pair.png) | `Toast` `KindLabel`, `CloseLabel`, `Placement = "inset"`, `CornerRadius` | The Next toast is inset under the navigation bar and pushes the Focus/Mixed picker down, so the picker stays visible. It has a close button; the kind prefix is a VoiceOver label (not checked with VoiceOver). The released build shows no toast. | progress — not accepted |
+| [p10-scene-gallery-seoulpop-dark](p10-scene-gallery-seoulpop-dark-pair.png) | `Sheet.DragIndicator = "hidden"`, `PhotosPicker.BorderRadius` | No drag indicator on either build. Choose Photo is a rounded rectangle on both builds. Header glyphs are still smaller on Next. | progress — not accepted |
+| [p10-scene-grading-seoulpop-dark](p10-scene-grading-seoulpop-dark-pair.png) | `Progress` with no `Title` | The spinner is centered in the Grade box on both builds (no empty label line). The New scene glyph is smaller on Next. | progress — not accepted |
+| [p10-scene-typed-seoulpop-dark](p10-scene-typed-seoulpop-dark-pair.png) | `TextField.SubmitBehavior`, `Submitted` | Text typed, keyboard up, filled send button on both builds. | progress — not accepted |
+| [p10-scene-return-transition-seoulpop-dark](p10-scene-return-transition-seoulpop-dark-pair.png) | `Submitted` grades | Return grades on both builds; the field clears and the spinner shows. | progress — not accepted |
+| [p10-scene-return-result-seoulpop-dark](p10-scene-return-result-seoulpop-dark-pair.png) | as above | Both show the result card after Return. The AI score and wording differ between runs (85% before, 80% after). | progress — not accepted |
+| scene-tap-dismiss (`p10-scene-tap-dismiss-seoulpop-dark-after.png`, after only) | `Page.DismissKeyboardOnTap` | A tap on the image closes the keyboard on Next. No before image. | progress — not accepted |
+| [p10-reading-seoulpop-dark](p10-reading-seoulpop-dark-pair.png) | `Divider`, `ScrollTarget`/`ScrollAnchor`/`ScrollAnimated`, `StyledText.Underline`, `DoubleTap*`, `Toast`, word `Sheet` `DragIndicator = "hidden"` | The footer divider is the system divider on both builds. The Next footer is dimmed (audio fails on the isolated API, so `CanNavigate` is false). The released Play box is wider. Underline, double-tap and scroll-to are not shown: this passage has no vocabulary words and no audio. | progress — not accepted |
+
+Behavior seen during the `.10` journeys:
+
+- Tab bar after Back: Study > Reading > Back (2 runs) and Study > Scene > Back
+  show the tab bar on Next `.10`. The earlier hidden tab bar after Back does
+  not occur on `.10`; the app was not changed for it.
+- Scene: Return grades on both builds. A tap outside the field closes the
+  keyboard on Next.
+- Register: Return in each field now closes the keyboard once
+  (`SubmitBehavior = "dismiss"`, `Next/AccountComponents.cs`), as the source
+  has no `OnSubmit`. Not verified at runtime (it needs a sign-out).
+- Resources quick-add words: Return does not add the words yet. The quick-add
+  sheet uses the page search, and `.10` has no search submit callback
+  (`LearningResourcesCoordinator.cs:381,399`); this gap stays open.
+- Resource form: a scroll did not close the keyboard on `.10`. `.11` adds
+  `ScrollDismissesKeyboard`; see "Package `.11` pairs".
+- Not verified: Reading double-tap, underline and scroll-to (no audio and no
+  vocabulary words in the test passage), VoiceOver labels of the swipe actions
+  and the toast kind prefix, Hangul typing, 150% text, Sketchy theme.
+
+## Package `.11` pairs
+
+Package `0.2.0-next.20261204.11` (runtime `1c024ae`). Old build: the
+released old-bridge reference (`001c7f55`), installed over the same bundle
+ID. Theme seoul-pop, Dark, 100%. Each row is progress — not accepted; only
+the Captain accepts parity.
+
+| Pair | Change | Differences | Status |
+| --- | --- | --- | --- |
+| [p11-file-import-picker](p11-file-import-picker-pair.png) | `FileImporter` (Add Resource > Vocabulary List > Choose File) | Both show the system Files picker with the plain-text and CSV types. Next takes about 8-14 s to present it on the simulator. | progress — not accepted |
+| [p11-file-import-txt-result](p11-file-import-txt-result-pair.png) | one `.txt` file imported to the form | NOT like-for-like: the old shot used the Comma delimiter and shows the source text "No new vocabulary words found in file (may be duplicates or wrong format)"; the Next shot used Tab and shows "2 words from p11-vocab.txt". | progress — not accepted |
+| [p11-resource-scroll-dismiss-keyboard](p11-resource-scroll-dismiss-keyboard-pair.png) | resource form, keyboard up | Same start state. | progress — not accepted |
+| [p11-resource-scroll-dismiss-dragged](p11-resource-scroll-dismiss-dragged-pair.png) | `ScrollDismissesKeyboard = "interactively"` after a slow drag | Next closes the keyboard; the old build kept the keyboard after the same drag. | progress — not accepted |
+| [p11-tabbar-minimized](p11-tabbar-minimized-pair.png) | tab bar after a scroll | Both minimize to the selected tab. The old bar also shows the Sam (샘) bubble; Next has no Sam tab. | progress — not accepted |
+| [p11-tabbar-expanded](p11-tabbar-expanded-pair.png) | first tap on the minimized bar | Both expand the bar; no tab change. | progress — not accepted |
+| [p11-tabbar-selected](p11-tabbar-selected-pair.png) | second tap | Both select the tapped tab. | progress — not accepted |
+
+After-only images (Next `.11`; no old shot in the same state):
+[p11-file-import-csv-result](p11-file-import-csv-result-after.png),
+[p11-file-import-too-large](p11-file-import-too-large-after.png),
+[p11-file-import-cancel](p11-file-import-cancel-after.png),
+[p11-file-import-saved](p11-file-import-saved-after.png),
+[p11-bulk-import-sheet](p11-bulk-import-sheet-after.png).
+
+Behavior checked on the simulator (Next `.11`):
+
+- `.txt` (UTF-8, Tab) and `.csv` (Comma): the words show in the form; Save
+  created the resource and its words; they stayed after a relaunch. The
+  throwaway resource and its words were then deleted (Library: Resources 2,
+  Vocabulary 100 after a relaunch).
+- A `.csv` larger than 1 MB: `tooLarge`; the form shows the source too-large message and
+  imports nothing.
+- Cancel in the picker: the picker closes, the form keeps its state, and Choose
+  File opens the picker again.
+- Edit page > Bulk import > Choose File: the sheet closes and the picker opens;
+  Cancel returns to the page with no change. After the sheet closes, SwiftUI
+  gives focus back to the Translation editor; the keyboard comes up and the
+  next tap (for example Back) only closes it. The old build does not do this.
+- A `Form` button with the automatic style takes taps only on its label (runtime
+  gap; see `../README.md`).
+- Hidden tab bar after Study > Reading > Back: not reproduced on `.11`.
+- Not verified: VoiceOver on the picker rows, Hangul file content, 150% text,
+  Sketchy theme, `readFailed`/`accessDenied` (no way to cause them on the
+  simulator).
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
@@ -171,8 +268,8 @@ two plan rows, inserted after a backup and deleted at the end. Every pair is
 |---|---|---|---|
 | [scene-selected-seoulpop-dark](scene-selected-seoulpop-dark-pair.png) | `ByteImage` (same `byte[]` between renders), `BottomInset` input bar, `NextStyle.InputBox`, custom-availability buttons | The SF Symbol glyphs in New scene and Grade are smaller than the source (source sizes the glyph beside the title). The Results heading and the hint are 1-2 pt higher. | progress — not accepted |
 | [scene-selected-seoulpop-light](scene-selected-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
-| [scene-gallery-seoulpop-dark](scene-gallery-seoulpop-dark-pair.png) | `Sheet`, `PhotosPicker`, gallery grid of `ByteImage` tiles | Next sheet shows a drag indicator; the source does not. Header glyphs (select, close) are smaller and closer together. "Choose Photo" is a system capsule on Next; the source is the FilledSecondary button with the theme radius. The URL row is 8 pt higher on Next. | progress — not accepted |
-| [scene-grading-seoulpop-dark](scene-grading-seoulpop-dark-pair.png) | Grade replaced by an outlined `Surface` with `Progress`; `TextField.Focused = false` closes the keyboard | The row height is the same, but the spinner is above the center: `Progress` with no title still renders an empty label line (runtime `Views.g.swift:1802`, `ProgressView(model.title)`). The New scene glyph is smaller. | progress — not accepted |
+| [scene-gallery-seoulpop-dark](scene-gallery-seoulpop-dark-pair.png) | `Sheet`, `PhotosPicker`, gallery grid of `ByteImage` tiles | Next sheet shows a drag indicator; the source does not. Header glyphs (select, close) are smaller and closer together. "Choose Photo" is a system capsule on Next; the source is the FilledSecondary button with the theme radius. The URL row is 8 pt higher on Next. `.10`: see p10-scene-gallery-seoulpop-dark (no drag indicator, rounded Choose Photo). | progress — not accepted |
+| [scene-grading-seoulpop-dark](scene-grading-seoulpop-dark-pair.png) | Grade replaced by an outlined `Surface` with `Progress`; `TextField.Focused = false` closes the keyboard | The row height is the same, but the spinner is above the center: `Progress` with no title still renders an empty label line (runtime `Views.g.swift:1802`, `ProgressView(model.title)`). The New scene glyph is smaller. `.10`: see p10-scene-grading-seoulpop-dark (spinner centered). | progress — not accepted |
 | [scene-result-seoulpop-dark](scene-result-seoulpop-dark-pair.png) | result card, `More` toggle | **Different states.** Before: the reference build got HTTP 500 from the local grade endpoint and shows the source error banner ("Could not grade your description. Please try again."). After: Next got a real AI grade (95%) and shows the result card. The two result layouts are not compared. | progress — not accepted |
 | scene-typing (`scene-typing-seoulpop-dark-after.png`, after only) | `BottomInset`, keyboard avoidance | No before image. On the reference build the input bar was seen to rise above the keyboard; Next does the same. | progress — not accepted |
 | scene-empty (`scene-empty-seoulpop-dark-after.png`, after only) | empty gallery and empty image state | No before image. | progress — not accepted |
@@ -183,19 +280,23 @@ Behavior seen during the slice 4 journeys:
 
 - Push and pop use the system transition on both builds.
 - The gallery opens as a system sheet on both builds; Next adds the drag indicator.
+  On `.10` Next has no drag indicator (`DragIndicator = "hidden"`); see p10-scene-gallery-seoulpop-dark.
 - PhotosPicker: the iOS 26 grid runs out of process. A pick added the photo to
   the gallery through the real `SceneImageService`. Cancel was not checked.
 - Grade: the keyboard closes on Next when Grade is tapped. A tap outside the
   field and a scroll do not close the keyboard on Next (not compared on the source).
 - Return in the field grades on the source (`OnSubmit`); on Next Return does
-  nothing, because `TextField` has no submit callback (runtime gap).
+  nothing, because `TextField` has no submit callback (runtime gap). API adopted
+  in `.10`; pairs p10-scene-return-transition-seoulpop-dark and
+  p10-scene-return-result-seoulpop-dark show the change (progress — not accepted).
 - The field clears after a grade on both builds (presenter behavior).
 - Results are in memory only on both builds.
 - Video: the source has no transcript seek, so `Script`/`ScriptRequest` is not
   used. Inline play started on the simulator and the frame advanced once;
   sustained playback is not verified (simulator limit, device check needed).
 - After Back from Scene or Video, the Next tab bar is hidden (pre-existing; also
-  after Reading). Relaunch restores it.
+  after Reading). Relaunch restores it. On `.10` this does not occur (see
+  "Package `.10` pairs").
 - Not compared: VoiceOver, Korean (Hangul) typing, 150% text, Sketchy theme,
   the Scene error banner on Next, the gallery select-mode and Delete pair.
 
@@ -218,16 +319,16 @@ Every pair is **progress — not accepted**.
 | Pair | Next API used | Observed differences | Status |
 |---|---|---|---|
 | [library-home-seoulpop-dark](library-home-seoulpop-dark-pair.png) | grouped rows with count values, Quick add `VGrid` | Next Quick add has 3 tiles; the source has 5 (Create Pair and YouTube Import are missing, `App/ApplicationController.Library.cs:183-195`). Row heights and tile padding differ by a few points. | progress — not accepted |
-| [resources-list-seoulpop-dark](resources-list-seoulpop-dark-pair.png) | `Page` with `NavigationSubtitle`, `SearchEnabled`, toolbar `Menu` (filter), `SwipeActions` (Delete) | The source is a plain list; Next draws the rows in one grouped inset card (no plain list style on `Form`/`List`). The filter is a toolbar `Menu` on Next; the source opens a filter panel. The title truncates on Next when a filter is active. | progress — not accepted |
+| [resources-list-seoulpop-dark](resources-list-seoulpop-dark-pair.png) | `Page` with `NavigationSubtitle`, `SearchEnabled`, toolbar `Menu` (filter), `SwipeActions` (Delete) | The source is a plain list; Next draws the rows in one grouped inset card (no plain list style on `Form`/`List`). The filter is a toolbar `Menu` on Next; the source opens a filter panel. The title truncates on Next when a filter is active. `.10`: see p10-resources-list-seoulpop-dark (plain list). | progress — not accepted |
 | [resources-list-seoulpop-light](resources-list-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
 | [resources-filter-seoulpop-dark](resources-filter-seoulpop-dark-pair.png) | toolbar `Menu` with Picker sections | Source: filter panel/sheet with type and language selectors. Next: a system menu. The selected values and the filter behavior (presenter) are the same. | progress — not accepted |
-| [resource-detail-seoulpop-dark](resource-detail-seoulpop-dark-pair.png) | `Form`, `TextField`, `TextEditor`, `Picker` with `SystemFont`, inline title | Field values are leading on Next; the source draws them trailing (no `TextField` alignment). Grouped section spacing differs. The Save tint is the system tint. | progress — not accepted |
+| [resource-detail-seoulpop-dark](resource-detail-seoulpop-dark-pair.png) | `Form`, `TextField`, `TextEditor`, `Picker` with `SystemFont`, inline title | Field values are leading on Next; the source draws them trailing (no `TextField` alignment). Grouped section spacing differs. The Save tint is the system tint. `.10`: see p10-resource-detail-seoulpop-dark (trailing values). | progress — not accepted |
 | [resource-detail-seoulpop-light](resource-detail-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
-| [resource-add-seoulpop-dark](resource-add-seoulpop-dark-pair.png) | new-resource form | The file row (`native.resources.form.vocabulary.file`) is not on Next: there is no file importer node. | progress — not accepted |
+| [resource-add-seoulpop-dark](resource-add-seoulpop-dark-pair.png) | new-resource form | Shot taken on `.9`, before the file row. `.11` adds the file row and the `FileImporter`; see "Package `.11` pairs". | progress — not accepted |
 | [resource-add-error-seoulpop-dark](resource-add-error-seoulpop-dark-pair.png) | validation notice section | The same presenter message. The notice section is a grouped card on Next. | progress — not accepted |
 | [resources-saved-seoulpop-dark](resources-saved-seoulpop-dark-pair.png) | status rows in the list | Next shows "Sync: Pending" and the feedback line as grouped rows above the list; the source shows them in the plain list header. | progress — not accepted |
 | [resource-delete-seoulpop-dark](resource-delete-seoulpop-dark-pair.png) | `ConfirmationDialog` (Delete tinted with `DangerButtonFill`) | On iPhone both builds show a popover from the trash button. After Delete, Next shows the change 4-6 s later (the presenter delete and sync); during that time the form stays visible. | progress — not accepted |
-| [import-content-seoulpop-dark](import-content-seoulpop-dark-pair.png) | `Form`, `TextEditor`, `Picker`, `Progress` | Step layout is close; grouped spacing differs. No file importer (Choose File is not on Next). | progress — not accepted |
+| [import-content-seoulpop-dark](import-content-seoulpop-dark-pair.png) | `Form`, `TextEditor`, `Picker`, `Progress` | Step layout is close; grouped spacing differs. The released Import Content screen has no file row (`Features/Import/ImportContentView.cs`); the source file chooser is on the resource form only. | progress — not accepted |
 | resources-empty (`resources-empty-seoulpop-dark-after.png`, after only) | empty state with a filter that matches nothing | No before image. | progress — not accepted |
 | resources-search (`resources-search-seoulpop-dark-after.png`, after only) | `SearchText`, `SearchChanged` | No before image. The search field moves to the top after a pull-down on Next. | progress — not accepted |
 | resource-edit (`resource-edit-seoulpop-dark-after.png`, after only) | edit form with typed changes | No before image. | progress — not accepted |
@@ -241,13 +342,14 @@ Behavior seen during the slice 5 journeys:
 - Push and pop use the system transition. During a push on Next both pages show
   side by side for a short time.
 - After Back to the Library home, the Next tab bar can stay hidden
-  (pre-existing). A relaunch restores it.
+  (pre-existing). A relaunch restores it. On `.10` this does not occur.
 - Search: the field shows at the top after a pull-down on Next.
 - Keyboard: Return in the quick-add words field does nothing on Next; the
   source adds the words (`Features/LearningResources/LearningResourcesCoordinator.cs:381,399`,
-  `OnSubmit(SubmitAddWords)`). Scroll does not close the keyboard on Next (the
+  `OnSubmit(SubmitAddWords)`; still open on `.10`, which has no search submit
+  callback). Scroll did not close the keyboard on Next `.9`/`.10` (the
   source uses `ScrollDismissesKeyboard.Interactively`,
-  `Features/LearningResources/LearningResourceView.cs:228`).
+  `Features/LearningResources/LearningResourceView.cs:228`); `.11` adds it.
 - Edit: a changed title and Save persisted after a relaunch.
 - Import: a pasted word list, Preview and Import created a resource and its
   words (Import Complete, Created N). The Library counts update after Back
@@ -260,7 +362,7 @@ Behavior seen during the slice 5 journeys:
   "Loading..." on Next.
 - Not compared: VoiceOver, Hangul typing, 150% text, Sketchy theme, the
   conflict flow (two devices needed), the iPad split view
-  (`App/ApplicationScene.Library.cs:59-76`, not ported), the file importer,
+  (`App/ApplicationScene.Library.cs:59-76`, not ported),
   YouTube import, Study This leading swipe, `OpenImportedWord`.
 
 ## Restyled toward the released app (progress)
@@ -297,17 +399,17 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 | Picker/Toggle row labels and the segmented Picker in the theme font; released uses the system font | Voice & Quiz, Profile, Appearance, Vocabulary filters, Skills, Minimal Pairs | old bridge `Views.Picker`/`Toggle` labels | `SystemFont = true` on each Picker and Toggle | API adopted in `.9`; pairs voice-quiz-sketchy-dark and appearance-sketchy-dark show the change (progress — not accepted). |
 | Icon-only button with an accessibility label | Shadowing Play | `Features/Activities/ShadowingScreen.cs:335` | `ShadowingComponent.cs` (Symbol, no Title, `AccessibilityText`) | API adopted in `.9`; pair shadowing-seoulpop-dark shows the change (progress — not accepted). VoiceOver not checked. |
 | Profile delete alert: Delete is disabled in the source | Profile | `Features/Settings/*` profile delete alert | `SettingsPagesComponents.cs:41` | API adopted in `.9` (`DialogAction.IsEnabled = false`); pair profile-delete-dialog-seoulpop-dark shows the alert (progress — not accepted). Neither build draws Delete dimmed. |
-| Section spacing, row insets and plain list style (released: plain list; Next: inset card) | Settings, Appearance, Vocabulary, Skills, Minimal Pairs, Library Resources, Import Content | `App/ApplicationScene.Library.cs`, `Features/Settings/SettingsView.cs`, `Features/LearningResources/LearningResourcesView.cs` | `Form`, `List` | Runtime request: a list style (`plain`), section spacing and row insets on `Form`/`List`. Not in `.9`; the runtime worktree has uncommitted `Form.ListStyle` work. |
-| `TextField` text alignment (released: values trailing) | Profile, Register, Resource detail | `Features/Settings/*` profile fields, `Features/LearningResources/LearningResourceFieldsView.cs` | `SettingsPagesComponents.cs` | Runtime request: `TextField` alignment. |
-| Underline on `StyledText`, scroll-to anchor, double-tap accessibility action | Reading | `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs:9-16` | Runtime requests (not in `.9`). |
-| Divider view | Appearance, Minimal Pairs create | source `Divider` rows | separator rows | Runtime request: `Divider`. |
+| Section spacing, row insets and plain list style (released: plain list; Next: inset card) | Settings, Appearance, Vocabulary, Skills, Minimal Pairs, Library Resources, Import Content | `App/ApplicationScene.Library.cs`, `Features/Settings/SettingsView.cs`, `Features/LearningResources/LearningResourcesView.cs` | `Form`, `List` | API adopted in `.10` (`ListStyle = "plain"` on Vocabulary, Resources, Skills, Minimal Pairs; Settings and the Library home are grouped in the source and stay grouped); pairs p10-resources-list-seoulpop-dark, p10-vocab-scrolled-seoulpop-dark, p10-skills-list-seoulpop-dark and p10-minimal-pairs-swipe-seoulpop-dark show the change (progress — not accepted). Row surface color and the card look of the released Resources rows still differ. |
+| `TextField` text alignment (released: values trailing) | Profile, Register, Resource detail | `Features/Settings/*` profile fields, `Features/LearningResources/LearningResourceFieldsView.cs` | `SettingsPagesComponents.cs` | API adopted in `.10`; pairs p10-profile-seoulpop-dark and p10-resource-detail-seoulpop-dark show the change (progress — not accepted). Register: not captured. |
+| Underline on `StyledText`, scroll-to anchor, double-tap accessibility action | Reading | `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs:9-16` | API adopted in `.10`; pair p10-reading-seoulpop-dark shows the footer divider only (progress — not accepted). Underline, double-tap and scroll-to are not verified (no vocabulary words and no audio in the test passage). The viewport-width slider stays open. |
+| Divider view | Appearance, Minimal Pairs create | source `Divider` rows | separator rows | API adopted in `.10` (`Divider` with `ColorLight`/`ColorDark` in Reading and Scene); pair p10-reading-seoulpop-dark shows the change (progress — not accepted). |
 | System search field and navigation subtitle | Vocabulary list, Skills, Minimal Pairs | `App/ApplicationScene.Library.cs`, `Features/Vocabulary/*` | `VocabularyListComponent.cs`, `SkillsComponents.cs`, `MinimalPairsComponents.cs` | API adopted in `.8`. The search placement and behavior still differ; see "Package `.8` pairs". |
 | Completed plan card: title struck through at 0.75 opacity | Study dashboard | `Features/Dashboard/PlanCardView.cs:36` | `DashboardSections.cs:257` | API adopted in `.9` (`Strikethrough`, `Opacity`); pairs dashboard-seoulpop-dark, -light, -dark-150 and dashboard-sketchy-dark show the change (progress — not accepted). |
 | Pinned footer, waveform, flow layout | Reading, Shadowing | `Features/Activities/ShadowingScreen.cs`, `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs`, `ShadowingComponent.cs` | API adopted in `.9` (`BottomInset`, `Waveform`, `Flow`); pairs reading-seoulpop-dark and shadowing-seoulpop-dark show the footer and flow (progress — not accepted). The waveform shows only when audio loads; the isolated API speech endpoint fails, so the waveform is not verified. |
 | Sideways badge row | Vocabulary word | source `HorizontalGrid` | `VocabularyWordComponent.cs:655` (`HScroll`) | API adopted in `.8`; no new pair captured. |
-| File importer (document picker) for a vocabulary file | Resource add/edit, Import Content | `Features/LearningResources/LearningResourcesCoordinator.cs:285-302` (`ChooseFile`), `:497-525` (`OnSheetDismissed`), `:615-637` (`OnFileImporter*`), `:1506-1533` (`ImportVocabularyFileAsync`); `App/ApplicationScene.cs:700-703,766-767` (`Views.FileImporter`) | `ResourceFormComponent.cs`, `ImportContentComponent.cs` (no file row) | Runtime request: a `FileImporter` node (`IsPresented`, allowed content types, `Selected(byte[], fileName)`, `Dismissed`). No UIKit work-around and no placeholder row is used. |
-| `TextField` submit callback | Resource quick-add words | `Features/LearningResources/LearningResourcesCoordinator.cs:381,399` | `ResourceFormComponent.cs` | Runtime request: `TextField.Submitted`. |
-| Scroll closes the keyboard | Resource form | `Features/LearningResources/LearningResourceView.cs:228` | `ResourceFormComponent.cs` | Runtime request: `ScrollDismissesKeyboard` on `Form`/`Scroll`. |
+| File importer (document picker) for a vocabulary file | Resource add/edit, Import Content | `Features/LearningResources/LearningResourcesCoordinator.cs:285-302` (`ChooseFile`), `:497-525` (`OnSheetDismissed`), `:615-637` (`OnFileImporter*`), `:1506-1533` (`ImportVocabularyFileAsync`); `App/ApplicationScene.cs:700-703,766-767` (`Views.FileImporter`) | `ResourceFormComponent.cs`, `NextResourcesBrowser.cs` | API adopted in `.11`; pairs p11-file-import-picker and p11-file-import-txt-result show the change (progress — not accepted). The source opens the chooser in the bulk sheet `onDismiss`; Next `Sheet.Dismissed` fires only for a user dismiss, so Next closes the sheet and presents the chooser in one update. |
+| `TextField` submit callback | Resource quick-add words | `Features/LearningResources/LearningResourcesCoordinator.cs:381,399` | `ResourceFormComponent.cs` | API adopted in `.10` (`TextField.Submitted`) for Scene, Quiz and Register; pairs p10-scene-return-* show the change (progress — not accepted). The quick-add words field is a page search; it still needs a search submit callback (not in `.10`). |
+| Scroll closes the keyboard | Resource form | `Features/LearningResources/LearningResourceView.cs:228` | `ResourceFormComponent.cs` | API adopted in `.11`; pairs p11-resource-scroll-dismiss-keyboard and p11-resource-scroll-dismiss-dragged show the change (progress — not accepted). |
 | Merge all / Resolve centered | Vocabulary duplicates | `Features/Vocabulary/VocabularyDuplicatesView.cs:91` | `VocabularyDuplicatesComponent.cs` | marker removed in the `.8` adoption; no new pair captured. |
 
 Not ported on Next yet (product scope, not a runtime gap):
