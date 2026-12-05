@@ -172,7 +172,7 @@ else
 
         @if (HasActiveFilters)
         {
-            <button class="btn btn-ss-secondary" @onclick="ClearFilters" title="Clear all filters">
+            <button class="btn btn-ss-secondary" @onclick="ClearFilters" title="@Localize["Vocabulary_ClearFilters"]">
                 <i class="bi bi-x-lg"></i>
             </button>
         }
@@ -199,9 +199,9 @@ else
     <div class="d-none d-md-flex gap-2 mb-4 flex-wrap">
         <select class="form-select form-control-ss" style="max-width: 160px;"
                 value="@CurrentAssociation" @onchange="OnAssociationDropdown">
-            <option value="">All Words</option>
-            <option value="associated">Associated</option>
-            <option value="orphaned">Orphaned</option>
+            <option value="">@Localize["Vocabulary_AllWords"]</option>
+            <option value="associated">@Localize["Vocabulary_Associated"]</option>
+            <option value="orphaned">@Localize["Vocabulary_Orphaned"]</option>
         </select>
 
         <select class="form-select form-control-ss" style="max-width: 160px;"
@@ -214,17 +214,17 @@ else
 
         <select class="form-select form-control-ss" style="max-width: 160px;"
                 value="@CurrentStatus" @onchange="OnStatusDropdown">
-            <option value="">All Status</option>
-            <option value="known">Known</option>
-            <option value="learning">Learning</option>
-            <option value="unknown">Unknown</option>
+            <option value="">@Localize["Vocabulary_AllStatus"]</option>
+            <option value="known">@Localize["Vocabulary_Known"]</option>
+            <option value="learning">@Localize["Vocabulary_Learning"]</option>
+            <option value="unknown">@Localize["Vocabulary_Unknown"]</option>
         </select>
 
         @if (availableResources.Count > 0)
         {
             <select class="form-select form-control-ss" style="max-width: 220px;"
                     value="@CurrentResource" @onchange="OnResourceDropdown">
-                <option value="">All Resources</option>
+                <option value="">@Localize["Vocabulary_AllResources"]</option>
                 @foreach (var r in availableResources)
                 {
                     <option value="@r.Title">@TruncateTitle(r.Title, 30)</option>
@@ -236,7 +236,7 @@ else
         {
             <select class="form-select form-control-ss" style="max-width: 160px;"
                     value="@CurrentTag" @onchange="OnTagDropdown">
-                <option value="">All Tags</option>
+                <option value="">@Localize["Vocabulary_AllTags"]</option>
                 @foreach (var tag in availableTags)
                 {
                     <option value="@tag">@tag</option>
@@ -248,7 +248,7 @@ else
         {
             <select class="form-select form-control-ss" style="max-width: 160px;"
                     value="@CurrentLemma" @onchange="OnLemmaDropdown">
-                <option value="">All Lemmas</option>
+                <option value="">@Localize["Vocabulary_AllLemmas"]</option>
                 @foreach (var lemma in availableLemmas)
                 {
                     <option value="@lemma">@lemma</option>
@@ -260,7 +260,7 @@ else
         {
             <select class="form-select form-control-ss" style="max-width: 160px;"
                     value="@CurrentLanguage" @onchange="OnLanguageDropdown">
-                <option value="">All Languages</option>
+                <option value="">@Localize["Vocabulary_AllLanguages"]</option>
                 @foreach (var lang in availableLanguages)
                 {
                     <option value="@lang">@lang</option>
@@ -283,7 +283,7 @@ else
          style="height: auto; max-height: 85vh; border-radius: 1rem 1rem 0 0;">
         <div class="offcanvas-header border-bottom">
             <h5 class="offcanvas-title" id="vocabFilterPanelLabel">
-                <i class="bi bi-funnel me-2"></i>Filters
+                <i class="bi bi-funnel me-2"></i>@Localize["Vocabulary_Filters"]
                 @if (ActiveFilterCount > 0)
                 {
                     <span class="badge bg-primary ms-2">@ActiveFilterCount</span>
@@ -294,17 +294,17 @@ else
         <div class="offcanvas-body">
             <div class="d-flex flex-column gap-3">
                 <div>
-                    <label class="form-label fw-semibold">Association</label>
+                    <label class="form-label fw-semibold">@Localize["Vocabulary_Association"]</label>
                     <select class="form-select form-control-ss"
                             value="@CurrentAssociation" @onchange="OnAssociationDropdown">
-                        <option value="">All Words</option>
-                        <option value="associated">Associated</option>
-                        <option value="orphaned">Orphaned</option>
+                        <option value="">@Localize["Vocabulary_AllWords"]</option>
+                        <option value="associated">@Localize["Vocabulary_Associated"]</option>
+                        <option value="orphaned">@Localize["Vocabulary_Orphaned"]</option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="form-label fw-semibold">Type</label>
+                    <label class="form-label fw-semibold">@Localize["NativeResources_TypeFilter"]</label>
                     <select class="form-select form-control-ss"
                             value="@CurrentType" @onchange="OnTypeDropdown">
                         <option value="">@Localize["Vocabulary_FilterTypeAll"]</option>
@@ -315,23 +315,23 @@ else
                 </div>
 
                 <div>
-                    <label class="form-label fw-semibold">Status</label>
+                    <label class="form-label fw-semibold">@Localize["Vocabulary_StatusLabel"]</label>
                     <select class="form-select form-control-ss"
                             value="@CurrentStatus" @onchange="OnStatusDropdown">
-                        <option value="">All Status</option>
-                        <option value="known">Known</option>
-                                    <option value="learning">Learning</option>
-                        <option value="unknown">Unknown</option>
+                        <option value="">@Localize["Vocabulary_AllStatus"]</option>
+                        <option value="known">@Localize["Vocabulary_Known"]</option>
+                                    <option value="learning">@Localize["Vocabulary_Learning"]</option>
+                        <option value="unknown">@Localize["Vocabulary_Unknown"]</option>
                     </select>
                 </div>
 
                 @if (availableResources.Count > 0)
                 {
                     <div>
-                        <label class="form-label fw-semibold">Resource</label>
+                        <label class="form-label fw-semibold">@Localize["Vocabulary_ResourceLabel"]</label>
                         <select class="form-select form-control-ss"
                                 value="@CurrentResource" @onchange="OnResourceDropdown">
-                            <option value="">All Resources</option>
+                            <option value="">@Localize["Vocabulary_AllResources"]</option>
                             @foreach (var r in availableResources)
                             {
                                 <option value="@r.Title">@TruncateTitle(r.Title, 40)</option>
@@ -343,10 +343,10 @@ else
                 @if (availableTags.Count > 0)
                 {
                     <div>
-                        <label class="form-label fw-semibold">Tag</label>
+                        <label class="form-label fw-semibold">@Localize["Vocabulary_TagLabel"]</label>
                         <select class="form-select form-control-ss"
                                 value="@CurrentTag" @onchange="OnTagDropdown">
-                            <option value="">All Tags</option>
+                            <option value="">@Localize["Vocabulary_AllTags"]</option>
                             @foreach (var tag in availableTags)
                             {
                                 <option value="@tag">@tag</option>
@@ -358,10 +358,10 @@ else
                 @if (availableLemmas.Count > 0)
                 {
                     <div>
-                        <label class="form-label fw-semibold">Lemma</label>
+                        <label class="form-label fw-semibold">@Localize["Vocabulary_LemmaLabel"]</label>
                         <select class="form-select form-control-ss"
                                 value="@CurrentLemma" @onchange="OnLemmaDropdown">
-                            <option value="">All Lemmas</option>
+                            <option value="">@Localize["Vocabulary_AllLemmas"]</option>
                             @foreach (var lemma in availableLemmas)
                             {
                                 <option value="@lemma">@lemma</option>
@@ -373,10 +373,10 @@ else
                 @if (availableLanguages.Count > 0)
                 {
                     <div>
-                        <label class="form-label fw-semibold">Language</label>
+                        <label class="form-label fw-semibold">@Localize["Vocabulary_LanguageLabel"]</label>
                         <select class="form-select form-control-ss"
                                 value="@CurrentLanguage" @onchange="OnLanguageDropdown">
-                            <option value="">All Languages</option>
+                            <option value="">@Localize["Vocabulary_AllLanguages"]</option>
                             @foreach (var lang in availableLanguages)
                             {
                                 <option value="@lang">@lang</option>
@@ -401,7 +401,7 @@ else
             {
                 <div class="mt-4 pt-3 border-top">
                     <button class="btn btn-ss-secondary w-100" @onclick="ClearFilters">
-                        <i class="bi bi-x-lg me-1"></i> Clear All Filters
+                        <i class="bi bi-x-lg me-1"></i> @Localize["Vocabulary_ClearAllFilters"]
                     </button>
                 </div>
             }

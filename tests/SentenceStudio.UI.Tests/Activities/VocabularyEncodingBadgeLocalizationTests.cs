@@ -59,6 +59,28 @@ public sealed class VocabularyEncodingBadgeLocalizationTests
             text.Should().NotMatchRegex($@"\b{english}\b");
     }
 
+    /// <summary>
+    /// Issue 562: the rest of the filter bar and the small screen's panel (status, resource, tag,
+    /// lemma, language, association, and the panel's labels) were English literals.
+    /// </summary>
+    [Fact]
+    public async Task InKorean_TheRestOfTheFilterBarAndPanel_IsKorean()
+    {
+        await using var fixture = await SeededFixtureAsync("ko", new ViewportJs());
+        var (id, _) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        var text = fixture.Renderer.RenderedText(id);
+
+        string[] english = ["All Status", "Known", "Learning", "Unknown", "All Resources", "All Tags",
+            "All Lemmas", "All Languages", "All Words", "Associated", "Orphaned", "Association", "Type",
+            "Status", "Resource", "Tag", "Lemma", "Language", "Filters"];
+        foreach (var word in english)
+            text.Should().NotMatchRegex($@"\b{word}\b", "the filter's {0} is drawn in Korean", word);
+        text.Should().Contain("모든 상태").And.Contain("알고 있음").And.Contain("학습 중")
+            .And.Contain("모든 단어").And.Contain("연결됨").And.Contain("고아 단어")
+            .And.Contain("모든 리소스").And.Contain("필터");
+    }
+
     [Fact]
     public async Task InEnglish_TheBadgesAndTheFilter_KeepTheirWords()
     {
