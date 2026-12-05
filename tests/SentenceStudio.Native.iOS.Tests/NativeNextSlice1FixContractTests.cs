@@ -167,6 +167,16 @@ public sealed class NativeNextSlice1FixContractTests
     }
 
     [Fact]
+    public void SettingsFeedback_ShowsOnlyOnVoiceQuiz()
+    {
+        // Source SettingsView.cs:267-277: only the Voice & Quiz page shows the saved feedback.
+        var appearance = Source("Next/AppearanceComponent.cs");
+        Assert.DoesNotContain("FeedbackKey", appearance);
+        Assert.DoesNotContain("native.settings.appearance.feedback", appearance);
+        Assert.Contains("native.settings.quiz.feedback", Source("Next/QuizSettingsComponent.cs"));
+    }
+
+    [Fact]
     public void SettingsRows_StayEnabled_AndOpenOnlyWhenLibraryNavigationIsNotBlocked()
     {
         var app = Source("Next/NextAppComponent.cs");

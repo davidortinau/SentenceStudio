@@ -113,12 +113,6 @@ internal sealed class AppearanceComponent(
                 ],
             },
         };
-        if (state.FeedbackKey is { } feedback)
-            sections.Add(new Section("native.settings.appearance.section.feedback")
-            {
-                Children = [style.Text("native.settings.appearance.feedback", text(feedback),
-                    SourceTextRole.Body1, NextTextTone.Danger)]
-            });
         return NextFormPage.Screen(new Form(NextFormPage.FormId)
         {
             TitleDisplayMode = "inline",
