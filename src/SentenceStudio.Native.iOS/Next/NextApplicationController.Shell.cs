@@ -36,6 +36,13 @@ internal sealed partial class NextApplicationController
     {
         if (!HasAuthenticatedShell || SelectedTab == tab)
             return;
+        // Source ApplicationScene: Sam's slot opens Sam over the current tab and is never selected.
+        if (tab == SamTab)
+        {
+            OpenSamFromTab();
+            Publish();
+            return;
+        }
         SelectedTab = tab is SettingsTab or LibraryTab ? tab : StudyTab;
         if (SelectedTab == LibraryTab)
             OnLibrarySelected();

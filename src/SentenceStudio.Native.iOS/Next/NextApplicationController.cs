@@ -228,6 +228,7 @@ internal sealed partial class NextApplicationController : IDisposable
             CloseSettingsPages(force: true);
             CloseLibrary();
             CloseStudy();
+            ClearSamForAccountBoundary();
         }
         else
             StartDashboardIfNeeded();
@@ -362,6 +363,7 @@ internal sealed partial class NextApplicationController : IDisposable
         CloseLibrary();
         ReleaseActivity();
         CloseQuiz();
+        ReleaseSam();
         if (_dashboard is not null)
             _dashboard.StateChanged -= OnDashboardChanged;
         if (_auth is not null)

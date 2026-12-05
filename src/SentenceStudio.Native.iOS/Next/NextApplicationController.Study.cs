@@ -42,6 +42,8 @@ internal sealed partial class NextApplicationController
         Dashboard = new(NativePhase.Loading);
         Publish();
         Dashboard = await _dashboard.LoadAfterSignInAsync(_lifetime.Token);
+        // Source ApplicationController.cs:332: Sam's availability and persona name after sign-in.
+        RunSam(sam => sam.RefreshAvailabilityAsync(_lifetime.Token));
     }
 
     private void StartDashboardIfNeeded()

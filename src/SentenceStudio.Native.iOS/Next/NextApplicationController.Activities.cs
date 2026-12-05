@@ -27,8 +27,10 @@ internal static class NextActivities
 {
     // Waits for slices 5-8: the other routes in NativeActivityCatalog.
     internal static bool Supports(PlanActivityType type) =>
-        NativeActivityCatalog.ForPlanType(type)?.Route
-            is NativeActivityCatalog.Reading or NativeActivityCatalog.Shadowing
+        NativeActivityCatalog.ForPlanType(type)?.Route is { } route && SupportsRoute(route);
+
+    internal static bool SupportsRoute(string route) =>
+        route is NativeActivityCatalog.Reading or NativeActivityCatalog.Shadowing
             or NativeActivityCatalog.Scene or NativeActivityCatalog.VideoWatching;
 
     internal static INextActivity? Create(string route, NextActivityHost host) => route switch

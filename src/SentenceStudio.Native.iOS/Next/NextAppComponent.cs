@@ -33,6 +33,8 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly ImportContentComponent _importContent;
     private readonly YouTubeImportComponent _youTubeImport;
     private readonly YouTubeChannelComponent _youTubeChannel;
+    private readonly SamComponent _sam;
+    private readonly SamSettingsComponent _samSettings;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -68,6 +70,8 @@ internal sealed class NextAppComponent : Component, IDisposable
         _importContent = new ImportContentComponent(controller);
         _youTubeImport = new YouTubeImportComponent(controller);
         _youTubeChannel = new YouTubeChannelComponent(controller);
+        _sam = new SamComponent(controller);
+        _samSettings = new SamSettingsComponent(controller);
         controller.Changed += OnChanged;
     }
 
@@ -104,11 +108,14 @@ internal sealed class NextAppComponent : Component, IDisposable
     };
 
     // Source ApplicationScene.InstallTabs: Study, Library and Settings in a tab bar, each with its
-    // own navigation path. Sam joins the bar in its slice.
-    private Tabs Shell()
+    // own navigation path, and Sam's slot (search role, trailing on iOS 26). A tap on Sam's slot
+    // opens his panel over the current tab, which stays selected. The slot's alert gives the
+    // answer when Sam does not open. The keys stay the same on every render.
+    private Alert Shell()
     {
         var text = NextApplicationController.Text;
-        return new Tabs("native.shell")
+        var state = _controller.SamState;
+        var tabs = new Tabs("native.shell")
         {
             Selection = _controller.SelectedTab,
             Style = "tabBarOnly",
@@ -128,7 +135,51 @@ internal sealed class NextAppComponent : Component, IDisposable
                 {
                     Title = text("Settings_Title"), Symbol = "gearshape", Children = [SettingsStack()]
                 },
+                // Waits for Next runtime: Tab.BadgeCount for the unread notices on Sam's slot
+                // (App/ApplicationScene.Sam.cs:141).
+                new Tab(NextApplicationController.SamTab)
+                {
+                    Title = _controller.SamPersona,
+                    Symbol = "bubble.left.and.bubble.right.fill",
+                    Role = "search",
+                    Hidden = !_controller.IsSamSlotShown,
+                    Children = [new VStack("native.tab.sam.content")],
+                },
             ],
+        };
+        var sheet = new Sheet("native.sam.sheet")
+        {
+            Destination = _controller.IsSamPresented ? new ComponentHost("native.sam.host", _sam) : null,
+            // Source SamDetent: a compact panel is a part-height sheet; expanded is full height.
+            Detents = state.Size == NativeSamPanelSize.Compact ? "fraction:0.6" : "large",
+            Dismissed = reason =>
+            {
+                if (!NextPresentation.ByApp(reason) && _controller.SamState.IsOpen)
+                    _controller.CloseSam();
+            },
+            Children = [tabs],
+        };
+        // Source ApplicationScene: the slot's alert (Close) and, while the check is slow, its
+        // Cancel. Waits for Next runtime: a blocking overlay with Cancel over the whole app for
+        // the slow slot check (App/ApplicationScene.cs:336-341); the alert stands in for it.
+        var checking = _controller.SamSlotPhase == NextSamSlotPhase.CheckingShown;
+        return new Alert("native.tab.sam.unavailable")
+        {
+            Title = _controller.SamSlotNoticeText,
+            IsPresented = _controller.IsSamSlotNoticePresented,
+            Actions =
+            [
+                checking
+                    ? new DialogAction { Identifier = "cancel", Title = text("Common_Cancel"), Role = "cancel" }
+                    : new DialogAction { Identifier = "close", Title = text("Common_Close") },
+            ],
+            Selected = _ => _controller.DismissSamSlotNotice(),
+            Dismissed = reason =>
+            {
+                if (!NextPresentation.ByApp(reason))
+                    _controller.DismissSamSlotNotice();
+            },
+            Children = [sheet],
         };
     }
 
@@ -407,7 +458,12 @@ internal sealed class NextAppComponent : Component, IDisposable
         var children = new List<Element>
         {
             NextStyle.Glyph(id + ".icon", symbol),
-            style.Text(id + ".title", title, SourceTextRole.Body1),
+            new Surface(id + ".titlebox")
+            {
+                Alignment = "leading",
+                LayoutPriority = 1,
+                Children = [style.Text(id + ".title", title, SourceTextRole.Body1)],
+            },
             new Spacer(id + ".spacer"),
         };
         if (!string.IsNullOrEmpty(count))
@@ -420,6 +476,16 @@ internal sealed class NextAppComponent : Component, IDisposable
             Children = [new HStack(id + ".label") { Children = [.. children] }],
         };
     }
+
+    // Source SettingsView.Sidebar: the Learning Coach row between Learning mode and About.
+    private Section[] CoachSection() => _controller.IsSamSlotShown
+        ? [new Section("native.settings.coach.section")
+        {
+            Children = [NavRow("native.settings.row.coach", "bubble.left.and.bubble.right",
+                NextApplicationController.Text("Coach_SettingsSection"), _controller.OpenSamSettings,
+                enabled: !_controller.IsBusy)],
+        }]
+        : [];
 
     private NavigationStack SettingsStack()
     {
@@ -449,6 +515,7 @@ internal sealed class NextAppComponent : Component, IDisposable
                             NavRow("native.settings.row.learning-mode", "slider.horizontal.3", text("LearningMode_Title"), _controller.OpenLearningMode, enabled: !_controller.IsBusy),
                         ],
                     },
+                    .. CoachSection(),
                     new Section("native.settings.about.section")
                     {
                         Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, enabled: !_controller.IsBusy)],
@@ -463,6 +530,7 @@ internal sealed class NextAppComponent : Component, IDisposable
                 NativeSettingsPage.VoiceQuiz => [new ComponentHost("native.settings.host", _quiz)],
                 NativeSettingsPage.LearningMode =>
                     [new ComponentHost("native.settings.learning-mode.host", _learningMode)],
+                NativeSettingsPage.Coach => [new ComponentHost("native.settings.coach.host", _samSettings)],
                 NativeSettingsPage.About => [new ComponentHost("native.settings.about.host", _about)],
                 _ => [],
             },
@@ -594,8 +662,13 @@ internal sealed class NextAppComponent : Component, IDisposable
                 case NativeSettingsPage.VoiceQuiz: _quiz.Render("settings"); break;
                 case NativeSettingsPage.Profile: _profile.Render("profile"); break;
                 case NativeSettingsPage.LearningMode: _learningMode.Render("learning-mode"); break;
+                case NativeSettingsPage.Coach: _samSettings.Render("coach"); break;
                 case NativeSettingsPage.About: _about.Render("about"); break;
             }
+            if (_controller.IsSamPresented)
+                _sam.Render("sam");
+            else
+                _sam.Dismissed();
             if (_controller.Skills is { } skills)
             {
                 _skillsList.Render("skills");
