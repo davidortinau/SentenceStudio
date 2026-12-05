@@ -3148,6 +3148,10 @@ For example: {0} ...</value>
     <value>Association</value>
     <comment>Filter section label</comment>
   </data>
+  <data name="Vocabulary_TypeLabel" xml:space="preserve">
+    <value>Type</value>
+    <comment>Filter section label</comment>
+  </data>
   <data name="Vocabulary_StatusLabel" xml:space="preserve">
     <value>Status</value>
     <comment>Filter section label</comment>

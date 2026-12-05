@@ -3121,6 +3121,10 @@
     <value>연결</value>
     <comment>Filter section label</comment>
   </data>
+  <data name="Vocabulary_TypeLabel" xml:space="preserve">
+    <value>유형</value>
+    <comment>Filter section label</comment>
+  </data>
   <data name="Vocabulary_StatusLabel" xml:space="preserve">
     <value>상태</value>
     <comment>Filter section label</comment>

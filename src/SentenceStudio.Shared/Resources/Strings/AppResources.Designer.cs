@@ -18284,6 +18284,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Type.
+        /// </summary>
+        internal static string Vocabulary_TypeLabel {
+            get {
+                return ResourceManager.GetString("Vocabulary_TypeLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Unknown.
         /// </summary>
         internal static string Vocabulary_Unknown {
