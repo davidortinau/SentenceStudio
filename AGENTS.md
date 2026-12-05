@@ -101,6 +101,10 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - Work on a branch. Code review before every push, its findings fixed. Push only after the
   Captain approves. "Merge to main" or "ship it" means merge directly to `main`, no PR unless
   asked; autonomous issue work delivers through a PR.
+- Start work from current `origin/main`, and when a branch merges move its checkout off it:
+  `git fetch origin`, then `git switch --detach origin/main` or a new branch from `origin/main`.
+  A session-start warning (`scripts/checkout-currency-hint.sh`) says when a checkout's rule files
+  are behind; update it before other work and read the changed rules again.
 - Never rewrite history, force-push, amend, discard uncommitted changes, or use a bare
   `git stash` (denied in `.claude/settings.json`).
 

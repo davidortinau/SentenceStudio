@@ -38,5 +38,18 @@
       "Bash(./scripts/ios-phone.sh * --yes*)",
       "Bash(bash scripts/ios-phone.sh * --yes*)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/checkout-currency-hint.sh --hook \"$CLAUDE_PROJECT_DIR\" 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
