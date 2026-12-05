@@ -89,7 +89,7 @@
         }
         else
         {
-            <select class="form-select form-control-ss" @bind="selectedVoiceId">
+            <select id="voice" class="form-select form-control-ss" @bind="selectedVoiceId" @bind:after="StoreVoice">
                 @foreach (var voice in availableVoices)
                 {
                     <option value="@voice.Id">@voice.Name</option>
@@ -112,27 +112,27 @@
     </div>
 
     <div class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" id="autoplay" @bind="quizAutoplay" />
+        <input class="form-check-input" type="checkbox" id="autoplay" @bind="quizAutoplay" @bind:after="StoreAutoplay" />
         <label class="form-check-label ss-body2" for="autoplay">@Localize["Settings_AutoplayAudio"]</label>
     </div>
 
     <div class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" id="showMnemonic" @bind="quizShowMnemonic" />
+        <input class="form-check-input" type="checkbox" id="showMnemonic" @bind="quizShowMnemonic" @bind:after="StoreShowMnemonic" />
         <label class="form-check-label ss-body2" for="showMnemonic">@Localize["Settings_ShowMnemonics"]</label>
     </div>
 
     <div class="mb-3 mt-3">
         <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_PromptModalitiesLabel"]</label>
         <div class="form-check form-switch mb-2">
-            <input class="form-check-input" type="checkbox" id="useTextPrompt" @bind="quizUseTextPrompt" />
+            <input class="form-check-input" type="checkbox" id="useTextPrompt" @bind="quizUseTextPrompt" @bind:after="StoreModalities" />
             <label class="form-check-label ss-body2" for="useTextPrompt">@Localize["Settings_TextModality"]</label>
         </div>
         <div class="form-check form-switch mb-2">
-            <input class="form-check-input" type="checkbox" id="useAudioPrompt" @bind="quizUseAudioPrompt" />
+            <input class="form-check-input" type="checkbox" id="useAudioPrompt" @bind="quizUseAudioPrompt" @bind:after="StoreModalities" />
             <label class="form-check-label ss-body2" for="useAudioPrompt">@Localize["Settings_AudioModality"]</label>
         </div>
         <div class="form-check form-switch mb-2">
-            <input class="form-check-input" type="checkbox" id="usePhotoPrompt" @bind="quizUsePhotoPrompt" />
+            <input class="form-check-input" type="checkbox" id="usePhotoPrompt" @bind="quizUsePhotoPrompt" @bind:after="StoreModalities" />
             <label class="form-check-label ss-body2" for="usePhotoPrompt">@Localize["Settings_PhotoModality"]</label>
         </div>
         <div class="ss-caption1 text-secondary-ss">@Localize["Settings_ModalitiesHelp"]</div>
@@ -142,8 +142,8 @@
         <label class="form-label ss-body2 text-secondary-ss">
             @string.Format(Localize["Settings_AutoAdvanceDurationLabel"], quizAutoAdvanceDuration)
         </label>
-        <input type="range" class="form-range" min="1" max="10" step="0.5"
-               @bind="quizAutoAdvanceDuration" @bind:event="oninput" />
+        <input type="range" id="autoAdvance" class="form-range" min="1" max="10" step="0.5"
+               @bind="quizAutoAdvanceDuration" @bind:event="oninput" @bind:after="StoreAutoAdvance" />
     </div>
 
     <button class="btn btn-ss-primary" @onclick="SavePreferences">@Localize["Settings_SavePreferences"]</button>
@@ -463,23 +463,19 @@
 
     private async Task OnLanguageChanged()
     {
+        // Show this language's own stored voice, not the previous language's selection.
+        selectedVoiceId = VoicePrefs.GetVoiceForLanguage(selectedLanguage) ?? "";
         await LoadVoicesAsync();
     }
 
+    // Every control stores its own value as it changes, so leaving the page never drops a change
+    // the learner made. Save Preferences stays, writing them all again and confirming with a toast.
     private void SavePreferences()
     {
-        if (!quizUseTextPrompt && !quizUseAudioPrompt && !quizUsePhotoPrompt)
-        {
-            quizUseTextPrompt = true;
-            Toast.ShowInfo($"{Localize["Settings_ModalityRequired"]}");
-        }
-
+        StoreModalities();
         QuizPrefs.DisplayDirection = quizDirection;
         QuizPrefs.AutoPlayVocabAudio = quizAutoplay;
         QuizPrefs.ShowMnemonicImage = quizShowMnemonic;
-        QuizPrefs.UseTextPrompt = quizUseTextPrompt;
-        QuizPrefs.UseAudioPrompt = quizUseAudioPrompt;
-        QuizPrefs.UsePhotoPrompt = quizUsePhotoPrompt;
         QuizPrefs.AutoAdvanceDuration = (int)(quizAutoAdvanceDuration * 1000);
         VoicePrefs.SetVoiceForLanguage(selectedLanguage, selectedVoiceId);
         Toast.ShowSuccess($"{Localize["Settings_PreferencesSaved"]}");
@@ -488,6 +484,29 @@
     private void SetQuizDirection(string direction)
     {
         quizDirection = direction;
+        QuizPrefs.DisplayDirection = direction;
+    }
+
+    private void StoreAutoplay() => QuizPrefs.AutoPlayVocabAudio = quizAutoplay;
+
+    private void StoreShowMnemonic() => QuizPrefs.ShowMnemonicImage = quizShowMnemonic;
+
+    private void StoreAutoAdvance() => QuizPrefs.AutoAdvanceDuration = (int)(quizAutoAdvanceDuration * 1000);
+
+    private void StoreVoice() => VoicePrefs.SetVoiceForLanguage(selectedLanguage, selectedVoiceId);
+
+    // A quiz needs at least one way to show its prompt: with all three off, text goes back on.
+    private void StoreModalities()
+    {
+        if (!quizUseTextPrompt && !quizUseAudioPrompt && !quizUsePhotoPrompt)
+        {
+            quizUseTextPrompt = true;
+            Toast.ShowInfo($"{Localize["Settings_ModalityRequired"]}");
+        }
+
+        QuizPrefs.UseTextPrompt = quizUseTextPrompt;
+        QuizPrefs.UseAudioPrompt = quizUseAudioPrompt;
+        QuizPrefs.UsePhotoPrompt = quizUsePhotoPrompt;
     }
 
     private async Task HarvestExampleSentences()
