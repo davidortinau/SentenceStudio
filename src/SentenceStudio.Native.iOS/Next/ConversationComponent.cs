@@ -635,15 +635,10 @@ internal sealed class ConversationComponent : Component, INextActivity
                                 style.Text(NativeConversationAccess.VoiceStatus, status, SourceTextRole.Body2),
                             ],
                         },
-                        new Progress(NativeConversationAccess.VoiceLevel)
-                        {
-                            Title = string.Empty,
-                            Value = state.Voice == NativeConversationVoice.Listening ? state.MicLevel : 0,
-                            Total = 1,
-                            TintLight = NextRoles.Primary,
-                            TintDark = NextRoles.Primary,
-                            AccessibilityText = Text(NativeConversationText.VoiceListening),
-                        },
+                        // Source ConversationScreen.cs:287-289: a 4 pt bar.
+                        NextStyle.Bar(NativeConversationAccess.VoiceLevel,
+                            state.Voice == NativeConversationVoice.Listening ? state.MicLevel : 0, 1, 4,
+                            completion: false, Text(NativeConversationText.VoiceListening)),
                     ],
                 },
                 PaceMenu(state, style),

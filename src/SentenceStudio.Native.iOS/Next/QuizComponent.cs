@@ -707,15 +707,10 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
         if (state is not { Phase: NativePhase.Feedback, RequiresCorrection: false,
             FeedbackStartedAt: not null, AutoAdvanceDurationMs: > 0 })
             yield break;
-        var tint = controller.Style.Appearance.Primary;
-        yield return new Progress("native.quiz.auto-advance.progress")
-        {
-            Title = Text(NativeText.QuizNext),
-            Value = controller.QuizCountdownElapsedMs(state),
-            Total = state.AutoAdvanceDurationMs,
-            TintLight = tint.Light,
-            TintDark = tint.Dark,
-        };
+        // Source QuizView.cs:208-210: a 3 pt bar.
+        yield return NextStyle.Bar("native.quiz.auto-advance.progress",
+            controller.QuizCountdownElapsedMs(state), state.AutoAdvanceDurationMs, 3,
+            completion: false, Text(NativeText.QuizNext));
     }
 
     private static Element Statistic(string id, int value, string key) =>

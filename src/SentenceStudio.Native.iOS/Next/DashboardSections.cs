@@ -156,15 +156,10 @@ internal static class DashboardSections
             style.Text("native.plan.progress.count", Format("Dashboard_ProgressCounts", state.CompletedCount,
                 state.TotalCount, state.MinutesSpent, state.EstimatedTotalMinutes), SourceTextRole.Small,
                 NextTextTone.Secondary),
-            // Waits for Next runtime: a track colour (source WithProgressTrackColor); see F-16.
-            new Progress("native.plan.progress.track")
-            {
-                AccessibilityText = Text("Dashboard_TodaysProgress"),
-                Value = Math.Clamp(state.CompletedCount, 0, Math.Max(1, state.TotalCount)),
-                Total = Math.Max(1, state.TotalCount),
-                TintLight = NextRoles.Success,
-                TintDark = NextRoles.Success,
-            },
+            // Source TodaysPlanView.cs:94-96: an 8 pt completion bar on the progress track.
+            NextStyle.Bar("native.plan.progress.track",
+                Math.Clamp(state.CompletedCount, 0, Math.Max(1, state.TotalCount)),
+                Math.Max(1, state.TotalCount), 8, completion: true, Text("Dashboard_TodaysProgress")),
         ]);
         if (DashboardChooseOwn.Insight(controller) is { } insight)
             yield return insight;
@@ -179,7 +174,7 @@ internal static class DashboardSections
                 ? $"{card.ResourceTitle} \u00b7 {minutes}" : minutes;
             if (card.VocabDueCount > 0)
                 metadata += " \u00b7 " + Format("Dashboard_VocabDueCount", card.VocabDueCount.Value);
-            yield return PlanCard(style, card, name, metadata,
+            yield return PlanCard(style, card, name, metadata, minutes,
                 () => controller.OpenPlanCard(card.Id),
                 !busy && (card.Activity == PlanActivityType.VocabularyReview
                     || NextActivities.Supports(card.Activity)));
@@ -261,7 +256,7 @@ internal static class DashboardSections
     // metadata, and a chevron; a completed card has a green check, "completed", its title struck
     // through, and the card at 0.75 opacity (source PlanCardView.cs:36,80).
     private static Button PlanCard(NextStyle style, NativePlanCard card, string name, string metadata,
-        Action action, bool enabled)
+        string minutes, Action action, bool enabled)
     {
         var id = $"{NativeAccess.PlanCard}.{card.Id}";
         var lines = new List<Element>
@@ -271,6 +266,11 @@ internal static class DashboardSections
                 strikethrough: card.IsCompleted),
             style.Text(id + ".metadata", metadata, SourceTextRole.Small, NextTextTone.Secondary),
         };
+        // Source PlanCardView.cs:42-49: a started card shows its minutes on a 4 pt bar.
+        if (card.MinutesSpent > 0 && !card.IsCompleted)
+            lines.Add(NextStyle.Bar($"native.plan.card.progress.{card.Id}",
+                Math.Min(card.MinutesSpent, Math.Max(1, card.EstimatedMinutes)),
+                Math.Max(1, card.EstimatedMinutes), 4, completion: false, minutes));
         if (card.IsCompleted)
             lines.Add(style.Text(id + ".completed", Text("PlanSummary_Completed"), SourceTextRole.Small,
                 NextTextTone.Success));

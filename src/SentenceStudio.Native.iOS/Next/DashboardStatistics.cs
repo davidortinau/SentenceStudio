@@ -213,16 +213,9 @@ internal static class DashboardStatistics
                 FlexibleWidth = true,
                 Children = [.. title],
             },
-            // Waits for Next runtime: Progress.Height (source 8 pt) and a track colour
-            // (source WithProgressTrackColor(ProgressTrack)); see the README "Runtime gaps".
-            new Progress(id + ".progress")
-            {
-                Value = Math.Clamp(context.MasteryPercentage, 0, 100),
-                Total = 100,
-                AccessibilityText = context.ContextCode,
-                TintLight = NextRoles.Success,
-                TintDark = NextRoles.Success,
-            },
+            // Source DashboardLearningProgressView.cs:111-113: an 8 pt completion bar.
+            NextStyle.Bar(id + ".progress", Math.Clamp(context.MasteryPercentage, 0, 100), 100, 8,
+                completion: true, context.ContextCode),
             style.Text(id + ".correct", Format("NativeDashboard_NumbersCorrect", context.CorrectCount,
                 context.TotalCount), SourceTextRole.Small, NextTextTone.Secondary),
         ], spacing: SourceUiLayout.ItemGap);

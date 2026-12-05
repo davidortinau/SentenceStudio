@@ -169,14 +169,9 @@ internal sealed class ReadingComponent : Component, INextActivity
         var appearance = style.Appearance;
         var rows = new List<Element> { style.Text(NativeReadingAccess.AudioStatus, message, SourceTextRole.Body2) };
         if (state.AudioProgress > 0)
-            rows.Add(new Progress("native.reading.audio.progress")
-            {
-                Title = message,
-                Value = state.AudioProgress,
-                Total = 1,
-                TintLight = NextRoles.Primary,
-                TintDark = NextRoles.Primary,
-            });
+            // Source ReadingScreen.cs:209: a 4 pt bar.
+            rows.Add(NextStyle.Bar("native.reading.audio.progress", state.AudioProgress, 1, 4,
+                completion: false, message));
         var fill = Mix(appearance.Primary, appearance.BodyBackground, 0.1);
         var border = Mix(appearance.Primary, appearance.BodyBackground, 0.3);
         return new Surface(NativeReadingAccess.AudioBanner)

@@ -127,9 +127,10 @@ Study statistics (found in the dashboard statistics port,
 4. Progress bar height and track color. Source
    `Features/Dashboard/DashboardLearningProgressView.cs:92-125` draws each
    number-context bar 8 pt high with a themed track
-   (`WithProgressTrackColor`). Next `Progress` has neither, so the Next bar is
-   thinner and the track is lighter. Need: `Progress.Height` (double) and
-   `Progress.TrackLight` / `Progress.TrackDark` (color roles).
+   (`WithProgressTrackColor`). Closed in `0.2.0-next.20261204.25`:
+   `NextStyle.Bar` sets `Progress.Height` and `TrackLight` / `TrackDark`
+   (`@track`) with the source heights (plan 8, plan card 4, number context 8,
+   quiz 3, conversation 4, Sam 4, reading 4).
 5. Width of one view. Source `DashboardLearningProgressView.cs:144-158` puts
    the totals ("Total words", "7-day accuracy") in an adaptive stack
    (`WithAdaptiveStack(340)`): side by side when the card is 340 pt or wider,

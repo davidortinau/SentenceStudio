@@ -998,15 +998,9 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
             rows.Add(style.Button("native.sam.activity.cancel", Text("Common_Cancel"),
                 () => controller.SamAct(sam => sam.CancelActivityCountdown()), NextButtonRole.Outline,
                 accessibilityText: Format("Coach_ActivityLaunch_CancelLabel", name)));
-            rows.Add(new Progress("native.sam.activity.countdown")
-            {
-                Title = countdown,
-                Value = remaining,
-                Total = NativeSamPresenter.ActivityCountdownSeconds,
-                TintLight = NextRoles.Primary,
-                TintDark = NextRoles.Primary,
-                AccessibilityText = countdown,
-            });
+            // Source SamView.cs:973-975: a 4 pt bar.
+            rows.Add(NextStyle.Bar("native.sam.activity.countdown", remaining,
+                NativeSamPresenter.ActivityCountdownSeconds, 4, completion: false, countdown));
         }
         else
             rows.Add(new HStack("native.sam.activity.buttons")

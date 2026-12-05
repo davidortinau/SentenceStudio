@@ -472,6 +472,29 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         Size = size,
     };
 
+    /// <summary>
+    /// Source SourceUiStyle.Progress (SourceUiStyle.cs:590-597) on Views.Progress(value, total,
+    /// height, name): a drawn bar of the source height, Success for a completion bar else Primary,
+    /// on the ProgressTrack track (SourceUiAppearance.cs:69).
+    /// </summary>
+    internal static Progress Bar(string key, double value, double total, double height,
+        bool completion, string name)
+    {
+        var tint = completion ? NextRoles.Success : NextRoles.Primary;
+        return new(key)
+        {
+            Title = name,
+            AccessibilityText = name,
+            Value = value,
+            Total = total,
+            Height = height,
+            TintLight = tint,
+            TintDark = tint,
+            TrackLight = NextRoles.Track,
+            TrackDark = NextRoles.Track,
+        };
+    }
+
     /// <summary>The palette role of a text tone, for tinting a symbol like its text.</summary>
     internal static string RoleOf(NextTextTone tone) => tone switch
     {
