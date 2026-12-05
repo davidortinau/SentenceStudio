@@ -980,19 +980,27 @@ else
                 return;
             }
 
-            // Handle resource associations
+            // The word is saved by now. Each link call answers false when it did not save, and the
+            // learner is told rather than shown "saved". A link that went through is recorded as
+            // done, so that saving again retries only what failed.
+            var linksSaved = true;
             if (!string.IsNullOrEmpty(word.Id))
             {
-                foreach (var resourceId in originalResourceIds.Except(selectedResourceIds))
-                    await ResourceRepo.RemoveVocabularyFromResourceAsync(resourceId, word.Id);
+                foreach (var resourceId in originalResourceIds.Except(selectedResourceIds).ToList())
+                {
+                    if (await ResourceRepo.RemoveVocabularyFromResourceAsync(resourceId, word.Id))
+                        originalResourceIds.Remove(resourceId);
+                    else
+                        linksSaved = false;
+                }
 
-                foreach (var resourceId in selectedResourceIds.Except(originalResourceIds))
-                    await ResourceRepo.AddVocabularyToResourceAsync(resourceId, word.Id);
-            }
-            else
-            {
-                foreach (var resourceId in selectedResourceIds)
-                    await ResourceRepo.AddVocabularyToResourceAsync(resourceId, word.Id);
+                foreach (var resourceId in selectedResourceIds.Except(originalResourceIds).ToList())
+                {
+                    if (await ResourceRepo.AddVocabularyToResourceAsync(resourceId, word.Id))
+                        originalResourceIds.Add(resourceId);
+                    else
+                        linksSaved = false;
+                }
             }
 
             // Handle constituents (Phrase/Sentence keep the selected parts; a Word has none).
@@ -1005,7 +1013,14 @@ else
                 var parts = selectedLexicalUnitType == LexicalUnitType.Word
                     ? new List<string>()
                     : selectedConstituents.Select(c => c.Id).ToList();
-                await ResourceRepo.SetPhraseConstituentsForLearnerAsync(word.Id, parts, ActiveUserId);
+                if (!await ResourceRepo.SetPhraseConstituentsForLearnerAsync(word.Id, parts, ActiveUserId))
+                    linksSaved = false;
+            }
+
+            if (!linksSaved)
+            {
+                errorMessage = $"{Localize["VocabWordEdit_LinksNotUpdated"]}";
+                return;
             }
 
             Toast.ShowSuccess(string.IsNullOrEmpty(Id) || Id == "0" ? $"{Localize["VocabWordEdit_AddedSuccess"]}" : $"{Localize["VocabWordEdit_UpdatedSuccess"]}");
