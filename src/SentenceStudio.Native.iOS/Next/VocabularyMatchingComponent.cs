@@ -102,38 +102,33 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
                 break;
         }
         var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
-        // Waits for Next runtime: a titled page that does not scroll (a Title on Surface, or a
-        // Scroll that can turn scrolling off). Surface.FlexibleHeight (.15) can share the height
-        // below the status row between the tile rows only in a bounded page, as the source's
-        // bounded VStack does (Features/Activities/VocabularyMatchingScreen.cs:111-119,186-196),
-        // and only Scroll, Form and Page carry the navigation title. The board is in a Scroll here
-        // and the tiles take their own height.
-        var scroll = new Scroll(NativeMatchingAccess.Screen)
-        {
-            TitleDisplayMode = "inline",
-            TabBarHidden = true,
-            Title = Text(NativeMatchingText.Title),
-            Padding = 0,
-            BackgroundLight = NextRoles.Page,
-            BackgroundDark = NextRoles.Page,
-            Children =
-            [
-                new Surface("native.matching.content")
-                {
-                    Spacing = SourceUiLayout.PageGap,
-                    FlexibleWidth = true,
-                    FrameAlignment = centered ? "center" : "leading",
-                    Alignment = centered ? "center" : "leading",
-                    PaddingTop = 16,
-                    PaddingLeading = gutter,
-                    PaddingTrailing = gutter,
-                    PaddingBottom = 16,
-                    Children = [.. items],
-                },
-            ],
-        };
+        // Source: the playing board is a bounded stack, not a Scroll, so the tile rows share the
+        // height below the status row (Features/Activities/VocabularyMatchingScreen.cs:111-119).
+        // A titled Surface (.16) is that page; the other phases scroll.
+        Element page = state.Phase == NativePhase.Ready
+            ? new Surface(NativeMatchingAccess.Screen)
+            {
+                Title = Text(NativeMatchingText.Title),
+                TitleDisplayMode = "inline",
+                TabBarHidden = true,
+                FillLight = NextRoles.Page,
+                FillDark = NextRoles.Page,
+                FlexibleWidth = true,
+                FlexibleHeight = true,
+                Children = [Content(items, centered, gutter, flexibleHeight: true)],
+            }
+            : new Scroll(NativeMatchingAccess.Screen)
+            {
+                TitleDisplayMode = "inline",
+                TabBarHidden = true,
+                Title = Text(NativeMatchingText.Title),
+                Padding = 0,
+                BackgroundLight = NextRoles.Page,
+                BackgroundDark = NextRoles.Page,
+                Children = [Content(items, centered, gutter, flexibleHeight: false)],
+            };
         // The root stays the same Toolbar on every path; Blocked has no toolbar actions.
-        var toolbar = new List<Element> { scroll };
+        var toolbar = new List<Element> { page };
         if (state.Phase != NativePhase.Blocked)
         {
             toolbar.Add(new ToolbarItem(NativeMatchingAccess.NewGame + ".item")
@@ -177,6 +172,21 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
         return new Toolbar("native.matching.toolbar") { Children = [.. toolbar] };
     }
 
+    private static Surface Content(List<Element> items, bool centered, double gutter, bool flexibleHeight) =>
+        new("native.matching.content")
+        {
+            Spacing = SourceUiLayout.PageGap,
+            FlexibleWidth = true,
+            FlexibleHeight = flexibleHeight,
+            FrameAlignment = centered ? "center" : "leading",
+            Alignment = centered ? "center" : "leading",
+            PaddingTop = 16,
+            PaddingLeading = gutter,
+            PaddingTrailing = gutter,
+            PaddingBottom = 16,
+            Children = [.. items],
+        };
+
     // Source Status: a green check with "matched/total" and a red cross with the misses, 20 apart.
     private static Surface Status(NativeMatchingState state, NextStyle style) => new(NativeMatchingAccess.Status)
     {
@@ -218,44 +228,58 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
         ],
     };
 
-    // Source Grid: equal columns (2 on a phone, 4 from 768), a 4-point gap on a phone. Every tile,
-    // including a hidden native placeholder, takes the same slot so the board keeps its shape.
-    // Above 768 the grid is at most 1100 wide and centred (Features/Activities/VocabularyMatchingScreen.cs:193-195);
-    // VGrid has no MaxWidth, so a Surface carries the cap.
+    // Source Grid: rows of equal columns (2 on a phone, 4 from 768) that share the height below the
+    // status row, a 4-point gap on a phone. Every tile, including a hidden native placeholder,
+    // takes the same slot so the board keeps its shape. Above 768 the grid is at most 1100 wide
+    // and centred (Features/Activities/VocabularyMatchingScreen.cs:173-199).
     private Surface Grid(NativeMatchingState state, NextStyle style)
     {
         var tiles = state.Tiles.IsDefault ? [] : state.Tiles;
+        var columns = Columns(style.ViewportWidth);
         var gap = style.ViewportWidth <= 768 ? 4 : SourceUiLayout.ItemGap;
-        return new Surface(NativeMatchingAccess.Grid + ".frame")
+        var rows = new List<Element>();
+        for (var start = 0; start < tiles.Length; start += columns)
         {
+            var cells = new List<Element>();
+            for (var index = start; index < start + columns; index++)
+                cells.Add(index < tiles.Length
+                    ? Tile(tiles[index], state, style)
+                    : Placeholder($"{NativeMatchingAccess.Grid}.filler{index}"));
+            rows.Add(new Surface($"{NativeMatchingAccess.Grid}.row{start / columns}")
+            {
+                Axis = "horizontal",
+                Spacing = gap,
+                FlexibleWidth = true,
+                FlexibleHeight = true,
+                Children = [.. cells],
+            });
+        }
+        return new Surface(NativeMatchingAccess.Grid)
+        {
+            Spacing = gap,
             FlexibleWidth = true,
+            FlexibleHeight = true,
             MaxWidth = style.ViewportWidth <= 768 ? 0 : WideGridMaxWidth,
             FrameAlignment = "center",
-            Children =
-            [
-                new VGrid(NativeMatchingAccess.Grid)
-                {
-                    Columns = Columns(style.ViewportWidth),
-                    Spacing = gap,
-                    RowSpacing = gap,
-                    Children = [.. tiles.Select(tile => Tile(tile, state, style))],
-                },
-            ],
+            Children = [.. rows],
         };
     }
 
     private const double WideGridMaxWidth = 1100;
 
+    // Hidden native tile: an empty slot of a tile's size with no text or accessibility element.
+    private static Surface Placeholder(string key) => new(key)
+    {
+        FlexibleWidth = true,
+        FlexibleHeight = true,
+        MinHeight = SourceUiLayout.MinimumTouchHeight,
+        AccessibilityHidden = true,
+    };
+
     private Element Tile(NativeMatchingTile tile, NativeMatchingState state, NextStyle style)
     {
-        // Hidden native tile: an empty slot of a tile's size with no text or accessibility element.
         if (!tile.IsVisible && !tile.IsMatched)
-            return new Surface(tile.AccessibilityId)
-            {
-                FlexibleWidth = true,
-                MinHeight = SourceUiLayout.MinimumTouchHeight,
-                AccessibilityHidden = true,
-            };
+            return Placeholder(tile.AccessibilityId);
         var appearance = style.Appearance;
         var foreground = tile.IsSelected ? appearance.OnPrimary
             : tile.IsMatched ? appearance.SecondaryText : appearance.Text;
@@ -268,6 +292,7 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
             Style = "bootstrap",
             IsEnabled = !tile.IsMatched && !state.IsChecking,
             FlexibleWidth = true,
+            FlexibleHeight = true,
             FrameAlignment = "center",
             MinHeight = SourceUiLayout.MinimumTouchHeight,
             PaddingTop = 6,
@@ -280,8 +305,9 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
             BorderLight = border.Light,
             BorderDark = border.Dark,
             BorderWidth = 2,
-            // Source: a matched tile stays at 0.3, so the disabled look adds nothing.
-            DisabledOpacity = 1,
+            // Source build dims every disabled tile to about half (whole board while checking, and
+            // on top of 0.3 for a matched tile); measured in the p16 old-build captures.
+            DisabledOpacity = 0.5,
             Opacity = tile.IsMatched ? 0.3 : 1,
             AccessibilityText = tile.IsMatched ? $"{tile.Text}, {Text(NativeMatchingText.Matched)}" : tile.Text,
             AccessibilitySelected = tile.IsSelected,
