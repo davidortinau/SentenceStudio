@@ -268,12 +268,15 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
     private const double WideGridMaxWidth = 1100;
 
     // Hidden native tile: an empty slot of a tile's size with no text or accessibility element.
+    // An empty Surface has no accessibility element, as the source VStack. Do not set
+    // AccessibilityHidden here: on runtime .17 it gave the tile beside it the full row width as
+    // its accessibility frame, and a tap on that frame hit the other column (parity README,
+    // "Matching accessibility").
     private static Surface Placeholder(string key) => new(key)
     {
         FlexibleWidth = true,
         FlexibleHeight = true,
         MinHeight = SourceUiLayout.MinimumTouchHeight,
-        AccessibilityHidden = true,
     };
 
     private Element Tile(NativeMatchingTile tile, NativeMatchingState state, NextStyle style)
