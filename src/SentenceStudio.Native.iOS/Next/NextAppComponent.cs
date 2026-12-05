@@ -730,6 +730,8 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             IsEnabled = enabled,
             AccessibilitySelected = selected,
+            // Without it, VoiceOver reads the glyph names ("Closed Book, Forward") and drops the title.
+            AccessibilityText = string.IsNullOrEmpty(count) ? title : $"{title}, {count}",
             Action = open,
             Children = [new HStack(id + ".label") { Children = [.. children] }],
         };
@@ -856,6 +858,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             IsEnabled = !_controller.IsBusy,
             AccessibilitySelected = selected,
+            AccessibilityText = pair is null ? name : $"{name}, {pair}",
             Action = _controller.OpenProfile,
             Children = [new HStack(id + ".label")
             {
