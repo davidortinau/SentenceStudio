@@ -63,10 +63,13 @@ public sealed class VocabularyEncodingBadgeLocalizationTests
     /// Issue 562: the rest of the filter bar and the small screen's panel (status, resource, tag,
     /// lemma, language, association, and the panel's labels) were English literals.
     /// </summary>
-    [Fact]
-    public async Task InKorean_TheRestOfTheFilterBarAndPanel_IsKorean()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InKorean_TheRestOfTheFilterBarAndPanel_IsKorean(bool withTagsAndLemmas)
     {
-        await using var fixture = await SeededFixtureAsync("ko", new ViewportJs());
+        // The tag and lemma filters are drawn only when a word has a tag or a lemma.
+        await using var fixture = await SeededFixtureAsync("ko", new ViewportJs(), withTagsAndLemmas);
         var (id, _) = await fixture.Renderer.RenderAsync<VocabularyPage>();
 
         var text = fixture.Renderer.RenderedText(id);
@@ -79,6 +82,33 @@ public sealed class VocabularyEncodingBadgeLocalizationTests
         text.Should().Contain("모든 상태").And.Contain("알고 있음").And.Contain("학습 중")
             .And.Contain("모든 단어").And.Contain("연결됨").And.Contain("고아 단어")
             .And.Contain("모든 리소스").And.Contain("필터");
+        if (withTagsAndLemmas)
+        {
+            // Once in the bar and once in the small screen's panel.
+            foreach (var korean in new[] { "모든 태그", "모든 표제어", "태그", "표제어" })
+                Regex.Matches(text, Regex.Escape(korean)).Count.Should().BeGreaterThanOrEqualTo(2, korean);
+        }
+        else
+        {
+            text.Should().NotContain("모든 태그").And.NotContain("모든 표제어");
+        }
+    }
+
+    [Theory]
+    [InlineData("tag:greeting", "one")]
+    [InlineData("lemma:two-lemma", "two")]
+    public async Task InKorean_TheTagAndLemmaFilters_StillPickTheirWords(string query, string expected)
+    {
+        await using var fixture = await SeededFixtureAsync("ko", new ViewportJs(), withTagsAndLemmas: true);
+        var (_, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        Members.Set(page, "parsedQuery", fixture.Services.GetRequiredService<ISearchQueryParser>().Parse(query));
+        await fixture.Renderer.InvokeAsync(page, "ApplyFilters");
+
+        var shown = new List<string?>();
+        foreach (var item in (IEnumerable)Members.Get<object>(page, "filteredWords"))
+            shown.Add(((VocabularyWord)item.GetType().GetProperty("Word")!.GetValue(item)!).NativeLanguageTerm);
+        shown.Should().Equal(expected);
     }
 
     [Fact]
@@ -120,7 +150,7 @@ public sealed class VocabularyEncodingBadgeLocalizationTests
     /// Three words of the learner's, one for each label: the terms alone (Basic), with a
     /// mnemonic (Good), and with a mnemonic, a picture and audio (Strong).
     /// </summary>
-    private static async Task<ActivityPageFixture> SeededFixtureAsync(string culture, ViewportJs js)
+    private static async Task<ActivityPageFixture> SeededFixtureAsync(string culture, ViewportJs js, bool withTagsAndLemmas = false)
     {
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
@@ -138,6 +168,13 @@ public sealed class VocabularyEncodingBadgeLocalizationTests
             .ExecuteUpdateAsync(set => set
                 .SetProperty(w => w.MnemonicImageUri, "https://example.invalid/three.png")
                 .SetProperty(w => w.AudioPronunciationUri, "https://example.invalid/three.mp3"));
+        if (withTagsAndLemmas)
+        {
+            await db.VocabularyWords.Where(w => w.Id == words[0].Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(w => w.Tags, "greeting"));
+            await db.VocabularyWords.Where(w => w.Id == words[1].Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(w => w.Lemma, "two-lemma"));
+        }
         return fixture;
     }
 
