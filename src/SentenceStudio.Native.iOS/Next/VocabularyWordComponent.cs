@@ -343,6 +343,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         fields.Add(new Picker(Prefix + ".language")
         {
             SystemFont = true,
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
             Title = text("VocabWordEdit_Language"),
             Style = "menu",
             IsEnabled = !state.Saving,
@@ -366,6 +368,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         fields.Add(new Picker(Prefix + ".type")
         {
             SystemFont = true,
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
             Title = text("NativeResources_TypeFilter"),
             Style = "menu",
             IsEnabled = !typeLocked,

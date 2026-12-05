@@ -56,6 +56,8 @@ internal sealed class QuizSettingsComponent(
             new Picker("native.settings.quiz.voice-language")
             {
                 SystemFont = true,
+                TintLight = NextRoles.Primary,
+                TintDark = NextRoles.Primary,
                 Title = text("Settings_LanguageLabel"),
                 Options = NativeQuizSettings.Languages.Select(language =>
                     new PickerOption { Value = language, Title = LanguageName(language) }).ToArray(),
@@ -73,6 +75,8 @@ internal sealed class QuizSettingsComponent(
             voice.Add(new Picker("native.settings.quiz.voice")
             {
                 SystemFont = true,
+                TintLight = NextRoles.Primary,
+                TintDark = NextRoles.Primary,
                 Title = text("Settings_VoiceLabel"),
                 Options = (quiz.VoiceOptions.IsDefaultOrEmpty
                         ? ImmutableArray.Create(new NativeQuizVoiceOption(
@@ -190,6 +194,8 @@ internal sealed class QuizSettingsComponent(
         new($"native.settings.quiz.{key}")
         {
             SystemFont = true,
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
             Title = text(titleKey), IsOn = isOn,
             Changed = value => quizChanged(change(value)),
         };

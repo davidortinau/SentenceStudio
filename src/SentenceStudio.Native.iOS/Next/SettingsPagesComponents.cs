@@ -279,6 +279,8 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
         string selected, Action<string> changed) => new(id)
     {
         SystemFont = true,
+        TintLight = NextRoles.Primary,
+        TintDark = NextRoles.Primary,
         Title = title,
         Style = "menu",
         IsEnabled = enabled,

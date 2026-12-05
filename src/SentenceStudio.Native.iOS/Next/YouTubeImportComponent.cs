@@ -230,6 +230,8 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
         var monitor = new Toggle(id + ".active")
         {
             SystemFont = true,
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
             Title = text(channel.IsActive ? "Import_PauseMonitoring" : "Import_ResumeMonitoring"),
             LabelsHidden = true,
             IsOn = channel.IsActive,
@@ -303,6 +305,8 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
                 children.Add(new Picker(Prefix + ".track")
                 {
                     SystemFont = true,
+                    TintLight = NextRoles.Primary,
+                    TintDark = NextRoles.Primary,
                     Title = text("Import_TranscriptLanguage"),
                     Style = "menu",
                     IsEnabled = !state.IsLoadingTranscript && !state.IsSaving,

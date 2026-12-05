@@ -124,11 +124,46 @@ public sealed class NativeNextSlice1FixContractTests
     {
         var sections = Source("Next/DashboardSections.cs");
         Assert.Contains("style.Text(\"native.plan.streak\"", sections);
-        var progress = SourceSlice.From(sections, "new Progress(\"native.plan.progress.track\")");
-        Assert.Contains("AccessibilityText = Text(\"Dashboard_TodaysProgress\")", progress);
+        var progress = SourceSlice.From(sections, "NextStyle.Bar(\"native.plan.progress.track\"");
+        Assert.Contains("8, completion: true, Text(\"Dashboard_TodaysProgress\")", progress);
         Assert.Contains("AccessibilityText = NativeDashboardCardAccessibility.Label(name, metadata,", sections);
         var insight = Source("Next/DashboardChooseOwn.cs");
         Assert.Contains("AccessibilityText = Text(\"Dashboard_TodaysInsight\") + \", \"", insight);
+    }
+
+    [Fact]
+    public void ProgressBars_UseTheSourceHeightTintAndTrack()
+    {
+        // Source SourceUiStyle.cs:590-597: Success for completion else Primary, on the progress track.
+        var style = Source("Next/NextStyle.cs");
+        var bar = SourceSlice.From(style, "internal static Progress Bar(");
+        Assert.Contains("completion ? NextRoles.Success : NextRoles.Primary", bar);
+        Assert.Contains("TrackLight = NextRoles.Track,", bar);
+        Assert.Contains("Height = height,", bar);
+        // Source PlanCardView.cs:42-49: a started card shows its minutes on a 4 pt bar.
+        Assert.Contains("NextStyle.Bar($\"native.plan.card.progress.{card.Id}\"", Source("Next/DashboardSections.cs"));
+        Assert.Contains("NextStyle.Bar(\"native.quiz.auto-advance.progress\"", Source("Next/QuizComponent.cs"));
+        foreach (var file in new[] { "DashboardSections.cs", "DashboardStatistics.cs", "QuizComponent.cs",
+            "ConversationComponent.cs", "SamComponent.cs", "ReadingComponent.cs" })
+        {
+            Assert.DoesNotContain("Waits for Next runtime: a track", Source("Next/" + file));
+            Assert.DoesNotContain("Waits for Next runtime: Progress.Height", Source("Next/" + file));
+        }
+    }
+
+    [Fact]
+    public void SourceSwitchesAndMenus_UseThePrimaryTint()
+    {
+        // Source NativeForm.cs:83-88, 104-121, 169-174 (Choice and Switch) and QuizSettingsView.cs:31,48.
+        var signIn = SourceSlice.From(Source("Next/SignInComponent.cs"), "new Toggle(NativeAccess.RememberMe)");
+        Assert.Contains("TintLight = NextRoles.Primary,", SourceSlice.Between(signIn, "{", "Changed ="));
+        var quiz = Source("Next/QuizSettingsComponent.cs");
+        foreach (var start in new[] { "new Picker(\"native.settings.quiz.voice-language\")",
+            "new Picker(\"native.settings.quiz.voice\")", "private Toggle Switch(" })
+            Assert.Contains("TintLight = NextRoles.Primary,", SourceSlice.Between(SourceSlice.From(quiz, start), "{", "Changed ="));
+        // Source QuizSettingsView.cs:58-68: the segmented direction picker has no tint.
+        var direction = SourceSlice.From(quiz, "new Picker(\"native.settings.quiz.direction\")");
+        Assert.DoesNotContain("TintLight", SourceSlice.Between(direction, "{", "Changed ="));
     }
 
     [Fact]

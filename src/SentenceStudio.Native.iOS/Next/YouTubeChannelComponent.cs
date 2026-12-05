@@ -123,6 +123,8 @@ internal sealed class YouTubeChannelComponent(NextApplicationController controll
         rows.Add(new Picker(Prefix + ".language")
         {
             SystemFont = true,
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
             Title = $"{text("ChannelDetail_Language")} *",
             Style = "menu",
             IsEnabled = editable,
@@ -133,6 +135,8 @@ internal sealed class YouTubeChannelComponent(NextApplicationController controll
         rows.Add(new Picker(Prefix + ".interval")
         {
             SystemFont = true,
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
             Title = text("ChannelDetail_CheckInterval"),
             Style = "menu",
             IsEnabled = editable,
@@ -147,6 +151,8 @@ internal sealed class YouTubeChannelComponent(NextApplicationController controll
         rows.Add(new Toggle(Prefix + ".active")
         {
             SystemFont = true,
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
             Title = text("ChannelDetail_MonitorChannel"),
             IsOn = state.IsActive,
             IsEnabled = editable,
@@ -281,6 +287,8 @@ internal sealed class YouTubeChannelComponent(NextApplicationController controll
             new Toggle(id + ".select")
             {
                 SystemFont = true,
+                TintLight = NextRoles.Primary,
+                TintDark = NextRoles.Primary,
                 Title = video.Title,
                 LabelsHidden = true,
                 FixedWidth = true,

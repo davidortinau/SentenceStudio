@@ -290,6 +290,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 new Picker("native.onboarding.minutes")
                 {
                     SystemFont = true,
+                    TintLight = NextRoles.Primary,
+                    TintDark = NextRoles.Primary,
                     Title = text("Onboarding_StudyDuration"),
                     Style = "menu",
                     IsEnabled = !busy,
@@ -312,6 +314,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 new Picker("native.onboarding.level")
                 {
                     SystemFont = true,
+                    TintLight = NextRoles.Primary,
+                    TintDark = NextRoles.Primary,
                     Title = text("Onboarding_TargetLevel"),
                     Style = "menu",
                     IsEnabled = !busy,

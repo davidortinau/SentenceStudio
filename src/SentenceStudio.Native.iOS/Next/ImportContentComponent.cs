@@ -388,6 +388,8 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
                 new Toggle($"{id}.select")
                 {
                     SystemFont = true,
+                    TintLight = NextRoles.Primary,
+                    TintDark = NextRoles.Primary,
                     Title = $"#{number}",
                     AccessibilityText = Format(text("Import_SelectRow"), number),
                     IsOn = row.Selected,
@@ -763,6 +765,8 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
         string id, Action<string> changed, bool enabled) => new(id)
     {
         SystemFont = true,
+        TintLight = NextRoles.Primary,
+        TintDark = NextRoles.Primary,
         Title = label,
         Style = "menu",
         IsEnabled = enabled,
@@ -774,6 +778,8 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
     private static Toggle Switch(string label, bool isOn, Action<bool> changed, string id, bool enabled) => new(id)
     {
         SystemFont = true,
+        TintLight = NextRoles.Primary,
+        TintDark = NextRoles.Primary,
         Title = label,
         IsOn = isOn,
         IsEnabled = enabled,

@@ -384,6 +384,8 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         return new Picker(id)
         {
             SystemFont = true,
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
             Title = label,
             Style = "menu",
             IsEnabled = enabled,
