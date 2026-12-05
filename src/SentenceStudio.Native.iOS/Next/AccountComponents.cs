@@ -5,39 +5,64 @@ using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
 
-/// <summary>Source SignInView.Header: the brand row over the screen's heading.</summary>
+/// <summary>Source SignInView parts shared by the account pages.</summary>
 internal static class AccountParts
 {
-    internal static Section Header(string prefix, string heading) => new(prefix + ".header")
+    /// <summary>
+    /// Source SignInView.Header: the brand over the heading, centred on the page with no row
+    /// behind them.
+    /// </summary>
+    internal static Section Header(NextStyle style, string prefix, string heading) => new(prefix + ".header")
     {
         Children =
         [
-            new HStack(prefix + ".brand")
+            new Surface(prefix + ".header.content")
             {
+                Spacing = SourceUiLayout.ItemGap,
+                Alignment = "center",
+                FlexibleWidth = true,
+                FrameAlignment = "center",
+                RowBackgroundHidden = true,
                 Children =
                 [
-                    new Symbol(prefix + ".brand.symbol") { Name = "translate" },
-                    new Text(prefix + ".brand.name") { Value = "SentenceStudio" },
+                    Brand(style, prefix),
+                    style.Text(prefix + ".heading", heading, SourceTextRole.LoginHeading, heading: true),
                 ],
             },
-            new Text(prefix + ".heading") { Value = heading },
+        ],
+    };
+
+    /// <summary>Source SignInView.Brand: the translate mark in the text colour beside the Brand name.</summary>
+    internal static Surface Brand(NextStyle style, string prefix) => new(prefix + ".brand")
+    {
+        Axis = "horizontal",
+        Spacing = SourceUiLayout.ItemGap,
+        Alignment = "center",
+        Children =
+        [
+            NextStyle.Glyph(prefix + ".brand.symbol", "translate", NextRoles.Text),
+            style.Text(prefix + ".brand.name", "SentenceStudio", SourceTextRole.Brand, heading: true),
         ],
     };
 
     /// <summary>
     /// Source SignInView.SecretField: the field beside its label, with the show/hide button at
-    /// the row's end (its own target, so tapping the field does not toggle it).
+    /// the row's end (its own target, so tapping the field does not toggle it). The plain
+    /// Primary button is named by its Show/Hide password action.
     /// </summary>
     internal static LabeledContent SecretField(string id, string label, string placeholder,
         string value, bool shown, bool enabled, Action<string> changed, Action toggle,
         string contentType = "password")
     {
+        var text = NextApplicationController.Text;
         // One field that reveals in place, so the system does not offer to save the password
         // when Show is tapped.
         var input = new SecureField(id)
         {
             Placeholder = placeholder, Value = value, IsEnabled = enabled, Revealed = shown,
             ContentType = contentType, Changed = changed,
+            // No AccessibilityText: Next combines a labelled node into one element, which drops the
+            // field role (Runtime20.swift combined). The field label waits for the runtime (F-1).
             // Source LabeledContent rows: the value at the row's end.
             TextAlignment = "trailing",
         };
@@ -46,11 +71,27 @@ internal static class AccountParts
             Title = label,
             Children =
             [
-                input,
-                new Button(id + ".visibility")
+                new Surface(id + ".input")
                 {
-                    Action = toggle,
-                    Children = [new Symbol(id + ".visibility.icon") { Name = shown ? "eye.slash" : "eye" }],
+                    Axis = "horizontal",
+                    Spacing = SourceUiLayout.ItemGap,
+                    Alignment = "center",
+                    Children =
+                    [
+                        input,
+                        new Button(id + ".visibility")
+                        {
+                            Style = "plain",
+                            TintLight = NextRoles.Primary,
+                            TintDark = NextRoles.Primary,
+                            ForegroundLight = NextRoles.Primary,
+                            ForegroundDark = NextRoles.Primary,
+                            IsEnabled = enabled,
+                            AccessibilityText = text(shown ? NativeText.HidePassword : NativeText.ShowPassword),
+                            Action = toggle,
+                            Children = [NextStyle.Glyph(id + ".visibility.icon", shown ? "eye.slash" : "eye")],
+                        },
+                    ],
                 },
             ],
         };
@@ -63,6 +104,8 @@ internal static class AccountParts
         Children = [new TextField(id)
         {
             Placeholder = placeholder, Value = value, IsEnabled = enabled, Changed = changed,
+            // Source NativeForm.Field names the field by its label; Next cannot yet without
+            // dropping the field role (F-1 runtime gap).
             // Source LabeledContent rows: the value at the row's end. One Return closes the keyboard.
             TextAlignment = "trailing",
             SubmitBehavior = "dismiss",
@@ -83,7 +126,7 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
         var text = NextApplicationController.Text;
         var style = controller.Style;
         var busy = controller.IsBusy;
-        var sections = new List<Element> { AccountParts.Header("native.register", text("Register_CreateAccount")) };
+        var sections = new List<Element> { AccountParts.Header(style, "native.register", text("Register_CreateAccount")) };
         if (controller.RegistrationComplete)
         {
             sections.Add(new Section("native.register.sent")
@@ -210,7 +253,7 @@ internal sealed class ForgotPasswordComponent(NextApplicationController controll
         var text = NextApplicationController.Text;
         var style = controller.Style;
         var busy = controller.IsBusy;
-        var sections = new List<Element> { AccountParts.Header("native.forgot", text("ForgotPassword_Title")) };
+        var sections = new List<Element> { AccountParts.Header(style, "native.forgot", text("ForgotPassword_Title")) };
         if (controller.ResetSent)
         {
             sections.Add(new Section("native.forgot.notices")

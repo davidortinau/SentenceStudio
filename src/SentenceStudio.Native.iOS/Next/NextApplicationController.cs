@@ -32,8 +32,10 @@ internal sealed partial class NextApplicationController : IDisposable
     internal bool ShowPassword { get; private set; }
     internal bool HasAuthenticatedShell => Auth is
         { Phase: NativePhase.Ready, Destination: NativeDestination.Dashboard, UserId: { Length: > 0 } };
-    internal bool CanSignIn => !IsBusy && _auth is not null
-        && Auth.Phase != NativePhase.Loading
+    // Source ApplicationController canAuthenticate: the sign-in form waits for the auth service
+    // and for a stored session to finish restoring.
+    internal bool CanAuthenticate => _auth is not null && Auth.Phase != NativePhase.Loading;
+    internal bool CanSignIn => !IsBusy && CanAuthenticate
         && !string.IsNullOrWhiteSpace(Email) && !string.IsNullOrWhiteSpace(Password);
     internal SettingsState Settings
     {
@@ -157,7 +159,8 @@ internal sealed partial class NextApplicationController : IDisposable
 
     internal void OpenSettingsPage(NativeSettingsPage page)
     {
-        if (_disposed || IsBusy)
+        // Source SelectSettingsPage: a row is refused only while navigation is blocked.
+        if (_disposed || IsLibraryNavigationBlocked)
             return;
         if (_services is null)
             throw new InvalidOperationException("Application services have not initialized.");

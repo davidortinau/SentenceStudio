@@ -1,4 +1,5 @@
 using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
 
@@ -11,54 +12,33 @@ internal sealed class SignInComponent(
     protected override Element Body()
     {
         var text = NextApplicationController.Text;
-        var sections = new List<Element>
-        {
-            new Section("native.auth.header")
-            {
-                Children =
-                [
-                    new HStack("native.auth.brand")
-                    {
-                        Children =
-                        [
-                            new Symbol("native.auth.brand.symbol") { Name = "translate" },
-                            new Text("native.auth.brand.name") { Value = "SentenceStudio" },
-                        ],
-                    },
-                    new Text("native.auth.heading") { Value = text(NativeText.SignIn) },
-                ],
-            },
-        };
+        var style = controller.Style;
+        var busy = controller.IsBusy;
+        var loading = controller.Auth.Phase == NativePhase.Loading;
+        var sections = new List<Element> { AccountParts.Header(style, "native.auth", text(NativeText.SignIn)) };
+        // Source SignInView notices: the error Notice, and Loading while a stored session restores.
+        var notices = new List<Element>();
         if (controller.Auth.ErrorKey is { } error)
-            sections.Add(new Section("native.auth.notices")
-            {
-                Children = [new Text(NativeAccess.AuthError) { Value = text(error) }]
-            });
+            notices.Add(style.InlineMessage(NativeAccess.AuthError, text(error), NativeMessageKind.Error, text));
+        if (!busy && loading)
+            notices.Add(style.Text("native.auth.loading", text("Common_Loading"), SourceTextRole.Body2,
+                NextTextTone.Secondary));
+        if (notices.Count > 0)
+            sections.Add(new Section("native.auth.notices") { Children = [.. notices] });
+        var enabled = controller.CanAuthenticate && !busy;
         sections.Add(new Section("native.auth.credentials")
         {
             Children =
             [
-                new HStack("native.auth.email.row")
-                {
-                    Children =
-                    [
-                        new Text("native.auth.email.label") { Value = text(NativeText.Email) },
-                        new TextField(NativeAccess.Email)
-                        {
-                            Placeholder = text("Common_EmailPlaceholder"),
-                            Value = controller.Email,
-                            IsEnabled = !controller.IsBusy,
-                            Changed = controller.ChangeEmail,
-                        },
-                    ],
-                },
+                AccountParts.Field(NativeAccess.Email, text(NativeText.Email), text("Common_EmailPlaceholder"),
+                    controller.Email, enabled, controller.ChangeEmail),
                 securePasswordField(),
                 new Toggle(NativeAccess.RememberMe)
                 {
                     SystemFont = true,
                     Title = text(NativeText.RememberMe),
                     IsOn = controller.RememberMe,
-                    IsEnabled = !controller.IsBusy,
+                    IsEnabled = enabled,
                     Changed = controller.ChangeRememberMe,
                 },
             ],
@@ -68,7 +48,7 @@ internal sealed class SignInComponent(
             // Source SubmitRow: the prominent action centred on the page, no row behind it.
             Children = [NextStyle.CenteredRow("native.auth.submit.row", new ActionButton(NativeAccess.SignIn)
             {
-                Title = text(controller.IsBusy ? "Login_SigningIn" : NativeText.SignIn),
+                Title = text(busy || loading ? "Login_SigningIn" : NativeText.SignIn),
                 Style = "borderedProminent",
                 IsEnabled = controller.CanSignIn,
                 Action = controller.SignIn,
