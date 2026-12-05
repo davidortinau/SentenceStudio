@@ -20,9 +20,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.11.nupkg`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.12.nupkg`.
 Its SHA-256 is
-`368bfe5a059c3521dc5ed5155f6acda71ec6ab186494c64c5c6d95941a67bf49`.
+`e84fb7f7fa806efc72e9b4b0bf20a78939e42237cc6c247885bf1b5e890203a2`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -223,21 +223,42 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
 - Hidden tab bar after Back (check 2, Study > Reading card > Back): does not
   occur on `.11`; no app change.
 
+Changes for `.12` (runtime commit `a4fef6d`, package commit
+"build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.
+`Sheet.Dismissed` and `Cover.Dismissed` now also run after a C# close, with
+reason `"programmatic"`. Each item is progress, not accepted parity. Evidence:
+`parity/README.md`, "Package `.12` pairs".
+
+- Resource form Choose File: the button sets a flag and closes the bulk sheet;
+  the sheet `Dismissed` handler opens the `FileImporter` when the reason is
+  programmatic and the flag is set, as the source `onDismiss` does
+  (`App/ApplicationScene.cs:693-703`,
+  `LearningResourcesCoordinator.cs:285-302`). The `.11` workaround (close the
+  sheet and open the importer in one update) is removed. A user close (swipe or
+  Cancel) clears the flag and opens nothing. Pairs p12-sheet-dismiss-bulk-open,
+  p12-sheet-dismiss-sheet-gone, p12-sheet-dismiss-files-picker and
+  p12-sheet-dismiss-result (progress — not accepted).
+- Handlers that only mirror a user close now ignore the programmatic reason,
+  so a C# close does not run them a second time: Quiz overlay
+  (`DismissQuizOverlay`), Reading, Scene, What's New, and the Vocabulary
+  tag/chooser sheets. Helper: `Next/NextPresentation.cs`.
+
 New runtime gaps found with `.11`:
 
 - A `Form` `Button` with the automatic style takes taps only on its label, not
   on the full row. Repro: Library > Resources > Starter Vocabulary > tap the
   Bulk import row at its right side; nothing happens. Tap the label; the sheet
   opens. UI tests tap the label.
-- `Sheet.Dismissed` is raised only when the user dismisses the sheet. It is
-  not raised when C# closes it (runtime `Views.g.swift` `NXTSheetView`; the
-  binding setter calls `dismissed` only for a SwiftUI write). Thus the source
-  sequence "close the bulk sheet, then present the file chooser in the sheet
-  `onDismiss`" cannot be ported. Next closes the sheet and sets
-  `FileImporter.IsPresented` in one update; this works on the simulator. A
-  test that deferred the chooser to `Dismissed` showed no picker (sheet closed,
-  no chooser after 11 s). Risk (not observed): if SwiftUI drops the chooser
-  presentation, `IsFileImporterPresented` stays true until the form closes.
+- `Sheet.Dismissed` was raised only when the user dismissed the sheet, not
+  when C# closed it. API adopted in `.12`; pair
+  [p12-sheet-dismiss-files-picker](parity/p12-sheet-dismiss-files-picker-pair.png)
+  shows the change (progress — not accepted). On `.12`, `Sheet.Dismissed` and
+  `Cover.Dismissed` also run after a C# close, with reason `"programmatic"`
+  (`"dismissed"` for a user or system close), after the presentation is gone.
+  Choose File now closes the bulk sheet and opens the `FileImporter` from the
+  sheet `Dismissed` handler, as the source `onDismiss` does
+  (`ApplicationScene.cs:693-703`). Handlers that only mirror a user close
+  ignore the programmatic reason (`Next/NextPresentation.cs`).
 - The Files picker takes about 8-14 s to appear on the simulator; while it is
   up, the accessibility dump of the app is empty (out-of-process view).
 

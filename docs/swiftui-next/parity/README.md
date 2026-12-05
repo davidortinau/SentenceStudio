@@ -254,6 +254,43 @@ Behavior checked on the simulator (Next `.11`):
   Sketchy theme, `readFailed`/`accessDenied` (no way to cause them on the
   simulator).
 
+## Package `.12` pairs
+
+Package `0.2.0-next.20261204.12` (runtime `a4fef6d`). Old build: the old-bridge
+reference (`001c7f55`), installed over the same bundle ID. Theme seoul-pop,
+Dark, 100%. Flow: Library > Resources > P12 Throwaway (edit page) > Bulk import
+> Tab > Choose File > `p12-vocab.txt` (UTF-8, Tab, 2 lines). Each row is
+progress — not accepted; only the Captain accepts parity.
+
+| Pair | Change | Differences | Status |
+| --- | --- | --- | --- |
+| [p12-sheet-dismiss-bulk-open](p12-sheet-dismiss-bulk-open-pair.png) | bulk-import sheet open, Tab selected | Next shows a grabber, an accent-tinted Cancel, a disabled (gray) Import while the text is empty, and gray section labels. The old build shows white Cancel/Import and white labels. | progress — not accepted |
+| [p12-sheet-dismiss-sheet-gone](p12-sheet-dismiss-sheet-gone-pair.png) | Choose File: the sheet closes before the picker opens | Both close the sheet first, then show the page under it. Next slides the sheet down in about 0.4-1.1 s after the tap. The old capture started late; the sheet was already gone in the first frame. NOT like-for-like: the old page already had 2 words (from the after run); the Next page had 0 words. | progress — not accepted |
+| [p12-sheet-dismiss-files-picker](p12-sheet-dismiss-files-picker-pair.png) | `FileImporter` opened from the sheet `Dismissed` handler (reason `"programmatic"`) | Both show the system Files picker ("On My iPhone", `p12-vocab`). The picker appeared about 4.4 s after the tap on Next and about 4 s on the old build (old timing is approximate). | progress — not accepted |
+| [p12-sheet-dismiss-result](p12-sheet-dismiss-result-pair.png) | file imported to the form | NOT like-for-like: the old build already had the 2 words and shows "No new vocabulary words found in file (may be duplicates or wrong format)." at the top of the form, scrolled to the top. Next shows "Imported 2 words from p12-vocab.txt" inline under Bulk import and the 2 words; the form scrolls up by part of a screen. | progress — not accepted |
+
+After-only images (Next `.12`; no old shot in the same state):
+[p12-sheet-dismiss-closing](p12-sheet-dismiss-closing-after.png) (sheet
+sliding down),
+[p12-sheet-dismiss-bulk-cancel](p12-sheet-dismiss-bulk-cancel-after.png),
+[p12-sheet-dismiss-bulk-swipe](p12-sheet-dismiss-bulk-swipe-after.png),
+[p12-sheet-dismiss-tags-sheet](p12-sheet-dismiss-tags-sheet-after.png).
+
+Behavior checked on the simulator (Next `.12`):
+
+- Choose File: the sheet closes, then the picker opens. The `.11` focus jump to
+  the Translation editor (keyboard up after the sheet closes) does not occur.
+- Bulk sheet Cancel (C# close) and swipe down (user close): no picker, no
+  reopen of the sheet; the Tab delimiter stays selected when the sheet opens
+  again.
+- Vocabulary > select mode > one word > ⋯ > Add Tags: Cancel (C# close) and
+  swipe down (user close) each close the sheet once; no reopen after 11 s; the
+  "1 selected" state stays.
+- The import saved; the throwaway resource and its words were then deleted.
+- Not verified: Quiz overlays, Reading word panel, Scene gallery and What's New
+  close paths on `.12` (code audit only); VoiceOver; Hangul file content; 150%
+  text; Sketchy theme; the old Cancel/swipe behavior.
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
