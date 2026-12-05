@@ -723,8 +723,12 @@ internal sealed class NextAppComponent : Component, IDisposable
             ("import-content", "square.and.arrow.down", "Nav_ImportContent", _controller.OpenImportContent),
             ("youtube-import", "play.rectangle", "Import_YouTubeImport", _controller.OpenYouTubeImport),
         ];
+        // Source Views.Section(title, grid) is a plain system header (shim SwiftUINode.swift
+        // "section"): primary text. The Next header is secondary unless a color is set.
         return new Section("native.library.quickadd.section")
         {
+            HeaderColorLight = NextRoles.Text,
+            HeaderColorDark = NextRoles.Text,
             Title = NextApplicationController.Text("Library_QuickAdd"),
             Children = [new VGrid("native.library.quickadd")
             {
@@ -784,7 +788,9 @@ internal sealed class NextAppComponent : Component, IDisposable
 
     // Source SourceUiStyle.NavigationRowLabel: a primary-tinted leading glyph, body title, optional
     // secondary count and a secondary chevron. Source LibrarySidebarRow: the open place's row has
-    // a bold primary title and a checkmark in place of the chevron, and is selected.
+    // a bold primary title and a checkmark in place of the chevron, and is selected. Source
+    // ApplicationScene.Library.cs:238-240 and SettingsView.cs:150-161: 12-point gaps and a
+    // flexible title, so a narrow sidebar truncates the title ("Vocabu…").
     private Button NavRow(string id, string symbol, string title, Action open, string? count = null,
         bool enabled = true, bool selected = false)
     {
@@ -795,11 +801,12 @@ internal sealed class NextAppComponent : Component, IDisposable
             new Surface(id + ".titlebox")
             {
                 Alignment = "leading",
+                FlexibleWidth = true,
+                FrameAlignment = "leading",
                 LayoutPriority = 1,
                 Children = [style.Text(id + ".title", title, SourceTextRole.Body1,
                     selected ? NextTextTone.Primary : NextTextTone.Body, strong: selected, lineLimit: 1)],
             },
-            new Spacer(id + ".spacer"),
         };
         if (!string.IsNullOrEmpty(count))
             // Source: in a narrow sidebar the title truncates ("Vocabu...") and the count stays whole.
@@ -819,7 +826,13 @@ internal sealed class NextAppComponent : Component, IDisposable
             // Without it, VoiceOver reads the glyph names ("Closed Book, Forward") and drops the title.
             AccessibilityText = string.IsNullOrEmpty(count) ? title : $"{title}, {count}",
             Action = open,
-            Children = [new HStack(id + ".label") { Children = [.. children] }],
+            Children = [new Surface(id + ".label")
+            {
+                Axis = "horizontal",
+                Spacing = 12,
+                Alignment = "center",
+                Children = [.. children],
+            }],
         };
     }
 
