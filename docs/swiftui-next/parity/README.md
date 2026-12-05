@@ -799,13 +799,15 @@ and its tests stay: a read smart resource keeps the tab bar in every width.
 | Minimal Pairs list | content column, shown | hidden, both ([pair](p20tb-ipad-studypairs-seoulpop-dark-pair.png)) | hidden | `ApplicationScene.cs` (Study push, `WithTabBarHidden`) | Unchanged |
 | Import Content | shown (`.19` pair) | — | shown | `ApplicationScene.Import.cs:62-63` | Unchanged |
 | YouTube Channel (Add Channel) | hidden, both ([pair](p20tb-ipad-ytchannel-seoulpop-dark-pair.png)) | — | hidden | `ApplicationScene.YouTube.cs:102` | Unchanged |
-| Resource form | shown (detail root) | not ported | hidden | `ApplicationScene.cs:731-753`, `ApplicationController.cs:139` | Per-page flag removed; `ResourceFormHidesTabBar` stays |
+| Resource form | shown (detail root) | shown in regular width, hidden in compact width, both ([pairs](#study-insight-resource-pairs)) | hidden | `ApplicationScene.cs:731-753`, `ApplicationController.cs:139` | Per-page flag removed; `ResourceFormHidesTabBar` takes `fromStudy` |
 | Settings pages | shown | — | hidden | `SettingsView.cs` (split) | Split rule added |
 
 Resource form opened from Study: the source opens it from the Study insight
-buttons (`ApplicationController.cs:1044-1073`) on the Study stack, where it hides
-the tab bar in every width. Next does not open a resource from Study yet (the
-insight buttons are disabled), so this rule is not ported.
+buttons (`ApplicationController.cs:1044-1073`) in the Library tab, and
+`IsResourceFormFromStudy` hides the tab bar (`ApplicationScene.cs:748`). The
+released iPad capture shows the top tab bar in regular width, so the hide
+applies only in compact width on the released build too. Next ports this rule;
+see "Study Insight resource pairs".
 
 Library sidebar (commit `9c3b15e8`):
 
@@ -1557,8 +1559,9 @@ Not verified:
   so the read-only rule is checked only by unit tests.
 - The import word page: it needs an import preview; checked by unit tests
   only.
-- The source "opened from Study" case of the resource form: Study does not
-  open a resource in Next yet (`DashboardChooseOwn`).
+- The source "opened from Study" case of the resource form with a smart
+  resource: Jayne has no smart resource, so this case is checked only by unit
+  tests. The normal resource case is in "Study Insight resource pairs".
 - Landscape, Split View and Slide Over widths, VoiceOver, Korean UI, light
   mode and other themes.
 
@@ -1640,6 +1643,82 @@ approximation, runtime gap 5) and the glyph size (fixed, runtime gap 6). The
 first-render name fallback was not captured. The loading, error and empty
 states were read in the source and ported, but not captured.
 
+## Study Insight resource pairs
+
+Status: progress — not accepted.
+
+Package `0.2.0-next.20261204.20`. Next code: `Next/DashboardChooseOwn.cs`
+(`InsightDetails`), `Next/NextApplicationController.Resources.cs`
+(`OpenResourceFromStudy`, `IsResourceFormFromStudy`,
+`ReturnToStudyAfterResourceForm`, `CloseResourceOpenedFromStudy`),
+`Next/NextAppComponent.cs` (`LibrarySplit`), `Next/NextSplitLayout.cs`
+(`ResourceFormHidesTabBar`), `Next/ResourceFormComponent.cs` and
+`Next/NextApplicationController.Sam.cs`. Before images are from the old-bridge
+reference build (`slice1-reference`, `001c7f55`, built with
+`-p:NativeApiBaseUrl=http://localhost:50689`), installed over the same app on
+the same simulator. Account Jayne Test, Seoul Pop, Dark, English. Phone
+`B6FA1D06-2D62-4B69-ACA7-56C4DE01145D`; iPad
+`1BC8CDDA-73E9-4939-8E7D-FFF809956DD1` (portrait, regular width).
+
+Ported from the source:
+
+- The resource title in the expanded Insight is an enabled plain button
+  (`Features/Dashboard/PlanInsightView.cs:52-84`). Next AX id:
+  `native.plan.insight.resource.<id>`.
+- `OpenResourceFromDashboard` (`App/ApplicationController.cs:1044-1073`): the
+  same guards (Study tab, navigation not blocked, id not blank, no quiz or
+  activity open, dashboard Ready, id in the plan's Insight resources). An open
+  Library editor is shown instead of the resource. Else the resource form
+  opens in the Library tab. If the form does not open, Study stays selected.
+- `ReturnToDashboardAfterResourceForm` (`App/ApplicationController.cs:1035-1083`):
+  when the form closes (Back, Delete), the Study tab shows again.
+- `IsResourceFormFromStudy` hides the tab bar (`App/ApplicationScene.cs:748`).
+  On Next the Library split applies the hide only in compact width
+  (`SplitView.TabBarHiddenOnlyInCompactWidth`). The released iPad also shows
+  the top tab bar in regular width.
+- Sam routes to Study close a smart resource that Study opened
+  (`App/ApplicationController.Sam.cs:389,421,436,485-492`).
+- A tab change does not reset the flag in the source or on Next: on iPad, the
+  form stays open in the Library after a tap on Study (seen on both builds).
+
+Test data (made through the app UI on the isolated API, no direct database
+write): Jayne had no Insight resource. The resource "Insight Link Test Passage"
+(Article, Korean) was added in the Next Library, and the plan was regenerated
+on the phone with the wand (Vocabulary Review plus Reading on the new
+resource). The iPad got the same plan by sync. One Save with no change on "Sentence
+Studio Starter Vocabulary" also changed its Updated time.
+
+Capture method: the content size is `large` on both simulators (read with
+`xcrun simctl ui <UDID> content_size`; not changed). The scroll anchor is the
+top of Study (no scroll) with "Today's Study Insight" expanded. The detail is
+the top of the resource form. Both images in each pair were viewed to check the
+screen, the content size and the scroll anchor. This does not show parity.
+
+| Pair | State | Content size | Scroll anchor | Observed | Status |
+|---|---|---|---|---|---|
+| [insight-resource-phone-study](insight-resource-phone-study-pair.png) | Phone, Today's Plan, Insight expanded | `large` | Top, no scroll; Insight expanded | Same text and link in both. The Next "Today's Study Insight" title wraps to two lines (found before this change). The Next Insight rows are closer together, so Vocabulary Review shows below the Insight on Next. | progress — not accepted |
+| [insight-resource-phone-detail](insight-resource-phone-detail-pair.png) | Phone, after a tap on the link | `large` | Top of the resource form | Both: the Library form with Back, Trash and Save; the tab bar is hidden. Save is white on the old build and accent color on Next (found before this change). | progress — not accepted |
+| [insight-resource-phone-back](insight-resource-phone-back-pair.png) | Phone, after Back | `large` | Top, no scroll; Insight expanded | Both: the Study tab is selected and the tab bar shows. The Insight stays expanded. | progress — not accepted |
+| [insight-resource-ipad-study](insight-resource-ipad-study-pair.png) | iPad, Today's Plan, Insight expanded | `large` | Top, no scroll; Insight expanded | Same text and link. The old build puts "Today's Progress" and its counts on one line; Next puts them on two lines. The old segmented control halves are not equal; the Next halves are equal (both found before this change). | progress — not accepted |
+| [insight-resource-ipad-detail](insight-resource-ipad-detail-pair.png) | iPad, after a tap on the link | `large` | Top of the resource form | Both: Library is selected and the top tab bar shows. The form is in the detail column with the sidebar button and no Back button. Save color as on the phone. | progress — not accepted |
+| [insight-resource-ipad-studytab](insight-resource-ipad-studytab-pair.png) | iPad, after a tap on the Study tab | `large` | Top, no scroll; Insight expanded | Both: Study shows. The form stays open in the Library (checked again on the old build with a tap on Library). | progress — not accepted |
+
+Known data and capture differences (not styling):
+
+- Library after Back on the phone: Next showed the Resources list with
+  "Resource saved." because that list was open before the journey; the old
+  build showed the Library home because no list was open. This is the start
+  state, not a behavior difference.
+- Clock times differ (capture time).
+- Wand: on Next, after a return from the Library, a tap on the wand had no
+  effect until Refresh was tapped. The cause is not known; not checked on the
+  old build.
+
+Not checked: a smart resource opened from Study (no smart resource on the
+account; unit tests only), Delete from a resource opened from Study, a Sam
+route while the form is open, landscape and Split View widths, VoiceOver,
+Korean UI, light mode and other themes.
+
 ## What still differs
 
 Runtime gaps (each needs a Next API; no UIKit work-around is used):
@@ -1672,9 +1751,6 @@ Not ported on Next yet (product scope, not a runtime gap):
   The "Welcome" line now shows only at 768 pt and wider (see "Study statistics
   pairs"). The Today's Plan / Choose My Own switch and the
   Study Insight card are on Next since slice 8B part 2 (progress — not accepted).
-- Study Insight resource links: Next draws them disabled; the source opens the
-  resource in the Library (`App/ApplicationController.cs:1044`,
-  `Next/DashboardChooseOwn.cs:306`).
 - Library split view on iPad (`App/ApplicationScene.Library.cs:42-76`; Next
   `.11` has `SplitView`), the Library error row
   (`App/ApplicationScene.Library.cs:145`), and the Resources Study This leading

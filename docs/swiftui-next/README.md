@@ -503,8 +503,10 @@ Open:
      Pairs: [parity "Package `.20` pairs"](parity/README.md#package-20-pairs)
      (progress — not accepted). Still open: no smart resource or import word
      page was reached on a simulator; the resource form "opened from Study"
-     (`ApplicationController.cs:1044-1073`) is not ported because Study does
-     not open a resource in Next yet. Runtime gaps found on `.20`: the runtime
+     (`ApplicationController.cs:1044-1073`) is ported: the Insight resource
+     link opens the form in the Library, the tab bar hides in compact width,
+     and Back returns to Study (parity "Study Insight resource pairs",
+     progress — not accepted). Runtime gaps found on `.20`: the runtime
      commit says the split value reaches "pushed pages", but detail-stack
      pushes do not get it (the app behavior is still correct); `NXTSectionView`
      defaults the header color to `.secondary` (`Views.g.swift:1597-1599`), the
