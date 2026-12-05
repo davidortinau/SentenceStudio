@@ -82,6 +82,26 @@ public sealed class VocabularyStatusBadgeLocalizationTests
             "the value typed into the search box is the filter's own word");
     }
 
+    [Theory]
+    [InlineData("ko", "학습", "learning", "학습 중")]
+    [InlineData("ko", "알", "known", "알고 있음")]
+    [InlineData("ko", "모", "unknown", "모름")]
+    [InlineData("en", "LEARN", "learning", "Learning")]
+    public async Task TypingTheStartOfTheWordTheLearnerSees_FindsThatStatusSuggestion(
+        string culture, string typed, string value, string label)
+    {
+        await using var fixture = await SeededFixtureAsync(culture);
+        var (_, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        Members.Set(page, "searchQuery", "status:" + typed);
+        await fixture.Renderer.InvokeAsync(page, "UpdateAutocomplete");
+
+        var suggestions = Members.Get<List<AutocompleteSuggestion>>(page, "autocompleteSuggestions");
+        suggestions.Should().ContainSingle();
+        suggestions[0].Value.Should().Be(value);
+        suggestions[0].DisplayText.Should().Be(label);
+    }
+
     [Fact]
     public async Task InKorean_TheStatusFilterAndCounts_StillSortTheWords()
     {

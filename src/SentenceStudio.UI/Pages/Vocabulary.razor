@@ -1073,7 +1073,8 @@ else
                 break;
 
             case "status":
-                // The value is the filter's own word; only the label is in the learner's language.
+                // The value is the filter's own word; only the label is in the learner's language, and a
+                // learner types what they see, so the label matches too.
                 var statuses = new[]
                 {
                     ("known", Localize["Vocabulary_Known"]),
@@ -1081,7 +1082,9 @@ else
                     ("unknown", Localize["Vocabulary_Unknown"])
                 };
                 autocompleteSuggestions = statuses
-                    .Where(s => string.IsNullOrEmpty(partial) || s.Item1.Contains(partial))
+                    .Where(s => string.IsNullOrEmpty(partial)
+                        || s.Item1.Contains(partial)
+                        || s.Item2.Contains(partial, StringComparison.CurrentCultureIgnoreCase))
                     .Select(s => AutocompleteSuggestion.ForStatus(s.Item1, s.Item2))
                     .ToList();
                 break;
