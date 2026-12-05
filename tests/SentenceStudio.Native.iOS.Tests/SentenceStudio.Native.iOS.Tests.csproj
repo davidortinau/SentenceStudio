@@ -39,6 +39,8 @@
          src/SentenceStudio.Native/Features and arrive through the project reference. -->
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/SourceUiLayout.cs"
              Link="SourceUiLayout.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Next/NextSplitLayout.cs"
+             Link="NextSplitLayout.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/SourceUiAppearance.cs"
              Link="SourceUiAppearance.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/SourceUiTypography.cs"

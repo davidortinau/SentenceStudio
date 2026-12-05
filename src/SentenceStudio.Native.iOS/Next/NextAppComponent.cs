@@ -1,4 +1,5 @@
 using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
@@ -37,6 +38,9 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly SamSettingsComponent _samSettings;
     private readonly ActivityLogComponent _activityLog;
     private readonly RecentLookupsComponent _recentLookups;
+    private bool _libraryPinRestored;
+    private string? _libraryReportedVisibility;
+    private string? _libraryReportedCompactColumn;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -125,7 +129,7 @@ internal sealed class NextAppComponent : Component, IDisposable
             Selection = _controller.SelectedTab,
             Style = "tabBarOnly",
             MinimizeBehavior = "onScrollDown",
-            Changed = _controller.SelectTab,
+            Changed = SelectTab,
             Children =
             [
                 new Tab(NextApplicationController.StudyTab)
@@ -134,11 +138,11 @@ internal sealed class NextAppComponent : Component, IDisposable
                 },
                 new Tab(NextApplicationController.LibraryTab)
                 {
-                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [LibraryStack()]
+                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [LibrarySplit()]
                 },
                 new Tab(NextApplicationController.SettingsTab)
                 {
-                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [SettingsStack()]
+                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [SettingsSplit()]
                 },
                 // Source ApplicationScene.Sam: the unread notices on Sam's slot (0 hides it).
                 new Tab(NextApplicationController.SamTab)
@@ -317,9 +321,14 @@ internal sealed class NextAppComponent : Component, IDisposable
         ],
     };
 
-    // Source ApplicationScene.Library LibraryList: one row per page with its count, then the
-    // Quick Add tiles.
-    private NavigationStack LibraryStack()
+    // Source ApplicationScene.Library BuildLibrarySplit and SceneNavigation.LibrarySplitNavigation:
+    // a three-column split view. The sidebar lists the places with their counts, then the Quick
+    // Add tiles. The open place is in the content column, its next page is the detail column's
+    // root, and deeper pages are pushed on the detail column's stack. A page that does not start
+    // at a place (Import Content, YouTube Import) starts in the detail column. In a compact width
+    // (a phone) SwiftUI collapses the columns to one stack with the deepest open page on top.
+    // The keys stay the same on every render.
+    private SplitView LibrarySplit()
     {
         var text = NextApplicationController.Text;
         var skills = _controller.Skills;
@@ -335,6 +344,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         var importOpen = _controller.ImportContent is not null;
         var youTubeOpen = _controller.YouTubeImport is not null;
         var channelOpen = false;
+        LibraryPlace? place = null;
         if (importOpen)
         {
             path.Add(new ComponentHost("native.import.content.host", _importContent));
@@ -360,6 +370,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         }
         else if (resources is not null)
         {
+            place = LibraryPlace.Resources;
             path.Add(new ComponentHost("native.resources.host", _resourcesList));
             resourceFormOpen = resources.IsFormOpen;
             if (resourceFormOpen)
@@ -369,6 +380,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         }
         else if (pairsOpen)
         {
+            place = LibraryPlace.Pairs;
             path.Add(new ComponentHost("native.minimalpairs.host", _pairsList));
             if (pairsChild)
                 path.Add(_controller.PairsState.Page == NativeMinimalPairsPage.Create
@@ -377,6 +389,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         }
         else if (vocabulary is not null)
         {
+            place = LibraryPlace.Vocabulary;
             path.Add(new ComponentHost("native.vocabulary.host", _vocabularyList));
             lookupsOpen = _controller.RecentLookups is not null;
             if (lookupsOpen)
@@ -394,6 +407,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         }
         else if (skills is not null)
         {
+            place = LibraryPlace.Skills;
             path.Add(new ComponentHost("native.skills.host", _skillsList));
             if (skills.IsFormOpen)
                 path.Add(skills.FormState.Creating
@@ -401,95 +415,213 @@ internal sealed class NextAppComponent : Component, IDisposable
                     : new ComponentHost("native.skills.edit.host", _skillEdit));
         }
         var shown = path.Count;
-        return new NavigationStack("native.library.stack")
+        var startsInDetail = importOpen || youTubeOpen;
+        var detailRoot = NextSplitLayout.DetailRootIndex(startsInDetail);
+        if (shown > 0)
+            _libraryPinRestored = false;
+
+        // Close the open pages above the first `count` levels, as Back from the top would.
+        void CloseTo(int count)
         {
-            Children = [new Form("native.library.list")
+            if (importOpen)
             {
-                TitleDisplayMode = "inline",
-                BackgroundLight = NextRoles.Page,
-                BackgroundDark = NextRoles.Page,
-                RowBackgroundLight = NextRoles.Card,
-                RowBackgroundDark = NextRoles.Card,
-                Title = text("Nav_Library"),
-                Children = [new Section("native.library.rows")
+                if (count < shown && vocabularyFormOpen)
                 {
-                    Children =
-                    [
-                        LibraryRow("native.library.row.resources", "book.closed", "Library_Resources",
-                            _controller.LibraryResourceCount, _controller.OpenResources),
-                        LibraryRow("native.library.row.vocabulary", "character.book.closed", "Nav_Vocabulary",
-                            _controller.LibraryVocabularyCount, _controller.OpenVocabulary),
-                        LibraryRow("native.library.row.skills", "target", "Nav_Skills",
-                            _controller.LibrarySkillCount, () => _controller.OpenSkills()),
-                        LibraryRow("native.library.row.minimal-pairs", "waveform", "Nav_MinimalPairs",
-                            _controller.LibraryPairCount, OpenMinimalPairs),
-                    ],
-                }, QuickAdd()],
-            }],
-            Path = [.. path],
-            PathChanged = count =>
-            {
-                if (importOpen)
-                {
-                    if (count < shown && vocabularyFormOpen)
-                    {
-                        _controller.CloseVocabularyWord();
-                        if (duplicatesShown && count <= 1)
-                            _controller.CloseVocabularyDuplicates();
-                    }
-                    else if (count < shown && duplicatesShown)
+                    _controller.CloseVocabularyWord();
+                    if (duplicatesShown && count <= 1)
                         _controller.CloseVocabularyDuplicates();
-                    if (count == 0)
-                        _controller.CloseImportContent();
-                    return;
                 }
-                if (youTubeOpen)
-                {
-                    if (count < shown && channelOpen)
-                        _controller.CloseYouTubeChannel();
-                    if (count == 0)
-                        _controller.CloseYouTubeImport();
-                    return;
-                }
-                if (resources is not null)
-                {
-                    if (count == 0)
-                        _controller.CloseResources();
-                    else if (count < shown && resourceFormOpen)
-                        _controller.CloseResourceForm();
-                    return;
-                }
-                if (pairsOpen)
-                {
-                    if (count == 0)
-                        _controller.CloseMinimalPairs();
-                    else if (count < shown && pairsChild)
-                        _controller.ClosePairsChild();
-                    return;
-                }
-                if (vocabulary is not null)
-                {
-                    if (lookupsOpen && count <= 1)
-                        _controller.CloseRecentLookups();
-                    if (count == 0)
-                        _controller.CloseVocabulary();
-                    else if (count < shown && vocabularyFormOpen)
-                    {
-                        _controller.CloseVocabularyWord();
-                        if (duplicatesShown && count == 1)
-                            _controller.CloseVocabularyDuplicates();
-                    }
-                    else if (count < shown && duplicatesShown)
-                        _controller.CloseVocabularyDuplicates();
-                    return;
-                }
+                else if (count < shown && duplicatesShown)
+                    _controller.CloseVocabularyDuplicates();
                 if (count == 0)
-                    _controller.CloseSkills();
-                else if (count == 1 && skills is { IsFormOpen: true })
-                    _controller.CloseSkillForm();
+                    _controller.CloseImportContent();
+                return;
+            }
+            if (youTubeOpen)
+            {
+                if (count < shown && channelOpen)
+                    _controller.CloseYouTubeChannel();
+                if (count == 0)
+                    _controller.CloseYouTubeImport();
+                return;
+            }
+            if (resources is not null)
+            {
+                if (count == 0)
+                    _controller.CloseResources();
+                else if (count < shown && resourceFormOpen)
+                    _controller.CloseResourceForm();
+                return;
+            }
+            if (pairsOpen)
+            {
+                if (count == 0)
+                    _controller.CloseMinimalPairs();
+                else if (count < shown && pairsChild)
+                    _controller.ClosePairsChild();
+                return;
+            }
+            if (vocabulary is not null)
+            {
+                if (lookupsOpen && count <= 1)
+                    _controller.CloseRecentLookups();
+                if (count == 0)
+                    _controller.CloseVocabulary();
+                else if (count < shown && vocabularyFormOpen)
+                {
+                    _controller.CloseVocabularyWord();
+                    if (duplicatesShown && count == 1)
+                        _controller.CloseVocabularyDuplicates();
+                }
+                else if (count < shown && duplicatesShown)
+                    _controller.CloseVocabularyDuplicates();
+                return;
+            }
+            if (count == 0)
+                _controller.CloseSkills();
+            else if (count == 1 && skills is { IsFormOpen: true })
+                _controller.CloseSkillForm();
+        }
+
+        // A Back that keeps a page open (refused, or SwiftUI reports a column that leaves an open
+        // page) must bring the compact column back. The element first holds the column SwiftUI
+        // reports; otherwise an unchanged target is not sent and the phone stays on a placeholder.
+        void Close(string? reportedColumn, int keep)
+        {
+            if (keep < shown)
+                CloseTo(keep);
+            if (reportedColumn is null)
+            {
+                Render("library-split");
+                return;
+            }
+            _libraryReportedCompactColumn = reportedColumn;
+            Render("library-split");
+            CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() =>
+            {
+                _libraryReportedCompactColumn = null;
+                Render("library-split");
+            });
+        }
+
+        // Source SelectLibrarySection: the sidebar stays in view, so choosing another place first
+        // leaves the open one (nothing happens while its Back is refused).
+        void Select(LibraryPlace target, Action open)
+        {
+            if (place == target)
+                return;
+            if (shown > 0)
+            {
+                CloseTo(0);
+                if (HasLibraryPage)
+                {
+                    Render("library-split");
+                    return;
+                }
+            }
+            open();
+        }
+
+        Element content = !startsInDetail && shown > 0
+            ? path[0]
+            : ColumnPlaceholder("native.library.content.placeholder", text("Library_ChooseSection"));
+        Element detail = shown > detailRoot
+            ? path[detailRoot]
+            : ColumnPlaceholder("native.library.detail.placeholder", text("Library_ChooseItem"));
+        // Waits for Next runtime: a content column width (SwiftUI navigationSplitViewColumnWidth
+        // on the content column). The source content column is 240 (200-300) with nothing open
+        // and 380 (300-560) with a place open; Next lets SwiftUI choose it.
+        // Waits for Next runtime: a toolbar item hidden in a compact width (SwiftUI
+        // horizontalSizeClass). The source detail column's Full Screen button is not here.
+        return new SplitView("native.library.split")
+        {
+            ColumnVisibility = _libraryReportedVisibility
+                ?? NextSplitLayout.Visibility(shown, startsInDetail, fullScreen: false),
+            PreferredCompactColumn = _libraryReportedCompactColumn
+                ?? NextSplitLayout.CompactColumn(shown, startsInDetail),
+            SidebarToggleHidden = shown == 0,
+            SidebarMinWidth = NextSplitLayout.SidebarMinWidth,
+            SidebarIdealWidth = NextSplitLayout.SidebarIdealWidth,
+            SidebarMaxWidth = NextSplitLayout.SidebarMaxWidth,
+            // Source OnVisibilityChanged: with nothing open the sidebar has no button, so when the
+            // system tucks it away it comes straight back (once), after SwiftUI's own update.
+            VisibilityChanged = visibility =>
+            {
+                if (shown == 0 && visibility != NextSplitLayout.All && !_libraryPinRestored)
+                {
+                    _libraryPinRestored = true;
+                    // The element must first hold the value SwiftUI reports. Otherwise "all" is
+                    // unchanged, the reconciler sends nothing, and the sidebar stays tucked away.
+                    _libraryReportedVisibility = visibility;
+                    Render("library-split");
+                    CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() =>
+                    {
+                        _libraryReportedVisibility = null;
+                        Render("library-split");
+                    });
+                }
             },
+            CompactColumnChanged = column =>
+                Close(column, NextSplitLayout.LevelsKeptForCompactColumn(column, shown, startsInDetail)),
+            Children =
+            [
+                new Form("native.library.list")
+                {
+                    TitleDisplayMode = "inline",
+                    BackgroundLight = NextRoles.Page,
+                    BackgroundDark = NextRoles.Page,
+                    RowBackgroundLight = NextRoles.Card,
+                    RowBackgroundDark = NextRoles.Card,
+                    Title = text("Nav_Library"),
+                    Children = [new Section("native.library.rows")
+                    {
+                        Children =
+                        [
+                            LibraryRow("native.library.row.resources", "book.closed", "Library_Resources",
+                                _controller.LibraryResourceCount, place == LibraryPlace.Resources,
+                                () => Select(LibraryPlace.Resources, _controller.OpenResources)),
+                            LibraryRow("native.library.row.vocabulary", "character.book.closed", "Nav_Vocabulary",
+                                _controller.LibraryVocabularyCount, place == LibraryPlace.Vocabulary,
+                                () => Select(LibraryPlace.Vocabulary, _controller.OpenVocabulary)),
+                            LibraryRow("native.library.row.skills", "target", "Nav_Skills",
+                                _controller.LibrarySkillCount, place == LibraryPlace.Skills,
+                                () => Select(LibraryPlace.Skills, () => _controller.OpenSkills())),
+                            LibraryRow("native.library.row.minimal-pairs", "waveform", "Nav_MinimalPairs",
+                                _controller.LibraryPairCount, place == LibraryPlace.Pairs,
+                                () => Select(LibraryPlace.Pairs, OpenMinimalPairs)),
+                        ],
+                    }, QuickAdd()],
+                },
+                content,
+                new NavigationStack("native.library.detail.stack")
+                {
+                    Children = [detail],
+                    Path = [.. path.Skip(detailRoot + 1)],
+                    PathChanged = count =>
+                        Close(null, NextSplitLayout.LevelsForDetailPath((int)count, shown, startsInDetail)),
+                },
+            ],
         };
     }
+
+    private enum LibraryPlace { Resources, Vocabulary, Skills, Pairs }
+
+    // Source sidebar selection: true while any Library page is open.
+    private bool HasLibraryPage => _controller.ImportContent is not null || _controller.YouTubeImport is not null
+        || _controller.Resources is not null || _controller.IsLibraryPairsOpen
+        || _controller.Vocabulary is not null || _controller.Skills is not null;
+
+    // Source ApplicationScene.Library ColumnPlaceholder: an empty split view column says what to
+    // choose, in centered secondary text on the page background.
+    private Surface ColumnPlaceholder(string id, string value) => new(id)
+    {
+        FlexibleWidth = true,
+        FlexibleHeight = true,
+        FrameAlignment = "center",
+        FillLight = NextRoles.Page,
+        FillDark = NextRoles.Page,
+        Children = [_controller.Style.Text(id + ".text", value, SourceTextRole.Body1, NextTextTone.Secondary)],
+    };
 
     // Source ApplicationScene.Library QuickAddGrid: bordered icon-and-label tiles, two columns,
     // in the source order (ApplicationController.Library.cs:183 LibraryQuickAddItems).
@@ -559,14 +691,16 @@ internal sealed class NextAppComponent : Component, IDisposable
         _controller.OpenMinimalPairs(create);
     }
 
-    private Element LibraryRow(string id, string symbol, string titleKey, int? count, Action open) =>
+    private Element LibraryRow(string id, string symbol, string titleKey, int? count, bool selected,
+        Action open) =>
         NavRow(id, symbol, NextApplicationController.Text(titleKey), open,
-            count?.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            count?.ToString(System.Globalization.CultureInfo.CurrentCulture), selected: selected);
 
     // Source SourceUiStyle.NavigationRowLabel: a primary-tinted leading glyph, body title, optional
-    // secondary count and a secondary chevron.
+    // secondary count and a secondary chevron. Source LibrarySidebarRow: the open place's row has
+    // a bold primary title and a checkmark in place of the chevron, and is selected.
     private Button NavRow(string id, string symbol, string title, Action open, string? count = null,
-        bool enabled = true)
+        bool enabled = true, bool selected = false)
     {
         var style = _controller.Style;
         var children = new List<Element>
@@ -576,16 +710,26 @@ internal sealed class NextAppComponent : Component, IDisposable
             {
                 Alignment = "leading",
                 LayoutPriority = 1,
-                Children = [style.Text(id + ".title", title, SourceTextRole.Body1, lineLimit: 1)],
+                Children = [style.Text(id + ".title", title, SourceTextRole.Body1,
+                    selected ? NextTextTone.Primary : NextTextTone.Body, strong: selected, lineLimit: 1)],
             },
             new Spacer(id + ".spacer"),
         };
         if (!string.IsNullOrEmpty(count))
-            children.Add(style.Text(id + ".count", count, SourceTextRole.Body1, NextTextTone.Secondary));
-        children.Add(NextStyle.Glyph(id + ".chevron", "chevron.right", NextRoles.Secondary, 13));
+            // Source: in a narrow sidebar the title truncates ("Vocabu...") and the count stays whole.
+            children.Add(new Surface(id + ".countbox")
+            {
+                LayoutPriority = 2,
+                Children = [style.Text(id + ".count", count, SourceTextRole.Body1, NextTextTone.Secondary,
+                    lineLimit: 1)],
+            });
+        children.Add(selected
+            ? NextStyle.Glyph(id + ".chevron", "checkmark", NextRoles.Primary, 15)
+            : NextStyle.Glyph(id + ".chevron", "chevron.right", NextRoles.Secondary, 13));
         return new Button(id)
         {
             IsEnabled = enabled,
+            AccessibilitySelected = selected,
             Action = open,
             Children = [new HStack(id + ".label") { Children = [.. children] }],
         };
@@ -597,64 +741,100 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             Children = [NavRow("native.settings.row.coach", "bubble.left.and.bubble.right",
                 NextApplicationController.Text("Coach_SettingsSection"), _controller.OpenSamSettings,
-                enabled: !_controller.IsBusy)],
+                enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.Coach))],
         }]
         : [];
 
-    private NavigationStack SettingsStack()
+    // Source ApplicationScene.Settings BuildSettingsSplit: a two-column split view, the list
+    // beside the open page, the list always in view (no sidebar toggle). In a compact width (a
+    // phone) SwiftUI collapses it to one stack: the list, and the open page pushed over it.
+    private SplitView SettingsSplit()
     {
         var text = NextApplicationController.Text;
-        return new NavigationStack("native.settings.stack")
+        Element detail = _controller.SettingsPage switch
         {
-            Children = [new Form("native.settings.home")
+            NativeSettingsPage.Profile => new ComponentHost("native.settings.profile.host", _profile),
+            NativeSettingsPage.Appearance => new ComponentHost("native.settings.appearance.host", _appearance),
+            NativeSettingsPage.VoiceQuiz => new ComponentHost("native.settings.host", _quiz),
+            NativeSettingsPage.LearningMode => new ComponentHost("native.settings.learning-mode.host", _learningMode),
+            NativeSettingsPage.Coach => new ComponentHost("native.settings.coach.host", _samSettings),
+            NativeSettingsPage.About => new ComponentHost("native.settings.about.host", _about),
+            // Source SettingsDetailPlaceholder: the empty column on the page background.
+            _ => new Surface("native.settings.detail.placeholder")
             {
-                TitleDisplayMode = "inline",
-                BackgroundLight = NextRoles.Page,
-                BackgroundDark = NextRoles.Page,
-                RowBackgroundLight = NextRoles.Card,
-                RowBackgroundDark = NextRoles.Card,
-                Title = text("Settings_Title"),
-                Children =
-                [
-                    new Section("native.settings.profile.section")
-                    {
-                        Children = [ProfileRow()],
-                    },
-                    new Section("native.shell.settings")
-                    {
-                        Children =
-                        [
-                            NavRow("native.settings.row.appearance", "paintbrush", text("Settings_AppearanceSection"), _controller.OpenAppearance, enabled: !_controller.IsBusy),
-                            NavRow("native.shell.settings.voice-quiz", "speaker.wave.2", text("Settings_VoiceQuizSection"), _controller.OpenVoiceQuiz, enabled: !_controller.IsBusy),
-                            NavRow("native.settings.row.learning-mode", "slider.horizontal.3", text("LearningMode_Title"), _controller.OpenLearningMode, enabled: !_controller.IsBusy),
-                        ],
-                    },
-                    .. CoachSection(),
-                    new Section("native.settings.about.section")
-                    {
-                        Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, enabled: !_controller.IsBusy)],
-                    },
-                ],
-            }],
-            Path = _controller.SettingsPage switch
-            {
-                NativeSettingsPage.Profile => [new ComponentHost("native.settings.profile.host", _profile)],
-                NativeSettingsPage.Appearance =>
-                    [new ComponentHost("native.settings.appearance.host", _appearance)],
-                NativeSettingsPage.VoiceQuiz => [new ComponentHost("native.settings.host", _quiz)],
-                NativeSettingsPage.LearningMode =>
-                    [new ComponentHost("native.settings.learning-mode.host", _learningMode)],
-                NativeSettingsPage.Coach => [new ComponentHost("native.settings.coach.host", _samSettings)],
-                NativeSettingsPage.About => [new ComponentHost("native.settings.about.host", _about)],
-                _ => [],
-            },
-            PathChanged = count =>
-            {
-                if (count == 0 && _controller.SettingsPage is not null)
-                    _controller.CloseVoiceQuiz();
+                FlexibleWidth = true,
+                FlexibleHeight = true,
+                FillLight = NextRoles.Page,
+                FillDark = NextRoles.Page,
             },
         };
+        return new SplitView("native.settings.split")
+        {
+            Style = "balanced",
+            SidebarToggleHidden = true,
+            ColumnVisibility = NextSplitLayout.All,
+            PreferredCompactColumn = _controller.SettingsPage is null ? NextSplitLayout.Sidebar : NextSplitLayout.Detail,
+            SidebarMinWidth = NextSplitLayout.SidebarMinWidth,
+            SidebarIdealWidth = NextSplitLayout.SidebarIdealWidth,
+            SidebarMaxWidth = NextSplitLayout.SidebarMaxWidth,
+            // Source OnSettingsCompactColumnChanged: back to the list closes the page.
+            CompactColumnChanged = column =>
+            {
+                if (column == NextSplitLayout.Sidebar && _controller.SettingsPage is not null)
+                    _controller.CloseVoiceQuiz();
+                Render("settings-split");
+            },
+            Children =
+            [
+                new Form("native.settings.home")
+                {
+                    TitleDisplayMode = "inline",
+                    BackgroundLight = NextRoles.Page,
+                    BackgroundDark = NextRoles.Page,
+                    RowBackgroundLight = NextRoles.Card,
+                    RowBackgroundDark = NextRoles.Card,
+                    Title = text("Settings_Title"),
+                    Children =
+                    [
+                        new Section("native.settings.profile.section")
+                        {
+                            Children = [ProfileRow()],
+                        },
+                        new Section("native.shell.settings")
+                        {
+                            Children =
+                            [
+                                NavRow("native.settings.row.appearance", "paintbrush", text("Settings_AppearanceSection"), _controller.OpenAppearance, enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.Appearance)),
+                                NavRow("native.shell.settings.voice-quiz", "speaker.wave.2", text("Settings_VoiceQuizSection"), _controller.OpenVoiceQuiz, enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.VoiceQuiz)),
+                                NavRow("native.settings.row.learning-mode", "slider.horizontal.3", text("LearningMode_Title"), _controller.OpenLearningMode, enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.LearningMode)),
+                            ],
+                        },
+                        .. CoachSection(),
+                        new Section("native.settings.about.section")
+                        {
+                            Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.About))],
+                        },
+                    ],
+                },
+                detail,
+            ],
+        };
     }
+
+    // Source SettingsDetailPlaceholder.OnAppear: with the page column beside the list, Settings
+    // opens on Profile. Waits for Next runtime: the horizontal size class and an appear event
+    // (SwiftUI horizontalSizeClass, onAppear); the device idiom and the window width stand in,
+    // and the tab change is the moment the empty column comes into view.
+    private void SelectTab(string tab)
+    {
+        _controller.SelectTab(tab);
+        if (_controller.SelectedTab == NextApplicationController.SettingsTab && _controller.SettingsPage is null
+            && NextSplitLayout.IsRegularWidth(NativeDeviceIdiom.IsPhone, _controller.Style.ViewportWidth))
+            _controller.OpenProfile();
+    }
+
+    // Source SettingsView.Sidebar: the open page's row is marked.
+    private bool SettingsSelected(NativeSettingsPage page) => _controller.SettingsPage == page;
 
     // Source SettingsView ProfileRow: the learner's name and language pair, opening Profile.
     private Button ProfileRow()
@@ -666,21 +846,32 @@ internal sealed class NextAppComponent : Component, IDisposable
         var pair = summary is { } value
             ? NativeProfileSummaryText.LanguagePair(value.Native, value.Target, text) : null;
         var style = _controller.Style;
-        var lines = new List<Element> { style.Text(id + ".name", name, SourceTextRole.Title3, heading: true) };
+        // Source SettingsView.ProfileRow: the open Profile's row has a bold primary name and a checkmark.
+        var selected = SettingsSelected(NativeSettingsPage.Profile);
+        var lines = new List<Element> { style.Text(id + ".name", name, SourceTextRole.Title3,
+            selected ? NextTextTone.Primary : NextTextTone.Body, heading: true, strong: selected) };
         if (pair is not null)
             lines.Add(style.Text(id + ".languages", pair, SourceTextRole.Body2, NextTextTone.Secondary));
         return new Button(id)
         {
             IsEnabled = !_controller.IsBusy,
+            AccessibilitySelected = selected,
             Action = _controller.OpenProfile,
             Children = [new HStack(id + ".label")
             {
                 Children =
                 [
                     NextStyle.Glyph(id + ".icon", "person.circle.fill", NextRoles.Primary, 40),
-                    new VStack(id + ".text") { Children = [.. lines] },
+                    new Surface(id + ".textbox")
+                    {
+                        Alignment = "leading",
+                        LayoutPriority = 1,
+                        Children = [new VStack(id + ".text") { Children = [.. lines] }],
+                    },
                     new Spacer(id + ".spacer"),
-                    NextStyle.Glyph(id + ".chevron", "chevron.right", NextRoles.Secondary, 13),
+                    selected
+                        ? NextStyle.Glyph(id + ".chevron", "checkmark", NextRoles.Primary, 15)
+                        : NextStyle.Glyph(id + ".chevron", "chevron.right", NextRoles.Secondary, 13),
                 ],
             }],
         };

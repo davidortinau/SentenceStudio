@@ -196,7 +196,11 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
         else if (state.Phase == NativeResourceListPhase.Populated && state.ViewMode == NativeResourceViewMode.Grid)
             rows.Add(new VGrid(Prefix + ".grid")
             {
-                Columns = SourceUiLayout.ResourceColumns(style.ViewportWidth),
+                // Source BrowserPage.EffectiveWidth: the page's own width. Beside the Library
+                // sidebar it is the content column (at most 560), so the iPad grid has the
+                // source's one column; a phone uses the window width as before.
+                Columns = SourceUiLayout.ResourceColumns(
+                    NextSplitLayout.PlacePageWidth(NativeDeviceIdiom.IsPhone, style.ViewportWidth)),
                 Spacing = SourceUiLayout.ItemGap,
                 RowSpacing = SourceUiLayout.ItemGap,
                 Children = [.. Items(state).Select(item => Row(item, resources, text, list: false))],

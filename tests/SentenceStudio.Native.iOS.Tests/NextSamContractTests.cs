@@ -72,7 +72,8 @@ public sealed class NextSamContractTests
         Assert.True(coach > 0 && coach < about);
         Assert.Contains("\"native.settings.row.coach\"", app);
         Assert.Contains("_controller.OpenSamSettings", app);
-        Assert.Contains("NativeSettingsPage.Coach => [new ComponentHost(\"native.settings.coach.host\", _samSettings)]", app);
+        // The Settings split view shows the open page in its detail column.
+        Assert.Contains("NativeSettingsPage.Coach => new ComponentHost(\"native.settings.coach.host\", _samSettings)", app);
     }
 
     [Fact]
