@@ -55,7 +55,7 @@ root `Theme` (palette with `@role` colors, theme fonts, `FontScale`) and the typ
 button, card and row roles from the source catalog; `AppearanceComponent` is the
 Settings > Appearance screen on Next.
 
-On packages `.6`-`.8` the slice 1-3 screens, Skills, Vocabulary (list, word,
+On packages `.6`-`.9` the slice 1-3 screens, Skills, Vocabulary (list, word,
 duplicates), Minimal Pairs, Appearance and the slice 8 Settings/Profile screens
 use the theme palette, theme fonts, Bootstrap buttons, cards and row surfaces.
 The tab bar is hidden on pushed pages, as in the source.
@@ -120,29 +120,43 @@ Captain accepts parity:
   Onboarding step dots, name field and language rows; Profile Save.
 - Evidence: `parity/README.md`, "Package `.8` pairs".
 
+API adopted in `.9` (package commit `d658f6e3`, adoption in commit
+"feat(ios): inline titles, system-font controls, waveform and layout on Next
+.9"). Each item is progress, not accepted parity; only Captain accepts parity.
+Evidence: `parity/README.md`, "Package `.9` pairs".
+
+- `TitleDisplayMode = "inline"` on every page where the source uses an inline
+  title; pairs appearance-*, settings-*, voice-quiz-*, profile-seoulpop-dark
+  show the change (progress — not accepted). `ThemedTitle` is not used: the
+  released titles use the system font.
+- `SystemFont = true` on Picker and Toggle rows and the segmented Pickers;
+  pairs voice-quiz-sketchy-dark and appearance-sketchy-dark show the change
+  (progress — not accepted).
+- `StyledText.Strikethrough` and `Opacity` 0.75 on a completed plan card; pairs
+  dashboard-* show the change (progress — not accepted).
+- Icon-only `ActionButton` with `AccessibilityText` (Shadowing Play), and
+  `BottomInset`, `Waveform`, `Flow` and a word-panel `Sheet` in Reading and
+  Shadowing; pairs shadowing-seoulpop-dark and reading-seoulpop-dark show the
+  change (progress — not accepted). The waveform is not verified: the isolated
+  API speech endpoint fails.
+- `DialogAction.IsEnabled = false` on the Profile delete alert Delete, as in
+  the source; pair profile-delete-dialog-seoulpop-dark (progress — not
+  accepted). Neither build draws Delete dimmed.
+- The Appearance slider `Step` is removed (no tick marks; the released app has
+  none). The controller snaps the value to 5%.
+
 Open:
 
 - R12: a disabled tinted `borderedProminent` button draws gray.
-- `IsEnabled` on a `DialogAction`: the source Profile delete alert keeps Delete
-  disabled (`Next/SettingsPagesComponents.cs:15`); on Next it looks enabled and
-  only closes the alert (no delete). The old build also draws it enabled.
-- System font: the segmented Picker and the large navigation title use the
-  system font. Picker and Toggle row labels use the theme font; the released
-  app uses the system font. The runtime adds a per-control font opt-out in
-  `.9`; until then the labels keep the theme font.
-- Navigation title display mode: the source uses an inline title on every
-  pushed page (`App/ApplicationScene.Activities.cs:73,212`); some Next pages
-  show a large title.
-- Icon-only `ActionButton`: Shadowing Play keeps its title
-  (`Next/ShadowingComponent.cs:12`).
-- Strikethrough and opacity on a completed plan card
-  (`Next/DashboardSections.cs:220`).
+- Runtime requests (not in `.9`): plain list style, section spacing and row
+  insets on `Form`/`List` (released Settings and Library lists are plain;
+  Next draws inset cards); `TextField` text alignment (Profile values are
+  trailing in the source); `Divider`; `StyledText` underline, scroll-to anchor
+  and a double-tap accessibility action (Reading, `Next/ReadingComponent.cs:9`).
+- Reading uses an inline alert for success notices; `Toast` exists since
+  `.8` but is not adopted in Reading yet.
 - R10: `ByteImage` rendered and failed callbacks (Quiz photo,
   `Next/NextApplicationController.Study.cs:296`).
-- Reading and Shadowing (`Next/ReadingComponent.cs:9`,
-  `Next/ShadowingComponent.cs:9`): flow layout, `BottomInset`, word-panel sheet,
-  scroll-to anchor, waveform, adjustable action. `Toast` and `SpeechLanguage`
-  exist in `.8` but are not adopted in Reading yet.
 - `.8` limits seen on the simulator: swipe buttons have no accessibility label
   (source "Delete {label}") and use the id `<key>.swipe.<id>` (source
   `{id}.delete`); the `TextEditor` takes its accessibility label from the

@@ -1,4 +1,4 @@
-# iOS parity progress: old bridge (before) and Next `.6`-`.8` (after)
+# iOS parity progress: old bridge (before) and Next `.6`-`.9` (after)
 
 Status: every pair in this file is **progress — not accepted**. Visual and
 behavioral parity with the released app is not achieved. Only Captain accepts
@@ -11,7 +11,9 @@ from the old source.
   `iossimulator-arm64`.
 - AFTER: this branch on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.6` (theme
   pairs), `.7` (dialog, menu and secure-field pairs) and `.8` (swipe, search,
-  toast, text editor and signed-out pairs), Debug,
+  toast, text editor and signed-out pairs) and `.9` (the pairs listed in
+  "Package `.9` pairs"; they replace the earlier after images of the same
+  name), Debug,
   installed with `scripts/ios-sim.sh B6FA1D06-2D62-4B69-ACA7-56C4DE01145D --api http://localhost:50689`.
 - The two builds were installed over each other on the same simulator
   (`B6FA1D06-2D62-4B69-ACA7-56C4DE01145D`, bundle id
@@ -116,9 +118,44 @@ Other behavioral differences found during the `.8` journeys:
   (Choose My Own is not ported).
 - Minimal Pairs session: the tile stays enabled after Check (a `CanSelect`
   guard ignores late taps); the source draws a disabled tinted tile (R12).
-- Shadowing Play keeps a title; the source Play is icon-only.
+- Shadowing Play kept a title on `.8`; on `.9` it is icon-only, as in the
+  source (pair shadowing-seoulpop-dark, progress — not accepted).
 - VoiceOver: the `ko-KR` speech voice (`SpeechLanguage`) and the swipe and
   toast announcements were not checked with VoiceOver on.
+
+## Package `.9` pairs
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9` (package commit
+`d658f6e3`). The before images are the existing old-bridge images; the state
+on both builds is the same. Every pair is **progress — not accepted**.
+
+| Pair | .9 API used | Observed differences | Status |
+|---|---|---|---|
+| [appearance-seoulpop-dark](appearance-seoulpop-dark-pair.png) | `TitleDisplayMode = "inline"`, segmented Picker `SystemFont` | Theme tiles are shorter; less space above the segment and the slider. | progress — not accepted |
+| [appearance-seoulpop-light](appearance-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
+| [appearance-sketchy-dark](appearance-sketchy-dark-pair.png) | as above; slider `Step` removed | Inline title in the system font on both builds. The released app has no slider tick marks; the `.8` after had tick marks from `Step`, `.9` has none (the controller snaps to 5%). Still different: 4-tab bar on the released app (Study, Library, Settings, 쌤) and 3 tabs on Next (Sam is slice 7, not ported); tiles shorter; the section card is shorter and its bottom inset is smaller; less space between the tiles, segment and slider. | progress — not accepted |
+| [appearance-seoulpop-dark-150](appearance-seoulpop-dark-150-pair.png) | as above | The segment uses the system size in both builds. Tiles shorter. | progress — not accepted |
+| [settings-seoulpop-dark](settings-seoulpop-dark-pair.png), [settings-seoulpop-light](settings-seoulpop-light-pair.png) | inline title | The released app has the "Sam, your learning coach" row (slice 7). Next rows are shorter. | progress — not accepted |
+| [voice-quiz-seoulpop-dark](voice-quiz-seoulpop-dark-pair.png), [light](voice-quiz-seoulpop-light-pair.png), [sketchy-dark](voice-quiz-sketchy-dark-pair.png), [dark-150](voice-quiz-seoulpop-dark-150-pair.png) | inline title; Picker and Toggle labels `SystemFont` | Labels in the system font, as released. Small section spacing difference. | progress — not accepted |
+| [dashboard-seoulpop-dark](dashboard-seoulpop-dark-pair.png), [light](dashboard-seoulpop-light-pair.png), [sketchy-dark](dashboard-sketchy-dark-pair.png), [dark-150](dashboard-seoulpop-dark-150-pair.png) | `StyledText.Strikethrough`, `Opacity` 0.75 on the completed plan card | Completed card: title struck through and dimmed, as released. Still different: Next has no toolbar (calendar, wand, refresh), no Today's Plan / Choose My Own segment and no Study Insight card (not ported); Next shows "Welcome, {name}!" (Sketchy heading font in Sketchy). | progress — not accepted |
+| [shadowing-seoulpop-dark](shadowing-seoulpop-dark-pair.png) | `BottomInset` footer, icon-only `ActionButton` Play with `AccessibilityText`, `Waveform` (shown only when audio is ready) | Next shows the audio failure alert (speech endpoint fails on the isolated API). Next buttons are filled and the selected speed is filled, from the source (`Features/Activities/ShadowingScreen.cs:263`); the old build draws them outlined. The sentence differs (generated content). | progress — not accepted |
+| [reading-seoulpop-dark](reading-seoulpop-dark-pair.png) | `Flow` passage, `BottomInset` footer, word `Sheet` (`fraction:0.45`) | Next footer is dimmed (`CanNavigate` is false while audio fails). The released Play box is wider. | progress — not accepted |
+| reading-word-sheet (`reading-word-sheet-seoulpop-dark-after.png`, after only) | word-panel `Sheet` | No before: the old build was not opened on this state. | progress — not accepted |
+| [profile-seoulpop-dark](profile-seoulpop-dark-pair.png) | inline title, theme page background, Picker `SystemFont` | Text field values: leading on Next, trailing on released (no `TextField` alignment API). The Save toolbar color differs (accent on Next, white on released). | progress — not accepted |
+| [profile-delete-dialog-seoulpop-dark](profile-delete-dialog-seoulpop-dark-pair.png) | `DialogAction.IsEnabled = false` on Delete, as the source | The released alert does not draw Delete as disabled either. Delete was not confirmed. On Next the first Cancel tap did not close the alert; a second tap (by identifier `native.profile.delete.cancel`) closed it (possibly tap timing; not reproduced). | progress — not accepted |
+
+Not captured again on `.9`: the light Profile, Reading and Shadowing after
+images are from `.8`. Not compared: at 150% the Settings profile card wraps the
+name and subtitle on Next ("Jayne / Test", "English / → Korean"); no released
+150% Settings image exists.
+
+The `StyledText` system-font bug that the runtime session investigates was not
+observed in any `.9` image in this file.
+
+Behavior seen during the `.9` journeys: push and pop use the system transition
+on both builds; the Next tab bar minimizes on scroll; the alert and the word
+sheet open and close as system presentations. Keyboard, empty and loading
+states were not compared again on `.9`.
 
 ## Restyled toward the released app (progress)
 
@@ -150,14 +187,17 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 
 | Difference | Screens | Source | Next | Needed API |
 |---|---|---|---|---|
-| Large navigation title; source uses an inline title | all pushed pages | `App/ApplicationScene.Activities.cs:73,212` (`WithInlineNavigationTitle`, 27 uses in `App/`) | all `Form`/`Scroll` titles | navigation title display mode (inline) |
-| Large title and segmented Picker use the system font (Sketchy shows it most) | all titles; Appearance, Voice & Quiz, Skills, Minimal Pairs, Profile | `Styling/SourceUiTypography.cs` | `AppearanceComponent.cs:62`, `QuizSettingsComponent.cs:81`, `SkillsComponents.cs:61`, `MinimalPairsComponents.cs:258`, `SettingsPagesComponents.cs:328` | font for segmented Picker and the large title (known `.6` gap) |
-| Picker/Toggle row labels use the theme font; the released app shows them in the system font (visible in Sketchy) | Voice & Quiz, Profile, Vocabulary filters, Skills, Minimal Pairs | old bridge `Views.Picker`/`Toggle` labels | Theme `FontName` applies to every label | Coordinator decision: system font, as in the released app. The runtime adds a per-control font opt-out in `.9`; until then the labels keep the theme font. |
-| Icon-only button with an accessibility label | Shadowing Play, Quiz prompt info | `Features/Activities/ShadowingScreen.cs:335`, `Styling/SourceUiStyle.cs:217` | `ShadowingComponent.cs:168` ("Play" title), `QuizComponent.cs` ("Learning Details") | Button accessibility label |
-| Profile delete alert: Delete is disabled in the source; it looks enabled and only closes the alert (the old build also draws it enabled) | Profile | `Features/Settings/*` profile delete alert | `SettingsPagesComponents.cs:32` | `IsEnabled` on `DialogAction` |
+| Large navigation title; source uses an inline title | all pushed pages | `App/ApplicationScene.Activities.cs:73,212` (`WithInlineNavigationTitle`) | all `Page`/`Form`/`Scroll` titles | API adopted in `.9` (`TitleDisplayMode = "inline"`); pairs appearance-*, settings-*, voice-quiz-*, profile-seoulpop-dark show the change (progress — not accepted). `ThemedTitle` is not used: the released titles use the system font (appearance-sketchy-dark). |
+| Picker/Toggle row labels and the segmented Picker in the theme font; released uses the system font | Voice & Quiz, Profile, Appearance, Vocabulary filters, Skills, Minimal Pairs | old bridge `Views.Picker`/`Toggle` labels | `SystemFont = true` on each Picker and Toggle | API adopted in `.9`; pairs voice-quiz-sketchy-dark and appearance-sketchy-dark show the change (progress — not accepted). |
+| Icon-only button with an accessibility label | Shadowing Play | `Features/Activities/ShadowingScreen.cs:335` | `ShadowingComponent.cs` (Symbol, no Title, `AccessibilityText`) | API adopted in `.9`; pair shadowing-seoulpop-dark shows the change (progress — not accepted). VoiceOver not checked. |
+| Profile delete alert: Delete is disabled in the source | Profile | `Features/Settings/*` profile delete alert | `SettingsPagesComponents.cs:41` | API adopted in `.9` (`DialogAction.IsEnabled = false`); pair profile-delete-dialog-seoulpop-dark shows the alert (progress — not accepted). Neither build draws Delete dimmed. |
+| Section spacing, row insets and plain list style (released: plain list; Next: inset card) | Settings, Appearance, Vocabulary, Skills, Minimal Pairs | `App/ApplicationScene.Library.cs`, `Features/Settings/SettingsView.cs` | `Form`, `List` | Runtime request: a list style (`plain`), section spacing and row insets on `Form`/`List`. Not in `.9`; the runtime worktree has uncommitted `Form.ListStyle` work. |
+| `TextField` text alignment (released: values trailing) | Profile, Register | `Features/Settings/*` profile fields | `SettingsPagesComponents.cs` | Runtime request: `TextField` alignment. |
+| Underline on `StyledText`, scroll-to anchor, double-tap accessibility action | Reading | `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs:9-16` | Runtime requests (not in `.9`). |
+| Divider view | Appearance, Minimal Pairs create | source `Divider` rows | separator rows | Runtime request: `Divider`. |
 | System search field and navigation subtitle | Vocabulary list, Skills, Minimal Pairs | `App/ApplicationScene.Library.cs`, `Features/Vocabulary/*` | `VocabularyListComponent.cs`, `SkillsComponents.cs`, `MinimalPairsComponents.cs` | API adopted in `.8`. The search placement and behavior still differ; see "Package `.8` pairs". |
-| Completed plan card: title struck through at 0.75 opacity | Study dashboard | `Features/Dashboard/PlanCardView.cs:36` | `DashboardSections.cs:220` | `StyledText` strikethrough, view opacity |
-| Pinned footer, waveform, stacked buttons, flow layout | Reading, Shadowing | `Features/Activities/ShadowingScreen.cs`, `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs:9-18`, `ShadowingComponent.cs:9-15` | `BottomInset`, waveform, `StackingWhenTooWide`, flow layout |
+| Completed plan card: title struck through at 0.75 opacity | Study dashboard | `Features/Dashboard/PlanCardView.cs:36` | `DashboardSections.cs:257` | API adopted in `.9` (`Strikethrough`, `Opacity`); pairs dashboard-seoulpop-dark, -light, -dark-150 and dashboard-sketchy-dark show the change (progress — not accepted). |
+| Pinned footer, waveform, flow layout | Reading, Shadowing | `Features/Activities/ShadowingScreen.cs`, `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs`, `ShadowingComponent.cs` | API adopted in `.9` (`BottomInset`, `Waveform`, `Flow`); pairs reading-seoulpop-dark and shadowing-seoulpop-dark show the footer and flow (progress — not accepted). The waveform shows only when audio loads; the isolated API speech endpoint fails, so the waveform is not verified. |
 | Sideways badge row | Vocabulary word | source `HorizontalGrid` | `VocabularyWordComponent.cs:655` (`HScroll`) | API adopted in `.8`; no new pair captured. |
 | Merge all / Resolve centered | Vocabulary duplicates | `Features/Vocabulary/VocabularyDuplicatesView.cs:91` | `VocabularyDuplicatesComponent.cs` | marker removed in the `.8` adoption; no new pair captured. |
 
