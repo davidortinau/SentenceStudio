@@ -1,4 +1,5 @@
-"""Offline tests for the bridge's test step (scripts/session-bridge.sh test).
+"""Offline tests for the bridge's test step and its pack step (scripts/session-bridge.sh test,
+scripts/session-bridge.sh package).
 
 The bridge is a folder made here; its native build, dotnet, the managed test program and
 swift are stand-ins that say what the real ones say. Nothing is built."""
@@ -168,6 +169,98 @@ class SessionBridgeTestStepTests(unittest.TestCase):
         self.assertIn("Managed tests: 2/3 passed", done.stdout)
         self.assertIn("STOP: the bridge's tests did not all pass.", done.stderr)
         self.assertEqual(self.ran(), ["managed"])
+
+
+# The bridge's scripts/pack-and-verify.sh, as far as the step can tell: it runs the package
+# verifier with `dotnet run` first, then leaves a package in artifacts.
+PACK = """#!/bin/bash
+set -euo pipefail
+dotnet run --project tests/Microsoft.SwiftUI.PackageVerifier/Microsoft.SwiftUI.PackageVerifier.csproj -c Release -- --native-only "$PWD"
+mkdir -p artifacts
+echo package > artifacts/Microsoft.SwiftUI.0.1.0-preview.7.nupkg
+"""
+
+# dotnet: says what it was asked and the two properties the step must give it, and can hang
+# as `dotnet run` did on the session's Mac.
+DOTNET = """#!/bin/bash
+echo "dotnet $1 resources=${MonoAndroidResourcePrefix:-} assets=${MonoAndroidAssetsPrefix:-}" >> "$STUB/ran.log"
+[ ! -f "$STUB/dotnet-hangs" ] || sleep 60
+echo "Native framework matches 9 source hashes"
+"""
+
+
+class SessionBridgePackStepTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name).resolve()
+        self.bridge = self.dir / "bridge"
+        self.stub = self.dir / "stub"
+        for made in (self.bridge / "src/Microsoft.SwiftUI", self.bridge / "scripts", self.stub / "bin", self.dir / "logs"):
+            made.mkdir(parents=True)
+        (self.bridge / "src/Microsoft.SwiftUI/Microsoft.SwiftUI.csproj").write_text(
+            "<Project><PropertyGroup><Version>0.1.0-preview.7</Version></PropertyGroup></Project>\n", encoding="utf-8")
+        (self.bridge / ".gitignore").write_text("artifacts/\n", encoding="utf-8")
+        for path, text in ((self.bridge / "scripts/build-xcframework.sh", QUIET),
+                           (self.bridge / "scripts/pack-and-verify.sh", PACK), (self.stub / "bin/dotnet", DOTNET)):
+            path.write_text(text, encoding="utf-8")
+            path.chmod(path.stat().st_mode | stat.S_IXUSR)
+        # The step packs what is committed, so the bridge here has a commit and nothing else.
+        self.git = {"PATH": "/usr/bin:/bin", "HOME": str(self.dir), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        for command in (["init", "-q"], ["add", "-A"],
+                        ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "a bridge"]):
+            subprocess.run(["git", "-C", str(self.bridge), *command], check=True, capture_output=True, env=self.git)
+
+    def run_step(self, **more):
+        env = {
+            "HOME": str(self.dir), "PATH": f"{self.stub / 'bin'}:/usr/bin:/bin:/usr/sbin:/sbin",
+            "SESSION_BRIDGE": str(self.bridge), "SESSION_BRIDGE_LOGS": str(self.dir / "logs"),
+            "STUB": str(self.stub), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", **more,
+        }
+        return subprocess.run(["/bin/bash", str(SCRIPT), "package"], capture_output=True, text=True, env=env, timeout=120)
+
+    def log(self):
+        return (self.dir / "logs/session-bridge-pack.log").read_text(encoding="utf-8")
+
+    def test_a_pack_that_finishes_says_the_version_and_where_the_package_is(self):
+        done = self.run_step()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("VERSION=0.1.0-preview.7", done.stdout.splitlines())
+        self.assertIn(f"PACKAGE={self.bridge}/artifacts/Microsoft.SwiftUI.0.1.0-preview.7.nupkg", done.stdout.splitlines())
+
+    def test_dotnet_is_given_the_android_prefixes_so_that_dotnet_run_does_not_search_from_the_root(self):
+        # Without them `dotnet run` expands /*/*.xml and opens /home, an automount point (issue 364).
+        done = self.run_step()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((self.stub / "ran.log").read_text(encoding="utf-8").splitlines(),
+                         ["dotnet run resources=Resources assets=Assets"])
+
+    def test_prefixes_that_are_already_set_are_kept(self):
+        done = self.run_step(MonoAndroidResourcePrefix="res", MonoAndroidAssetsPrefix="files")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((self.stub / "ran.log").read_text(encoding="utf-8").splitlines(),
+                         ["dotnet run resources=res assets=files"])
+
+    def test_a_pack_that_runs_out_of_time_names_the_stage_it_stopped_in(self):
+        (self.stub / "dotnet-hangs").write_text("", encoding="utf-8")
+        done = self.run_step(SESSION_BRIDGE_PACK_LIMIT="4")
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("STOP: the bridge's pack and verify did not finish in 4 seconds and was stopped in this stage:", done.stderr)
+        stopped = next(line for line in done.stderr.splitlines() if line.startswith("STOP:"))
+        self.assertIn("dotnet run --project tests/Microsoft.SwiftUI.PackageVerifier/Microsoft.SwiftUI.PackageVerifier.csproj", stopped)
+        # The log says the stage when it started, and what was running when the time ran out.
+        self.assertRegex(self.log(), r"(?m)^\[stage \d\d:\d\d:\d\d\] .*dotnet run --project tests/Microsoft\.SwiftUI\.PackageVerifier/")
+        self.assertRegex(self.log(), r"(?m)^\[stopped \d\d:\d\d:\d\d\] after 4 seconds\.")
+        self.assertNotIn("VERSION=", done.stdout)
+
+    def test_a_pack_step_that_fails_is_not_said_to_have_run_out_of_time(self):
+        (self.bridge / "scripts/pack-and-verify.sh").write_text("#!/bin/bash\necho 'error NU1101: no package'\nexit 3\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.bridge), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                        "commit", "-q", "-am", "a pack that fails"], check=True, capture_output=True, env=self.git)
+        done = self.run_step()
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("STOP: the bridge's pack and verify failed. The whole log is", done.stderr)
+        self.assertIn("error NU1101: no package", done.stderr)
 
 
 if __name__ == "__main__":

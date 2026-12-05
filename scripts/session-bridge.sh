@@ -55,18 +55,50 @@ LOGS="${SESSION_BRIDGE_LOGS:-${TMPDIR:-/tmp}}"
 # the first session to use this); the runner's proof has built without them since it began.
 export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 
+# That was not the whole cause: the pack went on stopping there (issues 276, 279, 285, 364).
+# `dotnet run` (SDK 11.0.100) loads the project itself to choose a target framework, and that
+# load also expands the item groups whose condition is false. The Android workload's default
+# items are among them: `$(MonoAndroidResourcePrefix)\*\*.xml` with the prefix empty is
+# `/*/*.xml`, so dotnet opens every folder under the root. One of them is /home, an automount
+# point on this Mac, and opening it can wait on the automounter for minutes. (Measured
+# 2026-11-29 with the opens of `dotnet run` written down: `/` and its 20 folders without
+# these, none with them; `dotnet build` and `dotnet <dll>` never open them.) With the prefixes
+# named the patterns stay inside the project's folder. The bridge has no Android target, so
+# they name nothing there.
+export MonoAndroidResourcePrefix="${MonoAndroidResourcePrefix:-Resources}" MonoAndroidAssetsPrefix="${MonoAndroidAssetsPrefix:-Assets}"
+
+# How long the bridge's pack and verify may take.
+PACK_LIMIT="${SESSION_BRIDGE_PACK_LIMIT:-420}"
+case "$PACK_LIMIT" in ""|*[!0-9]*) PACK_LIMIT=420 ;; esac
+
 say() { printf '%s\n' "$*" >&2; }
 stop() { say "STOP: $*"; exit 1; }
 
 # Ends a command that runs over its time, with what it started, so a step that hangs costs
 # its limit and says so. (A watch by the clock: dotnet and xcodebuild do not end on an alarm.)
 # $1 seconds, rest: the command. 124 when it ran out of time.
+#
+# With STAGES set it also says, on its output, each stage of the command as it is seen to
+# start ("[stage 18:19:47] dotnet run --project ..."), and what was running when the time ran
+# out. A stage is what the command is running now: the first process it started that is not a
+# copy of itself. A step's log used to end at the last thing a finished stage said, so a step
+# that hung said nothing of where (issue 364: seven silent minutes in the bridge's pack).
 within() {
-  local limit=$1 waited=0 running; shift
+  local limit=$1 waited=0 running stage="" now; shift
   # In a process group of its own, so that everything it started ends with it.
   perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' "$@" & running=$!
   while kill -0 "$running" 2>/dev/null; do
+    if [ -n "${STAGES:-}" ]; then
+      now="$(stage_of "$running")"
+      if [ -n "$now" ] && [ "$now" != "$stage" ]; then
+        stage="$now"; printf '[stage %s] %s\n' "$(date +%H:%M:%S)" "$stage"
+      fi
+    fi
     if [ "$waited" -ge "$limit" ]; then
+      if [ -n "${STAGES:-}" ]; then
+        printf '[stopped %s] after %s seconds. What was running (process, its parent, for how long, command):\n' "$(date +%H:%M:%S)" "$limit"
+        ps -A -o pgid=,pid=,ppid=,etime=,command= 2>/dev/null | awk -v group="$running" '$1 == group { sub(/^ *[0-9]+ +/, ""); print substr($0, 1, 300) }'
+      fi
       kill -TERM -- "-$running" 2>/dev/null; sleep 2; kill -KILL -- "-$running" 2>/dev/null
       wait "$running" 2>/dev/null; return 124
     fi
@@ -74,8 +106,25 @@ within() {
   done
   wait "$running"
 }
-# What to say of a step that ended with $1, for a message. $2 its limit.
-ended() { if [ "$1" = 124 ]; then echo "did not finish in $2 seconds and was stopped"; else echo "failed"; fi; }
+# What the command that leads the process group $1 is running now: of the processes in the
+# group, the first that is neither the leader nor a copy of it (a subshell of a script has the
+# script's own command line). Cut to a length a message can carry. (Every process is listed
+# and the group picked out here: `ps -g` means a process group on macOS and a session on Linux,
+# where the tests of this script run.)
+stage_of() {
+  ps -A -o pgid=,pid=,command= 2>/dev/null | awk -v leader="$1" '
+    $1 != leader { next }
+    { pid = $2; $1 = ""; $2 = ""; sub(/^ +/, ""); if (pid == leader) own = $0; else rest[++n] = $0 }
+    END { for (i = 1; i <= n; i++) if (rest[i] != own) { print substr(rest[i], 1, 240); exit } }'
+}
+# What to say of a step that ended with $1, for a message. $2 its limit, $3 the log its
+# stages were said in, when they were: a step that ran out of time then names the stage.
+ended() {
+  local stage=""
+  if [ "$1" != 124 ]; then echo "failed"; return 0; fi
+  [ -z "${3:-}" ] || stage="$(sed -n 's/^\[stage [0-9:]*\] //p' "$3" 2>/dev/null | tail -1)"
+  echo "did not finish in $2 seconds and was stopped${stage:+ in this stage: $stage}"
+}
 
 have_bridge() {
   [ -f "$PROJECT" ] && git -C "$BRIDGE" rev-parse --git-dir >/dev/null 2>&1 \
@@ -214,10 +263,10 @@ build_package() {
   log="$LOGS/session-bridge-pack.log"
   say "building the native framework and packing $version (log: $log)"
   local code
-  ( cd "$BRIDGE" && within 600 bash scripts/build-xcframework.sh ) > "$log" 2>&1; code=$?
-  [ "$code" = 0 ] || { tail -15 "$log" >&2; stop "the bridge's native framework $(ended "$code" 600). The whole log is $log."; }
-  ( cd "$BRIDGE" && within 420 bash scripts/pack-and-verify.sh ) >> "$log" 2>&1; code=$?
-  [ "$code" = 0 ] || { tail -15 "$log" >&2; stop "the bridge's pack and verify $(ended "$code" 420). The whole log is $log."; }
+  ( cd "$BRIDGE" && STAGES=1 within 600 bash scripts/build-xcframework.sh ) > "$log" 2>&1; code=$?
+  [ "$code" = 0 ] || { tail -15 "$log" >&2; stop "the bridge's native framework $(ended "$code" 600 "$log"). The whole log is $log."; }
+  ( cd "$BRIDGE" && STAGES=1 within "$PACK_LIMIT" bash scripts/pack-and-verify.sh ) >> "$log" 2>&1; code=$?
+  [ "$code" = 0 ] || { tail -15 "$log" >&2; stop "the bridge's pack and verify $(ended "$code" "$PACK_LIMIT" "$log"). The whole log is $log."; }
   package="$BRIDGE/artifacts/Microsoft.SwiftUI.$version.nupkg"
   [ -f "$package" ] || stop "no package at $package after the pack."
   [ -z "$(git -C "$BRIDGE" status --porcelain)" ] \
@@ -249,11 +298,11 @@ bridge_tests() {
   log="$LOGS/session-bridge-test.log"
   # The tests run the Swift side too, so it is built first, from what is there now.
   local code
-  ( cd "$BRIDGE" && within 600 bash scripts/build-xcframework.sh ) > "$log" 2>&1; code=$?
-  [ "$code" = 0 ] || { tail -15 "$log" >&2; stop "the bridge's native framework $(ended "$code" 600). The whole log is $log."; }
-  ( cd "$BRIDGE" && within 420 dotnet build tests/Microsoft.SwiftUI.Tests/Microsoft.SwiftUI.Tests.csproj -f net11.0-macos \
+  ( cd "$BRIDGE" && STAGES=1 within 600 bash scripts/build-xcframework.sh ) > "$log" 2>&1; code=$?
+  [ "$code" = 0 ] || { tail -15 "$log" >&2; stop "the bridge's native framework $(ended "$code" 600 "$log"). The whole log is $log."; }
+  ( cd "$BRIDGE" && STAGES=1 within 420 dotnet build tests/Microsoft.SwiftUI.Tests/Microsoft.SwiftUI.Tests.csproj -f net11.0-macos \
       -p:ValidateXcodeVersion=false -p:NuGetAudit=false -v q -nologo ) >> "$log" 2>&1; code=$?
-  [ "$code" = 0 ] || { grep -E ' error ' "$log" | head -10 >&2; stop "the build of the bridge's tests $(ended "$code" 420). The whole log is $log."; }
+  [ "$code" = 0 ] || { grep -E ' error ' "$log" | head -10 >&2; stop "the build of the bridge's tests $(ended "$code" 420 "$log"). The whole log is $log."; }
   app="$(find "$BRIDGE/tests/Microsoft.SwiftUI.Tests/bin" -type f -path '*.app/Contents/MacOS/Microsoft.SwiftUI.Tests' 2>/dev/null | head -1)"
   [ -x "$app" ] || stop "the bridge's test program was not built. The log is $log."
   within 300 "$app" > "$log.run" 2>&1; code=$?
