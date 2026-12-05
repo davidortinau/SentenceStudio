@@ -494,10 +494,16 @@ Open:
      (`App/SceneNavigation.cs:140-148`). `TabBarHiddenOnlyInCompactWidth` on
      `Next/ResourceFormComponent.cs` keeps the tab bar in the regular split
      detail column and hides it on a compact push (`ApplicationScene.cs:731-753`,
-     old shim `SwiftUINode.swift:2318-2327`). Still open: the other Library
-     split pages that set `TabBarHidden = true` (VocabularyWord, Skills,
-     ImportContent, YouTubeChannel) still hide the tab bar in regular width,
-     and the read-only smart-resource rule is not ported.
+     old shim `SwiftUINode.swift:2318-2327`). The other Library split pages
+     (VocabularyWord, Skills, Minimal Pairs create and session) now hide the
+     tab bar only in compact width; Import Content shows it; the YouTube
+     Channel page and the import word page hide it in every width, as on the
+     released full-width Import stacks; a read smart resource keeps the tab bar
+     (`NextSplitLayout.ResourceFormHidesTabBar`). Pairs:
+     [parity "Size-class tab bar"](parity/README.md#size-class-tab-bar)
+     (progress — not accepted). Still open: no smart resource or import word
+     page was reached on a simulator; the resource form "opened from Study"
+     case waits for Study to open a resource.
   3. A per-view width report: a `WidthChanged` callback (SwiftUI
      `onGeometryChange(for: CGFloat.self)`). Needed for the Browse page width
      (`NextSplitLayout.PlacePageWidth` stands in) and for the width branches

@@ -1385,6 +1385,87 @@ Back on the phone (an import in flight); Korean UI; VoiceOver; light mode and
 other themes; YouTube Import, Vocabulary, Skills and Minimal Pairs in the
 detail column.
 
+## Size-class tab bar
+
+Status: **progress — not accepted**. Package
+`Microsoft.SwiftUI.Next 0.2.0-next.20261204.19` (`TabBarHiddenOnlyInCompactWidth`),
+following `cdb0fcc7`. Before images are from the old-bridge reference build
+(`slice1-reference`, `001c7f55`), installed over the same app with
+`xcrun simctl install`; Next was installed again after. Simulators: iPad
+`SS-Next-iPad-27` (`1BC8CDDA-73E9-4939-8E7D-FFF809956DD1`, regular width,
+portrait) and phone `B6FA1D06-2D62-4B69-ACA7-56C4DE01145D` (compact). Text
+size Large, Seoul Pop, Dark, English, account Jayne. Pages were opened only;
+nothing was edited or saved.
+
+The source rule: old shim `SwiftUINode.swift:2320-2327` (`tabBarVisibility`)
+hides the tab bar on a hidden-tab-bar page in every width, except a page in a
+split column (`inSplitColumn`) or a page with
+`hidesTabBarOnlyInCompactWidth`: that page hides it only in a compact width.
+The Library split (`App/SceneNavigation.cs`) holds Resources, Vocabulary,
+Skills and Minimal Pairs. Import Content and YouTube Import are separate
+full-width stacks with the tab bar shown; a page pushed on them hides the tab
+bar in every width.
+
+| Page | Source rule | Change |
+| --- | --- | --- |
+| Vocabulary word (Library) | In the Library split: `ApplicationScene.Vocabulary.cs:231` | Compact only (`Next/VocabularyWordComponent.cs`) |
+| Vocabulary word (from Import) | Pushed on the full-width Import stack: `ApplicationScene.Import.cs:106` | Every width (`NextSplitLayout.WordPageHidesTabBarOnlyInCompactWidth`) |
+| Skill add and edit | In the Library split: `ApplicationScene.cs:437` | Compact only (`Next/SkillsComponents.cs`) |
+| Import Content | Tab bar shown: `ApplicationScene.Import.cs:62-63` (`WithTabBarHidden(false)`) | `TabBarHidden` removed (`Next/ImportContentComponent.cs`) |
+| YouTube Channel | Pushed on the full-width YouTube stack: `ApplicationScene.YouTube.cs:61` and `:102` | Unchanged: every width (`Next/YouTubeChannelComponent.cs`) |
+| Minimal pair create and session | Library pairs are in the split: `ApplicationController.Library.cs:430` | Compact only when `IsLibraryPairsOpen` (`Next/MinimalPairsComponents.cs`) |
+| Resource form | `ApplicationScene.cs:745-753`: an editor hides; a read smart resource keeps it | `NextSplitLayout.ResourceFormHidesTabBar` (`Next/ResourceFormComponent.cs`) |
+| Activities, Diary, Quiz, Scene, Reading, Conversation, Shadowing, Video, Matching | Study pushes, not a split column | Unchanged: every width |
+
+Results (the tab bar state matches in every pair):
+
+| State | iPad (regular) | Phone (compact) |
+| --- | --- | --- |
+| Vocabulary word 남자 | shown, both | hidden, both |
+| Skill Korean Basics | shown, both | hidden, both |
+| Create Minimal Pair | shown, both | hidden, both |
+| Resource Slice 3 Test Passage | shown, both | hidden, both |
+| Import Content | shown, both | shown, both |
+| YouTube Import | shown, both | shown, both |
+| Add Channel | hidden, both | hidden, both |
+
+![iPad vocabulary word](s19tb-ipad-vocabword-seoulpop-dark-pair.png)
+![iPad skill](s19tb-ipad-skill-seoulpop-dark-pair.png)
+![iPad create pair](s19tb-ipad-pair-seoulpop-dark-pair.png)
+![iPad resource](s19tb-ipad-resource-seoulpop-dark-pair.png)
+![iPad import](s19tb-ipad-import-seoulpop-dark-pair.png)
+![iPad YouTube](s19tb-ipad-youtube-seoulpop-dark-pair.png)
+![iPad add channel](s19tb-ipad-ytchannel-seoulpop-dark-pair.png)
+![Phone vocabulary word](s19tb-phone-vocabword-seoulpop-dark-pair.png)
+![Phone skill](s19tb-phone-skill-seoulpop-dark-pair.png)
+![Phone create pair](s19tb-phone-pair-seoulpop-dark-pair.png)
+![Phone resource](s19tb-phone-resource-seoulpop-dark-pair.png)
+![Phone import](s19tb-phone-import-seoulpop-dark-pair.png)
+![Phone YouTube](s19tb-phone-youtube-seoulpop-dark-pair.png)
+![Phone add channel](s19tb-phone-ytchannel-seoulpop-dark-pair.png)
+
+Other differences seen in the pairs (not tab bar):
+
+- On the iPad, the old content and detail header rows are lower (about 60 pt, estimated from the pairs)
+  than in Next (resource, skill, pair, word).
+- Next disables Save Channel, Create and Preview while the fields are empty;
+  the old build shows them enabled.
+- The Add Channel URL placeholder is brighter in Next and is leading-aligned
+  (the old build trails it).
+- The phone vocabulary word: Next shows "Play audio" with a label; the old
+  build shows only the speaker icon beside the word.
+
+Not verified:
+
+- A smart resource: Jayne has no smart resource (both resources are normal),
+  so the read-only rule is checked only by unit tests.
+- The import word page: it needs an import preview; checked by unit tests
+  only.
+- The source "opened from Study" case of the resource form: Study does not
+  open a resource in Next yet (`DashboardChooseOwn`).
+- Landscape, Split View and Slide Over widths, VoiceOver, Korean UI, light
+  mode and other themes.
+
 ## Study statistics pairs
 
 Status: progress — not accepted.
