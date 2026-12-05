@@ -44,6 +44,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
 
     internal SourceUiAppearance Appearance => appearance;
     internal AppearanceSelection Selection => appearance.Selection;
+    internal double ViewportWidth => viewportWidth;
 
     internal static int DynamicTypeIndex(string name)
     {
@@ -218,7 +219,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     /// </summary>
     internal ActionButton Button(string key, string title, Action action,
         NextButtonRole role = NextButtonRole.Primary, bool enabled = true, bool fullWidth = false,
-        string symbol = "", bool compact = false, string accessibilityText = "")
+        string symbol = "", bool compact = false, string accessibilityText = "",
+        bool customAvailability = false, double? horizontalPadding = null)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = SourceUiTypography.For(SourceTextRole.Button, viewportWidth, 1,
@@ -253,7 +255,18 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             && role is NextButtonRole.Primary or NextButtonRole.Secondary or NextButtonRole.Login;
         // Source ShadowingScreen.Compact: footer buttons use 8/10 label padding.
         var vertical = compact ? 8 : role == NextButtonRole.Outline ? 6 : 10;
-        var horizontal = compact ? 10 : SourceUiAppearance.BootstrapCustomButtonHorizontalPadding(viewportWidth);
+        var horizontal = horizontalPadding
+            ?? (compact ? 10 : SourceUiAppearance.BootstrapCustomButtonHorizontalPadding(viewportWidth));
+        // Source SourceUiStyle.SetCustomButtonAvailability: an ungrouped custom button is drawn
+        // disabled with a clear fill and the text colour for its border and ink.
+        var disabledFill = customAvailability ? ("#00000000", "#00000000")
+            : role == NextButtonRole.Login
+                ? (appearance.BootstrapPrimaryDisabledFill.Light, appearance.BootstrapPrimaryDisabledFill.Dark)
+                : (string.Empty, string.Empty);
+        var disabledBorder = customAvailability ? (appearance.Text.Light, appearance.Text.Dark)
+            : role == NextButtonRole.Login
+                ? (appearance.BootstrapPrimaryDisabledBorder.Light, appearance.BootstrapPrimaryDisabledBorder.Dark)
+                : (string.Empty, string.Empty);
         return new ActionButton(key)
         {
             Title = title,
@@ -278,10 +291,12 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             BorderWidth = appearance.BootstrapBaseButtonBorderWidth,
             ForegroundLight = foreground.Light,
             ForegroundDark = foreground.Dark,
-            DisabledFillLight = role == NextButtonRole.Login ? appearance.BootstrapPrimaryDisabledFill.Light : string.Empty,
-            DisabledFillDark = role == NextButtonRole.Login ? appearance.BootstrapPrimaryDisabledFill.Dark : string.Empty,
-            DisabledBorderLight = role == NextButtonRole.Login ? appearance.BootstrapPrimaryDisabledBorder.Light : string.Empty,
-            DisabledBorderDark = role == NextButtonRole.Login ? appearance.BootstrapPrimaryDisabledBorder.Dark : string.Empty,
+            DisabledFillLight = disabledFill.Item1,
+            DisabledFillDark = disabledFill.Item2,
+            DisabledBorderLight = disabledBorder.Item1,
+            DisabledBorderDark = disabledBorder.Item2,
+            DisabledForegroundLight = customAvailability ? appearance.Text.Light : string.Empty,
+            DisabledForegroundDark = customAvailability ? appearance.Text.Dark : string.Empty,
             DisabledOpacity = 0.65,
             ShadowColorLight = hardShadow ? "#000000" : string.Empty,
             ShadowColorDark = hardShadow ? "#000000" : string.Empty,
@@ -327,6 +342,27 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         MinHeight = minHeight,
         PlaceholderColorLight = NextRoles.Tertiary,
         PlaceholderColorDark = NextRoles.Tertiary,
+    };
+
+    /// <summary>
+    /// Source SourceUiStyle.Input box: padding 8/12 on the body background, the theme radius, a
+    /// 1-point border and the minimum touch height.
+    /// </summary>
+    internal Surface InputBox(string key, TextField field) => new(key)
+    {
+        FlexibleWidth = true,
+        MinHeight = SourceUiLayout.MinimumTouchHeight,
+        PaddingTop = 8,
+        PaddingBottom = 8,
+        PaddingLeading = 12,
+        PaddingTrailing = 12,
+        CornerRadius = appearance.BootstrapRadius,
+        FillLight = appearance.BodyBackground.Light,
+        FillDark = appearance.BodyBackground.Dark,
+        BorderLight = NextRoles.Border,
+        BorderDark = NextRoles.Border,
+        BorderWidth = 1,
+        Children = [field],
     };
 
     /// <summary>A theme-tinted SF Symbol (source leading row glyphs and card icons).</summary>
