@@ -71,6 +71,15 @@ simulator was set back to Seoul Pop, Dark, 100%.
 
 ## Runtime gaps
 
+Future runtime change (watch item): the runtime ignores `Alignment = "top"`
+on a horizontal `Surface`. The released source centres these rows, so the
+current result has the same alignment as the source. When a package starts to
+apply `top`, read the source and make same-state pairs. Then remove the setting
+where the source centres the row: `Next/ActivityLogComponent.cs:196`,
+`Next/NumberDrillComponent.cs:490`, `Next/TranslationComponent.cs:190`,
+`Next/WritingComponent.cs:142` and `:165`. The Activity Log weekday label
+alignment is an app-port choice, not a confirmed runtime gap.
+
 Closed by `.6`: R1-R4 (theme palette, page background, row/card surfaces,
 `StyledText` and theme fonts, box/buttonBox/rows/page groups, `Surface`,
 `Circle`, `VGrid`, `Scroll`), symbol tint and size, multi-line `TextField`
