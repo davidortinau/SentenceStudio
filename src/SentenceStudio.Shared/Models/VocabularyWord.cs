@@ -114,7 +114,7 @@ public partial class VocabularyWord : ObservableObject
             // A delimiter inside double quotes belongs to the term: a spreadsheet writes
             // 먹다,"to eat, to have". When that reading does not give two terms, the line is
             // split on every delimiter, as it always was (issue 427).
-            string[] parts = SplitOutsideQuotes(line, _delimiter[0]);
+            string[] parts = DelimitedLine.Split(line, _delimiter[0]);
             if (parts.Length != 2)
                 parts = line.Split(_delimiter);
             if (parts.Length == 2)
@@ -129,46 +129,5 @@ public partial class VocabularyWord : ObservableObject
             }
         }
         return vocabWords;
-    }
-
-    /// <summary>
-    /// Splits a line on the delimiter, reading a term that opens with a double quote as a
-    /// spreadsheet writes it: it runs to its closing quote, a doubled quote inside it does not
-    /// close it, and a delimiter inside it does not split the line. A quote anywhere else is
-    /// only a character. The quotes stay in the parts.
-    /// </summary>
-    private static string[] SplitOutsideQuotes(string line, char delimiter)
-    {
-        var parts = new List<string>();
-        var start = 0;
-        while (true)
-        {
-            var i = start;
-            while (i < line.Length && line[i] != delimiter && char.IsWhiteSpace(line[i]))
-                i++;
-            if (i < line.Length && line[i] == '"')
-            {
-                i++;
-                while (i < line.Length)
-                {
-                    if (line[i] != '"')
-                        i++;
-                    else if (i + 1 < line.Length && line[i + 1] == '"')
-                        i += 2;
-                    else
-                        break;
-                }
-            }
-
-            var end = i < line.Length ? line.IndexOf(delimiter, i) : -1;
-            if (end < 0)
-            {
-                parts.Add(line[start..]);
-                return parts.ToArray();
-            }
-
-            parts.Add(line[start..end]);
-            start = end + 1;
-        }
     }
 }
