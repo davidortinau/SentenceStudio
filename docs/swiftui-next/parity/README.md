@@ -1,5 +1,11 @@
 # iOS parity progress: old bridge (before) and Next `.6`-`.10` (after)
 
+> **Screenshots are not in the repository.** The `.png` paths in this file name
+> evidence images kept outside the repository, in the author's session store
+> (`files/evidence/repo-docs-swiftui-next/<same path>`). The local branch
+> `davidortinau-voice-quiz-swiftui-next` and tag
+> `backup/next-port-pre-publish-20261205` keep them in history; neither is published.
+
 Status: every pair in this file is **progress — not accepted**. Visual and
 behavioral parity with the released app is not achieved. Only Captain accepts
 parity. Each section lists the differences that were found, from the pairs and

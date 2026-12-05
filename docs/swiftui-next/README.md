@@ -1,5 +1,11 @@
 # SwiftUI Next complete move
 
+> **Screenshots are not in the repository.** The `.png` paths in this file name
+> evidence images kept outside the repository, in the author's session store
+> (`files/evidence/repo-docs-swiftui-next/<same path>`). The local branch
+> `davidortinau-voice-quiz-swiftui-next` and tag
+> `backup/next-port-pre-publish-20261205` keep them in history; neither is published.
+
 The iOS project now references only SwiftUI Next. Old `App/` and `Features/`
 sources remain as migration references but are excluded from the iOS build,
 as are the old rendering helpers and `NativeSystemState`'s UIKit access.
