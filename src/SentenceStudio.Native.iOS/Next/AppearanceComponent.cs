@@ -24,7 +24,7 @@ internal sealed class AppearanceComponent(
         var style = readStyle();
         var state = readState();
         if (state is not { IsOpen: true, OwnerBlocked: false })
-            return new Form("native.settings.appearance.form")
+            return NextFormPage.Screen(new Form(NextFormPage.FormId)
             {
                 TitleDisplayMode = "inline",
                 BackgroundLight = NextRoles.Page,
@@ -37,7 +37,7 @@ internal sealed class AppearanceComponent(
                     Children = [style.Text("native.settings.appearance.unavailable",
                         text("NativeSettings_OwnerUnavailable"), SourceTextRole.Body1)]
                 }],
-            };
+            });
         var selection = style.Selection;
         var percent = string.Format(CultureInfo.CurrentCulture, text("Settings_TextSizeLabel"),
             (int)Math.Round(selection.FontScale * 100));
@@ -61,6 +61,8 @@ internal sealed class AppearanceComponent(
                     {
                         SystemFont = true,
                         Title = text("Settings_ModeLabel"),
+                        // Source AppearanceSettingsView.cs:53: the segments are named by the title.
+                        AccessibilityText = text("Settings_ModeLabel"),
                         Style = "segmented",
                         Options =
                         [
@@ -85,7 +87,9 @@ internal sealed class AppearanceComponent(
                             style.Text("native.settings.scale.label", percent, SourceTextRole.Body1),
                             new Slider("native.settings.text-size")
                             {
-                                Title = percent,
+                                // Source AppearanceSettingsView.cs:69-85: one spoken name, the
+                                // size. A Slider Title is read twice, so the name is only here.
+                                Title = string.Empty, AccessibilityText = percent,
                                 Minimum = AppearanceSelection.MinFontScale,
                                 Maximum = AppearanceSelection.MaxFontScale,
                                 // No Step: the source slider is continuous (no tick marks) and
@@ -115,7 +119,7 @@ internal sealed class AppearanceComponent(
                 Children = [style.Text("native.settings.appearance.feedback", text(feedback),
                     SourceTextRole.Body1, NextTextTone.Danger)]
             });
-        return new Form("native.settings.appearance.form")
+        return NextFormPage.Screen(new Form(NextFormPage.FormId)
         {
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
@@ -124,7 +128,7 @@ internal sealed class AppearanceComponent(
             RowBackgroundDark = NextRoles.Card,
             Title = text("Settings_AppearanceSection"),
             Children = sections.ToArray(),
-        };
+        });
     }
 
     // Source: a 2-column LazyVGrid of bordered swatch cards at the theme radius.
@@ -141,9 +145,13 @@ internal sealed class AppearanceComponent(
         Action<string> selectTheme, ThemeDescriptor theme)
     {
         var chosen = style.Selection.ThemeId == theme.Id;
+        var label = text(theme.LocalizationKey);
         return new Button($"native.settings.theme.{theme.Id}")
         {
             Style = "plain",
+            // Source AppearanceSettingsView.cs:43-46: the chosen swatch says "<name> selected".
+            AccessibilityText = chosen
+                ? string.Format(CultureInfo.CurrentCulture, text("Selected"), label) : label,
             Action = () => selectTheme(theme.Id),
             Children =
             [
@@ -189,7 +197,7 @@ internal sealed class AppearanceComponent(
                             ],
                         },
                         style.Text($"native.settings.theme.{theme.Id}.name",
-                            text(theme.LocalizationKey), SourceTextRole.Caption1),
+                            label, SourceTextRole.Caption1),
                     ],
                 },
             ],

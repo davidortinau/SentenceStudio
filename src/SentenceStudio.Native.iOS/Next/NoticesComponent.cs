@@ -16,9 +16,10 @@ internal static class NextNotices
 
     private static string Text(string key) => NextApplicationController.Text(key);
 
-    // Source NoticesView: style.InfoAlert(Body2 text, compact: true).
+    // Source NoticesView: style.InfoAlert(Body2 text, compact: true) with the ID on the alert, which
+    // the text carries (NoticesView.cs:49-51, :109-111). The panel has no element of its own.
     private static Surface InfoAlert(NextStyle style, string key, string message) =>
-        style.AlertPanel(key, [style.Text(key + ".text", message, SourceTextRole.Body2,
+        style.AlertPanel(key + ".alert", [style.Text(key, message, SourceTextRole.Body2,
             color: style.AlertColors(NativeMessageKind.Info).Text)], NativeMessageKind.Info, compact: true);
 
     // Source NoticesView.Page: the reason Sam is not there, the empty line, then "Needs

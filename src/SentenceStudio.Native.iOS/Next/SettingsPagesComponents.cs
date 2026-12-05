@@ -8,6 +8,24 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Native.iOS.Next;
 
 /// <summary>
+/// Source NativeForm.Page (Styling/NativeForm.cs:19-24): the form ID is on the list and the page
+/// ID on the container around it. A Surface is the container (a VStack is not an element).
+/// </summary>
+internal static class NextFormPage
+{
+    // Source SettingsView.Form (SettingsView.cs:340-342): every settings page uses these IDs.
+    internal const string ScreenId = "native.settings.screen";
+    internal const string FormId = "native.settings.form";
+
+    internal static Surface Screen(Form form, string id = ScreenId) => new(id)
+    {
+        FlexibleWidth = true,
+        FlexibleHeight = true,
+        Children = [form],
+    };
+}
+
+/// <summary>
 /// The Profile page (source Features/Profile/ProfileView and ApplicationScene.Profile) on the
 /// shared ProfileCoordinator: the editable profile, Save in the toolbar, Sign Out last.
 /// </summary>
@@ -318,6 +336,8 @@ internal sealed class LearningModeComponent(NextApplicationController controller
             {
                 SystemFont = true,
                 Title = text("LearningMode_Title"),
+                // Source SettingsView.cs:306-320: the segments are named by the picker title.
+                AccessibilityText = text("LearningMode_Title"),
                 Style = "segmented",
                 IsEnabled = !state.Saving,
                 Options =
@@ -341,7 +361,7 @@ internal sealed class LearningModeComponent(NextApplicationController controller
                 rows.Add(style.Text("native.settings.learning-mode.error", text(error), SourceTextRole.Body2,
                     NextTextTone.Danger));
         }
-        return new Form("native.settings.learning-mode.screen")
+        return NextFormPage.Screen(new Form(NextFormPage.FormId)
         {
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
@@ -350,7 +370,7 @@ internal sealed class LearningModeComponent(NextApplicationController controller
             RowBackgroundDark = NextRoles.Card,
             Title = text("LearningMode_Title"),
             Children = [new Section("native.settings.learning-mode.section") { Children = [.. rows] }],
-        };
+        });
     }
 }
 
@@ -379,7 +399,9 @@ internal sealed class AboutComponent(NextApplicationController controller) : Com
         if (controller.AboutNoticeKey is { } notice)
             actions.Add(style.Text("native.settings.about.notice", text(notice), SourceTextRole.Body2,
                 notice == "Settings_NoReleaseNotes" ? NextTextTone.Secondary : NextTextTone.Danger));
-        var page = new Form("native.settings.about.screen")
+        // Source ApplicationScene.Settings.cs:187: the About page container is native.settings.about
+        // around the settings form (SettingsView.cs:340-342).
+        var page = NextFormPage.Screen(new Form(NextFormPage.FormId)
         {
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
@@ -397,7 +419,7 @@ internal sealed class AboutComponent(NextApplicationController controller) : Com
                 },
                 new Section("native.settings.about.actions") { Children = [.. actions] },
             ],
-        };
+        }, "native.settings.about");
         return new Sheet(WhatsNew + ".sheet")
         {
             Destination = controller.IsWhatsNewPresented && controller.ReleaseNotes is { } notes

@@ -85,6 +85,8 @@ internal sealed class SignInComponent(
                     IsEnabled = !controller.IsBusy,
                 }]
             });
-        return new Form("native.auth.screen") { ScrollDismissesKeyboard = "interactively", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = sections.ToArray() };
+        // Source SignInView.cs:111-114 inside the app root (App/ApplicationScene.cs:84): the root's
+        // native.app.root ID names the sign-in page's container.
+        return NextFormPage.Screen(new Form("native.auth.screen") { ScrollDismissesKeyboard = "interactively", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = sections.ToArray() }, "native.app.root");
     }
 }

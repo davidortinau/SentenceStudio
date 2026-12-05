@@ -42,6 +42,62 @@ public sealed class NativeNextSlice1FixContractTests
     }
 
     [Fact]
+    public void SettingsPages_UseTheSourcePageContainerIds()
+    {
+        var pages = Source("Next/SettingsPagesComponents.cs");
+        Assert.Contains("ScreenId = \"native.settings.screen\"", pages);
+        Assert.Contains("FormId = \"native.settings.form\"", pages);
+        Assert.Contains("}, \"native.settings.about\");", pages);
+        Assert.DoesNotContain("native.settings.learning-mode.screen", pages);
+        Assert.DoesNotContain("native.settings.about.screen", pages);
+        var appearance = Source("Next/AppearanceComponent.cs");
+        Assert.Contains("NextFormPage.Screen(new Form(NextFormPage.FormId)", appearance);
+        Assert.DoesNotContain("native.settings.appearance.form", appearance);
+        Assert.Contains("NextFormPage.Screen(new Form(NextFormPage.FormId)", Source("Next/SamSettingsComponent.cs"));
+        var app = Source("Next/NextAppComponent.cs");
+        Assert.Contains("NextFormPage.Screen(new Form(\"native.settings.sidebar.form\")", app);
+        Assert.Contains("}, \"native.settings.sidebar\"),", app);
+        Assert.Contains("}, \"native.app.root\");", Source("Next/SignInComponent.cs"));
+        // Source NoticesView.cs:51: the alert's ID is the text's ID.
+        Assert.Contains("style.AlertPanel(key + \".alert\", [style.Text(key, message,",
+            Source("Next/NoticesComponent.cs"));
+    }
+
+    [Fact]
+    public void Settings_RestoresTheSourceAccessibleNames()
+    {
+        var appearance = Source("Next/AppearanceComponent.cs");
+        Assert.Contains("AccessibilityText = text(\"Settings_ModeLabel\")", appearance);
+        Assert.Contains("Title = string.Empty, AccessibilityText = percent", appearance);
+        Assert.Contains("string.Format(CultureInfo.CurrentCulture, text(\"Selected\"), label) : label", appearance);
+        Assert.Contains("AccessibilityText = text(\"LearningMode_Title\")",
+            Source("Next/SettingsPagesComponents.cs"));
+        var app = Source("Next/NextAppComponent.cs");
+        Assert.Contains("AccessibilityText = ProfileRowName(name, pair, text(\"Nav_Profile\"))", app);
+        var name = SourceSlice.From(app, "internal static string ProfileRowName(");
+        Assert.Contains("if (name != profile)\n            parts.Add(profile);", name);
+    }
+
+    [Fact]
+    public void SettingsBack_ClosesOnlyThePage_SoTheSavedNoticeStays()
+    {
+        var controller = Source("Next/NextApplicationController.cs");
+        var close = SourceSlice.Between(controller, "internal void CloseSettingsPage()", "internal void SelectVoiceLanguage(");
+        Assert.Contains("CloseSettingsPages(force: false);", close);
+        Assert.Contains("SettingsPage = null;", close);
+        Assert.DoesNotContain("CloseSettings();", close);
+        Assert.Contains("_controller.CloseSettingsPage();", Source("Next/NextAppComponent.cs"));
+    }
+
+    [Fact]
+    public void SecretField_KeepsThePlaceholderAtTheFieldStart()
+    {
+        var parts = Source("Next/AccountComponents.cs");
+        var secret = SourceSlice.Between(parts, "internal static LabeledContent SecretField(", "internal static LabeledContent Field(");
+        Assert.DoesNotContain("TextAlignment", secret);
+    }
+
+    [Fact]
     public void VoiceQuiz_NamesThePickerOnce_AndTheSliderOnce()
     {
         var quiz = Source("Next/QuizSettingsComponent.cs");

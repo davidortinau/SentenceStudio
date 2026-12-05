@@ -20,7 +20,8 @@ internal sealed class SamSettingsComponent(NextApplicationController controller)
         var sections = new List<Element> { Coach(style, state.SafeSettings) };
         if (Memory(style, state.SafeMemory) is { } memory)
             sections.Add(memory);
-        return new Form("native.sam.settings.screen")
+        // Source SamSettingsView inside SettingsView.Form (SettingsView.cs:340-342).
+        return NextFormPage.Screen(new Form(NextFormPage.FormId)
         {
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
@@ -29,7 +30,7 @@ internal sealed class SamSettingsComponent(NextApplicationController controller)
             RowBackgroundDark = NextRoles.Card,
             Title = Text("Coach_SettingsSection"),
             Children = [.. sections],
-        };
+        });
     }
 
     private ActionButton Destructive(string id, string title, Action action, bool enabled = true,

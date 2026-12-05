@@ -202,9 +202,15 @@ internal sealed partial class NextApplicationController : IDisposable
         Publish();
     }
 
-    internal void CloseVoiceQuiz()
+    // Source ApplicationController.CloseSettingsPage (App/ApplicationController.cs:759-771): Back
+    // to the list closes only the page. The owner's settings stay open between visits
+    // (ApplicationController.Library.cs:301-304), so an unsaved edit and "Preferences saved" stay.
+    internal void CloseSettingsPage()
     {
-        CloseSettings();
+        if (SettingsPage is null)
+            return;
+        CloseSettingsPages(force: false);
+        SettingsPage = null;
         Publish();
     }
 

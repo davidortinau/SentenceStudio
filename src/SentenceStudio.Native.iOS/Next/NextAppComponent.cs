@@ -939,12 +939,13 @@ internal sealed class NextAppComponent : Component, IDisposable
             CompactColumnChanged = column =>
             {
                 if (column == NextSplitLayout.Sidebar && _controller.SettingsPage is not null)
-                    _controller.CloseVoiceQuiz();
+                    _controller.CloseSettingsPage();
                 Render("settings-split");
             },
             Children =
             [
-                new Form("native.settings.home")
+                // Source SettingsView.cs:58-59: the sidebar form inside the native.settings.sidebar page.
+                NextFormPage.Screen(new Form("native.settings.sidebar.form")
                 {
                     TitleDisplayMode = "inline",
                     BackgroundLight = NextRoles.Page,
@@ -973,7 +974,7 @@ internal sealed class NextAppComponent : Component, IDisposable
                             Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.About))],
                         },
                     ],
-                },
+                }, "native.settings.sidebar"),
                 detail,
             ],
         };
@@ -1012,7 +1013,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         return new Button(id)
         {
             AccessibilitySelected = selected,
-            AccessibilityText = pair is null ? name : $"{name}, {pair}",
+            AccessibilityText = ProfileRowName(name, pair, text("Nav_Profile")),
             Action = _controller.OpenProfile,
             Children = [new HStack(id + ".label")
             {
@@ -1032,6 +1033,18 @@ internal sealed class NextAppComponent : Component, IDisposable
                 ],
             }],
         };
+    }
+
+    // Source SettingsView.cs:205-209: the name, the language pair, then "Profile" unless the name
+    // already is "Profile".
+    internal static string ProfileRowName(string name, string? pair, string profile)
+    {
+        var parts = new List<string> { name };
+        if (pair is not null)
+            parts.Add(pair);
+        if (name != profile)
+            parts.Add(profile);
+        return string.Join(", ", parts);
     }
 
     // Source ActivityOpenFailureView: the shared error with Go Back when the open threw.

@@ -46,8 +46,8 @@ internal static class AccountParts
     };
 
     /// <summary>
-    /// Source SignInView.SecretField: the field beside its label, with the show/hide button at
-    /// the row's end (its own target, so tapping the field does not toggle it). The plain
+    /// Source SignInView.SecretField: the field beside its label, with the show/hide button after
+    /// the field (its own target, so tapping the field does not toggle it). The plain
     /// Primary button is named by its Show/Hide password action.
     /// </summary>
     internal static LabeledContent SecretField(string id, string label, string placeholder,
@@ -63,8 +63,7 @@ internal static class AccountParts
             ContentType = contentType, Changed = changed,
             // No AccessibilityText: Next combines a labelled node into one element, which drops the
             // field role (Runtime20.swift combined). The field label waits for the runtime (F-1).
-            // Source LabeledContent rows: the value at the row's end.
-            TextAlignment = "trailing",
+            // Source SignInView.cs:132-151: no alignment, so the placeholder is at the field's start.
         };
         return new LabeledContent(id + ".row")
         {
