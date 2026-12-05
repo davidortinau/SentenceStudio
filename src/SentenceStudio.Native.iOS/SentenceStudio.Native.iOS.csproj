@@ -117,6 +117,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The Next launch surface draws LaunchLogo from bytes (the asset catalog is compiled). -->
+    <BundleResource Include="Resources/Assets.xcassets/LaunchLogo.imageset/LaunchLogo@3x.png"
+                    Link="NextLaunchLogo.png" />
     <BundleResource Include="Resources/Fonts/*.ttf"
                     Link="Fonts/%(Filename)%(Extension)" />
   </ItemGroup>
