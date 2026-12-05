@@ -463,6 +463,35 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         Children = [child],
     };
 
+    /// <summary>
+    /// Source NativeForm.Prominent (Styling/NativeForm.cs:146-152): a borderedProminent button
+    /// tinted Primary with an OnPrimary label. NEXT-RUNTIME-GAP (ActionButton label colour): the
+    /// .25 runtime's nextButtonLabel draws an enabled borderedProminent ActionButton label white,
+    /// so the enabled button draws its title as an OnPrimary StyledText child. Disabled, the
+    /// ActionButton keeps the system's dimmed label, as the source's disabled button has.
+    /// </summary>
+    internal static Element Prominent(string key, string title, bool enabled, Action action) => enabled
+        ? new Button(key)
+        {
+            Style = "borderedProminent",
+            TintLight = NextRoles.Primary,
+            TintDark = NextRoles.Primary,
+            Action = action,
+            Children = [new StyledText(key + ".title")
+            {
+                Value = title,
+                ColorLight = NextRoles.OnPrimary,
+                ColorDark = NextRoles.OnPrimary,
+            }],
+        }
+        : new ActionButton(key)
+        {
+            Title = title,
+            Style = "borderedProminent",
+            IsEnabled = false,
+            Action = action,
+        };
+
     internal static Symbol Glyph(string key, string name, string role = NextRoles.Primary,
         double size = 0) => new(key)
     {

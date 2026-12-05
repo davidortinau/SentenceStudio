@@ -48,13 +48,9 @@ internal sealed class SignInComponent(
         sections.Add(new Section("native.auth.submit.section")
         {
             // Source SubmitRow: the prominent action centred on the page, no row behind it.
-            Children = [NextStyle.CenteredRow("native.auth.submit.row", new ActionButton(NativeAccess.SignIn)
-            {
-                Title = text(busy || loading ? "Login_SigningIn" : NativeText.SignIn),
-                Style = "borderedProminent",
-                IsEnabled = controller.CanSignIn,
-                Action = controller.SignIn,
-            })]
+            Children = [NextStyle.CenteredRow("native.auth.submit.row", NextStyle.Prominent(NativeAccess.SignIn,
+                text(busy || loading ? "Login_SigningIn" : NativeText.SignIn), controller.CanSignIn,
+                controller.SignIn))]
         });
         if (!controller.IsBusy && controller.Auth is { Phase: NativePhase.PendingSync, UserId: null })
             sections.Add(new Section("native.auth.retry.section")

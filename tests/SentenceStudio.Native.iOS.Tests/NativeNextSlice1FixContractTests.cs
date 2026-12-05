@@ -197,6 +197,18 @@ public sealed class NativeNextSlice1FixContractTests
         Assert.Contains("NextLaunchLogo.png", Source("SentenceStudio.Native.iOS.csproj"));
     }
 
+    [Fact]
+    public void SignInSubmit_IsPrimaryTintedWithAnOnPrimaryLabel()
+    {
+        var style = Source("Next/NextStyle.cs");
+        var prominent = SourceSlice.Between(style, "internal static Element Prominent(", "internal static Symbol Glyph(");
+        Assert.Contains("TintLight = NextRoles.Primary,", prominent);
+        Assert.Contains("ColorLight = NextRoles.OnPrimary,", prominent);
+        Assert.Contains("ColorDark = NextRoles.OnPrimary,", prominent);
+        Assert.Contains("IsEnabled = false,", prominent);
+        Assert.Contains("NextStyle.Prominent(NativeAccess.SignIn,", Source("Next/SignInComponent.cs"));
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(
