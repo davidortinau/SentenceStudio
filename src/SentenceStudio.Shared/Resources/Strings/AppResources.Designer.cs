@@ -18680,6 +18680,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The word was saved, but its resources or parts could not be updated. Save again to retry..
+        /// </summary>
+        internal static string VocabWordEdit_LinksNotUpdated {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_LinksNotUpdated", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Mnemonic.
         /// </summary>
         internal static string VocabWordEdit_MnemonicAlt {
