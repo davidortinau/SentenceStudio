@@ -191,6 +191,19 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
             throw DataAccessFailure(new InvalidOperationException("The vocabulary entry could not be linked."));
         }
 
+        if (!linked)
+        {
+            // False also means "already in this resource", which is not a failure. A word the
+            // learner already had is told "Added" only when the link is really there.
+            var resourceIds = await _ownership
+                .OwnedResourceIdsForWordAsync(userProfileId, word.Id, cancellationToken)
+                .ConfigureAwait(false);
+            if (!resourceIds.Contains(resource.Id))
+            {
+                throw DataAccessFailure(new InvalidOperationException("The vocabulary entry could not be linked."));
+            }
+        }
+
         return new CoachWriteExecution(
             $"Added \u201c{target}\u201d to {Clean(resource.Title, 60)}",
             new[] { $"Word: {target}", $"Meaning: {native}", $"Resource: {Clean(resource.Title, 120)}" },
