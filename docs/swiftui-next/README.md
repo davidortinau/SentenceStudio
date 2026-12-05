@@ -297,17 +297,30 @@ progress — not accepted):
 
 New gaps and differences found with `.15`:
 
-- A titled page that does not scroll: `Surface.FlexibleHeight` can share the
-  height between the Matching tile rows only in a bounded page, and only
-  `Scroll`, `Form` and `Page` carry the navigation title. The board stays in a
-  `Scroll` and the tiles take their own height (about 32 pt; the source tiles
-  fill the height, about 58 pt). Marker
-  `Next/VocabularyMatchingComponent.cs:105`.
+- A titled page that does not scroll: resolved with `.16` `Surface.Title`.
+  The Matching board is a titled flexible `Surface` with row `Surface`s and
+  flexible tiles; the tiles are about 79 pt in Next and 78 pt in the old
+  build (see `parity/README.md`, "Package `.16` pairs"). The `.15` numbers
+  (32 pt / 58 pt) are replaced.
 - The Choose My Own Minimal Pairs tile is disabled on Next, because
   `NextActivities.SupportsRoute` does not include the route; the released
   app opens it. Product scope, not a runtime gap.
-- `VGrid`, `Scroll`, `Toolbar` and `BottomInset` have no `MaxWidth`;
-  `Surface` has no `Title`.
+- `VGrid`, `Scroll`, `Toolbar` and `BottomInset` have no `MaxWidth`.
+  (`Surface.Title` was added in `.16`.)
+
+New runtime gaps found with `.16`:
+
+- The fill of a titled `Surface` page does not go under the safe area: the
+  band under the navigation bar (about 116 pt) and the home-indicator band
+  (about 35 pt) are black (system) in Next; the released build is navy to
+  the edges. The runtime draws the fill with `.background { shape.fill }`,
+  which does not ignore the safe area. No app workaround.
+- Accessibility frame: a `Button` that is alone in a horizontal row
+  `Surface` next to a flexible placeholder reports the full row width in the
+  accessibility tree (378 pt; the visible tile is 187 pt). The tap target is
+  the visible tile.
+- The accessibility tree did not show the English tiles that appear after a
+  Korean tile is selected (UI dump and `ui_find`) until a later change.
 
 New runtime gaps found with `.11`:
 

@@ -454,6 +454,63 @@ Not verified:
   gallery item: no capture of the disabled state.
 - VoiceOver, 150% text, Light, other themes.
 
+## Package `.16` pairs
+
+Package `0.2.0-next.20261204.16` (runtime `c07ddf4`). New API:
+`Surface.Title`, for a titled page that does not scroll. The Matching board
+now uses the runtime p16 pattern: a titled flexible `Surface` page, a
+flexible vertical board, one horizontal `Surface` for each row, and
+flexible-height tiles and placeholders (`MinHeight` 44). The loading,
+summary and empty states keep `Scroll`. The tile `DisabledOpacity` is now
+0.5 (the old build dims every disabled tile). Old build: the old-bridge
+reference (`001c7f55`), built with the local API URL and installed over the
+same bundle ID with `xcrun simctl install`. Theme seoul-pop Dark, iPhone
+402x874, the Squad test account (Jayne). Each pair image has the old build
+on the left and Next on the right. Each row is progress — not accepted; only
+the Captain accepts parity.
+
+The words are random on each load, so the words and the hidden (blank)
+cells differ in every pair. Tile heights are measured from the cyan border
+in the screenshots (outer edge to outer edge); the UI dump agrees for Next.
+
+| Text size | Old build tile | Next tile | Old row pitch | Next row pitch |
+| --- | --- | --- | --- | --- |
+| Default (`large`) | 78.0 pt | 78.6 pt (dump 79) | 82.3 pt | 83.0 pt |
+| `accessibility-large` | 75.0 pt | 76.3 pt (dump 76.7) | 79.3 pt | 80.6 pt |
+
+The p15 numbers (old about 58 pt, Next about 32 pt) are replaced: on `.16`
+the tiles fill the height in both builds.
+
+| Pair | State | Differences | Status |
+| --- | --- | --- | --- |
+| [p16-matching-board-seoulpop-dark](p16-matching-board-seoulpop-dark-pair.png) | Board at the start, 0/8, hide native on | Next has a black band under the navigation bar (about 116 pt) and at the home indicator (about 35 pt); the old build is navy to the edges (runtime gap: the page fill does not go under the safe area). The Next status icons are smaller; the Next board starts at y 163.7, the old board at y 169.7. Tile height: see the table. | progress — not accepted |
+| [p16-matching-selected-seoulpop-dark](p16-matching-selected-seoulpop-dark-pair.png) | One Korean tile selected, English tiles shown | Same selected fill (primary blue), same border colors (cyan for Korean, dim for English). The black bands on Next. The selected tile and the English tiles have the same size in both. | progress — not accepted |
+| [p16-matching-matched-seoulpop-dark](p16-matching-matched-seoulpop-dark-pair.png) | One correct pair, 1/8, Misses 0 | Matched tiles dim in both (0.3 × disabled 0.5 on Next). The black bands on Next. Different words and positions (random). | progress — not accepted |
+| [p16-matching-wrong-seoulpop-dark](p16-matching-wrong-seoulpop-dark-pair.png) | Wrong pair, during the feedback | Both builds dim the whole board while they check the pair, and show both tapped tiles with the selected fill. Next fades the second tile to the selected fill over about 0.9 s and keeps the feedback for about 1.6 s; the old-build video has about 2 frames a second, so its timing is not verified (0.9 s or less). The old capture shows 1/8 Misses 0 (counter not yet changed); Next shows 0/8 Misses 0. | progress — not accepted |
+| [p16-matching-board-largetext-seoulpop-dark](p16-matching-board-largetext-seoulpop-dark-pair.png) | Board, content size `accessibility-large` | Both builds make the tile text, the status row and the title larger, and both truncate the title ("Vocabulary Match…"). The tiles get a little shorter in both (see the table). The black bands on Next. Same counts (1/8, Misses 1), different words and hidden cells. | progress — not accepted |
+| [p16-matching-complete-seoulpop-dark](p16-matching-complete-seoulpop-dark-pair.png) | All pairs matched, Matched 8, Misses 1 | Same heading, line, card and Play Again (44 pt). The old-build stats card is taller (about 87 pt; Next about 79 pt): the old numbers and labels are farther apart. The Next Play Again is about 12 pt higher (center y about 318; old 330). The summary uses `Scroll`, so the black bands are not there. | progress — not accepted |
+
+Interaction:
+
+- Tap target: the tile only. A tap on a hidden (placeholder) cell does
+  nothing in Next. Next tiles are 187 pt wide in both builds.
+- Next accessibility frames: a tile that is alone in its row (the other cell
+  is a hidden placeholder) reports the full row width (378 pt) in the UI
+  dump. The visible tile and the tap target are 187 pt. Not compared with
+  the old build.
+- Next accessibility tree: after a Korean tile is selected, the shown
+  English tiles were not in the UI dump or in `ui_find` until the next
+  change. A coordinate tap works.
+- Selection feedback: same fill and border in both.
+- Animation: Next fades the fill of the second tapped tile (about 0.9 s).
+  The old timing is not verified (low frame rate).
+
+Not verified:
+
+- iPad and landscape: the 1100 grid cap.
+- The old-build animation timing.
+- VoiceOver, Light, other themes.
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
@@ -978,7 +1035,7 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 | Scroll closes the keyboard | Resource form | `Features/LearningResources/LearningResourceView.cs:228` | `ResourceFormComponent.cs` | API adopted in `.11`; pairs p11-resource-scroll-dismiss-keyboard and p11-resource-scroll-dismiss-dragged show the change (progress — not accepted). |
 | One-line text (`StyledText.LineLimit`) | YouTube Import titles, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:137,392`, `Features/Import/YouTubeChannelView.cs:262` | `YouTubeImportComponent.cs`, `YouTubeChannelComponent.cs` | API adopted in `.13`; pairs youtube-history-rows-n13-seoulpop-dark/-light and youtube-channel-videos-n13-seoulpop-dark show the change (progress — not accepted). |
 | Switch without a visible label (`Toggle.LabelsHidden`) | YouTube Import video rows, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:155`, `Features/Import/YouTubeChannelView.cs:255` | `YouTubeImportComponent.cs`, `YouTubeChannelComponent.cs` | API adopted in `.13`; pair youtube-channel-videos-n13-seoulpop-dark shows the change (progress — not accepted). VoiceOver not checked. |
-| Fixed maximum width, centred (`WithFlexibleWidth(max, Center)`) | Matching, Cloze, Translation, Number Drill, Writing, Flashcards, Word Association, Quiz, Minimal Pairs | `Features/Activities/*Screen.cs` | `MaxWidth` + `FlexibleWidth` + `FrameAlignment = "center"` | API adopted in `.15`; pair p15-wordassoc-summary-seoulpop-dark shows the change (progress — not accepted). The wide caps have no visible effect on the phone; iPad not verified. The Matching tiles still do not fill the height (a titled page that does not scroll). |
+| Fixed maximum width, centred (`WithFlexibleWidth(max, Center)`) | Matching, Cloze, Translation, Number Drill, Writing, Flashcards, Word Association, Quiz, Minimal Pairs | `Features/Activities/*Screen.cs` | `MaxWidth` + `FlexibleWidth` + `FrameAlignment = "center"` | API adopted in `.15`; pair p15-wordassoc-summary-seoulpop-dark shows the change (progress — not accepted). The wide caps have no visible effect on the phone; iPad not verified. On `.16` the Matching tiles fill the height (`Surface.Title`; see "Package `.16` pairs"). |
 | Merge all / Resolve centered | Vocabulary duplicates | `Features/Vocabulary/VocabularyDuplicatesView.cs:91` | `VocabularyDuplicatesComponent.cs` | marker removed in the `.8` adoption; no new pair captured. |
 
 Not ported on Next yet (product scope, not a runtime gap):
