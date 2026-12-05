@@ -327,6 +327,76 @@ Behavior checked on the simulator (Next `.13`):
   icon-only `FixedWidth` button also occurs on `.12`. The 20 failed imports of
   the throwaway channel stay on the isolated server (no delete endpoint).
 
+## Package `.14` pairs
+
+Package `0.2.0-next.20261204.14` (runtime `5f11a42`). New API:
+`Tab.BadgeCount`, `BlockingOverlay` (`IsPresented`, `Status`, `CancelTitle`,
+`CancelIdentifier`, `ScrimOpacity`, `Cancelled`), and the finding that the
+default `Button` style in a `Form` is plain. Old build: the old-bridge
+reference (`001c7f55`), installed over the same bundle ID; the data stayed.
+Theme seoul-pop Dark, 100%, iPhone 402x874. Account: the Squad test account
+(Jayne). Each pair image has the old build on the left and Next on the right.
+Each row is progress — not accepted; only the Captain accepts parity.
+
+Test state for the badge and the overlay: the Aspire resource `api` was
+stopped, so requests hang. One throwaway word ("zzqtest") was added to the
+test account; its change waits to sync, so the shared sync monitor raises the
+"Changes waiting to sync" notice (unread count 1). Both builds read the same
+notice store (per owner, on the device). After the captures, `api` was started
+again and the word was deleted in the old build.
+
+| Pair | Change | Differences | Status |
+| --- | --- | --- | --- |
+| [p14-sam-badge-seoulpop-dark](p14-sam-badge-seoulpop-dark-pair.png) | Sam `Tab.BadgeCount = NoticeUnread` | Both show the red badge "1" on the Sam slot. The old build shows it at launch; Next showed it about 3 min after the word was added (when the sync monitor raised the notice). Tab label: old build "Sam", Next "쌤" (persona name). Study content differs (Next has no toolbar, no Today's Plan / Choose My Own switch, no Study Insight; Next shows "Welcome, Jayne Test!" and a centered title). | progress — not accepted |
+| [p14-overlay-visible-seoulpop-dark](p14-overlay-visible-seoulpop-dark-pair.png) | `BlockingOverlay` around the app while the slow Sam slot check runs | Both: spinner, "Checking whether … is available...", scrim over the content and the tab bar, badge visible under the scrim. Old build: "Sam" in the text and a plain white "Cancel" text. Next: "쌤" in the text and a gray capsule Cancel button. | progress — not accepted |
+| [p14-overlay-timeout-seoulpop-dark](p14-overlay-timeout-seoulpop-dark-pair.png) | after about 10 s with no answer | Different behavior. Old build: opens the Notifications sheet with the banner "Sam could not be reached…" and a "Needs attention" card ("Changes waiting to sync", Sync now), and the badge clears (the notices are marked read). Next: an alert "쌤 could not be reached. Check your connection and try again." with Close; the badge stays. | progress — not accepted |
+| [p14-settings-row-seoulpop-dark](p14-settings-row-seoulpop-dark-pair.png) | Settings `Form` rows, default (plain) style kept | Same rows and order. Icon size, icon-to-text gap and row height differ a little. | progress — not accepted |
+| [p14-settings-row-press-seoulpop-dark](p14-settings-row-press-seoulpop-dark-pair.png) | long press on the Appearance row blank area (x 300) | Old build: the row label dims while pressed. Next: no press feedback in the capture (same pixels as at rest). Release opens Appearance in both. | progress — not accepted |
+| [p14-sam-tabbar-seoulpop-dark](p14-sam-tabbar-seoulpop-dark-pair.png) | Sam slot, no badge, no sheet (replaces the invalid `sam-tabbar-seoulpop-dark`) | Same state: Study selected, no Sam panel, no badge. Old build label "Sam", Next "쌤". Study content differs as in the badge pair. | progress — not accepted |
+
+Next only: [p14-overlay-cancelled-seoulpop-dark-after](p14-overlay-cancelled-seoulpop-dark-after.png),
+after Cancel on the overlay: the overlay closes, the check stops with no
+alert, and the badge stays. No old-build pair: the old-build Cancel is not
+verified (see below).
+
+Form button style (`.14` finding):
+
+- Settings NavRow and the Profile row were tried with `Style = "automatic"`
+  and with the default (plain). In both styles a tap on the blank area of the
+  row (right of the title, x 300) opened the page (Appearance, Profile). The
+  row content is an `HStack` with a `Spacer`, so the full row takes the tap.
+- Neither style showed a press highlight in the capture; the old build dims
+  the label. `automatic` gave no better appearance, so the rows keep the
+  default (plain), as the source does (`SettingsView.cs:163,220`).
+- Sign out uses `ActionButton` and was not changed.
+- Not verified: the `.11` Bulk import row repro (Library > Resources >
+  Starter Vocabulary) with `automatic`.
+
+Behavior checked on the simulator (Next `.14`):
+
+- The badge shows the shared `NativeNoticeCenter` unread count, only when the
+  Sam slot shows; 0 hides it.
+- The overlay shows after the source delay (about 300 ms) and closes on
+  Cancel (`Cancelled` calls `CancelSamSlotCheck`, so `IsPresented` becomes
+  false). Starter creation uses the same overlay with no Cancel.
+- No `NEXT_RENDER_ERROR` and no exception in the log of the final run.
+
+Limits of `BlockingOverlay` on `.14` (runtime): it does not cover a sheet or
+an alert above it; the keyboard stays open; the VoiceOver exclusion of the
+content is not verified.
+
+Not verified:
+
+- The old-build overlay Cancel. Two simulated taps on "Cancel" went through
+  to the Study content under the scrim (Vocabulary Quiz opened), and the
+  Notifications sheet showed 10 s later. The source Cancel is not in the
+  accessibility tree. Captures in `.scratch/p14` only.
+- Starter-creation overlay in both builds (needs an account with no
+  resources).
+- VoiceOver, 150% text, Light, other themes, iPad.
+- The deletion of "zzqtest" reached the server (the delete was confirmed in
+  the old build; the sync was not checked separately).
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
@@ -554,7 +624,7 @@ Every pair is **progress — not accepted**.
 
 | Pair | Next API used | Observed differences | Status |
 |---|---|---|---|
-| [tabbar-seoulpop-dark](sam-tabbar-seoulpop-dark-pair.png) | `Tabs` 4th `Tab` (`Role = "search"`, `Hidden`, `MinimizeBehavior`) | 쌤 is the 4th item in both builds. The search role does not make a separate trailing slot in either build. Before: Study selected, the compact Sam panel is up. After: Settings selected, no panel. | progress — not accepted |
+| ~~[tabbar-seoulpop-dark](sam-tabbar-seoulpop-dark-pair.png)~~ | `Tabs` 4th `Tab` (`Role = "search"`, `Hidden`, `MinimizeBehavior`) | **INVALID:** the two images show different screens and states (Before: Study with the compact Sam panel; After: Settings, no panel). Replaced by [p14-sam-tabbar-seoulpop-dark](p14-sam-tabbar-seoulpop-dark-pair.png) in "Package `.14` pairs". | invalid |
 | [tabbar-seoulpop-light](sam-tabbar-seoulpop-light-pair.png) | same | Before: the Study dashboard has the plan switch and insight card (not ported, see "Not ported"). Tab bar: same order, icon and label. | progress — not accepted |
 | [settingsrow-seoulpop-dark](sam-settingsrow-seoulpop-dark-pair.png) | `Form` row (NavRow) | The icon-to-text gap and the row height are a little smaller on Next. The coach row is on one line in both. | progress — not accepted |
 | [coachsettings-seoulpop-dark](sam-coachsettings-seoulpop-dark-pair.png) | `Form`, segmented `Picker`, Danger row | Text and order are the same. Next line spacing is a little larger. Delete coach history uses the Danger tint in both. | progress — not accepted |
@@ -584,11 +654,8 @@ Behavior differences:
 
 Runtime gaps (code markers `// Waits for Next runtime`):
 
-- `Tab.BadgeCount` for unread notices on the Sam slot
-  (`App/ApplicationScene.Sam.cs:141`; marker `Next/NextAppComponent.cs:138`).
-- A blocking overlay with Cancel over the whole app while the slow slot check
-  runs (`App/ApplicationScene.cs:336-341`; marker `Next/NextAppComponent.cs:163`;
-  an `Alert` with Cancel stands in).
+- Closed by `.14`: `Tab.BadgeCount` and the blocking overlay with Cancel
+  (see "Package `.14` pairs"; the markers are removed).
 - The search tab role does not draw a separate trailing slot
   (`App/ApplicationScene.cs:305`); it does not in the source build either.
 

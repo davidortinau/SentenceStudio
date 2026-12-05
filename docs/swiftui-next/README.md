@@ -20,9 +20,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.13.nupkg`
-(runtime commit `6421120`). Its SHA-256 is
-`4095bff101293598a8e5984dbfbd769204bd480d286634145027941883cd39e5`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.14.nupkg`
+(runtime commit `5f11a42`). Its SHA-256 is
+`55d8dc8c510f5b0b15665716898bb79e38ab6bfb75d9bb8cf498016bd6812f81`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -243,10 +243,39 @@ reason `"programmatic"`. Each item is progress, not accepted parity. Evidence:
   (`DismissQuizOverlay`), Reading, Scene, What's New, and the Vocabulary
   tag/chooser sheets. Helper: `Next/NextPresentation.cs`.
 
+Adopted with `.14` (pairs: `parity/README.md`, "Package `.14` pairs";
+progress — not accepted):
+
+- `Tab.BadgeCount` on the Sam tab shows the shared `NativeNoticeCenter`
+  unread count (`Next/NextApplicationController.Notices.cs`). Marker removed.
+- `BlockingOverlay` around the app for the slow Sam slot check (Cancel) and
+  for starter creation (no Cancel). `Cancelled` sets the phase so
+  `IsPresented` becomes false. Marker removed; the Alert no longer stands in.
+
+New gaps and differences found with `.14`:
+
+- `BlockingOverlay` limits (runtime): it does not cover a sheet or an alert
+  above it; the keyboard stays open; the VoiceOver exclusion is not verified.
+- Next has no notices bell, Notices page or Notifications sheet (not ported).
+  So the Sam badge clears only when the notice resolves, never by reading it,
+  and the slot-check timeout shows an alert where the source opens the
+  Notifications sheet (`App/ApplicationController.Library.cs`,
+  `TryOpenNoticesAlone`).
+- A `Form` row `Button` shows no press highlight in the captures in either
+  style; the source dims the label.
+- The Sam tab label: the old build showed "Sam" in the `.14` captures, Next
+  shows the persona "쌤".
+- Sam gating: the slot needs `Coach:Enabled`, the account in the Coach cohort
+  (`__dev_all__` works only in Development) and `Coach:SamOverlay:Enabled`
+  (`CoachAvailabilityPolicy`). The earlier "not available" for Jayne is most
+  likely a stack that ran without the Development settings; not verified.
+
 New runtime gaps found with `.11`:
 
 - A `Form` `Button` with the automatic style takes taps only on its label, not
-  on the full row. Repro: Library > Resources > Starter Vocabulary > tap the
+  on the full row. `.14` finding: the default style is plain; Settings rows
+  with an `HStack` and a `Spacer` take the tap on the full row in both styles
+  (see `parity/README.md`, "Package `.14` pairs"). Repro: Library > Resources > Starter Vocabulary > tap the
   Bulk import row at its right side; nothing happens. Tap the label; the sheet
   opens. UI tests tap the label.
 - `Sheet.Dismissed` was raised only when the user dismissed the sheet, not
@@ -292,10 +321,6 @@ Open:
   (`LearningResourcesCoordinator.cs:381,399`). `.10` has `TextField.Submitted`
   but no search submit (marker in `Next/ResourceFormComponent.cs`).
 - Reading viewport-width slider (`Next/ReadingComponent.cs:11`).
-- `Tab.BadgeCount` for unread notices on the Sam tab
-  (`App/ApplicationScene.Sam.cs:141`; marker `Next/NextAppComponent.cs:138`).
-- A blocking overlay with Cancel over the whole app for the slow Sam slot check
-  (`App/ApplicationScene.cs:336-341`; marker `Next/NextAppComponent.cs:163`).
 - `Text.LineLimit` / `StyledText.LineLimit` (SwiftUI `.lineLimit(n)`, tail
   truncation; 1 to below 10000 sets a limit, other values mean no limit):
   YouTube titles (`Features/Import/YouTubeImportView.cs:137,392`,
