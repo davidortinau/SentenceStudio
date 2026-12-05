@@ -697,10 +697,16 @@ pass_gate() {
 # reply and a record of what was used and nothing else. $1 seconds, $2 where the reply goes,
 # $3 where errors go, $4 where the usage record goes, rest: claude's arguments. The triage
 # session runs here; a fix session sets SESSION_LAUNCH and runs as the session's user.
+# Hooks are off in every session (NO_HOOKS): a hook's command and what it prints come from the
+# checkout, which on a pull request branch an earlier session wrote, and a hook's script need
+# not be one of RULE_FILES. Settings given on the command line outrank the project's, so a
+# branch cannot turn them back on. Hooks only: the rest of a branch's .claude/settings.json
+# still applies, and rules_changed sees a change to it.
+NO_HOOKS='{"disableAllHooks":true}'
 run_here() { local limit=$1; shift; perl -e 'alarm shift; exec @ARGV or exit 127' "$limit" "$@"; }
 session() {
   local limit=$1 reply=$2 errors=$3 record=$4; shift 4
-  "${SESSION_LAUNCH:-run_here}" "$limit" claude "$@" --output-format stream-json --verbose \
+  "${SESSION_LAUNCH:-run_here}" "$limit" claude "$@" --settings "$NO_HOOKS" --output-format stream-json --verbose \
       2> "$errors" < /dev/null \
     | python3 -I "$ROOT/scripts/admin-feedback-usage.py" filter --reply "$reply" --record "$record"
   local codes=("${PIPESTATUS[@]}")
@@ -1333,6 +1339,10 @@ export GIT_CONFIG_COUNT=2 \
   GIT_CONFIG_KEY_0=credential.https://github.com.helper GIT_CONFIG_VALUE_0= \
   GIT_CONFIG_KEY_1=credential.https://github.com.helper GIT_CONFIG_VALUE_1="!$(command -v gh) auth git-credential"
 export GIT_SSH_COMMAND=false GIT_SSH=false
+# Silences the session-start hint about a stale checkout (scripts/checkout-currency-hint.sh,
+# which reads this name), meant for the Captain's own sessions. Hooks are off here anyway
+# (NO_HOOKS); this keeps the hint quiet should they ever be on.
+export SSTUDIO_SKIP_CHECKOUT_HINT=1
 export GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email"
 # Its own Docker and the PostgreSQL server in it (start_session_docker), once they are up.
 # The runner hands over no connection string when there is no Docker to start.
