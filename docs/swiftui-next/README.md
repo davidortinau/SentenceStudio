@@ -20,9 +20,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.14.nupkg`
-(runtime commit `5f11a42`). Its SHA-256 is
-`55d8dc8c510f5b0b15665716898bb79e38ab6bfb75d9bb8cf498016bd6812f81`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.15.nupkg`
+(runtime commit `00680d3`). Its SHA-256 is
+`f2302ef09879649676e36486f8b9fb324003ac8271ea0a9d6d43e844bfcee5d0`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -270,6 +270,45 @@ New gaps and differences found with `.14`:
   (`CoachAvailabilityPolicy`). The earlier "not available" for Jayne is most
   likely a stack that ran without the Development settings; not verified.
 
+Adopted with `.15` (pairs: `parity/README.md`, "Package `.15` pairs";
+progress — not accepted):
+
+- `MaxWidth` and `FlexibleHeight` on box views. The source
+  `WithFlexibleWidth(max, Center)` is `FlexibleWidth = true`, `MaxWidth = N`,
+  `FrameAlignment = "center"`. Applied: Matching complete card 320 and grid
+  1100 (in a `Surface` when the viewport is wider than 768), Cloze, Writing,
+  Word Association and Translation stats cards 340 (`StatsCard` now takes the
+  width), Translation intro card 560, Number Drill column 640, Flashcards
+  column 560 and summary card 560, Quiz question frame and choices 500, and
+  the Minimal Pairs session tile row (2 x 150 + 12, centred). Markers removed.
+  On the 402-pt phone only the 320 and 340 cards and the Minimal Pairs row
+  are narrower; the 500, 560, 640 and 1100 caps have no visible effect.
+- `ActionButton.LineLimit`: Shadowing Previous, Next and the speed buttons
+  keep to one line (source `ShadowingScreen.cs:340`, `Compact`). Marker
+  removed. `Caption.LineLimit` is available; no Next site uses a `Caption`
+  with a source line limit (the one-line texts use `StyledText.LineLimit`).
+- The bootstrap `ActionButton` with `FixedWidth` and a `Title` now shows the
+  icon and the title. The YouTube Import History Retry uses `FixedWidth = true`
+  and `IconSpacing = 4` (the source label gap).
+- `DisabledOpacity = 0.5` on plain buttons that the source disables:
+  Conversation voice start, the Study plan card and the Scene gallery item
+  (Cloze had it before). Not on the Choose My Own tile: the released app does
+  not dim it (see "Package `.15` pairs").
+
+New gaps and differences found with `.15`:
+
+- A titled page that does not scroll: `Surface.FlexibleHeight` can share the
+  height between the Matching tile rows only in a bounded page, and only
+  `Scroll`, `Form` and `Page` carry the navigation title. The board stays in a
+  `Scroll` and the tiles take their own height (about 32 pt; the source tiles
+  fill the height, about 58 pt). Marker
+  `Next/VocabularyMatchingComponent.cs:105`.
+- The Choose My Own Minimal Pairs tile is disabled on Next, because
+  `NextActivities.SupportsRoute` does not include the route; the released
+  app opens it. Product scope, not a runtime gap.
+- `VGrid`, `Scroll`, `Toolbar` and `BottomInset` have no `MaxWidth`;
+  `Surface` has no `Title`.
+
 New runtime gaps found with `.11`:
 
 - A `Form` `Button` with the automatic style takes taps only on its label, not
@@ -293,26 +332,9 @@ New runtime gaps found with `.11`:
 
 Open:
 
-- Slice 8B part 1: `Surface.FlexibleHeight`, so the Matching tile rows share
-  the height below the status row (source
-  `Features/Activities/VocabularyMatchingScreen.cs:111-119,186-196`; marker
-  `Next/VocabularyMatchingComponent.cs:105`).
-- Slice 8B part 1: a maximum width on a view (SwiftUI `.frame(maxWidth:)`
-  with a fixed value, centred): Matching grid 1100
-  (`VocabularyMatchingScreen.cs:193-195`; marker
-  `Next/VocabularyMatchingComponent.cs:221`), Matching stats card 320
-  (`VocabularyMatchingCompleteView.cs:36`; marker `:300`), Cloze stats card
-  340 (`ClozeScreen.cs:253`; marker `Next/ClozeComponent.cs:239`),
-  Translation intro card 560 (`TranslationScreen.cs:162`; marker
-  `Next/TranslationComponent.cs:164`), Translation stats card 340
-  (`TranslationScreen.cs:373`; marker `:364`), Number Drill content column
-  640 (`NumberDrillScreen.cs:105`; marker `Next/NumberDrillComponent.cs:98`),
-  Writing stats card 340 (`WritingScreen.cs:350`; marker
-  `Next/WritingComponent.cs:355`). Pairs: `parity/README.md`, "Slice 8B part
-  1 pairs" (progress — not accepted).
-- Note: the Next `Button` default `DisabledOpacity` is 1.0; a disabled
-  SwiftUI plain button draws at 0.5. Cloze sets `DisabledOpacity = 0.5` on
-  its choices (`Next/ClozeComponent.cs`).
+- Note: the Next `Button` default `DisabledOpacity` is still 1.0 on `.15`
+  (opt-in); a disabled SwiftUI plain button draws at 0.5. Set it per button
+  where the released app dims (see "Adopted with `.15`").
 - R12: a disabled tinted `borderedProminent` button draws gray.
 - R10: `ByteImage` rendered and failed callbacks (Quiz photo,
   `Next/NextApplicationController.Study.cs:296`).
@@ -343,17 +365,6 @@ Open:
   [youtube-channel-videos-n13](parity/youtube-channel-videos-n13-seoulpop-dark-pair.png)
   shows the change (progress — not accepted). The video-row toggle is now on
   the left, as in the source.
-- New with `.13`: an `ActionButton` with `Style = "bootstrap"`, a `Symbol`, a
-  `Title` and `FixedWidth = true` draws only the icon (about 56 x 92 pt).
-  Repro: in `Next/YouTubeImportComponent.cs` `WarningButton`, set
-  `FixedWidth = true`; build; open Library > YouTube Import > Import History
-  with a failed import; the Retry button shows only the arrow icon. The Retry
-  button does not use `FixedWidth` now. Not verified: whether `.12` has the
-  same behavior.
-- No `LineLimit` on `Caption`; the Skills row description
-  (`Features/Skills/SkillsView.cs:150-155`) uses a `StyledText` with
-  `LineLimit = 1` instead, as the source uses `style.Text`. No label line
-  limit on `ActionButton` (`Features/Activities/ShadowingScreen.cs:340`).
 - Not ported on Next yet (product scope): the iPad Library split view (`.11`
   has `SplitView`), the Resources Study This swipe (needs Choose My Own), Vocabulary Recent lookups (`Next/VocabularyListComponent.cs:109`), Choose My
   Own from a Vocabulary row swipe (`:358`) or a Minimal Pairs row, the Sam

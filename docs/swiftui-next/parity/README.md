@@ -397,6 +397,63 @@ Not verified:
 - The deletion of "zzqtest" reached the server (the delete was confirmed in
   the old build; the sync was not checked separately).
 
+## Package `.15` pairs
+
+Package `0.2.0-next.20261204.15` (runtime `00680d3`). New API: `MaxWidth`
+and `FlexibleHeight` on box views, `Caption.LineLimit`,
+`ActionButton.LineLimit`, and the fix for the bootstrap `ActionButton` with
+`FixedWidth` and a `Title` (all bootstrap `ActionButton`s now draw the icon
+and the title in one row, with `IconSpacing`). Old build: the old-bridge
+reference (`001c7f55`), installed over the same bundle ID with
+`xcrun simctl install`; the data stayed. Theme seoul-pop Dark, 100%, iPhone
+402x874. Account: the Squad test account (Jayne). Each pair image has the old
+build on the left and Next on the right; the full-size `-before` and `-after`
+images are next to it. Each row is progress — not accepted; only the Captain
+accepts parity.
+
+Width: on the 402-pt phone only the 320 and 340 caps and the Minimal Pairs
+tile row make a visible change. The 500 (Quiz), 560 (Translation intro,
+Flashcards), 640 (Number Drill) and 1100 (Matching grid) caps are wider than
+the content, so these pairs show no change from the caps. No iPad or
+landscape capture: `mobile_device_rotate` failed with an MCP error, so a cap
+that only acts on a wide screen is not verified.
+
+| Pair | State | Differences | Status |
+| --- | --- | --- | --- |
+| [p15-matching-board-seoulpop-dark](p15-matching-board-seoulpop-dark-pair.png) | Vocabulary Matching board, 0/8, hide native on (blank cells are hidden English tiles) | The old-build tiles fill the height below the status row (about 58 pt each); the Next tiles are about 32 pt, with empty space below (gap: a titled page that does not scroll). The words are random on each load, so the words and the blank cells differ. The old-build score icons are a little larger. Grid cap 1100: no visible effect. | progress — not accepted |
+| [p15-translation-nosentences-seoulpop-dark](p15-translation-nosentences-seoulpop-dark-pair.png) | Translate, the AI returns no sentences (the intro card cannot show: the test stack AI fails) | Same banner, text and Go Back button. The Next banner text has a larger line height. The intro card (560) and the stats card (340) are not reached. | progress — not accepted |
+| [p15-numberdrill-setup-seoulpop-dark](p15-numberdrill-setup-seoulpop-dark-pair.png) | Number Drill setup, Any + Listen & Type, 10 items | Column cap 640: no visible effect. The Next chips are larger, with more space between them and between the rows; the old-build chips touch. The Next "Due items only" label is larger. The Next card is taller. | progress — not accepted |
+| [p15-flashcards-card1-seoulpop-dark](p15-flashcards-card1-seoulpop-dark-pair.png) | Flashcard Preview from the plan insight, Card 1 / 15 (운전하다) | Column cap 560: no visible effect. Next draws "← Incorrect" red and "Correct →" green; the old build draws both in the neutral text color. Same card size and layout. | progress — not accepted |
+| [p15-wordassoc-round-seoulpop-dark](p15-wordassoc-round-seoulpop-dark-pair.png) | Word Association, Word 2 of 5 | The words differ (random: 일어나다 / 읽다). The Next help text has a larger line height. The old-build back button in the footer is a filled capsule; Next draws a smaller circle. The Next input row and footer are lower. | progress — not accepted |
+| [p15-wordassoc-summary-seoulpop-dark](p15-wordassoc-summary-seoulpop-dark-pair.png) | Word Association, Round Complete, all 0 | The stats card is 340 wide and centred in both (change with `.15`). The Next numbers and labels are closer together; the old-build card is a little taller. The Next Play Again and Done buttons are a little higher. | progress — not accepted |
+| [p15-youtube-history-seoulpop-dark](p15-youtube-history-seoulpop-dark-pair.png) | YouTube Import > Import History, 20 failed imports | Retry: icon and title in both, yellow outline, natural width (`FixedWidth`, `IconSpacing = 4`; on `.13` `FixedWidth` showed only the icon). The old-build Retry and Failed badges are larger (taller, larger text); the Next rows are more compact. Next truncates the titles later ("He Read Korean For 6 Years B…"). | progress — not accepted |
+
+Bootstrap `ActionButton` regression check (the `.15` icon and title row
+changes every bootstrap `ActionButton`):
+
+| Pair | State | Differences | Status |
+| --- | --- | --- | --- |
+| [p15-plan-insight-seoulpop-dark](p15-plan-insight-seoulpop-dark-pair.png) | Today's Plan, Study Insight open, "Preview plan vocabulary" (outline, icon + title) | The button has the icon and the title in one row in both; same size and gap. Not part of the button: the Next "Today's Study Insight" title wraps to two lines; the Next resource link is dimmed (not ported); the Next line height is larger; the old build has the toolbar (calendar, wand, refresh) and no "Welcome, Jayne Test!"; the progress tracks differ in color. In the old-build capture the tab bar is minimized. | progress — not accepted |
+| [p15-dashboard-chooseown-seoulpop-dark](p15-dashboard-chooseown-seoulpop-dark-pair.png) | Choose My Own, not scrolled | Learning Resources, Skill Profile and See All buttons: same look in both. Next has "Welcome, Jayne Test!" and no toolbar; the old build has calendar and refresh. The Next tiles are a little shorter. A Next Minimal Pairs tile is disabled (not in `SupportsRoute`); the old build enables it. `DisabledOpacity` is not set on the tile, because the old build does not dim it. | progress — not accepted |
+| [p15-profile-bottom-seoulpop-dark](p15-profile-bottom-seoulpop-dark-pair.png) | Profile, scrolled to the bottom | Logout (full-width, red text): same in both. The old-build "Change Password" row is blue (enabled look); the Next row is gray (disabled). The Next Save is blue; the old-build Save is white. Logout and Delete were not tapped. | progress — not accepted |
+| [p15-resource-vocab-seoulpop-dark](p15-resource-vocab-seoulpop-dark-pair.png) | Slice 3 Test Passage, scrolled to Vocabulary (0 words) | The Generate, Add and Bulk import rows look the same. The Next Save is blue; the old-build Save is white. | progress — not accepted |
+
+Other bootstrap `ActionButton`s seen on Next `.15` with no layout change from
+`.14`: Flashcards Incorrect and Correct (icon and title), Word Association
+Play Again and Done, Number Drill chips, Translation Go Back (see the pairs
+above). Not checked on `.15`: Sign out on Settings, the Skills
+buttons, an activity Check button.
+
+Not verified:
+
+- iPad and landscape (rotation failed), so the 500, 560, 640 and 1100 caps.
+- The Translation intro card and stats card, the Cloze, Writing and Matching
+  stats cards, the Quiz frame, the Minimal Pairs session row and Shadowing
+  `LineLimit`: no pair in this set.
+- `DisabledOpacity` on Conversation voice start, the plan card and the Scene
+  gallery item: no capture of the disabled state.
+- VoiceOver, 150% text, Light, other themes.
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
@@ -876,6 +933,7 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 | Scroll closes the keyboard | Resource form | `Features/LearningResources/LearningResourceView.cs:228` | `ResourceFormComponent.cs` | API adopted in `.11`; pairs p11-resource-scroll-dismiss-keyboard and p11-resource-scroll-dismiss-dragged show the change (progress — not accepted). |
 | One-line text (`StyledText.LineLimit`) | YouTube Import titles, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:137,392`, `Features/Import/YouTubeChannelView.cs:262` | `YouTubeImportComponent.cs`, `YouTubeChannelComponent.cs` | API adopted in `.13`; pairs youtube-history-rows-n13-seoulpop-dark/-light and youtube-channel-videos-n13-seoulpop-dark show the change (progress — not accepted). |
 | Switch without a visible label (`Toggle.LabelsHidden`) | YouTube Import video rows, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:155`, `Features/Import/YouTubeChannelView.cs:255` | `YouTubeImportComponent.cs`, `YouTubeChannelComponent.cs` | API adopted in `.13`; pair youtube-channel-videos-n13-seoulpop-dark shows the change (progress — not accepted). VoiceOver not checked. |
+| Fixed maximum width, centred (`WithFlexibleWidth(max, Center)`) | Matching, Cloze, Translation, Number Drill, Writing, Flashcards, Word Association, Quiz, Minimal Pairs | `Features/Activities/*Screen.cs` | `MaxWidth` + `FlexibleWidth` + `FrameAlignment = "center"` | API adopted in `.15`; pair p15-wordassoc-summary-seoulpop-dark shows the change (progress — not accepted). The wide caps have no visible effect on the phone; iPad not verified. The Matching tiles still do not fill the height (a titled page that does not scroll). |
 | Merge all / Resolve centered | Vocabulary duplicates | `Features/Vocabulary/VocabularyDuplicatesView.cs:91` | `VocabularyDuplicatesComponent.cs` | marker removed in the `.8` adoption; no new pair captured. |
 
 Not ported on Next yet (product scope, not a runtime gap):
