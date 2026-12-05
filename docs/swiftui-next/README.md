@@ -312,11 +312,24 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   expands it on the next page (slice-gate-20261205-r2 `R-save-reopen-bottom`).
   The app setting is the same in both: source
   `App/ApplicationScene.cs:321-322` (`OnScrollDown` on iPhone) and
-  `Next/NextAppComponent.cs:169` (`MinimizeBehavior = "onScrollDown"`). The
+  `Next/NextAppComponent.cs:170` (`MinimizeBehavior = "onScrollDown"` on
+  iPhone since R4-7). The
   runtime applies only `.tabBarMinimizeBehavior(.onScrollDown)`
   (`Runtime.swift:1078-1085`, `Views.g.swift:2251` at `a27a6fef`); the
   difference is in its tab and navigation hosting. No app control; runtime
   gap, no workaround.
+- Named segmented pickers become one accessibility element (R4-3, `.25`,
+  open): `AccessibilityText` on a model that is not in the runtime's
+  `isControl` list adds `.accessibilityElement(children: .combine)`
+  (`Runtime.swift:1501-1519` at `a27a6fef`); `NXTPicker` is not in the list.
+  This affects `native.settings.mode` (`Next/AppearanceComponent.cs:65`),
+  `native.settings.learning-mode` (`Next/SettingsPagesComponents.cs:344`) and
+  `native.settings.quiz.direction` (`Next/QuizSettingsComponent.cs:105`).
+  VoiceOver may not reach each segment. The released bridge adds only
+  `.accessibilityLabel` (`SwiftUINode.swift:2446-2451`). Without
+  `AccessibilityText` the picker has no name, and `.25` Picker has no
+  label-only property. The app keeps the name. Runtime gap; needs a
+  label-only path for `NXTPicker`. Needs VoiceOver evidence after the fix.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit
 "build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.
