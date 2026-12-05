@@ -72,11 +72,19 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
         return new NavigationStack("native.sam.panel")
         {
             Children = [new Toolbar("native.sam.toolbar") { Children = [.. toolbar] }],
-            Path = state.ConversationsOpen ? [Conversations(state, style)] : [],
+            // Source UpdateNoticesPushed: the notifications page is pushed as the shelf is, and
+            // waits while the shelf is the pushed page.
+            Path = state.ConversationsOpen ? [Conversations(state, style)]
+                : controller.IsNoticesPushed ? [NextNotices.Page(controller, style)]
+                : [],
             PathChanged = count =>
             {
-                if (count == 0 && controller.SamState.ConversationsOpen)
+                if (count != 0)
+                    return;
+                if (controller.SamState.ConversationsOpen)
                     controller.SamDo((sam, token) => sam.ToggleConversationsAsync(token));
+                else if (controller.IsNoticesPushed)
+                    controller.CloseNotices();
             },
         };
     }
@@ -85,8 +93,9 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
         state.IsOpen && !state.ConversationClosed && state.ConversationId is not null
         && state.Status is not (NativeSamStatus.Limited or NativeSamStatus.Unavailable);
 
-    // Source SamView.HeaderActions: conversations, new, compact/expand and close. Each is titled so
-    // a toolbar out of room lists it in its "More" menu. Only Close works while Sam is answering.
+    // Source SamView.HeaderActions: the notices bell, conversations, new, compact/expand and close.
+    // Each is titled so a toolbar out of room lists it in its "More" menu. Only the bell and Close
+    // work while Sam is answering.
     private IEnumerable<ToolbarItem> HeaderActions(NativeSamState state)
     {
         var compact = state.Size == NativeSamPanelSize.Compact;
@@ -96,6 +105,12 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
                 Placement = "primaryAction",
                 Children = [new ActionButton(id) { Title = title, Symbol = symbol, IsEnabled = enabled, Action = action }],
             };
+        // Source NoticesView.Bell: first in the header, so it is the last to leave it for "More".
+        // Waits for Next runtime: ActionButton and ToolbarItem have no badge in
+        // 0.2.0-next.20261204.17, so the unread count is only in the bell's title (its spoken
+        // name) and on Sam's tab; source .WithBadge(unread) draws it on the bell as well.
+        yield return Item(NextNotices.BellId, NextNoticeRules.BellLabel(controller.NoticeUnread, Text), "bell",
+            controller.ToggleNotices, true);
         yield return Item("native.sam.conversations.toggle", Text("Coach_ConversationsToggle"), "list.bullet",
             () => controller.SamDo((sam, token) => sam.ToggleConversationsAsync(token)), !state.Busy);
         yield return Item("native.sam.new", Text("Coach_NewConversation"), "square.and.pencil",

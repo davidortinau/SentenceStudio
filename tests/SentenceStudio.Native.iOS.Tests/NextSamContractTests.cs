@@ -58,7 +58,11 @@ public sealed class NextSamContractTests
         var shell = SourceSlice.Between(app, "private BlockingOverlay Shell()", "private NavigationStack StudyStack()");
         Assert.Contains("new Sheet(\"native.sam.sheet\")", shell);
         Assert.Contains("new Alert(\"native.tab.sam.unavailable\")", shell);
-        Assert.Contains("if (!NextPresentation.ByApp(reason) && _controller.SamState.IsOpen)", shell);
+        Assert.Contains("if (NextPresentation.ByApp(reason))", shell);
+        Assert.Contains("if (_controller.SamState.IsOpen)", shell);
+        Assert.Contains("else if (_controller.IsNoticesAlonePresented)", shell);
+        // The notifications alone share Sam's sheet (source UpdateNoticesAlone).
+        Assert.Contains("new ComponentHost(\"native.notices.alone.host\", _noticesAlone)", shell);
         // Source SamDetent: compact 0.6, expanded full height.
         Assert.Contains("NativeSamPanelSize.Compact ? \"fraction:0.6\" : \"large\"", shell);
     }

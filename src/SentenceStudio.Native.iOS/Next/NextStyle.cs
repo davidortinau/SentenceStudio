@@ -502,7 +502,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     /// radius, inset by the page gutter (source padding 8, gutter, 0, gutter). The Toast stays
     /// mounted so the page keeps its identity.
     /// </summary>
-    internal Toast MessageToast(string key, NativeMessage? toast, Action<long> dismissed, Element page)
+    internal Toast MessageToast(string key, NativeMessage? toast, Action<long> dismissed, Element page,
+        Action<string>? dismissReason = null)
     {
         var success = toast?.Kind == NativeMessageKind.Success;
         var fill = success ? appearance.SuccessAlertFill : appearance.InfoAlertFill;
@@ -532,10 +533,12 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             BackgroundDark = fill.Dark,
             ForegroundLight = ink.Light,
             ForegroundDark = ink.Dark,
-            Dismissed = _ =>
+            Dismissed = reason =>
             {
-                if (id != 0)
-                    dismissed(id);
+                if (id == 0)
+                    return;
+                dismissed(id);
+                dismissReason?.Invoke(reason);
             },
             Children = [page],
         };

@@ -41,6 +41,8 @@
              Link="SourceUiLayout.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Next/NextSplitLayout.cs"
              Link="NextSplitLayout.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Next/NextNoticeRules.cs"
+             Link="NextNoticeRules.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/SourceUiAppearance.cs"
              Link="SourceUiAppearance.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/SourceUiTypography.cs"

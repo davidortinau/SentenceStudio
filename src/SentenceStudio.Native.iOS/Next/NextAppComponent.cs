@@ -35,6 +35,7 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly YouTubeImportComponent _youTubeImport;
     private readonly YouTubeChannelComponent _youTubeChannel;
     private readonly SamComponent _sam;
+    private readonly NoticesAloneComponent _noticesAlone;
     private readonly SamSettingsComponent _samSettings;
     private readonly ActivityLogComponent _activityLog;
     private readonly RecentLookupsComponent _recentLookups;
@@ -77,6 +78,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         _youTubeImport = new YouTubeImportComponent(controller);
         _youTubeChannel = new YouTubeChannelComponent(controller);
         _sam = new SamComponent(controller);
+        _noticesAlone = new NoticesAloneComponent(controller);
         _samSettings = new SamSettingsComponent(controller);
         _activityLog = new ActivityLogComponent(controller);
         _recentLookups = new RecentLookupsComponent(controller);
@@ -123,6 +125,7 @@ internal sealed class NextAppComponent : Component, IDisposable
     private BlockingOverlay Shell()
     {
         var text = NextApplicationController.Text;
+        _controller.ReconcileNotices();
         var state = _controller.SamState;
         var tabs = new Tabs("native.shell")
         {
@@ -156,17 +159,37 @@ internal sealed class NextAppComponent : Component, IDisposable
                 },
             ],
         };
+        // Source UpdateNoticeToast: the toast for a notice that just began, over the tab shell.
+        // Waits for Next runtime: Toast has no single-tap action in 0.2.0-next.20261204.17
+        // (only Dismissed, DoubleTapped and SwipeSelected), so a tap cannot open the
+        // notifications as source OpenNoticesFromToast does; a Dismissed reason "tapped" is
+        // taken as the tap if the runtime reports one. It also has no top offset: source puts
+        // it 8 below the top on a phone and 72 on iPad (under the floating tab bar).
+        var noticeToast = _controller.Style.MessageToast("native.notices.toast", _controller.NoticeToast,
+            _controller.DismissNoticeToast, tabs, reason =>
+            {
+                if (reason == "tapped")
+                    _controller.OpenNoticesFromToast();
+            });
         var sheet = new Sheet("native.sam.sheet")
         {
-            Destination = _controller.IsSamPresented ? new ComponentHost("native.sam.host", _sam) : null,
+            // Source UpdateNoticesAlone: when Sam cannot be reached, his panel holds the
+            // notifications alone.
+            Destination = _controller.IsSamPresented ? new ComponentHost("native.sam.host", _sam)
+                : _controller.IsNoticesAlonePresented ? new ComponentHost("native.notices.alone.host", _noticesAlone)
+                : null,
             // Source SamDetent: a compact panel is a part-height sheet; expanded is full height.
             Detents = state.Size == NativeSamPanelSize.Compact ? "fraction:0.6" : "large",
             Dismissed = reason =>
             {
-                if (!NextPresentation.ByApp(reason) && _controller.SamState.IsOpen)
+                if (NextPresentation.ByApp(reason))
+                    return;
+                if (_controller.SamState.IsOpen)
                     _controller.CloseSam();
+                else if (_controller.IsNoticesAlonePresented)
+                    _controller.CloseNotices();
             },
-            Children = [tabs],
+            Children = [noticeToast],
         };
         // Source ApplicationScene: the slot's answer when it cannot open Sam (not offered,
         // offline or not reachable). It presents once, with the answer; checking is the overlay.
@@ -959,6 +982,7 @@ internal sealed class NextAppComponent : Component, IDisposable
             _readiness.Render("readiness");
         else if (_controller.HasAuthenticatedShell)
         {
+            _controller.ReconcileNotices();
             // Each tab keeps its own page, so both can be mounted at once.
             if (_controller.IsActivityOpen && !_controller.HasActivityOpenFailed)
             {
@@ -981,6 +1005,8 @@ internal sealed class NextAppComponent : Component, IDisposable
                 _sam.Render("sam");
             else
                 _sam.Dismissed();
+            if (_controller.IsNoticesAlonePresented)
+                _noticesAlone.Render("notices-alone");
             if (_controller.Skills is { } skills)
             {
                 _skillsList.Render("skills");

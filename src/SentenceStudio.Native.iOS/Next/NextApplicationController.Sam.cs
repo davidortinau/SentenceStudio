@@ -119,6 +119,8 @@ internal sealed partial class NextApplicationController
             return;
         if (IsSamAvailable)
         {
+            // His slot carries the unread count, so with something unread he opens on it.
+            WantNoticesWhenSamOpens(always: false);
             OpenSamPanelFromTab();
             return;
         }
@@ -211,13 +213,21 @@ internal sealed partial class NextApplicationController
             if (IsSamAvailable)
             {
                 _samSlotPhase = NextSamSlotPhase.Idle;
+                WantNoticesWhenSamOpens(always: false);
                 OpenSamPanelFromTab();
             }
             else
             {
-                _samSlotAnswerText = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
+                var reason = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
                     ?? NativeSamAvailabilityText.Unreachable);
-                _samSlotPhase = NextSamSlotPhase.Answered;
+                // With notifications to show, Sam's panel opens on them alone and carries the
+                // reason; with none, the answer is the alert as before.
+                _samSlotPhase = NextSamSlotPhase.Idle;
+                if (!TryOpenNoticesAlone(reason))
+                {
+                    _samSlotAnswerText = reason;
+                    _samSlotPhase = NextSamSlotPhase.Answered;
+                }
             }
             Publish();
         }
@@ -476,6 +486,7 @@ internal sealed partial class NextApplicationController
     {
         _sam?.ClearForAccountBoundary();
         ResetSamSlot();
+        ResetNoticesForAccountBoundary();
     }
 
     private void ReleaseSam()
