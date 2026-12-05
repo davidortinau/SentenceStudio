@@ -534,22 +534,25 @@ internal sealed partial class AndroidSliceShell
             MinimalPairsTile(session.Left!, session, NativeMinimalPairsAccess.LeftTile, palette),
             MinimalPairsTile(session.Right!, session, NativeMinimalPairsAccess.RightTile, palette),
         });
-        items.Add(new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+        // Equal Weight(1) halves squeezed a label onto two lines at a narrow phone's largest text
+        // size (issue 639, as iOS issue 463): each button keeps its own width, side by side where
+        // they fit and Check answer under Replay where they do not.
+        items.Add(new FlowRow
         {
             Modifier.FillMaxWidth(),
             new Box
             {
-                Modifier.Weight(1f),
+                Modifier.Padding(end: 12, bottom: 8),
                 Action(Localize(NativeMinimalPairsText.Replay), NativeMinimalPairsAccess.Replay,
                     () => MinimalPairsCommand((presenter, token) => presenter.ReplayAsync(token)), session.CanReplay,
-                    primary: false),
+                    primary: false, fillWidth: false),
             },
             new Box
             {
-                Modifier.Weight(1f),
+                Modifier.Padding(bottom: 8),
                 Action(Localize(NativeMinimalPairsText.CheckAnswer), NativeMinimalPairsAccess.CheckAnswer,
                     () => MinimalPairsCommand((presenter, token) => presenter.CheckAnswerAsync(token)),
-                    session.CanCheck),
+                    session.CanCheck, fillWidth: false),
             },
         });
         return MinimalPairsScroll(palette, [.. items]);
