@@ -20,9 +20,10 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.19.nupkg`
-(runtime commit `985d41b`). Its SHA-256 is
-`1a748dc185122e71477a3e4cbf92e7226496956dbf3b179ba39d48a5dc1169f3`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.20.nupkg`
+(runtime commit `ab2c1dea`). Its SHA-256 is
+`b4f24d23d9ff466451204c7d5b7d19d69fbedd572a8b90a8a23d48f3ee6427e9`.
+Status on `.20`: progress — not accepted (see parity "Package `.20` pairs").
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -491,19 +492,25 @@ Open:
      `NextSplitLayout.IsRegular` (the window-width estimate stays only as a
      fallback before the first report). `ToolbarItem.HiddenInCompactWidth`
      hides the detail-column Full Screen button in compact width
-     (`App/SceneNavigation.cs:140-148`). `TabBarHiddenOnlyInCompactWidth` on
-     `Next/ResourceFormComponent.cs` keeps the tab bar in the regular split
-     detail column and hides it on a compact push (`ApplicationScene.cs:731-753`,
-     old shim `SwiftUINode.swift:2318-2327`). The other Library split pages
-     (VocabularyWord, Skills, Minimal Pairs create and session) now hide the
-     tab bar only in compact width; Import Content shows it; the YouTube
-     Channel page and the import word page hide it in every width, as on the
-     released full-width Import stacks; a read smart resource keeps the tab bar
-     (`NextSplitLayout.ResourceFormHidesTabBar`). Pairs:
-     [parity "Size-class tab bar"](parity/README.md#size-class-tab-bar)
+     (`App/SceneNavigation.cs:140-148`). Tab bar: **package `.20`**
+     `SplitView.TabBarHiddenOnlyInCompactWidth` on the Library and Settings
+     splits replaces the per-page `.19` flags. A split column root keeps the
+     tab bar in regular width and hides it in compact width; a detail-stack
+     push (import word, word from Duplicates, Add Channel) and the Study stack
+     hide it in every width, as in the old shim (`SplitView.swift:91-108`,
+     `SwiftUINode.swift:2611-2623`). A read smart resource keeps the tab bar
+     (`NextSplitLayout.ResourceFormHidesTabBar`, `ApplicationScene.cs:731-753`).
+     Pairs: [parity "Package `.20` pairs"](parity/README.md#package-20-pairs)
      (progress — not accepted). Still open: no smart resource or import word
      page was reached on a simulator; the resource form "opened from Study"
-     case waits for Study to open a resource.
+     (`ApplicationController.cs:1044-1073`) is not ported because Study does
+     not open a resource in Next yet. Runtime gaps found on `.20`: the runtime
+     commit says the split value reaches "pushed pages", but detail-stack
+     pushes do not get it (the app behavior is still correct); `NXTSectionView`
+     defaults the header color to `.secondary` (`Views.g.swift:1597-1599`), the
+     source header is primary (the app sets `HeaderColorLight/Dark`); the Next
+     `HStack` has no `Spacing` (`Elements.g.cs:2679`, the app uses a
+     horizontal `Surface`); the nupkg has no XML docs.
   3. A per-view width report: a `WidthChanged` callback (SwiftUI
      `onGeometryChange(for: CGFloat.self)`). Needed for the Browse page width
      (`NextSplitLayout.PlacePageWidth` stands in) and for the width branches

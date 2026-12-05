@@ -760,6 +760,99 @@ Content column right edge (pt, portrait):
 Logs: no `Exception` and no `NEXT_RENDER_ERROR` from the Next build on either
 simulator during these captures.
 
+## Package `.20` pairs
+
+Status: **progress — not accepted**. Every row below is progress only; only the
+Captain accepts parity.
+
+Package `Microsoft.SwiftUI.Next 0.2.0-next.20261204.20` (SHA256
+`b4f24d23d9ff466451204c7d5b7d19d69fbedd572a8b90a8a23d48f3ee6427e9`, matched
+before and after the copy; runtime commit `ab2c1dea`). Commits: `0090e904`
+(package), `5474bdc7` (split rule), `9c3b15e8` (Library sidebar).
+
+`.20` API, as found in the runtime source (the nupkg has no XML docs):
+`SplitView.TabBarHiddenOnlyInCompactWidth`. `NXTSplitViewView.column(i)` sets
+the environment value `nextSplitColumnKeepsTabBar` on each column root. A page
+computes `hidesTabBar = tabBarHidden && (!(onlyCompact || inSplitColumn) || compact)`.
+So a column root with `TabBarHidden` keeps the tab bar in regular width and
+hides it in compact width. The runtime commit says "including pushed pages",
+but a page pushed on the detail stack does not get the value: it hides the tab
+bar in every width. This is the same as the old shim, which sets
+`msuInSplitColumn` only on the columns (`SplitView.swift:91-108`,
+`SwiftUINode.swift:2611-2623`). Runtime UI test:
+`test3SplitViewKeepsTabBarInRegularWidth`.
+
+Decision: the Library split (`Next/NextAppComponent.cs`, about line 586) and the
+Settings split (about line 884) set `TabBarHiddenOnlyInCompactWidth = true`.
+The per-page `TabBarHiddenOnlyInCompactWidth` flags on the word, Skills, Minimal
+pairs and Resource form pages are removed; these pages set only `TabBarHidden`.
+`NextSplitLayout.WordPageHidesTabBarOnlyInCompactWidth` and its test are removed
+(the split rule makes the decision). `NextSplitLayout.ResourceFormHidesTabBar`
+and its tests stay: a read smart resource keeps the tab bar in every width.
+
+| Page | Library split (iPad, regular) | Study stack | Phone (compact) | Source | Change |
+| --- | --- | --- | --- | --- | --- |
+| Vocabulary word from the Library list | shown, both ([pair](p20tb-ipad-vocabword-seoulpop-dark-pair.png)) | not opened from Study | hidden, both ([pair](p20tb-phone-vocabword-seoulpop-dark-pair.png)) | `ApplicationScene.Vocabulary.cs:231` | Per-page flag removed; split rule |
+| Vocabulary word from Import, Duplicates or Lookups (detail-stack push) | hidden in every width (not captured) | — | hidden | `ApplicationScene.Import.cs:106` | Per-page helper removed; the word from Duplicates now hides it in regular width too, as in the source |
+| Skill add and edit | shown, both ([pair](p20tb-ipad-skill-seoulpop-dark-pair.png)) | not opened from Study | hidden, both ([pair](p20tb-phone-skill-seoulpop-dark-pair.png)) | `ApplicationScene.cs:437` | Per-page flag removed; split rule |
+| Create Minimal Pair | shown, both ([pair](p20tb-ipad-pair-seoulpop-dark-pair.png)) | hidden, both ([pair](p20tb-ipad-studypaircreate-seoulpop-dark-pair.png)) | hidden, both ([pair](p20tb-phone-pair-seoulpop-dark-pair.png)) | `ApplicationController.Library.cs:430` | Per-page flag removed; `TabBarHidden = IsStudyPairsOpen` on the list |
+| Minimal Pairs list | content column, shown | hidden, both ([pair](p20tb-ipad-studypairs-seoulpop-dark-pair.png)) | hidden | `ApplicationScene.cs` (Study push, `WithTabBarHidden`) | Unchanged |
+| Import Content | shown (`.19` pair) | — | shown | `ApplicationScene.Import.cs:62-63` | Unchanged |
+| YouTube Channel (Add Channel) | hidden, both ([pair](p20tb-ipad-ytchannel-seoulpop-dark-pair.png)) | — | hidden | `ApplicationScene.YouTube.cs:102` | Unchanged |
+| Resource form | shown (detail root) | not ported | hidden | `ApplicationScene.cs:731-753`, `ApplicationController.cs:139` | Per-page flag removed; `ResourceFormHidesTabBar` stays |
+| Settings pages | shown | — | hidden | `SettingsView.cs` (split) | Split rule added |
+
+Resource form opened from Study: the source opens it from the Study insight
+buttons (`ApplicationController.cs:1044-1073`) on the Study stack, where it hides
+the tab bar in every width. Next does not open a resource from Study yet (the
+insight buttons are disabled), so this rule is not ported.
+
+Library sidebar (commit `9c3b15e8`):
+
+- Truncation: the source rows are an `HStack` with spacing 12 and a title with
+  `.WithLineLimit(1).WithFlexibleWidth()` and no `Spacer`
+  (`App/ApplicationScene.Library.cs:206-245`, line 240; `Features/Settings/SettingsView.cs:146-161`).
+  The flexible title takes the free space and truncates in the narrow sidebar.
+  Next `NavRow` now uses a horizontal `Surface` with spacing 12 and a flexible,
+  one-line title. The Next `HStack` has no `Spacing` property
+  (`Elements.g.cs:2679`): runtime gap.
+- Quick add header: the old shim renders a `Section` header as a plain system
+  `Text`, bold, primary color (`SwiftUINode.swift:2591-2598`). The Next
+  `NXTSectionView` defaults the header color to `.secondary`
+  (`Views.g.swift:1597-1599`): runtime gap. The app sets
+  `HeaderColorLight`/`HeaderColorDark` to `NextRoles.Text`.
+
+Capture: iPad `1BC8CDDA-73E9-4939-8E7D-FFF809956DD1`, phone
+`B6FA1D06-2D62-4B69-ACA7-56C4DE01145D`, content size `large` on both, portrait,
+Seoul Pop Dark, English, Jayne. The old build is the old-bridge reference
+(`001c7f55`), installed over the same bundle ID; Next was installed again after.
+The `p20tb-ipad-empty` pair uses the `p19` old capture.
+
+| Pair | Observed differences | Status |
+| --- | --- | --- |
+| [p20tb-ipad-vocabword](p20tb-ipad-vocabword-seoulpop-dark-pair.png) | Same word (남자). The tab bar shows in both. | progress — not accepted |
+| [p20tb-ipad-skill](p20tb-ipad-skill-seoulpop-dark-pair.png) | The tab bar shows in both. The Next list rows have a filled background; the old rows do not. | progress — not accepted |
+| [p20tb-ipad-pair](p20tb-ipad-pair-seoulpop-dark-pair.png) | The tab bar shows in both. The Next content header is higher (y 78 against 115 in the 700-px image). Next Create is disabled (gray). | progress — not accepted |
+| [p20tb-ipad-ytchannel](p20tb-ipad-ytchannel-seoulpop-dark-pair.png) | The tab bar is hidden in both (detail-stack push). | progress — not accepted |
+| [p20tb-ipad-studypairs](p20tb-ipad-studypairs-seoulpop-dark-pair.png) | The tab bar is hidden in both. The old empty state has more top and side inset; Next shows separators. | progress — not accepted |
+| [p20tb-ipad-studypaircreate](p20tb-ipad-studypaircreate-seoulpop-dark-pair.png) | The tab bar is hidden in both. Next Create is disabled (gray). | progress — not accepted |
+| [p20tb-ipad-empty](p20tb-ipad-empty-seoulpop-dark-pair.png) | The rows truncate in both ("Vocabu…" against "Vocabul…", "Minimal P…" in both). Quick add is bold white in both. The old glyphs are about 30% larger and the old rows are about 3 px taller. | progress — not accepted |
+| [p20tb-phone-vocabword](p20tb-phone-vocabword-seoulpop-dark-pair.png) | Same word (남자). The tab bar is hidden in both. Next shows "Play audio" with a label. | progress — not accepted |
+| [p20tb-phone-skill](p20tb-phone-skill-seoulpop-dark-pair.png) | The tab bar is hidden in both. | progress — not accepted |
+| [p20tb-phone-pair](p20tb-phone-pair-seoulpop-dark-pair.png) | The tab bar is hidden in both. Next Create is disabled. | progress — not accepted |
+
+Other observations:
+
+- After Study > Library on the iPad, the old build slides the sidebar about
+  55 px off the left edge with three columns visible. Next shows a similar
+  slide during the tab change; it settles in about 4 s. After Study > Library,
+  the Next content header sits higher (about 106 px).
+- The Next Quick add "Create Pair" did not respond while a Skill detail was open.
+- The Settings sidebar on `.20` renders with the tab bar shown; the Next row
+  titles do not line up exactly (the icons have no fixed width).
+- Not reached: a read smart resource (Jayne has none), the import word page.
+- Logs: no `Exception` and no `NEXT_RENDER_ERROR` on either simulator.
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
@@ -1402,14 +1495,17 @@ hides the tab bar on a hidden-tab-bar page in every width, except a page in a
 split column (`inSplitColumn`) or a page with
 `hidesTabBarOnlyInCompactWidth`: that page hides it only in a compact width.
 The Library split (`App/SceneNavigation.cs`) holds Resources, Vocabulary,
-Skills and Minimal Pairs. Import Content and YouTube Import are separate
-full-width stacks with the tab bar shown; a page pushed on them hides the tab
-bar in every width.
+Skills and Minimal Pairs. Correction (package `.20` review): Import Content and
+YouTube Import are not separate stacks. They use the Library detail stack
+(`_libraryStack`, `ApplicationScene.Import.cs:32`, `ApplicationScene.YouTube.cs:32`).
+Their root pages are in the split column and show the tab bar; a page pushed on
+the detail stack is not in a split column, so it hides the tab bar in every
+width (old shim `SplitView.swift:91-108`, `SwiftUINode.swift:2611-2623`).
 
 | Page | Source rule | Change |
 | --- | --- | --- |
 | Vocabulary word (Library) | In the Library split: `ApplicationScene.Vocabulary.cs:231` | Compact only (`Next/VocabularyWordComponent.cs`) |
-| Vocabulary word (from Import) | Pushed on the full-width Import stack: `ApplicationScene.Import.cs:106` | Every width (`NextSplitLayout.WordPageHidesTabBarOnlyInCompactWidth`) |
+| Vocabulary word (from Import) | Pushed on the full-width Import stack: `ApplicationScene.Import.cs:106` | Every width (on `.19`, a per-page helper; on `.20`, the word page sets only `TabBarHidden`, see "Package `.20` pairs") |
 | Skill add and edit | In the Library split: `ApplicationScene.cs:437` | Compact only (`Next/SkillsComponents.cs`) |
 | Import Content | Tab bar shown: `ApplicationScene.Import.cs:62-63` (`WithTabBarHidden(false)`) | `TabBarHidden` removed (`Next/ImportContentComponent.cs`) |
 | YouTube Channel | Pushed on the full-width YouTube stack: `ApplicationScene.YouTube.cs:61` and `:102` | Unchanged: every width (`Next/YouTubeChannelComponent.cs`) |
