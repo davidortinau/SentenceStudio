@@ -910,6 +910,51 @@ Flashcard swipe (gap); iPad widths; VoiceOver; Hangul typing; 150% text. The AI
 text is from a live model and changes on each run. The test Diary entry stays
 (no delete action in the app).
 
+## Slice 8B part 3 pairs (Choose My Own routing, Activity Log, Study This, Recent lookups)
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.15`
+(`Next/ActivityLogComponent.cs`, `Next/NextApplicationController.ActivityLog.cs`,
+`Next/RecentLookupsComponent.cs`, `Next/NextApplicationController.Lookups.cs`,
+`Next/NextApplicationController.Activities.cs`, `Next/VocabularyListComponent.cs`,
+`Next/ResourcesListComponent.cs`). Each screen uses the same shared
+coordinator or presenter as the old head. No data is fake. Before images are
+from the old-bridge reference build (`slice1-reference`, `001c7f55`),
+installed over the same app on the same simulator (iPhone, 402x874, iOS 26),
+Seoul Pop, Dark. Account: the Squad test account, local isolated API. Each
+pair image has the source on the left and Next on the right. Every pair is
+**progress — not accepted**.
+
+| Pair | State | Observed differences | Status |
+|---|---|---|---|
+| [choose-own](8b3-choose-own-pair.png) | Study, Choose My Own, top | Same calendar + refresh toolbar and the same tiles. Next shows a "Welcome, Jayne Test!" heading above the switch; the source has no heading, so its content starts higher and its "Vocabulary" section heading is in view after the tiles. | progress — not accepted |
+| [activity-log](8b3-activity-log-pair.png) | Study > History, Practice Log, Fri Dec 4 selected | Same title, refresh + "More" toolbar, legend and data. Next centers the weekday letters; the source aligns them to the leading edge. Next rows are closer together, and the check circles and dots are smaller, so the day detail is shorter. The Next "More" ellipsis is in the tint (gap). | progress — not accepted |
+| [vocab-study-swipe](8b3-vocab-study-swipe-pair.png) | Library > Vocabulary, first row swiped right | Both show the round blue "Study" action with the graduation cap and the label below it. The Next rows are on the navy card colour; the source rows are on the page background. | progress — not accepted |
+| [recent-lookups](8b3-recent-lookups-pair.png) | Library > Vocabulary > Recent lookups, two lookups | Same title, cards and text. The source has more space between the meta line and "Add to vocabulary", so its cards are taller. | progress — not accepted |
+
+Behavior:
+
+- Routes: `NextActivities.SupportsRoute` now includes Minimal Pairs. All 14
+  Choose My Own tiles open their real activity on the simulator; no tile is
+  disabled. Minimal Pairs opens the Study pair list, as in the source.
+- Activity Log: History on the Study toolbar pushes the log; Back closes it.
+  The filter menu (All / Input / Output) and Refresh are ported (Refresh
+  is not verified). A filter change clears the selected day. While the log is open, Sam cannot start a review
+  or an activity (source `IsSamReviewBlockedByScreen`).
+- Recent lookups: the Vocabulary toolbar clock button pushes the page; Back
+  goes to Vocabulary, and the page opens again. The add notice is an overlay
+  toast.
+- Study This: a right swipe on a Vocabulary row shows Study, which opens
+  Choose My Own with that word's resource. The Resources row has the same
+  action (code and contract test only).
+
+Not ported: the iPad Library split view and the wide Browse layout (large;
+remaining work). No other screen under `Features/` is without a Next port.
+
+Not verified: the Resources Study This swipe (a synthetic right swipe starts
+the iOS 26 back gesture in both builds); Add to vocabulary from a lookup;
+Activity Log Refresh results; Korean UI on these screens; iPad;
+VoiceOver; light mode and other themes.
+
 ## What still differs
 
 Runtime gaps (each needs a Next API; no UIKit work-around is used):

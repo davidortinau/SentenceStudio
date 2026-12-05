@@ -365,10 +365,23 @@ Open:
   [youtube-channel-videos-n13](parity/youtube-channel-videos-n13-seoulpop-dark-pair.png)
   shows the change (progress — not accepted). The video-row toggle is now on
   the left, as in the source.
-- Not ported on Next yet (product scope): the iPad Library split view (`.11`
-  has `SplitView`), the Resources Study This swipe (needs Choose My Own), Vocabulary Recent lookups (`Next/VocabularyListComponent.cs:109`), Choose My
-  Own from a Vocabulary row swipe (`:358`) or a Minimal Pairs row, the Sam
-  notices bell and iPad inspector column (`App/ApplicationScene.Sam.cs:33,196-223`).
+- Not ported on Next yet (product scope): the iPad Library split view and the
+  wide Browse layout (`.11` has `SplitView`), and the Sam notices bell and iPad
+  inspector column (`App/ApplicationScene.Sam.cs:33,196-223`). Slice 8B part 3
+  ported Recent lookups, the Activity Log, and the Study This swipe on
+  Vocabulary and Resources rows (the source Minimal Pairs rows have no Study
+  This). Evidence: `parity/README.md`, "Slice 8B part 3 pairs".
+- Slice 8B part 3 (package `.15`):
+  - A `Menu` label colour: the Activity Log "More" ellipsis is in the tint;
+    the source draws it in the secondary text colour
+    (`Next/ActivityLogComponent.cs:73`).
+  - A horizontal `Surface` ignores its vertical `Alignment`; the Activity Log
+    day cells use `MinHeight` so the symbols line up
+    (`Next/ActivityLogComponent.cs:221`).
+  - A leading row swipe and the iOS 26 full-width back swipe compete: a
+    synthetic right swipe on a Resources row starts the back gesture. The
+    released old-bridge build does the same with the same tool, so this is not
+    yet a proven Next gap. The Resources Study This swipe is not verified.
 
 Earlier evidence (Debug, `.5`, dedicated simulator) stays in `slice6/` and
 `slice8/`.
