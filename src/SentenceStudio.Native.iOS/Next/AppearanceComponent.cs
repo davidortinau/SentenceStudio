@@ -87,9 +87,9 @@ internal sealed class AppearanceComponent(
                             style.Text("native.settings.scale.label", percent, SourceTextRole.Body1),
                             new Slider("native.settings.text-size")
                             {
-                                // Source AppearanceSettingsView.cs:69-85: one spoken name, the
-                                // size. A Slider Title is read twice, so the name is only here.
-                                Title = string.Empty, AccessibilityText = percent,
+                                // Source AppearanceSettingsView.cs:69-79: the title and the one
+                                // spoken name are the size.
+                                Title = percent, AccessibilityText = percent,
                                 Minimum = AppearanceSelection.MinFontScale,
                                 Maximum = AppearanceSelection.MaxFontScale,
                                 // No Step: the source slider is continuous (no tick marks) and

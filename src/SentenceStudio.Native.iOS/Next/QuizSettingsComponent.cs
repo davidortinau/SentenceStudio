@@ -152,10 +152,9 @@ internal sealed class QuizSettingsComponent(
                             style.Text("native.settings.quiz.duration.label", duration, SourceTextRole.Body1),
                             new Slider("native.settings.quiz.duration")
                             {
-                                // Source: the slider has one spoken name, the duration. The runtime
-                                // reads a Slider Title twice (label view and accessibility label),
-                                // so the name comes only from AccessibilityText.
-                                Title = string.Empty, AccessibilityText = duration,
+                                // Source QuizSettingsView.cs:101-108: the title and the one spoken
+                                // name are the duration.
+                                Title = duration, AccessibilityText = duration,
                                 Minimum = 1, Maximum = 10,
                                 // No Step: the source slider is continuous (no tick marks);
                                 // SnapDuration snaps the value.

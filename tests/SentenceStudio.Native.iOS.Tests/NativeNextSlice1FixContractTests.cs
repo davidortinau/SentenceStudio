@@ -68,7 +68,7 @@ public sealed class NativeNextSlice1FixContractTests
     {
         var appearance = Source("Next/AppearanceComponent.cs");
         Assert.Contains("AccessibilityText = text(\"Settings_ModeLabel\")", appearance);
-        Assert.Contains("Title = string.Empty, AccessibilityText = percent", appearance);
+        Assert.Contains("Title = percent, AccessibilityText = percent", appearance);
         Assert.Contains("string.Format(CultureInfo.CurrentCulture, text(\"Selected\"), label) : label", appearance);
         Assert.Contains("AccessibilityText = text(\"LearningMode_Title\")",
             Source("Next/SettingsPagesComponents.cs"));
@@ -115,8 +115,8 @@ public sealed class NativeNextSlice1FixContractTests
     {
         var quiz = Source("Next/QuizSettingsComponent.cs");
         Assert.Contains("AccessibilityText = text(\"Settings_PromptLanguageLabel\")", quiz);
-        // The Next Slider adds its Title as a label too, so an empty Title avoids a doubled name.
-        Assert.Contains("Title = string.Empty, AccessibilityText = duration", quiz);
+        // Next .25 reads the Slider name once (AccessibilityText, else Title).
+        Assert.Contains("Title = duration, AccessibilityText = duration", quiz);
     }
 
     [Fact]
