@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Services;
@@ -6,6 +8,7 @@ using SentenceStudio.Services.Api;
 using SentenceStudio.Services.Speech;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Services.Theme;
+using SentenceStudio.WebApp.Platform;
 using SentenceStudio.WebUI.Services;
 using SettingsPage = SentenceStudio.WebUI.Pages.Settings;
 
@@ -74,7 +77,73 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
         fixture.Toasts.Should().ContainSingle(t => t.Type == ToastType.Info);
     }
 
-    private static Task<ActivityPageFixture> CreateAsync() =>
+    [Fact]
+    public async Task Autoplay_SwitchedOff_SurvivesANewAppInstanceOnTheSameStorage()
+    {
+        var storage = Path.Combine(Path.GetTempPath(), $"ss-614-{Guid.NewGuid():N}", "preferences.json");
+        try
+        {
+            await using var fixture = await CreateAsync(NewWebPreferences(storage));
+            var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+
+            await fixture.Renderer.ChangeElementAsync(id, "autoplay", false);
+            await fixture.Renderer.ChangeElementAsync(id, "voice", "voice-two");
+
+            // A fresh app instance: the preferences file read again by new services, as after a restart.
+            var restartedServices = new ServiceCollection();
+            NewWebPreferences(storage)(restartedServices);
+            await using var restarted = restartedServices.BuildServiceProvider();
+            var quiz = restarted.GetRequiredService<VocabularyQuizPreferences>();
+            quiz.AutoPlayVocabAudio.Should().BeFalse("the switch was stored in the file, not only in memory");
+            restarted.GetRequiredService<SpeechVoicePreferences>().GetVoiceForLanguage("Korean").Should().Be("voice-two");
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(storage)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task SwitchingLanguage_ShowsAndKeepsEachLanguagesOwnVoice()
+    {
+        await using var fixture = await CreateAsync(services =>
+            services.AddSingleton<IVoiceDiscoveryService>(new TwoVoices("korean-voice", "english-voice", "other-voice")));
+        var voices = fixture.Services.GetRequiredService<SpeechVoicePreferences>();
+        voices.SetVoiceForLanguage("Korean", "korean-voice");
+        voices.SetVoiceForLanguage("English", "english-voice");
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+
+        // Korean's voice must not follow the learner into English: Save would write it there.
+        await fixture.Renderer.ChangeElementAsync(id, "language", "English");
+        await fixture.Renderer.ClickElementAsync(id, "id", "savePreferences");
+        voices.GetVoiceForLanguage("English").Should().Be("english-voice");
+        voices.GetVoiceForLanguage("Korean").Should().Be("korean-voice");
+
+        await fixture.Renderer.ChangeElementAsync(id, "voice", "other-voice");
+        voices.GetVoiceForLanguage("English").Should().Be("other-voice");
+        voices.GetVoiceForLanguage("Korean").Should().Be("korean-voice");
+
+        await fixture.Renderer.ChangeElementAsync(id, "language", "Korean");
+        await fixture.Renderer.ClickElementAsync(id, "id", "savePreferences");
+        voices.GetVoiceForLanguage("Korean").Should().Be("korean-voice");
+        voices.GetVoiceForLanguage("English").Should().Be("other-voice");
+        fixture.Renderer.Unhandled.Should().BeEmpty();
+    }
+
+    // The WebApp's real preference store over a scratch file; wires the two preference classes on it.
+    private static Action<IServiceCollection> NewWebPreferences(string storagePath) => services =>
+    {
+        services.AddLogging();
+        services.AddSingleton<IPreferencesService>(sp => new WebPreferencesService(
+            storagePath,
+            new HttpContextAccessor(),
+            new CircuitUserStateAccessor(),
+            sp.GetRequiredService<ILogger<WebPreferencesService>>()));
+        services.AddSingleton<SpeechVoicePreferences>();
+        services.AddSingleton<VocabularyQuizPreferences>();
+    };
+
+    private static Task<ActivityPageFixture> CreateAsync(Action<IServiceCollection>? more = null) =>
         ActivityPageFixture.CreateAsync(services =>
         {
             ActivityPageFixture.WithLearnerScope(services);
@@ -92,6 +161,7 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
             services.AddSingleton<CoachMemoryDirectory>();
             // The page loads its script module and reads the appearance cookie after rendering.
             services.AddSingleton<IJSRuntime>(new QuietBrowser());
+            more?.Invoke(services);
         });
 
     private sealed class QuietBrowser : IJSRuntime, IJSObjectReference
@@ -120,14 +190,12 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
             ValueTask.CompletedTask;
     }
 
-    private sealed class TwoVoices : IVoiceDiscoveryService
+    private sealed class TwoVoices(params string[] ids) : IVoiceDiscoveryService
     {
+        private readonly string[] _ids = ids.Length > 0 ? ids : ["voice-one", "voice-two"];
+
         public Task<List<VoiceInfo>> GetVoicesForLanguageAsync(string language, bool forceRefresh = false) =>
-            Task.FromResult(new List<VoiceInfo>
-            {
-                new() { VoiceId = "voice-one", Name = "One", Language = language },
-                new() { VoiceId = "voice-two", Name = "Two", Language = language },
-            });
+            Task.FromResult(_ids.Select(id => new VoiceInfo { VoiceId = id, Name = id, Language = language }).ToList());
 
         public string? GetLanguageCode(string language) => null;
         public IReadOnlyList<string> SupportedLanguages => ["Korean"];

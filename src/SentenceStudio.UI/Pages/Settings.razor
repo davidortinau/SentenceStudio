@@ -72,7 +72,7 @@
 
     <div class="mb-3">
         <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_LanguageLabel"]</label>
-        <select class="form-select form-control-ss" @bind="selectedLanguage" @bind:after="OnLanguageChanged">
+        <select id="language" class="form-select form-control-ss" @bind="selectedLanguage" @bind:after="OnLanguageChanged">
             <option value="Korean">Korean</option>
             <option value="English">English</option>
             <option value="French">French</option>
@@ -146,7 +146,7 @@
                @bind="quizAutoAdvanceDuration" @bind:event="oninput" @bind:after="StoreAutoAdvance" />
     </div>
 
-    <button class="btn btn-ss-primary" @onclick="SavePreferences">@Localize["Settings_SavePreferences"]</button>
+    <button id="savePreferences" class="btn btn-ss-primary" @onclick="SavePreferences">@Localize["Settings_SavePreferences"]</button>
 </div>
 
 @* Learning mode (docs/known-words-plan.md): who decides that a word is Known. Changing it
