@@ -238,6 +238,32 @@ public sealed class AndroidMoreScreensContractTests
         Assert.Contains("var save = new TextButton(resources.Save, enabled: canSave)", resourceForm);
     }
 
+    /// <summary>
+    /// Issue 507: the Compose word editor has Check Translation, as iOS does (issue 495), and
+    /// draws only what the shared VocabularyBrowser decides.
+    /// </summary>
+    [Fact]
+    public void WordEditor_HasCheckTranslation_OnTheSharedBrowser()
+    {
+        var vocabulary = Source("AndroidSliceShell.Vocabulary.Compose.cs");
+        Assert.Contains("VocabularyTranslationCheckRows(vocabulary, state, palette)", vocabulary);
+
+        var check = Source("AndroidSliceShell.VocabularyTranslationCheck.Compose.cs");
+        foreach (var call in new[] { "vocabulary.CheckTranslationAsync", "vocabulary.UseSuggestedTranslation",
+                     "state.CanCheckTranslation", "state.CanUseSuggestedTranslation",
+                     "result.Message(Localize)", "result.Explanation", "result.Checking" })
+            Assert.Contains(call, check);
+        foreach (var key in new[] { "VocabWordEdit_CheckTranslation", "VocabWordEdit_CheckingTranslation",
+                     "VocabWordEdit_UseSuggestedTranslation" })
+            Assert.Contains($"\"{key}\"", check);
+        foreach (var tag in new[] { "native.vocabulary.edit.translation.check",
+                     "native.vocabulary.edit.translation.result",
+                     "native.vocabulary.edit.translation.explanation",
+                     "native.vocabulary.edit.translation.use" })
+            Assert.Contains($"\"{tag}\"", check);
+        Assert.Contains("new CircularProgressIndicator", check);
+    }
+
     private static string Between(string text, string start, string end)
     {
         var from = text.IndexOf(start, StringComparison.Ordinal);
