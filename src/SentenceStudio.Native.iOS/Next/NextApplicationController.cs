@@ -76,6 +76,7 @@ internal sealed partial class NextApplicationController : IDisposable
             }
             // Before the session is restored, so the sync confirmation sees the owner arrive.
             StartSyncMonitor(_services.Provider);
+            StartNotices(_services.Provider);
             _auth = _services.Provider.GetRequiredService<NativeAuthPresenter>();
             _auth.StateChanged += OnAuthChanged;
             Auth = await _auth.RestoreAsync(_lifetime.Token);
@@ -364,6 +365,7 @@ internal sealed partial class NextApplicationController : IDisposable
         ReleaseActivity();
         CloseQuiz();
         ReleaseSam();
+        StopNotices();
         if (_dashboard is not null)
             _dashboard.StateChanged -= OnDashboardChanged;
         if (_auth is not null)

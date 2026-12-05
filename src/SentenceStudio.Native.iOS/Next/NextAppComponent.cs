@@ -110,8 +110,9 @@ internal sealed class NextAppComponent : Component, IDisposable
     // Source ApplicationScene.InstallTabs: Study, Library and Settings in a tab bar, each with its
     // own navigation path, and Sam's slot (search role, trailing on iOS 26). A tap on Sam's slot
     // opens his panel over the current tab, which stays selected. The slot's alert gives the
-    // answer when Sam does not open. The keys stay the same on every render.
-    private Alert Shell()
+    // answer when Sam does not open, and the busy overlay covers the app while the slot check is
+    // slow or a starter is created. The keys stay the same on every render.
+    private BlockingOverlay Shell()
     {
         var text = NextApplicationController.Text;
         var state = _controller.SamState;
@@ -135,11 +136,11 @@ internal sealed class NextAppComponent : Component, IDisposable
                 {
                     Title = text("Settings_Title"), Symbol = "gearshape", Children = [SettingsStack()]
                 },
-                // Waits for Next runtime: Tab.BadgeCount for the unread notices on Sam's slot
-                // (App/ApplicationScene.Sam.cs:141).
+                // Source ApplicationScene.Sam: the unread notices on Sam's slot (0 hides it).
                 new Tab(NextApplicationController.SamTab)
                 {
                     Title = _controller.SamPersona,
+                    BadgeCount = _controller.NoticeUnread,
                     Symbol = "bubble.left.and.bubble.right.fill",
                     Role = "search",
                     Hidden = !_controller.IsSamSlotShown,
@@ -159,20 +160,13 @@ internal sealed class NextAppComponent : Component, IDisposable
             },
             Children = [tabs],
         };
-        // Source ApplicationScene: the slot's alert (Close) and, while the check is slow, its
-        // Cancel. Waits for Next runtime: a blocking overlay with Cancel over the whole app for
-        // the slow slot check (App/ApplicationScene.cs:336-341); the alert stands in for it.
-        var checking = _controller.SamSlotPhase == NextSamSlotPhase.CheckingShown;
-        return new Alert("native.tab.sam.unavailable")
+        // Source ApplicationScene: the slot's answer when it cannot open Sam (not offered,
+        // offline or not reachable). It presents once, with the answer; checking is the overlay.
+        var notice = new Alert("native.tab.sam.unavailable")
         {
             Title = _controller.SamSlotNoticeText,
             IsPresented = _controller.IsSamSlotNoticePresented,
-            Actions =
-            [
-                checking
-                    ? new DialogAction { Identifier = "cancel", Title = text("Common_Cancel"), Role = "cancel" }
-                    : new DialogAction { Identifier = "close", Title = text("Common_Close") },
-            ],
+            Actions = [new DialogAction { Identifier = "close", Title = text("Common_Close") }],
             Selected = _ => _controller.DismissSamSlotNotice(),
             Dismissed = reason =>
             {
@@ -180,6 +174,17 @@ internal sealed class NextAppComponent : Component, IDisposable
                     _controller.DismissSamSlotNotice();
             },
             Children = [sheet],
+        };
+        // Source StarterBlockingOverlay: starter creation or the slow slot check. Cancel shows
+        // only for Sam's check (starter creation cannot be cancelled).
+        return new BlockingOverlay("native.starter.blocking-overlay")
+        {
+            IsPresented = _controller.IsBlockingOverlayPresented,
+            Status = _controller.BlockingOverlayTitle,
+            CancelTitle = _controller.IsBlockingOverlayCancellable ? text("Common_Cancel") : string.Empty,
+            CancelIdentifier = "native.tab.sam.checking.cancel",
+            Cancelled = _ => _controller.CancelSamSlotCheck(),
+            Children = [notice],
         };
     }
 

@@ -56,11 +56,29 @@ internal sealed partial class NextApplicationController
 
     internal NextSamSlotPhase SamSlotPhase => _samSlotPhase;
 
-    internal bool IsSamSlotNoticePresented =>
-        _samSlotPhase is NextSamSlotPhase.CheckingShown or NextSamSlotPhase.Answered;
+    /// <summary>The answer alert is up: not offered, offline, or not reachable.</summary>
+    internal bool IsSamSlotNoticePresented => _samSlotPhase == NextSamSlotPhase.Answered;
 
-    internal string SamSlotNoticeText =>
-        _samSlotPhase == NextSamSlotPhase.CheckingShown ? _samSlotCheckingText : _samSlotAnswerText;
+    /// <summary>The answer, formatted once when the check finished.</summary>
+    internal string SamSlotNoticeText => _samSlotAnswerText;
+
+    /// <summary>Starter creation on Study or in Resources (source IsStarterBusy).</summary>
+    internal bool IsStarterBusy => DashboardStarterBusy || _resources?.ListState.StarterBusy == true;
+
+    /// <summary>
+    /// The busy overlay over the whole app: starter creation, or Sam's slot check once it has
+    /// taken longer than a moment (source IsBlockingOverlayPresented).
+    /// </summary>
+    internal bool IsBlockingOverlayPresented =>
+        IsStarterBusy || _samSlotPhase == NextSamSlotPhase.CheckingShown;
+
+    internal string BlockingOverlayTitle => !IsStarterBusy && _samSlotPhase == NextSamSlotPhase.CheckingShown
+        ? _samSlotCheckingText
+        : Text(DashboardStarterBusy ? "Dashboard_SettingUp" : "Resources_CreatingStarter");
+
+    /// <summary>The overlay's Cancel shows only for Sam's check (starter creation cannot be cancelled).</summary>
+    internal bool IsBlockingOverlayCancellable =>
+        !IsStarterBusy && _samSlotPhase == NextSamSlotPhase.CheckingShown;
 
     /// <summary>A Sam action with the app lifetime token (source SamActions).</summary>
     internal void SamDo(Func<NativeSamPresenter, CancellationToken, Task> action) =>
@@ -120,17 +138,19 @@ internal sealed partial class NextApplicationController
 
     internal void DismissSamSlotNotice()
     {
-        if (_samSlotPhase == NextSamSlotPhase.Answered)
-        {
-            _samSlotPhase = NextSamSlotPhase.Idle;
-            Publish();
-        }
-        else if (_samSlotPhase is NextSamSlotPhase.Checking or NextSamSlotPhase.CheckingShown)
-        {
-            // Cancel on the checking notice: the request stops and says nothing.
-            ResetSamSlot();
-            Publish();
-        }
+        if (_samSlotPhase != NextSamSlotPhase.Answered)
+            return;
+        _samSlotPhase = NextSamSlotPhase.Idle;
+        Publish();
+    }
+
+    /// <summary>Cancel on the checking overlay: the request stops and says nothing.</summary>
+    internal void CancelSamSlotCheck()
+    {
+        if (_samSlotPhase is not (NextSamSlotPhase.Checking or NextSamSlotPhase.CheckingShown))
+            return;
+        ResetSamSlot();
+        Publish();
     }
 
     private void OpenSamPanelFromTab()

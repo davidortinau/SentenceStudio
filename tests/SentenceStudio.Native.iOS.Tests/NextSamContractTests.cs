@@ -13,7 +13,7 @@ public sealed class NextSamContractTests
     public void SamSlotIsTheFourthTab_WithTheSourceSymbolRoleAndHiddenRule()
     {
         var app = Source("Next/NextAppComponent.cs");
-        var shell = SourceSlice.Between(app, "private Alert Shell()", "private NavigationStack StudyStack()");
+        var shell = SourceSlice.Between(app, "private BlockingOverlay Shell()", "private NavigationStack StudyStack()");
         var study = shell.IndexOf("NextApplicationController.StudyTab", StringComparison.Ordinal);
         var library = shell.IndexOf("NextApplicationController.LibraryTab", StringComparison.Ordinal);
         var settings = shell.IndexOf("NextApplicationController.SettingsTab", StringComparison.Ordinal);
@@ -24,6 +24,22 @@ public sealed class NextSamContractTests
         Assert.Contains("Role = \"search\"", samTab);
         Assert.Contains("Hidden = !_controller.IsSamSlotShown", samTab);
         Assert.Contains("Title = _controller.SamPersona", samTab);
+        // Source ApplicationScene.Sam:141: the unread notices badge (0 hides it).
+        Assert.Contains("BadgeCount = _controller.NoticeUnread", samTab);
+    }
+
+    [Fact]
+    public void BlockingOverlay_WrapsTheApp_AndCancelClosesTheSlotCheck()
+    {
+        var app = Source("Next/NextAppComponent.cs");
+        var shell = SourceSlice.Between(app, "private BlockingOverlay Shell()", "private NavigationStack StudyStack()");
+        var overlay = SourceSlice.From(shell, "new BlockingOverlay(\"native.starter.blocking-overlay\")");
+        Assert.Contains("IsPresented = _controller.IsBlockingOverlayPresented", overlay);
+        Assert.Contains("CancelIdentifier = \"native.tab.sam.checking.cancel\"", overlay);
+        Assert.Contains("Cancelled = _ => _controller.CancelSamSlotCheck()", overlay);
+        Assert.Contains("Children = [notice]", overlay);
+        var sam = Source("Next/NextApplicationController.Sam.cs");
+        Assert.Contains("internal void CancelSamSlotCheck()", sam);
     }
 
     [Fact]
@@ -39,7 +55,7 @@ public sealed class NextSamContractTests
     public void SamSheet_KeepsItsKeysAndClosesOnlyForAUserDismiss()
     {
         var app = Source("Next/NextAppComponent.cs");
-        var shell = SourceSlice.Between(app, "private Alert Shell()", "private NavigationStack StudyStack()");
+        var shell = SourceSlice.Between(app, "private BlockingOverlay Shell()", "private NavigationStack StudyStack()");
         Assert.Contains("new Sheet(\"native.sam.sheet\")", shell);
         Assert.Contains("new Alert(\"native.tab.sam.unavailable\")", shell);
         Assert.Contains("if (!NextPresentation.ByApp(reason) && _controller.SamState.IsOpen)", shell);
