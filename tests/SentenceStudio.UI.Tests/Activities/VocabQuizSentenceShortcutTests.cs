@@ -584,6 +584,22 @@ public sealed class VocabQuizSentenceShortcutTests
         total.Groups["count"].Value.Should().Be("1");
     }
 
+    [Fact]
+    public async Task TheResultLines_AreInTheLearnersLanguage()
+    {
+        await using var harness = await OpenQuizAsync(culture: "ko");
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        await harness.DispatchAsync("OpenSentenceShortcut");
+
+        await ShowGradedResultAsync(harness, word.TargetLanguageTerm);
+
+        var html = harness.Html();
+        html.Should().NotContain("counted toward mastery").And.NotContain("% accuracy")
+            .And.NotContain("% fluency");
+        html.Should().Contain($"{word.TargetLanguageTerm}에 대해 1개 문장 중 1개가 숙달도에 반영되었습니다.");
+        html.Should().Contain("정확도: 90%").And.Contain("유창성: 85%");
+    }
+
     private static void AssertTargetOnly(string html, VocabularyWord word)
     {
         html.Should().Contain(word.TargetLanguageTerm);
@@ -675,10 +691,10 @@ public sealed class VocabQuizSentenceShortcutTests
     /// </summary>
     internal static async Task<ActivityPageHarness> OpenQuizAsync(
         bool canPlayLocally = true, bool autoPlay = false, Action<ActivityPageHarness>? beforeRender = null,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null, string culture = "en")
     {
         var previous = CultureInfo.CurrentUICulture;
-        CultureInfo.CurrentUICulture = new CultureInfo("en");
+        CultureInfo.CurrentUICulture = new CultureInfo(culture);
         try
         {
             var harness = await ActivityPageHarness.CreateAsync(services =>
