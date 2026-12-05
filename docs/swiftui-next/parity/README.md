@@ -627,6 +627,91 @@ setting was written. `ui_tap` at the frame centre is the proxy. Neither
 build reports `selected` in the dump (`AccessibilitySelected` is set in
 both).
 
+## Package `.18` pairs
+
+Package `0.2.0-next.20261204.18` (runtime `1de55ef`, "Next: untitled square
+Surface fill goes under the safe area (.18)", SHA256
+`638e78fb190fbbe11c2a463bb99b50ee045fe9b256d4d4d164fe987ce283a62c`, hash
+checked before use). No new API. The runtime adds `NextBoxShape.isSquare`
+and an `edgeFill` parameter on `NextBoxModifier`. `NXTSurfaceView` calls
+`.nextBox(model, edgeFill: model.title.isEmpty)`, and the fill gets
+`.ignoresSafeArea(edges: edgeFill && shape.isSquare ? .all : [])`. Thus
+only an **untitled** `Surface` with a fill and **no corner radius** changes.
+Titled `Surface` pages (`.17` page fill) and rounded cards do not change.
+
+Old build: the old-bridge reference (`001c7f55`), Debug,
+iossimulator-arm64, installed over the same bundle ID with
+`xcrun simctl install`. `.17` build: the app built from `92a92a53`. Theme
+seoul-pop Dark, English, the Squad test account (Jayne). Phone
+`B6FA1D06-2D62-4B69-ACA7-56C4DE01145D` (402x874), iPad
+`1BC8CDDA-73E9-4939-8E7D-FFF809956DD1` (834x1210, portrait). Every row is
+**progress — not accepted**; only the Captain accepts parity.
+
+Untitled square filled `Surface`s in `Next/` (the `.18` scope):
+`ConversationComponent.cs:457` (footer), `DiaryComponent.cs:563` (bar),
+`NextActivityParts.cs:224` (`DockedBar`), `NextAppComponent.cs:639`
+(`ColumnPlaceholder`, the iPad Library placeholders),
+`NextAppComponent.cs:788` (the Settings detail placeholder),
+`NumberDrillComponent.cs:588` (session footer, Card fill),
+`SamComponent.cs:1129` (composer), `SceneComponent.cs:505` (input bar),
+`ShadowingComponent.cs:244` (footer). The stats cards, the Dashboard cards
+and the Flashcard card have a corner radius, so `.18` does not change them.
+
+### iPad split edges
+
+Pixel columns x = 60, 300 and 650 pt (sidebar, content, detail). Values:
+black (0,0,0) run from the top / from the bottom, and the bottom RGB. The
+96 pt at the top is the floating tab bar area; it is black in all three
+builds.
+
+| State | Old build | Next `.17` | Next `.18` |
+| --- | --- | --- | --- |
+| Library, nothing selected | all columns 96 / 0 pt, bottom (6,9,19) | sidebar 96 / 0; content and detail **204 / 20 pt**, bottom (0,0,0) | all columns 96 / 0 pt, bottom (6,9,19) |
+| Library > Resources | all columns 96 / 0 pt | detail placeholder **204 / 20 pt** | all columns 96 / 0 pt |
+| Library > resource selected | 96 / 0 pt (tab bar stays) | 32 / 0 pt (Next hides the tab bar) | 32 / 0 pt |
+| Settings | 96 / 0 pt; detail bottom (18,27,51) | 96 / 0 pt; detail bottom (18,27,51) | 96 / 0 pt; detail bottom (18,27,51) |
+
+| Pair | State | Differences | Status |
+| --- | --- | --- | --- |
+| [p18-ipad-library-empty-seoulpop-dark](p18-ipad-library-empty-seoulpop-dark-trio.png) | Library, nothing selected (old, `.17`, `.18`) | The `.17` black bands in the content and detail columns are not there in `.18`; the edges are the same RGB as the old build. Next Quick add labels break in a word ("Resour ce", "Conten t", "YouTub e"); the old labels do not. The old sidebar is wider and the old placeholder text wraps in a narrower content column. | progress — not accepted |
+| [p18-ipad-library-resources-seoulpop-dark](p18-ipad-library-resources-seoulpop-dark-trio.png) | Library > Resources, no resource selected | `.18` detail placeholder is navy to the edges. The old resource rows are rounded cards; the Next rows are square. | progress — not accepted |
+| [p18-ipad-library-selected-seoulpop-dark](p18-ipad-library-selected-seoulpop-dark-trio.png) | Library > Resources > "Slice 3 Test Passage" | No change from `.17` to `.18`. The old build keeps the tab bar and shows the title inline with an expand button; Next hides the tab bar. The detail scroll offset differs by about 29 pt between runs (timing). | progress — not accepted |
+| [p18-ipad-settings-seoulpop-dark](p18-ipad-settings-seoulpop-dark-trio.png) | Settings split | `.17` and `.18` are the same (only the clock differs). Against the old build: the old sidebar rows are a little taller and the old Sam row truncates ("Sam, your learning coa…", also in the iPad regular width section); the old Save text is white and the Next Save text is accent blue; the old "Change Password" row is accent blue and the Next row is dimmed. | progress — not accepted |
+| [p18-ipad-numberdrill-session-seoulpop-dark](p18-ipad-numberdrill-session-seoulpop-dark-pair.png) | Number Drill session, 1 / 10, keyboard closed (`.17`, `.18`) | `.17`: the Card footer stops 20 pt above the bottom edge, navy (6,9,19) below it. `.18`: the Card fill (18,27,51) goes to the bottom edge (69.5 pt run). The footer content does not move. | progress — not accepted |
+
+### Phone regression pairs
+
+Each pair: Next `.17` on the left, Next `.18` on the right, the same state.
+The pixel diff uses a threshold of 24 per channel; a diff box of
+(189..303, 77..117) px is the clock only.
+
+| Pair | State | Differences | Status |
+| --- | --- | --- | --- |
+| [p18-phone-numberdrill-session-seoulpop-dark](p18-phone-numberdrill-session-seoulpop-dark-trio.png) | Number Drill session, 1 / 10 (old, `.17`, `.18`) | `.17`: a 34 pt navy (6,9,19) strip below the Card footer. `.18`: the Card fill goes to the bottom edge (83 pt run); the diff is only y 2320–2422 px. The old build also fills to the bottom (88.3 pt run). The old footer is about 5 pt taller, and the old body spacing is a little larger. | progress — not accepted |
+| [p18-phone-numberdrill-seoulpop-dark](p18-phone-numberdrill-seoulpop-dark-pair.png) | Number Drill setup | Clock only. | progress — not accepted |
+| [p18-phone-dashboard-seoulpop-dark](p18-phone-dashboard-seoulpop-dark-pair.png) | Today's Plan, insight expanded | Clock only (rounded cards, out of `.18` scope). | progress — not accepted |
+| [p18-phone-flashcard-seoulpop-dark](p18-phone-flashcard-seoulpop-dark-pair.png) | Preview plan vocabulary, card 1 / 15 | Clock only (rounded card). | progress — not accepted |
+| [p18-phone-diary-editor-seoulpop-dark](p18-phone-diary-editor-seoulpop-dark-pair.png) | Diary, today's entry, prompt expanded | Clock only. The bottom bar uses the page fill, so `.18` gives no visible change. The Diary list is also the same except the clock. | progress — not accepted |
+| [p18-phone-conversation-seoulpop-dark](p18-phone-conversation-seoulpop-dark-pair.png) | Conversation, first AI turn | Only the generated greeting text differs. The footer is the same: page fill (6,9,19) at the bottom, input field (18,27,51). | progress — not accepted |
+| [p18-phone-matching-seoulpop-dark](p18-phone-matching-seoulpop-dark-pair.png) | Matching board (titled `Surface`, the `.17` page fill) | The random words differ. The header, the counters and the edges (0 / 0 pt black, bottom (6,9,19)) are the same: no `.18` regression of the `.17` titled fill. | progress — not accepted |
+
+Logs (both simulators, after the captures): 0 `NEXT_RENDER_ERROR`. The phone
+log has HTTP sync timeouts (`The sync server did not respond within 10
+seconds`) at 08:02–08:03 during app relaunches; the API health check returns
+200 after them. No other `Exception`.
+
+Still different, or not verified:
+
+- The Choose My Own view on Next has no Vocabulary stats section and no
+  "Numbers — Mastery" section; the old build has both (known gap, out of
+  scope; not caused by `.18`).
+- The Next Library sidebar and Quick add labels (see the iPad pairs), the
+  square resource rows, the hidden tab bar on selection, and the Settings
+  row heights, Save colour and Change Password colour.
+- The old Number Drill footer is about 5 pt taller.
+- Not captured on `.18`: Sam composer, Scene input bar, Shadowing footer and
+  `DockedBar` pages. Landscape, Light, other themes and VoiceOver.
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`

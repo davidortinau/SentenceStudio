@@ -20,9 +20,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.15.nupkg`
-(runtime commit `00680d3`). Its SHA-256 is
-`f2302ef09879649676e36486f8b9fb324003ac8271ea0a9d6d43e844bfcee5d0`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.18.nupkg`
+(runtime commit `1de55ef`). Its SHA-256 is
+`638e78fb190fbbe11c2a463bb99b50ee045fe9b256d4d4d164fe987ce283a62c`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -370,8 +370,13 @@ New runtime gaps found with `.16`:
   of black, the same RGB as the old build; the iPad titled Matching page has
   no black pixels. The iPad Library split columns (not a titled `Surface`)
   are still black at the top (about 204 pt) and bottom (20 pt), the same as
-  `.16`. Open until the Captain accepts it (see `parity/README.md`,
-  "Package `.17` pairs").
+  `.16`. `.18` evidence (runtime `1de55ef`: an untitled square `Surface`
+  fill ignores the safe area): the iPad Library content and detail columns
+  and the Resources detail placeholder are 96 / 0 pt black with a (6,9,19)
+  bottom, the same as the old build (the 96 pt is the tab bar area in all
+  builds). The Number Drill session footer now fills to the bottom edge, as
+  in the old build. Open until the Captain accepts it (see
+  `parity/README.md`, "Package `.17` pairs" and "Package `.18` pairs").
 - Accessibility frame: a `Button` that is alone in a horizontal row
   `Surface` next to a flexible placeholder reports the full row width in the
   accessibility tree (378 pt; the visible tile is 187 pt). `.17` finding:
