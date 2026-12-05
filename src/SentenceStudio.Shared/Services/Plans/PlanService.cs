@@ -600,7 +600,7 @@ public sealed class PlanService : IPlanService
 
         // Same items is not the same plan when the words changed: a focus change keeps the shape
         // and swaps the words, and must be written (the hash names the items only).
-        var focusChanged = !DeserializeFocusVocabularyFacts(planRow?.FocusVocabularyFacts)
+        var focusChanged = !DeserializeFocusVocabularyFacts(planRow.FocusVocabularyFacts)
             .ToHashSet(StringComparer.Ordinal)
             .SetEquals(preview.Skeleton!.FocusVocabularyIds ?? []);
 

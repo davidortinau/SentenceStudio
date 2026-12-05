@@ -54,7 +54,7 @@ public class AIClient
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error occurred in TextToSpeechAsync");
+            _logger?.LogError(ex, "Error occurred in TextToSpeechAsync");
         }
 
         return null;
@@ -116,7 +116,7 @@ public class AIClient
                 ClientResult<ChatCompletion> result = await _client.CompleteChatAsync(messages, options);
                 return result.Value.Content[0].Text;
             }catch(Exception ex){
-                _logger.LogError(ex, "Error occurred in SendPrompt");
+                _logger?.LogError(ex, "Error occurred in SendPrompt");
             }
             return string.Empty;
         }
@@ -153,7 +153,7 @@ public class AIClient
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error occurred in SendImage");
+            _logger?.LogError(ex, "Error occurred in SendImage");
         }
 
         return string.Empty;

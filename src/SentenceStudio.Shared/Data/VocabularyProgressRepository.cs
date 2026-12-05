@@ -213,7 +213,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
                 if (item.VocabularyWord != null)
                 {
                     db.Entry(item.VocabularyWord).State = EntityState.Detached;
-                    item.VocabularyWord = null;
+                    item.VocabularyWord = null!;
                 }
 
                 if (item.LearningContexts?.Any() == true)

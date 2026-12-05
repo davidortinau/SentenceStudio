@@ -283,7 +283,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     /// request-scoped <c>UserProfileId</c> through.
     /// </param>
     public async Task<List<LearningResource>> GetAllResourcesLightweightAsync(
-        string filterType = null, List<string> filterLanguages = null, string? userProfileId = null)
+        string? filterType = null, List<string>? filterLanguages = null, string? userProfileId = null)
     {
         var userId = !string.IsNullOrEmpty(userProfileId) ? userProfileId : ActiveUserId;
         if (string.IsNullOrWhiteSpace(userId))
@@ -301,7 +301,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             query = query.Where(r => r.MediaType == filterType);
 
         if (filterLanguages != null && filterLanguages.Count > 0)
-            query = query.Where(r => filterLanguages.Contains(r.Language));
+            query = query.Where(r => r.Language != null && filterLanguages.Contains(r.Language));
 
         var list = await query
             .OrderByDescending(r => r.UpdatedAt)
@@ -810,8 +810,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         var results = db.LearningResources
             .AsNoTracking()
             .Where(r => r.UserProfileId == userId)
-            .Where(r => r.Title.Contains(query) || r.Description.Contains(query) ||
-                   r.Tags.Contains(query) || r.Language.Contains(query));
+            .Where(r => (r.Title != null && r.Title.Contains(query)) || (r.Description != null && r.Description.Contains(query)) ||
+                   (r.Tags != null && r.Tags.Contains(query)) || (r.Language != null && r.Language.Contains(query)));
         return await results.ToListAsync();
     }
 
@@ -3142,8 +3142,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 .SelectMany(p => contextsByProgress.TryGetValue(p.Id, out var list) ? list : Enumerable.Empty<VocabularyLearningContext>())
                 .ToList();
 
-            bool createdKeeper = keeperProg == null;
-            if (createdKeeper)
+            if (keeperProg == null)
             {
                 // This user practiced a duplicate but never the keeper word — give them a keeper record.
                 keeperProg = new VocabularyProgress
@@ -3154,7 +3153,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 db.VocabularyProgresses.Add(keeperProg);
             }
 
-            VocabularyProgressFold.FoldInto(keeperProg!, userProgresses, userContexts);
+            VocabularyProgressFold.FoldInto(keeperProg, userProgresses, userContexts);
 
             // Re-parent every duplicate context onto the keeper BEFORE the duplicate progress rows are
             // removed, so the database cascade has no children left to delete.
