@@ -352,8 +352,7 @@ internal sealed class WritingComponent : Component, INextActivity
             [
                 NextActivityParts.Heading("native.writing.summary.title", "text.book.closed",
                     Text(NativeWritingText.SessionComplete), style),
-                // Waits for Next runtime: a maximum width (340) on the summary stats card
-                // (Features/Activities/WritingScreen.cs:350). The card takes the page width here.
+                // Source style.Card(stats, maxWidth: 340) (Features/Activities/WritingScreen.cs:350).
                 NextActivityParts.StatsCard("native.writing.summary.stats",
                 [
                     Stat(state.GradedCount.ToString(CultureInfo.CurrentCulture), NativeWritingText.Graded,
@@ -362,7 +361,7 @@ internal sealed class WritingComponent : Component, INextActivity
                         NativeWritingAccess.SummaryAccuracy),
                     Stat($"{state.AverageFluency}%", NativeWritingText.AvgFluency, appearance.InfoAlertText,
                         NativeWritingAccess.SummaryFluency),
-                ], 32, SourceUiLayout.CardInset),
+                ], 32, SourceUiLayout.CardInset, 340),
                 // An End session during grading shows the summary first; Continue waits for that grade.
                 NextStyle.CenteredRow("native.writing.continue.frame", style.Button(NativeWritingAccess.Continue,
                     Text(NativeWritingText.ContinuePractice), () => Fire(_presenter.ContinueAsync),

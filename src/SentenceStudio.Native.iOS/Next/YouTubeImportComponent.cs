@@ -517,14 +517,15 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
         };
     }
 
-    // Source btn btn-sm btn-outline-warning: no fill, a warning border and text.
-    // No FixedWidth: on Next .13 a FixedWidth bootstrap button with a Symbol collapses to its icon
-    // width and its title wraps out of view (docs/swiftui-next/README.md, Runtime gaps).
+    // Source btn btn-sm btn-outline-warning: no fill, a warning border and text, at its natural
+    // width, with the source label's 4-pt gap between the icon and the title.
     internal static ActionButton WarningButton(NextApplicationController controller, string key, string title, bool enabled, Action action) => new(key)
     {
         Title = title,
         Symbol = "arrow.clockwise",
         Style = "bootstrap",
+        FixedWidth = true,
+        IconSpacing = 4,
         IsEnabled = enabled,
         Action = action,
         PaddingTop = 4,

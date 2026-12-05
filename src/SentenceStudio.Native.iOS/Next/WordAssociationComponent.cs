@@ -378,8 +378,7 @@ internal sealed class WordAssociationComponent : Component, INextActivity
         {
             NextActivityParts.Heading("native.word-association.summary.title", "trophy",
                 Text(NativeWordAssociationText.RoundComplete), style),
-            // Waits for Next runtime: a maximum width (340) on the stats card
-            // (Features/Activities/WordAssociationScreen.cs:407). The card takes its content width here, centred.
+            // Source style.Card(stats, maxWidth: 340) (Features/Activities/WordAssociationScreen.cs:407).
             NextActivityParts.StatsCard("native.word-association.summary.stats",
             [
                 Stat(state.TotalRelated.ToString(CultureInfo.CurrentCulture), NativeWordAssociationText.Related,
@@ -389,7 +388,7 @@ internal sealed class WordAssociationComponent : Component, INextActivity
                     NativeWordAssociationAccess.SummaryNotRelated),
                 Stat(state.TotalScore.ToString(CultureInfo.CurrentCulture), NativeWordAssociationText.Score,
                     appearance.Primary, NativeWordAssociationAccess.SummaryScore),
-            ], 32, SourceUiLayout.CardInset),
+            ], 32, SourceUiLayout.CardInset, 340),
         };
         if (state.HighScore != NativeWordAssociationHighScore.None)
         {

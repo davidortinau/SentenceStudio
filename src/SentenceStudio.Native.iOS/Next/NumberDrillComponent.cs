@@ -95,10 +95,9 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                     items.AddRange(Session(state, item, style));
                 break;
         }
-        // Waits for Next runtime: a maximum width (640) on the centred content column
-        // (Features/Activities/NumberDrillScreen.cs:105). The column takes the page width here.
+        // Source: the padded column capped at 640 and centred (Features/Activities/NumberDrillScreen.cs:105).
         var scroll = NextActivityParts.Page(NativeNumberDrillAccess.Screen, "native.numberdrill.content",
-            Text(NativeNumberDrillText.Title), items, style);
+            Text(NativeNumberDrillText.Title), items, style, maxWidth: 640);
         var footer = state.Stage == NativeNumberDrillStage.InSession && state.Item is not null
             && state.Phase is NativePhase.Ready or NativePhase.Feedback;
         // Source VStack(scroll, footer): the footer stays under the scroll. The root is the same

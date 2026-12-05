@@ -293,10 +293,12 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             : Text(prompt.CanPlayPromptAudio && prompt.ShowPhoto
                 ? "VocabQuiz_ListenLookAnswer"
                 : prompt.ShowPhoto ? "VocabQuiz_LookAndAnswer" : "VocabQuiz_ListenAndAnswer");
+        // Source: at most 500 wide, centred (Features/Quiz/QuizQuestionView.cs:46,55).
         question.Add(new Surface(NativeAccess.QuizQuestion + ".frame")
         {
             Alignment = "center",
             FlexibleWidth = true,
+            MaxWidth = 500,
             FrameAlignment = "center",
             Children = [controller.Style.Text(NativeAccess.QuizQuestion, promptText, SourceTextRole.Display,
                 NextTextTone.Primary)],
@@ -398,8 +400,11 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             Style = "bootstrap",
             Action = select,
             IsEnabled = enabled,
+            // Source: at most 500 wide, centred (Features/Quiz/QuizQuestionView.cs:350). The label
+            // fills the box (its Spacer), so the text stays at the leading edge.
             FlexibleWidth = true,
-            FrameAlignment = "leading",
+            MaxWidth = 500,
+            FrameAlignment = "center",
             MinHeight = SourceUiLayout.MinimumTouchHeight,
             PaddingTop = 16,
             PaddingBottom = 16,

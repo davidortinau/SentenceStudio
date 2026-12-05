@@ -236,8 +236,7 @@ internal sealed class ClozeComponent : Component, INextActivity
     private Surface Summary(NativeClozeState state, NextStyle style)
     {
         var appearance = style.Appearance;
-        // Waits for Next runtime: a maximum width (340) on the stats card
-        // (Features/Activities/ClozeScreen.cs:253). The card takes its content width here, centred.
+        // Source style.Card(stats, maxWidth: 340) (Features/Activities/ClozeScreen.cs:253).
         var card = NextActivityParts.StatsCard("native.cloze.summary.card",
         [
             NextActivityParts.Stat(NativeClozeAccess.SummaryCorrect,
@@ -249,7 +248,7 @@ internal sealed class ClozeComponent : Component, INextActivity
             NextActivityParts.Stat(NativeClozeAccess.SummaryAccuracy,
                 string.Format(CultureInfo.CurrentCulture, "{0}%", state.AccuracyPercent),
                 Text(NativeClozeText.Accuracy), appearance.Primary, style, 0),
-        ], 32, SourceUiLayout.CardInset);
+        ], 32, SourceUiLayout.CardInset, 340);
         return new Surface(NativeClozeAccess.Summary)
         {
             Spacing = SourceUiLayout.PageGap,

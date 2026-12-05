@@ -88,11 +88,13 @@ internal sealed class FlashcardComponent : Component, INextActivity
                     _host.Exit, style));
                 break;
         }
-        // Waits for Next runtime: a maximum content width (560) on the page column
-        // (Features/Activities/FlashcardScreen.cs:183). On an iPad the column takes the full width.
+        // Source: the column capped at 560 and centred, then padded (Features/Activities/FlashcardScreen.cs:183).
+        // Page puts the padding inside the cap, so the cap adds the two gutters.
+        var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
         return NextActivityParts.Page(NativeFlashcardAccess.Screen, "native.flashcards.content",
             Text(NativeFlashcardText.Title), items, style,
-            centered: state.Phase is not (NativePhase.Ready or NativePhase.Loading or NativePhase.Idle));
+            centered: state.Phase is not (NativePhase.Ready or NativePhase.Loading or NativePhase.Idle),
+            maxWidth: 560 + 2 * gutter);
     }
 
     private static Surface Header(NativeFlashcardState state, NextStyle style)
@@ -308,9 +310,9 @@ internal sealed class FlashcardComponent : Component, INextActivity
             [
                 NextActivityParts.Heading("native.flashcards.summary.title", "checklist",
                     Text(NativeFlashcardText.Summary), style),
-                // Waits for Next runtime: a maximum width (560) on the results card
-                // (Features/Activities/FlashcardScreen.cs:322). On an iPad the card takes the full width.
-                style.Card("native.flashcards.summary.card", [.. rows], spacing: SourceUiLayout.ItemGap),
+                // Source style.Card(list, maxWidth: 560) (Features/Activities/FlashcardScreen.cs:322).
+                style.Card("native.flashcards.summary.card", [.. rows], spacing: SourceUiLayout.ItemGap,
+                    maxWidth: 560),
                 NextStyle.CenteredRow(NativeFlashcardAccess.Done + ".frame",
                     style.Button(NativeFlashcardAccess.Done, Text(NativeFlashcardText.Done), _host.Exit,
                         NextButtonRole.Secondary)),

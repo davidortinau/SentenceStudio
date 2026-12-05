@@ -501,6 +501,7 @@ internal sealed class ConversationComponent : Component, INextActivity
             {
                 Style = "plain",
                 IsEnabled = state.CanStartVoice,
+                DisabledOpacity = 0.5,
                 MinHeight = ComposerHeight - 8,
                 AccessibilityText = Text(NativeConversationText.VoiceStart),
                 Action = () => Fire(_presenter.StartVoiceAsync),

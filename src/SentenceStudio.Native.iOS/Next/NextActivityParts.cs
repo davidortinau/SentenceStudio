@@ -10,9 +10,12 @@ internal static class NextActivityParts
 {
     private static string Text(string key) => NextApplicationController.Text(key);
 
-    /// <summary>Source activity page: Scroll(VStack padded 16 and the gutter, PageGap apart).</summary>
+    /// <summary>
+    /// Source activity page: Scroll(VStack padded 16 and the gutter, PageGap apart). maxWidth caps
+    /// the padded column (padding is inside the cap).
+    /// </summary>
     internal static Scroll Page(string key, string contentKey, string title, IEnumerable<Element> items,
-        NextStyle style, bool centered = false)
+        NextStyle style, bool centered = false, double maxWidth = 0)
     {
         var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
         return new Scroll(key)
@@ -32,7 +35,9 @@ internal static class NextActivityParts
                 {
                     Spacing = SourceUiLayout.PageGap,
                     FlexibleWidth = true,
-                    FrameAlignment = centered ? "center" : "leading",
+                    // A capped column is centred on the page, as the source WithFlexibleWidth(max, Center).
+                    MaxWidth = maxWidth,
+                    FrameAlignment = centered || maxWidth > 0 ? "center" : "leading",
                     Alignment = centered ? "center" : "leading",
                     PaddingTop = 16,
                     PaddingLeading = gutter,
@@ -59,12 +64,17 @@ internal static class NextActivityParts
     };
 
     /// <summary>
-    /// Source style.Card(stats, maxWidth): the stats row on the card surface at its content
-    /// width, centred.
+    /// Source style.Card(stats, maxWidth): the card is as wide as the page up to maxWidth,
+    /// centred, with the stats row centred in it.
     /// </summary>
-    internal static Surface StatsCard(string key, Element[] stats, double statSpacing, double padding) =>
+    internal static Surface StatsCard(string key, Element[] stats, double statSpacing, double padding,
+        double maxWidth) =>
         NextStyle.CenteredRow(key + ".frame", new Surface(key)
         {
+            Alignment = "center",
+            FlexibleWidth = true,
+            MaxWidth = maxWidth,
+            FrameAlignment = "center",
             PaddingTop = padding,
             PaddingBottom = padding,
             PaddingLeading = padding,

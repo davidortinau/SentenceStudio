@@ -226,10 +226,13 @@ internal sealed class ShadowingComponent : Component, INextActivity
             ? new Progress(NativeShadowingAccess.Play) { Title = Text(NativeShadowingText.Generating) }
             : style.Button(NativeShadowingAccess.Play, string.Empty, () => Fire(_presenter.TogglePlaybackAsync),
                 compact: true, symbol: state.IsPlaying ? "pause.fill" : "play.fill", accessibilityText: play);
+        // Source ShadowingScreen.Compact (:340): the text labels keep to one line.
         var previous = style.Button(NativeShadowingAccess.Previous, Text(NativeShadowingText.Previous),
-            () => Fire(_presenter.PreviousAsync), NextButtonRole.Secondary, state.CanGoPrevious, compact: true);
+            () => Fire(_presenter.PreviousAsync), NextButtonRole.Secondary, state.CanGoPrevious, compact: true,
+            lineLimit: 1);
         var next = style.Button(NativeShadowingAccess.Next, Text(NativeShadowingText.Next),
-            () => Fire(_presenter.NextAsync), NextButtonRole.Secondary, state.CanGoNext, compact: true);
+            () => Fire(_presenter.NextAsync), NextButtonRole.Secondary, state.CanGoNext, compact: true,
+            lineLimit: 1);
         var center = new Element[]
         {
             Speed(state, NativeShadowingSpeed.Slow, NativeShadowingText.Slow, NativeShadowingAccess.Slow),
@@ -279,7 +282,8 @@ internal sealed class ShadowingComponent : Component, INextActivity
 
     private ActionButton Speed(NativeShadowingState state, float speed, string key, string id) =>
         _host.Style().Button(id, Text(key), () => Fire(token => _presenter.SetSpeedAsync(speed, token)),
-            state.Speed == speed ? NextButtonRole.Primary : NextButtonRole.Secondary, !state.IsBuffering, compact: true);
+            state.Speed == speed ? NextButtonRole.Primary : NextButtonRole.Secondary, !state.IsBuffering, compact: true,
+            lineLimit: 1);
 
     public void Dispose()
     {

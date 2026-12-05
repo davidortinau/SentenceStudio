@@ -248,6 +248,7 @@ internal static class DashboardSections
         {
             Style = "plain",
             IsEnabled = enabled,
+            DisabledOpacity = 0.5,
             Action = action,
             Children =
             [

@@ -102,10 +102,12 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
                 break;
         }
         var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
-        // Waits for Next runtime: Surface.FlexibleHeight so the tile rows share the height below
-        // the status row without a scroll, as the source's bounded VStack does
-        // (Features/Activities/VocabularyMatchingScreen.cs:111-119,186-196). The board is in a
-        // Scroll here and the tiles take their own height.
+        // Waits for Next runtime: a titled page that does not scroll (a Title on Surface, or a
+        // Scroll that can turn scrolling off). Surface.FlexibleHeight (.15) can share the height
+        // below the status row between the tile rows only in a bounded page, as the source's
+        // bounded VStack does (Features/Activities/VocabularyMatchingScreen.cs:111-119,186-196),
+        // and only Scroll, Form and Page carry the navigation title. The board is in a Scroll here
+        // and the tiles take their own height.
         var scroll = new Scroll(NativeMatchingAccess.Screen)
         {
             TitleDisplayMode = "inline",
@@ -218,20 +220,31 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
 
     // Source Grid: equal columns (2 on a phone, 4 from 768), a 4-point gap on a phone. Every tile,
     // including a hidden native placeholder, takes the same slot so the board keeps its shape.
-    // Waits for Next runtime: a maximum width (1100) for the wide grid
-    // (Features/Activities/VocabularyMatchingScreen.cs:193-195).
-    private VGrid Grid(NativeMatchingState state, NextStyle style)
+    // Above 768 the grid is at most 1100 wide and centred (Features/Activities/VocabularyMatchingScreen.cs:193-195);
+    // VGrid has no MaxWidth, so a Surface carries the cap.
+    private Surface Grid(NativeMatchingState state, NextStyle style)
     {
         var tiles = state.Tiles.IsDefault ? [] : state.Tiles;
         var gap = style.ViewportWidth <= 768 ? 4 : SourceUiLayout.ItemGap;
-        return new VGrid(NativeMatchingAccess.Grid)
+        return new Surface(NativeMatchingAccess.Grid + ".frame")
         {
-            Columns = Columns(style.ViewportWidth),
-            Spacing = gap,
-            RowSpacing = gap,
-            Children = [.. tiles.Select(tile => Tile(tile, state, style))],
+            FlexibleWidth = true,
+            MaxWidth = style.ViewportWidth <= 768 ? 0 : WideGridMaxWidth,
+            FrameAlignment = "center",
+            Children =
+            [
+                new VGrid(NativeMatchingAccess.Grid)
+                {
+                    Columns = Columns(style.ViewportWidth),
+                    Spacing = gap,
+                    RowSpacing = gap,
+                    Children = [.. tiles.Select(tile => Tile(tile, state, style))],
+                },
+            ],
         };
     }
+
+    private const double WideGridMaxWidth = 1100;
 
     private Element Tile(NativeMatchingTile tile, NativeMatchingState state, NextStyle style)
     {
@@ -297,11 +310,14 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
                     NativeMatchingAccess.CompleteMisses, style),
             ],
         };
-        // Waits for Next runtime: a maximum width (320) on the stats card
-        // (Features/Activities/VocabularyMatchingCompleteView.cs:36). The card takes its content
-        // width here, centred.
+        // Source style.Card(stats, maxWidth: 320) (Features/Activities/VocabularyMatchingCompleteView.cs:36):
+        // as wide as the page up to 320, centred, with the stats centred in it.
         var card = new Surface("native.matching.complete.card")
         {
+            Alignment = "center",
+            FlexibleWidth = true,
+            MaxWidth = 320,
+            FrameAlignment = "center",
             PaddingTop = SourceUiLayout.CardInset,
             PaddingBottom = SourceUiLayout.CardInset,
             PaddingLeading = SourceUiLayout.CardInset,

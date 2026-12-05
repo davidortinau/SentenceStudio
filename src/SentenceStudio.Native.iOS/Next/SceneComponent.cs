@@ -737,6 +737,7 @@ internal sealed class SceneComponent : Component, INextActivity
         {
             Style = "plain",
             IsEnabled = selecting || !state.IsGrading,
+            DisabledOpacity = 0.5,
             AccessibilityText = label,
             Action = () => Fire(token => _presenter.TapGalleryItemAsync(item.Id, token)),
             Children =

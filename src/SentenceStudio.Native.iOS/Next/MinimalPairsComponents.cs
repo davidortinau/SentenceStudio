@@ -648,10 +648,16 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
         {
             RowBackgroundLight = NextRoles.Page,
             RowBackgroundDark = NextRoles.Page,
+            // Source: each tile is at most 150 wide (WithFlexibleWidth(150, Center),
+            // Features/Activities/MinimalPairsScreen.cs:713) and the pair is centred. The row
+            // carries the cap, so the two tiles stay side by side in the centre.
             Children = [new Surface(NativeMinimalPairsAccess.Session + ".tiles.row")
             {
                 Axis = "horizontal",
                 Spacing = 12,
+                FlexibleWidth = true,
+                MaxWidth = 2 * 150 + 12,
+                FrameAlignment = "center",
                 Children =
                 [
                     Tile(session.Left!, session, NativeMinimalPairsAccess.LeftTile),

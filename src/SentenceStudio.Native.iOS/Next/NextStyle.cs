@@ -156,15 +156,17 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
 
     /// <summary>
     /// Source SourceUiStyle.Card: a rounded card on the card surface, padded 16, full width;
-    /// elevated cards add the source shadow.
+    /// elevated cards add the source shadow. A maxWidth caps the card and centres it, as the
+    /// source WithFlexibleWidth(maxWidth, Center).
     /// </summary>
     internal Surface Card(string key, Element[] children, bool elevated = false, double spacing = 8,
-        bool bordered = false, double padding = SourceUiLayout.CardInset) => new(key)
+        bool bordered = false, double padding = SourceUiLayout.CardInset, double maxWidth = 0) => new(key)
     {
         Spacing = spacing,
         Alignment = "leading",
         FlexibleWidth = true,
-        FrameAlignment = "leading",
+        MaxWidth = maxWidth,
+        FrameAlignment = maxWidth > 0 ? "center" : "leading",
         PaddingTop = padding,
         PaddingLeading = padding,
         PaddingBottom = padding,
@@ -301,7 +303,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         string symbol = "", bool compact = false, string accessibilityText = "",
         bool customAvailability = false, double? horizontalPadding = null, bool selected = false,
         SourceTextRole textRole = SourceTextRole.Button, double? verticalPadding = null,
-        double minHeight = SourceUiLayout.MinimumTouchHeight, bool fixedWidth = false)
+        double minHeight = SourceUiLayout.MinimumTouchHeight, bool fixedWidth = false, int lineLimit = 0)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = SourceUiTypography.For(textRole, viewportWidth, 1,
@@ -359,6 +361,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             Action = action,
             FlexibleWidth = fullWidth,
             FixedWidth = fixedWidth,
+            LineLimit = lineLimit,
             FrameAlignment = "center",
             MinHeight = minHeight,
             PaddingTop = vertical,

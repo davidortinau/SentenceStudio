@@ -161,9 +161,9 @@ internal sealed class TranslationComponent : Component, INextActivity
             [
                 NextActivityParts.Heading("native.translation.intro.title", "bookmark.fill",
                     Text(NativeTranslationText.IntroTitle), style, NextRoles.Primary),
-                // Waits for Next runtime: a maximum width (560) on the intro card
-                // (Features/Activities/TranslationScreen.cs:162). The card is full width here.
-                style.Card("native.translation.intro.card", [.. rows], spacing: SourceUiLayout.ItemGap),
+                // Source style.Card(card, maxWidth: 560) (Features/Activities/TranslationScreen.cs:162).
+                style.Card("native.translation.intro.card", [.. rows], spacing: SourceUiLayout.ItemGap,
+                    maxWidth: 560),
                 NextStyle.CenteredRow("native.translation.start.frame",
                     style.Button(NativeTranslationAccess.Start, Text(NativeTranslationText.Start),
                         () => Fire(_presenter.StartAsync))),
@@ -361,8 +361,7 @@ internal sealed class TranslationComponent : Component, INextActivity
             [
                 NextActivityParts.Heading("native.translation.summary.title", "checkmark.rectangle.stack",
                     Text(NativeTranslationText.SessionComplete), style),
-                // Waits for Next runtime: a maximum width (340) on the stats card
-                // (Features/Activities/TranslationScreen.cs:373). The card takes its content width here.
+                // Source style.Card(stats, maxWidth: 340) (Features/Activities/TranslationScreen.cs:373).
                 NextActivityParts.StatsCard("native.translation.summary.card",
                 [
                     NextActivityParts.Stat(NativeTranslationAccess.SummaryGraded,
@@ -372,7 +371,7 @@ internal sealed class TranslationComponent : Component, INextActivity
                         Text(NativeTranslationText.AvgAccuracy), appearance.Primary, style),
                     NextActivityParts.Stat(NativeTranslationAccess.SummaryFluency, $"{state.AverageFluency}%",
                         Text(NativeTranslationText.AvgFluency), appearance.InfoAlertText, style),
-                ], 24, SourceUiLayout.LargeCardInset),
+                ], 24, SourceUiLayout.LargeCardInset, 340),
                 NextStyle.CenteredRow("native.translation.continue.frame",
                     style.Button(NativeTranslationAccess.Continue, Text(NativeTranslationText.ContinuePractice),
                         () => Fire(_presenter.ContinueAsync))),
