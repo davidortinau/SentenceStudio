@@ -387,9 +387,40 @@ Open:
   [youtube-channel-videos-n13](parity/youtube-channel-videos-n13-seoulpop-dark-pair.png)
   shows the change (progress — not accepted). The video-row toggle is now on
   the left, as in the source.
-- Not ported on Next yet (product scope): the iPad Library split view and the
-  wide Browse layout (`.11` has `SplitView`), and the Sam notices bell and iPad
-  inspector column (`App/ApplicationScene.Sam.cs:33,196-223`). Slice 8B part 3
+- iPad regular width (package `.16`): the Library split view, the wide Browse
+  grid width and the Settings split view are ported with `SplitView`
+  (`Next/NextAppComponent.cs`, `Next/NextSplitLayout.cs`). Evidence:
+  `parity/README.md`, "iPad regular width" (progress — not accepted). Gaps,
+  with the exact API needed:
+  1. Content and detail column widths: `SplitView.ContentMinWidth` /
+     `ContentIdealWidth` / `ContentMaxWidth` and the same for the detail
+     column (SwiftUI `.navigationSplitViewColumnWidth(min:ideal:max:)` on the
+     content and detail columns). Source: content 240 (200-300) with nothing
+     open and 380 (300-560) with a place open (`App/SceneNavigation.cs:295-297`).
+     Marker: `Next/NextAppComponent.cs` (LibrarySplit).
+  2. The horizontal size class: an environment value or a change callback
+     (SwiftUI `@Environment(\.horizontalSizeClass)`), and a toolbar item hidden
+     in compact width. Needed for the detail-column Full Screen button, for the
+     regular/compact rule (`Next/NextSplitLayout.cs` uses the window width and
+     the device idiom), and to keep the tab bar while an editor is open in the
+     split detail column (the source keeps it; Next hides it).
+  3. A per-view width report: a `WidthChanged` callback (SwiftUI
+     `onGeometryChange(for: CGFloat.self)`). Needed for the Browse page width
+     (`NextSplitLayout.PlacePageWidth` stands in) and for the width branches
+     inside pages: QuizSummaryView 568, YouTubeImportView >=768 (padding
+     482/490), Reading font slider >=768, DashboardLearningProgress grids,
+     LearningResourceRowView metadata >=768, LearningResourceFieldsView:72,
+     MinimalPairs/Skills single column, Recent lookups gutter. Not ported.
+  4. Inspector: `.inspector(isPresented:)` and `.inspectorColumnWidth` for the
+     Sam column (`App/ApplicationScene.Sam.cs:33,196-223`). Not ported; the
+     Sam notices bell is also not ported.
+  5. An appear event (SwiftUI `onAppear`) for the Settings split, which opens
+     on Profile on regular width. The tab change stands in
+     (`Next/NextAppComponent.cs` SelectTab).
+  6. A two-way column binding: `SplitView.VisibilityChanged` and
+     `CompactColumnChanged` do not update the element's value, so the app
+     renders the reported value and then the target value to send it again.
+     A binding that updates the element would remove this. Slice 8B part 3
   ported Recent lookups, the Activity Log, and the Study This swipe on
   Vocabulary and Resources rows (the source Minimal Pairs rows have no Study
   This). Evidence: `parity/README.md`, "Slice 8B part 3 pairs".

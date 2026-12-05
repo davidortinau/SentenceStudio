@@ -1004,13 +1004,71 @@ Behavior:
   Choose My Own with that word's resource. The Resources row has the same
   action (code and contract test only).
 
-Not ported: the iPad Library split view and the wide Browse layout (large;
-remaining work). No other screen under `Features/` is without a Next port.
+The iPad Library split view and the wide Browse layout are now ported; see
+"iPad regular width". No other screen under `Features/` is without a Next port.
 
 Not verified: the Resources Study This swipe (a synthetic right swipe starts
 the iOS 26 back gesture in both builds); Add to vocabulary from a lookup;
 Activity Log Refresh results; Korean UI on these screens; iPad;
 VoiceOver; light mode and other themes.
+
+## iPad regular width
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.16`
+(`Next/NextAppComponent.cs` LibrarySplit and SettingsSplit,
+`Next/NextSplitLayout.cs`, `Next/ResourcesListComponent.cs`). Before images
+are from the old-bridge reference build (`slice1-reference`, `001c7f55`),
+installed over the same app on the same simulator. Simulator: a dedicated
+iPad Pro 11-inch (M4), iOS 27.0, UDID `1BC8CDDA-73E9-4939-8E7D-FFF809956DD1`
+(834x1194 pt portrait, 1210x834 pt landscape). Seoul Pop, Dark. Account: the
+Squad test account, local isolated API. Each state has two separate images
+(reference and next), not a joined pair image. Every pair is
+**progress — not accepted**.
+
+Source layouts found (grep for size class, regular, IsPad, SplitView,
+sidebar and ViewportWidth in `Features/` and `App/`):
+
+| Source layout | Source | Next status |
+|---|---|---|
+| Library split view: sidebar, content (place page), detail (item); empty detail text; collapse to one stack on compact width | `App/ApplicationScene.Library.cs`, `App/SceneNavigation.cs:79,89,178-195,295-297` | Ported with `SplitView` (three columns, sidebar widths 280/320/400, column visibility, preferred compact column, empty-column texts, selected row). Content and detail column widths: runtime gap. Full Screen button: runtime gap. |
+| Library sidebar pin: with nothing open, the sidebar comes back once when the system hides it | `App/SceneNavigation.cs:178-195` | Ported (`VisibilityChanged`). |
+| Wide Browse (Resources grid) uses the page width, not the window width | `Features/LearningResources/*` `BrowserPage.EffectiveWidth` | Ported with a width rule (`NextSplitLayout.PlacePageWidth`): beside the sidebar the content column is at most 560, so the grid has one column. A width report from the view: runtime gap. |
+| Settings split view: list and detail; on regular width it opens on Profile | `App/ApplicationScene.cs`, `Features/Settings/*` | Ported with `SplitView` (two columns, selected row and Profile checkmark). The "opens on Profile" rule uses the tab change; the size class and an appear event: runtime gap. |
+| Sam inspector column on regular width | `App/ApplicationScene.Sam.cs:33,196-223` | Not ported: runtime gap (`.inspector`). Sam opens as on the phone. |
+| Width branches inside pages: QuizSummaryView 568, YouTubeImportView >=768 and its padding 482/490, Reading font slider >=768, DashboardLearningProgress grids, LearningResourceRowView metadata >=768, LearningResourceFieldsView:72, MinimalPairs/Skills single column, Recent lookups gutter | `Features/*` | Not ported in this change. They need a per-view width report (runtime gap 3). |
+
+| Pair (reference / next) | State | Observed differences | Status |
+|---|---|---|---|
+| [ref](ipad-library-empty-reference-portrait.png) / [next](ipad-library-empty-next-portrait.png) | Library, nothing selected, portrait | Same three columns and the same empty texts. The Next sidebar is narrower (row titles truncate: "Resourc…", "Voca…", "Minimal…"; quick-add labels wrap inside words, "Resour ce"). Next draws a black band at the top of the content and detail columns. The Next "Quick add" header is gray; the source header is bold white. On the first Library visit the Next sidebar slides in (the pin restore); the source shows it at once. | progress — not accepted |
+| [ref](ipad-library-empty-reference-landscape.png) / [next](ipad-library-empty-next-landscape.png) | Library, nothing selected, landscape | Same as portrait. The content column width differs (runtime gap 1). | progress — not accepted |
+| [ref](ipad-library-resources-reference-portrait.png) / [next](ipad-library-resources-next-portrait.png) | Library > Resources (list mode), no item | Same toolbar, search and rows. Next shows the sidebar toggle in the content column; the source landscape hides it. The Next content column is narrower (about 280 pt; source about 315 pt), so the title truncates ("Learning R…") and row titles truncate more. Next rows are a plain list with a full-width background; the source rows are rounded cards. Black band at the top of the detail column. | progress — not accepted |
+| [ref](ipad-library-resources-reference-landscape.png) / [next](ipad-library-resources-next-landscape.png) | Library > Resources, landscape | Same as portrait. The reference has a black lower region (a reference glitch). | progress — not accepted |
+| [ref](ipad-library-selected-reference-portrait.png) / [next](ipad-library-selected-next-portrait.png) | Library > Resources > Slice 3 Test Passage in the detail column | Same resource form in the detail column. Next hides the tab bar while the form is open; the source keeps it (Next `ResourceFormComponent.cs:136` `TabBarHidden = true`; source tab bar rule: `App/ApplicationScene.cs:731-750`). No Full Screen button in Next (runtime gap 2). | progress — not accepted |
+| [ref](ipad-library-selected-reference-landscape.png) / [next](ipad-library-selected-next-landscape.png) | Same, landscape | Same as portrait. | progress — not accepted |
+| [next](ipad-library-selected-rotated-next-portrait.png) | Same, after landscape → portrait | The selection and the open form stay after rotation. After rotation the reference shows a two-column grid (a stale-width bug, `App/ApplicationScene.cs:893-896`); Next does not. | progress — not accepted |
+| [ref](ipad-settings-default-reference-portrait.png) / [next](ipad-settings-default-next-portrait.png) | Settings tab, first visit | Both open on Profile with the profile row selected. Same sections. | progress — not accepted |
+| [ref](ipad-settings-default-reference-landscape.png) / [next](ipad-settings-default-next-landscape.png) | Same, landscape | Same as portrait. | progress — not accepted |
+| [ref](ipad-settings-appearance-reference-portrait.png) / [next](ipad-settings-appearance-next-portrait.png) | Settings > Appearance selected | Same theme grid, mode switch and text size slider; Appearance row selected with a checkmark. The source sidebar truncates "Sam, your learning coa…"; Next does not. The source draws a lighter lower band under the sidebar (a reference glitch). | progress — not accepted |
+| [ref](ipad-settings-appearance-reference-landscape.png) / [next](ipad-settings-appearance-next-landscape.png) | Same, landscape | Same as portrait. | progress — not accepted |
+| [next](ipad-phone-compact-next.png) | iPhone (B6FA1D06), Library > Resources after Back from a resource | The compact path is one stack: Library → Resources → resource → Back → Resources → Back → Library, and Import Content → Back, Settings → Appearance → Back. Tab bar on the place pages, hidden on the form. No reference image (phone pairs are in earlier sections). | progress — not accepted |
+
+Behavior checked on the iPad: choosing a place, choosing an item, the empty
+detail text, the sidebar pin in portrait and landscape, rotation with a
+selection, Settings selection. Logs: no `Exception` and no
+`NEXT_RENDER_ERROR` on the iPad or the phone.
+
+Fixed during this work: in Next, the Library sidebar stayed hidden with no
+toggle. The reconciler sends a property only when the element value changes,
+and SwiftUI changes the column visibility without a change to the element. The
+handler now first renders the value that SwiftUI reports, then the target
+value. The compact column uses the same method, so a refused Back (or a Back
+that keeps a page open) brings the phone back to the open page.
+
+Not verified: the Resources grid mode on the iPad (the pairs show list mode);
+Split View and Slide Over window sizes; Stage Manager; iPad mini; a refused
+Back on the phone (an import in flight); Korean UI; VoiceOver; light mode and
+other themes; YouTube Import, Vocabulary, Skills and Minimal Pairs in the
+detail column.
 
 ## What still differs
 
