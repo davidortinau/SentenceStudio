@@ -61,6 +61,31 @@ public sealed class NativeNextSlice8B3ContractTests
     }
 
     [Fact]
+    public void LibraryRow_OnlyClosesAStudyResourceForm()
+    {
+        var shell = Source("Next/NextAppComponent.cs");
+        var start = shell.IndexOf("void Select(LibraryPlace target, Action open)", StringComparison.Ordinal);
+        var select = shell[start..shell.IndexOf("open();", start, StringComparison.Ordinal)];
+
+        Assert.Contains("CloseTo(0);", select);
+        Assert.Contains("studyResourceOpen", select);
+    }
+
+    // A regenerate item re-inserted under its old key keeps SwiftUI's stale bar button, which is
+    // dead once the removed node is collected (iPad: wand after a fresh Library Vocabulary page).
+    [Fact]
+    public void StudyToolbar_RegenerateItemGetsANewKeyEachTimeItReappears()
+    {
+        var shell = Source("Next/NextAppComponent.cs");
+        var start = shell.IndexOf("private Toolbar StudyToolbar(Element page)", StringComparison.Ordinal);
+        var toolbar = shell[start..shell.IndexOf("return new Toolbar(", start, StringComparison.Ordinal)];
+
+        Assert.Contains("if (showRegenerate && !_regenerateShown)", toolbar);
+        Assert.Contains("_regenerateItemGeneration++;", toolbar);
+        Assert.Contains("$\"native.dashboard.regenerate.item.{_regenerateItemGeneration}\"", toolbar);
+    }
+
+    [Fact]
     public void MinimalPairs_FromChooseOwnOpensTheStudyPairList()
     {
         var activities = Source("Next/NextApplicationController.Activities.cs");
