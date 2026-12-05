@@ -1337,6 +1337,64 @@ Back on the phone (an import in flight); Korean UI; VoiceOver; light mode and
 other themes; YouTube Import, Vocabulary, Skills and Minimal Pairs in the
 detail column.
 
+## Study statistics pairs
+
+Status: progress — not accepted.
+
+Package `0.2.0-next.20261204.18`. Next code: `Next/DashboardStatistics.cs`
+(new) and `Next/DashboardSections.cs`. Before images are from the old-bridge
+reference build (`slice1-reference`, `001c7f55`), installed over the same app
+on the same simulator. Account Jayne Test, Seoul Pop, Dark, English. Phone
+`B6FA1D06-2D62-4B69-ACA7-56C4DE01145D`; iPad
+`1BC8CDDA-73E9-4939-8E7D-FFF809956DD1` (portrait, regular width).
+
+Ported from `Features/Dashboard/DashboardLearningProgressView.cs` (no taps and
+no navigation in the source):
+
+- "Vocabulary" heading (`:27-29`); loading (`:33-40`), summary (`:41-42`),
+  error (`:43-46`) and empty (`:47-52`) states.
+- Four count tiles New / Learning / Review / Known, 2 columns below 768 pt and
+  4 columns at 768 pt and wider (`:128-142`, tile `:161-177`, card style
+  `Styling/SourceUiStyle.cs:115`, number `Styling/SourceUiTypography.cs:49`).
+- Totals card "Total words" and "7-day accuracy" (`:144-158`).
+- "Numbers — Mastery": Korean only (`:55-58`), title with glyph (`:59-63`),
+  loading (`:64-70`), error (`:71-76`), empty (`:80-91`), and one card per
+  number context with a bar and "n/m correct", 2 columns below 768 pt and 3 at
+  768 pt and wider (`:92-125`).
+- Order (`Features/Dashboard/DashboardView.cs:60-76`): the plan or Choose My
+  Own content, then the statistics, then the busy indicator. The data comes
+  from the shared `NativeDashboardPresenter` state (owner-scoped; no new
+  queries).
+
+Welcome line: the source shows `Dashboard_WelcomeGreeting` only when the
+width is 768 pt or more and a name is known, as a Title1 heading
+(`Features/Dashboard/DashboardView.cs:33-40`;
+`App/ApplicationController.cs:589` `isTablet = ViewportWidth >= 768`). The
+reference phone shows no Welcome line; the reference iPad shows "Welcome,
+Jayne Test!". Before this change Next showed it at all widths as Title3. Next
+now uses the source condition and Title1. For the first render, Next uses the
+owner's profile name (`ProfileSummary`) when the dashboard state has no name
+yet, as the source uses the sign-in name (`App/ApplicationController.cs:303,557`).
+
+The package `.15` `MaxWidth = 340` applies to the activity stats cards (Word
+Association, Translation), not to the dashboard. The dashboard statistics have
+no width cap in the source, so Next sets none.
+
+| Pair | State | Observed differences | Status |
+|---|---|---|---|
+| [study-stats-plan-top-phone](study-stats-plan-top-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, top | No Welcome line in both. The Next "Today's Study Insight" title wraps to two lines (not in this change). | progress — not accepted |
+| [study-stats-plan-end-phone](study-stats-plan-end-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, page end | Same sections, order, counts (46/54/0/0, 100 words, 74%) and four number cards in 2 columns. The old tiles are a little taller (a larger gap between the count and the label). The Next bars are thinner with a lighter track (runtime gap 4). | progress — not accepted |
+| [study-stats-plan-end-xxxl-phone](study-stats-plan-end-xxxl-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, page end, content size XXXL | The totals stack in both. Glyph and text sizes are near. Scroll position differs a little (the Next capture is higher, with the tab bar minimized). Bars as above. | progress — not accepted |
+| [study-stats-choose-phone](study-stats-choose-phone-seoulpop-dark-pair.png) | Phone, Choose My Own, page end | Same sections and data. Tile height and bars as above. The Next capture is scrolled a little less. | progress — not accepted |
+| [study-stats-choose-top-ipad](study-stats-choose-top-ipad-seoulpop-dark-pair.png) | iPad, Choose My Own, top | "Welcome, Jayne Test!" in Title1 in both. Learning Resources (1) on the old build and (0) on Next: each install has its own local database (data, not styling). | progress — not accepted |
+| [study-stats-choose-end-ipad](study-stats-choose-end-ipad-seoulpop-dark-pair.png) | iPad, Choose My Own, page end | Tiles in 4 columns and number cards in 3 columns in both. The Next capture is scrolled a little less. Bars as above. | progress — not accepted |
+
+Remaining differences: tile height (the source number line box is taller),
+the bar height and track color (runtime gap 4), the totals threshold (an
+approximation, runtime gap 5) and the glyph size (fixed, runtime gap 6). The
+first-render name fallback was not captured. The loading, error and empty
+states were read in the source and ported, but not captured.
+
 ## What still differs
 
 Runtime gaps (each needs a Next API; no UIKit work-around is used):
@@ -1366,7 +1424,8 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 Not ported on Next yet (product scope, not a runtime gap):
 
 - Study toolbar calendar, wand and refresh (`Features/Dashboard/DashboardView.cs:107,117`).
-  Next shows a "Welcome" line. The Today's Plan / Choose My Own switch and the
+  The "Welcome" line now shows only at 768 pt and wider (see "Study statistics
+  pairs"). The Today's Plan / Choose My Own switch and the
   Study Insight card are on Next since slice 8B part 2 (progress — not accepted).
 - Study Insight resource links: Next draws them disabled; the source opens the
   resource in the Library (`App/ApplicationController.cs:1044`,

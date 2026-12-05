@@ -113,6 +113,31 @@ Sam Notices (found in the notices port, `0.2.0-next.20261204.17`; markers
    the toast 8 pt below the top on a phone and 72 pt on iPad (under the
    floating tab bar). Need: a `Toast` top offset or inset.
 
+Study statistics (found in the dashboard statistics port,
+`0.2.0-next.20261204.18`; markers "NEXT-RUNTIME-GAP" in
+`Next/DashboardStatistics.cs`):
+
+4. Progress bar height and track color. Source
+   `Features/Dashboard/DashboardLearningProgressView.cs:92-125` draws each
+   number-context bar 8 pt high with a themed track
+   (`WithProgressTrackColor`). Next `Progress` has neither, so the Next bar is
+   thinner and the track is lighter. Need: `Progress.Height` (double) and
+   `Progress.TrackLight` / `Progress.TrackDark` (color roles).
+5. Width of one view. Source `DashboardLearningProgressView.cs:144-158` puts
+   the totals ("Total words", "7-day accuracy") in an adaptive stack
+   (`WithAdaptiveStack(340)`): side by side when the card is 340 pt or wider,
+   else stacked. Next has no per-view width callback. Next uses the viewport
+   width minus the gutters and card insets, and stacks at Dynamic Type 4 and
+   larger. Need: a `Surface.WidthChanged` (`Action<double>`) event, or an
+   adaptive `Surface` with a width threshold.
+6. Symbol image scale. The old shim draws `Image(systemName:)` with
+   `.imageScale(.large)` at the body font
+   (`MicrosoftSwiftUIShim/SwiftUINode.swift:2082-2090`). Next `Symbol` has no
+   image scale. Next uses a fixed size (17 x 1.3 x the Dynamic Type scale) for
+   the Numbers title glyph and the number-card glyphs. Need:
+   `Symbol.ImageScale` ("small", "medium", "large") relative to the
+   environment font.
+
 Future runtime change (watch item): the runtime ignores `Alignment = "top"`
 on a horizontal `Surface`. The released source centres these rows, so the
 current result has the same alignment as the source. When a package starts to
