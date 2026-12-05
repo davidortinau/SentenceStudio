@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Data;
 
@@ -410,6 +411,8 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
     /// LearningResource owned by the same user. Symmetric with GetUnseenMappedVocabularyAsync
     /// below. Without this filter, orphan progress rows (e.g. words from a resource the user
     /// removed in the past) get picked into "due review" lists. See Brot incident, 2026-06-12.
+    /// A word without a target term or a meaning cannot be quizzed (issue 551): it is left out
+    /// here so another due word takes its place among the limited number a plan takes.
     /// </summary>
     public async Task<List<VocabularyProgress>> GetDueVocabularyAsync(DateTime asOfDate, string userId = "")
     {
@@ -431,7 +434,8 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
                 .ThenInclude(lc => lc.LearningResource)
             .Where(vp => vp.UserId == userId
                 && vp.NextReviewDate <= asOfDate
-                && db.VocabularyWords.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
+                && db.VocabularyWords.Where(FocusVocabularySelection.IsUsableVocabularyWordExpression)
+                    .Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
                 && db.ResourceVocabularyMappings.Any(m =>
                     m.VocabularyWordId == vp.VocabularyWordId
                     && db.LearningResources.Any(r => r.Id == m.ResourceId && r.UserProfileId == userId)))
@@ -465,7 +469,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
                 mapping => mapping.ResourceId,
                 resource => resource.Id,
                 (mapping, resource) => new { mapping.ResourceId, mapping.VocabularyWordId })
-            .Where(candidate => db.VocabularyWords.Any(word =>
+            .Where(candidate => db.VocabularyWords.Where(FocusVocabularySelection.IsUsableVocabularyWordExpression).Any(word =>
                 word.Id == candidate.VocabularyWordId && word.UserProfileId == userId))
             .Where(candidate => !db.VocabularyProgresses.Any(progress =>
                 progress.UserId == userId && progress.VocabularyWordId == candidate.VocabularyWordId))

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using FluentAssertions;
 using SentenceStudio.Services.PlanGeneration;
@@ -377,5 +378,72 @@ public class DeterministicPlanBuilderVocabularyReviewTests : IClassFixture<PlanG
             "preview words should be frozen from the exact selected due words");
         plan.Narrative.VocabInsight.PreviewWords.Should().OnlyContain(w =>
             !string.IsNullOrWhiteSpace(w.TargetTerm) && !string.IsNullOrWhiteSpace(w.NativeTerm));
+    }
+
+    /// <summary>
+    /// Issue 551. A due word without a meaning (or a target term) can never be reviewed, so it
+    /// stayed longest due and took a place in every plan. Another due word takes its place.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task DueWordWithoutMeaning_IsNotAFocusWord_AndAnotherDueWordTakesItsPlace(string blankMeaning)
+    {
+        _fixture.SeedUserProfile(30);
+        var resource = _fixture.SeedResource(title: "Resource With A Broken Word", vocabWordCount: 21);
+        _fixture.SeedSkill();
+
+        var wordIds = _fixture.GetResourceVocabularyWordIds(resource.Id);
+        var broken = wordIds[0];
+        for (var i = 0; i < wordIds.Count; i++)
+        {
+            _fixture.SeedVocabularyProgress(
+                vocabularyWordId: wordIds[i],
+                masteryScore: 0.3f,
+                // The broken word is the longest due.
+                nextReviewDate: DateTime.UtcNow.AddDays(-30 + i),
+                resourceId: resource.Id);
+        }
+        using (var scope = _fixture.ServiceProvider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.ApplicationDbContext>();
+            db.VocabularyWords.Single(w => w.Id == broken).NativeLanguageTerm = blankMeaning;
+            db.SaveChanges();
+        }
+
+        var plan = await _fixture.CreateBuilder().BuildPlanAsync();
+
+        plan.Should().NotBeNull();
+        plan!.VocabularyReview.Should().NotBeNull();
+        plan.VocabularyReview!.FocusVocabularyIds.Should().NotContain(broken);
+        plan.VocabularyReview.FocusVocabularyIds.Should().HaveCount(20,
+            "the 20 places go to words that can be reviewed");
+        plan.VocabularyReview.DueWords.Should().NotContain(w => w.VocabularyWordId == broken);
+    }
+
+    [Fact]
+    public async Task UnseenWordWithoutATargetTerm_IsNotBootstrapped_AndDoesNotTakeASlot()
+    {
+        _fixture.SeedUserProfile(30);
+        var resource = _fixture.SeedResource(title: "Fresh Resource", vocabWordCount: 16);
+        _fixture.SeedSkill();
+
+        var wordIds = _fixture.GetResourceVocabularyWordIds(resource.Id)
+            .OrderBy(id => id, StringComparer.Ordinal).ToList();
+        // The first in the unseen order is the broken one, and the target is the 15 that follow.
+        var broken = wordIds[0];
+        using (var scope = _fixture.ServiceProvider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.ApplicationDbContext>();
+            db.VocabularyWords.Single(w => w.Id == broken).TargetLanguageTerm = "";
+            db.SaveChanges();
+        }
+
+        var plan = await _fixture.CreateBuilder().BuildPlanAsync();
+
+        plan.Should().NotBeNull();
+        plan!.VocabularyReview.Should().NotBeNull();
+        plan.VocabularyReview!.FocusVocabularyIds.Should().NotContain(broken);
+        plan.VocabularyReview.FocusVocabularyIds.Should().HaveCount(15);
     }
 }
