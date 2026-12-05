@@ -673,6 +673,15 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     Captain's login; only the note that a session started is the app's.
   - The app's key and the Captain's GitHub login are out of a session's reach: both are his
     macOS user's, and a session is another user (next point).
+- **Hooks are off in every session** (2026-12-04). Every session, triage included, starts
+  with `--settings '{"disableAllHooks":true}'` (`NO_HOOKS`); settings given on the command line
+  outrank the project's, so a branch cannot turn hooks back on. A hook runs a script from the
+  checkout and what it prints becomes the session's context, and that script need not be one
+  of the files `rules_changed` compares. This covers hooks only: the rest of a branch's
+  `.claude/settings.json` still applies, and a change to it is caught by `rules_changed`.
+  Sessions also run with `SSTUDIO_SKIP_CHECKOUT_HINT=1`, the switch of the session-start
+  stale-checkout hint (`scripts/checkout-currency-hint.sh`), which is for the Captain's own
+  sessions.
 - **The sessions' macOS user** (Captain, 2026-11-24). A fix session, and the runner's proof of
   the code it wrote, run as the macOS user `lemuel` (`FEEDBACK_SESSION_USER`), a standard
   account for this job only, through `sudo -n -H -u lemuel` with an environment made from
