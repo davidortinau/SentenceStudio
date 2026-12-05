@@ -416,7 +416,10 @@ Open:
      in compact width. Needed for the detail-column Full Screen button, for the
      regular/compact rule (`Next/NextSplitLayout.cs` uses the window width and
      the device idiom), and to keep the tab bar while an editor is open in the
-     split detail column (the source keeps it; Next hides it).
+     split detail column (the source keeps it; Next hides it). The site is
+     `Next/ResourceFormComponent.cs:136` (`TabBarHidden = true`). Keep it
+     unchanged: the compact push must still hide the tab bar, so the value
+     must come from the size class, not from an unconditional change.
   3. A per-view width report: a `WidthChanged` callback (SwiftUI
      `onGeometryChange(for: CGFloat.self)`). Needed for the Browse page width
      (`NextSplitLayout.PlacePageWidth` stands in) and for the width branches
