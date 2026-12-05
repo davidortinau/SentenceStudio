@@ -98,6 +98,19 @@ public sealed class NativeNextSlice1FixContractTests
     }
 
     [Fact]
+    public void AccountFields_AreNamedByTheirLabel()
+    {
+        // Source NativeForm.cs:36-38 and SignInView.cs:139: each field is named by its label.
+        var parts = Source("Next/AccountComponents.cs");
+        var secret = SourceSlice.Between(parts, "internal static LabeledContent SecretField(", "internal static LabeledContent Field(");
+        Assert.Contains("AccessibilityText = label,", SourceSlice.Between(secret, "new SecureField(id)", "new LabeledContent("));
+        var field = SourceSlice.From(parts, "internal static LabeledContent Field(");
+        Assert.Contains("AccessibilityText = label,", SourceSlice.Between(field, "new TextField(id)", "}],"));
+        var pages = Source("Next/SettingsPagesComponents.cs");
+        Assert.Contains("AccessibilityText = label,", SourceSlice.Between(pages, "private static LabeledContent DisabledSecret(", "internal static Section SignOut("));
+    }
+
+    [Fact]
     public void VoiceQuiz_NamesThePickerOnce_AndTheSliderOnce()
     {
         var quiz = Source("Next/QuizSettingsComponent.cs");

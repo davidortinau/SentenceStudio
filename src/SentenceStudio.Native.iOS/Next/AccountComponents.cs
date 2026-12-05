@@ -61,8 +61,9 @@ internal static class AccountParts
         {
             Placeholder = placeholder, Value = value, IsEnabled = enabled, Revealed = shown,
             ContentType = contentType, Changed = changed,
-            // No AccessibilityText: Next combines a labelled node into one element, which drops the
-            // field role (Runtime20.swift combined). The field label waits for the runtime (F-1).
+            // Source SignInView.cs:139: the field is named by its label. A named field keeps its own
+            // element in Next .25, so it still takes text.
+            AccessibilityText = label,
             // Source SignInView.cs:132-151: no alignment, so the placeholder is at the field's start.
         };
         return new LabeledContent(id + ".row")
@@ -103,8 +104,8 @@ internal static class AccountParts
         Children = [new TextField(id)
         {
             Placeholder = placeholder, Value = value, IsEnabled = enabled, Changed = changed,
-            // Source NativeForm.Field names the field by its label; Next cannot yet without
-            // dropping the field role (F-1 runtime gap).
+            // Source NativeForm.cs:36-38: the field is named by its label.
+            AccessibilityText = label,
             // Source LabeledContent rows: the value at the row's end. One Return closes the keyboard.
             TextAlignment = "trailing",
             SubmitBehavior = "dismiss",

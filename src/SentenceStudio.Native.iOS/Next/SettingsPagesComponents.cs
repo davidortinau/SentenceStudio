@@ -293,6 +293,8 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
         Children = [new SecureField(id)
         {
             Placeholder = placeholder, Value = string.Empty, IsEnabled = false, TextAlignment = "trailing",
+            // Source NativeForm.cs:36-38 (ProfileView.cs:189 secure: true): named by its label.
+            AccessibilityText = label,
         }],
     };
 
