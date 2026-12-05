@@ -268,8 +268,16 @@ internal sealed partial class NextApplicationController
 
     internal void OpenQuizPhoto() => SetQuizOverlay(quiz => quiz.OpenPhoto());
 
-    // Sheet and Cover call Dismissed on a swipe too; the presenter state must close with them.
-    internal void DismissQuizOverlay(string _)
+    // A swipe on the sheet or cover closes the presenter state too. After a C# close, Dismissed
+    // comes late: it must not close an overlay that opened since.
+    internal void DismissQuizOverlay(NativeQuizOverlay overlay, string reason)
+    {
+        if (NextPresentation.ByApp(reason) || Quiz?.Overlay != overlay)
+            return;
+        CloseQuizOverlay();
+    }
+
+    internal void CloseQuizOverlay()
     {
         if (Quiz?.Overlay is null or NativeQuizOverlay.None)
             return;

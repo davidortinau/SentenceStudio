@@ -70,7 +70,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             Destination = state.Overlay == NativeQuizOverlay.FullscreenPhoto
                 && state.Prompt?.Photo is { Bytes.Length: > 0 } photo
                     ? FullPhoto(state, photo) : null,
-            Dismissed = controller.DismissQuizOverlay,
+            Dismissed = reason => controller.DismissQuizOverlay(NativeQuizOverlay.FullscreenPhoto, reason),
             Children =
             [
                 new Sheet("native.quiz.details.sheet")
@@ -78,7 +78,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                     Destination = state.Overlay == NativeQuizOverlay.LearningDetails
                         && state.Details is { } details ? Details(details) : null,
                     Detents = "medium,large",
-                    Dismissed = controller.DismissQuizOverlay,
+                    Dismissed = reason => controller.DismissQuizOverlay(NativeQuizOverlay.LearningDetails, reason),
                     Children = [WithToolbar(state, page)],
                 },
             ],
@@ -124,7 +124,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                         new Spacer("native.quiz.photo.bar.gap"),
                         new Button("native.quiz.photo.close")
                         {
-                            Action = () => controller.DismissQuizOverlay(string.Empty),
+                            Action = controller.CloseQuizOverlay,
                             Children = [new Symbol("native.quiz.photo.close.symbol") { Name = "xmark" }],
                         },
                     ],
@@ -196,7 +196,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                                 new Spacer("native.quiz.details.heading.gap"),
                                 new Button("native.quiz.details.close")
                                 {
-                                            Action = () => controller.DismissQuizOverlay(string.Empty),
+                                            Action = controller.CloseQuizOverlay,
                                     Children = [new Symbol("native.quiz.details.close.symbol") { Name = "xmark" }],
                                 },
                             ],

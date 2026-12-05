@@ -483,7 +483,11 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             Destination = destination,
             Detents = detents,
             DragIndicator = "visible",
-            Dismissed = _ => dismissed(),
+            Dismissed = reason =>
+            {
+                if (!NextPresentation.ByApp(reason))
+                    dismissed();
+            },
             Children = [page],
         };
     }

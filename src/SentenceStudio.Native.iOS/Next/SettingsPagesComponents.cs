@@ -403,7 +403,11 @@ internal sealed class AboutComponent(NextApplicationController controller) : Com
             Destination = controller.IsWhatsNewPresented && controller.ReleaseNotes is { } notes
                 ? Notes(notes, text, style) : null,
             DragIndicator = "visible",
-            Dismissed = _ => controller.DismissWhatsNew(),
+            Dismissed = reason =>
+            {
+                if (!NextPresentation.ByApp(reason))
+                    controller.DismissWhatsNew();
+            },
             Children = [page],
         };
     }

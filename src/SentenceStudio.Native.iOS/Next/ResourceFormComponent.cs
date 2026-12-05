@@ -39,7 +39,7 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         var resources = controller.Resources;
         var title = text(creating ? "ResourceAdd_Title" : "Resources_Title");
         if (resources is not { IsFormOpen: true } || resources.IsCreating != creating)
-            return Wrap(null, null, () => { }, () => { }, () => { },
+            return Wrap(null, null, () => { }, () => { }, _ => { },
                 new Toolbar(ScreenId + ".toolbar")
                 {
                     Children = [ConflictAlert(false, null, text, Page([], title))],
@@ -58,13 +58,15 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
             new ToolbarItem($"{ScreenId}.action.{index}") { Placement = "primaryAction", Children = [action] }));
         return Wrap(resources.FormDeleteMessage, SheetDestination(state, resources, text),
             () => controller.RunResources(resources.ConfirmDeleteAsync), resources.CancelDelete,
-            resources.IsQuickAddOpen ? resources.CloseQuickAdd : resources.CloseBulk,
+            resources.OnSheetDismissed,
             new Toolbar(ScreenId + ".toolbar") { Children = [.. toolbar] });
     }
 
     // Source ApplicationScene.cs:693-703: the file importer wraps the sheet, inside the delete
-    // confirmation. One file event comes after Dismissed; C# closes it in every outcome.
-    private Element Wrap(string? message, Element? sheet, Action confirm, Action cancel, Action sheetDismissed,
+    // confirmation. One file event comes after Dismissed; C# closes it in every outcome. The
+    // sheet's Dismissed comes after a swipe and after a C# close (Choose File opens from it).
+    private Element Wrap(string? message, Element? sheet, Action confirm, Action cancel,
+        Action<string> sheetDismissed,
         Element page)
     {
         var resources = controller.Resources;
@@ -90,7 +92,7 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                         Destination = sheet,
                         Detents = "medium,large",
                         DragIndicator = "visible",
-                        Dismissed = _ => sheetDismissed(),
+                        Dismissed = sheetDismissed,
                         Children = [page],
                     },
                 ],

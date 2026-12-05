@@ -199,9 +199,9 @@ internal sealed class SceneComponent : Component, INextActivity
             Detents = "fraction:0.9",
             // Source Views.Sheet: no drag indicator.
             DragIndicator = "hidden",
-            Dismissed = _ =>
+            Dismissed = reason =>
             {
-                if (_state.Gallery is not null)
+                if (!NextPresentation.ByApp(reason) && _state.Gallery is not null)
                     Fire(_presenter.CloseGalleryAsync);
             },
             Children = [WithToast(state, style, page)],

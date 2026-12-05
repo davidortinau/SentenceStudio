@@ -141,9 +141,9 @@ internal sealed class ReadingComponent : Component, INextActivity
                 ? WordPanel(panel, style) : null,
             Detents = "fraction:0.45",
             DragIndicator = "hidden",
-            Dismissed = _ =>
+            Dismissed = reason =>
             {
-                if (_state.WordPanel is not null)
+                if (!NextPresentation.ByApp(reason) && _state.WordPanel is not null)
                     Fire(_presenter.CloseWordPanelAsync);
             },
             Children = [style.MessageToast("native.reading.toast", toast, id =>

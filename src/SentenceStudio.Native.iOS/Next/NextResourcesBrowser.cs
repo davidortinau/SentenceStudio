@@ -79,6 +79,10 @@ internal sealed class NextResourcesBrowser : IDisposable
     /// 1 MiB (LearningResourcesCoordinator.cs:285-302, 615-637).
     /// </summary>
     internal bool IsFileImporterPresented { get; private set; }
+
+    // Source _chooseFileAfterImportSheet: Choose File closed the bulk sheet, and the chooser
+    // opens from the sheet's Dismissed.
+    private bool _chooseFileAfterSheet;
     internal const string FileContentTypes = "public.plain-text;public.comma-separated-values-text";
     internal const double FileMaxBytes = 1_048_576;
 
@@ -397,6 +401,7 @@ internal sealed class NextResourcesBrowser : IDisposable
         LastAddedTerm = null;
         IsQuickAddOpen = false;
         IsBulkOpen = false;
+        _chooseFileAfterSheet = false;
         PasteText = string.Empty;
         Delimiter = "comma";
         WordWindow = WordPage;
@@ -571,6 +576,7 @@ internal sealed class NextResourcesBrowser : IDisposable
         _creating = false;
         IsQuickAddOpen = false;
         IsBulkOpen = false;
+        _chooseFileAfterSheet = false;
         IsFileImporterPresented = false;
         _quickSearch?.Cancel();
         _quickSearch?.Dispose();
@@ -900,6 +906,7 @@ internal sealed class NextResourcesBrowser : IDisposable
         if (!_formOpen || _creating || IsNavigationBlocked)
             return;
         IsBulkOpen = true;
+        _chooseFileAfterSheet = false;
         Publish();
     }
 
@@ -912,16 +919,51 @@ internal sealed class NextResourcesBrowser : IDisposable
     }
 
     /// <summary>
-    /// Source ChooseFile (LearningResourcesCoordinator.cs:285-302) opens the chooser after the
-    /// bulk sheet's onDismiss. Next Sheet.Dismissed fires only for a user dismiss, not when C#
-    /// clears Destination, so the sheet closes and the chooser opens in one update; SwiftUI
-    /// presents the chooser once the sheet has gone (verified on the simulator).
+    /// Source ChooseFile (LearningResourcesCoordinator.cs:285-302): from the bulk sheet, Choose
+    /// File closes the sheet, and the chooser opens in <see cref="OnSheetDismissed"/> once the
+    /// sheet has gone (a view cannot present while its sheet is up).
     /// </summary>
     internal void ChooseFile()
     {
         if (!_formOpen || IsNavigationBlocked || IsFileImporterPresented)
             return;
-        IsBulkOpen = false;
+        if (IsBulkOpen && !_creating)
+        {
+            _chooseFileAfterSheet = true;
+            IsBulkOpen = false;
+            Publish();
+            return;
+        }
+        OpenFileImporter();
+    }
+
+    /// <summary>
+    /// Source OnSheetDismissed: the bulk or quick-add sheet has gone. A swipe closes the open
+    /// sheet; after Choose File the chooser opens now that nothing covers the form.
+    /// </summary>
+    internal void OnSheetDismissed(string reason)
+    {
+        if (!NextPresentation.ByApp(reason))
+        {
+            _chooseFileAfterSheet = false;
+            if (IsQuickAddOpen)
+                CloseQuickAdd();
+            else
+                CloseBulk();
+            return;
+        }
+        if (!_chooseFileAfterSheet)
+            return;
+        _chooseFileAfterSheet = false;
+        if (!_formOpen || IsNavigationBlocked || IsBulkOpen || IsQuickAddOpen)
+            return;
+        OpenFileImporter();
+    }
+
+    private void OpenFileImporter()
+    {
+        if (IsFileImporterPresented)
+            return;
         _fileStatus = null;
         IsFileImporterPresented = true;
         Publish();
