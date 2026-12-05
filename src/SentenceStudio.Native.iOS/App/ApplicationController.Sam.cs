@@ -493,7 +493,7 @@ internal sealed partial class ApplicationController
     }
 
     // The floating Sam button on the Dashboard and Resources roots is replaced by Sam's
-    // tab slot (iOS tab shell trial, 2026-11-05); screens that hide the tab bar (activities,
+    // tab slot (the iOS tab shell trial); screens that hide the tab bar (activities,
     // editors) keep the toolbar entry.
 
     internal SwiftView RenderSamStream(SourceUiStyle style) =>

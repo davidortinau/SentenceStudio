@@ -153,7 +153,7 @@ internal sealed partial class ApplicationController : IDisposable
     internal long SkillsListVersion => _skills?.ListVersion ?? -1;
     internal string SkillsSearchText => _skills?.SearchText ?? string.Empty;
     /// <summary>
-    /// The Skills title's subtitle (Captain 2026-11-13, as Vocabulary and Resources): how many
+    /// The Skills title's subtitle (as Vocabulary and Resources): how many
     /// skills the list shows (following the search), "N archived" in the archive; while it
     /// loads, only "Archived" in the archive.
     /// </summary>
@@ -837,7 +837,7 @@ internal sealed partial class ApplicationController : IDisposable
     internal void SignOut() => Run(SignOutAsync);
 
     /// <summary>
-    /// A Library row's Study (Captain 2026-11-12, "Choose an activity"): Study opens on Choose
+    /// A Library row's Study ("Choose an activity"): Study opens on Choose
     /// My Own with this resource selected, for the person to pick the activity.
     /// </summary>
     internal void StudyResource(string resourceId) => StudyResources([resourceId]);

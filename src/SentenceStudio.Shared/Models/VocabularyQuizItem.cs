@@ -174,8 +174,8 @@ public class VocabularyQuizItem
     /// The wrong-text demotion to MC never should have fired once the user
     /// confirmed they were correct — leaving the flag true forces the same
     /// word back into MC on its next session appearance with a debug pane
-    /// reading "Recognition check (wrong text answer earlier)". See Captain's
-    /// 2026-06-12 report and VocabQuizOverrideRegressionTests.
+    /// reading "Recognition check (wrong text answer earlier)". See
+    /// VocabQuizOverrideRegressionTests.
     ///
     /// Does NOT touch persistence — the caller is responsible for mutating
     /// the deferred pending attempt's WasCorrect and calling the persistence

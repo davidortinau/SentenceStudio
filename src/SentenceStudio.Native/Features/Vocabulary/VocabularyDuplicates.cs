@@ -600,7 +600,7 @@ internal sealed class VocabularyDuplicateFinder
                 owner, keeper, duplicates, cancellationToken));
             if (!merge.Changed)
             {
-                // A refusal says why (2026-11-14: 먹다 said "No merge was needed" when it was refused).
+                // A refusal says why (먹다 once said "No merge was needed" when it was refused).
                 var refused = Refusal(group.DisplayTerm, merge.RefusalKey);
                 results.Add(refused);
                 outcome = new(false, refused, Warning: true);
@@ -700,7 +700,7 @@ internal sealed class VocabularyDuplicateFinder
     }
 
     /// <summary>
-    /// Resolve with AI (docs/duplicate-merge-ai-plan.md, Captain 2026-11-14: "I shouldn't have to
+    /// Resolve with AI (docs/duplicate-merge-ai-plan.md: "I shouldn't have to
     /// make most of these decisions"): the safe merges, then the AI's confident calls apply, each
     /// with its Undo; the groups it was not sure of stay with its suggestion. Then scans again.
     /// </summary>
@@ -879,7 +879,7 @@ internal sealed class VocabularyDuplicateFinder
     }
 
     /// <summary>
-    /// Keep This (Captain 2026-11-14, 빠르다): the learner chooses which copy a Merge keeps; its
+    /// Keep This (빠르다): the learner chooses which copy a Merge keeps; its
     /// meaning and ID stay, the others' history moves to it.
     /// </summary>
     internal void ChooseKeeper(string normalizedTerm, string wordId)

@@ -27,7 +27,7 @@ public class DailyPlan
 
     /// <summary>
     /// User-local calendar date this plan is for, stored as a UTC instant
-    /// at midnight of the user's local day (e.g. 2026-05-16 00:00:00Z).
+    /// at midnight of the user's local day (e.g. 00:00:00Z on that date).
     /// This matches <see cref="DailyPlanCompletion.Date"/>'s convention and
     /// keeps CoreSync's column-type expectations consistent across providers.
     /// Compute the value via

@@ -10,7 +10,7 @@ internal sealed record OnboardingNameSuggestions(
     bool Loading, System.Collections.Immutable.ImmutableArray<string> Names, Action<string> Choose);
 
 /// <summary>
-/// Onboarding as a grouped Form (Captain 2026-11-13, the native form pattern; departure 93):
+/// Onboarding as a grouped Form (the native form pattern; departure 93):
 /// each of the six steps keeps its source content. The heading sits on the page above the
 /// rows (the welcome step has no app mark, as in the source); a language is a checkable row (choosing it moves on, as the source does); the name
 /// is a field beside its label with the suggested names as rows under it; the session length

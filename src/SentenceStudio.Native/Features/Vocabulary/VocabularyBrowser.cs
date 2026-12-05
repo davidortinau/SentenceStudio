@@ -34,7 +34,7 @@ internal sealed record VocabularyBrowserList(
     /// The words a head that builds every row up front shows now (iOS): the first
     /// <see cref="RowLimit"/> of <see cref="FilteredWords"/>. A learner can hold thousands of
     /// words, and one view per word for all of them held the iOS app past the system's time
-    /// to redraw when it went to the background (2026-11-12, 4,466 words on Duotopia).
+    /// to redraw when it went to the background (4,466 words on a phone).
     /// </summary>
     internal IEnumerable<NativeVocabularyEntry> ShownWords => FilteredWords.Take(RowLimit);
 
@@ -82,7 +82,7 @@ internal sealed record VocabularyBrowserEdit(
     internal bool CanSave => CanSaveWord(Saving || Deleting || HandingOff, Detail, Draft);
 
     /// <summary>
-    /// Captain 2026-11-10: the word's own resources (the draft's, in the learner's order); both
+    /// The word's own resources (the draft's, in the learner's order); both
     /// heads list only these, each removable unless it is a smart resource.
     /// </summary>
     internal IReadOnlyList<NativeVocabularyResource> SelectedResources =>
@@ -344,7 +344,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         _owner = owner;
         _ownerStamp = _userScope.CaptureStamp();
         // Every visit starts with no search or filter, as the source page does (its query comes
-        // only from the link that opened it). Captain 2026-11-12: "The first load had a filter
+        // only from the link that opened it). "The first load had a filter
         // already applied. Shouldn't be." The sort and grid/list choice are still remembered.
         _filters = new VocabularyFilterState(null, _ => ResetRowWindow());
         ResetRowWindow();

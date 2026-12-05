@@ -16,7 +16,7 @@ internal static class SkillProfileFormView
         SourceUiStyle style, Func<string, string> text,
         SkillProfileFormActions actions)
     {
-        // Captain 2026-11-13: the native form pattern (departure 84), as the Resource form.
+        // The native form pattern (departure 84), as the Resource form.
         var notices = new List<SwiftView>();
         var busy = state.Phase is SkillFormPhase.Saving or SkillFormPhase.Deleting;
         if (state.Phase is SkillFormPhase.Loading or SkillFormPhase.Saving
@@ -78,7 +78,7 @@ internal static class SkillProfileFormView
         if (!editable)
             return page;
 
-        // Captain 2026-11-10 (the word editor's Save, for every editor): one Save, the
+        // The word editor's Save, for every editor: one Save, the
         // toolbar's last action at every width, as plain toolbar text, and no Save or Cancel
         // under the form (Back leaves without saving).
         var save = Views.Button(text("Common_Save"), actions.Save)
@@ -87,7 +87,7 @@ internal static class SkillProfileFormView
         save.IsEnabled = !busy && !state.Busy;
         if (state.Creating)
             return Views.Toolbar(page, save);
-        // Captain 2026-11-13: Save stays plain text, which the system draws apart from the
+        // Save stays plain text, which the system draws apart from the
         // icons; the skill's actions are icons (Archive or Restore, then Delete, which asks
         // first). Each icon is a titled Label: its name for VoiceOver and, at the larger
         // accessibility text sizes, the system's long-press viewer.

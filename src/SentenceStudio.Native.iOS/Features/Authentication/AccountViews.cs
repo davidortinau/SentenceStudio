@@ -22,7 +22,7 @@ internal sealed record RegisterActions(
 
 /// <summary>
 /// Source RegisterPage, ForgotPasswordPage and MainLayout sync overlay, as grouped Forms like
-/// Sign In (Captain 2026-11-13, the native form pattern).
+/// Sign In (the native form pattern).
 /// </summary>
 internal static class AccountViews
 {

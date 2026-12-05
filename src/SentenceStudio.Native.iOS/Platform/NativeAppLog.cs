@@ -6,8 +6,8 @@ using SentenceStudio.Native.Diagnostics;
 namespace SentenceStudio.Native.iOS.Platform;
 
 /// <summary>
-/// Where the iOS app's log goes besides the console, which a phone discards (Captain,
-/// 2026-11-30): a file in the app's own Library folder.
+/// Where the iOS app's log goes besides the console, which a phone discards:
+/// a file in the app's own Library folder.
 /// </summary>
 /// <remarks>
 /// Not the system log: some lines carry the learner's own data (a sync conflict prints the

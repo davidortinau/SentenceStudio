@@ -421,7 +421,7 @@ internal sealed class NativeOwnerSyncProvider(
     }
 
     /// <summary>
-    /// The deletes this upload applies (Captain 2026-11-04, decision 2): a device deletes only a
+    /// The deletes this upload applies: a device deletes only a
     /// row the server stores for this owner, looked up by its ID before the delete. A delete of a
     /// row this upload also writes is older history of a row the device has again. A learner
     /// profile is never deleted from a device, a word only when nothing of another learner's
@@ -463,7 +463,8 @@ internal sealed class NativeOwnerSyncProvider(
             // No client deletes an answer on its own: one goes only with its progress row (a word
             // or progress deleted on the device). A device that applied a downloaded delete has
             // also logged the cascade as its own, and an older build uploads it: a duplicate merge
-            // had moved those answers to the kept word, and on 2026-11-13 such deletes removed 527
+            // had moved those answers to the kept word, and such deletes once removed 527
+            // code-rules: allow history-comment (the next line names a document's file)
             // of them (docs/progress-count-repair-2026-11-13.md). The server keeps an answer
             // whose stored progress row this upload does not delete.
             if (table.Key == "VocabularyLearningContext" && owned.Count > 0)

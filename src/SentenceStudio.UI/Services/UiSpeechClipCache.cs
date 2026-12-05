@@ -32,8 +32,8 @@ public sealed record UiSpeechClip(
 /// not on this device, the clip is synthesized again in that row's voice and
 /// kept under a name derived from the row ID
 /// (<see cref="StreamHistory.RegeneratedClipFileName"/>); the shared row is not
-/// changed and no second row is added (Captain 2026-11-02,
-/// docs/sync-all-tables-plan.md D4; native NativeShadowingSpeech).
+/// changed and no second row is added
+/// (docs/sync-all-tables-plan.md D4; native NativeShadowingSpeech).
 /// </para>
 /// </summary>
 public sealed class UiSpeechClipCache(

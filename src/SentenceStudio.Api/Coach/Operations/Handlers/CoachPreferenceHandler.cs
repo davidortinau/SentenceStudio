@@ -140,7 +140,7 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
     /// <remarks>
     /// The risk class is per tool, not per call. Session length is the only reachable setting, and
     /// it is a one-tap change in the profile screen that one undo reverses, so the tool is soft
-    /// (one approval, as the Captain approved on 2026-11-17). Approving a language would reach a
+    /// (one approval). Approving a language would reach a
     /// broad-consequence setting and makes the tool protected again; the guard test pins that.
     /// </remarks>
     public override CoachToolRiskClass RiskClass =>

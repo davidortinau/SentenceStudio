@@ -214,7 +214,7 @@ internal sealed class MinimalPairsScreen : IActivityScreen
     // ---- List (activity page) ----
 
     /// <summary>
-    /// Captain 2026-11-13 (native lists, as Skills): a native List under the system search
+    /// Native lists, as Skills: a native List under the system search
     /// field, Create Pair as the toolbar's Add (+). The rows: Mode as a segmented picker, Start
     /// Session, then each pair (tap chooses it for Focus; swipe right to Study it, left to Delete,
     /// which asks first). The search narrows the pairs in the view only.
@@ -448,7 +448,7 @@ internal sealed class MinimalPairsScreen : IActivityScreen
     private SwiftView RenderCreate(NativeMinimalPairsState state, NativeMinimalPairsCreateState create,
         SourceUiStyle style)
     {
-        // Captain 2026-11-13 (the native form pattern): one grouped Form; Create is the
+        // The native form pattern: one grouped Form; Create is the
         // toolbar's plain action; each word is a Section with its search field and the words
         // to choose from as rows (a checkmark on the chosen one).
         var text = _host.Text;

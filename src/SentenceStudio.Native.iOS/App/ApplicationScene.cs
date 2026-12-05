@@ -657,7 +657,7 @@ internal sealed partial class ApplicationScene : IDisposable
     }
 
     /// <summary>
-    /// A Delete that asks first in the system confirmation dialog (Captain 2026-11-13, the
+    /// A Delete that asks first in the system confirmation dialog (the
     /// native form pattern): Delete (destructive) and Cancel. SwiftUI can report the dialog's
     /// close before Delete's action runs, so a close cancels only on the next turn of the main
     /// loop, and only while the request still waits (<paramref name="stillAsking"/>).
@@ -701,7 +701,7 @@ internal sealed partial class ApplicationScene : IDisposable
                     _app.OnResourceFileImported,
                     _app.OnResourceFileImportError,
                     _app.OnFileImporterDismissed);
-                // Captain 2026-11-13 (the native pass): Delete asks in the system
+                // The native pass: Delete asks in the system
                 // confirmation dialog, as the Library lists do, not a custom overlay.
                 _deleteConfirmation = Views.ConfirmationDialog(_fileImporter,
                         _app.Localize("ResourceEdit_DeleteMessage"),

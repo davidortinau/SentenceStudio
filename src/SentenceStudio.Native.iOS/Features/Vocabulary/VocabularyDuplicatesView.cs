@@ -236,7 +236,7 @@ internal static class VocabularyDuplicatesView
         if (actions.EditCopy is { } editCopy)
             buttons.Add(TrailingButton(style, text("Vocabulary_DuplicatesEdit"), "pencil",
                 () => editCopy(word.Id), word, position, $"{Prefix}.word.{word.Id}.edit", panel));
-        // Keep This (Captain 2026-11-14, 빠르다): any other copy no one else uses can be the keeper.
+        // Keep This (빠르다): any other copy no one else uses can be the keeper.
         if (actions.ChooseKeeper is { } chooseKeeper && word.Id != keeperId && !word.UsedByOthers)
             buttons.Add(TrailingButton(style, text("Vocabulary_DuplicatesKeepThis"), "checkmark.circle",
                 () => chooseKeeper(group.NormalizedTerm, word.Id), word, position,

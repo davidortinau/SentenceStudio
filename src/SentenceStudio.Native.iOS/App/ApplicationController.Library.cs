@@ -443,8 +443,8 @@ internal sealed partial class ApplicationController
     private static readonly TimeSpan SamSlotCheckLimit = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// Sam's slot is shown to every signed-in owner (Captain's request for the trial,
-    /// 2026-11-05), also while Sam is not offered to them; the Debug preview has no Sam.
+    /// Sam's slot is shown to every signed-in owner, also while Sam is not offered to them; the
+    /// Debug preview has no Sam.
     /// </summary>
     internal bool IsSamSlotShown => IsSamShellDestination(_destination) && !_preview;
 

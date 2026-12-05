@@ -78,8 +78,8 @@ public sealed class CoachWriteOwnership
     }
 
     /// <summary>
-    /// A word the learner may change: one recorded to them (the one ownership rule, Captain
-    /// 2026-11-06). Another learner's word, or one recorded to no one, is not theirs to see, so
+    /// A word the learner may change: one recorded to them (the one ownership
+    /// rule). Another learner's word, or one recorded to no one, is not theirs to see, so
     /// it is neither loaded for an edit preview nor overwritten, even when one of their
     /// resources links it.
     /// </summary>

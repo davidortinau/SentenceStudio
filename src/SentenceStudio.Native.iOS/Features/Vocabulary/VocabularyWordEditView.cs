@@ -49,7 +49,7 @@ internal static partial class VocabularyWordEditView
         VocabularyBrowserEdit state, SourceUiStyle style,
         Func<string, string> text, VocabularyEditActions actions)
     {
-        // Captain 2026-11-13: the native form pattern (departure 84), as the Resource form.
+        // The native form pattern (departure 84), as the Resource form.
         var notices = new List<SwiftView>();
         var fields = new List<SwiftView>();
         if (state.Loading)
@@ -152,7 +152,7 @@ internal static partial class VocabularyWordEditView
             fields.Add(Views.Section(string.Empty, style.Text(Views.Text(deleteBlocked),
                     SourceTextRole.Small, SourceTextTone.Secondary)
                 .WithAccessibilityIdentifier("native.vocabulary.edit.delete.blocked")));
-        // Captain 2026-11-10: one Save, the toolbar's primary action at every width, as plain
+        // One Save, the toolbar's primary action at every width, as plain
         // toolbar text (no filled button, no second Save in the More menu, none at the bottom).
         // Back leaves without saving, as the source's Cancel did.
         var save = Views.Button(text(saveKey), actions.Save)
@@ -163,7 +163,7 @@ internal static partial class VocabularyWordEditView
         if (creating)
             return Views.Toolbar(PageContent(fields, style), save)
                 .WithAccessibilityIdentifier("native.vocabulary.edit.page");
-        // Captain 2026-11-13 (the Skill and Resource editors, for every editor): Delete is a
+        // The Skill and Resource editors, for every editor: Delete is a
         // trash icon beside Save, not in a More menu; Find Duplicates is the terms' row.
         var delete = Views.Button(Views.Label(text("Common_Delete"), "trash"),
                 actions.RequestDelete)
@@ -572,7 +572,7 @@ internal static partial class VocabularyWordEditView
     }
 
     /// <summary>
-    /// Captain 2026-11-10: the word's own resources only, each with Remove, and Add to
+    /// The word's own resources only, each with Remove, and Add to
     /// Resource listing the others (the source lists every resource with a checkbox). A smart
     /// resource fills itself, so it is shown but not removed or offered. Changes wait for Save.
     /// </summary>
@@ -612,7 +612,7 @@ internal static partial class VocabularyWordEditView
                 smart.Spacing = SourceUiLayout.ItemGap;
                 return smart;
             }
-            // Captain 2026-11-13 (the native pattern): swipe left to remove the word from it.
+            // The native pattern: swipe left to remove the word from it.
             if (state.Saving)
                 return title.WithAccessibilityIdentifier(
                     $"native.vocabulary.edit.resource.{resource.Id}");
@@ -645,8 +645,8 @@ internal static partial class VocabularyWordEditView
     }
 
     /// <summary>
-    /// Source add mode: every resource of the learner's with its checkbox (Captain 2026-11-10:
-    /// the selected-only list is the edit form's). A smart resource fills itself, so its row is
+    /// Source add mode: every resource of the learner's with its checkbox
+    /// (the selected-only list is the edit form's). A smart resource fills itself, so its row is
     /// shown but not choosable.
     /// </summary>
     private static SwiftView NewWordResourceCard(

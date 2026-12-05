@@ -395,7 +395,7 @@ internal sealed class VocabularyCoordinator : VocabularyBrowser
         _chooserRows = null;
         // Nothing while no sheet shows: the sheet's content is built even while hidden, and the
         // phone filters list every lemma, tag and resource as picker options (thousands of
-        // views; 2026-11-12 they grew the app by hundreds of MB on each sheet change). The
+        // views; they once grew the app by hundreds of MB on each sheet change). The
         // phone filters open only from the Filters button, which a phone does not show.
         return IsPhoneFilterPresented ? RenderPhoneFilterSheet(style)
             : Microsoft.SwiftUI.SwiftUI.VStack().WithAccessibilityIdentifier("native.vocabulary.filters.empty");

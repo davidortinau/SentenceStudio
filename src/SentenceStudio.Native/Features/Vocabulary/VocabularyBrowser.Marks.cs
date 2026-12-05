@@ -5,7 +5,7 @@ using SentenceStudio.Native;
 namespace SentenceStudio.Native.Features.Vocabulary;
 
 /// <summary>
-/// The learner's marks (docs/known-words-plan.md, Captain 2026-11-14): Mark Known, Practice
+/// The learner's marks (docs/known-words-plan.md): Mark Known, Practice
 /// again and Start over, from the word editor and for many words chosen in the list's select
 /// mode (source Vocabulary.razor bulk status and VocabularyWordEdit.razor status buttons). Both
 /// go through the store's one owner-scoped save, so every client applies the same rule.

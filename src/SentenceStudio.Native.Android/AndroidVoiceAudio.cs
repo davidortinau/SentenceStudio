@@ -10,7 +10,7 @@ namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// Conversation voice mode's microphone and speaker on Android (the counterpart of iOS
-/// NativeVoiceAudio; non-UI platform code, Captain-approved 2026-11-07). AudioRecord with the
+/// NativeVoiceAudio; non-UI platform code, Captain-approved). AudioRecord with the
 /// voice-communication source (and the platform echo canceller and noise suppressor when the
 /// device has them) captures PCM16 mono at 24 kHz and hands it on in 100 ms chunks; partner audio
 /// plays through an AudioTrack in streaming mode. Half duplex like iOS and the demo: the microphone

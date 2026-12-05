@@ -33,7 +33,7 @@ public partial class Conversation : ObservableObject
     /// Null for conversations started before scenario feature or without a specific scenario.
     /// </summary>
     /// <remarks>
-    /// A plain reference with no database constraint (phase 3, Captain 2026-11-03): a built-in
+    /// A plain reference with no database constraint (phase 3): a built-in
     /// scenario has the same fixed ID everywhere, a custom one syncs with its owner, and a
     /// conversation never fails to sync because a scenario row has not arrived. Readers treat an
     /// unknown ID as no scenario.

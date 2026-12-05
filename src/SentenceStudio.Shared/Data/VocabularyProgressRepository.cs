@@ -297,7 +297,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         // Apply reachability filter: only count progress for words still mapped to one of
         // this user's resources. Without this, orphan VocabularyProgress rows (e.g. left
         // over from a deleted resource) inflate Learning/Review/Known counts and skew
-        // wordsNeverSeen math. See Brot incident, 2026-06-12.
+        // wordsNeverSeen math. See the Brot incident.
         var allProgress = await db.VocabularyProgresses
             .Where(vp => vp.UserId == userId
                 && db.VocabularyWords.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
@@ -374,7 +374,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
     /// REACHABILITY-SCOPED: only counts words reachable via a ResourceVocabularyMapping to a
     /// LearningResource owned by the same user. Without this filter, orphan progress rows
     /// (e.g. left behind when a resource was removed in the past) count as "due forever"
-    /// and pollute plan generation. See Brot incident, 2026-06-12.
+    /// and pollute plan generation. See the Brot incident.
     /// </summary>
     public async Task<int> GetDueVocabCountAsync(DateTime asOfDate, string userId = "")
     {
@@ -409,7 +409,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
     /// REACHABILITY-SCOPED: only returns words reachable via a ResourceVocabularyMapping to a
     /// LearningResource owned by the same user. Symmetric with GetUnseenMappedVocabularyAsync
     /// below. Without this filter, orphan progress rows (e.g. words from a resource the user
-    /// removed in the past) get picked into "due review" lists. See Brot incident, 2026-06-12.
+    /// removed in the past) get picked into "due review" lists. See the Brot incident.
     /// </summary>
     public async Task<List<VocabularyProgress>> GetDueVocabularyAsync(DateTime asOfDate, string userId = "")
     {

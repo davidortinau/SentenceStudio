@@ -155,7 +155,7 @@ internal sealed partial class LearningResourcesCoordinator : IDisposable
                     or NativeResourceDetailPhase.ReadOnly);
         }
     }
-    /// <summary>Whether the add sheet shows (quick add, Captain 2026-11-13).</summary>
+    /// <summary>Whether the add sheet shows (quick add).</summary>
     internal bool IsAddWordsOpen => _addWordsOpen && HasQuickAddField;
 
     internal SwiftView RenderBrowser(SourceUiStyle style)
@@ -276,7 +276,7 @@ internal sealed partial class LearningResourcesCoordinator : IDisposable
                 // The segmented picker shows its own choice; Import reads _delimiter. No
                 // redraw (one would return the form, under an open sheet too, to the top).
                 DelimiterChanged: value => _delimiter = value,
-                // Captain 2026-11-13: an existing resource's bulk import and quick add are
+                // An existing resource's bulk import and quick add are
                 // sheets over the form (the scene presents them; RenderSheet draws them).
                 ToggleBulk: OpenImportSheet,
                 OpenAddWords: OpenAddWords,

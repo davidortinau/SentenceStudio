@@ -112,7 +112,7 @@ internal static class LearningResourceView
                 value => actions.Change(nameof(LearningResourceViewState.Language), value),
                 readOnly),
         };
-        // Captain 2026-11-12: a smart resource hides what it cannot have (media, transcript,
+        // A smart resource hides what it cannot have (media, transcript,
         // translation); nothing on it is editable.
         if (!creating && !readOnly)
             basic.Add(LearningResourceFieldsView.Field(text("ResourceEdit_MediaUrl"),
@@ -201,9 +201,9 @@ internal static class LearningResourceView
                 or NativeResourceDetailPhase.SaveError);
         if (editable)
         {
-            // Captain 2026-11-10 (the word editor's Save, for every editor): one Save, the
-            // toolbar's last action at every width, as plain toolbar text. Captain 2026-11-13
-            // (the Skill editor, for every editor): Delete is a trash icon beside it, not in
+            // The word editor's Save, for every editor: one Save, the
+            // toolbar's last action at every width, as plain toolbar text. As in
+            // the Skill editor, for every editor: Delete is a trash icon beside it, not in
             // a More menu; it still asks first.
             if (!creating)
                 toolbar.Add(Views.Button(Views.Label(text("Common_Delete"), "trash"),

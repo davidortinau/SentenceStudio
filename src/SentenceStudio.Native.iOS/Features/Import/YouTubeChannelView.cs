@@ -40,7 +40,7 @@ internal static class YouTubeChannelView
             if (state.ShowsDiscovery)
                 sections.Add(Discovery(channel, state, style, text));
         }
-        // Captain 2026-11-13 (the native form pattern): one grouped Form; Save Channel is the
+        // The native form pattern: one grouped Form; Save Channel is the
         // toolbar's action and Back leaves without saving (the source's Cancel).
         var page = NativeForm.Page(style, sections, ContentId, ScrollId);
         if (state.Blocked || state.IsLoading)

@@ -9,7 +9,7 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Features.Settings;
 
 /// <summary>
-/// The Voice &amp; Quiz settings as Form Sections (Captain 2026-11-13, the native form pattern):
+/// The Voice &amp; Quiz settings as Form Sections (the native form pattern):
 /// the voice pickers, the prompt direction and switches; the prompt modalities; the
 /// auto-advance slider and Save Preferences as the last row.
 /// </summary>

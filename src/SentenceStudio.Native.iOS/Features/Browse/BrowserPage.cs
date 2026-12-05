@@ -5,7 +5,7 @@ using Views = Microsoft.SwiftUI.SwiftUI;
 namespace SentenceStudio.Native.iOS.Features.Browse;
 
 /// <summary>
-/// The layout the Library's browse pages share (Captain 2026-11-09 for Vocabulary, 2026-11-10 for
+/// The layout the Library's browse pages share (Vocabulary, then
 /// Resources: "make those consistent"). Phone: one scrolling column; filters and sort in a sheet.
 /// Wide: a fixed filter column (sort first, then the filters, Clear All Filters while one is on)
 /// beside the results: the search row stays put above their own scroll. The toolbar holds plain
@@ -317,8 +317,8 @@ internal static class BrowserPage
                     search.Changed, search.Tokens, search.TokensChanged)
                 // In the bottom toolbar, as in Notes; it rises above the keyboard while typing.
                 .WithSearchPlacement(SwiftSearchPlacement.BottomBar)
-                // Filters, grid/list and Add stay usable while searching (Captain 2026-11-12:
-                // "once I tap into the search field I can no longer use the filters").
+                // Filters, grid/list and Add stay usable while searching
+                // ("once I tap into the search field I can no longer use the filters").
                 .WithSearchKeepingToolbar()
                 .WithAccessibilityIdentifier($"{prefix}.search");
     }

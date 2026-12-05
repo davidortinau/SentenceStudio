@@ -12,8 +12,7 @@ namespace SentenceStudio.Api.Admin;
 /// <remarks>
 /// <para>
 /// These replace the Development-only <c>/api/v1/coach/operator/opportunities</c> routes, which
-/// showed a signed-in developer their own rows. An admin sees every learner's flagged answers
-/// (the Captain's decision, 2026-11-15 and 2026-11-16).
+/// showed a signed-in developer their own rows. An admin sees every learner's flagged answers.
 /// </para>
 /// <para>
 /// The lists and the detail carry ids, codes, counts and times. Two routes return learner

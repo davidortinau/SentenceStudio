@@ -8,7 +8,7 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Features.Settings;
 
 /// <summary>
-/// The Appearance Section of the Settings Form (Captain 2026-11-13, the native form pattern):
+/// The Appearance Section of the Settings Form (the native form pattern):
 /// the theme swatches, the System/Light/Dark segmented picker and the text size slider, each a
 /// row.
 /// </summary>

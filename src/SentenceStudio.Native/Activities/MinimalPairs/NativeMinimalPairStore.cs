@@ -16,7 +16,7 @@ namespace SentenceStudio.Native;
 /// learner's pairs never appeared; that is not copied.
 /// <para>
 /// Pair words must be the owner's own vocabulary: words recorded to them (the one
-/// ownership rule, Captain 2026-11-06), the words the create page lists. A pair
+/// ownership rule), the words the create page lists. A pair
 /// whose word is another learner's, or no one's, is not listed, opened or
 /// practised; the row stays on the device.
 /// </para>

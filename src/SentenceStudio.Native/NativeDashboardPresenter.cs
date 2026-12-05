@@ -461,7 +461,7 @@ public sealed partial class NativeDashboardPresenter(
                 throw new UnauthorizedAccessException(
                     "Plan owner changed before completed-session reconciliation.");
 
-            // A run saved under the native key used before 2026-11-03 (due=false) is left as it
+            // A run saved under the older native key (due=false) is left as it
             // is; NativeQuizPresenter.OpenAsync can still resume it on its own day.
             var context = AssignedQuizContextKey(card);
             var unfinished = await sessions.GetResumableAsync(

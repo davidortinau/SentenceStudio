@@ -82,7 +82,7 @@ internal static class DashboardView
     }
 
     /// <summary>
-    /// The Study toolbar (iOS tab shell trial, 2026-11-05): History opens the practice log;
+    /// The Study toolbar (the iOS tab shell trial): History opens the practice log;
     /// Regenerate shows only where it applies; Refresh as before. Profile, Settings,
     /// Skills, Vocabulary, Minimal Pairs and Sign out moved to the Library and Settings tabs.
     /// </summary>
