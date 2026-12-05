@@ -318,7 +318,7 @@ Every pair is **progress — not accepted**.
 
 | Pair | Next API used | Observed differences | Status |
 |---|---|---|---|
-| [library-home-seoulpop-dark](library-home-seoulpop-dark-pair.png) | grouped rows with count values, Quick add `VGrid` | Next Quick add has 3 tiles; the source has 5 (Create Pair and YouTube Import are missing, `App/ApplicationController.Library.cs:183-195`). Row heights and tile padding differ by a few points. | progress — not accepted |
+| [library-home-seoulpop-dark](library-home-seoulpop-dark-pair.png) | grouped rows with count values, Quick add `VGrid` | Shot before the slice 5 leftovers: Next Quick add had 3 tiles; see library-quickadd-seoulpop-dark for 5 tiles. Row heights and tile padding differ by a few points. | progress — not accepted |
 | [resources-list-seoulpop-dark](resources-list-seoulpop-dark-pair.png) | `Page` with `NavigationSubtitle`, `SearchEnabled`, toolbar `Menu` (filter), `SwipeActions` (Delete) | The source is a plain list; Next draws the rows in one grouped inset card (no plain list style on `Form`/`List`). The filter is a toolbar `Menu` on Next; the source opens a filter panel. The title truncates on Next when a filter is active. `.10`: see p10-resources-list-seoulpop-dark (plain list). | progress — not accepted |
 | [resources-list-seoulpop-light](resources-list-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
 | [resources-filter-seoulpop-dark](resources-filter-seoulpop-dark-pair.png) | toolbar `Menu` with Picker sections | Source: filter panel/sheet with type and language selectors. Next: a system menu. The selected values and the filter behavior (presenter) are the same. | progress — not accepted |
@@ -335,7 +335,7 @@ Every pair is **progress — not accepted**.
 | import-preview (`import-preview-seoulpop-dark-after.png`, after only) | preview rows | No before image. After Preview, the Content Type and Delimiter pickers show as disabled on Next. | progress — not accepted |
 | import-result (`import-result-seoulpop-dark-after.png`, after only) | Import Complete section | No before image. | progress — not accepted |
 | resources-deleted (`resources-deleted-seoulpop-dark-after.png`, after only) | list after a delete | No before image. | progress — not accepted |
-| youtube-import (`youtube-import-seoulpop-dark-before.png`, before only) | not ported | YouTube Import and YouTube Channel (`Features/Import/YouTubeImportView.cs`, `Features/Import/YouTubeChannelView.cs`) are not on Next. | progress — not accepted |
+| [youtube-import-seoulpop-dark](youtube-import-seoulpop-dark-pair.png) | `Page`, segmented `Picker`, empty state | See "Slice 5 leftovers" below. | progress — not accepted |
 
 Behavior seen during the slice 5 journeys:
 
@@ -363,7 +363,82 @@ Behavior seen during the slice 5 journeys:
 - Not compared: VoiceOver, Hangul typing, 150% text, Sketchy theme, the
   conflict flow (two devices needed), the iPad split view
   (`App/ApplicationScene.Library.cs:59-76`, not ported),
-  YouTube import, Study This leading swipe, `OpenImportedWord`.
+  Study This leading swipe. YouTube import and `OpenImportedWord`: see
+  "Slice 5 leftovers".
+
+## Slice 5 leftovers (YouTube Import, YouTube Channel, conflict alert, OpenImportedWord)
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.11`
+(`Next/YouTubeImportComponent.cs`, `Next/YouTubeChannelComponent.cs`,
+`Next/NextApplicationController.YouTube.cs`, `Next/ResourceFormComponent.cs`,
+`Next/NextApplicationController.Import.cs`). The controller uses the same shared
+`YouTubeImportService`, channel and transcript services as
+`Features/Import/YouTubeImportView.cs` and `Features/Import/YouTubeChannelView.cs`.
+Before images are from the old-bridge reference build (`slice1-reference`,
+`001c7f55`) on the same simulator (iPhone, 402x874). Each pair image has the
+source on the left and Next on the right.
+Test data: the channel `@My_easykorean` and the resource "Me at the zoo", both
+deleted at the end. After a relaunch, Resources showed 2 (as before) and My
+Channels showed "No channels monitored yet".
+Every pair is **progress — not accepted**.
+
+| Pair | Next API used | Observed differences | Status |
+|---|---|---|---|
+| [library-quickadd-seoulpop-dark](library-quickadd-seoulpop-dark-pair.png) | Quick add `VGrid` with 5 tiles | The "Quick add" header is gray on Next; the source is white and bold. Next has 3 tabs; the source has 4 (쌤). | progress — not accepted |
+| [youtube-import-seoulpop-dark](youtube-import-seoulpop-dark-pair.png) | `Page`, segmented `Picker`, empty state | The empty text is a few points lower on Next. Tab bar: 3 tabs vs 4. | progress — not accepted |
+| [youtube-channels-list-seoulpop-dark](youtube-channels-list-seoulpop-dark-pair.png) | `List` rows, toolbar Add | The YouTube symbol is pure red (#FF0000) on Next; the source is a muted pink-red. | progress — not accepted |
+| [youtube-channels-list-seoulpop-light](youtube-channels-list-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
+| [youtube-channel-add-seoulpop-dark](youtube-channel-add-seoulpop-dark-pair.png) | `Form`, `TextField`, `Picker`, `Toggle`, toolbar Save | Save Channel is dimmed and disabled on Next while the URL is empty; the source draws it enabled. The source URL field has a leading indent; Next has none. The placeholder color differs (source gray, Next bluish Tertiary role). | progress — not accepted |
+| [youtube-channel-edit-seoulpop-dark](youtube-channel-edit-seoulpop-dark-pair.png) | as above, trash toolbar button | URL indent as above. | progress — not accepted |
+| [youtube-channel-edit-seoulpop-light](youtube-channel-edit-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
+| [youtube-channel-videos-seoulpop-dark](youtube-channel-videos-seoulpop-dark-pair.png) | Discover Videos section, `Toggle` rows, bordered Select None | Video rows: the source has the switch on the left and a one-line title; Next has the switch on the right and a multiline title (runtime gaps `StyledText.LineLimit`, `Toggle.LabelsHidden`). Select None is mid-row in the source and trailing on Next. | progress — not accepted |
+| [youtube-single-seoulpop-dark](youtube-single-seoulpop-dark-pair.png) | `TextField` with `Submitted`, Fetch button | Placeholder color as above. | progress — not accepted |
+| [youtube-fetch-error-seoulpop-dark](youtube-fetch-error-seoulpop-dark-pair.png) | inline error message (`NextStyle.InlineMessage`) | The same service message. The error text size differs a little. | progress — not accepted |
+| [youtube-history-seoulpop-dark](youtube-history-seoulpop-dark-pair.png) | History segment, empty card | The source empty state has a larger icon and text and a taller card. | progress — not accepted |
+| youtube-fetch-error light (`youtube-fetch-error-seoulpop-light-after.png`, after only) | as dark | No before image: in the old build, after the switch to Light, the URL field did not take focus and the typed text was lost (old-build behavior). | progress — not accepted |
+| youtube-transcript (`youtube-transcript-seoulpop-dark-after.png`, after only) | transcript preview | No before image. | progress — not accepted |
+| youtube-saved (`youtube-saved-seoulpop-dark-after.png`, after only) | saved resource result | No before image. | progress — not accepted |
+| youtube-channel-checking (`youtube-channel-checking-seoulpop-dark-after.png`, after only) | `Progress` while the service checks the channel | No before image. | progress — not accepted |
+
+Behavior differences seen during the leftover journeys:
+
+- Transitions: push and pop use the system transition on both builds. The tab
+  bar stays visible during a push on Next.
+- Tab bar: Next has 3 tabs (Study, Library, Settings); the source has 4 (쌤).
+- Sheets and dialogs: the YouTube pages have no sheet or dialog in the source
+  or on Next (no channel delete in `Features/Import/YouTubeChannelView.cs`; the
+  test channel was deleted through the API). Errors and warnings are inline
+  surfaces with Dismiss on both builds. The resource conflict uses an `Alert` (Keep Editing)
+  that shows once each time the phase becomes Conflict, as in
+  `App/ApplicationScene.cs:776-787`; the inline notice and Reload stay.
+- Navigation: after Save Channel, the import page shows the last selected
+  segment, not My Channels.
+- Swipe: a swipe on a resource row in the test opened the edit page and did not
+  show the trailing swipe actions (the simulator swipe gesture; not compared on
+  the source).
+- Keyboard: the first typed character after a tap on the URL field can be lost
+  (simulator input on both builds). Return on the single-video URL field starts
+  the fetch (`TextField.Submitted`).
+- Scroll: the Discover Videos list scrolls in the form on both builds; with
+  multiline titles on Next, fewer rows show.
+- Empty: My Channels and History empty states are captured.
+- Loading: the channel check shows a `Progress` row (after only).
+- Error: the fetch error shows inline under the field on both builds. The
+  isolated API reached YouTube for the shots above; offline behavior is not
+  checked.
+
+Not verified:
+
+- `OpenImportedWord` on the simulator (an import that creates words, then a tap
+  on a created word). The code path is in `NextApplicationController.Import.cs`
+  (`OpenImportedWord`).
+- The resource conflict `Alert` on the simulator (it needs a concurrent change
+  of the same resource).
+- The iPad split view (`App/ApplicationScene.Library.cs:42-76`). Next `.11` has
+  a `SplitView` element, but the Library on Next is a `NavigationStack`; the
+  split view is not ported. No iPad simulator was created.
+- VoiceOver, Hangul typing, 150% text and the other themes on the YouTube pages.
+- The Study This leading swipe (not ported; it needs Choose My Own on Next).
 
 ## Restyled toward the released app (progress)
 
@@ -410,6 +485,8 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 | File importer (document picker) for a vocabulary file | Resource add/edit, Import Content | `Features/LearningResources/LearningResourcesCoordinator.cs:285-302` (`ChooseFile`), `:497-525` (`OnSheetDismissed`), `:615-637` (`OnFileImporter*`), `:1506-1533` (`ImportVocabularyFileAsync`); `App/ApplicationScene.cs:700-703,766-767` (`Views.FileImporter`) | `ResourceFormComponent.cs`, `NextResourcesBrowser.cs` | API adopted in `.11`; pairs p11-file-import-picker and p11-file-import-txt-result show the change (progress — not accepted). The source opens the chooser in the bulk sheet `onDismiss`; Next `Sheet.Dismissed` fires only for a user dismiss, so Next closes the sheet and presents the chooser in one update. |
 | `TextField` submit callback | Resource quick-add words | `Features/LearningResources/LearningResourcesCoordinator.cs:381,399` | `ResourceFormComponent.cs` | API adopted in `.10` (`TextField.Submitted`) for Scene, Quiz and Register; pairs p10-scene-return-* show the change (progress — not accepted). The quick-add words field is a page search; it still needs a search submit callback (not in `.10`). |
 | Scroll closes the keyboard | Resource form | `Features/LearningResources/LearningResourceView.cs:228` | `ResourceFormComponent.cs` | API adopted in `.11`; pairs p11-resource-scroll-dismiss-keyboard and p11-resource-scroll-dismiss-dragged show the change (progress — not accepted). |
+| One-line text (`StyledText.LineLimit`) | YouTube Import titles, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:137,392`, `Features/Import/YouTubeChannelView.cs:262` | `YouTubeImportComponent.cs:192,468`, `YouTubeChannelComponent.cs:276` | Request: `StyledText.LineLimit` (int, SwiftUI `.lineLimit(n)`) with tail truncation. |
+| Switch without a visible label (`Toggle.LabelsHidden`) | YouTube Import video rows, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:155`, `Features/Import/YouTubeChannelView.cs:255` | `YouTubeImportComponent.cs:232`, `YouTubeChannelComponent.cs:278` | Request: `Toggle.LabelsHidden` (bool, SwiftUI `.labelsHidden()`) that keeps the accessibility label. |
 | Merge all / Resolve centered | Vocabulary duplicates | `Features/Vocabulary/VocabularyDuplicatesView.cs:91` | `VocabularyDuplicatesComponent.cs` | marker removed in the `.8` adoption; no new pair captured. |
 
 Not ported on Next yet (product scope, not a runtime gap):
@@ -417,13 +494,13 @@ Not ported on Next yet (product scope, not a runtime gap):
 - Study toolbar calendar, wand and refresh (`Features/Dashboard/DashboardView.cs:107,117`),
   the Today's Plan / Choose My Own switch (`:49`) and the Study Insight card
   (`Features/Dashboard/PlanInsightView.cs`). Next shows a "Welcome" line.
-- Library Quick add: Create Pair and YouTube Import tiles
-  (`App/ApplicationController.Library.cs:183-195`); YouTube Import and YouTube
-  Channel (`Features/Import/YouTubeImportView.cs`, `Features/Import/YouTubeChannelView.cs`).
-  The Resources row and the other Quick add tiles are on Next since slice 5.
-- Library split view on iPad (`App/ApplicationScene.Library.cs:59-76`), the
-  Library error row (`App/ApplicationScene.Library.cs:145`), the Resources
-  Study This leading swipe, and opening an imported word (`OpenImportedWord`).
+- Library split view on iPad (`App/ApplicationScene.Library.cs:42-76`; Next
+  `.11` has `SplitView`), the Library error row
+  (`App/ApplicationScene.Library.cs:145`), and the Resources Study This leading
+  swipe (`Features/LearningResources/LearningResourcesView.cs:388`; it needs
+  Choose My Own on Next). YouTube Import, YouTube Channel, the Create Pair and
+  YouTube Quick add tiles and `OpenImportedWord` are on Next since the slice 5
+  leftovers (progress — not accepted).
 - Settings Sam coach row (`Features/Settings/SettingsView.cs:282`) and the Sam tab.
 - Vocabulary Recent lookups toolbar item (`VocabularyListComponent.cs:128`).
 

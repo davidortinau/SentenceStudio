@@ -251,8 +251,17 @@ Open:
   (`LearningResourcesCoordinator.cs:381,399`). `.10` has `TextField.Submitted`
   but no search submit (marker in `Next/ResourceFormComponent.cs`).
 - Reading viewport-width slider (`Next/ReadingComponent.cs:11`).
-- Not ported on Next yet (product scope): YouTube import, Create Pair tile,
-  Vocabulary Recent lookups (`Next/VocabularyListComponent.cs:109`), Choose My
+- `StyledText.LineLimit` (int, SwiftUI `.lineLimit(n)`, tail truncation):
+  YouTube titles (`Features/Import/YouTubeImportView.cs:137,392`,
+  `Features/Import/YouTubeChannelView.cs:262`; markers in
+  `Next/YouTubeImportComponent.cs:192,468`, `Next/YouTubeChannelComponent.cs:276`).
+- `Toggle.LabelsHidden` (bool, SwiftUI `.labelsHidden()`, keeps the
+  accessibility label): YouTube video rows
+  (`Features/Import/YouTubeImportView.cs:155`,
+  `Features/Import/YouTubeChannelView.cs:255`; markers in
+  `Next/YouTubeImportComponent.cs:232`, `Next/YouTubeChannelComponent.cs:278`).
+- Not ported on Next yet (product scope): the iPad Library split view (`.11`
+  has `SplitView`), the Resources Study This swipe (needs Choose My Own), Vocabulary Recent lookups (`Next/VocabularyListComponent.cs:109`), Choose My
   Own from a Vocabulary row swipe (`:358`) or a Minimal Pairs row, Sam (coach
   row and tab).
 
@@ -377,6 +386,23 @@ Earlier evidence (Debug, `.5`, dedicated simulator) stays in `slice6/` and
   progress — not accepted.
 - Not verified: iPad split view, VoiceOver, Hangul typing, the conflict flow,
   a live two-account check on the simulator.
+
+## Slice 5 leftovers evidence (Debug, Next `.11`)
+
+- Ported: YouTube Import (My Channels, Single Video with transcript and save,
+  History), YouTube Channel (add, edit, check for new videos, select and import
+  videos), the Create Pair and YouTube Quick add tiles, `OpenImportedWord` from
+  the Import Content results, and the resource conflict `Alert`. The controller
+  (`Next/NextApplicationController.YouTube.cs`) uses the shared YouTube import,
+  channel and transcript services of the old coordinator; an absent owner gives
+  no data and no write.
+- Test data: the channel `@My_easykorean` and the resource "Me at the zoo";
+  both deleted, and a relaunch showed Resources 2 and no channels.
+- Pairs and differences: `parity/README.md`, "Slice 5 leftovers". Every pair
+  is progress — not accepted.
+- Not verified: `OpenImportedWord` and the conflict `Alert` on the simulator,
+  the iPad split view (not ported; no iPad simulator created), offline
+  behavior of the YouTube pages, VoiceOver, Hangul typing, 150% text.
 
 ## Package .4 evidence (Debug)
 
