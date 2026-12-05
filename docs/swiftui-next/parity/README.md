@@ -115,7 +115,7 @@ Other behavioral differences found during the `.8` journeys:
 - Navigation push and pop: both builds use the system push; on Next, Library
   tab re-selection keeps the pushed page (old build not checked).
 - Vocabulary row swipe: the leading Study swipe of the source is not on Next
-  (Choose My Own is not ported).
+  (Choose My Own is on Next since slice 8B part 2; the swipe is not ported).
 - Minimal Pairs session: the tile stays enabled after Check (a `CanSelect`
   guard ignores late taps); the source draws a disabled tinted tile (R12).
 - Shadowing Play kept a title on `.8`; on `.9` it is icon-only, as in the
@@ -581,7 +581,8 @@ Not verified:
   a `SplitView` element, but the Library on Next is a `NavigationStack`; the
   split view is not ported. No iPad simulator was created.
 - VoiceOver, Hangul typing, 150% text and the other themes on the YouTube pages.
-- The Study This leading swipe (not ported; it needs Choose My Own on Next).
+- The Study This leading swipe (not ported; Choose My Own is on Next since
+  slice 8B part 2).
 
 ## Restyled toward the released app (progress)
 
@@ -750,15 +751,107 @@ Behavior:
 - Toasts: the "Graded!" toast shows in both builds; the timing in the
   captures is different.
 - Routes: `NextActivities.SupportsRoute` now includes the five routes, so the
-  Study plan items open them on Next. The Study "Choose My Own" picker is not
-  on Next yet (see "Not ported on Next yet").
-- Dashboard: the source has the "Today's Plan / Choose My Own" switch and an
-  Insight card; Next has neither (known).
+  Study plan items open them on Next. The Study "Choose My Own" picker and
+  the Insight card are on Next since slice 8B part 2.
 
 Not verified: the empty and error states on the simulator (no capture),
 Number Drill audio, iPad width limits, VoiceOver, Hangul typing, 150% text,
 and a true correct Number Drill answer. AI grading worked on the isolated API
 in this run, but the text is from a live model and changes on each run.
+
+## Slice 8B part 2 pairs (How Do You Say, Word Association, Conversation, Diary, Flashcards)
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.14`
+(`Next/HowDoYouSayComponent.cs`, `Next/WordAssociationComponent.cs`,
+`Next/ConversationComponent.cs`, `Next/DiaryComponent.cs`,
+`Next/FlashcardComponent.cs`, `Next/DashboardChooseOwn.cs`,
+`Next/NextApplicationController.ChooseOwn.cs`). Each screen uses the same
+shared presenter as the old head. No data is fake. Before images are from the
+old-bridge reference build (`slice1-reference`, `001c7f55`), installed over
+the same app on the same simulator (iPhone, 402x874, iOS 26). Each pair image
+has the source on the left and Next on the right. Account: the Squad test
+account, local isolated API. Both builds open each activity from the Study
+"Choose My Own" activity tiles.
+
+Same data: the account, the vocabulary and the resource are the same. The
+Word Association word order, the Conversation AI text, and the Diary prompt
+change on each run, so some item text in a pair is different. The flow and
+the state are the same. Every pair is **progress — not accepted**.
+
+| Pair | State | Observed differences | Status |
+|---|---|---|---|
+| [dashboard-chooseown-seoulpop-dark](8b2-dashboard-chooseown-seoulpop-dark-pair.png) | Study, Choose My Own, top | Source: inline "Study" title with the calendar / wand / refresh toolbar. Next: no toolbar, "Welcome, Jayne Test!" heading. The source switch is one joined button group; Next draws two separate buttons (gap). The selected segment text color is different. | progress — not accepted |
+| [dashboard-chooseown-seoulpop-light](8b2-dashboard-chooseown-seoulpop-light-pair.png) | Choose My Own, light | Source list was expanded ("Show Less") at capture time; Next was collapsed ("See All"). Same tile order. Tile heights are not uniform in Next. | progress — not accepted |
+| [dashboard-insight-seoulpop-dark](8b2-dashboard-insight-seoulpop-dark-pair.png) | Today's Plan, Insight card open | Same sections. The Next insight title wraps on two lines. The resource links are disabled in both builds (source `App/ApplicationController.cs:1044` link is not ported on Next). | progress — not accepted |
+| [howdoyousay-first-seoulpop-dark](8b2-howdoyousay-first-seoulpop-dark-pair.png) | "Good morning" typed, keyboard open | Same layout. The Next field text is a little larger. | progress — not accepted |
+| [howdoyousay-first-seoulpop-light](8b2-howdoyousay-first-seoulpop-light-pair.png) | first, light, empty field | Same. | progress — not accepted |
+| [howdoyousay-error-seoulpop-dark](8b2-howdoyousay-error-seoulpop-dark-pair.png) | Return submits Speak; speech fails on the isolated API | Both show "Audio could not be generated. Please try again." with the error icon. | progress — not accepted |
+| [wordassociation-first-seoulpop-dark](8b2-wordassociation-first-seoulpop-dark-pair.png) | word 1 of 5 | Different random word. The disabled Previous button: source is a tall capsule, Next a small circle. | progress — not accepted |
+| [wordassociation-first-seoulpop-light](8b2-wordassociation-first-seoulpop-light-pair.png) | word 1, light | Same as dark. | progress — not accepted |
+| [wordassociation-first-sketchy-dark](8b2-wordassociation-first-sketchy-dark-pair.png) | word 1, Sketchy dark | Same as dark. Next title and body use the theme font in the same places as the source. | progress — not accepted |
+| [wordassociation-keyboard-seoulpop-dark](8b2-wordassociation-keyboard-seoulpop-dark-pair.png) | clue field focused | The input bar moves above the keyboard in both. The input row position is a little different. | progress — not accepted |
+| [wordassociation-feedback-seoulpop-dark](8b2-wordassociation-feedback-seoulpop-dark-pair.png) | one clue graded (AI) | Same graded row, explanation and "Word score: 1 of 1 possible points". The AI text is different. | progress — not accepted |
+| [wordassociation-summary-seoulpop-dark](8b2-wordassociation-summary-seoulpop-dark-pair.png) | Round Complete! (0 / 0 / 0) | Source stats card is about 340 pt wide; the Next card takes its content width (about 258 pt) and is shorter (gap). | progress — not accepted |
+| [conversation-first-seoulpop-dark](8b2-conversation-first-seoulpop-dark-pair.png) | first AI turn | Same bubble and composer. The Next first bubble sits about 8 pt higher. The Listen icon is smaller. The AI text is different. | progress — not accepted |
+| [conversation-first-seoulpop-light](8b2-conversation-first-seoulpop-light-pair.png) | first AI turn, light | Same as dark. | progress — not accepted |
+| [conversation-turn-seoulpop-dark](8b2-conversation-turn-seoulpop-dark-pair.png) | user turn with correction, AI reply; the list scrolls to the newest message | Same correction layout (struck-through text, arrow, correction, comprehension). The Next correction line spacing is larger. | progress — not accepted |
+| [diary-list-seoulpop-light](8b2-diary-list-seoulpop-light-pair.png) | Diary list, today's entry exists | Same "Continue today's entry" row. | progress — not accepted |
+| [diary-editor-entry-seoulpop-dark](8b2-diary-editor-entry-seoulpop-dark-pair.png) | today's entry open | Same prompt card, text, stars, word count, size buttons and save button. | progress — not accepted |
+| [diary-editor-entry-seoulpop-light](8b2-diary-editor-entry-seoulpop-light-pair.png) | entry, light | Same. | progress — not accepted |
+| [diary-editor-seoulpop-dark](8b2-diary-editor-seoulpop-dark-after-only.png) | blank editor (Next only) | No before: the test account already has today's entry, and the app has no delete action. | progress — not accepted |
+| [diary-empty-seoulpop-dark](8b2-diary-empty-seoulpop-dark-after-only.png) | empty list (Next only) | No before (same reason). | progress — not accepted |
+| [diary-typing-seoulpop-dark](8b2-diary-typing-seoulpop-dark-after-only.png) | typing, autosave "Saved" (Next only) | No before. | progress — not accepted |
+| [flashcard-first-seoulpop-dark](8b2-flashcard-first-seoulpop-dark-pair.png) | card 1 of 15, front | The answer-button label colors are different (source neutral; Next red / green). | progress — not accepted |
+| [flashcard-first-seoulpop-light](8b2-flashcard-first-seoulpop-light-pair.png) | card 1, light | Same as dark. | progress — not accepted |
+| [flashcard-flipped-seoulpop-dark](8b2-flashcard-flipped-seoulpop-dark-pair.png) | card flipped (tap) | Same back face. Label colors (see above). | progress — not accepted |
+| [flashcard-summary-seoulpop-dark](8b2-flashcard-summary-seoulpop-dark-pair.png) | summary, 15 correct | Same list. The Done button size is different. No 560 maximum width (gap; not visible on iPhone). | progress — not accepted |
+
+Not captured: the before images for diary-list dark and the dashboard insight
+light state (the reference capture showed a different screen, so the pair was
+removed).
+
+Behavior:
+
+- Routes: `NextActivities.SupportsRoute` now includes How Do You Say, Word
+  Association, Conversation, Diary and Flashcards. Study plan items and the
+  Choose My Own tiles open them. Choose My Own tiles for routes that Next does
+  not draw (Minimal Pairs) are disabled.
+- Keyboard: Return submits Speak (How Do You Say) and adds a clue (Word
+  Association) and sends (Conversation). Observed on How Do You Say.
+- Conversation: the list scrolls to the newest message (`ScrollTarget`).
+- Flashcards: a tap flips the card; Incorrect / Correct answer it. A swipe
+  cannot answer (gap). The card is dimmed during the 160 ms answer delay.
+- Diary: autosave shows "Saved". Fixed in this slice: the editor child page
+  now renders on the first open. Banners now use `InlineMessage` (icon +
+  Body2), as the source error notice.
+
+Runtime gaps (each marker is `// Waits for Next runtime:` in the code):
+
+| Needed API | Source | Next |
+|---|---|---|
+| Spinner inside a button label | `Features/Activities/HowDoYouSayScreen.cs:141-152`, `DiaryScreen.cs:358-359`, `DiaryScreen.cs:567-568` | `Next/HowDoYouSayComponent.cs:181`, `Next/DiaryComponent.cs:443`, `:647` |
+| Horizontal drag with live offset, rotation and throw | `Features/Activities/FlashcardScreen.cs:101-143, 236-241` | `Next/FlashcardComponent.cs:144` |
+| Maximum width (560) on the page column and results card | `FlashcardScreen.cs:183`, `:322` | `Next/FlashcardComponent.cs:91`, `:311` |
+| Maximum width (340) on the stats card | `Features/Activities/WordAssociationScreen.cs:407` | `Next/WordAssociationComponent.cs:381` |
+| `TextEditor` font size and line height | `Features/Activities/DiaryScreen.cs:320-321` | `Next/DiaryComponent.cs:369` |
+| `Menu` label symbol size, color and padding | `Features/Activities/ConversationScreen.cs:325-329` | `Next/ConversationComponent.cs:664` |
+| Joined button group | `Features/Dashboard/DashboardView.cs:43-57` | `Next/DashboardChooseOwn.cs:31` |
+
+Other differences (not runtime gaps):
+
+- Word Association: Grade Clues is full width in Next; the source button takes
+  its content width (`WordAssociationScreen.cs:285-296`,
+  `Next/WordAssociationComponent.cs:315`).
+- How Do You Say: Next shows "Loading…" first.
+- Diary: the loading spinner is at the leading edge.
+- Conversation: the notices are inside the scroll; the composer uses the
+  default font and a larger placeholder inset; the source has no send button.
+
+Not verified: speech playback (TTS fails on the isolated API) and the How Do
+You Say history; Diary AI feedback; the Conversation pace Toggle tap; the
+Flashcard swipe (gap); iPad widths; VoiceOver; Hangul typing; 150% text. The AI
+text is from a live model and changes on each run. The test Diary entry stays
+(no delete action in the app).
 
 ## What still differs
 
@@ -787,14 +880,16 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 
 Not ported on Next yet (product scope, not a runtime gap):
 
-- Study toolbar calendar, wand and refresh (`Features/Dashboard/DashboardView.cs:107,117`),
-  the Today's Plan / Choose My Own switch (`:49`) and the Study Insight card
-  (`Features/Dashboard/PlanInsightView.cs`). Next shows a "Welcome" line.
+- Study toolbar calendar, wand and refresh (`Features/Dashboard/DashboardView.cs:107,117`).
+  Next shows a "Welcome" line. The Today's Plan / Choose My Own switch and the
+  Study Insight card are on Next since slice 8B part 2 (progress — not accepted).
+- Study Insight resource links: Next draws them disabled; the source opens the
+  resource in the Library (`App/ApplicationController.cs:1044`,
+  `Next/DashboardChooseOwn.cs:306`).
 - Library split view on iPad (`App/ApplicationScene.Library.cs:42-76`; Next
   `.11` has `SplitView`), the Library error row
   (`App/ApplicationScene.Library.cs:145`), and the Resources Study This leading
-  swipe (`Features/LearningResources/LearningResourcesView.cs:388`; it needs
-  Choose My Own on Next). YouTube Import, YouTube Channel, the Create Pair and
+  swipe (`Features/LearningResources/LearningResourcesView.cs:388`). YouTube Import, YouTube Channel, the Create Pair and
   YouTube Quick add tiles and `OpenImportedWord` are on Next since the slice 5
   leftovers (progress — not accepted).
 - Sam: the notices bell and the iPad inspector column (see "Slice 7 pairs (Sam)").
