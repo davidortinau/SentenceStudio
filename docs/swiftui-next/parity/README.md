@@ -1380,14 +1380,33 @@ The package `.15` `MaxWidth = 340` applies to the activity stats cards (Word
 Association, Translation), not to the dashboard. The dashboard statistics have
 no width cap in the source, so Next sets none.
 
-| Pair | State | Observed differences | Status |
-|---|---|---|---|
-| [study-stats-plan-top-phone](study-stats-plan-top-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, top | No Welcome line in both. The Next "Today's Study Insight" title wraps to two lines (not in this change). | progress — not accepted |
-| [study-stats-plan-end-phone](study-stats-plan-end-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, page end | Same sections, order, counts (46/54/0/0, 100 words, 74%) and four number cards in 2 columns. The old tiles are a little taller (a larger gap between the count and the label). The Next bars are thinner with a lighter track (runtime gap 4). | progress — not accepted |
-| [study-stats-plan-end-xxxl-phone](study-stats-plan-end-xxxl-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, page end, content size XXXL | The totals stack in both. Glyph and text sizes are near. Scroll position differs a little (the Next capture is higher, with the tab bar minimized). Bars as above. | progress — not accepted |
-| [study-stats-choose-phone](study-stats-choose-phone-seoulpop-dark-pair.png) | Phone, Choose My Own, page end | Same sections and data. Tile height and bars as above. The Next capture is scrolled a little less. | progress — not accepted |
-| [study-stats-choose-top-ipad](study-stats-choose-top-ipad-seoulpop-dark-pair.png) | iPad, Choose My Own, top | "Welcome, Jayne Test!" in Title1 in both. Learning Resources (1) on the old build and (0) on Next: each install has its own local database (data, not styling). | progress — not accepted |
-| [study-stats-choose-end-ipad](study-stats-choose-end-ipad-seoulpop-dark-pair.png) | iPad, Choose My Own, page end | Tiles in 4 columns and number cards in 3 columns in both. The Next capture is scrolled a little less. Bars as above. | progress — not accepted |
+Capture method (recaptured; the first set was not same-state): the content
+size was read with `xcrun simctl ui <UDID> content_size` before each capture
+and is the same for both builds. Each build was launched fresh after each
+content-size change. "Top" is no scroll after a fresh launch. "End" is scrolled
+until the page stops; the last element is the Ordinal number card
+"0/4 correct" in both builds, and its y position (from a UI dump or the screenshot) is given below. Both images in each pair were
+viewed before the pair was accepted as the same state.
+
+| Pair | State | Content size | Scroll anchor | Observed differences | Status |
+|---|---|---|---|---|---|
+| [study-stats-plan-top-phone](study-stats-plan-top-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, page top | `large` | Top, no scroll after a fresh launch. Mode switch, streak, Today's Progress, Insight, two plan cards, start of Vocabulary in both. | No Welcome line in both. The Next "Today's Study Insight" title wraps to two lines (not in this change). The Next progress track is lighter. | progress — not accepted |
+| [study-stats-plan-end-phone](study-stats-plan-end-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, page end | `large` | End. Ordinal "0/4 correct" at y 741.3 pt (old) and 745.3 pt (Next). | Same sections, order, counts (46/54/0/0, 100 words, 74%) and four number cards in 2 columns. The old tiles are a little taller, so the content above the statistics is at a different y. The Next bars are thinner with a lighter track (runtime gap 4). | progress — not accepted |
+| [study-stats-plan-end-xxxl-phone](study-stats-plan-end-xxxl-phone-seoulpop-dark-pair.png) | Phone, Today's Plan, page end | `extra-extra-extra-large` | End. Ordinal "0/4 correct" at y ≈748 pt (old) and 740.0 pt (Next). | The totals stack in both. Text sizes are the same; the glyph size is near (fixed, runtime gap 6). The "Vocabulary" heading is under the bar on the old build because its tiles are taller. Bars as above. | progress — not accepted |
+| [study-stats-choose-phone](study-stats-choose-phone-seoulpop-dark-pair.png) | Phone, Choose My Own, page end | `large` | End. Ordinal "0/4 correct" at y ≈750 pt (old, from the screenshot) and 745.3 pt (Next). | Same sections and data. The Next activity tiles are shorter, so the Next capture also shows the Translate/Cloze row edge. Tile height and bars as above. | progress — not accepted |
+| [study-stats-choose-top-ipad](study-stats-choose-top-ipad-seoulpop-dark-pair.png) | iPad, Choose My Own, page top | `large` | Top, no scroll after a fresh launch. "Welcome, Jayne Test!" is the first line below the bar in both. | "Welcome, Jayne Test!" in Title1 in both. Learning Resources (0) in both on this capture. The Next activity tiles are shorter, so more of the statistics show on Next. | progress — not accepted |
+| [study-stats-choose-end-ipad](study-stats-choose-end-ipad-seoulpop-dark-pair.png) | iPad, Choose My Own, page end | `large` | End. Ordinal "0/4 correct" is the last card, at the page bottom in both (visual check; the UI dump finds no elements on the iPad). | Tiles in 4 columns and number cards in 3 columns in both. The Next activity tiles are shorter, so the Next capture also shows "Learning Resources (0)". Bars as above. | progress — not accepted |
+
+Known data and capture differences (not styling):
+
+- Learning resources count: each install keeps its own local data. The first
+  capture showed (1) on the old iPad build and (0) on Next; this capture shows
+  (0) in both. The phone shows (1) "Sentence Studio Starter Vocabulary".
+- Tab bar: iOS minimizes the tab bar after a downward scroll. The tab bar is
+  minimized in the old choose-phone image and in the Next XXXL image, and full
+  in the other image of each of these pairs. This is the scroll state at the
+  capture time, not a content difference.
+- Clock times differ (capture time).
 
 Remaining differences: tile height (the source number line box is taller),
 the bar height and track color (runtime gap 4), the totals threshold (an
