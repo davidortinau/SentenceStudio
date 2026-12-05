@@ -12,7 +12,10 @@ namespace SentenceStudio.Native.iOS.Features.Quiz;
 
 internal static class QuizSummaryView
 {
-    /// <summary>The text-scaled width from which Continue and Done share one row.</summary>
+    /// <summary>
+    /// At the system's accessibility text sizes, the text-scaled width from which Continue and
+    /// Done share one row.
+    /// </summary>
     private const double SideBySideActionsWidth = 568;
 
     /// <summary>
@@ -118,10 +121,12 @@ internal static class QuizSummaryView
             actions.Add(style.SecondaryButton(
                     text(NativeText.Done), done)
                 .WithAccessibilityIdentifier("native.quiz.done"));
-            // Side by side only where both fit at the current text size (landscape phone,
-            // iPad); otherwise stacked, as in the source.
-            var sideBySide = NativeAdaptiveLayout.EffectiveWidth(
-                style.ViewportWidth, style.TextScale) >= SideBySideActionsWidth;
+            // Issue 701 (Captain): side by side. Only at the system's accessibility text sizes
+            // does the width decide, so neither label wraps on a phone (issue 467). The page is
+            // not rebuilt when a window only widens, so the ordinary sizes do not ask the width.
+            var sideBySide = style.DynamicType < SwiftDynamicTypeSize.Accessibility1
+                || NativeAdaptiveLayout.EffectiveWidth(
+                    style.ViewportWidth, style.TextScale) >= SideBySideActionsWidth;
             // Issue 467: a column sets its children at its leading edge, so stacked, Done stood
             // under the left end of the wider button. Each stacked button is centered in a row
             // of its own, as the source centers both (VocabQuiz.razor: align-items-center) and
@@ -136,6 +141,10 @@ internal static class QuizSummaryView
                         "native.quiz.summary.footer.divider"),
                     // DockedBar sets its content's width leading; the row inside stays centered.
                     style.DockedBar(Views.VStack(row)))
+                // Issue 701: painted as a whole, as the question's footer is, so the results
+                // scrolling under it do not show between the divider and the buttons.
+                .WithBackgroundColor(style.Appearance.BodyBackground.Light,
+                    style.Appearance.BodyBackground.Dark)
                 .WithAccessibilityIdentifier("native.quiz.summary.footer");
         }
         if (canRetry)
