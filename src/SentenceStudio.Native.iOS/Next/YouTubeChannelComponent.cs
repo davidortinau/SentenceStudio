@@ -273,44 +273,71 @@ internal sealed class YouTubeChannelComponent(NextApplicationController controll
         var style = controller.Style;
         var appearance = controller.Appearance;
         var id = $"{Prefix}.video.{index}";
-        // Waits for Next runtime: StyledText.LineLimit (one-line video title)
-        // (Features/Import/YouTubeChannelView.cs:262 WithLineLimit(1)).
-        // Waits for Next runtime: Toggle.LabelsHidden; the source switch hides its label and a
-        // separate one-line title follows (Features/Import/YouTubeChannelView.cs:255).
-        var children = new List<Element>
+        // Source (Features/Import/YouTubeChannelView.cs:252-345): a switch with its label hidden,
+        // then the one-line title; the badge, or Failed and Retry, follow. On an iPhone a failed
+        // video's badge and Retry go on a second line at the trailing edge.
+        var cells = new List<Element>
         {
             new Toggle(id + ".select")
             {
                 SystemFont = true,
                 Title = video.Title,
+                LabelsHidden = true,
+                FixedWidth = true,
                 IsOn = state.SelectedVideoIds.Contains(video.VideoId),
                 IsEnabled = video.CanSelect && !state.IsImportingVideos,
                 Changed = _ => channel.ToggleVideo(video.VideoId),
             },
+            new Surface(id + ".title.box")
+            {
+                FlexibleWidth = true,
+                FrameAlignment = "leading",
+                Alignment = "leading",
+                Children = [style.Text(id + ".title", video.Title, SourceTextRole.Body2, lineLimit: 1)],
+            },
         };
+        var second = video.IsFailed && style.ViewportWidth < 768 ? new List<Element>() : null;
+        var trailing = second ?? cells;
         if (video.IsCompleted)
-            children.Add(YouTubeImportComponent.Badge(controller, "checkmark.circle", text("ChannelDetail_Imported"),
+            cells.Add(YouTubeImportComponent.Badge(controller, "checkmark.circle", text("ChannelDetail_Imported"),
                 appearance.Success, YouTubeImportComponent.LightBadgeText, id + ".badge"));
         else if (video.IsFailed)
         {
-            children.Add(YouTubeImportComponent.Badge(controller, "xmark.circle", text("Import_Failed"),
+            trailing.Add(YouTubeImportComponent.Badge(controller, "xmark.circle", text("Import_Failed"),
                 appearance.Danger, YouTubeImportComponent.LightBadgeText, id + ".badge"));
             if (state.RetryingVideoId == video.VideoId)
-                children.Add(new Progress(id + ".retrying") { Title = text("Common_Loading") });
-            children.Add(YouTubeImportComponent.WarningButton(controller, id + ".retry", text("Import_Retry"),
+                trailing.Add(new Progress(id + ".retrying") { Title = text("Common_Loading") });
+            trailing.Add(YouTubeImportComponent.WarningButton(controller, id + ".retry", text("Import_Retry"),
                 !state.IsRetryingImport,
                 () => controller.RunYouTubeChannel(coordinator => coordinator.RetryFailedVideoAsync(video.VideoId))));
         }
         else if (video.IsInProgress)
-            children.Add(YouTubeImportComponent.Badge(controller, "hourglass", text("ChannelDetail_Importing"),
+            cells.Add(YouTubeImportComponent.Badge(controller, "hourglass", text("ChannelDetail_Importing"),
                 YouTubeImportComponent.InfoBadge, YouTubeImportComponent.DarkBadgeText, id + ".badge"));
-        return new Surface(id)
+        var line = new Surface(id + ".line")
         {
             Axis = "horizontal",
-            Spacing = 8,
+            Spacing = SourceUiLayout.ItemGap + 4,
+            FlexibleWidth = true,
+            Children = [.. cells],
+        };
+        var lines = new List<Element> { line };
+        if (second is { Count: > 0 })
+            lines.Add(new Surface(id + ".under")
+            {
+                Axis = "horizontal",
+                Spacing = SourceUiLayout.ItemGap + 4,
+                FlexibleWidth = true,
+                FrameAlignment = "trailing",
+                Children = [.. second],
+            });
+        // Source: an imported video's row is dimmed (opacity-50).
+        return new Surface(id)
+        {
+            Spacing = SourceUiLayout.ItemGap,
             FlexibleWidth = true,
             Opacity = video.IsCompleted ? 0.5 : 1,
-            Children = [.. children],
+            Children = [.. lines],
         };
     }
 

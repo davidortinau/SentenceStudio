@@ -462,7 +462,7 @@ internal sealed class NextAppComponent : Component, IDisposable
             {
                 Alignment = "leading",
                 LayoutPriority = 1,
-                Children = [style.Text(id + ".title", title, SourceTextRole.Body1)],
+                Children = [style.Text(id + ".title", title, SourceTextRole.Body1, lineLimit: 1)],
             },
             new Spacer(id + ".spacer"),
         };

@@ -181,10 +181,11 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         var title = profile.Title ?? string.Empty;
         var lines = new List<Element>
         {
-            new Text(id + ".title") { Value = title }
+            new Text(id + ".title") { Value = title, LineLimit = 1 }
         };
         if (!string.IsNullOrEmpty(profile.Description))
-            lines.Add(new Caption(id + ".description") { Value = profile.Description });
+            lines.Add(controller.Style.Text(id + ".description", profile.Description,
+                SourceTextRole.Small, NextTextTone.Secondary, lineLimit: 1));
         var appearance = controller.Appearance;
         // Source Views.SwipeRow: Delete is red, not destructive, because it asks first; no
         // action runs on a full swipe. The buttons keep the source IDs "{id}.{action}".
@@ -238,8 +239,14 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
                 Children =
                 [
                     NextStyle.Glyph(id + ".icon", state.Archived ? "archivebox" : "target"),
-                    new VStack(id + ".terms") { Children = [.. lines] },
-                    new Spacer(id + ".spacer"),
+                    new Surface(id + ".terms")
+                    {
+                        Alignment = "leading",
+                        Spacing = 2,
+                        FlexibleWidth = true,
+                        FrameAlignment = "leading",
+                        Children = [.. lines],
+                    },
                 ],
             }],
         };

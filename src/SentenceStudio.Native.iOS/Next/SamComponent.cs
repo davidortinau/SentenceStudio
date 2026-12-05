@@ -408,9 +408,9 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
                                 FrameAlignment = "leading",
                                 Children =
                                 [
-                                    style.Text(rowId + ".target", row.TargetTerm, SourceTextRole.Body2Strong),
+                                    style.Text(rowId + ".target", row.TargetTerm, SourceTextRole.Body2Strong, lineLimit: 1),
                                     style.Text(rowId + ".native", row.NativeTerm, SourceTextRole.Caption1,
-                                        NextTextTone.Secondary),
+                                        NextTextTone.Secondary, lineLimit: 1),
                                 ],
                             },
                             style.Text(rowId + ".mastery", mastery, SourceTextRole.Caption1, NextTextTone.Secondary),

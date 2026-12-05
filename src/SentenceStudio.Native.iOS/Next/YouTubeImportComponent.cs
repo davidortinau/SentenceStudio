@@ -189,8 +189,6 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
             ? last.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
             : text("Import_Never");
         details.Add($"{text("Import_LastChecked")} {checkedAt}");
-        // Waits for Next runtime: StyledText.LineLimit (one-line title that truncates)
-        // (Features/Import/YouTubeImportView.cs:137 WithLineLimit(1)).
         var open = new Button(id + ".open")
         {
             Style = "plain",
@@ -221,21 +219,19 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
                         FrameAlignment = "leading",
                         Children =
                         [
-                            style.Text(id + ".title", title, SourceTextRole.Body1Strong),
+                            style.Text(id + ".title", title, SourceTextRole.Body1Strong, lineLimit: 1),
                             Caption(id + ".details", string.Join(" • ", details)),
                         ],
                     },
                 ],
             }],
         };
-        // Source: a bare switch whose title says what it does next (its accessible name here).
-        // Waits for Next runtime: Toggle.LabelsHidden (a switch with only an accessible name)
-        // (Features/Import/YouTubeImportView.cs:155 WithLabelsHidden).
+        // Source: a bare switch whose title says what it does next (its accessible name).
         var monitor = new Toggle(id + ".active")
         {
             SystemFont = true,
-            Title = string.Empty,
-            AccessibilityText = text(channel.IsActive ? "Import_PauseMonitoring" : "Import_ResumeMonitoring"),
+            Title = text(channel.IsActive ? "Import_PauseMonitoring" : "Import_ResumeMonitoring"),
+            LabelsHidden = true,
             IsOn = channel.IsActive,
             IsEnabled = !channel.IsSaving,
             FixedWidth = true,
@@ -465,8 +461,6 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
         var title = row.VideoTitle ?? text("YouTubeImport_Untitled");
         var accessible = row.IsFailed && !string.IsNullOrEmpty(row.ErrorMessage) ? $"{title}. {row.ErrorMessage}"
             : row.IsStuck ? $"{title}. {text("YouTubeImport_StuckHint")}" : title;
-        // Waits for Next runtime: StyledText.LineLimit (one-line import title)
-        // (Features/Import/YouTubeImportView.cs:392 WithLineLimit(1)).
         var open = new Button(id + ".open")
         {
             Style = "plain",
@@ -478,7 +472,7 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
                 if (import.OpenImport(row.Id) is { } resource)
                     controller.ViewYouTubeResource(resource);
             },
-            Children = [style.Text(id + ".title", title, SourceTextRole.Body1Strong)],
+            Children = [style.Text(id + ".title", title, SourceTextRole.Body1Strong, lineLimit: 1)],
         };
         var first = new List<Element> { StatusBadge(row.Status, text, id + ".status"), open };
         // Source: on an iPhone a row with Retry puts the date and Retry on a second line.
@@ -524,6 +518,8 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
     }
 
     // Source btn btn-sm btn-outline-warning: no fill, a warning border and text.
+    // No FixedWidth: on Next .13 a FixedWidth bootstrap button with a Symbol collapses to its icon
+    // width and its title wraps out of view (docs/swiftui-next/README.md, Runtime gaps).
     internal static ActionButton WarningButton(NextApplicationController controller, string key, string title, bool enabled, Action action) => new(key)
     {
         Title = title,
@@ -531,7 +527,6 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
         Style = "bootstrap",
         IsEnabled = enabled,
         Action = action,
-        FixedWidth = true,
         PaddingTop = 4,
         PaddingBottom = 4,
         PaddingLeading = 8,

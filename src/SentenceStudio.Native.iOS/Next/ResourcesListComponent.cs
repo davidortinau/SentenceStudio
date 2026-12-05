@@ -267,7 +267,8 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
                     LayoutPriority = 1,
                     Children =
                     [
-                        style.Text(id + ".title", title, list ? SourceTextRole.ListTitle : SourceTextRole.Title3, heading: !list),
+                        style.Text(id + ".title", title, list ? SourceTextRole.ListTitle : SourceTextRole.Title3, heading: !list,
+                            lineLimit: 1),
                         style.Text(id + ".media", media, SourceTextRole.Small, NextTextTone.Secondary),
                     ],
                 },

@@ -119,7 +119,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     /// <summary>Source SourceUiStyle.Text: the role's size, weight, line height, theme face and tone.</summary>
     internal StyledText Text(string key, string value, SourceTextRole role,
         NextTextTone tone = NextTextTone.Body, bool heading = false, bool strong = false,
-        SourceColorPair? color = null, string speechLanguage = "", bool strikethrough = false)
+        SourceColorPair? color = null, string speechLanguage = "", bool strikethrough = false,
+        int lineLimit = 0)
     {
         var metrics = SourceUiTypography.For(role, viewportWidth,
             appearance.Selection.FontScale, appearance.Selection.ThemeId);
@@ -137,6 +138,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             ColorDark = colors.Dark,
             SpeechLanguage = speechLanguage,
             Strikethrough = strikethrough,
+            LineLimit = lineLimit,
         };
     }
 

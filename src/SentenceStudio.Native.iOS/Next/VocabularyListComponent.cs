@@ -388,18 +388,21 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                         LexicalUnitType.Sentence => "text.alignleft",
                         _ => "textformat"
                     }),
-                    new VStack(id + ".terms")
+                    new Surface(id + ".terms")
                     {
+                        Alignment = "leading",
+                        Spacing = 2,
+                        FlexibleWidth = true,
+                        FrameAlignment = "leading",
                         Children =
                         [
-                            style.Text(id + ".target", word.TargetTerm, SourceTextRole.ListTitle),
+                            style.Text(id + ".target", word.TargetTerm, SourceTextRole.ListTitle, lineLimit: 1),
                             style.Text(id + ".native", word.NativeTerm, SourceTextRole.Body2,
-                                NextTextTone.Secondary),
+                                NextTextTone.Secondary, lineLimit: 1),
                             style.Text(id + ".details", Details(word, text), SourceTextRole.Small,
-                                NextTextTone.Secondary),
+                                NextTextTone.Secondary, lineLimit: 1),
                         ],
                     },
-                    new Spacer(id + ".spacer"),
                     style.Text(id + ".status", status, SourceTextRole.Small,
                         word.IsKnown ? NextTextTone.Success : NextTextTone.Secondary),
                 ],
@@ -422,16 +425,19 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 Children =
                 [
                     new Symbol(id + ".mark") { Name = selected ? "checkmark.circle.fill" : "circle" },
-                    new VStack(id + ".terms")
+                    new Surface(id + ".terms")
                     {
+                        Alignment = "leading",
+                        Spacing = 2,
+                        FlexibleWidth = true,
+                        FrameAlignment = "leading",
                         Children =
                         [
-                            style.Text(id + ".target", word.TargetTerm, SourceTextRole.ListTitle),
+                            style.Text(id + ".target", word.TargetTerm, SourceTextRole.ListTitle, lineLimit: 1),
                             style.Text(id + ".native", word.NativeTerm, SourceTextRole.Body2,
-                                NextTextTone.Secondary),
+                                NextTextTone.Secondary, lineLimit: 1),
                         ],
                     },
-                    new Spacer(id + ".spacer"),
                     style.Text(id + ".status", text(StatusKey(word)), SourceTextRole.Small,
                         word.IsKnown ? NextTextTone.Success : NextTextTone.Secondary),
                 ],

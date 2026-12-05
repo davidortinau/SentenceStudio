@@ -222,7 +222,7 @@ internal sealed class ReadingComponent : Component, INextActivity
             {
                 FixedWidth = true,
                 Children = [style.Text(NativeReadingAccess.SentenceCounter, state.SentenceCounter,
-                    SourceTextRole.Caption1, NextTextTone.Secondary)],
+                    SourceTextRole.Caption1, NextTextTone.Secondary, lineLimit: 1)],
             },
             new Surface("native.reading.time.frame")
             {
@@ -230,7 +230,7 @@ internal sealed class ReadingComponent : Component, INextActivity
                 FrameAlignment = "trailing",
                 Children = state.IsAudioLoaded
                     ? [style.Text(NativeReadingAccess.Time, state.TimeDisplay, SourceTextRole.Caption1,
-                        NextTextTone.Secondary)]
+                        NextTextTone.Secondary, lineLimit: 1)]
                     : [],
             },
             new Picker(NativeReadingAccess.Speed)

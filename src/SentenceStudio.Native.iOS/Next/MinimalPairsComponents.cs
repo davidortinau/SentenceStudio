@@ -306,7 +306,8 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
             },
         };
         if (!string.IsNullOrEmpty(pair.ContrastLabel))
-            lines.Add(style.Text(id + ".contrast", pair.ContrastLabel, SourceTextRole.Small, NextTextTone.Secondary));
+            lines.Add(style.Text(id + ".contrast", pair.ContrastLabel, SourceTextRole.Small, NextTextTone.Secondary,
+                lineLimit: 1));
         var highlighted = list.IsHighlighted(pair.Id);
         var primary = appearance.Primary;
         var label = string.IsNullOrEmpty(pair.ContrastLabel)
@@ -507,8 +508,13 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
             var primary = controller.Appearance.Primary;
             var line = new List<Element>
             {
-                controller.Style.Text(id + ".text", $"{word.Target} — {word.Native}", SourceTextRole.Body1),
-                new Spacer(id + ".spacer"),
+                new Surface(id + ".text.frame")
+                {
+                    FlexibleWidth = true,
+                    FrameAlignment = "leading",
+                    Children = [controller.Style.Text(id + ".text", $"{word.Target} — {word.Native}",
+                        SourceTextRole.Body1, lineLimit: 1)],
+                },
                 // Source WithHidden: the checkmark keeps its place (row colour, hidden from VoiceOver).
                 new Symbol(id + ".check")
                 {
