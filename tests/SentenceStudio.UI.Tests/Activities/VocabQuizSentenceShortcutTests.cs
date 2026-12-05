@@ -490,6 +490,35 @@ public sealed class VocabQuizSentenceShortcutTests
         HeaderCancelButton(card).Should().BeEmpty("a graded submission goes on, not back");
     }
 
+    /// <summary>
+    /// Issue 649: when no sentence could be graded the editor keeps what the learner typed and
+    /// Grade is enabled, reading Retry as the native heads' card does, so trying again does not
+    /// mean typing it again. Cancel still discards it.
+    /// </summary>
+    [Fact]
+    public async Task ACardWithNothingGraded_KeepsTheTypedSentence_AndOffersRetry()
+    {
+        await using var harness = await OpenQuizAsync();
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        await harness.DispatchAsync("OpenSentenceShortcut");
+        var typed = $"{word.TargetLanguageTerm} 좋아해요.";
+
+        await SubmitUngradedSentenceAsync(harness, word);
+
+        harness.Get<string>("sentenceShortcutInput").Should().Be(typed);
+        var card = harness.Html();
+        var editor = Regex.Match(card, @"<textarea[^>]*id=""vocabquiz-sentence-editor""[^>]*>(?<text>[^<]*)</textarea>");
+        editor.Success.Should().BeTrue();
+        editor.Groups["text"].Value.Should().Contain(typed);
+        var submit = Regex.Match(card, @"<button[^>]*type=""submit""[^>]*>(?<label>.*?)</button>", RegexOptions.Singleline);
+        submit.Success.Should().BeTrue();
+        submit.Value.Should().NotContain("disabled", "the kept sentence can be sent again");
+        submit.Groups["label"].Value.Should().Contain("Retry").And.NotContain("Grade sentences");
+
+        await harness.DispatchAsync("CancelSentenceShortcut");
+        harness.Get<string>("sentenceShortcutInput").Should().BeEmpty("Cancel discards it");
+    }
+
     /// <summary>One sentence through the page's own submit; the harness's grading AI fails.</summary>
     private static async Task SubmitUngradedSentenceAsync(ActivityPageHarness harness, VocabularyWord word)
     {
