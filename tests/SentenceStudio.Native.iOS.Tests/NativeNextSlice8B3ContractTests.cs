@@ -71,18 +71,18 @@ public sealed class NativeNextSlice8B3ContractTests
         Assert.Contains("studyResourceOpen", select);
     }
 
-    // A regenerate item re-inserted under its old key keeps SwiftUI's stale bar button, which is
-    // dead once the removed node is collected (iPad: wand after a fresh Library Vocabulary page).
+    // Next runtime .24 gives a re-added ToolbarItem a new bar button, so the wand keeps its
+    // stable source key (iPad: wand after a fresh Library Vocabulary page).
     [Fact]
-    public void StudyToolbar_RegenerateItemGetsANewKeyEachTimeItReappears()
+    public void StudyToolbar_RegenerateItemKeepsAStableKey()
     {
         var shell = Source("Next/NextAppComponent.cs");
         var start = shell.IndexOf("private Toolbar StudyToolbar(Element page)", StringComparison.Ordinal);
         var toolbar = shell[start..shell.IndexOf("return new Toolbar(", start, StringComparison.Ordinal)];
 
-        Assert.Contains("if (showRegenerate && !_regenerateShown)", toolbar);
-        Assert.Contains("_regenerateItemGeneration++;", toolbar);
-        Assert.Contains("$\"native.dashboard.regenerate.item.{_regenerateItemGeneration}\"", toolbar);
+        Assert.Contains("StudyToolbarItem(\"native.dashboard.regenerate\"", toolbar);
+        Assert.DoesNotContain("_regenerateItemGeneration", shell);
+        Assert.Contains("Action action) => new(id + \".item\")", shell);
     }
 
     [Fact]

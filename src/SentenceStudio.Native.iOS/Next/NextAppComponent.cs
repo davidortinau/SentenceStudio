@@ -332,9 +332,6 @@ internal sealed class NextAppComponent : Component, IDisposable
         Children = [dashboard],
     };
 
-    private bool _regenerateShown;
-    private int _regenerateItemGeneration;
-
     // Source DashboardView.WithToolbar: History always; Regenerate (Today's Plan, ready) and
     // Refresh for a returning learner. Every item is disabled while the shell is busy.
     private Toolbar StudyToolbar(Element page)
@@ -347,19 +344,11 @@ internal sealed class NextAppComponent : Component, IDisposable
             StudyToolbarItem("native.study.history", text("Nav_History"), "calendar", !busy,
                 _controller.OpenActivityLog),
         };
-        var showRegenerate = !_controller.Dashboard.IsNewUser && _controller.CanRegeneratePlan;
-        if (showRegenerate && !_regenerateShown)
-            _regenerateItemGeneration++;
-        _regenerateShown = showRegenerate;
         if (!_controller.Dashboard.IsNewUser)
         {
-            // Regenerate is removed while busy. A ToolbarItem re-inserted under its old key keeps
-            // SwiftUI's previous bar button, whose action points at the removed node and does
-            // nothing once that node is collected, so each re-insert gets a new item key.
-            if (showRegenerate)
+            if (_controller.CanRegeneratePlan)
                 items.Add(StudyToolbarItem("native.dashboard.regenerate", text(NativeText.Regenerate),
-                    "wand.and.stars", !busy, _controller.RegeneratePlan,
-                    $"native.dashboard.regenerate.item.{_regenerateItemGeneration}"));
+                    "wand.and.stars", !busy, _controller.RegeneratePlan));
             items.Add(_controller.IsDashboardRefreshing
                 ? new ToolbarItem("native.dashboard.refresh.item")
                 {
@@ -373,7 +362,7 @@ internal sealed class NextAppComponent : Component, IDisposable
     }
 
     private static ToolbarItem StudyToolbarItem(string id, string title, string symbol, bool enabled,
-        Action action, string? itemKey = null) => new(itemKey ?? id + ".item")
+        Action action) => new(id + ".item")
     {
         Placement = "primaryAction",
         Children =
