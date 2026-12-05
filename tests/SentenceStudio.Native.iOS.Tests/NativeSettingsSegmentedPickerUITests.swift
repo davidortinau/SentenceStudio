@@ -38,6 +38,14 @@ final class NativeSettingsSegmentedPickerUITests: XCTestCase {
         XCTAssertTrue(buttons.allSatisfy(\.isHittable), "\(key) segment not hittable")
         let original = buttons.first(where: \.isSelected)!.label
         let other = buttons.first { $0.label != original }!.label
+        // A failed step ends the test at once, so put the saved value back in teardown too.
+        addTeardownBlock { [self] in
+            let segment = app.segmentedControls[key].buttons[original]
+            guard segment.exists, !segment.isSelected else { return }
+            _ = wait(segment, "isEnabled == true", timeout: 15)
+            segment.tap()
+            _ = wait(segment, "isSelected == true")
+        }
         control.buttons[other].tap()
         XCTAssertTrue(wait(control.buttons[other], "isSelected == true"), "\(key): \(other) not selected")
         // Learning Mode saves at once and disables the picker while it saves.
