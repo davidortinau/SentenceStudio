@@ -45,11 +45,12 @@ internal sealed class SamSettingsComponent(NextApplicationController controller)
         Action = action,
     };
 
+    // Source SamSettingsView: NativeForm.Prominent for Save and Approve, bordered otherwise.
     private static ActionButton Bordered(string id, string title, Action action, bool enabled = true,
-        bool prominent = false) => new(id)
+        bool prominent = false) => prominent ? NextStyle.Prominent(id, title, enabled, action) : new(id)
     {
         Title = title,
-        Style = prominent ? "borderedProminent" : "bordered",
+        Style = "bordered",
         IsEnabled = enabled,
         Action = action,
     };

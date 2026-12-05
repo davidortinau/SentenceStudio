@@ -67,7 +67,7 @@ internal static class DashboardStatistics
             Children =
             [
                 NextStyle.Glyph("native.dashboard.numbers.title.symbol", "number", NextRoles.Text,
-                    style.SourceImageSize),
+                    imageScale: NextStyle.SourceImageScale),
                 style.Text("native.dashboard.numbers.title.text", Text("NativeDashboard_NumbersMastery"),
                     SourceTextRole.Title2, heading: true),
             ],
@@ -172,7 +172,7 @@ internal static class DashboardStatistics
         var title = new List<Element>
         {
             NextStyle.Glyph(id + ".symbol", NumberContextSymbol(context.ContextCode), NextRoles.Text,
-                style.SourceImageSize),
+                imageScale: NextStyle.SourceImageScale),
             // StyledText has no FlexibleWidth; a flexible leading Surface matches source
             // WithFlexibleWidth() without a Spacer taking half of the row.
             new Surface(id + ".title.frame")

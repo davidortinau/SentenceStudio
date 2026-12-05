@@ -40,7 +40,7 @@ internal static class AccountParts
         Alignment = "center",
         Children =
         [
-            NextStyle.Glyph(prefix + ".brand.symbol", "translate", NextRoles.Text, style.SourceImageSize),
+            NextStyle.Glyph(prefix + ".brand.symbol", "translate", NextRoles.Text, imageScale: NextStyle.SourceImageScale),
             style.Text(prefix + ".brand.name", "SentenceStudio", SourceTextRole.Brand, heading: true),
         ],
     };
@@ -93,7 +93,7 @@ internal static class AccountParts
                             AccessibilityText = text(shown ? NativeText.HidePassword : NativeText.ShowPassword),
                             Action = toggle,
                             Children = [NextStyle.Glyph(id + ".visibility.icon", shown ? "eye.slash" : "eye",
-                                size: style.SourceImageSize)],
+                                imageScale: NextStyle.SourceImageScale)],
                         },
                     ],
                 },

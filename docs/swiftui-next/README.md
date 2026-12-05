@@ -26,10 +26,10 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.20.nupkg`
-(runtime commit `ab2c1dea`). Its SHA-256 is
-`b4f24d23d9ff466451204c7d5b7d19d69fbedd572a8b90a8a23d48f3ee6427e9`.
-Status on `.20`: progress — not accepted (see parity "Package `.20` pairs").
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.28.nupkg`
+(runtime commit `d3fc7ab`). Its SHA-256 is
+`4647d4228fd918d60e92ad9594195dbd650476c4f0052efbeedf900ab7b4f281`.
+Status on `.28`: progress — not accepted.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -140,11 +140,18 @@ Study statistics (found in the dashboard statistics port,
    adaptive `Surface` with a width threshold.
 6. Symbol image scale. The old shim draws `Image(systemName:)` with
    `.imageScale(.large)` at the body font
-   (`MicrosoftSwiftUIShim/SwiftUINode.swift:2082-2090`). Next `Symbol` has no
-   image scale. Next uses a fixed size (17 x 1.3 x the Dynamic Type scale) for
-   the Numbers title glyph and the number-card glyphs. Need:
-   `Symbol.ImageScale` ("small", "medium", "large") relative to the
-   environment font.
+   (`MicrosoftSwiftUIShim/SwiftUINode.swift:2082-2090`). Closed in
+   `0.2.0-next.20261204.28` (runtime commit `d3fc7ab`): the inline-message
+   icon, the Numbers glyphs, the brand glyph and the eye icon set
+   `Symbol.ImageScale = "large"` (`NextStyle.SourceImageScale`) with no fixed
+   size.
+7. Prominent label color. Source `NativeForm.Prominent`
+   (`Styling/NativeForm.cs:146-152`) draws an OnPrimary label. Closed in
+   `.28`: `NextStyle.Prominent` is one `borderedProminent` `ActionButton` with
+   `ForegroundLight` / `ForegroundDark` = OnPrimary. The Minimal Pairs Check
+   Answer, Replay and Done buttons and the empty Vocabulary Add your first word
+   button use the source's Bootstrap `PrimaryButton` / `LabelButton`
+   (`NextStyle.Button`), not `Prominent`.
 
 Future runtime change (watch item): the runtime ignores `Alignment = "top"`
 on a horizontal `Surface`. The released source centres these rows, so the

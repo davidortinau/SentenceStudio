@@ -55,12 +55,6 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         return index < 0 ? 3 : index;
     }
 
-    // NEXT-RUNTIME-GAP (Symbol.ImageScale): a source Views.Image renders
-    // Image(systemName:).imageScale(.large) at the body font (old bridge SwiftUINode.swift symbolImage).
-    // Next has no image scale, so this is the body size (17) times the large scale (about 1.3),
-    // scaled by Dynamic Type.
-    internal double SourceImageSize => 17 * 1.3 * SourceUiLayout.DynamicTypeScale(dynamicType);
-
     // Source SourceUiStyle.TextScale: the system text size times the app's text size.
     internal double TextScale =>
         SourceUiLayout.DynamicTypeScale(dynamicType) * appearance.Selection.FontScale;
@@ -276,8 +270,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
                         Name = symbol,
                         ColorLight = text.Light,
                         ColorDark = text.Dark,
-                        // Source SourceUiMessages.Row: the icon is a Views.Image.
-                        Size = SourceImageSize,
+                        // Source SourceUiMessages.Row: the icon is a Views.Image (large image scale).
+                        ImageScale = SourceImageScale,
                         AccessibilityText = localized?.Invoke(label) ?? string.Empty,
                     },
                     Text(key + ".text", message, compact ? SourceTextRole.Body2 : SourceTextRole.Body1,
@@ -476,40 +470,31 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
 
     /// <summary>
     /// Source NativeForm.Prominent (Styling/NativeForm.cs:146-152): a borderedProminent button
-    /// tinted Primary with an OnPrimary label. NEXT-RUNTIME-GAP (ActionButton label colour): the
-    /// .25 runtime's nextButtonLabel draws an enabled borderedProminent ActionButton label white,
-    /// so the enabled button draws its title as an OnPrimary StyledText child. Disabled, the
-    /// ActionButton keeps the system's dimmed label, as the source's disabled button has.
+    /// tinted Primary with an OnPrimary label. Disabled, it keeps the system's dimmed label.
     /// </summary>
-    internal static Element Prominent(string key, string title, bool enabled, Action action) => enabled
-        ? new Button(key)
-        {
-            Style = "borderedProminent",
-            TintLight = NextRoles.Primary,
-            TintDark = NextRoles.Primary,
-            Action = action,
-            Children = [new StyledText(key + ".title")
-            {
-                Value = title,
-                ColorLight = NextRoles.OnPrimary,
-                ColorDark = NextRoles.OnPrimary,
-            }],
-        }
-        : new ActionButton(key)
-        {
-            Title = title,
-            Style = "borderedProminent",
-            IsEnabled = false,
-            Action = action,
-        };
+    internal static ActionButton Prominent(string key, string title, bool enabled, Action action) => new(key)
+    {
+        Title = title,
+        Style = "borderedProminent",
+        TintLight = NextRoles.Primary,
+        TintDark = NextRoles.Primary,
+        ForegroundLight = NextRoles.OnPrimary,
+        ForegroundDark = NextRoles.OnPrimary,
+        IsEnabled = enabled,
+        Action = action,
+    };
+
+    /// <summary>The image scale of a source Views.Image: the old bridge draws it large at the body font.</summary>
+    internal const string SourceImageScale = "large";
 
     internal static Symbol Glyph(string key, string name, string role = NextRoles.Primary,
-        double size = 0) => new(key)
+        double size = 0, string imageScale = "") => new(key)
     {
         Name = name,
         ColorLight = role,
         ColorDark = role,
         Size = size,
+        ImageScale = imageScale,
     };
 
     /// <summary>

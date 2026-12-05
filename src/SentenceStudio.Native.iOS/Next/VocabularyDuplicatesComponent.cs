@@ -100,24 +100,26 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         {
             rows.Add(style.Text(Prefix + ".summary",
                 Format(text, "Vocabulary_DuplicatesSafeSummary", panel.MergeAllCopyCount), SourceTextRole.Body1));
-            rows.Add(NextStyle.CenteredRow(Prefix + ".mergeall.row", new ActionButton(Prefix + ".mergeall")
-            {
-                Title = Format(text, "Vocabulary_DuplicatesMergeAll", panel.MergeAllCopyCount),
-                Style = "borderedProminent",
-                Action = () => controller.RunVocabulary(browser.MergeAllDuplicatesAsync),
-            }));
+            rows.Add(NextStyle.CenteredRow(Prefix + ".mergeall.row", NextStyle.Prominent(Prefix + ".mergeall",
+                Format(text, "Vocabulary_DuplicatesMergeAll", panel.MergeAllCopyCount), true,
+                () => controller.RunVocabulary(browser.MergeAllDuplicatesAsync))));
         }
         else if (!panel.Running && panel.Groups.Count > 0)
             rows.Add(style.Text(Prefix + ".summary", text("Vocabulary_DuplicatesNothingSafe"),
                 SourceTextRole.Body1));
         // Resolve with AI: prominent unless Merge all already is.
         if (panel.CanResolveWithAi)
-            rows.Add(NextStyle.CenteredRow(Prefix + ".resolveai.row", new ActionButton(Prefix + ".resolveai")
-            {
-                Title = text("Vocabulary_DuplicatesResolveWithAi"),
-                Style = panel.CanMergeAll ? "bordered" : "borderedProminent",
-                Action = () => controller.RunVocabulary(browser.ResolveDuplicatesWithAiAsync),
-            }));
+        {
+            Action resolve = () => controller.RunVocabulary(browser.ResolveDuplicatesWithAiAsync);
+            rows.Add(NextStyle.CenteredRow(Prefix + ".resolveai.row", panel.CanMergeAll
+                ? new ActionButton(Prefix + ".resolveai")
+                {
+                    Title = text("Vocabulary_DuplicatesResolveWithAi"),
+                    Style = "bordered",
+                    Action = resolve,
+                }
+                : NextStyle.Prominent(Prefix + ".resolveai", text("Vocabulary_DuplicatesResolveWithAi"), true, resolve)));
+        }
         if (!panel.Running)
             for (var index = 0; index < panel.Results.Count; index++)
                 rows.Add(style.Text($"{Prefix}.result.{index}", panel.Results[index], SourceTextRole.Body1));

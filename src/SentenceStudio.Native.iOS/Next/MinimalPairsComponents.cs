@@ -684,22 +684,15 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                 Spacing = 12,
                 Children =
                 [
-                    new ActionButton(NativeMinimalPairsAccess.Replay)
-                    {
-                        Title = Text(NativeMinimalPairsText.Replay),
-                        Symbol = "speaker.wave.2",
-                        Style = "bordered",
-                        IsEnabled = session.CanReplay,
-                        AccessibilityText = Text(NativeMinimalPairsText.Replay),
-                        Action = () => controller.RunPairs((presenter, token) => presenter.ReplayAsync(token)),
-                    },
-                    new ActionButton(NativeMinimalPairsAccess.CheckAnswer)
-                    {
-                        Title = Text(NativeMinimalPairsText.CheckAnswer),
-                        Style = "borderedProminent",
-                        IsEnabled = session.CanCheck,
-                        Action = () => controller.RunPairs((presenter, token) => presenter.CheckAnswerAsync(token)),
-                    },
+                    // Source MinimalPairsScreen.cs:660-667: a filled-secondary and a primary
+                    // Bootstrap button with SetCustomButtonAvailability.
+                    style.Button(NativeMinimalPairsAccess.Replay, Text(NativeMinimalPairsText.Replay),
+                        () => controller.RunPairs((presenter, token) => presenter.ReplayAsync(token)),
+                        NextButtonRole.Secondary, session.CanReplay, symbol: "speaker.wave.2",
+                        accessibilityText: Text(NativeMinimalPairsText.Replay), customAvailability: true),
+                    style.Button(NativeMinimalPairsAccess.CheckAnswer, Text(NativeMinimalPairsText.CheckAnswer),
+                        () => controller.RunPairs((presenter, token) => presenter.CheckAnswerAsync(token)),
+                        NextButtonRole.Primary, session.CanCheck, customAvailability: true),
                 ],
             }],
         };
@@ -826,13 +819,10 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
         };
         yield return new Section(NativeMinimalPairsAccess.Summary + ".actions")
         {
-            Children = [new ActionButton(NativeMinimalPairsAccess.Done)
-            {
-                Title = Text(NativeMinimalPairsText.Done),
-                Style = "borderedProminent",
-                FullWidth = true,
-                Action = () => controller.RunPairs((presenter, token) => presenter.BackToListAsync(token)),
-            }],
+            // Source MinimalPairsScreen.cs:764-767: a centred Bootstrap primary button.
+            Children = [NextStyle.CenteredRow(NativeMinimalPairsAccess.Done + ".row",
+                style.Button(NativeMinimalPairsAccess.Done, Text(NativeMinimalPairsText.Done),
+                    () => controller.RunPairs((presenter, token) => presenter.BackToListAsync(token))))],
         };
     }
 }

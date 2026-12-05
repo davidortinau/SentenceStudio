@@ -201,11 +201,12 @@ public sealed class NativeNextSlice1FixContractTests
     public void SignInSubmit_IsPrimaryTintedWithAnOnPrimaryLabel()
     {
         var style = Source("Next/NextStyle.cs");
-        var prominent = SourceSlice.Between(style, "internal static Element Prominent(", "internal static Symbol Glyph(");
+        var prominent = SourceSlice.Between(style, "internal static ActionButton Prominent(", "internal const string SourceImageScale");
+        Assert.Contains("Style = \"borderedProminent\",", prominent);
         Assert.Contains("TintLight = NextRoles.Primary,", prominent);
-        Assert.Contains("ColorLight = NextRoles.OnPrimary,", prominent);
-        Assert.Contains("ColorDark = NextRoles.OnPrimary,", prominent);
-        Assert.Contains("IsEnabled = false,", prominent);
+        Assert.Contains("ForegroundLight = NextRoles.OnPrimary,", prominent);
+        Assert.Contains("ForegroundDark = NextRoles.OnPrimary,", prominent);
+        Assert.Contains("IsEnabled = enabled,", prominent);
         Assert.Contains("NextStyle.Prominent(NativeAccess.SignIn,", Source("Next/SignInComponent.cs"));
     }
 
@@ -224,15 +225,17 @@ public sealed class NativeNextSlice1FixContractTests
     }
 
     [Fact]
-    public void SourceImages_UseTheLargeImageScaleSize()
+    public void SourceImages_UseTheLargeImageScale()
     {
         var style = Source("Next/NextStyle.cs");
-        Assert.Contains("internal double SourceImageSize => 17 * 1.3 * SourceUiLayout.DynamicTypeScale(dynamicType);", style);
-        Assert.Contains("Size = SourceImageSize,", style);
+        Assert.DoesNotContain("SourceImageSize", style);
+        Assert.Contains("internal const string SourceImageScale = \"large\";", style);
+        Assert.Contains("ImageScale = SourceImageScale,", style);
         var parts = Source("Next/AccountComponents.cs");
-        Assert.Contains("\"translate\", NextRoles.Text, style.SourceImageSize)", parts);
-        Assert.Contains("size: style.SourceImageSize)", SourceSlice.Between(parts,
+        Assert.Contains("\"translate\", NextRoles.Text, imageScale: NextStyle.SourceImageScale)", parts);
+        Assert.Contains("imageScale: NextStyle.SourceImageScale)", SourceSlice.Between(parts,
             "internal static LabeledContent SecretField(", "internal static LabeledContent Field("));
+        Assert.DoesNotContain("SourceImageSize", Source("Next/DashboardStatistics.cs"));
     }
 
     [Fact]
@@ -261,6 +264,10 @@ public sealed class NativeNextSlice1FixContractTests
     [InlineData("Next/OnboardingComponent.cs", "Prominent(\"native.onboarding.finish.starter\"")]
     [InlineData("Next/OnboardingComponent.cs", "Prominent(\"native.onboarding.next\"")]
     [InlineData("Next/ReadinessComponent.cs", "Prominent(\"native.auth.sync.retry\"")]
+    [InlineData("Next/SamSettingsComponent.cs", "Prominent(id,")]
+    [InlineData("Next/VocabularyDuplicatesComponent.cs", "Prominent(Prefix + \".mergeall\"")]
+    [InlineData("Next/VocabularyWordComponent.cs", "Prominent(id + \".keep\"")]
+    [InlineData("Next/VocabularyWordComponent.cs", "Prominent(id + \".save\"")]
     public void SourceProminentButtons_UseTheOnPrimaryLabel(string file, string marker)
     {
         var source = Source(file);
@@ -268,6 +275,17 @@ public sealed class NativeNextSlice1FixContractTests
         var at = source.IndexOf(marker, StringComparison.Ordinal);
         Assert.True(at > 0, $"{marker} not found in {file}");
         Assert.Contains("NextStyle.Prominent(", source[Math.Max(0, at - 60)..(at + marker.Length)]);
+    }
+
+    [Theory]
+    [InlineData("Next/MinimalPairsComponents.cs", "style.Button(NativeMinimalPairsAccess.CheckAnswer,")]
+    [InlineData("Next/MinimalPairsComponents.cs", "style.Button(NativeMinimalPairsAccess.Done,")]
+    [InlineData("Next/VocabularyListComponent.cs", "style.Button(Prefix + \".empty.add\",")]
+    public void SourcePrimaryButtons_UseTheBootstrapButton(string file, string marker)
+    {
+        var source = Source(file);
+        Assert.DoesNotContain("Style = \"borderedProminent\"", source);
+        Assert.Contains(marker, source);
     }
 
     [Fact]

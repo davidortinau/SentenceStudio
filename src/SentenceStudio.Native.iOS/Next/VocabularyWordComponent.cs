@@ -507,13 +507,9 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                     [
                         .. badges,
                         new Spacer(id + ".spacer"),
-                        new ActionButton(id + ".keep")
-                        {
-                            Title = text("RefSentences_Keep"),
-                            Style = "borderedProminent",
-                            IsEnabled = !writeLocked && VocabularyExamplesState.CanKeep(examples.Writing, suggestion),
-                            Action = () => controller.RunVocabulary(() => browser.KeepSuggestionAsync(suggestion.Key)),
-                        },
+                        NextStyle.Prominent(id + ".keep", text("RefSentences_Keep"),
+                            !writeLocked && VocabularyExamplesState.CanKeep(examples.Writing, suggestion),
+                            () => controller.RunVocabulary(() => browser.KeepSuggestionAsync(suggestion.Key))),
                         new ActionButton(id + ".discard")
                         {
                             Title = text("RefSentences_Discard"),
@@ -629,13 +625,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                     IsEnabled = !locked && !examples.Writing,
                     Action = browser.CancelEditExample,
                 },
-                new ActionButton(id + ".save")
-                {
-                    Title = text("RefSentences_Save"),
-                    Style = "borderedProminent",
-                    IsEnabled = !locked && examples.CanSaveEdit,
-                    Action = () => controller.RunVocabulary(browser.SaveEditedExampleAsync),
-                },
+                NextStyle.Prominent(id + ".save", text("RefSentences_Save"), !locked && examples.CanSaveEdit,
+                    () => controller.RunVocabulary(browser.SaveEditedExampleAsync)),
             ],
         };
     }

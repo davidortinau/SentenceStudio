@@ -331,12 +331,9 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                     ? "Vocabulary_NoWordsYet" : "Vocabulary_NoMatchFilter"),
                 SourceTextRole.Body1, NextTextTone.Secondary);
             if (state.Catalog.Words.Count == 0)
-                yield return new ActionButton(Prefix + ".empty.add")
-                {
-                    Title = text("Vocabulary_AddFirstWord"),
-                    Style = "borderedProminent",
-                    Action = controller.AddVocabularyWord,
-                };
+                // Source VocabularyListView.cs:623: style.PrimaryButton, a Bootstrap primary button.
+                yield return NextStyle.CenteredRow(Prefix + ".empty.add.row",
+                    style.Button(Prefix + ".empty.add", text("Vocabulary_AddFirstWord"), controller.AddVocabularyWord));
             yield break;
         }
         foreach (var word in state.ShownWords)
