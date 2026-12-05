@@ -47,6 +47,21 @@ internal sealed partial class NextApplicationController
         Publish();
     }
 
+    /// <summary>The horizontal size class a split view reported ("compact" or "regular"), or null before the first report.</summary>
+    internal string? HorizontalSizeClass { get; private set; }
+
+    /// <summary>Source layouts branch on the horizontal size class (see NextSplitLayout.IsRegular).</summary>
+    internal bool IsRegularWidth =>
+        NextSplitLayout.IsRegular(HorizontalSizeClass, NativeDeviceIdiom.IsPhone, _viewportWidth);
+
+    internal void ChangeHorizontalSizeClass(string sizeClass)
+    {
+        if (sizeClass == HorizontalSizeClass)
+            return;
+        HorizontalSizeClass = sizeClass;
+        Publish();
+    }
+
     private void SetAppearance(AppearanceSelection selection)
     {
         if (_settings is not { } settings || SettingsPage != NativeSettingsPage.Appearance

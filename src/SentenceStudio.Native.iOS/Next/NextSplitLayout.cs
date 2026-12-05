@@ -22,14 +22,21 @@ internal static class NextSplitLayout
     internal const double SidebarIdealWidth = 320;
     internal const double SidebarMaxWidth = 400;
 
-    // Source SceneNavigation.ShowColumns: the content column is at most 560 wide with a place
-    // open, so a place page in it is never wider than the 768 point wide-browse width.
+    // Source SceneNavigation.ShowColumns:295-297: the content column is 240 (200-300) with
+    // nothing open and 380 (300-560) with a place open, so a place page in it is never wider
+    // than the 768 point wide-browse width.
+    internal const double ContentEmptyMinWidth = 200;
+    internal const double ContentEmptyIdealWidth = 240;
+    internal const double ContentEmptyMaxWidth = 300;
+    internal const double ContentMinWidth = 300;
+    internal const double ContentIdealWidth = 380;
     internal const double ContentMaxWidth = 560;
 
+    internal const string Compact = "compact";
+    internal const string Regular = "regular";
+
     // Apple's horizontal size classes: an iPad window narrower than this (Slide Over, the
-    // narrow Split View sizes) is compact. Waits for Next runtime: the horizontal size class
-    // (SwiftUI @Environment(\.horizontalSizeClass)); the window width and the device idiom
-    // stand in for it.
+    // narrow Split View sizes) is compact. Used only before a split view reports the size class.
     internal const double RegularMinWidth = 678;
 
     /// <summary>The detail column's root level: 0 when the first page starts in the detail column.</summary>
@@ -44,6 +51,14 @@ internal static class NextSplitLayout
         levels == 0 ? All
         : startsInDetail || fullScreen && levels > DetailRootIndex(startsInDetail) ? DetailOnly
         : DoubleColumn;
+
+    /// <summary>
+    /// Source OnVisibilityChanged: showing a column again (the sidebar button) ends full screen.
+    /// SwiftUI reports "automatic" after a detail-only change in a portrait split; that keeps
+    /// the detail column alone, so it does not end full screen.
+    /// </summary>
+    internal static bool EndsFullScreen(bool fullScreen, string reported) =>
+        fullScreen && reported is All or DoubleColumn;
 
     /// <summary>Source ShowColumns: in a compact width the deepest open level is on top.</summary>
     internal static string CompactColumn(int levels, bool startsInDetail) =>
@@ -67,7 +82,26 @@ internal static class NextSplitLayout
     internal static int LevelsForDetailPath(int detailPath, int levels, bool startsInDetail) =>
         Math.Min(levels, DetailRootIndex(startsInDetail) + 1 + Math.Max(0, detailPath));
 
-    /// <summary>The source sizes by the horizontal size class; a phone is compact here.</summary>
+    /// <summary>Source ShowColumns: the content column width (min, ideal, max) for the open levels.</summary>
+    internal static (double Min, double Ideal, double Max) ContentColumnWidth(int levels) =>
+        levels == 0
+            ? (ContentEmptyMinWidth, ContentEmptyIdealWidth, ContentEmptyMaxWidth)
+            : (ContentMinWidth, ContentIdealWidth, ContentMaxWidth);
+
+    /// <summary>
+    /// The source sizes by the horizontal size class. A split view reports it
+    /// (SplitView.HorizontalSizeClassChanged); before the first report the device idiom and the
+    /// window width stand in, and a phone is compact.
+    /// </summary>
+    internal static bool IsRegular(string? reportedSizeClass, bool isPhone, double windowWidth) =>
+        reportedSizeClass switch
+        {
+            Regular => true,
+            Compact => false,
+            _ => IsRegularWidth(isPhone, windowWidth),
+        };
+
+    /// <summary>The window-width estimate of the horizontal size class; a phone is compact here.</summary>
     internal static bool IsRegularWidth(bool isPhone, double windowWidth) =>
         !isPhone && windowWidth >= RegularMinWidth;
 
@@ -76,6 +110,6 @@ internal static class NextSplitLayout
     /// page's own width). Beside the sidebar it is the content column, at most 560 points.
     /// Waits for Next runtime: a view width report (SwiftUI onGeometryChange) for the column.
     /// </summary>
-    internal static double PlacePageWidth(bool isPhone, double windowWidth) =>
-        IsRegularWidth(isPhone, windowWidth) ? Math.Min(windowWidth, ContentMaxWidth) : windowWidth;
+    internal static double PlacePageWidth(bool regular, double windowWidth) =>
+        regular ? Math.Min(windowWidth, ContentMaxWidth) : windowWidth;
 }

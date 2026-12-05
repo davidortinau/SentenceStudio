@@ -69,8 +69,39 @@ public sealed class NativeNextSplitLayoutTests
         bool regular, double expectedWidth)
     {
         Assert.Equal(regular, NextSplitLayout.IsRegularWidth(isPhone, window));
-        Assert.Equal(expectedWidth, NextSplitLayout.PlacePageWidth(isPhone, window));
+        Assert.Equal(regular, NextSplitLayout.IsRegular(null, isPhone, window));
+        Assert.Equal(expectedWidth, NextSplitLayout.PlacePageWidth(regular, window));
     }
+
+    [Theory]
+    // The reported size class wins over the window-width estimate: a compact iPad window
+    // wider than 678 points (a Split View half in landscape) and a regular width on any device.
+    [InlineData("compact", false, 1210, false)]
+    [InlineData("regular", false, 375, true)]
+    [InlineData("regular", true, 393, true)]
+    // An unknown or empty report falls back to the estimate.
+    [InlineData("", false, 834, true)]
+    [InlineData("other", true, 932, false)]
+    public void TheReportedSizeClassChoosesRegularOrCompact(string reported, bool isPhone, double window, bool expected) =>
+        Assert.Equal(expected, NextSplitLayout.IsRegular(reported, isPhone, window));
+
+    [Theory]
+    // Source SceneNavigation.ShowColumns:295-297: 240 (200-300) with nothing open, else 380 (300-560).
+    [InlineData(0, 200, 240, 300)]
+    [InlineData(1, 300, 380, 560)]
+    [InlineData(3, 300, 380, 560)]
+    public void TheContentColumnHasTheSourceWidthForTheOpenLevels(int levels, double min, double ideal, double max) =>
+        Assert.Equal((min, ideal, max), NextSplitLayout.ContentColumnWidth(levels));
+
+    [Theory]
+    [InlineData(true, "all", true)]
+    [InlineData(true, "doubleColumn", true)]
+    // A portrait split reports "automatic" right after it goes detail-only.
+    [InlineData(true, "automatic", false)]
+    [InlineData(true, "detailOnly", false)]
+    [InlineData(false, "all", false)]
+    public void OnlyAShownColumnEndsFullScreen(bool fullScreen, string reported, bool expected) =>
+        Assert.Equal(expected, NextSplitLayout.EndsFullScreen(fullScreen, reported));
 
     [Fact]
     public void ThePlaceGridHasTheSourceSingleColumnBesideTheSidebar()
@@ -78,9 +109,9 @@ public sealed class NativeNextSplitLayoutTests
         // Source BrowserPage: the page's own width chooses the grid; the content column is
         // never 768 points wide, so the iPad grid is one column, and a phone keeps its columns.
         Assert.Equal(1, SentenceStudio.Native.iOS.Styling.SourceUiLayout.ResourceColumns(
-            NextSplitLayout.PlacePageWidth(isPhone: false, windowWidth: 1210)));
+            NextSplitLayout.PlacePageWidth(regular: true, windowWidth: 1210)));
         Assert.Equal(SentenceStudio.Native.iOS.Styling.SourceUiLayout.ResourceColumns(932),
             SentenceStudio.Native.iOS.Styling.SourceUiLayout.ResourceColumns(
-                NextSplitLayout.PlacePageWidth(isPhone: true, windowWidth: 932)));
+                NextSplitLayout.PlacePageWidth(regular: false, windowWidth: 932)));
     }
 }

@@ -42,6 +42,10 @@ internal sealed class NextAppComponent : Component, IDisposable
     private bool _libraryPinRestored;
     private string? _libraryReportedVisibility;
     private string? _libraryReportedCompactColumn;
+    private bool _libraryFullScreen;
+    // The columns SwiftUI showed when the person left full screen (the sidebar button), kept
+    // until the open levels change, as the source does not set the columns again until then.
+    private (int Levels, string Visibility)? _libraryShownColumns;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -548,28 +552,44 @@ internal sealed class NextAppComponent : Component, IDisposable
         Element content = !startsInDetail && shown > 0
             ? path[0]
             : ColumnPlaceholder("native.library.content.placeholder", text("Library_ChooseSection"));
+        // Source SceneNavigation.RemoveLast: closing the detail column's root ends full screen.
+        var detailOpen = !startsInDetail && shown > detailRoot;
+        if (!detailOpen)
+            _libraryFullScreen = false;
+        if (_libraryShownColumns is { } kept && (kept.Levels != shown || _libraryFullScreen))
+            _libraryShownColumns = null;
         Element detail = shown > detailRoot
-            ? path[detailRoot]
+            ? detailOpen ? WithFullScreenButton(path[detailRoot]) : path[detailRoot]
             : ColumnPlaceholder("native.library.detail.placeholder", text("Library_ChooseItem"));
-        // Waits for Next runtime: a content column width (SwiftUI navigationSplitViewColumnWidth
-        // on the content column). The source content column is 240 (200-300) with nothing open
-        // and 380 (300-560) with a place open; Next lets SwiftUI choose it.
-        // Waits for Next runtime: a toolbar item hidden in a compact width (SwiftUI
-        // horizontalSizeClass). The source detail column's Full Screen button is not here.
+        var contentWidth = NextSplitLayout.ContentColumnWidth(shown);
         return new SplitView("native.library.split")
         {
             ColumnVisibility = _libraryReportedVisibility
-                ?? NextSplitLayout.Visibility(shown, startsInDetail, fullScreen: false),
+                ?? _libraryShownColumns?.Visibility
+                ?? NextSplitLayout.Visibility(shown, startsInDetail, _libraryFullScreen),
             PreferredCompactColumn = _libraryReportedCompactColumn
                 ?? NextSplitLayout.CompactColumn(shown, startsInDetail),
             SidebarToggleHidden = shown == 0,
             SidebarMinWidth = NextSplitLayout.SidebarMinWidth,
             SidebarIdealWidth = NextSplitLayout.SidebarIdealWidth,
             SidebarMaxWidth = NextSplitLayout.SidebarMaxWidth,
+            // Source SceneNavigation.ShowColumns:295-297.
+            ContentMinWidth = contentWidth.Min,
+            ContentIdealWidth = contentWidth.Ideal,
+            ContentMaxWidth = contentWidth.Max,
+            HorizontalSizeClassChanged = _controller.ChangeHorizontalSizeClass,
             // Source OnVisibilityChanged: with nothing open the sidebar has no button, so when the
             // system tucks it away it comes straight back (once), after SwiftUI's own update.
+            // Leaving the detail-only view (the sidebar button) ends full screen.
             VisibilityChanged = visibility =>
             {
+                if (NextSplitLayout.EndsFullScreen(_libraryFullScreen, visibility))
+                {
+                    _libraryFullScreen = false;
+                    _libraryShownColumns = (shown, visibility);
+                    Render("library-split");
+                    return;
+                }
                 if (shown == 0 && visibility != NextSplitLayout.All && !_libraryPinRestored)
                 {
                     _libraryPinRestored = true;
@@ -628,6 +648,43 @@ internal sealed class NextAppComponent : Component, IDisposable
     }
 
     private enum LibraryPlace { Resources, Vocabulary, Skills, Pairs }
+
+    // Source SceneNavigation.WithFullScreenButton:140-170: the detail column's root page gets a
+    // Full Screen button, left out in a compact width, that hides the sidebar and the content
+    // column so the item fills the window, and brings them back. It shows the state it would
+    // change. The keys stay the same on every render.
+    private Toolbar WithFullScreenButton(Element page)
+    {
+        var text = NextApplicationController.Text;
+        return new Toolbar("native.library.fullscreen.toolbar")
+        {
+            Children =
+            [
+                page,
+                new ToolbarItem("native.library.fullscreen.item")
+                {
+                    Placement = "primaryAction",
+                    HiddenInCompactWidth = true,
+                    Children =
+                    [
+                        new ActionButton("native.library.fullscreen")
+                        {
+                            Title = text(_libraryFullScreen ? "Library_ExitFullScreen" : "Library_FullScreen"),
+                            Symbol = _libraryFullScreen
+                                ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                            TintLight = NextRoles.Primary,
+                            TintDark = NextRoles.Primary,
+                            Action = () =>
+                            {
+                                _libraryFullScreen = !_libraryFullScreen;
+                                Render("library-fullscreen");
+                            },
+                        },
+                    ],
+                },
+            ],
+        };
+    }
 
     // Source sidebar selection: true while any Library page is open.
     private bool HasLibraryPage => _controller.ImportContent is not null || _controller.YouTubeImport is not null
@@ -802,6 +859,7 @@ internal sealed class NextAppComponent : Component, IDisposable
             SidebarMinWidth = NextSplitLayout.SidebarMinWidth,
             SidebarIdealWidth = NextSplitLayout.SidebarIdealWidth,
             SidebarMaxWidth = NextSplitLayout.SidebarMaxWidth,
+            HorizontalSizeClassChanged = _controller.ChangeHorizontalSizeClass,
             // Source OnSettingsCompactColumnChanged: back to the list closes the page.
             CompactColumnChanged = column =>
             {
@@ -846,15 +904,14 @@ internal sealed class NextAppComponent : Component, IDisposable
         };
     }
 
-    // Source SettingsDetailPlaceholder.OnAppear: with the page column beside the list, Settings
-    // opens on Profile. Waits for Next runtime: the horizontal size class and an appear event
-    // (SwiftUI horizontalSizeClass, onAppear); the device idiom and the window width stand in,
-    // and the tab change is the moment the empty column comes into view.
+    // Source SettingsDetailPlaceholder.OnAppear: with the page column beside the list (a regular
+    // size class), Settings opens on Profile. Waits for Next runtime: an appear event (SwiftUI
+    // onAppear); the tab change is the moment the empty column comes into view.
     private void SelectTab(string tab)
     {
         _controller.SelectTab(tab);
         if (_controller.SelectedTab == NextApplicationController.SettingsTab && _controller.SettingsPage is null
-            && NextSplitLayout.IsRegularWidth(NativeDeviceIdiom.IsPhone, _controller.Style.ViewportWidth))
+            && _controller.IsRegularWidth)
             _controller.OpenProfile();
     }
 

@@ -133,7 +133,10 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         TitleDisplayMode = "inline",
         // Source LearningResourceView.cs:228 (NativeForm.Page): a drag of the rows puts the keyboard away.
         ScrollDismissesKeyboard = "interactively",
+        // Source SwiftUINode tab bar rule: a page in a split column keeps the tab bar in a
+        // regular width; the collapsed compact stack (a phone) hides it.
         TabBarHidden = true,
+        TabBarHiddenOnlyInCompactWidth = true,
         BackgroundLight = NextRoles.Page,
         BackgroundDark = NextRoles.Page,
         RowBackgroundLight = NextRoles.Card,

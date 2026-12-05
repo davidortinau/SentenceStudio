@@ -197,10 +197,10 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
             rows.Add(new VGrid(Prefix + ".grid")
             {
                 // Source BrowserPage.EffectiveWidth: the page's own width. Beside the Library
-                // sidebar it is the content column (at most 560), so the iPad grid has the
-                // source's one column; a phone uses the window width as before.
+                // sidebar (a regular size class) it is the content column (at most 560), so the iPad
+                // grid has the source's one column; a compact width uses the window width.
                 Columns = SourceUiLayout.ResourceColumns(
-                    NextSplitLayout.PlacePageWidth(NativeDeviceIdiom.IsPhone, style.ViewportWidth)),
+                    NextSplitLayout.PlacePageWidth(controller.IsRegularWidth, style.ViewportWidth)),
                 Spacing = SourceUiLayout.ItemGap,
                 RowSpacing = SourceUiLayout.ItemGap,
                 Children = [.. Items(state).Select(item => Row(item, resources, text, list: false))],
