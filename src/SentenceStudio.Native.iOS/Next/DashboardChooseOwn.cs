@@ -251,7 +251,9 @@ internal static class DashboardChooseOwn
                     Style = "plain",
                     FlexibleWidth = true,
                     MinHeight = SourceUiLayout.MinimumTouchHeight,
-                    AccessibilityText = Text(expanded ? "Dashboard_InsightExpanded" : "Dashboard_InsightCollapsed"),
+                    // Source PlanInsightView: the button reads its title, then the chevron's state.
+                    AccessibilityText = Text("Dashboard_TodaysInsight") + ", "
+                        + Text(expanded ? "Dashboard_InsightExpanded" : "Dashboard_InsightCollapsed"),
                     Action = controller.ToggleInsight,
                     Children =
                     [
@@ -264,9 +266,16 @@ internal static class DashboardChooseOwn
                             Children =
                             [
                                 NextStyle.Glyph("native.plan.insight.symbol", "lightbulb"),
-                                style.Text("native.plan.insight.title", Text("Dashboard_TodaysInsight"),
-                                    SourceTextRole.Body2),
-                                new Spacer("native.plan.insight.spacer"),
+                                // Source: the title is flexible width (no spacer), so it takes the
+                                // free width before the symbols and stays on one line.
+                                new Surface("native.plan.insight.titlebox")
+                                {
+                                    FlexibleWidth = true,
+                                    FrameAlignment = "leading",
+                                    LayoutPriority = 1,
+                                    Children = [style.Text("native.plan.insight.title",
+                                        Text("Dashboard_TodaysInsight"), SourceTextRole.Body2)],
+                                },
                                 NextStyle.Glyph("native.plan.insight.chevron",
                                     expanded ? "chevron.up" : "chevron.down", NextRoles.Text),
                             ],

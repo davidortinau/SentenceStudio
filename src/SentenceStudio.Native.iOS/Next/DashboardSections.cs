@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Services.Progress;
 
@@ -126,7 +127,7 @@ internal static class DashboardSections
         {
             var streak = new List<Element>
             {
-                new Surface("native.plan.streak")
+                new Surface("native.plan.streak.badge")
                 {
                     PaddingTop = 4,
                     PaddingBottom = 4,
@@ -135,7 +136,7 @@ internal static class DashboardSections
                     CornerRadius = style.Appearance.BootstrapRadius,
                     FillLight = "#FFC233",
                     FillDark = "#FFC233",
-                    Children = [style.Text("native.plan.streak.text", Format("Dashboard_DayStreak", state.CurrentStreak),
+                    Children = [style.Text("native.plan.streak", Format("Dashboard_DayStreak", state.CurrentStreak),
                         SourceTextRole.Badge, color: new("#212529", "#212529"))],
                 },
             };
@@ -155,8 +156,10 @@ internal static class DashboardSections
             style.Text("native.plan.progress.count", Format("Dashboard_ProgressCounts", state.CompletedCount,
                 state.TotalCount, state.MinutesSpent, state.EstimatedTotalMinutes), SourceTextRole.Small,
                 NextTextTone.Secondary),
-            new Progress("native.plan.progress.bar")
+            // Waits for Next runtime: a track colour (source WithProgressTrackColor); see F-16.
+            new Progress("native.plan.progress.track")
             {
+                AccessibilityText = Text("Dashboard_TodaysProgress"),
                 Value = Math.Clamp(state.CompletedCount, 0, Math.Max(1, state.TotalCount)),
                 Total = Math.Max(1, state.TotalCount),
                 TintLight = NextRoles.Success,
@@ -276,6 +279,9 @@ internal static class DashboardSections
             Style = "plain",
             IsEnabled = enabled,
             DisabledOpacity = 0.5,
+            // Source PlanCardView: one spoken name, "title. metadata[. completed]".
+            AccessibilityText = NativeDashboardCardAccessibility.Label(name, metadata,
+                card.IsCompleted ? Text("PlanSummary_Completed") : null),
             Action = action,
             Children =
             [
