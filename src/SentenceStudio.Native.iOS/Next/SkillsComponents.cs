@@ -70,6 +70,11 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             NavigationSubtitle = Subtitle(state, ready, text),
             // Source BrowserPage.PageSearch: the system search field, one outline in every state.
             SearchEnabled = true,
+            // Source BrowserPage.SingleColumn: a plain native List, its search in the bottom
+            // bar with the toolbar kept usable while searching.
+            ListStyle = "plain",
+            SearchPlacement = "bottomBar",
+            SearchKeepsToolbar = true,
             SearchText = state.Search,
             SearchPrompt = text("Common_Search"),
             SearchChanged = skills.SetSearch,
@@ -182,7 +187,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             lines.Add(new Caption(id + ".description") { Value = profile.Description });
         var appearance = controller.Appearance;
         // Source Views.SwipeRow: Delete is red, not destructive, because it asks first; no
-        // action runs on a full swipe. The buttons are "{id}.swipe.{action}".
+        // action runs on a full swipe. The buttons keep the source IDs "{id}.{action}".
         return new Button(id)
         {
             AccessibilityText = string.IsNullOrEmpty(profile.Description) ? title
@@ -193,6 +198,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
                 {
                     Identifier = "delete",
                     Title = text("Common_Delete"),
+                    AutomationId = id + ".delete",
                     Symbol = "trash",
                     TintLight = appearance.DangerButtonFill.Light,
                     TintDark = appearance.DangerButtonFill.Dark,
@@ -202,6 +208,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
                     {
                         Identifier = "restore",
                         Title = text("Skills_Restore"),
+                        AutomationId = id + ".restore",
                         Symbol = "arrow.uturn.backward",
                         TintLight = appearance.Primary.Light,
                         TintDark = appearance.Primary.Dark,
@@ -210,6 +217,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
                     {
                         Identifier = "archive",
                         Title = text("Skills_Archive"),
+                        AutomationId = id + ".archive",
                         Symbol = "archivebox",
                         TintLight = appearance.Accent.Light,
                         TintDark = appearance.Accent.Dark,
@@ -341,6 +349,8 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
                         Value = state.Title,
                         IsEnabled = !busy,
                         Changed = skills.SetTitle,
+                        TextAlignment = "trailing",
+                        SubmitBehavior = "dismiss",
                     }],
                 },
             };

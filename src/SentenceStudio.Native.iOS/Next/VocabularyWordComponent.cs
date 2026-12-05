@@ -310,6 +310,9 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                 Value = value,
                 IsEnabled = !state.Saving,
                 Changed = changed => browser.ChangeDraft(property, changed),
+                // Source LabeledContent rows: the value at the row's end.
+                TextAlignment = "trailing",
+                SubmitBehavior = "dismiss",
             }],
         };
 
@@ -850,7 +853,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                 });
                 continue;
             }
-            // Source Views.SwipeRow: swipe left to remove the word from it ("{id}.swipe.remove"),
+            // Source Views.SwipeRow: swipe left to remove the word from it ("{id}.remove"),
             // not while saving.
             var resourceId = resource.Id;
             SwipeAction[] remove = state.Saving ? [] :
@@ -858,6 +861,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                 new SwipeAction
                 {
                     Identifier = "remove",
+                    AutomationId = id + ".remove",
                     Title = string.Format(CultureInfo.CurrentCulture,
                         text("VocabWordEdit_RemoveFromResource"), resource.Title),
                     Symbol = "minus.circle",

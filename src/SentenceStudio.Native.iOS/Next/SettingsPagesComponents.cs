@@ -271,7 +271,10 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
     private static LabeledContent DisabledSecret(string id, string label, string placeholder) => new(id + ".row")
     {
         Title = label,
-        Children = [new SecureField(id) { Placeholder = placeholder, Value = string.Empty, IsEnabled = false }],
+        Children = [new SecureField(id)
+        {
+            Placeholder = placeholder, Value = string.Empty, IsEnabled = false, TextAlignment = "trailing",
+        }],
     };
 
     /// <summary>Source SettingsView.SignOut: the destructive row, off while the profile saves.</summary>

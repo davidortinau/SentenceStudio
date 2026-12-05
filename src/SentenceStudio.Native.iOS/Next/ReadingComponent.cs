@@ -9,10 +9,6 @@ namespace SentenceStudio.Native.iOS.Next;
 // The Reading page. Texts and automation IDs match the old head's ReadingScreen.
 // The passage wraps in one Flow on a Scroll and the transport footer is pinned in a BottomInset,
 // as in the source. Waits for Next runtime (each part has an interim form here):
-// - scroll-to an anchor for the current sentence;
-// - an underline on StyledText for vocabulary words (they keep the primary colour and weight);
-// - a toast for success notices (an inline alert);
-// - the double-tap "play from sentence" accessibility action;
 // - the viewport width for the wide-screen font size slider (not shown, as on a phone).
 internal sealed class ReadingComponent : Component, INextActivity
 {
@@ -20,6 +16,7 @@ internal sealed class ReadingComponent : Component, INextActivity
     private readonly NextActivityHost _host;
     private readonly NativeReadingPresenter _presenter;
     private NativeReadingState _state = new(NativePhase.Loading);
+    private long _toastClosedId;
 
     internal ReadingComponent(NextActivityHost host)
     {
@@ -83,7 +80,8 @@ internal sealed class ReadingComponent : Component, INextActivity
             case NativePhase.Ready:
                 if (state.ResourceTitle is { Length: > 0 } title)
                     items.Add(style.Text(NativeReadingAccess.Title, title, SourceTextRole.Title2, heading: true));
-                if (state.Notice is { } notice)
+                // Source: errors and warnings are inline banners; success and info are the toast.
+                if (state.Notice is { IsBanner: true } notice)
                     items.Add(style.Alert(NativeReadingAccess.Notice, notice.Format(Text), notice.Kind, compact: true));
                 if (AudioStatus(state, style) is { } audio)
                     items.Add(audio);
@@ -106,6 +104,10 @@ internal sealed class ReadingComponent : Component, INextActivity
             TabBarHidden = true,
             Title = Text(NativeReadingText.Title),
             Padding = 0,
+            // Source: the current sentence scrolls into view (block: center), animated.
+            ScrollTarget = state.Phase == NativePhase.Ready ? state.CurrentSentenceAnchorId ?? string.Empty : string.Empty,
+            ScrollAnchor = "center",
+            ScrollAnimated = true,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             Children = [new Surface("native.reading.content")
@@ -129,19 +131,28 @@ internal sealed class ReadingComponent : Component, INextActivity
             BackgroundDark = NextRoles.Track,
             Children = footer ? [scroll, Footer(state)] : [scroll],
         };
+        var toast = NativeMessages.LatestToast(state.Notice) is { } latest && latest.Id > _toastClosedId
+            ? latest : null;
         // Source offcanvas-bottom: the word sheet at 0.45 of the height; a swipe down closes it.
+        // One detent, so the source sheet showed no drag indicator.
         return new Sheet("native.reading.sheet")
         {
             Destination = state.Phase == NativePhase.Ready && state.WordPanel is { } panel
                 ? WordPanel(panel, style) : null,
             Detents = "fraction:0.45",
-            DragIndicator = "visible",
+            DragIndicator = "hidden",
             Dismissed = _ =>
             {
                 if (_state.WordPanel is not null)
                     Fire(_presenter.CloseWordPanelAsync);
             },
-            Children = [page],
+            Children = [style.MessageToast("native.reading.toast", toast, id =>
+            {
+                if (id <= _toastClosedId)
+                    return;
+                _toastClosedId = id;
+                _host.Publish();
+            }, page)],
         };
     }
 
@@ -248,14 +259,8 @@ internal sealed class ReadingComponent : Component, INextActivity
             FlexibleWidth = true,
             Children =
             [
-                // Source Views.Divider(): Next has no Divider element; a 1-point border-colour rule.
-                new Surface("native.reading.footer.divider")
-                {
-                    FlexibleWidth = true,
-                    MinHeight = 1,
-                    FillLight = NextRoles.Border,
-                    FillDark = NextRoles.Border,
-                },
+                // Source Views.Divider(): the system divider colour.
+                new Divider("native.reading.footer.divider"),
                 new Surface("native.reading.footer.row")
                 {
                     Axis = "horizontal",
@@ -463,6 +468,7 @@ internal sealed class ReadingComponent : Component, INextActivity
                         FontName = appearance.FontPostScriptName(weight) ?? string.Empty,
                         ColorLight = color.Light,
                         ColorDark = color.Dark,
+                        Underline = vocabulary,
                         SpeechLanguage = word is null ? string.Empty : speech,
                     }],
                 }],
@@ -473,6 +479,7 @@ internal sealed class ReadingComponent : Component, INextActivity
                 continue;
             }
             var tokenId = word.Id;
+            var sentenceIndex = word.SentenceIndex;
             words.Add(new Button(key)
             {
                 Style = "plain",
@@ -480,6 +487,10 @@ internal sealed class ReadingComponent : Component, INextActivity
                 AccessibilitySelected = current,
                 SpeechLanguage = speech,
                 Action = () => Fire(token => _presenter.TapWordAsync(tokenId, token)),
+                // Source InteractiveText: a double tap plays from the sentence (needs loaded audio).
+                DoubleTapEnabled = state.CanNavigate,
+                DoubleTapActionName = state.CanNavigate ? Text(NativeReadingText.PlayFromSentence) : string.Empty,
+                DoubleTapped = _ => Fire(token => _presenter.JumpToSentenceAsync(sentenceIndex, token)),
                 Children = [wrapper],
             });
         }

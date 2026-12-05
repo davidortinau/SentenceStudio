@@ -145,6 +145,8 @@ internal sealed class SceneComponent : Component, INextActivity
         {
             TitleDisplayMode = "inline",
             TabBarHidden = true,
+            // A tap on the page closes the keyboard; Return grades (source OnSubmit).
+            DismissKeyboardOnTap = true,
             Title = Text(NativeSceneText.Title),
             Padding = 0,
             BackgroundLight = NextRoles.Page,
@@ -195,7 +197,8 @@ internal sealed class SceneComponent : Component, INextActivity
         {
             Destination = !exited && state.Gallery is { } gallery ? Gallery(state, gallery, style) : null,
             Detents = "fraction:0.9",
-            DragIndicator = "visible",
+            // Source Views.Sheet: no drag indicator.
+            DragIndicator = "hidden",
             Dismissed = _ =>
             {
                 if (_state.Gallery is not null)
@@ -211,31 +214,13 @@ internal sealed class SceneComponent : Component, INextActivity
     {
         var toast = NativeMessages.LatestToast(state.Notices) is { } latest && latest.Id > _toastClosedId
             ? latest : null;
-        var appearance = style.Appearance;
-        var success = toast?.Kind == NativeMessageKind.Success;
-        var fill = success ? appearance.SuccessAlertFill : appearance.InfoAlertFill;
-        var ink = success ? appearance.SuccessAlertText : appearance.InfoAlertText;
-        var id = toast?.Id ?? 0;
-        return new Toast("native.scene.toast")
+        return style.MessageToast("native.scene.toast", toast, id =>
         {
-            Message = toast?.Format(Text) ?? string.Empty,
-            Symbol = success ? "checkmark.circle.fill" : "info.circle.fill",
-            IsPresented = toast is not null,
-            Duration = NativeToastScheduler.DefaultDuration.TotalSeconds,
-            Edge = "top",
-            BackgroundLight = fill.Light,
-            BackgroundDark = fill.Dark,
-            ForegroundLight = ink.Light,
-            ForegroundDark = ink.Dark,
-            Dismissed = _ =>
-            {
-                if (id <= _toastClosedId)
-                    return;
-                _toastClosedId = id;
-                _host.Publish();
-            },
-            Children = [page],
-        };
+            if (id <= _toastClosedId)
+                return;
+            _toastClosedId = id;
+            _host.Publish();
+        }, page);
     }
 
     // Source MessageBanners: errors and warnings on their alert surfaces with one Dismiss.
@@ -453,14 +438,8 @@ internal sealed class SceneComponent : Component, INextActivity
                             NextTextTone.Secondary),
                     ],
                 });
-            // Source Views.Divider(): Next has no Divider element; a 1-point border-colour rule.
-            rows.Add(new Surface($"{id}.divider")
-            {
-                FlexibleWidth = true,
-                MinHeight = 1,
-                FillLight = NextRoles.Border,
-                FillDark = NextRoles.Border,
-            });
+            // Source Views.Divider(): the system divider colour.
+            rows.Add(new Divider($"{id}.divider"));
             rows.Add(new Surface($"{id}.details")
             {
                 Spacing = 4,
@@ -546,6 +525,9 @@ internal sealed class SceneComponent : Component, INextActivity
                     SpeechLanguage = KoreanSpeech,
                     Focused = _inputFocused,
                     FocusChanged = focused => _inputFocused = focused,
+                    // Source OnSubmit(GradeAsync): Return grades the answer.
+                    SubmitBehavior = "dismiss",
+                    Submitted = _ => Grade(),
                     Changed = value =>
                     {
                         _presenter.SetDraft(value);
@@ -611,6 +593,9 @@ internal sealed class SceneComponent : Component, INextActivity
                         Value = _presenter.State.Gallery?.NewImageUrl ?? string.Empty,
                         PlaceholderColorLight = NextRoles.Tertiary,
                         PlaceholderColorDark = NextRoles.Tertiary,
+                        // Source OnSubmit(AddImageUrlAsync).
+                        SubmitBehavior = "dismiss",
+                        Submitted = _ => Fire(_presenter.AddImageUrlAsync),
                         Changed = value =>
                         {
                             _presenter.SetNewImageUrl(value);
@@ -630,6 +615,8 @@ internal sealed class SceneComponent : Component, INextActivity
                 Title = Text(NativeSceneText.ChoosePhoto),
                 Symbol = "photo.badge.plus",
                 Style = "bordered",
+                // Source LabelButton: the Bootstrap rounded rectangle, not a capsule.
+                BorderRadius = style.Appearance.BootstrapRadius,
                 IsEnabled = !gallery.IsSaving,
                 AccessibilityText = Text(NativeSceneText.ChoosePhoto),
                 Picked = OnPhotoPicked,

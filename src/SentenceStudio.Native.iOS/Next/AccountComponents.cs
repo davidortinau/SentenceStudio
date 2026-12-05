@@ -38,6 +38,8 @@ internal static class AccountParts
         {
             Placeholder = placeholder, Value = value, IsEnabled = enabled, Revealed = shown,
             ContentType = contentType, Changed = changed,
+            // Source LabeledContent rows: the value at the row's end.
+            TextAlignment = "trailing",
         };
         return new LabeledContent(id + ".row")
         {
@@ -61,6 +63,9 @@ internal static class AccountParts
         Children = [new TextField(id)
         {
             Placeholder = placeholder, Value = value, IsEnabled = enabled, Changed = changed,
+            // Source LabeledContent rows: the value at the row's end. One Return closes the keyboard.
+            TextAlignment = "trailing",
+            SubmitBehavior = "dismiss",
         }],
     };
 }

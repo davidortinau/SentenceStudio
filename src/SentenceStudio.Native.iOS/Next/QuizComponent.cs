@@ -446,6 +446,14 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                 Placeholder = Text(correcting ? NativeText.CorrectionRequired : NativeText.AnswerRequired),
                 Value = controller.QuizAnswer,
                 Changed = controller.ChangeQuizAnswer,
+                // Source QuizQuestionView: Return submits the answer or the correction.
+                Submitted = _ =>
+                {
+                    if (correcting)
+                        controller.SubmitQuizCorrection();
+                    else
+                        controller.SubmitQuizText();
+                },
             });
             children.Add(Button(correcting ? "native.quiz.correction" : "native.quiz.submit",
                 Text("VocabQuiz_SubmitAnswer"), "arrow.up.circle",

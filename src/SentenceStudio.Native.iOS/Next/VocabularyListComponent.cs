@@ -60,6 +60,11 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             // Source BrowserPage.PageSearch: the system search field with the menu's filters as
             // tokens. No search while the owner is unknown, as the source does.
             SearchEnabled = !state.Blocked,
+            // Source BrowserPage.SingleColumn: a plain native List, its search in the bottom
+            // bar with the toolbar kept usable while searching.
+            ListStyle = "plain",
+            SearchPlacement = "bottomBar",
+            SearchKeepsToolbar = true,
             SearchText = state.Filters.FieldText,
             SearchPrompt = text("Vocabulary_SearchPlaceholder"),
             SearchTokens = [.. SearchTokens(state, text)],
@@ -349,7 +354,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         var id = $"{Prefix}.card.{word.Id}";
         var status = text(StatusKey(word));
         // Source Views.SwipeRow: swipe left for Delete, red but not destructive because it asks
-        // first. Its button is "{id}.swipe.delete".
+        // first. Its button keeps the source ID "{id}.delete".
         // Waits for Next runtime: Choose My Own on Next (source swipe-right Study "{id}.study"
         // opens Choose My Own with the word's resources; Next has no Choose My Own yet).
         return new Button(id)
@@ -361,6 +366,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 {
                     Identifier = "delete",
                     Title = text("Common_Delete"),
+                    AutomationId = id + ".delete",
                     Symbol = "trash",
                     TintLight = controller.Appearance.DangerButtonFill.Light,
                     TintDark = controller.Appearance.DangerButtonFill.Dark,

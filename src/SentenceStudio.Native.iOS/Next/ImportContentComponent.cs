@@ -72,33 +72,8 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
         return WithToast(new Toolbar(Prefix + ".toolbar") { Children = [page, .. actions] });
     }
 
-    private Toast WithToast(Element page)
-    {
-        var toast = controller.ImportToast;
-        var appearance = controller.Appearance;
-        var success = toast?.Kind == NativeMessageKind.Success;
-        var fill = success ? appearance.SuccessAlertFill : appearance.InfoAlertFill;
-        var ink = success ? appearance.SuccessAlertText : appearance.InfoAlertText;
-        var id = toast?.Id ?? 0;
-        return new Toast(Prefix + ".toast")
-        {
-            Message = toast?.Format(NextApplicationController.Text) ?? string.Empty,
-            Symbol = success ? "checkmark.circle.fill" : "info.circle.fill",
-            IsPresented = toast is not null,
-            Duration = NativeToastScheduler.DefaultDuration.TotalSeconds,
-            Edge = "top",
-            BackgroundLight = fill.Light,
-            BackgroundDark = fill.Dark,
-            ForegroundLight = ink.Light,
-            ForegroundDark = ink.Dark,
-            Dismissed = _ =>
-            {
-                if (id != 0)
-                    controller.CloseImportToast(id);
-            },
-            Children = [page],
-        };
-    }
+    private Toast WithToast(Element page) =>
+        controller.Style.MessageToast(Prefix + ".toast", controller.ImportToast, controller.CloseImportToast, page);
 
     // Source Messages: errors and warnings on their alert surfaces with one Dismiss.
     private Section? Banners(ImportContentCoordinator import, Func<string, string> text)

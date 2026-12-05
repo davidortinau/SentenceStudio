@@ -50,33 +50,8 @@ internal static class MinimalPairsParts
     /// ToastService) or until tapped. The Toast stays mounted so the page keeps its identity;
     /// only the shown page presents it.
     /// </summary>
-    internal static Toast WithToast(NextApplicationController controller, string key, bool shown, Element page)
-    {
-        var toast = shown ? controller.PairsToast : null;
-        var appearance = controller.Appearance;
-        var success = toast?.Kind == NativeMessageKind.Success;
-        var fill = success ? appearance.SuccessAlertFill : appearance.InfoAlertFill;
-        var ink = success ? appearance.SuccessAlertText : appearance.InfoAlertText;
-        var id = toast?.Id ?? 0;
-        return new Toast(key)
-        {
-            Message = toast?.Format(Text) ?? string.Empty,
-            Symbol = success ? "checkmark.circle.fill" : "info.circle.fill",
-            IsPresented = toast is not null,
-            Duration = NativeToastScheduler.DefaultDuration.TotalSeconds,
-            Edge = "top",
-            BackgroundLight = fill.Light,
-            BackgroundDark = fill.Dark,
-            ForegroundLight = ink.Light,
-            ForegroundDark = ink.Dark,
-            Dismissed = _ =>
-            {
-                if (id != 0)
-                    controller.ClosePairsToast(id);
-            },
-            Children = [page],
-        };
-    }
+    internal static Toast WithToast(NextApplicationController controller, string key, bool shown, Element page) =>
+        controller.Style.MessageToast(key, shown ? controller.PairsToast : null, controller.ClosePairsToast, page);
 
     internal static Progress Spinner(string id, string title) => new(id) { Title = title };
 }
@@ -173,6 +148,11 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
             NavigationSubtitle = subtitle,
             // Source BrowserPage.PageSearch: the system search field, no tokens.
             SearchEnabled = true,
+            // Source BrowserPage.SingleColumn: a plain native List, its search in the bottom
+            // bar with the toolbar kept usable while searching.
+            ListStyle = "plain",
+            SearchPlacement = "bottomBar",
+            SearchKeepsToolbar = true,
             SearchText = _search,
             SearchPrompt = Text(NativeMinimalPairsText.Search),
             SearchChanged = OnSearch,
@@ -345,6 +325,8 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
                 {
                     Identifier = "delete",
                     Title = Text(NativeMinimalPairsText.Delete),
+                    AccessibilityText = $"{Text(NativeMinimalPairsText.Delete)} {label}",
+                    AutomationId = NativeMinimalPairsAccess.PairDelete(pairId),
                     Symbol = "trash",
                     TintLight = appearance.DangerButtonFill.Light,
                     TintDark = appearance.DangerButtonFill.Dark,
@@ -354,6 +336,8 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
                 {
                     Identifier = "study",
                     Title = Text(NativeMinimalPairsText.Study),
+                    AccessibilityText = $"{Text(NativeMinimalPairsText.Study)} {label}",
+                    AutomationId = NativeMinimalPairsAccess.PairStudy(pairId),
                     Symbol = "graduationcap",
                     TintLight = primary.Light,
                     TintDark = primary.Dark,

@@ -326,6 +326,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             IsEnabled = enabled,
             Changed = changed,
             MinHeight = rows * font.Size * font.LineHeight,
+            // Source WithTextEditorScrollBackgroundHidden: the row surface shows through.
+            HidesBackground = true,
             PlaceholderColorLight = NextRoles.Tertiary,
             PlaceholderColorDark = NextRoles.Tertiary,
         };
@@ -409,4 +411,48 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         NextTextTone.Warning => appearance.Warning,
         _ => appearance.Text,
     };
+    /// <summary>
+    /// Source SourceUiMessages.MessageToast: the newest toast over the top of the page, its kind
+    /// icon and text, and a close button, on the success or info alert surface at the theme
+    /// radius, inset by the page gutter (source padding 8, gutter, 0, gutter). The Toast stays
+    /// mounted so the page keeps its identity.
+    /// </summary>
+    internal Toast MessageToast(string key, NativeMessage? toast, Action<long> dismissed, Element page)
+    {
+        var success = toast?.Kind == NativeMessageKind.Success;
+        var fill = success ? appearance.SuccessAlertFill : appearance.InfoAlertFill;
+        var ink = success ? appearance.SuccessAlertText : appearance.InfoAlertText;
+        var id = toast?.Id ?? 0;
+        return new Toast(key)
+        {
+            Message = toast?.Format(NextApplicationController.Text) ?? string.Empty,
+            Symbol = success ? "checkmark.circle.fill" : "info.circle.fill",
+            KindLabel = toast is null ? string.Empty : NextApplicationController.Text(toast.Kind switch
+            {
+                NativeMessageKind.Success => "Common_Success",
+                NativeMessageKind.Info => "NativeMessage_Information",
+                NativeMessageKind.Warning => "NativeMessage_Warning",
+                _ => "Common_Error",
+            }),
+            CloseLabel = NextApplicationController.Text("Common_Close"),
+            CloseIdentifier = NativeMessageAccess.ToastDismiss,
+            Identifier = NativeMessageAccess.Toast,
+            CornerRadius = appearance.BootstrapRadius,
+            Placement = "inset",
+            HorizontalPadding = SourceUiLayout.PageGutter(viewportWidth),
+            IsPresented = toast is not null,
+            Duration = NativeToastScheduler.DefaultDuration.TotalSeconds,
+            Edge = "top",
+            BackgroundLight = fill.Light,
+            BackgroundDark = fill.Dark,
+            ForegroundLight = ink.Light,
+            ForegroundDark = ink.Dark,
+            Dismissed = _ =>
+            {
+                if (id != 0)
+                    dismissed(id);
+            },
+            Children = [page],
+        };
+    }
 }

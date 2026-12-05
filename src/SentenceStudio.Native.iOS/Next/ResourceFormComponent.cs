@@ -63,6 +63,8 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                 Children = [page],
             });
 
+    // Waits for Next runtime: ScrollDismissesKeyboard on Form (source
+    // LearningResourceView.cs:228, interactively), so a scroll does not close the keyboard yet.
     private Form Page(List<Element> sections, string title) => new(ScreenId)
     {
         TitleDisplayMode = "inline",
@@ -279,6 +281,9 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                     AccessibilityText = label,
                     IsEnabled = enabled,
                     Changed = changed,
+                    // Source LabeledContent rows: the value at the row's end.
+                    TextAlignment = "trailing",
+                    SubmitBehavior = "dismiss",
                     PlaceholderColorLight = NextRoles.Tertiary,
                     PlaceholderColorDark = NextRoles.Tertiary,
                 }],
@@ -574,6 +579,7 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                 {
                     Identifier = "remove",
                     Title = text("ResourceEdit_RemoveWord"),
+                    AutomationId = $"native.resources.form.vocabulary.remove.{word.Id}",
                     Symbol = "trash",
                     TintLight = appearance.DangerButtonFill.Light,
                     TintDark = appearance.DangerButtonFill.Dark,
@@ -623,6 +629,8 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                         SearchText = resources.QuickQuery,
                         SearchPrompt = text("ResourceEdit_QuickAddPlaceholder"),
                         SearchChanged = query => controller.RunResources(() => resources.QuickQueryChangedAsync(query)),
+                        // Waits for Next runtime: a search submit callback (source OnSubmit(SubmitAddWords),
+                        // LearningResourcesCoordinator.cs:381,399); .10 has TextField.Submitted only.
                         Children = [new Section("native.resources.edit.quick.results") { Children = [.. rows] }],
                     },
                     new ToolbarItem("native.resources.edit.quick.done.item")
