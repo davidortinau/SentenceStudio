@@ -712,6 +712,54 @@ Still different, or not verified:
 - Not captured on `.18`: Sam composer, Scene input bar, Shadowing footer and
   `DockedBar` pages. Landscape, Light, other themes and VoiceOver.
 
+## Package `.19` pairs
+
+Package `0.2.0-next.20261204.19` (runtime `985d41b`) adds
+`SplitView.ContentMinWidth`/`ContentIdealWidth`/`ContentMaxWidth`,
+`SplitView.HorizontalSizeClassChanged`, `ToolbarItem.HiddenInCompactWidth` (and
+`HiddenInCompactWidth` on other views), and `TabBarHiddenOnlyInCompactWidth`
+on `Page`/`Form`. The app uses them for the Library content column widths
+(source `App/SceneNavigation.cs:295-297`), the detail-column Full Screen
+button (`App/SceneNavigation.cs:125,140-170,178-195,259-268`), the
+regular/compact rule (`NextSplitLayout.IsRegular`) and the resource form tab
+bar (`App/ApplicationScene.cs:731-753`).
+
+Old build: the old-bridge reference (`001c7f55`), Debug, iossimulator-arm64,
+API `http://localhost:50689`, installed over the same bundle ID with
+`xcrun simctl install`. Next build: `cdb0fcc7` on `.19`. Theme Seoul Pop Dark,
+English, the Squad test account (Jayne). Content size: large on both
+simulators. Orientation: portrait only. Landscape was not captured: the
+simulator reports no rotate capability and Simulator.app is not installed, so
+no orientation change was possible. A compact-width iPad window (Split View or
+Slide Over) was also not possible for the same reason. iPad
+`1BC8CDDA-73E9-4939-8E7D-FFF809956DD1` (834x1210 pt), phone
+`B6FA1D06-2D62-4B69-ACA7-56C4DE01145D` (402x874 pt). Widths are measured from
+the screenshot pixels (the vertical divider, pt = px / 2 on iPad). The `.18`
+width is measured from the `p18-ipad-library-*-trio.png` images. Every row is
+**progress — not accepted**; only the Captain accepts parity.
+
+Content column right edge (pt, portrait):
+
+| State | Released | `.18` | `.19` |
+|---|---|---|---|
+| Library, nothing open (sidebar + content) | 432.5 | about 463 | 432.5 |
+| Library > Resources (content beside the hidden sidebar) | 380 | about 340 | 380 |
+| Library > Resources > resource selected | 380 (detail 454) | about 340 | 380 (detail 454) |
+| Settings split (detail starts) | about 340 | not measured | about 340 |
+
+| Pair | State (anchor) | Observed differences | Status |
+|---|---|---|---|
+| [p19-ipad-library-empty](p19-ipad-library-empty-seoulpop-dark-pair.png) | iPad, Library, nothing open; anchor top of the sidebar | Content edge at 432.5 pt in both. The Next sidebar rows do not truncate ("Vocabulary", "Minimal Pairs"); the old rows truncate ("Vocabu…", "Minimal P…"). The Next "Quick add" header is gray; the old header is bold white. | progress — not accepted |
+| [p19-ipad-library-resources](p19-ipad-library-resources-seoulpop-dark-pair.png) | iPad, Library > Resources, no item; anchor top of the list | Content column 380 pt in both. The old rows are rounded cards; the Next rows are a plain list with a full-width background. | progress — not accepted |
+| [p19-ipad-library-selected](p19-ipad-library-selected-seoulpop-dark-pair.png) | iPad, Library > Resources > "Slice 3 Test Passage"; anchor top of the form | Content 380 pt and detail 454 pt in both. The tab bar stays visible in both (`TabBarHiddenOnlyInCompactWidth`). The Full Screen button (expand arrows) is in the detail toolbar in both. Next tints "Save" blue; the old "Save" is white. The Next Media URL placeholder is lighter. | progress — not accepted |
+| [p19-ipad-library-fullscreen](p19-ipad-library-fullscreen-seoulpop-dark-pair.png) | Same, after a tap on Full Screen | Detail only in both, with the sidebar toggle at the left and the exit symbol (arrows in). The tab bar stays. | progress — not accepted |
+| [p19-ipad-library-exit-fullscreen](p19-ipad-library-exit-fullscreen-seoulpop-dark-pair.png) | Same, after a second tap (exit) | Two columns again, divider at 380 pt in both, expand symbol back. The Next image is from the same Next session (9:22 AM); the state is the same. | progress — not accepted |
+| [p19-ipad-settings](p19-ipad-settings-seoulpop-dark-pair.png) | iPad, Settings tab, first visit; anchor top | Both open on Profile with the Jayne Test row checked. Detail starts at about 340 pt in both. The old sidebar truncates "Sam, your learning coa…"; Next does not. The Next "Save" is blue and the disabled "Change Password" row is dimmer. | progress — not accepted |
+| [p19-phone-resource-detail](p19-phone-resource-detail-seoulpop-dark-pair.png) | Phone, Library > Resources > "Slice 3 Test Passage" (compact push); anchor top of the form | The tab bar is hidden in both. No Full Screen button in both (`HiddenInCompactWidth`; the phone is not in a split). Next tints "Save" blue; the Next Media URL placeholder is lighter. Nothing was edited or saved. | progress — not accepted |
+
+Logs: no `Exception` and no `NEXT_RENDER_ERROR` from the Next build on either
+simulator during these captures.
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
@@ -1297,10 +1345,10 @@ sidebar and ViewportWidth in `Features/` and `App/`):
 
 | Source layout | Source | Next status |
 |---|---|---|
-| Library split view: sidebar, content (place page), detail (item); empty detail text; collapse to one stack on compact width | `App/ApplicationScene.Library.cs`, `App/SceneNavigation.cs:79,89,178-195,295-297` | Ported with `SplitView` (three columns, sidebar widths 280/320/400, column visibility, preferred compact column, empty-column texts, selected row). Content and detail column widths: runtime gap. Full Screen button: runtime gap. |
+| Library split view: sidebar, content (place page), detail (item); empty detail text; collapse to one stack on compact width | `App/ApplicationScene.Library.cs`, `App/SceneNavigation.cs:79,89,178-195,295-297` | Ported with `SplitView` (three columns, sidebar widths 280/320/400, column visibility, preferred compact column, empty-column texts, selected row). Content column widths: ported on `.19` (`ContentMin/Ideal/MaxWidth`). Full Screen button: ported on `.19` (`HiddenInCompactWidth`). See "Package `.19` pairs". |
 | Library sidebar pin: with nothing open, the sidebar comes back once when the system hides it | `App/SceneNavigation.cs:178-195` | Ported (`VisibilityChanged`). |
 | Wide Browse (Resources grid) uses the page width, not the window width | `Features/LearningResources/*` `BrowserPage.EffectiveWidth` | Ported with a width rule (`NextSplitLayout.PlacePageWidth`): beside the sidebar the content column is at most 560, so the grid has one column. A width report from the view: runtime gap. |
-| Settings split view: list and detail; on regular width it opens on Profile | `App/ApplicationScene.cs`, `Features/Settings/*` | Ported with `SplitView` (two columns, selected row and Profile checkmark). The "opens on Profile" rule uses the tab change; the size class and an appear event: runtime gap. |
+| Settings split view: list and detail; on regular width it opens on Profile | `App/ApplicationScene.cs`, `Features/Settings/*` | Ported with `SplitView` (two columns, selected row and Profile checkmark). The "opens on Profile" rule uses the tab change and, on `.19`, the reported size class; an appear event: runtime gap. |
 | Sam inspector column on regular width | `App/ApplicationScene.Sam.cs:33,196-223` | Not ported: runtime gap (`.inspector`). Sam opens as on the phone. |
 | Width branches inside pages: QuizSummaryView 568, YouTubeImportView >=768 and its padding 482/490, Reading font slider >=768, DashboardLearningProgress grids, LearningResourceRowView metadata >=768, LearningResourceFieldsView:72, MinimalPairs/Skills single column, Recent lookups gutter | `Features/*` | Not ported in this change. They need a per-view width report (runtime gap 3). |
 

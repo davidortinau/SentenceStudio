@@ -20,9 +20,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.18.nupkg`
-(runtime commit `1de55ef`). Its SHA-256 is
-`638e78fb190fbbe11c2a463bb99b50ee045fe9b256d4d4d164fe987ce283a62c`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.19.nupkg`
+(runtime commit `985d41b`). Its SHA-256 is
+`1a748dc185122e71477a3e4cbf92e7226496956dbf3b179ba39d48a5dc1169f3`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -476,21 +476,28 @@ Open:
   (`Next/NextAppComponent.cs`, `Next/NextSplitLayout.cs`). Evidence:
   `parity/README.md`, "iPad regular width" (progress — not accepted). Gaps,
   with the exact API needed:
-  1. Content and detail column widths: `SplitView.ContentMinWidth` /
-     `ContentIdealWidth` / `ContentMaxWidth` and the same for the detail
-     column (SwiftUI `.navigationSplitViewColumnWidth(min:ideal:max:)` on the
-     content and detail columns). Source: content 240 (200-300) with nothing
-     open and 380 (300-560) with a place open (`App/SceneNavigation.cs:295-297`).
-     Marker: `Next/NextAppComponent.cs` (LibrarySplit).
-  2. The horizontal size class: an environment value or a change callback
-     (SwiftUI `@Environment(\.horizontalSizeClass)`), and a toolbar item hidden
-     in compact width. Needed for the detail-column Full Screen button, for the
-     regular/compact rule (`Next/NextSplitLayout.cs` uses the window width and
-     the device idiom), and to keep the tab bar while an editor is open in the
-     split detail column (the source keeps it; Next hides it). The site is
-     `Next/ResourceFormComponent.cs:136` (`TabBarHidden = true`). Keep it
-     unchanged: the compact push must still hide the tab bar, so the value
-     must come from the size class, not from an unconditional change.
+  1. Content column width: **covered by `.19`** for the content column.
+     `SplitView.ContentMinWidth` / `ContentIdealWidth` / `ContentMaxWidth`
+     set the source widths: 240 (200-300) with nothing open and 380 (300-560)
+     with a place open (`App/SceneNavigation.cs:295-297`,
+     `NextSplitLayout.ContentColumnWidth`). Measured in portrait: 432.5 pt
+     right edge with nothing open and 380 pt with Resources open, the same as
+     the released build (`.18`: about 340 pt). Still open: a detail column
+     width (the source sets none, so no app change is needed now), and the
+     Library sidebar width in "all" visibility.
+  2. The horizontal size class: **covered by `.19`**.
+     `SplitView.HorizontalSizeClassChanged` feeds
+     `NextApplicationController.HorizontalSizeClass` and
+     `NextSplitLayout.IsRegular` (the window-width estimate stays only as a
+     fallback before the first report). `ToolbarItem.HiddenInCompactWidth`
+     hides the detail-column Full Screen button in compact width
+     (`App/SceneNavigation.cs:140-148`). `TabBarHiddenOnlyInCompactWidth` on
+     `Next/ResourceFormComponent.cs` keeps the tab bar in the regular split
+     detail column and hides it on a compact push (`ApplicationScene.cs:731-753`,
+     old shim `SwiftUINode.swift:2318-2327`). Still open: the other Library
+     split pages that set `TabBarHidden = true` (VocabularyWord, Skills,
+     ImportContent, YouTubeChannel) still hide the tab bar in regular width,
+     and the read-only smart-resource rule is not ported.
   3. A per-view width report: a `WidthChanged` callback (SwiftUI
      `onGeometryChange(for: CGFloat.self)`). Needed for the Browse page width
      (`NextSplitLayout.PlacePageWidth` stands in) and for the width branches
