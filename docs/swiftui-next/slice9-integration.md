@@ -49,8 +49,8 @@ Sources: `NativeDestination` (`src/SentenceStudio.Native/NativeSliceContracts.cs
 | Vocabulary Matching | `Activity` | yes | yes | r11-vocab-matching |
 | Word Association | `Activity` | yes | yes | r11-word-association |
 | Minimal Pairs activity | `Activity`, `OpenMinimalPairs` | yes | yes | r11-minimal-pairs |
-| Video Watching | `Activity` (plan only) | not reached | — | — |
-| Flashcard Preview | `OpenFlashcardPreview` | not reached | — | — |
+| Video Watching | `Activity` (plan only) | not reached: the isolated plan generator gives only Vocabulary Review and Cloze, so no video plan item. Route is wired (`Next/NextApplicationController.Activities.cs:44-70`); earlier pairs in parity "Slice 4 pairs" | — | — |
+| Flashcard Preview | `OpenFlashcardPreview` | reached from Study Insight "Preview plan vocabulary"; pair in parity "Flashcard Preview pairs" (progress — not accepted) | — | — |
 | Library tab | `OpenLibraryPage` | yes | yes | r20 |
 | Resources / Resource detail | `OpenResources`, `OpenResource` | yes | yes | r2x-library-resources, r21 |
 | Vocabulary / word / duplicates / recent lookups | `OpenVocabulary`, `OpenVocabularyWord`, `OpenVocabularyDuplicates`, `OpenRecentLookups` | yes | yes | r2x-library-vocabulary, r2y-* |
@@ -61,9 +61,9 @@ Sources: `NativeDestination` (`src/SentenceStudio.Native/NativeSliceContracts.cs
 | Profile, Appearance, Voice & Quiz, Learning Mode, Coach, About | `OpenProfile`, `OpenAppearance`, `OpenVoiceQuiz`, `OpenLearningMode`, `OpenSamSettings`, `OpenAbout` | yes | yes | r3x-settings-* |
 | What's New | `OpenWhatsNew` | yes | yes | r3y-whats-new |
 | Sam tab | `OpenSamFromTab` | yes (alert: 쌤 is not available on this account) | yes | r40 |
-| Sam Notices bell, page and toast | old `OpenNoticesFromToast` | **no Next route** | — | — |
+| Sam Notices bell, page and toast | old `OpenNoticesFromToast` | ported (progress — not accepted); bell and page not reached on the isolated API (Sam `NotOffered`); pairs in parity "Sam Notices pairs" | — | — |
 
-Missing route: Sam Notices. This is a large item. It was documented before this pass (`README.md` "Notices", parity README). No small route was missing, so no route fix was made.
+Missing route at this pass: Sam Notices. It is now ported in a later commit (`README.md` "Sam Notices"; progress — not accepted).
 
 ## 3. Restart and persistence
 
@@ -147,13 +147,13 @@ The same error occurs for `SentenceStudio.Contracts`, `SentenceStudio.AppLib`, `
 ## Open items
 
 1. In-app Display Language is not applied to the UI culture (all native heads and the old bridge). Large.
-2. Sam Notices bell, page and toast have no Next route. Large, documented before.
+2. Sam Notices bell, page and toast: ported later (progress — not accepted). Open: bell badge, toast tap and toast offset (runtime gaps).
 3. Release NativeAOT fails with NETSDK1203 on the project references (owned by another agent).
 4. `tests/SentenceStudio.UnitTests` and other test projects cannot restore (`NU1301` 401 on internal feeds). The owner tests there did not run.
 5. Accessibility label and identifier gaps in section 6.
 6. Vapor Light low contrast (section 7).
 7. Translate shows "No sentences returned from the translation service." in English and Korean on the isolated stack. The cause (AI service on the isolated API, or the app) was not examined.
 8. Shadowing showed `native.shadowing.error` after Back (a -999 cancel).
-9. Video Watching (plan only) and Flashcard Preview were not reached.
+9. Video Watching (plan only) is not reached on the isolated service: the plan has no video item. Flashcard Preview is reached (pair in parity README).
 10. Korean text input was not tested (tool limit).
 11. Test data: a mistaken tap on regenerate-plan changed Jayne's plan (3/7 to 1/3). The Kaylee account was registered on the isolated API only.

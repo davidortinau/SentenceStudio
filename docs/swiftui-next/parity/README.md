@@ -1128,6 +1128,72 @@ the iOS 26 back gesture in both builds); Add to vocabulary from a lookup;
 Activity Log Refresh results; Korean UI on these screens; iPad;
 VoiceOver; light mode and other themes.
 
+## Sam Notices pairs
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.17`
+(`Next/NoticesComponent.cs`, `Next/NextNoticeRules.cs`,
+`Next/NextApplicationController.Notices.cs`, the toast and the
+Notifications sheet in `Next/NextAppComponent.cs`, the bell in
+`Next/SamComponent.cs`). Source: `App/ApplicationController.Notices.cs`,
+`App/ApplicationScene.Sam.cs` (tab badge 141, bell 524, `UpdateNoticesAlone`
+441-484, `UpdateNoticeToast` 491-511), `Features/Sam/NoticesView.cs` (1-138).
+Before images are from the old-bridge reference build (`slice1-reference`,
+`001c7f55`) on the same iPhone simulator (402x874). Account: Jayne. Theme:
+Seoul Pop Dark, English. Each pair image has the source on the left and Next
+on the right.
+
+How the notice was made (normal app flow only, no seeding): stop the Aspire
+`api` resource, then regenerate the plan with the Study wand. After about
+60 s of failed sync attempts the shared `NativeSyncNotices` raises
+"Changes waiting to sync". Start the API again and the notice resolves to
+"Synced" (Earlier). Notices are device-local (`NativeNoticeCenter`,
+preference `native_notices_v1_<owner>`); the API cannot create them.
+
+Every pair is **progress — not accepted**.
+
+| Pair | Next API used | Observed differences | Status |
+|---|---|---|---|
+| [notices-toast](notices-toast-seoulpop-dark-pair.png) | `Toast` (`NextStyle.MessageToast`) | Same text, info icon and close X. Both cover the toolbar. The single tap that opens the notices is not on Next (runtime gap). The source Study page has the Vocabulary stats section and no "Welcome" line (known, out of scope). | progress — not accepted |
+| [notices-tabbadge](notices-tabbadge-seoulpop-dark-pair.png) | `Tab.BadgeCount` | Badge "1" on the Sam tab in both. | progress — not accepted |
+| [notices-tabread](notices-tabread-seoulpop-dark-pair.png) | `Tab.BadgeCount` = 0 | No badge in both after the notices are read. | progress — not accepted |
+| [sam-checking](sam-checking-seoulpop-dark-pair.png) | `BlockingOverlay` | "Checking whether 쌤 is available..." with Cancel in both. | progress — not accepted |
+| [notices-alone-attention](notices-alone-attention-seoulpop-dark-pair.png) | `Sheet` + `NoticesAloneComponent` | Same reason alert (Body2), "Needs attention" header, row and Sync now. Row line height is a little larger on Next. | progress — not accepted |
+| [notices-alone-syncfailed](notices-alone-syncfailed-seoulpop-dark-pair.png) | same, sync result alert | Same "Could not sync: the server is not answering." alert above Sync now. | progress — not accepted |
+| [notices-alone-earlier](notices-alone-earlier-seoulpop-dark-pair.png) | same, Earlier section | Same "Synced" row under Earlier. Times differ (different runs). | progress — not accepted |
+
+Not captured, with the reason:
+
+- The bell in Sam's header, the pushed Notices page, its empty state and the
+  bell label. The isolated API returns Sam availability `NotOffered`
+  (`src/SentenceStudio.Api/Coach/Runtime/CoachAvailabilityPolicy.cs:48-80`:
+  Coach disabled or the account outside the cohort). This is server
+  configuration, not an app flow, so Sam's conversation and its header bell
+  cannot open. A tap on the Sam tab opens the Notifications sheet alone
+  (source `TryOpenNoticesAlone`), which the pairs above show.
+- A tap on the toast: Next cannot do it (runtime gap, see README "Runtime
+  gaps").
+- The toast on iPad (the source offset is 72 pt; Next has no offset).
+
+Open differences: the bell has no drawn badge on Next (runtime gap); the toast
+has no tap action and no per-device offset (runtime gaps); the Study page
+Vocabulary stats section and the "Welcome" line (known, out of scope).
+
+## Flashcard Preview pairs
+
+Route: Study, Today's Plan, expand Study Insight (`native.plan.insight.toggle`),
+then "Preview plan vocabulary" (`native.plan.insight.preview`,
+`Next/DashboardChooseOwn.cs:346`, `Next/NextApplicationController.ChooseOwn.cs:214`).
+Source: `App/ApplicationController.cs:588`,
+`App/ApplicationController.Activities.cs:169-171`. Next already had the route
+(`Next/NextApplicationController.Activities.cs:44-70`); no wiring change.
+
+| Pair | Next API used | Observed differences | Status |
+|---|---|---|---|
+| [flashcard-back](flashcard-back-seoulpop-dark-pair.png) | `Button` card, outline answer buttons | Same card, counter and tallies. The Incorrect/Correct labels are red and green on Next; the released build draws them in the neutral text color, although the source sets Danger/Success (`Features/Activities/FlashcardScreen.cs:252-264`). | progress — not accepted |
+
+The front-side before image was not usable (it showed the flipped card), so no
+front pair is kept.
+
 ## iPad regular width
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.16`
@@ -1226,7 +1292,9 @@ Not ported on Next yet (product scope, not a runtime gap):
   swipe (`Features/LearningResources/LearningResourcesView.cs:388`). YouTube Import, YouTube Channel, the Create Pair and
   YouTube Quick add tiles and `OpenImportedWord` are on Next since the slice 5
   leftovers (progress — not accepted).
-- Sam: the notices bell and the iPad inspector column (see "Slice 7 pairs (Sam)").
+- Sam: the iPad inspector column (see "Slice 7 pairs (Sam)"). The notices bell,
+  Notifications sheet and toast are on Next (see "Sam Notices pairs"; progress —
+  not accepted).
 - Vocabulary Recent lookups toolbar item (`VocabularyListComponent.cs:128`).
 
 Data and timing differences (not styling):

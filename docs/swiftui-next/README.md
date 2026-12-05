@@ -31,7 +31,25 @@ No global NuGet configuration or shared local feed was changed.
 Route, restart, owner, locale, accessibility, theme and NativeAOT results are in
 [slice9-integration.md](slice9-integration.md). Status: progress — not accepted.
 Its open items include: the in-app Display Language is not applied to the UI
-culture, and Sam Notices has no Next route.
+culture. Sam Notices is ported (progress — not accepted; see "Sam Notices" below).
+
+## Sam Notices
+
+Status: progress — not accepted. Pairs: `parity/README.md`, "Sam Notices pairs".
+
+- `Next/NextApplicationController.Notices.cs` ports
+  `App/ApplicationController.Notices.cs`: the shared `NativeNoticeCenter`
+  (owner-scoped; an empty owner gives no notices and no write), unread count,
+  mark-read on open, the toast for a notice that just began, Sync now
+  (single-flight), and the reason alert.
+- `Next/NoticesComponent.cs`: the pushed Notices page (`native.notices.list`)
+  and the Notifications sheet alone (`native.notices.alone`,
+  `native.notices.close`), with Needs attention / Earlier sections, the empty
+  state and the InfoAlert (Body2) alerts.
+- `Next/SamComponent.cs`: the bell first in Sam's header (`native.sam.notifications`).
+- `Next/NextAppComponent.cs`: the toast over the tabs and the sheet.
+- Not reached on the isolated API: the bell and the pushed page (Sam is
+  `NotOffered`, `CoachAvailabilityPolicy.cs:48-80`). Runtime gaps: see above.
 
 ## Pending slice acceptance
 
@@ -77,6 +95,23 @@ evidence `parity/appearance-sketchy-light-150-after-relaunch.png`). The
 simulator was set back to Seoul Pop, Dark, 100%.
 
 ## Runtime gaps
+
+Sam Notices (found in the notices port, `0.2.0-next.20261204.17`; markers
+"Waits for Next runtime" in the code):
+
+1. Bell badge. Source `Features/Sam/NoticesView.cs` `Bell` uses
+   `.WithBadge(unread)`. Next `ActionButton` and `ToolbarItem` have no badge,
+   so the unread count is only in the bell title (spoken name) and on the Sam
+   tab (`Next/SamComponent.cs:109`). Need: `ActionButton.BadgeCount` or
+   `ToolbarItem.BadgeCount` (0 or less hides, as `Tab.BadgeCount`).
+2. Toast single tap. Source `OpenNoticesFromToast` opens the notifications on a
+   tap. Next `Toast` has only `Dismissed`, `DoubleTapped` and `SwipeSelected`
+   (`Next/NextAppComponent.cs:163`). The code takes a `Dismissed` reason
+   "tapped" as the tap if a runtime reports one; `.17` does not (not seen).
+   Need: `Toast.Tapped` (`Action<string>`), or a `Dismissed` reason "tapped".
+3. Toast vertical offset. Source `App/ApplicationScene.Sam.cs:491-511` places
+   the toast 8 pt below the top on a phone and 72 pt on iPad (under the
+   floating tab bar). Need: a `Toast` top offset or inset.
 
 Future runtime change (watch item): the runtime ignores `Alignment = "top"`
 on a horizontal `Surface`. The released source centres these rows, so the
@@ -272,11 +307,10 @@ New gaps and differences found with `.14`:
 
 - `BlockingOverlay` limits (runtime): it does not cover a sheet or an alert
   above it; the keyboard stays open; the VoiceOver exclusion is not verified.
-- Next has no notices bell, Notices page or Notifications sheet (not ported).
-  So the Sam badge clears only when the notice resolves, never by reading it,
-  and the slot-check timeout shows an alert where the source opens the
-  Notifications sheet (`App/ApplicationController.Library.cs`,
-  `TryOpenNoticesAlone`).
+- Next had no notices bell, Notices page or Notifications sheet at `.14`.
+  This is now ported (see "Sam Notices"): reading the notices clears the
+  badge, and the slot-check timeout opens the Notifications sheet
+  (`App/ApplicationController.Library.cs`, `TryOpenNoticesAlone`).
 - A `Form` row `Button` shows no press highlight in the captures in either
   style; the source dims the label.
 - The Sam tab label: the old build showed "Sam" in the `.14` captures, Next
@@ -435,8 +469,8 @@ Open:
      LearningResourceRowView metadata >=768, LearningResourceFieldsView:72,
      MinimalPairs/Skills single column, Recent lookups gutter. Not ported.
   4. Inspector: `.inspector(isPresented:)` and `.inspectorColumnWidth` for the
-     Sam column (`App/ApplicationScene.Sam.cs:33,196-223`). Not ported; the
-     Sam notices bell is also not ported.
+     Sam column (`App/ApplicationScene.Sam.cs:33,196-223`). Not ported. The
+     Sam notices bell is ported (see "Sam Notices").
   5. An appear event (SwiftUI `onAppear`) for the Settings split, which opens
      on Profile on regular width. The tab change stands in
      (`Next/NextAppComponent.cs` SelectTab).
