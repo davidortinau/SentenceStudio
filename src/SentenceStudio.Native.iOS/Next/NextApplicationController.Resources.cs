@@ -18,8 +18,11 @@ internal sealed partial class NextApplicationController
     internal int? LibraryResourceCount =>
         _resourceCount is { } counted && LibraryOwner() == counted.Owner ? counted.Count : null;
 
+    // A form Study opened also counts: the source refuses Library rows and Quick Add while any
+    // resource form is open (ApplicationController.Library.cs OpenLibraryQuickAdd/OpenLibraryPage).
     private bool IsLibraryPageOpen =>
-        Skills is not null || Vocabulary is not null || IsLibraryPairsOpen || Resources is not null || IsImportOpen || IsYouTubeOpen;
+        Skills is not null || Vocabulary is not null || IsLibraryPairsOpen || Resources is not null || IsImportOpen || IsYouTubeOpen
+        || IsResourceFormFromStudy;
 
     // Source ApplicationController._resourceFormFromDashboard: Study opened the resource form, so
     // its close goes back to the Study tab.

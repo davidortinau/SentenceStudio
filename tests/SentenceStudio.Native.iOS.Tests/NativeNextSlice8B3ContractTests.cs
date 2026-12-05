@@ -48,6 +48,18 @@ public sealed class NativeNextSlice8B3ContractTests
         Assert.Contains($"NativeActivityCatalog.{ConstantFor(route)}", activities[start..activities.IndexOf(';', start)]);
     }
 
+    // Source OpenLibraryQuickAdd/OpenLibraryPage refuse while any resource form is open, so a
+    // resource Study opened keeps Library rows and Quick Add from opening a page beneath it.
+    [Fact]
+    public void LibraryEntries_AreRefusedWhileStudyResourceFormIsOpen()
+    {
+        var resources = Source("Next/NextApplicationController.Resources.cs");
+        var start = resources.IndexOf("private bool IsLibraryPageOpen =>", StringComparison.Ordinal);
+        var guard = resources[start..resources.IndexOf(';', start)];
+
+        Assert.Contains("IsResourceFormFromStudy", guard);
+    }
+
     [Fact]
     public void MinimalPairs_FromChooseOwnOpensTheStudyPairList()
     {
