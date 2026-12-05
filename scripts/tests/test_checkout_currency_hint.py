@@ -22,13 +22,18 @@ DAY = 86400
 EVERY_FORM = ((), ("--hook",), ("--remind",), ("--files",))
 BEHIND_ON_AGENTS = ("This checkout's rules are behind main: 1 rule file changed on origin/main "
                     "since it was updated (AGENTS.md).")
-MOVE_IT = "has such a checkout brought to origin/main before work starts"
-LEAVE_IT = "do not switch or merge it unless the Captain asks"
-TELL = "Tell the Captain when you next report."
+NO_RECORD = "No fetch of origin/main is recorded here, so a checkout behind main may not show."
+TELL = "Tell the Captain when you next report. "
+FOLLOW_MAIN = ("This session loaded the old copies: read those files as they are on origin/main "
+               "(scripts/checkout-currency-hint.sh --files lists them, git show origin/main:AGENTS.md prints one) "
+               "and follow them. Do not switch or merge this checkout unless the Captain asks: it may hold work "
+               "that is not on main.")
+FETCH_FIRST = "Run git fetch origin, then scripts/checkout-currency-hint.sh again, and do what it says then. "
 
 
 def git(where, *args):
-    done = subprocess.run(["git", "-C", str(where), *args], env=ENV, check=True, capture_output=True, text=True)
+    done = subprocess.run(["git", "-C", str(where), *args], env=ENV, check=True, capture_output=True,
+                          encoding="utf-8")
     return done.stdout.strip()
 
 
@@ -39,6 +44,9 @@ class CheckoutTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = pathlib.Path(tmp.name)
+        # The temporary folder may itself be inside a checkout: git stops looking at its edge.
+        above = self.base.parent
+        self.env = {**ENV, "GIT_CEILING_DIRECTORIES": os.pathsep.join({str(above), os.path.realpath(above)})}
         self.upstream = self.base / "upstream"
         self.upstream.mkdir()
         git(self.upstream, "init", "-q", "-b", "main")
@@ -46,18 +54,24 @@ class CheckoutTests(unittest.TestCase):
         self.here = self.base / "here"
         git(self.base, "clone", "-q", str(self.upstream), str(self.here))
 
-    def commit(self, where, files):
-        for name, text in files.items():
+    def commit(self, where, files=None):
+        for name, text in (files or {}).items():
             path = where / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         git(where, "add", "-A")
-        git(where, "commit", "-q", "-m", "change")
+        # Its own message: two commits alike in everything, made in the same second, are one commit.
+        self.commits = getattr(self, "commits", 0) + 1
+        git(where, "commit", "-q", "-m", f"change {self.commits}")
 
-    def main_gets(self, files):
-        """A change lands on main and this checkout fetches it."""
+    def main_gets(self, files=None):
+        """A change lands on main (the files given, or what is staged there) and this checkout fetches it."""
         self.commit(self.upstream, files)
         git(self.here, "fetch", "-q", "origin")
+
+    def on_a_branch_with_a_commit(self):
+        git(self.here, "switch", "-q", "-c", "work")
+        self.commit(self.here, {"src/app.cs": "code of the branch\n"})
 
     def git_folder(self):
         return pathlib.Path(git(self.here, "rev-parse", "--path-format=absolute", "--git-common-dir"))
@@ -84,8 +98,8 @@ class CheckoutTests(unittest.TestCase):
     def says(self, *args, where=None, cwd=None, **env):
         """Everything it prints. With `cwd` it is run there and given no folder."""
         folder = [] if cwd else [str(where or self.here)]
-        done = subprocess.run([str(SCRIPT), *args, *folder], env={**ENV, **env}, cwd=cwd,
-                              capture_output=True, text=True)
+        done = subprocess.run([str(SCRIPT), *args, *folder], env={**self.env, **env}, cwd=cwd,
+                              capture_output=True, encoding="utf-8")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stderr, "")
         return done.stdout.strip()
@@ -127,7 +141,12 @@ class CheckoutTests(unittest.TestCase):
         git(self.here, "switch", "-q", "-c", "work")
         self.commit(self.here, {"AGENTS.md": "rules 2\n"})
         self.main_gets({"AGENTS.md": "rules 2\n"})
+        self.assertNotEqual(git(self.here, "rev-parse", "HEAD"), git(self.here, "rev-parse", "origin/main"))
         self.assertEqual(self.says(), "")
+        # Nor when the file's date changes and its content does not.
+        os.utime(self.here / "AGENTS.md", (1_000_000_000, 1_000_000_000))
+        for form in EVERY_FORM:
+            self.assertEqual(self.says(*form), "", form)
 
     def test_a_branch_is_behind_on_what_main_changed_and_not_on_its_own_change(self):
         git(self.here, "switch", "-q", "-c", "work")
@@ -140,10 +159,26 @@ class CheckoutTests(unittest.TestCase):
         self.main_gets({"AGENTS.md": "rules 2\n", ".claude/skills/x/SKILL.md": "c\n", "src/app.cs": "code 2\n"})
         self.assertEqual(self.says("--files").splitlines(), [".claude/skills/x/SKILL.md", "AGENTS.md"])
 
+    def test_the_files_form_gives_a_name_as_it_is_on_disk(self):
+        self.main_gets({".squad/skills/한국어/SKILL.md": "k\n"})
+        self.assertEqual(self.says("--files"), ".squad/skills/한국어/SKILL.md")
+
+    def test_a_rule_file_main_renamed_counts_under_both_names(self):
+        self.main_gets({".squad/skills/a/SKILL.md": "k\n"})
+        git(self.here, "merge", "-q", "--ff-only", "origin/main")
+        git(self.upstream, "mv", ".squad/skills/a", ".squad/skills/b")
+        self.main_gets()
+        # The copy this checkout still has is under the old name.
+        self.assertEqual(self.says("--files").splitlines(), [".squad/skills/a/SKILL.md", ".squad/skills/b/SKILL.md"])
+        self.assertIn("2 rule files changed", self.finding())
+
     def test_rule_files_brought_up_to_date_without_a_commit_are_not_behind(self):
-        self.main_gets({"AGENTS.md": "rules 2\n"})
-        self.assertEqual(self.finding(), BEHIND_ON_AGENTS)
+        self.main_gets({"AGENTS.md": "rules 2\n", ".mcp.json": "{}\n"})
+        self.assertIn("2 rule files changed", self.finding())
         git(self.here, "checkout", "origin/main", "--", "AGENTS.md")
+        self.assertEqual(self.says("--files"), ".mcp.json")
+        # Written by hand, which git has not read yet.
+        (self.here / ".mcp.json").write_text("{}\n", encoding="utf-8")
         self.assertEqual(self.says(), "")
 
     def test_it_says_the_same_from_a_folder_inside_the_checkout(self):
@@ -164,36 +199,34 @@ class CheckoutTests(unittest.TestCase):
                          "This checkout shares no history with origin/main, so which of its rules are behind "
                          "cannot be told. Rule files that differ from origin/main: 1 (AGENTS.md).")
         self.assertEqual(self.says("--files", where=shallow), "AGENTS.md")
-        self.assertIn(f"What this checkout holds that main does not cannot be told either, so {LEAVE_IT}",
-                      self.advice(where=shallow))
+        # Which copy is the old one is not known, so the session is not told to follow main's.
+        told = self.advice(where=shallow)
+        self.assertTrue(told.startswith(f"For a session: {TELL}Ask him which copies to follow"), told)
+        self.assertIn("Do not switch or merge this checkout unless the Captain asks", told)
+        self.assertNotIn("old copies", told)
+
+    def test_a_checkout_git_cannot_compare_says_so(self):
+        fresh = self.base / "fresh"
+        fresh.mkdir()
+        git(fresh, "init", "-q", "-b", "main")
+        git(fresh, "remote", "add", "origin", str(self.upstream))
+        git(fresh, "fetch", "-q", "origin")
+        self.assertEqual(self.finding(where=fresh),
+                         "This checkout's rules could not be compared with origin/main: a git command failed.")
+        self.assertTrue(self.advice(where=fresh).startswith(f"For a session: {TELL}Before relying on AGENTS.md here"))
+        self.assertEqual(self.says("--files", where=fresh), "")
+        self.assertIn("could not be compared", json.loads(self.says("--hook", where=fresh))["systemMessage"])
 
     # What a session is told to do
 
-    def test_a_checkout_with_nothing_to_merge_is_to_be_brought_to_main(self):
+    def test_a_session_is_told_to_follow_mains_rules_and_to_leave_the_checkout_where_it_is(self):
         self.main_gets({"AGENTS.md": "rules 2\n"})
-        told = self.advice()
-        self.assertTrue(told.startswith("For a session: Nothing in this checkout is waiting to merge"), told)
-        self.assertIn(MOVE_IT, told)
-        self.assertIn("unless the Captain's request is about this older commit", told)
-        self.assertNotIn(LEAVE_IT, told)
-
-    def test_a_checkout_with_a_commit_main_does_not_have_is_left_where_it_is(self):
-        git(self.here, "switch", "-q", "-c", "work")
-        self.commit(self.here, {"src/app.cs": "code of the branch\n"})
-        self.main_gets({"AGENTS.md": "rules 2\n"})
-        told = self.advice()
-        self.assertTrue(told.startswith(f"For a session: {TELL}"), told)
-        self.assertIn("read those files as they are on origin/main", told)
-        self.assertIn("scripts/checkout-currency-hint.sh --files lists them", told)
-        self.assertIn(f"This checkout holds work that is not on main, so {LEAVE_IT}", told)
-        self.assertNotIn(MOVE_IT, told)
-
-    def test_a_checkout_with_a_change_not_committed_is_left_where_it_is(self):
-        self.main_gets({"AGENTS.md": "rules 2\n"})
-        (self.here / "src/app.cs").write_text("code in progress\n", encoding="utf-8")
-        told = self.advice()
-        self.assertIn(LEAVE_IT, told)
-        self.assertNotIn(MOVE_IT, told)
+        self.assertEqual(self.advice(), f"For a session: {TELL}{FOLLOW_MAIN}")
+        # Whatever the checkout holds: the script does not judge that, and names no command that moves it.
+        self.on_a_branch_with_a_commit()
+        self.assertEqual(self.advice(), f"For a session: {TELL}{FOLLOW_MAIN}")
+        for command in ("git switch", "git merge", "git checkout", "git pull", "git reset"):
+            self.assertNotIn(command, self.says())
 
     def test_it_changes_nothing_in_the_checkout(self):
         self.main_gets({".mcp.json": "{}\n"})
@@ -207,6 +240,7 @@ class CheckoutTests(unittest.TestCase):
         before = index.read_bytes()
         for form in EVERY_FORM:
             self.assertNotEqual(self.says(*form), "", form)
+        self.assertEqual(self.says("--files"), "AGENTS.md")
         self.assertEqual(index.read_bytes(), before)
         self.assertEqual(git(self.here, "status", "--porcelain"), "")
 
@@ -218,8 +252,7 @@ class CheckoutTests(unittest.TestCase):
         self.aged(1)
         self.assertEqual(self.finding(), "No fetch of origin/main is recorded here for 1 day, so a checkout "
                                          "behind main may not show.")
-        self.assertTrue(self.advice().startswith("For a session: Run git fetch origin, then "
-                                                 "scripts/checkout-currency-hint.sh again"))
+        self.assertTrue(self.advice().startswith(f"For a session: {FETCH_FIRST}"))
         self.aged(3)
         self.assertIn("recorded here for 3 days", self.finding())
 
@@ -237,7 +270,8 @@ class CheckoutTests(unittest.TestCase):
         self.assertNotIn("'main'", self.fetch_head(self.here).read_text(encoding="utf-8"))
         self.assertIn("recorded here for 3 days", self.finding())
         # It also erased the record of the fetch of main before it, which the session is told.
-        self.assertIn("A fetch of one other branch erases git's record of an earlier fetch of main", self.advice())
+        self.assertIn("A fetch of one other branch, or a fetch that failed, erases git's record of an earlier "
+                      "fetch of main, so this can show soon after one.", self.advice())
 
     def test_a_fetch_of_another_remote_that_has_a_main_does_not_count(self):
         other = self.base / "other"
@@ -249,6 +283,15 @@ class CheckoutTests(unittest.TestCase):
         git(self.here, "fetch", "-q", "bridge")
         self.assertIn("branch 'main' of ", self.fetch_head(self.here).read_text(encoding="utf-8"))
         self.assertIn("recorded here for 5 days", self.finding())
+
+    def test_a_fetch_by_address_that_left_origin_main_where_it_was_does_not_count(self):
+        self.aged(6)
+        before = git(self.here, "rev-parse", "origin/main")
+        self.commit(self.upstream, {"AGENTS.md": "rules 2\n"})
+        git(self.here, "fetch", "-q", str(self.upstream), "main")
+        self.assertEqual(git(self.here, "rev-parse", "origin/main"), before)
+        self.assertIn(f"branch 'main' of {self.upstream}", self.fetch_head(self.here).read_text(encoding="utf-8"))
+        self.assertIn("recorded here for 6 days", self.finding())
 
     def test_origin_is_known_by_its_address_however_it_is_written(self):
         head = git(self.here, "rev-parse", "origin/main")
@@ -280,6 +323,16 @@ class CheckoutTests(unittest.TestCase):
         self.assertEqual(len(self.logs()), 2)
         self.assertIn("recorded here for 5 days", self.finding())
 
+    def test_a_checkout_with_no_record_of_any_fetch_says_so(self):
+        self.main_gets({"AGENTS.md": "rules 2\n"})
+        git(self.here, "merge", "-q", "--ff-only", "origin/main")
+        self.assertEqual(self.says(), "")
+        # What git's tidying leaves of a clone nobody fetched for months.
+        git(self.here, "reflog", "expire", "--expire=now", "--all")
+        self.fetch_head(self.here).unlink()
+        self.assertEqual(self.finding(), NO_RECORD)
+        self.assertTrue(self.advice().startswith(f"For a session: {FETCH_FIRST}"))
+
     def test_main_moving_counts_after_another_fetch_rewrote_the_record(self):
         git(self.upstream, "branch", "other")
         self.aged(5)
@@ -301,13 +354,12 @@ class CheckoutTests(unittest.TestCase):
     def test_both_findings_are_said_together_and_the_fetch_comes_first(self):
         self.main_gets({"AGENTS.md": "rules 2\n"})
         self.aged(2)
-        said = self.finding()
-        self.assertIn("1 rule file changed", said)
-        self.assertIn("recorded here for 2 days", said)
+        self.assertEqual(self.finding(), f"{BEHIND_ON_AGENTS} No fetch of origin/main is recorded here for 2 days, "
+                                         "so a checkout behind main may not show.")
         self.assertEqual(len(self.says().splitlines()), 2)
         told = self.advice()
-        self.assertTrue(told.startswith("For a session: Run git fetch origin"), told)
-        self.assertIn("If the fetch cannot run: Nothing in this checkout is waiting to merge", told)
+        self.assertTrue(told.startswith(f"For a session: {FETCH_FIRST}"), told)
+        self.assertTrue(told.endswith(f" If the fetch cannot run: {TELL}{FOLLOW_MAIN}"), told)
 
     # The forms it is said in
 
@@ -316,40 +368,34 @@ class CheckoutTests(unittest.TestCase):
         for form in EVERY_FORM:
             self.assertEqual(self.says(*form, SSTUDIO_SKIP_CHECKOUT_HINT="1"), "", form)
 
-    def test_it_says_nothing_where_it_cannot_tell(self):
+    def test_it_says_nothing_where_there_is_nothing_to_compare(self):
         for form in EVERY_FORM:
             self.assertEqual(self.says(*form, where=self.base), "", "not a repository")
             self.assertEqual(self.says(*form, where=self.upstream), "", "no origin/main")
             self.assertEqual(self.says(*form, where=self.base / "missing"), "", "no such folder")
 
     def test_the_hook_form_is_json_for_the_user_and_the_session(self):
-        git(self.here, "switch", "-q", "-c", "work")
-        self.commit(self.here, {"src/app.cs": "code of the branch\n"})
         self.main_gets({"AGENTS.md": "rules 2\n"})
         out = json.loads(self.says("--hook"))
         self.assertEqual(sorted(out), ["hookSpecificOutput", "systemMessage"])
         self.assertEqual(out["systemMessage"], BEHIND_ON_AGENTS)
+        self.assertEqual(sorted(out["hookSpecificOutput"]), ["additionalContext", "hookEventName"])
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "SessionStart")
         # The session is told what a person running the script reads.
-        self.assertEqual(out["hookSpecificOutput"]["additionalContext"],
-                         f"{self.finding()} {self.advice().removeprefix('For a session: ')}")
-        self.assertIn(TELL, out["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(out["hookSpecificOutput"]["additionalContext"], f"{BEHIND_ON_AGENTS} {TELL}{FOLLOW_MAIN}")
 
     def test_the_reminder_form_is_for_the_session_alone(self):
-        git(self.here, "switch", "-q", "-c", "work")
-        self.commit(self.here, {"src/app.cs": "code of the branch\n"})
         self.main_gets({"AGENTS.md": "rules 2\n"})
         out = json.loads(self.says("--remind"))
         self.assertEqual(list(out), ["hookSpecificOutput"])
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "SessionStart")
-        context = out["hookSpecificOutput"]["additionalContext"]
-        self.assertTrue(context.startswith(BEHIND_ON_AGENTS))
-        self.assertIn("read those files as they are on origin/main", context)
-        self.assertIn(LEAVE_IT, context)
-        # The Captain was told when the session started.
-        self.assertNotIn(TELL, context)
+        # The Captain is shown nothing, so the session still tells him: the finding may be new
+        # since the session started.
+        told = "Tell the Captain when you next report, if this session has not already. "
+        self.assertEqual(out["hookSpecificOutput"]["additionalContext"], f"{BEHIND_ON_AGENTS} {told}{FOLLOW_MAIN}")
         self.aged(2)
-        self.assertNotIn(TELL, json.loads(self.says("--remind"))["hookSpecificOutput"]["additionalContext"])
+        context = json.loads(self.says("--remind"))["hookSpecificOutput"]["additionalContext"]
+        self.assertTrue(context.endswith(f" If the fetch cannot run: {told}{FOLLOW_MAIN}"), context)
 
     def test_a_file_name_never_reaches_the_json(self):
         self.main_gets({'.claude/skills/a"b\\c/SKILL.md': "x\n"})
@@ -390,9 +436,13 @@ class WiringTests(unittest.TestCase):
         ran = {}
         for group in settings["hooks"]["SessionStart"]:
             for hook in group["hooks"]:
-                form = re.search(r"/scripts/checkout-currency-hint\.sh (--\w+) ", hook.get("command", ""))
+                command = hook.get("command", "")
+                form = re.search(r"/scripts/checkout-currency-hint\.sh (--\w+) ", command)
                 if form:
                     ran.setdefault(form.group(1), []).append(group["matcher"])
+                    # A script that cannot run is to show as a failed hook, not as a current checkout.
+                    self.assertNotIn("/dev/null", command)
+                    self.assertNotIn("||", command)
         # A compaction comes in the middle of a task: the session is told again, since the summary
         # may have dropped it, and the Captain is not shown the warning a second time.
         self.assertEqual(ran, {"--hook": ["startup|resume|clear"], "--remind": ["compact"]})

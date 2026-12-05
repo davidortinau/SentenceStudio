@@ -46,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/checkout-currency-hint.sh --hook \"$CLAUDE_PROJECT_DIR\" 2>/dev/null || true",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/checkout-currency-hint.sh --hook \"$CLAUDE_PROJECT_DIR\"",
             "timeout": 10
           }
         ]
@@ -56,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/checkout-currency-hint.sh --remind \"$CLAUDE_PROJECT_DIR\" 2>/dev/null || true",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/checkout-currency-hint.sh --remind \"$CLAUDE_PROJECT_DIR\"",
             "timeout": 10
           }
         ]
