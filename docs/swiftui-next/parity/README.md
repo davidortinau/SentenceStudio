@@ -199,6 +199,70 @@ Behavior seen during the slice 4 journeys:
 - Not compared: VoiceOver, Korean (Hangul) typing, 150% text, Sketchy theme,
   the Scene error banner on Next, the gallery select-mode and Delete pair.
 
+## Slice 5 pairs (Library resources, Import Content)
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
+(`Next/ResourcesListComponent.cs`, `Next/ResourceFormComponent.cs`,
+`Next/ImportContentComponent.cs`, `Next/NextResourcesBrowser.cs`,
+`Next/NextApplicationController.Resources.cs`, `Next/NextApplicationController.Import.cs`).
+Before images are from the old-bridge reference build (`slice1-reference`,
+`001c7f55`), installed over the same app on the same simulator (iPhone, 402x874).
+The browser uses the shared `NativeResourcePresenter` and the same resource,
+vocabulary and import services as `Features/LearningResources/LearningResourcesCoordinator.cs`
+and `Features/Import/ImportContentView.cs`.
+Test data: throwaway resources ("Slice 5 Test Resource", "Slice 5 Import Test",
+"Slice 5 Count Test") and their imported words, all deleted at the end. A
+relaunch showed Resources 2 and Vocabulary 100, the same as before the tests.
+Every pair is **progress — not accepted**.
+
+| Pair | Next API used | Observed differences | Status |
+|---|---|---|---|
+| [library-home-seoulpop-dark](library-home-seoulpop-dark-pair.png) | grouped rows with count values, Quick add `VGrid` | Next Quick add has 3 tiles; the source has 5 (Create Pair and YouTube Import are missing, `App/ApplicationController.Library.cs:183-195`). Row heights and tile padding differ by a few points. | progress — not accepted |
+| [resources-list-seoulpop-dark](resources-list-seoulpop-dark-pair.png) | `Page` with `NavigationSubtitle`, `SearchEnabled`, toolbar `Menu` (filter), `SwipeActions` (Delete) | The source is a plain list; Next draws the rows in one grouped inset card (no plain list style on `Form`/`List`). The filter is a toolbar `Menu` on Next; the source opens a filter panel. The title truncates on Next when a filter is active. | progress — not accepted |
+| [resources-list-seoulpop-light](resources-list-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
+| [resources-filter-seoulpop-dark](resources-filter-seoulpop-dark-pair.png) | toolbar `Menu` with Picker sections | Source: filter panel/sheet with type and language selectors. Next: a system menu. The selected values and the filter behavior (presenter) are the same. | progress — not accepted |
+| [resource-detail-seoulpop-dark](resource-detail-seoulpop-dark-pair.png) | `Form`, `TextField`, `TextEditor`, `Picker` with `SystemFont`, inline title | Field values are leading on Next; the source draws them trailing (no `TextField` alignment). Grouped section spacing differs. The Save tint is the system tint. | progress — not accepted |
+| [resource-detail-seoulpop-light](resource-detail-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
+| [resource-add-seoulpop-dark](resource-add-seoulpop-dark-pair.png) | new-resource form | The file row (`native.resources.form.vocabulary.file`) is not on Next: there is no file importer node. | progress — not accepted |
+| [resource-add-error-seoulpop-dark](resource-add-error-seoulpop-dark-pair.png) | validation notice section | The same presenter message. The notice section is a grouped card on Next. | progress — not accepted |
+| [resources-saved-seoulpop-dark](resources-saved-seoulpop-dark-pair.png) | status rows in the list | Next shows "Sync: Pending" and the feedback line as grouped rows above the list; the source shows them in the plain list header. | progress — not accepted |
+| [resource-delete-seoulpop-dark](resource-delete-seoulpop-dark-pair.png) | `ConfirmationDialog` (Delete tinted with `DangerButtonFill`) | On iPhone both builds show a popover from the trash button. After Delete, Next shows the change 4-6 s later (the presenter delete and sync); during that time the form stays visible. | progress — not accepted |
+| [import-content-seoulpop-dark](import-content-seoulpop-dark-pair.png) | `Form`, `TextEditor`, `Picker`, `Progress` | Step layout is close; grouped spacing differs. No file importer (Choose File is not on Next). | progress — not accepted |
+| resources-empty (`resources-empty-seoulpop-dark-after.png`, after only) | empty state with a filter that matches nothing | No before image. | progress — not accepted |
+| resources-search (`resources-search-seoulpop-dark-after.png`, after only) | `SearchText`, `SearchChanged` | No before image. The search field moves to the top after a pull-down on Next. | progress — not accepted |
+| resource-edit (`resource-edit-seoulpop-dark-after.png`, after only) | edit form with typed changes | No before image. | progress — not accepted |
+| import-preview (`import-preview-seoulpop-dark-after.png`, after only) | preview rows | No before image. After Preview, the Content Type and Delimiter pickers show as disabled on Next. | progress — not accepted |
+| import-result (`import-result-seoulpop-dark-after.png`, after only) | Import Complete section | No before image. | progress — not accepted |
+| resources-deleted (`resources-deleted-seoulpop-dark-after.png`, after only) | list after a delete | No before image. | progress — not accepted |
+| youtube-import (`youtube-import-seoulpop-dark-before.png`, before only) | not ported | YouTube Import and YouTube Channel (`Features/Import/YouTubeImportView.cs`, `Features/Import/YouTubeChannelView.cs`) are not on Next. | progress — not accepted |
+
+Behavior seen during the slice 5 journeys:
+
+- Push and pop use the system transition. During a push on Next both pages show
+  side by side for a short time.
+- After Back to the Library home, the Next tab bar can stay hidden
+  (pre-existing). A relaunch restores it.
+- Search: the field shows at the top after a pull-down on Next.
+- Keyboard: Return in the quick-add words field does nothing on Next; the
+  source adds the words (`Features/LearningResources/LearningResourcesCoordinator.cs:381,399`,
+  `OnSubmit(SubmitAddWords)`). Scroll does not close the keyboard on Next (the
+  source uses `ScrollDismissesKeyboard.Interactively`,
+  `Features/LearningResources/LearningResourceView.cs:228`).
+- Edit: a changed title and Save persisted after a relaunch.
+- Import: a pasted word list, Preview and Import created a resource and its
+  words (Import Complete, Created N). The Library counts update after Back
+  (the stale count was fixed in `NextApplicationController.Import.cs`).
+  A transient overlap frame shows during the import.
+- Delete: a resource delete keeps its words; they show as "Orphaned" in
+  Vocabulary (`LearningResourceRepository.cs:766-772`, same on both builds).
+- Error, loading and empty: the empty state and the add validation error are
+  captured; `LibraryErrorText` is not shown on Next; the loading row shows
+  "Loading..." on Next.
+- Not compared: VoiceOver, Hangul typing, 150% text, Sketchy theme, the
+  conflict flow (two devices needed), the iPad split view
+  (`App/ApplicationScene.Library.cs:59-76`, not ported), the file importer,
+  YouTube import, Study This leading swipe, `OpenImportedWord`.
+
 ## Restyled toward the released app (progress)
 
 On the captured screens, these are restyled toward the released app. This is
@@ -233,14 +297,17 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 | Picker/Toggle row labels and the segmented Picker in the theme font; released uses the system font | Voice & Quiz, Profile, Appearance, Vocabulary filters, Skills, Minimal Pairs | old bridge `Views.Picker`/`Toggle` labels | `SystemFont = true` on each Picker and Toggle | API adopted in `.9`; pairs voice-quiz-sketchy-dark and appearance-sketchy-dark show the change (progress — not accepted). |
 | Icon-only button with an accessibility label | Shadowing Play | `Features/Activities/ShadowingScreen.cs:335` | `ShadowingComponent.cs` (Symbol, no Title, `AccessibilityText`) | API adopted in `.9`; pair shadowing-seoulpop-dark shows the change (progress — not accepted). VoiceOver not checked. |
 | Profile delete alert: Delete is disabled in the source | Profile | `Features/Settings/*` profile delete alert | `SettingsPagesComponents.cs:41` | API adopted in `.9` (`DialogAction.IsEnabled = false`); pair profile-delete-dialog-seoulpop-dark shows the alert (progress — not accepted). Neither build draws Delete dimmed. |
-| Section spacing, row insets and plain list style (released: plain list; Next: inset card) | Settings, Appearance, Vocabulary, Skills, Minimal Pairs | `App/ApplicationScene.Library.cs`, `Features/Settings/SettingsView.cs` | `Form`, `List` | Runtime request: a list style (`plain`), section spacing and row insets on `Form`/`List`. Not in `.9`; the runtime worktree has uncommitted `Form.ListStyle` work. |
-| `TextField` text alignment (released: values trailing) | Profile, Register | `Features/Settings/*` profile fields | `SettingsPagesComponents.cs` | Runtime request: `TextField` alignment. |
+| Section spacing, row insets and plain list style (released: plain list; Next: inset card) | Settings, Appearance, Vocabulary, Skills, Minimal Pairs, Library Resources, Import Content | `App/ApplicationScene.Library.cs`, `Features/Settings/SettingsView.cs`, `Features/LearningResources/LearningResourcesView.cs` | `Form`, `List` | Runtime request: a list style (`plain`), section spacing and row insets on `Form`/`List`. Not in `.9`; the runtime worktree has uncommitted `Form.ListStyle` work. |
+| `TextField` text alignment (released: values trailing) | Profile, Register, Resource detail | `Features/Settings/*` profile fields, `Features/LearningResources/LearningResourceFieldsView.cs` | `SettingsPagesComponents.cs` | Runtime request: `TextField` alignment. |
 | Underline on `StyledText`, scroll-to anchor, double-tap accessibility action | Reading | `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs:9-16` | Runtime requests (not in `.9`). |
 | Divider view | Appearance, Minimal Pairs create | source `Divider` rows | separator rows | Runtime request: `Divider`. |
 | System search field and navigation subtitle | Vocabulary list, Skills, Minimal Pairs | `App/ApplicationScene.Library.cs`, `Features/Vocabulary/*` | `VocabularyListComponent.cs`, `SkillsComponents.cs`, `MinimalPairsComponents.cs` | API adopted in `.8`. The search placement and behavior still differ; see "Package `.8` pairs". |
 | Completed plan card: title struck through at 0.75 opacity | Study dashboard | `Features/Dashboard/PlanCardView.cs:36` | `DashboardSections.cs:257` | API adopted in `.9` (`Strikethrough`, `Opacity`); pairs dashboard-seoulpop-dark, -light, -dark-150 and dashboard-sketchy-dark show the change (progress — not accepted). |
 | Pinned footer, waveform, flow layout | Reading, Shadowing | `Features/Activities/ShadowingScreen.cs`, `Features/Activities/ReadingScreen.cs` | `ReadingComponent.cs`, `ShadowingComponent.cs` | API adopted in `.9` (`BottomInset`, `Waveform`, `Flow`); pairs reading-seoulpop-dark and shadowing-seoulpop-dark show the footer and flow (progress — not accepted). The waveform shows only when audio loads; the isolated API speech endpoint fails, so the waveform is not verified. |
 | Sideways badge row | Vocabulary word | source `HorizontalGrid` | `VocabularyWordComponent.cs:655` (`HScroll`) | API adopted in `.8`; no new pair captured. |
+| File importer (document picker) for a vocabulary file | Resource add/edit, Import Content | `Features/LearningResources/LearningResourcesCoordinator.cs:285-302` (`ChooseFile`), `:497-525` (`OnSheetDismissed`), `:615-637` (`OnFileImporter*`), `:1506-1533` (`ImportVocabularyFileAsync`); `App/ApplicationScene.cs:700-703,766-767` (`Views.FileImporter`) | `ResourceFormComponent.cs`, `ImportContentComponent.cs` (no file row) | Runtime request: a `FileImporter` node (`IsPresented`, allowed content types, `Selected(byte[], fileName)`, `Dismissed`). No UIKit work-around and no placeholder row is used. |
+| `TextField` submit callback | Resource quick-add words | `Features/LearningResources/LearningResourcesCoordinator.cs:381,399` | `ResourceFormComponent.cs` | Runtime request: `TextField.Submitted`. |
+| Scroll closes the keyboard | Resource form | `Features/LearningResources/LearningResourceView.cs:228` | `ResourceFormComponent.cs` | Runtime request: `ScrollDismissesKeyboard` on `Form`/`Scroll`. |
 | Merge all / Resolve centered | Vocabulary duplicates | `Features/Vocabulary/VocabularyDuplicatesView.cs:91` | `VocabularyDuplicatesComponent.cs` | marker removed in the `.8` adoption; no new pair captured. |
 
 Not ported on Next yet (product scope, not a runtime gap):
@@ -248,7 +315,13 @@ Not ported on Next yet (product scope, not a runtime gap):
 - Study toolbar calendar, wand and refresh (`Features/Dashboard/DashboardView.cs:107,117`),
   the Today's Plan / Choose My Own switch (`:49`) and the Study Insight card
   (`Features/Dashboard/PlanInsightView.cs`). Next shows a "Welcome" line.
-- Library Resources row and Quick add grid (`App/ApplicationScene.Library.cs:64,118,121`).
+- Library Quick add: Create Pair and YouTube Import tiles
+  (`App/ApplicationController.Library.cs:183-195`); YouTube Import and YouTube
+  Channel (`Features/Import/YouTubeImportView.cs`, `Features/Import/YouTubeChannelView.cs`).
+  The Resources row and the other Quick add tiles are on Next since slice 5.
+- Library split view on iPad (`App/ApplicationScene.Library.cs:59-76`), the
+  Library error row (`App/ApplicationScene.Library.cs:145`), the Resources
+  Study This leading swipe, and opening an imported word (`OpenImportedWord`).
 - Settings Sam coach row (`Features/Settings/SettingsView.cs:282`) and the Sam tab.
 - Vocabulary Recent lookups toolbar item (`VocabularyListComponent.cs:128`).
 

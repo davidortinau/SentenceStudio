@@ -167,6 +167,12 @@ Open:
   Gaps seen: `TextField` has no submit callback (source grades on Return);
   `Progress` with no title keeps an empty label line, so an icon-sized spinner
   is above the center (`Views.g.swift:1802`). See "Slice 4 evidence".
+- Slice 5 (Library resources, Import Content): no `FileImporter` node, so the
+  vocabulary file row and Choose File are not ported
+  (`Features/LearningResources/LearningResourcesCoordinator.cs:285-302,615-637,1506-1533`,
+  `App/ApplicationScene.cs:700-703`); no `TextField` submit
+  (`LearningResourcesCoordinator.cs:381`); no plain list style; no `TextField`
+  alignment; no `ScrollDismissesKeyboard` (`LearningResourceView.cs:228`).
 - Not ported on Next yet (product scope): Vocabulary Recent lookups
   (`Next/VocabularyListComponent.cs:103`), Choose My Own from a Vocabulary row
   swipe (`:350`) or a Minimal Pairs row, Sam (coach row and tab).
@@ -265,6 +271,33 @@ Earlier evidence (Debug, `.5`, dedicated simulator) stays in `slice6/` and
   progress — not accepted.
 - Not verified: sustained YouTube playback (device needed), VoiceOver, Hangul
   typing, the Scene grade error banner on Next.
+
+## Slice 5 evidence (Debug, Next `.9`)
+
+- Ported: the Library Resources row and count, the Resources list (search,
+  type/language filter menu, swipe Delete, empty and no-match states), the
+  resource detail and edit form, add with validation, the delete confirmation,
+  and Import Content (paste, preview, import, result). The screens use the shared
+  `NativeResourcePresenter` and the same repositories and import service as the
+  old coordinator (`Next/NextResourcesBrowser.cs`).
+- Owner scoping: each presenter call resolves the active user; an empty user
+  gives no data and no write. `LearningResourceRepository.DeleteResourceAsync`
+  refuses an empty user and an unowned resource (`:723-746`). Tests in
+  `tests/SentenceStudio.Native.Tests/NativeResourcePresenterTests.cs` cover owner
+  loss, owner switch during reads and writes, and stale completions (lines 193,
+  267, 436, 852, 1132, 1244, 1485).
+- Test data: throwaway resources and words only; all were deleted, and a
+  relaunch showed Resources 2 and Vocabulary 100 (the counts before the tests).
+- A stale Library resource count after an import was found and fixed
+  (`Next/NextApplicationController.Import.cs`, `RefreshResourceCount`).
+- Not ported (recorded in `parity/README.md`): the file importer (runtime gap),
+  YouTube Import and YouTube Channel, Create Pair and YouTube Quick add tiles,
+  the iPad split view, the Study This swipe, `OpenImportedWord`, the Library
+  error row.
+- Pairs and differences: `parity/README.md`, "Slice 5 pairs". Every pair is
+  progress — not accepted.
+- Not verified: iPad split view, VoiceOver, Hangul typing, the conflict flow,
+  a live two-account check on the simulator.
 
 ## Package .4 evidence (Debug)
 
