@@ -82,6 +82,24 @@ internal static class DashboardView
     }
 
     /// <summary>
+    /// The Regenerate Plan result as a toast pinned over the top of the page; the page alone
+    /// when there is none. Study redraws on every update, so the toast is drawn from the
+    /// controller's scheduler each time, not mounted once.
+    /// </summary>
+    internal static SwiftView WithPlanToast(
+        SwiftView page, SourceUiStyle style, Func<string, string> text,
+        NativeMessage? toast, Action dismiss)
+    {
+        if (toast is null)
+            return page;
+        var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
+        var layer = Views.VStack(style.MessageToast(toast, text, dismiss))
+            .WithFlexibleWidth()
+            .WithPadding(8, gutter, 0, gutter);
+        return Views.Overlay(page, layer, SwiftOverlayEdge.Top);
+    }
+
+    /// <summary>
     /// The Study toolbar (iOS tab shell trial, 2026-11-05): History opens the practice log;
     /// Regenerate shows only where it applies; Refresh as before. Profile, Settings,
     /// Skills, Vocabulary, Minimal Pairs and Sign out moved to the Library and Settings tabs.
