@@ -157,6 +157,48 @@ on both builds; the Next tab bar minimizes on scroll; the alert and the word
 sheet open and close as system presentations. Keyboard, empty and loading
 states were not compared again on `.9`.
 
+## Slice 4 pairs (Scene, Video Watching)
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
+(`Next/SceneComponent.cs`, `Next/VideoWatchingComponent.cs`). Before images are
+from the old-bridge reference build (`slice1-reference`, `001c7f55`), installed
+over the same app on the same simulator. Test data: one throwaway resource
+("Slice 4 Test Video", Big Buck Bunny YouTube URL, short Korean transcript) and
+two plan rows, inserted after a backup and deleted at the end. Every pair is
+**progress — not accepted**.
+
+| Pair | Next API used | Observed differences | Status |
+|---|---|---|---|
+| [scene-selected-seoulpop-dark](scene-selected-seoulpop-dark-pair.png) | `ByteImage` (same `byte[]` between renders), `BottomInset` input bar, `NextStyle.InputBox`, custom-availability buttons | The SF Symbol glyphs in New scene and Grade are smaller than the source (source sizes the glyph beside the title). The Results heading and the hint are 1-2 pt higher. | progress — not accepted |
+| [scene-selected-seoulpop-light](scene-selected-seoulpop-light-pair.png) | as above | As dark. | progress — not accepted |
+| [scene-gallery-seoulpop-dark](scene-gallery-seoulpop-dark-pair.png) | `Sheet`, `PhotosPicker`, gallery grid of `ByteImage` tiles | Next sheet shows a drag indicator; the source does not. Header glyphs (select, close) are smaller and closer together. "Choose Photo" is a system capsule on Next; the source is the FilledSecondary button with the theme radius. The URL row is 8 pt higher on Next. | progress — not accepted |
+| [scene-grading-seoulpop-dark](scene-grading-seoulpop-dark-pair.png) | Grade replaced by an outlined `Surface` with `Progress`; `TextField.Focused = false` closes the keyboard | The row height is the same, but the spinner is above the center: `Progress` with no title still renders an empty label line (runtime `Views.g.swift:1802`, `ProgressView(model.title)`). The New scene glyph is smaller. | progress — not accepted |
+| [scene-result-seoulpop-dark](scene-result-seoulpop-dark-pair.png) | result card, `More` toggle | **Different states.** Before: the reference build got HTTP 500 from the local grade endpoint and shows the source error banner ("Could not grade your description. Please try again."). After: Next got a real AI grade (95%) and shows the result card. The two result layouts are not compared. | progress — not accepted |
+| scene-typing (`scene-typing-seoulpop-dark-after.png`, after only) | `BottomInset`, keyboard avoidance | No before image. On the reference build the input bar was seen to rise above the keyboard; Next does the same. | progress — not accepted |
+| scene-empty (`scene-empty-seoulpop-dark-after.png`, after only) | empty gallery and empty image state | No before image. | progress — not accepted |
+| [video-loaded-seoulpop-dark](video-loaded-seoulpop-dark-pair.png) | `WebView` (`Html` + `BaseUrl`, `Referer`, `AllowedHosts`, `InlineMedia`, `Height`), Open in YouTube | The source embed was still black at capture time (no thumbnail yet); Next shows the YouTube thumbnail and controls. Embed height and the title row are the same within 1-2 pt. | progress — not accepted |
+| [video-transcript-seoulpop-dark](video-transcript-seoulpop-dark-pair.png) | transcript card, Show/Hide toggle with `MinHeight` 44 | Transcript text wraps at about 75% of the card width on both builds. Next header was 44 pt after the fix; small differences remain in the Hide glyph size. | progress — not accepted |
+
+Behavior seen during the slice 4 journeys:
+
+- Push and pop use the system transition on both builds.
+- The gallery opens as a system sheet on both builds; Next adds the drag indicator.
+- PhotosPicker: the iOS 26 grid runs out of process. A pick added the photo to
+  the gallery through the real `SceneImageService`. Cancel was not checked.
+- Grade: the keyboard closes on Next when Grade is tapped. A tap outside the
+  field and a scroll do not close the keyboard on Next (not compared on the source).
+- Return in the field grades on the source (`OnSubmit`); on Next Return does
+  nothing, because `TextField` has no submit callback (runtime gap).
+- The field clears after a grade on both builds (presenter behavior).
+- Results are in memory only on both builds.
+- Video: the source has no transcript seek, so `Script`/`ScriptRequest` is not
+  used. Inline play started on the simulator and the frame advanced once;
+  sustained playback is not verified (simulator limit, device check needed).
+- After Back from Scene or Video, the Next tab bar is hidden (pre-existing; also
+  after Reading). Relaunch restores it.
+- Not compared: VoiceOver, Korean (Hangul) typing, 150% text, Sketchy theme,
+  the Scene error banner on Next, the gallery select-mode and Delete pair.
+
 ## Restyled toward the released app (progress)
 
 On the captured screens, these are restyled toward the released app. This is

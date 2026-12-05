@@ -163,7 +163,10 @@ Open:
   placeholder and its background cannot be hidden; `Toast` has no kind prefix;
   on iOS 26 a search moves the field to the top and hides the navigation bar;
   selecting a token clears typed text.
-- PhotosPicker and WebView (slice 4).
+- Slice 4 (Scene, Video Watching) uses `PhotosPicker`, `ByteImage` and `WebView`.
+  Gaps seen: `TextField` has no submit callback (source grades on Return);
+  `Progress` with no title keeps an empty label line, so an icon-sized spinner
+  is above the center (`Views.g.swift:1802`). See "Slice 4 evidence".
 - Not ported on Next yet (product scope): Vocabulary Recent lookups
   (`Next/VocabularyListComponent.cs:103`), Choose My Own from a Vocabulary row
   swipe (`:350`) or a Minimal Pairs row, Sam (coach row and tab).
@@ -243,6 +246,25 @@ Earlier evidence (Debug, `.5`, dedicated simulator) stays in `slice6/` and
   scroll-to, bottom inset, typography and tint, several buttons in one row,
   determinate progress, waveform and adjustable accessibility actions, toast,
   viewport width.
+
+## Slice 4 evidence (Debug, Next `.9`)
+
+- Test data: one throwaway resource ("Slice 4 Test Video", a YouTube URL and a
+  short Korean transcript) and two plan rows (Scene, Video) were inserted into
+  the simulator owner database after a backup, and deleted at the end.
+- The Scene card opened Describe a Scene. The gallery sheet opened from the
+  toolbar. Choose Photo opened the system PhotosPicker; a pick saved the photo
+  through `SceneImageService` and showed it with `ByteImage`. Selecting it made
+  it the current scene.
+- A typed English description and Grade returned a real AI grade (85% and 95%
+  in two runs) with the result card. The keyboard closes on Grade.
+- The Video card opened Video Watching. The YouTube embed loaded inline in
+  `WebView`; Play started inline and the frame advanced once on the simulator.
+  Show/Hide toggled the transcript. Open in YouTube was not tapped.
+- Pairs and differences: `parity/README.md`, "Slice 4 pairs". Every pair is
+  progress — not accepted.
+- Not verified: sustained YouTube playback (device needed), VoiceOver, Hangul
+  typing, the Scene grade error banner on Next.
 
 ## Package .4 evidence (Debug)
 
