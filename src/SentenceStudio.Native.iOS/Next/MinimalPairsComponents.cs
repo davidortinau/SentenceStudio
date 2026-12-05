@@ -437,7 +437,10 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
         {
             ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
+            // Source: in the Library split (ApplicationScene.Library.cs:430) the tab bar hides only
+            // in a compact width; on the Study stack (an activity) it hides in all widths.
             TabBarHidden = true,
+            TabBarHiddenOnlyInCompactWidth = controller.IsLibraryPairsOpen,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -599,6 +602,7 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
             {
                 TitleDisplayMode = "inline",
                 TabBarHidden = true,
+                TabBarHiddenOnlyInCompactWidth = controller.IsLibraryPairsOpen,
                 BackgroundLight = NextRoles.Page,
                 BackgroundDark = NextRoles.Page,
                 RowBackgroundLight = NextRoles.Card,

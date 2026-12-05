@@ -39,6 +39,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
     {
         var text = NextApplicationController.Text;
         var browser = controller.Vocabulary;
+        var compactOnly = NextSplitLayout.WordPageHidesTabBarOnlyInCompactWidth(
+            fromImport: controller.ImportContent is not null);
         if (browser is not { IsFormOpen: true } || browser.IsCreatingWord != creating)
             return SkillsListComponent.Confirmation(DialogId, null, () => { }, () => { },
                 new Toolbar(ScreenId + ".toolbar")
@@ -47,6 +49,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                     {
                         TitleDisplayMode = "inline",
                         TabBarHidden = true,
+                        TabBarHiddenOnlyInCompactWidth = compactOnly,
                         BackgroundLight = NextRoles.Page,
                         BackgroundDark = NextRoles.Page,
                         RowBackgroundLight = NextRoles.Card,
@@ -61,6 +64,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
             TabBarHidden = true,
+            TabBarHiddenOnlyInCompactWidth = compactOnly,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,

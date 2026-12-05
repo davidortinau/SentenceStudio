@@ -114,4 +114,21 @@ public sealed class NativeNextSplitLayoutTests
             SentenceStudio.Native.iOS.Styling.SourceUiLayout.ResourceColumns(
                 NextSplitLayout.PlacePageWidth(regular: false, windowWidth: 932)));
     }
+
+    [Theory]
+    // Source ApplicationScene.cs:745-753: an editor hides the tab bar; a smart resource you read keeps it.
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    public void OnlyAReadSmartResourceKeepsTheTabBar(bool creating, bool smartResource, bool expected) =>
+        Assert.Equal(expected, NextSplitLayout.ResourceFormHidesTabBar(creating, smartResource));
+
+    [Theory]
+    // Source tabBarVisibility: the Library word is in the split (compact only); the import word
+    // is on the full-width Import stack (every width).
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void TheImportWordHidesTheTabBarInEveryWidth(bool fromImport, bool compactOnly) =>
+        Assert.Equal(compactOnly, NextSplitLayout.WordPageHidesTabBarOnlyInCompactWidth(fromImport));
 }

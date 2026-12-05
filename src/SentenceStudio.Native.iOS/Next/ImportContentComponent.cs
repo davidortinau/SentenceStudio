@@ -63,7 +63,7 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
             ScrollDismissesKeyboard = "interactively",
             Title = title,
             TitleDisplayMode = "inline",
-            TabBarHidden = true,
+            // Source ApplicationScene.Import.cs:62-63: a browse page that keeps the tab bar.
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,

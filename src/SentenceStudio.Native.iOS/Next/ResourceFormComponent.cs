@@ -52,7 +52,7 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         if (!creating && state.Title is { Length: > 0 } named)
             title = named;
         var page = ConflictAlert(conflict && !_conflictAcknowledged, resources, text,
-            Page(Sections(state, resources, text), title));
+            Page(Sections(state, resources, text), title, NextSplitLayout.ResourceFormHidesTabBar(creating, state.IsSmartResource)));
         var toolbar = new List<Element> { page };
         toolbar.AddRange(Actions(state, resources, text).Select((action, index) =>
             new ToolbarItem($"{ScreenId}.action.{index}") { Placement = "primaryAction", Children = [action] }));
@@ -128,14 +128,14 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         Children = [page],
     };
 
-    private Form Page(List<Element> sections, string title) => new(ScreenId)
+    private Form Page(List<Element> sections, string title, bool hidesTabBar = true) => new(ScreenId)
     {
         TitleDisplayMode = "inline",
         // Source LearningResourceView.cs:228 (NativeForm.Page): a drag of the rows puts the keyboard away.
         ScrollDismissesKeyboard = "interactively",
         // Source SwiftUINode tab bar rule: a page in a split column keeps the tab bar in a
         // regular width; the collapsed compact stack (a phone) hides it.
-        TabBarHidden = true,
+        TabBarHidden = hidesTabBar,
         TabBarHiddenOnlyInCompactWidth = true,
         BackgroundLight = NextRoles.Page,
         BackgroundDark = NextRoles.Page,
