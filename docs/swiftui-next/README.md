@@ -26,6 +26,13 @@ The local preview package is
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
+## Slice 9 integration pass
+
+Route, restart, owner, locale, accessibility, theme and NativeAOT results are in
+[slice9-integration.md](slice9-integration.md). Status: progress — not accepted.
+Its open items include: the in-app Display Language is not applied to the UI
+culture, and Sam Notices has no Next route.
+
 ## Pending slice acceptance
 
 - Done with `.4`: secure/revealed input row, control enablement (text fields,
