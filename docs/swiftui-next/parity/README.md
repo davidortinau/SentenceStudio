@@ -291,6 +291,42 @@ Behavior checked on the simulator (Next `.12`):
   close paths on `.12` (code audit only); VoiceOver; Hangul file content; 150%
   text; Sketchy theme; the old Cancel/swipe behavior.
 
+## Package `.13` pairs
+
+Package `0.2.0-next.20261204.13` (runtime `6421120`). New API:
+`Text.LineLimit`, `StyledText.LineLimit` and `Toggle.LabelsHidden`. Old build:
+the old-bridge reference (`001c7f55`), installed over the same bundle ID.
+Theme seoul-pop, 100%. Test data: one throwaway YouTube channel ("My Easy
+Korean"), deleted after the captures; the channel list was empty after a
+relaunch. Each row is progress — not accepted; only the Captain accepts parity.
+
+| Pair | Change | Differences | Status |
+| --- | --- | --- | --- |
+| [youtube-channel-videos-n13-seoulpop-dark](youtube-channel-videos-n13-seoulpop-dark-pair.png) | video rows: toggle on the left with `LabelsHidden`, title `LineLimit = 1` | Same row order as the source. Next rows are tighter; the separator insets differ; Select None is a wider trailing pill on Next. | progress — not accepted |
+| [youtube-history-rows-n13-seoulpop-dark](youtube-history-rows-n13-seoulpop-dark-pair.png) | Import History titles `LineLimit = 1` | Both truncate the title at the tail. Next rows are tighter; the Failed badge is smaller; Retry shows the icon left and the text right (the old build centers them) and the pill is shorter. | progress — not accepted |
+| [youtube-history-rows-n13-seoulpop-light](youtube-history-rows-n13-seoulpop-light-pair.png) | same, Light | Same differences as Dark. | progress — not accepted |
+| [youtube-channels-list-n13-seoulpop-dark](youtube-channels-list-n13-seoulpop-dark-pair.png) | channel title `LineLimit = 1`, monitor toggle `LabelsHidden` | Row height and separator insets differ. | progress — not accepted |
+| [youtube-channels-list-n13-seoulpop-light](youtube-channels-list-n13-seoulpop-light-pair.png) | same, Light | Same differences as Dark. | progress — not accepted |
+| [vocabulary-list-n13-seoulpop-dark](vocabulary-list-n13-seoulpop-dark-pair.png) | word rows `LineLimit = 1`, flexible-width text column | Next has the card-colored list background and tighter rows; Next has no Recent lookups (clock) toolbar button; Next shows the title "Vocabulary / 100 word(s)", the old build shows no title. | progress — not accepted |
+
+No old shot in the same state: the channel videos in Light (the Next after is
+not committed).
+
+Behavior checked on the simulator (Next `.13`):
+
+- Long YouTube titles show one line with a tail ellipsis.
+- The video-row toggle has no visible label and is on the left of the row.
+- Retry on a Failed history row shows the icon and the title. With
+  `FixedWidth = true` on a bootstrap `ActionButton` with a `Symbol` and a
+  `Title`, `.13` draws the icon only (runtime gap; see `../README.md`).
+- A line-limited text next to a `Spacer` truncates at about half the row
+  width; Vocabulary, Skills and Minimal Pairs rows use a flexible-width `Surface`.
+- Not verified: VoiceOver on the hidden toggle labels; Resources, Sam,
+  Reading, Skills and Minimal Pairs line limits (the test data has no text long
+  enough to truncate, so no pairs); 150% text; Sketchy theme; whether the
+  icon-only `FixedWidth` button also occurs on `.12`. The 20 failed imports of
+  the throwaway channel stay on the isolated server (no delete endpoint).
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
@@ -585,8 +621,8 @@ Runtime gaps (each needs a Next API; no UIKit work-around is used):
 | File importer (document picker) for a vocabulary file | Resource add/edit, Import Content | `Features/LearningResources/LearningResourcesCoordinator.cs:285-302` (`ChooseFile`), `:497-525` (`OnSheetDismissed`), `:615-637` (`OnFileImporter*`), `:1506-1533` (`ImportVocabularyFileAsync`); `App/ApplicationScene.cs:700-703,766-767` (`Views.FileImporter`) | `ResourceFormComponent.cs`, `NextResourcesBrowser.cs` | API adopted in `.11`; pairs p11-file-import-picker and p11-file-import-txt-result show the change (progress — not accepted). The source opens the chooser in the bulk sheet `onDismiss`; Next `Sheet.Dismissed` fires only for a user dismiss, so Next closes the sheet and presents the chooser in one update. |
 | `TextField` submit callback | Resource quick-add words | `Features/LearningResources/LearningResourcesCoordinator.cs:381,399` | `ResourceFormComponent.cs` | API adopted in `.10` (`TextField.Submitted`) for Scene, Quiz and Register; pairs p10-scene-return-* show the change (progress — not accepted). The quick-add words field is a page search; it still needs a search submit callback (not in `.10`). |
 | Scroll closes the keyboard | Resource form | `Features/LearningResources/LearningResourceView.cs:228` | `ResourceFormComponent.cs` | API adopted in `.11`; pairs p11-resource-scroll-dismiss-keyboard and p11-resource-scroll-dismiss-dragged show the change (progress — not accepted). |
-| One-line text (`StyledText.LineLimit`) | YouTube Import titles, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:137,392`, `Features/Import/YouTubeChannelView.cs:262` | `YouTubeImportComponent.cs:192,468`, `YouTubeChannelComponent.cs:276` | Request: `StyledText.LineLimit` (int, SwiftUI `.lineLimit(n)`) with tail truncation. |
-| Switch without a visible label (`Toggle.LabelsHidden`) | YouTube Import video rows, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:155`, `Features/Import/YouTubeChannelView.cs:255` | `YouTubeImportComponent.cs:232`, `YouTubeChannelComponent.cs:278` | Request: `Toggle.LabelsHidden` (bool, SwiftUI `.labelsHidden()`) that keeps the accessibility label. |
+| One-line text (`StyledText.LineLimit`) | YouTube Import titles, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:137,392`, `Features/Import/YouTubeChannelView.cs:262` | `YouTubeImportComponent.cs`, `YouTubeChannelComponent.cs` | API adopted in `.13`; pairs youtube-history-rows-n13-seoulpop-dark/-light and youtube-channel-videos-n13-seoulpop-dark show the change (progress — not accepted). |
+| Switch without a visible label (`Toggle.LabelsHidden`) | YouTube Import video rows, YouTube Channel video rows | `Features/Import/YouTubeImportView.cs:155`, `Features/Import/YouTubeChannelView.cs:255` | `YouTubeImportComponent.cs`, `YouTubeChannelComponent.cs` | API adopted in `.13`; pair youtube-channel-videos-n13-seoulpop-dark shows the change (progress — not accepted). VoiceOver not checked. |
 | Merge all / Resolve centered | Vocabulary duplicates | `Features/Vocabulary/VocabularyDuplicatesView.cs:91` | `VocabularyDuplicatesComponent.cs` | marker removed in the `.8` adoption; no new pair captured. |
 
 Not ported on Next yet (product scope, not a runtime gap):

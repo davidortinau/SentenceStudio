@@ -20,9 +20,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.12.nupkg`.
-Its SHA-256 is
-`e84fb7f7fa806efc72e9b4b0bf20a78939e42237cc6c247885bf1b5e890203a2`.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.13.nupkg`
+(runtime commit `6421120`). Its SHA-256 is
+`4095bff101293598a8e5984dbfbd769204bd480d286634145027941883cd39e5`.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -276,15 +276,39 @@ Open:
   (`App/ApplicationScene.Sam.cs:141`; marker `Next/NextAppComponent.cs:138`).
 - A blocking overlay with Cancel over the whole app for the slow Sam slot check
   (`App/ApplicationScene.cs:336-341`; marker `Next/NextAppComponent.cs:163`).
-- `StyledText.LineLimit` (int, SwiftUI `.lineLimit(n)`, tail truncation):
+- `Text.LineLimit` / `StyledText.LineLimit` (SwiftUI `.lineLimit(n)`, tail
+  truncation; 1 to below 10000 sets a limit, other values mean no limit):
   YouTube titles (`Features/Import/YouTubeImportView.cs:137,392`,
-  `Features/Import/YouTubeChannelView.cs:262`; markers in
-  `Next/YouTubeImportComponent.cs:192,468`, `Next/YouTubeChannelComponent.cs:276`).
+  `Features/Import/YouTubeChannelView.cs:262`). API adopted in `.13`; pairs
+  [youtube-history-rows-n13 (dark)](parity/youtube-history-rows-n13-seoulpop-dark-pair.png),
+  [youtube-history-rows-n13 (light)](parity/youtube-history-rows-n13-seoulpop-light-pair.png)
+  and [youtube-channel-videos-n13](parity/youtube-channel-videos-n13-seoulpop-dark-pair.png)
+  show the change (progress — not accepted). Also applied where a ported
+  source screen uses `.lineLimit(`: Vocabulary rows
+  ([vocabulary-list-n13](parity/vocabulary-list-n13-seoulpop-dark-pair.png),
+  progress — not accepted), Resources, Skills, Minimal Pairs, Reading, Sam and
+  the Study plan row (no pairs: the test data has no text long enough to
+  truncate). A line-limited text next to a `Spacer` truncates at about half
+  the row; the rows use a flexible-width `Surface` or `LayoutPriority`, as the
+  source uses `WithFlexibleWidth`.
 - `Toggle.LabelsHidden` (bool, SwiftUI `.labelsHidden()`, keeps the
   accessibility label): YouTube video rows
   (`Features/Import/YouTubeImportView.cs:155`,
-  `Features/Import/YouTubeChannelView.cs:255`; markers in
-  `Next/YouTubeImportComponent.cs:232`, `Next/YouTubeChannelComponent.cs:278`).
+  `Features/Import/YouTubeChannelView.cs:255`). API adopted in `.13`; pair
+  [youtube-channel-videos-n13](parity/youtube-channel-videos-n13-seoulpop-dark-pair.png)
+  shows the change (progress — not accepted). The video-row toggle is now on
+  the left, as in the source.
+- New with `.13`: an `ActionButton` with `Style = "bootstrap"`, a `Symbol`, a
+  `Title` and `FixedWidth = true` draws only the icon (about 56 x 92 pt).
+  Repro: in `Next/YouTubeImportComponent.cs` `WarningButton`, set
+  `FixedWidth = true`; build; open Library > YouTube Import > Import History
+  with a failed import; the Retry button shows only the arrow icon. The Retry
+  button does not use `FixedWidth` now. Not verified: whether `.12` has the
+  same behavior.
+- No `LineLimit` on `Caption`; the Skills row description
+  (`Features/Skills/SkillsView.cs:150-155`) uses a `StyledText` with
+  `LineLimit = 1` instead, as the source uses `style.Text`. No label line
+  limit on `ActionButton` (`Features/Activities/ShadowingScreen.cs:340`).
 - Not ported on Next yet (product scope): the iPad Library split view (`.11`
   has `SplitView`), the Resources Study This swipe (needs Choose My Own), Vocabulary Recent lookups (`Next/VocabularyListComponent.cs:109`), Choose My
   Own from a Vocabulary row swipe (`:358`) or a Minimal Pairs row, the Sam
