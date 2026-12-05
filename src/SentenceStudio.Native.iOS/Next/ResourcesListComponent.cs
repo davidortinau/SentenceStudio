@@ -1,0 +1,321 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Platform;
+using SentenceStudio.Native.iOS.Styling;
+
+namespace SentenceStudio.Native.iOS.Next;
+
+/// <summary>
+/// The Resources list (source Features/LearningResources/LearningResourcesView) on the shared
+/// NativeResourcePresenter through <see cref="NextResourcesBrowser"/>.
+/// </summary>
+/// <remarks>
+/// The toolbar holds the grid/list switch, the filter menu (sort, type, language, Clear All)
+/// and Add, as on a phone in the source. The system search field carries the type and
+/// language filters as tokens. A list row swipes left for Delete, which asks first.
+/// </remarks>
+internal sealed class ResourcesListComponent(NextApplicationController controller) : Component
+{
+    private const string Prefix = "native.resources";
+
+    protected override Element Body()
+    {
+        var text = NextApplicationController.Text;
+        var resources = controller.Resources;
+        if (resources is null)
+            return SkillsListComponent.Confirmation(Prefix + ".delete", null, () => { }, () => { },
+                new Toolbar(Prefix + ".toolbar")
+                {
+                    Children = [new Form(Prefix + ".screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Resources_Title") }],
+                });
+        var state = resources.ListState;
+        var ready = state.Phase is NativeResourceListPhase.Populated or NativeResourceListPhase.Empty
+            or NativeResourceListPhase.NoMatches;
+        var page = new Form(Prefix + ".screen")
+        {
+            TitleDisplayMode = "inline",
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            RowBackgroundLight = NextRoles.Card,
+            RowBackgroundDark = NextRoles.Card,
+            Title = text("Resources_Title"),
+            NavigationSubtitle = resources.CountText,
+            // Source BrowserPage.PageSearch: no search while the owner is unknown.
+            SearchEnabled = state.Phase != NativeResourceListPhase.Blocked,
+            SearchText = state.SearchText,
+            SearchPrompt = text("Resources_SearchPlaceholder"),
+            SearchTokens = [.. SearchTokens(state)],
+            SearchChanged = resources.Search,
+            SearchTokensChanged = ids => resources.KeepFilterTokens(ids.Length == 0 ? [] : ids.Split(';')),
+            Children = [.. Sections(state, resources, text)],
+        };
+        var enabled = ready && !state.StarterBusy;
+        var actions = new Element[]
+        {
+            new ActionButton(Prefix + ".view.toggle")
+            {
+                Title = text(state.ViewMode == NativeResourceViewMode.List ? "Resources_GridView" : "Resources_ListView"),
+                Symbol = state.ViewMode == NativeResourceViewMode.List ? "square.grid.3x3" : "list.bullet",
+                IsEnabled = enabled,
+                Action = resources.ToggleViewMode,
+            },
+            FilterMenu(state, resources, text),
+            new ActionButton(Prefix + ".add")
+            {
+                Title = text("Resources_AddResource"),
+                Symbol = "plus",
+                IsEnabled = state.Phase != NativeResourceListPhase.Blocked && !state.StarterBusy,
+                Action = controller.AddResource,
+            },
+        };
+        var toolbar = new List<Element> { page };
+        toolbar.AddRange(actions.Select((action, index) => new ToolbarItem($"{Prefix}.toolbar.action.{index}")
+        {
+            Placement = "primaryAction",
+            Children = [action],
+        }));
+        return SkillsListComponent.Confirmation(Prefix + ".delete", resources.ListDeleteMessage,
+            () => controller.RunResources(resources.ConfirmListDeleteAsync), resources.CancelListDelete,
+            new Toolbar(Prefix + ".toolbar") { Children = [.. toolbar] });
+    }
+
+    private static IEnumerable<SearchToken> SearchTokens(NativeResourceListState state)
+    {
+        if (!string.IsNullOrWhiteSpace(state.MediaType))
+            yield return new SearchToken { Identifier = "type", Title = state.MediaType };
+        if (!string.IsNullOrWhiteSpace(state.Language))
+            yield return new SearchToken { Identifier = "language", Title = state.Language };
+    }
+
+    /// <summary>Source FilterMenuItems: Sort, Type, Language, and Clear All Filters after a divider.</summary>
+    private static Menu FilterMenu(NativeResourceListState state, NextResourcesBrowser resources,
+        Func<string, string> text)
+    {
+        var children = new List<Element>
+        {
+            new Section(Prefix + ".sort")
+            {
+                Title = text("Vocabulary_SortLabel"),
+                Children =
+                [
+                    SortButton("added", "Vocabulary_SortAdded", state, resources, text),
+                    SortButton("updated", "Vocabulary_SortUpdated", state, resources, text),
+                ],
+            },
+            FilterPicker("type", text("NativeResources_TypeFilter"), text("Resources_AllTypes"),
+                state.Types, state.MediaType, resources.FilterType),
+            FilterPicker("language", text("NativeResources_LanguageFilter"), text("Resources_AllLanguages"),
+                state.Languages, state.Language, resources.FilterLanguage),
+            new Section(Prefix + ".filters.clear.section")
+            {
+                Children = [new ActionButton(Prefix + ".filters.clear")
+                {
+                    Title = text("Vocabulary_ClearFilters"),
+                    IsEnabled = state.HasActiveFilters,
+                    Action = resources.ClearFilters,
+                }],
+            },
+        };
+        return new Menu(Prefix + ".filters.open")
+        {
+            Title = text("Vocabulary_Filters"),
+            Symbol = state.HasActiveFilters
+                ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
+            IconOnly = true,
+            IsEnabled = !state.StarterBusy && state.Phase != NativeResourceListPhase.Blocked,
+            Children = [.. children],
+        };
+    }
+
+    private static Picker FilterPicker(string type, string title, string allTitle,
+        ImmutableArray<string> values, string? current, Action<string?> changed)
+    {
+        var known = values.IsDefault ? [] : values;
+        var options = new List<PickerOption> { new() { Value = string.Empty, Title = allTitle } };
+        options.AddRange(known.Select(value => new PickerOption { Value = value, Title = value }));
+        var selected = known.FirstOrDefault(value =>
+            value.Equals(current, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+        return new Picker($"{Prefix}.filter.{type}")
+        {
+            SystemFont = true,
+            Title = title,
+            Style = "menu",
+            Options = [.. options],
+            Selection = selected,
+            Changed = value => changed(string.IsNullOrEmpty(value) ? null : value),
+        };
+    }
+
+    private static ActionButton SortButton(string sort, string labelKey, NativeResourceListState state,
+        NextResourcesBrowser resources, Func<string, string> text) => new($"{Prefix}.sort.{sort}")
+    {
+        Title = state.SortField == sort
+            ? $"{text(labelKey)} {(state.SortDescending ? "↓" : "↑")}" : text(labelKey),
+        AccessibilitySelected = state.SortField == sort,
+        Action = () => resources.SetSort(sort),
+    };
+
+    // ------------------------------------------------------------------ results
+
+    private IEnumerable<Element> Sections(NativeResourceListState state, NextResourcesBrowser resources,
+        Func<string, string> text)
+    {
+        var style = controller.Style;
+        var rows = new List<Element>();
+        if (state.Phase is NativeResourceListPhase.Loading or NativeResourceListPhase.Idle)
+        {
+            rows.Add(new Progress(Prefix + ".status") { Title = text("Common_Loading") });
+            yield return new Section(Prefix + ".results") { Children = [.. rows] };
+            yield break;
+        }
+        var sync = NativeResourceSyncStatus.Describe(state.Sync, state.SyncErrorKey, text);
+        if (!string.IsNullOrEmpty(sync))
+            rows.Add(style.Text(Prefix + ".sync.status", sync, SourceTextRole.Caption1, NextTextTone.Secondary));
+        if (!string.IsNullOrWhiteSpace(resources.ListFeedback))
+            rows.Add(style.Text(Prefix + ".feedback", resources.ListFeedback, SourceTextRole.Body2, NextTextTone.Secondary));
+        if (state.ErrorKey == "NativeResources_LoadError"
+            || state.Phase is NativeResourceListPhase.LoadError or NativeResourceListPhase.Blocked)
+        {
+            rows.Add(style.Alert(Prefix + ".status", text(state.ErrorKey ?? "NativeResources_LoadError"),
+                NativeMessageKind.Error));
+            if (state.Phase != NativeResourceListPhase.Blocked)
+                rows.Add(new ActionButton(Prefix + ".retry")
+                {
+                    Title = text(NativeText.Retry),
+                    Action = () => controller.RunResources(resources.LoadListAsync),
+                });
+        }
+        if (state.Phase is NativeResourceListPhase.Empty or NativeResourceListPhase.NoMatches)
+            rows.Add(Empty(state, resources, text));
+        else if (state.Phase == NativeResourceListPhase.Populated && state.ViewMode == NativeResourceViewMode.Grid)
+            rows.Add(new VGrid(Prefix + ".grid")
+            {
+                Columns = SourceUiLayout.ResourceColumns(style.ViewportWidth),
+                Spacing = SourceUiLayout.ItemGap,
+                RowSpacing = SourceUiLayout.ItemGap,
+                Children = [.. Items(state).Select(item => Row(item, resources, text, list: false))],
+            });
+        else if (state.Phase == NativeResourceListPhase.Populated)
+            rows.AddRange(Items(state).Select(item => Row(item, resources, text, list: true)));
+        if (state.StarterBusy)
+            rows.Add(style.Text(Prefix + ".starter.progress", text("Resources_CreatingStarter"),
+                SourceTextRole.Body2, NextTextTone.Secondary));
+        yield return new Section(Prefix + ".results") { Children = [.. rows] };
+    }
+
+    /// <summary>Source Empty: No resources found, then Add your first resource and Create a starter resource.</summary>
+    private Element Empty(NativeResourceListState state, NextResourcesBrowser resources, Func<string, string> text)
+    {
+        var style = controller.Style;
+        return new Surface(Prefix + ".empty")
+        {
+            Spacing = SourceUiLayout.LargeCardInset,
+            PaddingTop = 48,
+            PaddingBottom = 48,
+            FlexibleWidth = true,
+            Alignment = "center",
+            Children =
+            [
+                style.Text(Prefix + ".empty.message", text("Resources_NoResourcesFound"), SourceTextRole.Body1,
+                    NextTextTone.Secondary),
+                // Issue 363: the two buttons stack when they do not fit one row on a phone.
+                new FitStack(Prefix + ".empty.actions")
+                {
+                    Spacing = SourceUiLayout.ItemGap,
+                    Children =
+                    [
+                        style.Button(Prefix + ".empty.add", text("Resources_AddFirstResource"), controller.AddResource,
+                            enabled: !state.StarterBusy),
+                        style.Button(Prefix + ".empty.starter", text("Resources_CreateStarter"),
+                            () => controller.RunResources(resources.CreateStarterAsync), NextButtonRole.Secondary,
+                            enabled: !state.StarterBusy),
+                    ],
+                },
+            ],
+        };
+    }
+
+    private static ImmutableArray<NativeResourceItem> Items(NativeResourceListState state) =>
+        state.Items.IsDefault ? [] : state.Items;
+
+    /// <summary>Source LearningResourceRowView.Row: the type icon, title, type and language, and date.</summary>
+    private Element Row(NativeResourceItem resource, NextResourcesBrowser resources,
+        Func<string, string> text, bool list)
+    {
+        var style = controller.Style;
+        var id = $"{NativeAccess.ResourceRow}.{resource.Id}";
+        var title = string.IsNullOrWhiteSpace(resource.Title) ? text("NativeResources_Untitled") : resource.Title;
+        var media = string.Join(" · ", new[] { resource.MediaType, resource.Language }
+            .Where(value => !string.IsNullOrWhiteSpace(value)));
+        var date = NativeResourceDateFormatter.ListDate(resource.CreatedAt, resource.IsSmartResource);
+        var metadata = string.Join(" · ", new[] { media, date }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        var label = new HStack(id + ".label")
+        {
+            Children =
+            [
+                NextStyle.Glyph(id + ".icon", Icon(resource.MediaType)),
+                new Surface(id + ".terms")
+                {
+                    Alignment = "leading",
+                    Spacing = 2,
+                    LayoutPriority = 1,
+                    Children =
+                    [
+                        style.Text(id + ".title", title, list ? SourceTextRole.ListTitle : SourceTextRole.Title3, heading: !list),
+                        style.Text(id + ".media", media, SourceTextRole.Small, NextTextTone.Secondary),
+                    ],
+                },
+                new Spacer(id + ".spacer"),
+                new Surface(id + ".date.frame")
+                {
+                    FixedWidth = true,
+                    Children = [style.Text(id + ".date", date, SourceTextRole.Small, NextTextTone.Secondary)],
+                },
+            ],
+        };
+        if (!list)
+            return new Button(id)
+            {
+                Style = "plain",
+                AccessibilityText = $"{title}, {metadata}",
+                Action = () => controller.OpenResource(resource.Id),
+                Children = [style.Card(id + ".card", [label], bordered: false)],
+            };
+        var appearance = controller.Appearance;
+        return new Button(id)
+        {
+            AccessibilityText = $"{title}, {metadata}",
+            // Source ListRow: Delete is red but asks first, so no full swipe; smart resources have none.
+            SwipeAllowsFullSwipe = false,
+            SwipeActions = resource.IsSmartResource ? [] :
+            [
+                new SwipeAction
+                {
+                    Identifier = "delete",
+                    Title = text("Common_Delete"),
+                    Symbol = "trash",
+                    TintLight = appearance.DangerButtonFill.Light,
+                    TintDark = appearance.DangerButtonFill.Dark,
+                },
+            ],
+            SwipeSelected = action =>
+            {
+                if (action == "delete")
+                    resources.RequestListDelete(resource.Id);
+            },
+            Action = () => controller.OpenResource(resource.Id),
+            Children = [label],
+        };
+    }
+
+    internal static string Icon(string? mediaType) => mediaType switch
+    {
+        "Video" => "video",
+        "Podcast" => "mic",
+        "Image" => "photo",
+        "Vocabulary List" => "rectangle.stack",
+        "Article" => "doc.text",
+        _ => "folder",
+    };
+}

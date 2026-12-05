@@ -49,8 +49,7 @@ internal sealed partial class NextApplicationController
     /// <summary>The Library's Minimal Pairs row. The launch is the Choose My Own route, as in the old head.</summary>
     internal void OpenMinimalPairs()
     {
-        if (_disposed || IsBusy || _services is null || IsPairsOpen
-            || Vocabulary is not null || Skills is not null)
+        if (_disposed || IsBusy || _services is null || IsLibraryPageOpen)
             return;
         if (LibraryOwner() is not { } owner)
         {

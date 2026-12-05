@@ -111,6 +111,9 @@
   <ItemGroup>
     <!-- Unconverted screens remain source references, never a second runtime in this app. -->
     <Compile Remove="App/**/*.cs;Features/**/*.cs;Styling/NativeForm.cs;Styling/SourceUiStyle.cs;Styling/SourceUiMessages.cs;Platform/NativeSystemState.cs" />
+    <!-- The resource form state record is shared with the Next Resources page. -->
+    <Compile Include="Features/LearningResources/LearningResourceViewState.cs" />
+    <Compile Include="Features/LearningResources/LearningResourceInputSelection.cs" />
   </ItemGroup>
 
   <ItemGroup>

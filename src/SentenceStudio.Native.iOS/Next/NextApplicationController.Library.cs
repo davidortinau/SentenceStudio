@@ -35,7 +35,11 @@ internal sealed partial class NextApplicationController
         return scope.TryGetUserProfileId(out var current) && current == owner ? owner : null;
     }
 
-    private void OnLibrarySelected() => RefreshLibraryCounts();
+    private void OnLibrarySelected()
+    {
+        RefreshLibraryCounts();
+        RefreshResourceCount();
+    }
 
     /// <summary>Reads the counts again; a failure keeps the last ones (a side read never fails an action).</summary>
     private void RefreshLibraryCounts()
@@ -60,10 +64,9 @@ internal sealed partial class NextApplicationController
     }
 
     /// <summary>The Library's Skills row (source ApplicationController.OpenSkills).</summary>
-    internal void OpenSkills()
+    internal void OpenSkills(bool create = false)
     {
-        if (_disposed || IsBusy || _services is null || Skills is not null || Vocabulary is not null
-            || IsPairsOpen)
+        if (_disposed || IsBusy || _services is null || IsLibraryPageOpen)
             return;
         if (LibraryOwner() is not { } owner)
         {
@@ -80,7 +83,13 @@ internal sealed partial class NextApplicationController
             _skills.Changed += Publish;
         }
         var skills = _skills;
-        RunSkills(() => skills.OpenAsync(owner));
+        RunSkills(async () =>
+        {
+            await skills.OpenAsync(owner);
+            // The Library's Quick Add "Skill profile" tile opens the add form over the list.
+            if (create && skills.IsOpen && !skills.IsFormOpen)
+                skills.OpenCreate();
+        });
     }
 
     internal void OpenSkillCreate()
@@ -143,6 +152,8 @@ internal sealed partial class NextApplicationController
         _libraryCounts = null;
         CloseVocabularyBrowser();
         ReleaseMinimalPairs();
+        ReleaseResources();
+        ReleaseImport();
         if (_skills is not { } skills)
             return;
         _skills = null;

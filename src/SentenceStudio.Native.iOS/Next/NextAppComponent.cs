@@ -27,6 +27,10 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly MinimalPairsListComponent _pairsList;
     private readonly MinimalPairsCreateComponent _pairCreate;
     private readonly MinimalPairsSessionComponent _pairSession;
+    private readonly ResourcesListComponent _resourcesList;
+    private readonly ResourceFormComponent _resourceAdd;
+    private readonly ResourceFormComponent _resourceEdit;
+    private readonly ImportContentComponent _importContent;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -56,6 +60,10 @@ internal sealed class NextAppComponent : Component, IDisposable
         _pairsList = new MinimalPairsListComponent(controller);
         _pairCreate = new MinimalPairsCreateComponent(controller);
         _pairSession = new MinimalPairsSessionComponent(controller);
+        _resourcesList = new ResourcesListComponent(controller);
+        _resourceAdd = new ResourceFormComponent(controller, creating: true);
+        _resourceEdit = new ResourceFormComponent(controller, creating: false);
+        _importContent = new ImportContentComponent(controller);
         controller.Changed += OnChanged;
     }
 
@@ -146,8 +154,8 @@ internal sealed class NextAppComponent : Component, IDisposable
         };
     }
 
-    // Source ApplicationScene.Library LibraryList: one row per page with its count. Resources
-    // (slice 5) join as their page is ported.
+    // Source ApplicationScene.Library LibraryList: one row per page with its count, then the
+    // Quick Add tiles.
     private NavigationStack LibraryStack()
     {
         var text = NextApplicationController.Text;
@@ -158,7 +166,21 @@ internal sealed class NextAppComponent : Component, IDisposable
         var duplicatesShown = false;
         var pairsOpen = _controller.IsPairsOpen;
         var pairsChild = _controller.HasPairsChild;
-        if (pairsOpen)
+        var resources = _controller.Resources;
+        var resourceFormOpen = false;
+        var importOpen = _controller.ImportContent is not null;
+        if (importOpen)
+            path.Add(new ComponentHost("native.import.content.host", _importContent));
+        else if (resources is not null)
+        {
+            path.Add(new ComponentHost("native.resources.host", _resourcesList));
+            resourceFormOpen = resources.IsFormOpen;
+            if (resourceFormOpen)
+                path.Add(resources.IsCreating
+                    ? new ComponentHost("native.resources.add.host", _resourceAdd)
+                    : new ComponentHost("native.resources.edit.host", _resourceEdit));
+        }
+        else if (pairsOpen)
         {
             path.Add(new ComponentHost("native.minimalpairs.host", _pairsList));
             if (pairsChild)
@@ -203,18 +225,34 @@ internal sealed class NextAppComponent : Component, IDisposable
                 {
                     Children =
                     [
+                        LibraryRow("native.library.row.resources", "book.closed", "Library_Resources",
+                            _controller.LibraryResourceCount, _controller.OpenResources),
                         LibraryRow("native.library.row.vocabulary", "character.book.closed", "Nav_Vocabulary",
                             _controller.LibraryVocabularyCount, _controller.OpenVocabulary),
                         LibraryRow("native.library.row.skills", "target", "Nav_Skills",
-                            _controller.LibrarySkillCount, _controller.OpenSkills),
+                            _controller.LibrarySkillCount, () => _controller.OpenSkills()),
                         LibraryRow("native.library.row.minimal-pairs", "waveform", "Nav_MinimalPairs",
                             _controller.LibraryPairCount, OpenMinimalPairs),
                     ],
-                }],
+                }, QuickAdd()],
             }],
             Path = [.. path],
             PathChanged = count =>
             {
+                if (importOpen)
+                {
+                    if (count == 0)
+                        _controller.CloseImportContent();
+                    return;
+                }
+                if (resources is not null)
+                {
+                    if (count == 0)
+                        _controller.CloseResources();
+                    else if (count < shown && resourceFormOpen)
+                        _controller.CloseResourceForm();
+                    return;
+                }
                 if (pairsOpen)
                 {
                     if (count == 0)
@@ -242,6 +280,64 @@ internal sealed class NextAppComponent : Component, IDisposable
                 else if (count == 1 && skills is { IsFormOpen: true })
                     _controller.CloseSkillForm();
             },
+        };
+    }
+
+    // Source ApplicationScene.Library QuickAddGrid: bordered icon-and-label tiles, two columns.
+    // The source's minimal-pair and YouTube tiles wait for their Next create flows.
+    private Section QuickAdd()
+    {
+        var style = _controller.Style;
+        var appearance = _controller.Appearance;
+        (string Id, string Symbol, string Key, Action Open)[] items =
+        [
+            ("resource", "doc.badge.plus", "Resources_AddResource", _controller.OpenResourceCreate),
+            ("skill", "target", "Skills_AddSkillProfile", () => _controller.OpenSkills(create: true)),
+            ("import-content", "square.and.arrow.down", "Nav_ImportContent", _controller.OpenImportContent),
+        ];
+        return new Section("native.library.quickadd.section")
+        {
+            Title = NextApplicationController.Text("Library_QuickAdd"),
+            Children = [new VGrid("native.library.quickadd")
+            {
+                Columns = 2,
+                Spacing = SourceUiLayout.ItemGap,
+                RowSpacing = SourceUiLayout.ItemGap,
+                Children = [.. items.Select(item =>
+                {
+                    var id = "native.library.quickadd." + item.Id;
+                    var title = NextApplicationController.Text(item.Key);
+                    return (Element)new Button(id)
+                    {
+                        Style = "plain",
+                        AccessibilityText = title,
+                        IsEnabled = !_controller.IsBusy,
+                        Action = item.Open,
+                        Children = [new Surface(id + ".tile")
+                        {
+                            Spacing = 6,
+                            FlexibleWidth = true,
+                            FrameAlignment = "center",
+                            MinHeight = 84,
+                            PaddingTop = 10,
+                            PaddingBottom = 10,
+                            PaddingLeading = 10,
+                            PaddingTrailing = 10,
+                            CornerRadius = appearance.BootstrapRadius,
+                            BorderLight = NextRoles.Border,
+                            BorderDark = NextRoles.Border,
+                            BorderWidth = 1,
+                            FillLight = NextRoles.Card,
+                            FillDark = NextRoles.Card,
+                            Children =
+                            [
+                                NextStyle.Glyph(id + ".icon", item.Symbol, size: 22),
+                                style.Text(id + ".title", title, SourceTextRole.Caption1),
+                            ],
+                        }],
+                    };
+                })],
+            }],
         };
     }
 
@@ -475,6 +571,14 @@ internal sealed class NextAppComponent : Component, IDisposable
                 if (vocabulary.IsFormOpen)
                     (vocabulary.IsCreatingWord ? _wordAdd : _wordEdit).Render("vocabulary-word");
             }
+            if (_controller.Resources is { } resources)
+            {
+                _resourcesList.Render("resources");
+                if (resources.IsFormOpen)
+                    (resources.IsCreating ? _resourceAdd : _resourceEdit).Render("resource-form");
+            }
+            if (_controller.ImportContent is not null)
+                _importContent.Render("import-content");
         }
         else if (_controller.IsOnboardingRoute)
             _onboarding.Render("onboarding");
