@@ -105,6 +105,6 @@ internal sealed class SignInComponent(
                     IsEnabled = !controller.IsBusy,
                 }]
             });
-        return new Form("native.auth.screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = sections.ToArray() };
+        return new Form("native.auth.screen") { ScrollDismissesKeyboard = "interactively", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = sections.ToArray() };
     }
 }

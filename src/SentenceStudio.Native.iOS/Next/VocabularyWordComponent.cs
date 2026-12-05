@@ -58,6 +58,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         var sections = Sections(state, browser, text);
         var page = new Form(ScreenId)
         {
+            ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,

@@ -247,6 +247,7 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
 
     private static Form Page(Func<string, string> text, IEnumerable<Element> sections) => new("native.profile.screen")
     {
+        ScrollDismissesKeyboard = "interactively",
         TitleDisplayMode = "inline",
         BackgroundLight = NextRoles.Page,
         BackgroundDark = NextRoles.Page,

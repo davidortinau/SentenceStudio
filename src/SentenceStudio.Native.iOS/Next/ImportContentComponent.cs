@@ -60,6 +60,7 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
         }
         var page = new Form(Prefix + ".screen")
         {
+            ScrollDismissesKeyboard = "interactively",
             Title = title,
             TitleDisplayMode = "inline",
             TabBarHidden = true,

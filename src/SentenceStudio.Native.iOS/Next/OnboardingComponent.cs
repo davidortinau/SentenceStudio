@@ -22,6 +22,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
         if (!controller.IsOnboardingShown)
             return new Form(Screen)
             {
+                ScrollDismissesKeyboard = "interactively",
                 BackgroundLight = NextRoles.Page,
                 BackgroundDark = NextRoles.Page,
                 RowBackgroundLight = NextRoles.Card,
@@ -242,7 +243,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 Action = controller.SignOut,
             }],
         });
-        return new Form(Screen) { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
+        return new Form(Screen) { ScrollDismissesKeyboard = "interactively", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
     }
 
     private static Section Intro(NextStyle style, string value) => new("native.onboarding.intro.section")

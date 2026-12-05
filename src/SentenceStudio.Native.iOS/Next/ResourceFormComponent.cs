@@ -51,23 +51,46 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
             new Toolbar(ScreenId + ".toolbar") { Children = [.. toolbar] });
     }
 
+    // Source ApplicationScene.cs:693-703: the file importer wraps the sheet, inside the delete
+    // confirmation. One file event comes after Dismissed; C# closes it in every outcome.
     private Element Wrap(string? message, Element? sheet, Action confirm, Action cancel, Action sheetDismissed,
-        Element page) =>
-        SkillsListComponent.Confirmation(DialogId, message, confirm, cancel,
-            new Sheet(SheetId)
+        Element page)
+    {
+        var resources = controller.Resources;
+        return SkillsListComponent.Confirmation(DialogId, message, confirm, cancel,
+            new FileImporter(Id + "vocabulary.file.importer")
             {
-                Destination = sheet,
-                Detents = "medium,large",
-                DragIndicator = "visible",
-                Dismissed = _ => sheetDismissed(),
-                Children = [page],
+                IsPresented = resources is { IsFileImporterPresented: true, IsFormOpen: true }
+                    && resources.IsCreating == creating,
+                ContentTypes = NextResourcesBrowser.FileContentTypes,
+                MaxBytes = NextResourcesBrowser.FileMaxBytes,
+                Dismissed = _ => resources?.OnFileImporterClosed(),
+                Cancelled = _ => resources?.OnFileImporterClosed(),
+                Failed = code => resources?.OnFileImportFailed(code),
+                Imported = file =>
+                {
+                    if (resources is not null)
+                        controller.RunResources(() => resources.ImportFileAsync(file.Bytes, file.Name));
+                },
+                Children =
+                [
+                    new Sheet(SheetId)
+                    {
+                        Destination = sheet,
+                        Detents = "medium,large",
+                        DragIndicator = "visible",
+                        Dismissed = _ => sheetDismissed(),
+                        Children = [page],
+                    },
+                ],
             });
+    }
 
-    // Waits for Next runtime: ScrollDismissesKeyboard on Form (source
-    // LearningResourceView.cs:228, interactively), so a scroll does not close the keyboard yet.
     private Form Page(List<Element> sections, string title) => new(ScreenId)
     {
         TitleDisplayMode = "inline",
+        // Source LearningResourceView.cs:228 (NativeForm.Page): a drag of the rows puts the keyboard away.
+        ScrollDismissesKeyboard = "interactively",
         TabBarHidden = true,
         BackgroundLight = NextRoles.Page,
         BackgroundDark = NextRoles.Page,
@@ -436,6 +459,8 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                 "square.and.arrow.down", !busy, resources.OpenBulk));
             if (state.IsImporting)
                 rows.Add(new Progress(Id + "vocabulary.import.progress") { Title = text("ResourceEdit_Importing") });
+            if (state.FileStatus is { Length: > 0 } fileStatus)
+                rows.Add(FileStatus(fileStatus));
         }
         if (state.Vocabulary.Count == 0)
             rows.Add(style.Text(Id + "vocabulary.empty", text("ResourceEdit_NoVocabYet"), SourceTextRole.Body2,
@@ -470,8 +495,8 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         };
 
     /// <summary>
-    /// Source ImportRows: the paste editor and the delimiter, then Import. "Choose file" is not
-    /// ported: Next has no file importer (see the slice 5 parity notes).
+    /// Source ImportRows: the paste editor and the delimiter, then Import (unless a toolbar holds
+    /// it), and a file to import instead, with the file's status and progress.
     /// </summary>
     private List<Element> ImportRows(LearningResourceViewState state, bool busy, NextResourcesBrowser resources,
         Func<string, string> text, bool includeImport)
@@ -500,10 +525,17 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                 text(creating ? "ResourceAdd_ImportVocabulary" : "ResourceEdit_Import"), null,
                 !busy && !string.IsNullOrWhiteSpace(resources.PasteText),
                 () => controller.RunResources(resources.ImportVocabularyTextAsync)));
+        rows.Add(RowAction(Id + "vocabulary.file", text(creating ? "ResourceAdd_ChooseFile" : "ResourceEdit_ChooseFile"),
+            "doc", true, resources.ChooseFile));
+        if (creating && state.FileStatus is { Length: > 0 } fileStatus)
+            rows.Add(FileStatus(fileStatus));
         if (creating && state.IsImporting)
             rows.Add(new Progress(Id + "vocabulary.import.progress") { Title = text("ResourceAdd_Importing") });
         return rows;
     }
+
+    private Element FileStatus(string status) =>
+        controller.Style.Text(Id + "vocabulary.file.status", status, SourceTextRole.Caption1, NextTextTone.Secondary);
 
     private Element Terms(LearningResourceWord word)
     {
@@ -712,6 +744,7 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         Func<string, string> text)
     {
         var busy = Busy(state);
+        var rows = ImportRows(state, busy, resources, text, includeImport: false);
         return new NavigationStack("native.resources.edit.bulk.sheet")
         {
             Children = [new Toolbar("native.resources.edit.bulk.toolbar")
@@ -726,10 +759,20 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                         RowBackgroundLight = NextRoles.Card,
                         RowBackgroundDark = NextRoles.Card,
                         Title = text("ResourceEdit_BulkImportToggle"),
-                        Children = [new Section("native.resources.edit.bulk.rows")
-                        {
-                            Children = [.. ImportRows(state, busy, resources, text, includeImport: false)],
-                        }],
+                        // Source RenderImportSheet: the pasted words and delimiter, then a file instead.
+                        Children =
+                        [
+                            new Section("native.resources.edit.bulk.rows")
+                            {
+                                Title = text("ResourceEdit_ImportVocabLabel"),
+                                Children = [.. rows.Take(2)],
+                            },
+                            new Section("native.resources.edit.bulk.file")
+                            {
+                                Title = text("ResourceEdit_OrImportFile"),
+                                Children = [.. rows.Skip(2)],
+                            },
+                        ],
                     },
                     new ToolbarItem("native.resources.edit.bulk.cancel.item")
                     {

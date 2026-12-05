@@ -54,6 +54,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             sections.Add(Counts(state));
         var page = new Form(NativeAccess.QuizQuestion + ".page")
         {
+            ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,

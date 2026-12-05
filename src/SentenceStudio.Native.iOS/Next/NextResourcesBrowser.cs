@@ -12,7 +12,7 @@ namespace SentenceStudio.Native.iOS.Next;
 /// <summary>
 /// The Library's Resources page and resource form on the shared
 /// <see cref="NativeResourcePresenter"/>: the logic of the old LearningResourcesCoordinator
-/// without its UIKit row edits, button registry and file importer.
+/// without its UIKit row edits and button registry.
 /// </summary>
 /// <remarks>
 /// The presenter resolves the owner from the device scope on every read and write; an absent
@@ -42,6 +42,7 @@ internal sealed class NextResourcesBrowser : IDisposable
     private bool _disposed;
     private string? _formStatus;
     private string? _formErrorKey;
+    private string? _fileStatus;
 
     internal NextResourcesBrowser(NativeResourcePresenter presenter,
         NativeResourceStudyHistory? studyHistory, ILogger logger, Func<string, string> text)
@@ -72,6 +73,14 @@ internal sealed class NextResourcesBrowser : IDisposable
     internal string PasteText { get; private set; } = string.Empty;
     internal string Delimiter { get; private set; } = "comma";
     internal int WordWindow { get; private set; } = WordPage;
+
+    /// <summary>
+    /// Source FileImporter (ApplicationScene.cs:700-703): plain text or CSV, one file, at most
+    /// 1 MiB (LearningResourcesCoordinator.cs:285-302, 615-637).
+    /// </summary>
+    internal bool IsFileImporterPresented { get; private set; }
+    internal const string FileContentTypes = "public.plain-text;public.comma-separated-values-text";
+    internal const double FileMaxBytes = 1_048_576;
 
     internal bool IsNavigationBlocked
     {
@@ -381,6 +390,7 @@ internal sealed class NextResourcesBrowser : IDisposable
         _selectedId = null;
         _formStatus = null;
         _formErrorKey = null;
+        _fileStatus = null;
         QuickQuery = string.Empty;
         QuickNativeTerm = string.Empty;
         CreateWordExpanded = false;
@@ -460,6 +470,7 @@ internal sealed class NextResourcesBrowser : IDisposable
             QuickAddResults = suggestions.Select(AsFormWord).ToArray(),
             ErrorKey = _formErrorKey ?? state.ErrorKey ?? state.VocabularySearch?.ErrorKey,
             Status = _formStatus,
+            FileStatus = _fileStatus,
             Sync = state.Sync,
             SyncErrorKey = state.SyncErrorKey,
             ShowDeleteConfirmation = state.ShowDeleteConfirmation,
@@ -490,6 +501,7 @@ internal sealed class NextResourcesBrowser : IDisposable
         _presenter.ChangeDraft(field, value);
         _formStatus = null;
         _formErrorKey = null;
+        _fileStatus = null;
         if (field == NativeResourceField.Language)
         {
             _quickSearch?.Cancel();
@@ -559,6 +571,7 @@ internal sealed class NextResourcesBrowser : IDisposable
         _creating = false;
         IsQuickAddOpen = false;
         IsBulkOpen = false;
+        IsFileImporterPresented = false;
         _quickSearch?.Cancel();
         _quickSearch?.Dispose();
         _quickSearch = null;
@@ -591,6 +604,7 @@ internal sealed class NextResourcesBrowser : IDisposable
         }
         _formStatus = null;
         _formErrorKey = null;
+        _fileStatus = null;
         var save = _presenter.SaveAsync(_lifetime.Token);
         Publish();
         var saved = await save;
@@ -897,6 +911,73 @@ internal sealed class NextResourcesBrowser : IDisposable
         Publish();
     }
 
+    /// <summary>
+    /// Source ChooseFile (LearningResourcesCoordinator.cs:285-302) opens the chooser after the
+    /// bulk sheet's onDismiss. Next Sheet.Dismissed fires only for a user dismiss, not when C#
+    /// clears Destination, so the sheet closes and the chooser opens in one update; SwiftUI
+    /// presents the chooser once the sheet has gone (verified on the simulator).
+    /// </summary>
+    internal void ChooseFile()
+    {
+        if (!_formOpen || IsNavigationBlocked || IsFileImporterPresented)
+            return;
+        IsBulkOpen = false;
+        _fileStatus = null;
+        IsFileImporterPresented = true;
+        Publish();
+    }
+
+    /// <summary>The chooser closed (Dismissed, Cancelled or Failed); C# owns IsPresented.</summary>
+    internal void OnFileImporterClosed()
+    {
+        if (!IsFileImporterPresented)
+            return;
+        IsFileImporterPresented = false;
+        Publish();
+    }
+
+    internal async Task ImportFileAsync(byte[] content, string fileName)
+    {
+        IsFileImporterPresented = false;
+        if (_disposed || !_formOpen || IsNavigationBlocked)
+            return;
+        var formGeneration = Interlocked.Read(ref _formGeneration);
+        var selectedId = _selectedId;
+        _importing = true;
+        _fileStatus = null;
+        Publish();
+        try
+        {
+            using var stream = new MemoryStream(content, writable: false);
+            var result = _creating
+                ? await _presenter.StageVocabularyFromFileAsync(stream, content.Length, fileName, Delimiter,
+                    _lifetime.Token)
+                : await _presenter.ImportVocabularyFromFileAsync(stream, content.Length, fileName, Delimiter,
+                    _lifetime.Token);
+            if (IsCurrentForm(formGeneration, selectedId))
+                ShowImportResult(result, fileName);
+        }
+        finally
+        {
+            _importing = false;
+            if (IsCurrentForm(formGeneration, selectedId))
+                Publish();
+        }
+    }
+
+    /// <summary>Source OnFileImportError: tooLarge has its own message; any other code is a read error.</summary>
+    internal void OnFileImportFailed(string code)
+    {
+        IsFileImporterPresented = false;
+        if (_disposed || !_formOpen || _presenter.Detail.Phase == NativeResourceDetailPhase.Blocked)
+        {
+            Publish();
+            return;
+        }
+        _fileStatus = _text(code == "tooLarge" ? "NativeResources_FileTooLarge" : "NativeResources_FileReadError");
+        Publish();
+    }
+
     internal async Task ImportVocabularyTextAsync()
     {
         var raw = PasteText;
@@ -926,7 +1007,7 @@ internal sealed class NextResourcesBrowser : IDisposable
         }
     }
 
-    private void ShowImportResult(NativeResourceImportResult result)
+    private void ShowImportResult(NativeResourceImportResult result, string? fileName = null)
     {
         if (result.Result is NativeResourceMutationResult.Success or NativeResourceMutationResult.AlreadyPresent)
         {
@@ -936,14 +1017,26 @@ internal sealed class NextResourcesBrowser : IDisposable
                 _formStatus = string.Format(CultureInfo.CurrentCulture,
                     _text(_creating ? "ResourceAdd_ImportedCount" : "ResourceEdit_ImportedCount"), result.Added);
                 PasteText = string.Empty;
+                if (fileName is not null)
+                    _fileStatus = string.Format(CultureInfo.CurrentCulture,
+                        _text(_creating ? "ResourceAdd_FileImportStatus" : "ResourceEdit_FileImportStatus"),
+                        result.Added, fileName);
             }
             else
-                _formStatus = _text("ResourceAdd_NoDuplicates");
+                _formStatus = _text(fileName is null ? "ResourceAdd_NoDuplicates"
+                    : _creating ? "ResourceAdd_NoDuplicatesInFile" : "ResourceEdit_NoDuplicatesInFile");
         }
         else
         {
             _formStatus = null;
-            _formErrorKey = result.ErrorKey ?? "NativeResources_SaveError";
+            var key = result.ErrorKey ?? "NativeResources_SaveError";
+            if (key is "ResourceAdd_FileImportFailed" or "ResourceEdit_FileImportFailed")
+            {
+                _formErrorKey = null;
+                _fileStatus = string.Format(CultureInfo.CurrentCulture, _text(key), _text("Common_Error"));
+            }
+            else
+                _formErrorKey = key;
         }
         Publish();
     }

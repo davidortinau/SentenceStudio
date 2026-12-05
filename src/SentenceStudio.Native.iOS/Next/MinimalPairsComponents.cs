@@ -425,6 +425,7 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
         }
         var form = new Form(NativeMinimalPairsAccess.Create)
         {
+            ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,

@@ -389,6 +389,7 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
 
         var page = new Form(ScreenId)
         {
+            ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,
