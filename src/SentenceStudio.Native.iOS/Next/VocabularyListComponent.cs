@@ -1,3 +1,4 @@
+using SentenceStudio.Native.Features.Lookups;
 using System.Globalization;
 using Microsoft.SwiftUI.Next.Elements;
 using SentenceStudio.Common;
@@ -106,8 +107,14 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             };
             yield break;
         }
-        // Waits for Next runtime: Recent lookups on Next (source toolbar clock.arrow.circlepath
-        // opens Lookups, which is not ported to Next yet).
+        // Source VocabularyListView: Recent lookups before Clean Up Duplicates.
+        yield return new ActionButton(RecentLookupsAccess.Open)
+        {
+            Title = text("Lookups_Title"),
+            Symbol = "clock.arrow.circlepath",
+            AccessibilityText = text("Lookups_Title"),
+            Action = controller.OpenRecentLookups,
+        };
         yield return new ActionButton(Prefix + ".duplicates.open")
         {
             Title = text("Vocabulary_DuplicatesCleanUp"),
@@ -355,13 +362,27 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         var status = text(StatusKey(word));
         // Source Views.SwipeRow: swipe left for Delete, red but not destructive because it asks
         // first. Its button keeps the source ID "{id}.delete".
-        // Waits for Next runtime: Choose My Own on Next (source swipe-right Study "{id}.study"
-        // opens Choose My Own with the word's resources; Next has no Choose My Own yet).
+        // Swipe right for Study This: Choose My Own with the word's resources. A word in no
+        // resource has nothing Choose My Own can study.
+        SwipeAction[] leading = word.AssociatedResources.Count == 0 ? [] :
+        [
+            new SwipeAction
+            {
+                Identifier = "study",
+                Title = text("Library_StudyThis"),
+                AutomationId = id + ".study",
+                Symbol = "graduationcap",
+                Edge = "leading",
+                TintLight = controller.Appearance.Primary.Light,
+                TintDark = controller.Appearance.Primary.Dark,
+            },
+        ];
         return new Button(id)
         {
             AccessibilityText = $"{word.TargetTerm}, {word.NativeTerm}, {status}",
             SwipeActions =
             [
+                .. leading,
                 new SwipeAction
                 {
                     Identifier = "delete",
@@ -376,6 +397,8 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             {
                 if (action == "delete")
                     browser.RequestListDelete(word.Id);
+                else if (action == "study")
+                    controller.StudyResources(browser.StudyResourceIds(word.Id));
             },
             Action = () => controller.OpenVocabularyWord(word.Id),
             Children = [new HStack(id + ".label")

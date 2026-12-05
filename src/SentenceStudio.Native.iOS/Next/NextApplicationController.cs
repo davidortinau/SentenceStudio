@@ -363,6 +363,7 @@ internal sealed partial class NextApplicationController : IDisposable
         ResetOnboardingNames();
         CloseLibrary();
         ReleaseActivity();
+        ReleaseActivityLog();
         CloseQuiz();
         ReleaseSam();
         StopNotices();

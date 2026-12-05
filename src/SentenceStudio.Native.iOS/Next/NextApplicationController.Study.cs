@@ -132,12 +132,41 @@ internal sealed partial class NextApplicationController
         });
     }
 
-    internal void RefreshDashboard() => Run(async () =>
-        Dashboard = await _dashboard!.RefreshAsync(_lifetime.Token));
+    /// <summary>Source DashboardView Refresh: the toolbar shows a spinner while it runs.</summary>
+    internal bool IsDashboardRefreshing { get; private set; }
+
+    internal void RefreshDashboard()
+    {
+        if (_disposed || IsBusy || _dashboard is null)
+            return;
+        IsDashboardRefreshing = true;
+        Run(async () =>
+        {
+            try
+            {
+                Dashboard = await _dashboard.RefreshAsync(_lifetime.Token);
+            }
+            finally
+            {
+                IsDashboardRefreshing = false;
+            }
+        });
+    }
+
+    /// <summary>Source CanRegeneratePlan: Today's Plan, ready, and not busy.</summary>
+    internal bool CanRegeneratePlan =>
+        Dashboard.Mode == NativeDashboardMode.TodaysPlan && Dashboard.Phase == NativePhase.Ready && !IsBusy;
+
+    internal void RegeneratePlan()
+    {
+        if (_dashboard is null)
+            return;
+        Run(async () => Dashboard = await _dashboard.RegenerateAsync(_lifetime.Token));
+    }
 
     internal void OpenPlanCard(string cardId)
     {
-        if (_dashboard is null || IsQuizOpen || IsActivityOpen
+        if (_dashboard is null || IsQuizOpen || IsActivityOpen || IsStudyPairsOpen
             || Dashboard.Cards.IsDefaultOrEmpty
             || Dashboard.Cards.FirstOrDefault(card => card.Id == cardId) is not { } card)
             return;
@@ -645,6 +674,7 @@ internal sealed partial class NextApplicationController
 
     private async Task SaveOpenStudyAsync()
     {
+        await SaveStudyPairsAsync();
         if (_activity is { } screen)
         {
             try
@@ -684,6 +714,7 @@ internal sealed partial class NextApplicationController
         _studyReloadArmed = false;
         _studyReloadsLeft = 0;
         ReleaseActivity();
+        ReleaseActivityLog();
         CloseQuiz();
         _dashboardOwner = null;
         DashboardStarterErrorKey = null;

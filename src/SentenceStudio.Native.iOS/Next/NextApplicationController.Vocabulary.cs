@@ -69,6 +69,7 @@ internal sealed partial class NextApplicationController
     {
         if (_vocabulary is not { IsOpen: true } vocabulary)
             return;
+        ReleaseRecentLookups();
         vocabulary.Close();
         RefreshLibraryCounts();
         Publish();
@@ -125,6 +126,7 @@ internal sealed partial class NextApplicationController
     {
         if (_vocabulary is not { } vocabulary)
             return;
+        ReleaseRecentLookups();
         _vocabulary = null;
         vocabulary.Changed -= Publish;
         vocabulary.Close();

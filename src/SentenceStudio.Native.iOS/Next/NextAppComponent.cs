@@ -35,6 +35,8 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly YouTubeChannelComponent _youTubeChannel;
     private readonly SamComponent _sam;
     private readonly SamSettingsComponent _samSettings;
+    private readonly ActivityLogComponent _activityLog;
+    private readonly RecentLookupsComponent _recentLookups;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -72,6 +74,8 @@ internal sealed class NextAppComponent : Component, IDisposable
         _youTubeChannel = new YouTubeChannelComponent(controller);
         _sam = new SamComponent(controller);
         _samSettings = new SamSettingsComponent(controller);
+        _activityLog = new ActivityLogComponent(controller);
+        _recentLookups = new RecentLookupsComponent(controller);
         controller.Changed += OnChanged;
     }
 
@@ -199,14 +203,43 @@ internal sealed class NextAppComponent : Component, IDisposable
         var child = page is not null && !_controller.HasActivityOpenFailed
             && _controller.Activity is INextChildPageActivity parent
                 ? parent.ChildPage(_controller.ActivityHostId + ".child") : null;
+        // Choose My Own's Minimal Pairs: the shared pair list, its create page or session over it.
+        var pairsOpen = page is null && _controller.IsStudyPairsOpen;
+        var pairsChild = pairsOpen && _controller.HasPairsChild;
+        if (pairsOpen)
+        {
+            page = new ComponentHost("native.study.minimalpairs.host", _pairsList);
+            if (pairsChild)
+                child = _controller.PairsState.Page == NativeMinimalPairsPage.Create
+                    ? new ComponentHost("native.study.minimalpairs.create.host", _pairCreate)
+                    : new ComponentHost("native.study.minimalpairs.session.host", _pairSession);
+        }
+        var logOpen = page is null && _controller.ActivityLog is not null;
+        if (logOpen)
+            page = new ComponentHost("native.activity-log.host", _activityLog);
+        var shown = page is null ? 0 : child is null ? 1 : 2;
         return new NavigationStack("native.study.stack")
         {
-            Children = [ChooseOwnSheet(DashboardSections.Page(_controller, title))],
+            Children = [ChooseOwnSheet(StudyToolbar(DashboardSections.Page(_controller, title)))],
             Path = page is null ? [] : child is null ? [page] : [page, child],
             // A refused pop (a save failure keeps the quiz open) keeps the page in the path,
             // and the next render shows it again.
             PathChanged = count =>
             {
+                if (pairsOpen)
+                {
+                    if (count == 0)
+                        _controller.CloseMinimalPairs();
+                    else if (count < shown && pairsChild)
+                        _controller.ClosePairsChild();
+                    return;
+                }
+                if (logOpen)
+                {
+                    if (count == 0)
+                        _controller.CloseActivityLog();
+                    return;
+                }
                 if (count == 1 && _controller.Activity is INextChildPageActivity owner)
                     owner.OnChildPopped();
                 if (count > 0)
@@ -237,6 +270,53 @@ internal sealed class NextAppComponent : Component, IDisposable
         Children = [dashboard],
     };
 
+    // Source DashboardView.WithToolbar: History always; Regenerate (Today's Plan, ready) and
+    // Refresh for a returning learner. Every item is disabled while the shell is busy.
+    private Toolbar StudyToolbar(Element page)
+    {
+        var text = NextApplicationController.Text;
+        var busy = _controller.IsBusy;
+        var items = new List<Element>
+        {
+            page,
+            StudyToolbarItem("native.study.history", text("Nav_History"), "calendar", !busy,
+                _controller.OpenActivityLog),
+        };
+        if (!_controller.Dashboard.IsNewUser)
+        {
+            if (_controller.CanRegeneratePlan)
+                items.Add(StudyToolbarItem("native.dashboard.regenerate", text(NativeText.Regenerate),
+                    "wand.and.stars", !busy, _controller.RegeneratePlan));
+            items.Add(_controller.IsDashboardRefreshing
+                ? new ToolbarItem("native.dashboard.refresh.item")
+                {
+                    Placement = "primaryAction",
+                    Children = [new Progress("native.dashboard.refresh.spinner")],
+                }
+                : StudyToolbarItem("native.dashboard.refresh", text("Common_Refresh"), "arrow.clockwise",
+                    !busy, _controller.RefreshDashboard));
+        }
+        return new Toolbar("native.study.toolbar") { Children = [.. items] };
+    }
+
+    private static ToolbarItem StudyToolbarItem(string id, string title, string symbol, bool enabled,
+        Action action) => new(id + ".item")
+    {
+        Placement = "primaryAction",
+        Children =
+        [
+            new ActionButton(id)
+            {
+                Title = title,
+                Symbol = symbol,
+                TintLight = NextRoles.Primary,
+                TintDark = NextRoles.Primary,
+                IsEnabled = enabled,
+                Action = action,
+            },
+        ],
+    };
+
     // Source ApplicationScene.Library LibraryList: one row per page with its count, then the
     // Quick Add tiles.
     private NavigationStack LibraryStack()
@@ -247,8 +327,9 @@ internal sealed class NextAppComponent : Component, IDisposable
         var path = new List<Element>();
         var vocabularyFormOpen = false;
         var duplicatesShown = false;
-        var pairsOpen = _controller.IsPairsOpen;
-        var pairsChild = _controller.HasPairsChild;
+        var lookupsOpen = false;
+        var pairsOpen = _controller.IsLibraryPairsOpen;
+        var pairsChild = pairsOpen && _controller.HasPairsChild;
         var resources = _controller.Resources;
         var resourceFormOpen = false;
         var importOpen = _controller.ImportContent is not null;
@@ -297,6 +378,9 @@ internal sealed class NextAppComponent : Component, IDisposable
         else if (vocabulary is not null)
         {
             path.Add(new ComponentHost("native.vocabulary.host", _vocabularyList));
+            lookupsOpen = _controller.RecentLookups is not null;
+            if (lookupsOpen)
+                path.Add(new ComponentHost("native.lookups.host", _recentLookups));
             vocabularyFormOpen = vocabulary.IsFormOpen;
             // A copy opened from Clean Up Duplicates returns to it; a word from the list closes it.
             duplicatesShown = vocabulary.DuplicatePanel is not null
@@ -385,6 +469,8 @@ internal sealed class NextAppComponent : Component, IDisposable
                 }
                 if (vocabulary is not null)
                 {
+                    if (lookupsOpen && count <= 1)
+                        _controller.CloseRecentLookups();
                     if (count == 0)
                         _controller.CloseVocabulary();
                     else if (count < shown && vocabularyFormOpen)
@@ -714,6 +800,10 @@ internal sealed class NextAppComponent : Component, IDisposable
                     (_controller.PairsState.Page == NativeMinimalPairsPage.Create ? (Component)_pairCreate
                         : _pairSession).Render("minimal-pairs-child");
             }
+            if (_controller.ActivityLog is not null)
+                _activityLog.Render("activity-log");
+            if (_controller.RecentLookups is not null)
+                _recentLookups.Render("recent-lookups");
             if (_controller.Vocabulary is { } vocabulary)
             {
                 _vocabularyList.Render("vocabulary");

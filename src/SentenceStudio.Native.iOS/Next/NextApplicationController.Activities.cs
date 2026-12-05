@@ -48,7 +48,9 @@ internal static class NextActivities
             or NativeActivityCatalog.Translation or NativeActivityCatalog.NumberDrill
             or NativeActivityCatalog.Writing or NativeActivityCatalog.HowDoYouSay
             or NativeActivityCatalog.WordAssociation or NativeActivityCatalog.Conversation
-            or NativeActivityCatalog.Diary or NativeActivityCatalog.FlashcardPreview;
+            or NativeActivityCatalog.Diary or NativeActivityCatalog.FlashcardPreview
+            // Minimal Pairs opens the shared pair list on the Study stack (OpenStudyPairs).
+            or NativeActivityCatalog.MinimalPairs;
 
     internal static INextActivity? Create(string route, NextActivityHost host) => route switch
     {
@@ -112,6 +114,11 @@ internal sealed partial class NextApplicationController
     {
         if (_services is null)
             return;
+        if (launch.Route == NativeActivityCatalog.MinimalPairs)
+        {
+            OpenStudyPairs(launch);
+            return;
+        }
         ReleaseActivity();
         // One DI scope per activity page, disposed with it.
         _activityScope = _services.Provider.CreateScope();

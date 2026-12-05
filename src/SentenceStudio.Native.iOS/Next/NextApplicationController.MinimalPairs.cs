@@ -18,7 +18,17 @@ internal sealed partial class NextApplicationController
     // System Back popped the child page; it stays off the path until the list shows again.
     private bool _pairsChildDismissed;
 
+    // Choose My Own opened Minimal Pairs on the Study stack (source StartActivity), not the Library.
+    private bool _pairsOnStudy;
+
     internal bool IsPairsOpen => _pairsPresenter is not null;
+
+    /// <summary>Grows with each open, so the list starts with an empty search each time.</summary>
+    internal int PairsSession { get; private set; }
+
+    internal bool IsStudyPairsOpen => IsPairsOpen && _pairsOnStudy;
+
+    internal bool IsLibraryPairsOpen => IsPairsOpen && !_pairsOnStudy;
 
     internal NativeMinimalPairsState PairsState => _pairsState;
 
@@ -52,26 +62,58 @@ internal sealed partial class NextApplicationController
     /// </summary>
     internal void OpenMinimalPairs(bool create = false)
     {
-        if (_disposed || IsBusy || _services is null || IsLibraryPageOpen)
+        if (_disposed || IsBusy || _services is null || IsLibraryPageOpen || IsPairsOpen)
             return;
         if (LibraryOwner() is not { } owner)
         {
             _logger?.LogWarning("Minimal Pairs navigation refused an absent or untrusted owner.");
             return;
         }
-        var scope = _services.Provider.CreateScope();
-        var presenter = scope.ServiceProvider.GetRequiredService<NativeMinimalPairsPresenter>();
-        presenter.StateChanged += OnPairsStateChanged;
-        _pairsScope = scope;
-        _pairsPresenter = presenter;
-        _pairsState = new(NativePhase.Loading);
-        _pairsChildDismissed = false;
+        var presenter = BeginPairs(onStudy: false);
         Publish();
         OpenPairsAsync(presenter, owner, create).Observe(error =>
         {
             _logger?.LogError(error, "Minimal Pairs could not open.");
             PairsOpenFailed(presenter);
         });
+    }
+
+    /// <summary>
+    /// Choose My Own's Minimal Pairs tile (source StartActivity on the Study stack): the pair list
+    /// on the Study stack for the launch the shared launch service made for the trusted owner.
+    /// </summary>
+    private void OpenStudyPairs(NativeActivityLaunch launch)
+    {
+        if (_disposed || _services is null || IsStudyPairsOpen)
+            return;
+        // One presenter at a time: the Library's pair list saves and closes first.
+        if (IsLibraryPairsOpen)
+            CloseMinimalPairs();
+        var presenter = BeginPairs(onStudy: true);
+        _logger?.LogInformation("NEXT_ACTIVITY {Route} opening.", launch.Route);
+        Publish();
+        OpenStudyPairsAsync(presenter, launch).Observe(error =>
+        {
+            _logger?.LogError(error, "Minimal Pairs could not open.");
+            PairsOpenFailed(presenter);
+        });
+    }
+
+    private async Task OpenStudyPairsAsync(NativeMinimalPairsPresenter presenter, NativeActivityLaunch launch) =>
+        ApplyPairs(presenter, await presenter.OpenAsync(launch, _lifetime.Token));
+
+    private NativeMinimalPairsPresenter BeginPairs(bool onStudy)
+    {
+        var scope = _services!.Provider.CreateScope();
+        var presenter = scope.ServiceProvider.GetRequiredService<NativeMinimalPairsPresenter>();
+        presenter.StateChanged += OnPairsStateChanged;
+        _pairsScope = scope;
+        _pairsPresenter = presenter;
+        _pairsOnStudy = onStudy;
+        PairsSession++;
+        _pairsState = new(NativePhase.Loading);
+        _pairsChildDismissed = false;
+        return presenter;
     }
 
     private async Task OpenPairsAsync(NativeMinimalPairsPresenter presenter, string owner, bool create)
@@ -200,16 +242,23 @@ internal sealed partial class NextApplicationController
         if (_pairsPresenter is not { } presenter)
             return;
         var scope = _pairsScope;
+        var study = _pairsOnStudy;
         _pairsPresenter = null;
         _pairsScope = null;
+        _pairsOnStudy = false;
         _pairsState = new(NativePhase.Loading);
         _pairsChildDismissed = false;
         Publish();
-        ReleasePairsAsync(presenter, scope).Observe(error =>
+        ReleasePairsAsync(presenter, scope, study).Observe(error =>
             _logger?.LogWarning(error, "Minimal Pairs could not exit cleanly."));
     }
 
-    private async Task ReleasePairsAsync(NativeMinimalPairsPresenter presenter, IServiceScope? scope)
+    /// <summary>
+    /// The presenter saves and exits first. From Study, the Study page then refreshes, as the
+    /// source ExitActivityAsync returns to a refreshed dashboard.
+    /// </summary>
+    private async Task ReleasePairsAsync(NativeMinimalPairsPresenter presenter, IServiceScope? scope,
+        bool study)
     {
         presenter.StateChanged -= OnPairsStateChanged;
         try
@@ -226,6 +275,34 @@ internal sealed partial class NextApplicationController
                 RefreshLibraryCounts();
                 Publish();
             });
+        }
+        if (study && !_disposed && _dashboard is { } dashboard)
+        {
+            var refreshed = await dashboard.RefreshAsync(_lifetime.Token);
+            OnMain(() =>
+            {
+                if (!_disposed && _dashboardOwner is not null)
+                    Dashboard = refreshed;
+            });
+        }
+    }
+
+    /// <summary>Sign-out saves Minimal Pairs opened from Study while the owner is still active.</summary>
+    private async Task SaveStudyPairsAsync()
+    {
+        if (!IsStudyPairsOpen || _pairsPresenter is not { } presenter)
+            return;
+        try
+        {
+            await presenter.ExitAsync(_lifetime.Token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !_lifetime.IsCancellationRequested)
+        {
+            _logger?.LogError(ex, "Minimal Pairs save before sign-out failed.");
+        }
+        finally
+        {
+            ReleaseMinimalPairs();
         }
     }
 
@@ -264,6 +341,7 @@ internal sealed partial class NextApplicationController
         var scope = _pairsScope;
         _pairsPresenter = null;
         _pairsScope = null;
+        _pairsOnStudy = false;
         _pairsState = new(NativePhase.Loading);
         _pairsChildDismissed = false;
         presenter.StateChanged -= OnPairsStateChanged;

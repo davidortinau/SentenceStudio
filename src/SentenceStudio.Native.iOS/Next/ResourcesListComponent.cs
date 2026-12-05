@@ -293,12 +293,21 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
         {
             AccessibilityText = $"{title}, {metadata}",
             // Source ListRow: Delete is red but asks first, so no full swipe; smart resources have none.
-            // Not ported: the source leading swipe "Study This" (graduationcap, "{row}.{id}.study")
-            // opens Choose My Own with this resource (Features/LearningResources/LearningResourcesView.cs:388).
-            // Next has leading SwipeActions, but Choose My Own is not on Next yet.
+            // Swipe right for Study This: Choose My Own with this resource selected.
             SwipeAllowsFullSwipe = false,
-            SwipeActions = resource.IsSmartResource ? [] :
+            SwipeActions =
             [
+                new SwipeAction
+                {
+                    Identifier = "study",
+                    Title = text("Library_StudyThis"),
+                    AutomationId = id + ".study",
+                    Symbol = "graduationcap",
+                    Edge = "leading",
+                    TintLight = appearance.Primary.Light,
+                    TintDark = appearance.Primary.Dark,
+                },
+                .. resource.IsSmartResource ? Array.Empty<SwipeAction>() : [
                 new SwipeAction
                 {
                     Identifier = "delete",
@@ -307,12 +316,14 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
                     Symbol = "trash",
                     TintLight = appearance.DangerButtonFill.Light,
                     TintDark = appearance.DangerButtonFill.Dark,
-                },
+                }],
             ],
             SwipeSelected = action =>
             {
                 if (action == "delete")
                     resources.RequestListDelete(resource.Id);
+                else if (action == "study")
+                    controller.StudyResources([resource.Id]);
             },
             Action = () => controller.OpenResource(resource.Id),
             Children = [label],

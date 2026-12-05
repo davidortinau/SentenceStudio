@@ -124,10 +124,37 @@ internal sealed partial class NextApplicationController
         Publish();
     }
 
+    /// <summary>
+    /// Source StudyResources, a Library row's "Study This": Study opens on Choose My Own with these
+    /// resources selected (a resource row's, or the resources a word row's word belongs to), for
+    /// the learner to pick the activity.
+    /// </summary>
+    internal void StudyResources(IReadOnlyList<string> resourceIds)
+    {
+        if (_dashboard is not { } dashboard || resourceIds.Count == 0 || IsBusy
+            || _resources?.IsNavigationBlocked == true || _vocabulary?.IsNavigationBlocked == true)
+            return;
+        // One step: the tab switch inside it cannot start a competing load first.
+        Run(async () =>
+        {
+            SelectTab(StudyTab);
+            Dashboard = dashboard.SetMode(NativeDashboardMode.ChooseOwn);
+            Dashboard = await dashboard.LoadChooseOwnAsync(_lifetime.Token);
+            // Only resources Choose My Own offers are selected; with none offered the selection
+            // is cleared rather than left on unrelated resources.
+            if (Dashboard.ChooseOwn is { } chooseOwn && !chooseOwn.Resources.IsDefault)
+            {
+                var offered = resourceIds.Where(id => chooseOwn.Resources.Any(option => option.Id == id))
+                    .Distinct(StringComparer.Ordinal).ToArray();
+                Dashboard = dashboard.SelectChooseOwn(offered, chooseOwn.SelectedSkillId);
+            }
+        });
+    }
+
     /// <summary>Source LaunchChooseOwnActivity: the quiz tile, or an activity Next can draw.</summary>
     internal void LaunchChooseOwnActivity(string route)
     {
-        if (IsQuizOpen || IsActivityOpen)
+        if (IsQuizOpen || IsActivityOpen || IsStudyPairsOpen)
             return;
         if (route == "vocab-quiz")
             Run(OpenChooseOwnQuizAsync);

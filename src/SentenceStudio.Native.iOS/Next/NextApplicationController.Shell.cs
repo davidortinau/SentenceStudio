@@ -30,7 +30,7 @@ internal sealed partial class NextApplicationController
 
     internal string SelectedTab { get; private set; } = StudyTab;
 
-    private bool IsOnStudyPage => !IsQuizOpen && !IsActivityOpen;
+    private bool IsOnStudyPage => !IsQuizOpen && !IsActivityOpen && !IsStudyPairsOpen;
 
     internal void SelectTab(string tab)
     {

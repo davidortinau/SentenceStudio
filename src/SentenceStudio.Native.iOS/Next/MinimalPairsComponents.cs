@@ -72,10 +72,17 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
     /// <summary>The source built a new screen on each open, so the search starts empty.</summary>
     internal void Reset() => _search = string.Empty;
 
+    private int _session = -1;
+
     private static string Text(string key) => MinimalPairsParts.Text(key);
 
     protected override Element Body()
     {
+        if (_session != controller.PairsSession)
+        {
+            _session = controller.PairsSession;
+            _search = string.Empty;
+        }
         var state = controller.PairsState;
         var list = state.List;
         var sections = new List<Element>();
@@ -156,6 +163,8 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
             SearchText = _search,
             SearchPrompt = Text(NativeMinimalPairsText.Search),
             SearchChanged = OnSearch,
+            // Source activity pages on the Study stack hide the tab bar (WithTabBarHidden).
+            TabBarHidden = controller.IsStudyPairsOpen,
             Children = [.. sections],
         };
         var ready = state.Phase == NativePhase.Ready && list is { IsLoading: false, IsDeleting: false };

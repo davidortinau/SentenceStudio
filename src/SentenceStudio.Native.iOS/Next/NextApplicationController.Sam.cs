@@ -368,7 +368,7 @@ internal sealed partial class NextApplicationController
 
     private void OnSamVocabularyReview(string owner, string resourceId)
     {
-        if (IsQuizOpen || IsActivityOpen || _services is null)
+        if (IsQuizOpen || IsActivityOpen || IsStudyPairsOpen || ActivityLog is not null || _services is null)
         {
             _sam?.ReportVocabularyReviewBlockedByScreen();
             return;
@@ -396,7 +396,7 @@ internal sealed partial class NextApplicationController
 
     private void OnSamActivityRequested(string owner, CoachActivityLaunchDto launch)
     {
-        if (IsQuizOpen || IsActivityOpen || _services is null
+        if (IsQuizOpen || IsActivityOpen || IsStudyPairsOpen || ActivityLog is not null || _services is null
             || CoachActivityRoutes.Route(launch.Activity) is not { } route)
         {
             _sam?.ReportActivityBlockedByScreen();
@@ -441,7 +441,7 @@ internal sealed partial class NextApplicationController
     /// </summary>
     private void OnSamWordRequested(string owner, string wordId)
     {
-        if (IsQuizOpen || IsActivityOpen || _services is null || LibraryOwner() is not { } libraryOwner
+        if (IsQuizOpen || IsActivityOpen || IsStudyPairsOpen || _services is null || LibraryOwner() is not { } libraryOwner
             || libraryOwner != owner || (IsLibraryPageOpen && Vocabulary is null))
         {
             // Another Library page sits over the vocabulary browser, so the editor would not show.
