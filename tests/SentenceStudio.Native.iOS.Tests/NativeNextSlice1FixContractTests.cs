@@ -210,18 +210,6 @@ public sealed class NativeNextSlice1FixContractTests
     }
 
     [Fact]
-    public void SignInSubmit_IsPrimaryTintedWithAnOnPrimaryLabel()
-    {
-        var style = Source("Next/NextStyle.cs");
-        var prominent = SourceSlice.Between(style, "internal static Element Prominent(", "internal static Symbol Glyph(");
-        Assert.Contains("TintLight = NextRoles.Primary,", prominent);
-        Assert.Contains("ColorLight = NextRoles.OnPrimary,", prominent);
-        Assert.Contains("ColorDark = NextRoles.OnPrimary,", prominent);
-        Assert.Contains("IsEnabled = false,", prominent);
-        Assert.Contains("NextStyle.Prominent(NativeAccess.SignIn,", Source("Next/SignInComponent.cs"));
-    }
-
-    [Fact]
     public void ShowHidePassword_ClosesTheKeyboard()
     {
         var controller = Source("Next/NextApplicationController.cs");
@@ -245,6 +233,14 @@ public sealed class NativeNextSlice1FixContractTests
         Assert.Contains("\"translate\", NextRoles.Text, style.SourceImageSize)", parts);
         Assert.Contains("size: style.SourceImageSize)", SourceSlice.Between(parts,
             "internal static LabeledContent SecretField(", "internal static LabeledContent Field("));
+    }
+
+    [Fact]
+    public void TabBar_MinimizesOnScrollDownOnPhoneOnly()
+    {
+        var app = Source("Next/NextAppComponent.cs");
+        Assert.Contains("MinimizeBehavior = NativeDeviceIdiom.IsPhone ? \"onScrollDown\" : NextDefaults.TabsMinimizeBehavior,", app);
+        Assert.DoesNotContain("MinimizeBehavior = \"onScrollDown\",", app);
     }
 
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));

@@ -166,7 +166,8 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             Selection = _controller.SelectedTab,
             Style = "tabBarOnly",
-            MinimizeBehavior = "onScrollDown",
+            // Source ApplicationScene.cs:319-322: the tab bar shrinks on scroll down on iPhone only.
+            MinimizeBehavior = NativeDeviceIdiom.IsPhone ? "onScrollDown" : NextDefaults.TabsMinimizeBehavior,
             Changed = SelectTab,
             Children =
             [
