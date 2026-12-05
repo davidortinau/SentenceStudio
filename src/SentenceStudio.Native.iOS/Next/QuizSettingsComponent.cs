@@ -17,7 +17,17 @@ internal sealed class QuizSettingsComponent(
     protected override Element Body()
     {
         var state = readState();
-        return new Form("native.settings.form")
+        // Source SettingsView.Form (NativeForm.Page): the page container is native.settings.screen
+        // around the native.settings.form list.
+        return new Surface("native.settings.screen")
+        {
+            FlexibleWidth = true,
+            FlexibleHeight = true,
+            Children = [Form(state)],
+        };
+    }
+
+    private Form Form(SettingsState state) => new("native.settings.form")
         {
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
@@ -27,15 +37,13 @@ internal sealed class QuizSettingsComponent(
             Title = text("Settings_VoiceQuizSection"),
             Children = state is { IsOpen: true, OwnerBlocked: false, Quiz: { } quiz }
                 ? Sections(quiz, state)
-                : [new Section("native.settings.quiz.unavailable.section")
+                // Source SettingsView.OwnerUnavailable: the error Notice.
+                : [new Section("native.settings.owner-unavailable.section")
                 {
-                    Children = [new Text("native.settings.quiz.unavailable")
-                    {
-                        Value = text("NativeSettings_OwnerUnavailable")
-                    }]
+                    Children = [readStyle().InlineMessage("native.settings.owner-unavailable",
+                        text("NativeSettings_OwnerUnavailable"), NativeMessageKind.Error, text)]
                 }],
         };
-    }
 
     private Element[] Sections(QuizSettingsDraft quiz, SettingsState state)
     {
@@ -89,6 +97,8 @@ internal sealed class QuizSettingsComponent(
                 {
                     SystemFont = true,
                     Title = text("Settings_PromptLanguageLabel"),
+                    // Source Picker title: the segments are named by the label (segmented hides it).
+                    AccessibilityText = text("Settings_PromptLanguageLabel"),
                     Style = "segmented",
                     Options =
                     [
@@ -142,7 +152,11 @@ internal sealed class QuizSettingsComponent(
                             style.Text("native.settings.quiz.duration.label", duration, SourceTextRole.Body1),
                             new Slider("native.settings.quiz.duration")
                             {
-                                Title = duration, Minimum = 1, Maximum = 10,
+                                // Source: the slider has one spoken name, the duration. The runtime
+                                // reads a Slider Title twice (label view and accessibility label),
+                                // so the name comes only from AccessibilityText.
+                                Title = string.Empty, AccessibilityText = duration,
+                                Minimum = 1, Maximum = 10,
                                 // No Step: the source slider is continuous (no tick marks);
                                 // SnapDuration snaps the value.
                                 Value = quiz.AutoAdvanceSeconds,
@@ -166,7 +180,8 @@ internal sealed class QuizSettingsComponent(
         if (state.FeedbackKey is { } feedback)
             sections.Add(new Section("native.settings.quiz.section.feedback")
             {
-                Children = [new Text("native.settings.quiz.feedback") { Value = text(feedback) }]
+                Children = [style.Text("native.settings.quiz.feedback", text(feedback), SourceTextRole.Body2,
+                    NextTextTone.Secondary)]
             });
         return sections.ToArray();
     }

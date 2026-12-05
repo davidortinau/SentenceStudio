@@ -43,7 +43,7 @@ internal sealed partial class NextApplicationController
     /// <summary>Source OpenProfile: the Settings profile row, for the trusted signed-in owner only.</summary>
     internal void OpenProfile()
     {
-        if (_disposed || IsBusy || _services is null)
+        if (_disposed || IsLibraryNavigationBlocked || _services is null)
             return;
         OpenSettingsPage(NativeSettingsPage.Profile);
         if (SettingsPage != NativeSettingsPage.Profile || _profile?.IsOpen == true)
@@ -110,7 +110,7 @@ internal sealed partial class NextApplicationController
 
     internal void OpenLearningMode()
     {
-        if (_disposed || IsBusy || _services is null)
+        if (_disposed || IsLibraryNavigationBlocked || _services is null)
             return;
         OpenSettingsPage(NativeSettingsPage.LearningMode);
         if (SettingsPage != NativeSettingsPage.LearningMode)

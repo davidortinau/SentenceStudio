@@ -96,15 +96,46 @@ internal sealed class NextAppComponent : Component, IDisposable
     private VStack Content() => new("native.app.root")
     {
         Children = _controller.IsLaunching
-            ? [new Progress("native.app.loading")
-            {
-                Title = NextApplicationController.Text("Common_Loading")
-            }]
+            ? [LaunchSurface()]
             : IsWaitingForSync ? [new ComponentHost("native.auth.sync", _readiness)]
             : _controller.HasAuthenticatedShell ? [Shell()]
             : _controller.IsOnboardingRoute ? [new ComponentHost("native.onboarding.host", _onboarding)]
             : [AccountEntry()]
     };
+
+    // Source ApplicationScene.LaunchSurface: the Info.plist launch look (LaunchBackground and
+    // LaunchLogo) while a remembered session is restored, so the system launch screen hands over
+    // without a flash. The fill reaches every edge; the logo is centred in the safe area.
+    private static Surface LaunchSurface() => new("native.launch")
+    {
+        Alignment = "center",
+        FlexibleWidth = true,
+        FlexibleHeight = true,
+        FrameAlignment = "center",
+        FillLight = LaunchBackgroundHex,
+        FillDark = LaunchBackgroundHex,
+        Children = [new ByteImage("native.launch.logo")
+        {
+            Data = LaunchLogo.Value,
+            Width = LaunchLogoSize,
+            Height = LaunchLogoSize,
+            PlaceholderSymbol = string.Empty,
+            AccessibilityHidden = true,
+        }],
+    };
+
+    /// <summary>The LaunchBackground color asset that Info.plist's UILaunchScreen names.</summary>
+    internal const string LaunchBackgroundHex = "#0C0B10";
+
+    // LaunchLogo.png is 400 x 400 at 1x, so the launch screen draws it 400 points square.
+    private const double LaunchLogoSize = 400;
+
+    // The asset catalog is compiled, so the csproj also bundles the @3x file for the Next image.
+    private static readonly Lazy<byte[]> LaunchLogo = new(() =>
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "NextLaunchLogo.png");
+        return File.Exists(path) ? File.ReadAllBytes(path) : [];
+    });
 
     // Source ApplicationScene: Sign In, Create Account and Reset Password replace each other.
     private ComponentHost AccountEntry() => _controller.AccountEntry switch
@@ -825,12 +856,12 @@ internal sealed class NextAppComponent : Component, IDisposable
     // ApplicationScene.Library.cs:238-240 and SettingsView.cs:150-161: 12-point gaps and a
     // flexible title, so a narrow sidebar truncates the title ("Vocabu…").
     private Button NavRow(string id, string symbol, string title, Action open, string? count = null,
-        bool enabled = true, bool selected = false)
+        bool enabled = true, bool selected = false, double symbolSize = 0)
     {
         var style = _controller.Style;
         var children = new List<Element>
         {
-            NextStyle.Glyph(id + ".icon", symbol),
+            NextStyle.Glyph(id + ".icon", symbol, size: symbolSize),
             new Surface(id + ".titlebox")
             {
                 Alignment = "leading",
@@ -875,7 +906,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             Children = [NavRow("native.settings.row.coach", "bubble.left.and.bubble.right",
                 NextApplicationController.Text("Coach_SettingsSection"), _controller.OpenSamSettings,
-                enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.Coach))],
+                symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.Coach))],
         }]
         : [];
 
@@ -942,15 +973,15 @@ internal sealed class NextAppComponent : Component, IDisposable
                         {
                             Children =
                             [
-                                NavRow("native.settings.row.appearance", "paintbrush", text("Settings_AppearanceSection"), _controller.OpenAppearance, enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.Appearance)),
-                                NavRow("native.shell.settings.voice-quiz", "speaker.wave.2", text("Settings_VoiceQuizSection"), _controller.OpenVoiceQuiz, enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.VoiceQuiz)),
-                                NavRow("native.settings.row.learning-mode", "slider.horizontal.3", text("LearningMode_Title"), _controller.OpenLearningMode, enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.LearningMode)),
+                                NavRow("native.settings.row.appearance", "paintbrush", text("Settings_AppearanceSection"), _controller.OpenAppearance, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.Appearance)),
+                                NavRow("native.settings.row.voice-quiz", "speaker.wave.2", text("Settings_VoiceQuizSection"), _controller.OpenVoiceQuiz, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.VoiceQuiz)),
+                                NavRow("native.settings.row.learning-mode", "slider.horizontal.3", text("LearningMode_Title"), _controller.OpenLearningMode, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.LearningMode)),
                             ],
                         },
                         .. CoachSection(),
                         new Section("native.settings.about.section")
                         {
-                            Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, enabled: !_controller.IsBusy, selected: SettingsSelected(NativeSettingsPage.About))],
+                            Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.About))],
                         },
                     ],
                 },
@@ -991,7 +1022,6 @@ internal sealed class NextAppComponent : Component, IDisposable
             lines.Add(style.Text(id + ".languages", pair, SourceTextRole.Body2, NextTextTone.Secondary));
         return new Button(id)
         {
-            IsEnabled = !_controller.IsBusy,
             AccessibilitySelected = selected,
             AccessibilityText = pair is null ? name : $"{name}, {pair}",
             Action = _controller.OpenProfile,
@@ -1048,39 +1078,12 @@ internal sealed class NextAppComponent : Component, IDisposable
         };
     }
 
-    // Source SignInView.SecretField: the field beside its label, with the show/hide button at
-    // the row's end (its own target, so tapping the field does not toggle it).
-    private Element PasswordField()
-    {
-        var text = NextApplicationController.Text;
-        var enabled = !_controller.IsBusy;
-        var label = text(NativeText.Password);
-        var placeholder = text("Common_PasswordPlaceholder");
-        // One field that reveals in place, so the system does not offer to save the password
-        // when Show is tapped.
-        var input = new SecureField(NativeAccess.Password)
-        {
-            Placeholder = placeholder, Value = _controller.Password, IsEnabled = enabled,
-            Revealed = _controller.ShowPassword, ContentType = "password",
-            Changed = _controller.ChangePassword,
-        };
-        return new LabeledContent("native.auth.password.row")
-        {
-            Title = label,
-            Children =
-            [
-                input,
-                new Button(NativeAccess.PasswordVisibility)
-                {
-                    Action = _controller.TogglePassword,
-                    Children = [new Symbol(NativeAccess.PasswordVisibility + ".icon")
-                    {
-                        Name = _controller.ShowPassword ? "eye.slash" : "eye"
-                    }],
-                },
-            ],
-        };
-    }
+    // Source SignInView.SecretField, enabled as the other sign-in fields are.
+    private Element PasswordField() => AccountParts.SecretField(NativeAccess.Password,
+        NextApplicationController.Text(NativeText.Password),
+        NextApplicationController.Text("Common_PasswordPlaceholder"), _controller.Password,
+        _controller.ShowPassword, _controller.CanAuthenticate && !_controller.IsBusy,
+        _controller.ChangePassword, _controller.TogglePassword);
 
     private bool IsWaitingForSync => _controller.Auth is
         { UserId: not null, Phase: NativePhase.Loading or NativePhase.PendingSync };
