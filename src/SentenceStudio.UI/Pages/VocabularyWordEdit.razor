@@ -986,9 +986,30 @@ else
             var linksSaved = true;
             if (!string.IsNullOrEmpty(word.Id))
             {
+                // A link call also answers false when the relationship is already as asked (another
+                // tab did it), so a false is checked against the learner's own saved links before it
+                // counts as a failure. The links are read once, and only after a false.
+                HashSet<string>? savedResourceIds = null;
+                async Task<bool> IsSavedAsync(string resourceId, bool linked)
+                {
+                    try
+                    {
+                        savedResourceIds ??= (await ResourceRepo.GetResourcesForVocabularyWordAsync(word.Id, ActiveUserId))
+                            .Select(r => r.Id).ToHashSet();
+                    }
+                    catch (Exception ex)
+                    {
+                        // Not confirmed, so it is reported as not saved, with the cause kept in the log.
+                        Logger.LogError(ex, "Could not confirm the saved resource links of word {WordId}", word.Id);
+                        return false;
+                    }
+                    return savedResourceIds.Contains(resourceId) == linked;
+                }
+
                 foreach (var resourceId in originalResourceIds.Except(selectedResourceIds).ToList())
                 {
-                    if (await ResourceRepo.RemoveVocabularyFromResourceAsync(resourceId, word.Id))
+                    if (await ResourceRepo.RemoveVocabularyFromResourceAsync(resourceId, word.Id)
+                        || await IsSavedAsync(resourceId, linked: false))
                         originalResourceIds.Remove(resourceId);
                     else
                         linksSaved = false;
@@ -996,7 +1017,8 @@ else
 
                 foreach (var resourceId in selectedResourceIds.Except(originalResourceIds).ToList())
                 {
-                    if (await ResourceRepo.AddVocabularyToResourceAsync(resourceId, word.Id))
+                    if (await ResourceRepo.AddVocabularyToResourceAsync(resourceId, word.Id)
+                        || await IsSavedAsync(resourceId, linked: true))
                         originalResourceIds.Add(resourceId);
                     else
                         linksSaved = false;
