@@ -286,6 +286,8 @@ else
                 if (_disposed) return;
                 audioDuration = TimeSpan.FromSeconds(duration);
                 isAudioPlaying = true;
+                // The clip starts by itself here (load, Next, Previous, speed), so the play head follows it.
+                StartPlaybackTimer();
             }
             else
             {
@@ -412,8 +414,6 @@ else
             else
             {
                 await GenerateAudioForCurrent();
-                if (isAudioPlaying)
-                    StartPlaybackTimer();
             }
             return;
         }
@@ -479,12 +479,7 @@ else
         playbackSpeed = speed;
         await StopAudioAsync();
         await GenerateAudioForCurrent();
-        if (_useJsAudio)
-        {
-            if (isAudioPlaying)
-                StartPlaybackTimer();
-        }
-        else if (audioPlayer is not null)
+        if (!_useJsAudio && audioPlayer is not null)
         {
             PlayNative(audioPlayer);
             isAudioPlaying = true;
