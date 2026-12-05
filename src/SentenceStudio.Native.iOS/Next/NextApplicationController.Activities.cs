@@ -25,13 +25,16 @@ internal sealed record NextActivityHost(
 
 internal static class NextActivities
 {
-    // Waits for slices 5-8: the other routes in NativeActivityCatalog.
+    // Waits for slice 8B part 2: the other routes in NativeActivityCatalog.
     internal static bool Supports(PlanActivityType type) =>
         NativeActivityCatalog.ForPlanType(type)?.Route is { } route && SupportsRoute(route);
 
     internal static bool SupportsRoute(string route) =>
         route is NativeActivityCatalog.Reading or NativeActivityCatalog.Shadowing
-            or NativeActivityCatalog.Scene or NativeActivityCatalog.VideoWatching;
+            or NativeActivityCatalog.Scene or NativeActivityCatalog.VideoWatching
+            or NativeActivityCatalog.VocabularyMatching or NativeActivityCatalog.Cloze
+            or NativeActivityCatalog.Translation or NativeActivityCatalog.NumberDrill
+            or NativeActivityCatalog.Writing;
 
     internal static INextActivity? Create(string route, NextActivityHost host) => route switch
     {
@@ -39,6 +42,11 @@ internal static class NextActivities
         NativeActivityCatalog.Shadowing => new ShadowingComponent(host),
         NativeActivityCatalog.Scene => new SceneComponent(host),
         NativeActivityCatalog.VideoWatching => new VideoWatchingComponent(host),
+        NativeActivityCatalog.VocabularyMatching => new VocabularyMatchingComponent(host),
+        NativeActivityCatalog.Cloze => new ClozeComponent(host),
+        NativeActivityCatalog.Translation => new TranslationComponent(host),
+        NativeActivityCatalog.NumberDrill => new NumberDrillComponent(host),
+        NativeActivityCatalog.Writing => new WritingComponent(host),
         _ => null,
     };
 }

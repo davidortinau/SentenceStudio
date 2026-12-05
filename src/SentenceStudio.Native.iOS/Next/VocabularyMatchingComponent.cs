@@ -1,0 +1,358 @@
+using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
+
+namespace SentenceStudio.Native.iOS.Next;
+
+// The Vocabulary Matching page (source VocabularyMatchingScreen and VocabularyMatchingCompleteView):
+// the matched and missed counts over the tile grid, New game in the navigation bar and the
+// Show all / Hide native toggle in the "More" menu.
+internal sealed class VocabularyMatchingComponent : Component, INextActivity
+{
+    private readonly NextActivityHost _host;
+    private readonly NativeMatchingPresenter _presenter;
+    private NativeMatchingState _state = new(NativePhase.Loading);
+
+    internal VocabularyMatchingComponent(NextActivityHost host)
+    {
+        _host = host;
+        _presenter = host.Services.GetRequiredService<NativeMatchingPresenter>();
+        _presenter.StateChanged += OnStateChanged;
+    }
+
+    public string TitleKey => NativeMatchingText.Title;
+
+    Component INextActivity.Component => this;
+
+    public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>
+        _state = await _presenter.OpenAsync(launch, cancellationToken);
+
+    public async Task ExitAsync(CancellationToken cancellationToken) =>
+        _state = await _presenter.ExitAsync(cancellationToken);
+
+    private static string Text(string key) => NextApplicationController.Text(key);
+
+    private void OnStateChanged(NativeMatchingState state)
+    {
+        _state = state;
+        _host.Publish();
+    }
+
+    // Tile taps do not take the controller's busy gate: the presenter serializes them and the
+    // 600 ms check must not disable navigation (source VocabularyMatchingScreen.Fire).
+    private void Fire(Func<CancellationToken, Task<NativeMatchingState>> action) => _ = FireAsync(action);
+
+    private async Task FireAsync(Func<CancellationToken, Task<NativeMatchingState>> action)
+    {
+        try
+        {
+            _state = await action(_host.Lifetime);
+        }
+        catch (OperationCanceledException) when (_host.Lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _host.Logger?.LogError(ex, "Next Vocabulary Matching action failed.");
+            _state = _state with { ErrorKey = NativeText.UnexpectedError };
+        }
+        _host.Publish();
+    }
+
+    /// <summary>Source CSS: 2 columns up to 768 pt wide, 4 columns above.</summary>
+    internal static int Columns(double viewportWidth) => viewportWidth <= 768 ? 2 : 4;
+
+    protected override Element Body()
+    {
+        var state = _state;
+        var style = _host.Style();
+        var items = new List<Element>();
+        var centered = false;
+        switch (state.Phase)
+        {
+            case NativePhase.Idle:
+            case NativePhase.Loading:
+                centered = true;
+                items.Add(new Progress(NativeMatchingAccess.Loading) { Title = Text(NativeMatchingText.Loading) });
+                items.Add(style.Text("native.matching.loading.text", Text(NativeMatchingText.Loading),
+                    SourceTextRole.Body1, NextTextTone.Secondary));
+                break;
+            case NativePhase.Summary:
+                items.Add(Complete(state, style));
+                break;
+            case NativePhase.Ready:
+                if (state.ErrorKey is { } error)
+                    items.Add(style.InlineMessage(NativeMatchingAccess.Error, Text(error), NativeMessageKind.Error,
+                        Text));
+                items.Add(Status(state, style));
+                items.Add(Grid(state, style));
+                break;
+            default:
+                // Empty, Blocked and Error offer only Go Back (source empty state).
+                centered = true;
+                items.Add(style.Text(state.Phase == NativePhase.Empty
+                        ? NativeMatchingAccess.Empty : NativeMatchingAccess.Error,
+                    Text(state.ErrorKey ?? NativeMatchingText.NoVocabulary), SourceTextRole.Body1,
+                    NextTextTone.Secondary));
+                items.Add(style.Button(NativeMatchingAccess.EmptyBack, Text(NativeMatchingText.GoBack), _host.Exit,
+                    NextButtonRole.Secondary));
+                break;
+        }
+        var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
+        // Waits for Next runtime: Surface.FlexibleHeight so the tile rows share the height below
+        // the status row without a scroll, as the source's bounded VStack does
+        // (Features/Activities/VocabularyMatchingScreen.cs:111-119,186-196). The board is in a
+        // Scroll here and the tiles take their own height.
+        var scroll = new Scroll(NativeMatchingAccess.Screen)
+        {
+            TitleDisplayMode = "inline",
+            TabBarHidden = true,
+            Title = Text(NativeMatchingText.Title),
+            Padding = 0,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            Children =
+            [
+                new Surface("native.matching.content")
+                {
+                    Spacing = SourceUiLayout.PageGap,
+                    FlexibleWidth = true,
+                    FrameAlignment = centered ? "center" : "leading",
+                    Alignment = centered ? "center" : "leading",
+                    PaddingTop = 16,
+                    PaddingLeading = gutter,
+                    PaddingTrailing = gutter,
+                    PaddingBottom = 16,
+                    Children = [.. items],
+                },
+            ],
+        };
+        // The root stays the same Toolbar on every path; Blocked has no toolbar actions.
+        var toolbar = new List<Element> { scroll };
+        if (state.Phase != NativePhase.Blocked)
+        {
+            toolbar.Add(new ToolbarItem(NativeMatchingAccess.NewGame + ".item")
+            {
+                Placement = "primaryAction",
+                Children =
+                [
+                    new ActionButton(NativeMatchingAccess.NewGame)
+                    {
+                        Title = Text(NativeMatchingText.NewGame),
+                        Symbol = "arrow.clockwise",
+                        AccessibilityText = Text(NativeMatchingText.NewGame),
+                        Action = () => Fire(_presenter.RestartAsync),
+                    },
+                ],
+            });
+            // Titled, so a toolbar out of room lists it in its own "More" menu (issue #218).
+            toolbar.Add(new ToolbarItem(NativeMatchingAccess.Menu + ".item")
+            {
+                Placement = "primaryAction",
+                Children =
+                [
+                    new Menu(NativeMatchingAccess.Menu)
+                    {
+                        Title = Text("More"),
+                        Symbol = "ellipsis.circle",
+                        IconOnly = true,
+                        Children =
+                        [
+                            new ActionButton(NativeMatchingAccess.HideToggle)
+                            {
+                                Title = Text(state.HideNativeWords
+                                    ? NativeMatchingText.ShowAll : NativeMatchingText.HideNative),
+                                Action = () => Fire(_presenter.ToggleHideNativeAsync),
+                            },
+                        ],
+                    },
+                ],
+            });
+        }
+        return new Toolbar("native.matching.toolbar") { Children = [.. toolbar] };
+    }
+
+    // Source Status: a green check with "matched/total" and a red cross with the misses, 20 apart.
+    private static Surface Status(NativeMatchingState state, NextStyle style) => new(NativeMatchingAccess.Status)
+    {
+        Axis = "horizontal",
+        Spacing = 20,
+        Alignment = "center",
+        Children =
+        [
+            new Surface(NativeMatchingAccess.MatchedCount)
+            {
+                Axis = "horizontal",
+                Spacing = 8,
+                Alignment = "center",
+                AccessibilityText = string.Format(CultureInfo.CurrentCulture, "{0} {1}/{2}",
+                    Text(NativeMatchingText.Matched), state.MatchedPairs, state.TotalPairs),
+                Children =
+                [
+                    NextStyle.Glyph(NativeMatchingAccess.MatchedCount + ".icon", "checkmark.circle.fill",
+                        NextRoles.Success),
+                    style.Text(NativeMatchingAccess.MatchedCount + ".text",
+                        $"{state.MatchedPairs}/{state.TotalPairs}", SourceTextRole.Small),
+                ],
+            },
+            new Surface(NativeMatchingAccess.MissCount)
+            {
+                Axis = "horizontal",
+                Spacing = 8,
+                Alignment = "center",
+                AccessibilityText = string.Format(CultureInfo.CurrentCulture, "{0} {1}",
+                    Text(NativeMatchingText.Misses), state.Misses),
+                Children =
+                [
+                    NextStyle.Glyph(NativeMatchingAccess.MissCount + ".icon", "xmark.circle.fill",
+                        NextRoles.Danger),
+                    style.Text(NativeMatchingAccess.MissCount + ".text",
+                        state.Misses.ToString(CultureInfo.CurrentCulture), SourceTextRole.Small),
+                ],
+            },
+        ],
+    };
+
+    // Source Grid: equal columns (2 on a phone, 4 from 768), a 4-point gap on a phone. Every tile,
+    // including a hidden native placeholder, takes the same slot so the board keeps its shape.
+    // Waits for Next runtime: a maximum width (1100) for the wide grid
+    // (Features/Activities/VocabularyMatchingScreen.cs:193-195).
+    private VGrid Grid(NativeMatchingState state, NextStyle style)
+    {
+        var tiles = state.Tiles.IsDefault ? [] : state.Tiles;
+        var gap = style.ViewportWidth <= 768 ? 4 : SourceUiLayout.ItemGap;
+        return new VGrid(NativeMatchingAccess.Grid)
+        {
+            Columns = Columns(style.ViewportWidth),
+            Spacing = gap,
+            RowSpacing = gap,
+            Children = [.. tiles.Select(tile => Tile(tile, state, style))],
+        };
+    }
+
+    private Element Tile(NativeMatchingTile tile, NativeMatchingState state, NextStyle style)
+    {
+        // Hidden native tile: an empty slot of a tile's size with no text or accessibility element.
+        if (!tile.IsVisible && !tile.IsMatched)
+            return new Surface(tile.AccessibilityId)
+            {
+                FlexibleWidth = true,
+                MinHeight = SourceUiLayout.MinimumTouchHeight,
+                AccessibilityHidden = true,
+            };
+        var appearance = style.Appearance;
+        var foreground = tile.IsSelected ? appearance.OnPrimary
+            : tile.IsMatched ? appearance.SecondaryText : appearance.Text;
+        var fill = tile.IsSelected ? appearance.Primary : appearance.BodyBackground;
+        var border = tile.IsSelected ? appearance.Primary
+            : tile.IsTarget && !tile.IsMatched ? appearance.InfoAlertText
+                : appearance.Border;
+        return new Button(tile.AccessibilityId)
+        {
+            Style = "bootstrap",
+            IsEnabled = !tile.IsMatched && !state.IsChecking,
+            FlexibleWidth = true,
+            FrameAlignment = "center",
+            MinHeight = SourceUiLayout.MinimumTouchHeight,
+            PaddingTop = 6,
+            PaddingBottom = 6,
+            PaddingLeading = 6,
+            PaddingTrailing = 6,
+            CornerRadius = appearance.BootstrapRadius,
+            FillLight = fill.Light,
+            FillDark = fill.Dark,
+            BorderLight = border.Light,
+            BorderDark = border.Dark,
+            BorderWidth = 2,
+            // Source: a matched tile stays at 0.3, so the disabled look adds nothing.
+            DisabledOpacity = 1,
+            Opacity = tile.IsMatched ? 0.3 : 1,
+            AccessibilityText = tile.IsMatched ? $"{tile.Text}, {Text(NativeMatchingText.Matched)}" : tile.Text,
+            AccessibilitySelected = tile.IsSelected,
+            Action = () => Fire(token => _presenter.TapAsync(tile.Id, token)),
+            Children =
+            [
+                style.Text(tile.AccessibilityId + ".text", tile.Text, SourceTextRole.Body1,
+                    strong: tile.IsTarget, color: foreground),
+            ],
+        };
+    }
+
+    // Source VocabularyMatchingCompleteView: the heading at the leading edge, then the line, the
+    // stats card (Matched in success, Misses in danger, 32 apart) and Play Again, each centred.
+    private Surface Complete(NativeMatchingState state, NextStyle style)
+    {
+        var stats = new Surface("native.matching.complete.stats")
+        {
+            Axis = "horizontal",
+            Spacing = 32,
+            Children =
+            [
+                Stat(state.MatchedPairs, NativeMatchingText.Matched, NextTextTone.Success,
+                    NativeMatchingAccess.CompleteMatched, style),
+                Stat(state.Misses, NativeMatchingText.Misses, NextTextTone.Danger,
+                    NativeMatchingAccess.CompleteMisses, style),
+            ],
+        };
+        // Waits for Next runtime: a maximum width (320) on the stats card
+        // (Features/Activities/VocabularyMatchingCompleteView.cs:36). The card takes its content
+        // width here, centred.
+        var card = new Surface("native.matching.complete.card")
+        {
+            PaddingTop = SourceUiLayout.CardInset,
+            PaddingBottom = SourceUiLayout.CardInset,
+            PaddingLeading = SourceUiLayout.CardInset,
+            PaddingTrailing = SourceUiLayout.CardInset,
+            CornerRadius = 16,
+            FillLight = NextRoles.Card,
+            FillDark = NextRoles.Card,
+            Children = [stats],
+        };
+        return new Surface(NativeMatchingAccess.Complete)
+        {
+            Spacing = SourceUiLayout.PageGap,
+            FlexibleWidth = true,
+            Alignment = "center",
+            FrameAlignment = "center",
+            Children =
+            [
+                new Surface("native.matching.complete.title.frame")
+                {
+                    FlexibleWidth = true,
+                    FrameAlignment = "leading",
+                    Children = [style.Text("native.matching.complete.title", Text(NativeMatchingText.Congratulations),
+                        SourceTextRole.Title1, heading: true)],
+                },
+                NextStyle.CenteredRow("native.matching.complete.line.frame",
+                    style.Text("native.matching.complete.line", Text(NativeMatchingText.AllPairsMatched),
+                        SourceTextRole.Body1, NextTextTone.Secondary)),
+                NextStyle.CenteredRow("native.matching.complete.card.frame", card),
+                NextStyle.CenteredRow("native.matching.complete.play.frame",
+                    style.Button(NativeMatchingAccess.PlayAgain, Text(NativeMatchingText.PlayAgain),
+                        () => Fire(_presenter.RestartAsync))),
+            ],
+        };
+    }
+
+    private static Surface Stat(int value, string labelKey, NextTextTone tone, string id, NextStyle style) =>
+        new(id)
+        {
+            Spacing = 4,
+            Alignment = "center",
+            AccessibilityText = $"{Text(labelKey)} {value}",
+            Children =
+            [
+                style.Text(id + ".value", value.ToString(CultureInfo.CurrentCulture), SourceTextRole.Title2, tone),
+                style.Text(id + ".label", Text(labelKey), SourceTextRole.Small, NextTextTone.Secondary),
+            ],
+        };
+
+    public void Dispose()
+    {
+        _presenter.StateChanged -= OnStateChanged;
+        _presenter.Dispose();
+    }
+}

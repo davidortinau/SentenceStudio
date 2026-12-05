@@ -137,7 +137,7 @@ internal static class DashboardSections
                 ? $"{card.ResourceTitle} \u00b7 {minutes}" : minutes;
             if (card.VocabDueCount > 0)
                 metadata += " \u00b7 " + Format("Dashboard_VocabDueCount", card.VocabDueCount.Value);
-            // Waits for slices 4-8: the other activities open once their pages exist.
+            // Waits for slice 8B part 2: the other activities open once their pages exist.
             yield return PlanCard(style, card, name, metadata,
                 () => controller.OpenPlanCard(card.Id),
                 !busy && (card.Activity == PlanActivityType.VocabularyReview

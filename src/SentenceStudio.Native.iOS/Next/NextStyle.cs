@@ -120,7 +120,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     internal StyledText Text(string key, string value, SourceTextRole role,
         NextTextTone tone = NextTextTone.Body, bool heading = false, bool strong = false,
         SourceColorPair? color = null, string speechLanguage = "", bool strikethrough = false,
-        int lineLimit = 0)
+        int lineLimit = 0, string accessibilityText = "")
     {
         var metrics = SourceUiTypography.For(role, viewportWidth,
             appearance.Selection.FontScale, appearance.Selection.ThemeId);
@@ -139,6 +139,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             SpeechLanguage = speechLanguage,
             Strikethrough = strikethrough,
             LineLimit = lineLimit,
+            AccessibilityText = accessibilityText,
         };
     }
 
@@ -193,19 +194,52 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     internal Surface InlineMessage(string key, string message, NativeMessageKind kind,
         Func<string, string> localized) => Alert(key, message, kind, compact: true, inline: true, localized);
 
+    /// <summary>The theme's Bootstrap alert fill, text and border for a message kind.</summary>
+    internal (SourceColorPair Fill, SourceColorPair Text, SourceColorPair Border) AlertColors(
+        NativeMessageKind kind) => kind switch
+    {
+        NativeMessageKind.Success => (appearance.SuccessAlertFill, appearance.SuccessAlertText,
+            appearance.SuccessAlertBorder),
+        NativeMessageKind.Info => (appearance.InfoAlertFill, appearance.InfoAlertText,
+            appearance.InfoAlertBorder),
+        NativeMessageKind.Warning => (appearance.WarningAlertFill, appearance.WarningAlertText,
+            appearance.WarningAlertBorder),
+        _ => (appearance.DangerAlertFill, appearance.DangerAlertText, appearance.DangerAlertBorder),
+    };
+
+    /// <summary>
+    /// Source style.Alert(view): custom rows on the alert surface of a kind. The rows take
+    /// <see cref="AlertColors"/> Text for their ink.
+    /// </summary>
+    internal Surface AlertPanel(string key, Element[] rows, NativeMessageKind kind, bool compact = false,
+        double spacing = 6)
+    {
+        var (fill, _, border) = AlertColors(kind);
+        var vertical = compact ? 8 : 16;
+        return new Surface(key)
+        {
+            Spacing = spacing,
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
+            Alignment = "leading",
+            PaddingTop = vertical,
+            PaddingBottom = vertical,
+            PaddingLeading = 16,
+            PaddingTrailing = 16,
+            CornerRadius = appearance.BootstrapRadius,
+            FillLight = fill.Light,
+            FillDark = fill.Dark,
+            BorderLight = border.Light,
+            BorderDark = border.Dark,
+            BorderWidth = 1,
+            Children = rows,
+        };
+    }
+
     private Surface Alert(string key, string message, NativeMessageKind kind, bool compact, bool inline,
         Func<string, string>? localized = null)
     {
-        var (fill, text, border) = kind switch
-        {
-            NativeMessageKind.Success => (appearance.SuccessAlertFill, appearance.SuccessAlertText,
-                appearance.SuccessAlertBorder),
-            NativeMessageKind.Info => (appearance.InfoAlertFill, appearance.InfoAlertText,
-                appearance.InfoAlertBorder),
-            NativeMessageKind.Warning => (appearance.WarningAlertFill, appearance.WarningAlertText,
-                appearance.WarningAlertBorder),
-            _ => (appearance.DangerAlertFill, appearance.DangerAlertText, appearance.DangerAlertBorder),
-        };
+        var (fill, text, border) = AlertColors(kind);
         var vertical = compact ? 8 : 16;
         Element content = Text(key + ".text", message, SourceTextRole.Body1, color: text);
         if (inline)
@@ -262,10 +296,12 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     internal ActionButton Button(string key, string title, Action action,
         NextButtonRole role = NextButtonRole.Primary, bool enabled = true, bool fullWidth = false,
         string symbol = "", bool compact = false, string accessibilityText = "",
-        bool customAvailability = false, double? horizontalPadding = null, bool selected = false)
+        bool customAvailability = false, double? horizontalPadding = null, bool selected = false,
+        SourceTextRole textRole = SourceTextRole.Button, double? verticalPadding = null,
+        double minHeight = SourceUiLayout.MinimumTouchHeight)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
-        var metrics = SourceUiTypography.For(SourceTextRole.Button, viewportWidth, 1,
+        var metrics = SourceUiTypography.For(textRole, viewportWidth, 1,
             appearance.Selection.ThemeId);
         var theme = appearance.Selection.ThemeId;
         SourceColorPair? fill = role switch
@@ -296,7 +332,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         var hardShadow = theme == "brite"
             && role is NextButtonRole.Primary or NextButtonRole.Secondary or NextButtonRole.Login;
         // Source ShadowingScreen.Compact: footer buttons use 8/10 label padding.
-        var vertical = compact ? 8 : role == NextButtonRole.Outline ? 6 : 10;
+        var vertical = verticalPadding ?? (compact ? 8 : role == NextButtonRole.Outline ? 6 : 10);
         var horizontal = horizontalPadding
             ?? (compact ? 10 : SourceUiAppearance.BootstrapCustomButtonHorizontalPadding(viewportWidth));
         // Source SourceUiStyle.SetCustomButtonAvailability: an ungrouped custom button is drawn
@@ -320,7 +356,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             Action = action,
             FlexibleWidth = fullWidth,
             FrameAlignment = "center",
-            MinHeight = SourceUiLayout.MinimumTouchHeight,
+            MinHeight = minHeight,
             PaddingTop = vertical,
             PaddingBottom = vertical,
             PaddingLeading = horizontal,
