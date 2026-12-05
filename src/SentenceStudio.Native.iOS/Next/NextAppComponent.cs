@@ -1081,11 +1081,13 @@ internal sealed class NextAppComponent : Component, IDisposable
     }
 
     // Source SignInView.SecretField, enabled as the other sign-in fields are.
-    private Element PasswordField() => AccountParts.SecretField(NativeAccess.Password,
+    private Element PasswordField() => AccountParts.SecretField(_controller.Style, NativeAccess.Password,
         NextApplicationController.Text(NativeText.Password),
         NextApplicationController.Text("Common_PasswordPlaceholder"), _controller.Password,
         _controller.ShowPassword, _controller.CanAuthenticate && !_controller.IsBusy,
-        _controller.ChangePassword, _controller.TogglePassword);
+        _controller.ChangePassword, _controller.TogglePassword,
+        _controller.FocusedSecret == NativeAccess.Password,
+        focused => _controller.ChangeSecretFocus(NativeAccess.Password, focused));
 
     private bool IsWaitingForSync => _controller.Auth is
         { UserId: not null, Phase: NativePhase.Loading or NativePhase.PendingSync };

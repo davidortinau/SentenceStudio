@@ -40,7 +40,7 @@ internal static class AccountParts
         Alignment = "center",
         Children =
         [
-            NextStyle.Glyph(prefix + ".brand.symbol", "translate", NextRoles.Text),
+            NextStyle.Glyph(prefix + ".brand.symbol", "translate", NextRoles.Text, style.SourceImageSize),
             style.Text(prefix + ".brand.name", "SentenceStudio", SourceTextRole.Brand, heading: true),
         ],
     };
@@ -50,9 +50,9 @@ internal static class AccountParts
     /// the field (its own target, so tapping the field does not toggle it). The plain
     /// Primary button is named by its Show/Hide password action.
     /// </summary>
-    internal static LabeledContent SecretField(string id, string label, string placeholder,
-        string value, bool shown, bool enabled, Action<string> changed, Action toggle,
-        string contentType = "password")
+    internal static LabeledContent SecretField(NextStyle style, string id, string label, string placeholder,
+        string value, bool shown, bool enabled, Action<string> changed, Action toggle, bool focused,
+        Action<bool> focusChanged, string contentType = "password")
     {
         var text = NextApplicationController.Text;
         // One field that reveals in place, so the system does not offer to save the password
@@ -61,6 +61,9 @@ internal static class AccountParts
         {
             Placeholder = placeholder, Value = value, IsEnabled = enabled, Revealed = shown,
             ContentType = contentType, Changed = changed,
+            // Source SignInView.cs:136-138 swaps TextField and SecureField on Show/Hide, which closes the
+            // keyboard; the toggle clears the focus this field reports.
+            Focused = focused, FocusChanged = focusChanged,
             // Source SignInView.cs:139: the field is named by its label. A named field keeps its own
             // element in Next .25, so it still takes text.
             AccessibilityText = label,
@@ -89,7 +92,8 @@ internal static class AccountParts
                             IsEnabled = enabled,
                             AccessibilityText = text(shown ? NativeText.HidePassword : NativeText.ShowPassword),
                             Action = toggle,
-                            Children = [NextStyle.Glyph(id + ".visibility.icon", shown ? "eye.slash" : "eye")],
+                            Children = [NextStyle.Glyph(id + ".visibility.icon", shown ? "eye.slash" : "eye",
+                                size: style.SourceImageSize)],
                         },
                     ],
                 },
@@ -207,12 +211,17 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
         {
             Children =
             [
-                AccountParts.SecretField("native.register.password", text(NativeText.Password),
+                AccountParts.SecretField(style, "native.register.password", text(NativeText.Password),
                     text("Common_PasswordPlaceholder"), password, controller.ShowRegisterPassword, !busy,
-                    controller.ChangeRegisterPassword, controller.ToggleRegisterPassword, "newPassword"),
-                AccountParts.SecretField("native.register.confirm-password", text("Register_ConfirmPassword"),
+                    controller.ChangeRegisterPassword, controller.ToggleRegisterPassword,
+                    controller.FocusedSecret == "native.register.password",
+                    focused => controller.ChangeSecretFocus("native.register.password", focused), "newPassword"),
+                AccountParts.SecretField(style, "native.register.confirm-password", text("Register_ConfirmPassword"),
                     text("Register_ConfirmPasswordPlaceholder"), confirm, controller.ShowRegisterConfirm, !busy,
-                    controller.ChangeRegisterConfirm, controller.ToggleRegisterConfirm, "newPassword"),
+                    controller.ChangeRegisterConfirm, controller.ToggleRegisterConfirm,
+                    controller.FocusedSecret == "native.register.confirm-password",
+                    focused => controller.ChangeSecretFocus("native.register.confirm-password", focused),
+                    "newPassword"),
                 new VStack("native.register.checks") { Children = [.. checks] },
             ],
         });

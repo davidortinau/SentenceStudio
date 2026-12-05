@@ -17,6 +17,8 @@ internal sealed partial class NextApplicationController
     internal string RegisterConfirm { get; private set; } = string.Empty;
     internal bool ShowRegisterPassword { get; private set; }
     internal bool ShowRegisterConfirm { get; private set; }
+    // The password field that has the keyboard, so Show/Hide can close it as the source's field swap does.
+    internal string? FocusedSecret { get; private set; }
 
     internal bool CanRegister => !IsBusy && _auth is not null
         && !string.IsNullOrWhiteSpace(RegisterName) && !string.IsNullOrWhiteSpace(Email)
@@ -42,6 +44,7 @@ internal sealed partial class NextApplicationController
         ShowPassword = false;
         ShowRegisterPassword = false;
         ShowRegisterConfirm = false;
+        FocusedSecret = null;
         Publish();
     }
 
@@ -74,6 +77,7 @@ internal sealed partial class NextApplicationController
         if (IsBusy)
             return;
         ShowRegisterPassword = !ShowRegisterPassword;
+        FocusedSecret = null;
         Publish();
     }
 
@@ -82,6 +86,16 @@ internal sealed partial class NextApplicationController
         if (IsBusy)
             return;
         ShowRegisterConfirm = !ShowRegisterConfirm;
+        FocusedSecret = null;
+        Publish();
+    }
+
+    internal void ChangeSecretFocus(string id, bool focused)
+    {
+        var next = focused ? id : FocusedSecret == id ? null : FocusedSecret;
+        if (next == FocusedSecret)
+            return;
+        FocusedSecret = next;
         Publish();
     }
 

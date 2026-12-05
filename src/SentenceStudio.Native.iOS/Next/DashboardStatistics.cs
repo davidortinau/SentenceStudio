@@ -67,7 +67,7 @@ internal static class DashboardStatistics
             Children =
             [
                 NextStyle.Glyph("native.dashboard.numbers.title.symbol", "number", NextRoles.Text,
-                    SymbolSize(style)),
+                    style.SourceImageSize),
                 style.Text("native.dashboard.numbers.title.text", Text("NativeDashboard_NumbersMastery"),
                     SourceTextRole.Title2, heading: true),
             ],
@@ -166,19 +166,13 @@ internal static class DashboardStatistics
         ], spacing: SourceUiLayout.ItemGap);
     }
 
-    // NEXT-RUNTIME-GAP (Symbol.ImageScale): the source Views.Image renders
-    // Image(systemName:).imageScale(.large) at the body font. Next has no image scale, so this is
-    // the body size (17) times the large scale (about 1.3), scaled by Dynamic Type.
-    private static double SymbolSize(NextStyle style) =>
-        17 * 1.3 * SourceUiLayout.DynamicTypeScale(style.DynamicType);
-
     private static Surface NumberCard(NextStyle style, NativeNumberContextStat context)
     {
         var id = $"native.dashboard.numbers.context.{Uri.EscapeDataString(context.ContextCode)}";
         var title = new List<Element>
         {
             NextStyle.Glyph(id + ".symbol", NumberContextSymbol(context.ContextCode), NextRoles.Text,
-                SymbolSize(style)),
+                style.SourceImageSize),
             // StyledText has no FlexibleWidth; a flexible leading Surface matches source
             // WithFlexibleWidth() without a Spacer taking half of the row.
             new Surface(id + ".title.frame")

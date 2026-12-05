@@ -55,6 +55,12 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         return index < 0 ? 3 : index;
     }
 
+    // NEXT-RUNTIME-GAP (Symbol.ImageScale): a source Views.Image renders
+    // Image(systemName:).imageScale(.large) at the body font (old bridge SwiftUINode.swift symbolImage).
+    // Next has no image scale, so this is the body size (17) times the large scale (about 1.3),
+    // scaled by Dynamic Type.
+    internal double SourceImageSize => 17 * 1.3 * SourceUiLayout.DynamicTypeScale(dynamicType);
+
     // Source SourceUiStyle.TextScale: the system text size times the app's text size.
     internal double TextScale =>
         SourceUiLayout.DynamicTypeScale(dynamicType) * appearance.Selection.FontScale;
@@ -268,6 +274,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
                         Name = symbol,
                         ColorLight = text.Light,
                         ColorDark = text.Dark,
+                        // Source SourceUiMessages.Row: the icon is a Views.Image.
+                        Size = SourceImageSize,
                         AccessibilityText = localized?.Invoke(label) ?? string.Empty,
                     },
                     Text(key + ".text", message, SourceTextRole.Body2, color: text),

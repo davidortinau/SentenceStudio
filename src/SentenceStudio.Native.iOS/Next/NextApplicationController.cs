@@ -118,6 +118,8 @@ internal sealed partial class NextApplicationController : IDisposable
         if (IsBusy)
             return;
         ShowPassword = !ShowPassword;
+        // Source SignInView.cs:136-138 swaps the field, which closes the keyboard.
+        FocusedSecret = null;
         Publish();
     }
 
@@ -152,6 +154,7 @@ internal sealed partial class NextApplicationController : IDisposable
         Auth = await _auth.SignOutAsync(_lifetime.Token);
         Password = string.Empty;
         ShowPassword = false;
+        FocusedSecret = null;
         LeaveOnboardingIfDone();
     });
 

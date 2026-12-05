@@ -209,6 +209,44 @@ public sealed class NativeNextSlice1FixContractTests
         Assert.Contains("NextStyle.Prominent(NativeAccess.SignIn,", Source("Next/SignInComponent.cs"));
     }
 
+    [Fact]
+    public void SignInSubmit_IsPrimaryTintedWithAnOnPrimaryLabel()
+    {
+        var style = Source("Next/NextStyle.cs");
+        var prominent = SourceSlice.Between(style, "internal static Element Prominent(", "internal static Symbol Glyph(");
+        Assert.Contains("TintLight = NextRoles.Primary,", prominent);
+        Assert.Contains("ColorLight = NextRoles.OnPrimary,", prominent);
+        Assert.Contains("ColorDark = NextRoles.OnPrimary,", prominent);
+        Assert.Contains("IsEnabled = false,", prominent);
+        Assert.Contains("NextStyle.Prominent(NativeAccess.SignIn,", Source("Next/SignInComponent.cs"));
+    }
+
+    [Fact]
+    public void ShowHidePassword_ClosesTheKeyboard()
+    {
+        var controller = Source("Next/NextApplicationController.cs");
+        Assert.Contains("FocusedSecret = null;", SourceSlice.FromTo(controller, "TogglePassword()", "Publish();"));
+        var account = Source("Next/NextApplicationController.Account.cs");
+        Assert.Contains("FocusedSecret = null;", SourceSlice.FromTo(account, "ToggleRegisterPassword()", "Publish();"));
+        Assert.Contains("FocusedSecret = null;", SourceSlice.FromTo(account, "ToggleRegisterConfirm()", "Publish();"));
+        var secret = SourceSlice.Between(Source("Next/AccountComponents.cs"),
+            "internal static LabeledContent SecretField(", "internal static LabeledContent Field(");
+        Assert.Contains("Focused = focused, FocusChanged = focusChanged,", secret);
+        Assert.Contains("_controller.FocusedSecret == NativeAccess.Password", Source("Next/NextAppComponent.cs"));
+    }
+
+    [Fact]
+    public void SourceImages_UseTheLargeImageScaleSize()
+    {
+        var style = Source("Next/NextStyle.cs");
+        Assert.Contains("internal double SourceImageSize => 17 * 1.3 * SourceUiLayout.DynamicTypeScale(dynamicType);", style);
+        Assert.Contains("Size = SourceImageSize,", style);
+        var parts = Source("Next/AccountComponents.cs");
+        Assert.Contains("\"translate\", NextRoles.Text, style.SourceImageSize)", parts);
+        Assert.Contains("size: style.SourceImageSize)", SourceSlice.Between(parts,
+            "internal static LabeledContent SecretField(", "internal static LabeledContent Field("));
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(
