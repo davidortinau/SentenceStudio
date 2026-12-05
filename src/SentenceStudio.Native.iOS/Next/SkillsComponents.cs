@@ -44,7 +44,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         var skills = controller.Skills;
         if (skills is null)
             return Confirmation("native.skills.delete", null, () => { }, () => { },
-                new Form("native.skills.screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Skills_Title") });
+                new Form("native.skills.screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Skills_Title") });
         var state = skills.ListState;
         var ready = state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
         var sections = new List<Element>();
@@ -61,6 +61,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         sections.Add(new Section("native.skills") { Children = [.. Rows(state, skills, text)] });
         var page = new Form("native.skills.screen")
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -94,6 +95,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             IsEnabled = (ready || state.Archived) && !state.Busy,
             Children = [new Picker("native.skills.show")
             {
+                SystemFont = true,
                 Title = text("Skills_Show"),
                 Style = "inline",
                 Options =
@@ -289,7 +291,7 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
         var skills = controller.Skills;
         if (skills is not { IsFormOpen: true } || skills.FormState.Creating != creating)
             return SkillsListComponent.Confirmation(DialogId, null, () => { }, () => { },
-                new Form(ScreenId) { TabBarHidden = true, BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") });
+                new Form(ScreenId) { TitleDisplayMode = "inline", TabBarHidden = true, BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") });
         var state = skills.FormState;
         var busy = state.Phase is SkillFormPhase.Saving or SkillFormPhase.Deleting;
         var editable = state.Phase is SkillFormPhase.Creating
@@ -377,6 +379,7 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
 
         var page = new Form(ScreenId)
         {
+            TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,

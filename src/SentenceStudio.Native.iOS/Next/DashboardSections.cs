@@ -20,6 +20,7 @@ internal static class DashboardSections
     /// </summary>
     internal static Scroll Page(NextApplicationController controller, string title) => new("native.shell.home")
     {
+        TitleDisplayMode = "inline",
         Title = title,
         Spacing = SourceUiLayout.PageGap,
         Padding = SourceUiLayout.PhoneGutter,
@@ -216,9 +217,8 @@ internal static class DashboardSections
     };
 
     // Source PlanCardView: a card button with the tinted activity symbol, the name over the
-    // metadata, and a chevron; a completed card is dimmed with a green check and "completed".
-    // Waits for Next runtime: strikethrough on StyledText and opacity (source draws a completed
-    // title struck through at 0.75 opacity).
+    // metadata, and a chevron; a completed card has a green check, "completed", its title struck
+    // through, and the card at 0.75 opacity (source PlanCardView.cs:36,80).
     private static Button PlanCard(NextStyle style, NativePlanCard card, string name, string metadata,
         Action action, bool enabled)
     {
@@ -226,7 +226,8 @@ internal static class DashboardSections
         var lines = new List<Element>
         {
             style.Text(id + ".title", name, SourceTextRole.Body1Strong,
-                card.IsCompleted ? NextTextTone.Secondary : NextTextTone.Body),
+                card.IsCompleted ? NextTextTone.Secondary : NextTextTone.Body,
+                strikethrough: card.IsCompleted),
             style.Text(id + ".metadata", metadata, SourceTextRole.Small, NextTextTone.Secondary),
         };
         if (card.IsCompleted)
@@ -253,6 +254,7 @@ internal static class DashboardSections
                     CornerRadius = 16,
                     FillLight = NextRoles.Card,
                     FillDark = NextRoles.Card,
+                    Opacity = card.IsCompleted ? 0.75 : 1,
                     Children =
                     [
                         NextStyle.Glyph(id + ".symbol", card.IsCompleted ? "checkmark.circle.fill"

@@ -10,8 +10,8 @@ namespace SentenceStudio.Native.iOS.Next;
 /// review (choose copies, Keep This, Edit, Merge, Keep Apart, Skip) and the ones that cannot merge.
 /// </summary>
 /// <remarks>
-/// Source NativeForm.CenteredRow puts Merge all and Resolve with AI on the page, centered; here
-/// they are full-width buttons in the summary row. Each copy is named with its position for
+/// Source NativeForm.CenteredRow puts Merge all and Resolve with AI on the page, centered, with no
+/// row background (<see cref="NextStyle.CenteredRow"/>). Each copy is named with its position for
 /// VoiceOver, as in the source.
 /// </remarks>
 internal sealed class VocabularyDuplicatesComponent(NextApplicationController controller) : Component
@@ -25,6 +25,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         if (browser?.DuplicatePanel is not { } panel)
             return new Form(Prefix)
             {
+                TitleDisplayMode = "inline",
                 BackgroundLight = NextRoles.Page,
                 BackgroundDark = NextRoles.Page,
                 RowBackgroundLight = NextRoles.Card,
@@ -72,6 +73,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
             });
         return new Form(Prefix)
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -98,26 +100,24 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         {
             rows.Add(style.Text(Prefix + ".summary",
                 Format(text, "Vocabulary_DuplicatesSafeSummary", panel.MergeAllCopyCount), SourceTextRole.Body1));
-            rows.Add(new ActionButton(Prefix + ".mergeall")
+            rows.Add(NextStyle.CenteredRow(Prefix + ".mergeall.row", new ActionButton(Prefix + ".mergeall")
             {
                 Title = Format(text, "Vocabulary_DuplicatesMergeAll", panel.MergeAllCopyCount),
                 Style = "borderedProminent",
-                FullWidth = true,
                 Action = () => controller.RunVocabulary(browser.MergeAllDuplicatesAsync),
-            });
+            }));
         }
         else if (!panel.Running && panel.Groups.Count > 0)
             rows.Add(style.Text(Prefix + ".summary", text("Vocabulary_DuplicatesNothingSafe"),
                 SourceTextRole.Body1));
         // Resolve with AI: prominent unless Merge all already is.
         if (panel.CanResolveWithAi)
-            rows.Add(new ActionButton(Prefix + ".resolveai")
+            rows.Add(NextStyle.CenteredRow(Prefix + ".resolveai.row", new ActionButton(Prefix + ".resolveai")
             {
                 Title = text("Vocabulary_DuplicatesResolveWithAi"),
                 Style = panel.CanMergeAll ? "bordered" : "borderedProminent",
-                FullWidth = true,
                 Action = () => controller.RunVocabulary(browser.ResolveDuplicatesWithAiAsync),
-            });
+            }));
         if (!panel.Running)
             for (var index = 0; index < panel.Results.Count; index++)
                 rows.Add(style.Text($"{Prefix}.result.{index}", panel.Results[index], SourceTextRole.Body1));

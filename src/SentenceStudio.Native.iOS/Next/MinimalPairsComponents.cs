@@ -164,6 +164,7 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
 
         var page = new Form(NativeMinimalPairsAccess.List)
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -257,6 +258,7 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
     /// <summary>Focus (one chosen pair) or Mixed (every pair), as a segmented picker.</summary>
     private Picker ModeRow(NativeMinimalPairsListState list) => new(NativeMinimalPairsAccess.ModeLabel)
     {
+        SystemFont = true,
         Title = Text(NativeMinimalPairsText.Mode),
         Style = "segmented",
         Options =
@@ -439,6 +441,7 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
         }
         var form = new Form(NativeMinimalPairsAccess.Create)
         {
+            TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
@@ -594,6 +597,7 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
             state.Page == NativeMinimalPairsPage.Session,
             new Form(NativeMinimalPairsAccess.Session)
             {
+                TitleDisplayMode = "inline",
                 TabBarHidden = true,
                 BackgroundLight = NextRoles.Page,
                 BackgroundDark = NextRoles.Page,

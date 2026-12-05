@@ -12,8 +12,8 @@ namespace SentenceStudio.Native.iOS.Next;
 /// shared ProfileCoordinator: the editable profile, Save in the toolbar, Sign Out last.
 /// </summary>
 /// <remarks>
-/// Delete asks in the system alert, as the source does. Waits for Next runtime: IsEnabled on a
-/// dialog action (the source alert's Delete is disabled; here it only cancels).
+/// Delete asks in the system alert, as the source does; the alert's Delete is disabled, as in the
+/// source (App/ApplicationScene.Profile.cs:29).
 /// </remarks>
 internal sealed class ProfileComponent(NextApplicationController controller) : Component
 {
@@ -33,11 +33,12 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
             Title = text("Profile_ConfirmDelete"),
             Message = text("Profile_DeleteConfirmationMessage"),
             IsPresented = state?.ShowDeleteConfirmation == true,
-            // Account deletion is not available on this device: both actions only close it.
+            // Account deletion is not available on this device: Delete is disabled and both
+            // actions only close the alert.
             Actions =
             [
                 new DialogAction { Identifier = "cancel", Title = text("Profile_Cancel") },
-                new DialogAction { Identifier = "confirm", Title = text("Profile_Delete") },
+                new DialogAction { Identifier = "confirm", Title = text("Profile_Delete"), IsEnabled = false },
             ],
             Selected = _ => controller.CancelProfileDelete(),
             Dismissed = _ => controller.CancelProfileDelete(),
@@ -246,6 +247,11 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
 
     private static Form Page(Func<string, string> text, IEnumerable<Element> sections) => new("native.profile.screen")
     {
+        TitleDisplayMode = "inline",
+        BackgroundLight = NextRoles.Page,
+        BackgroundDark = NextRoles.Page,
+        RowBackgroundLight = NextRoles.Card,
+        RowBackgroundDark = NextRoles.Card,
         Title = text("Profile_PageTitle"),
         Children = [.. sections],
     };
@@ -253,6 +259,7 @@ internal sealed class ProfileComponent(NextApplicationController controller) : C
     private static Picker Choice(string id, bool enabled, string title, PickerOption[] options,
         string selected, Action<string> changed) => new(id)
     {
+        SystemFont = true,
         Title = title,
         Style = "menu",
         IsEnabled = enabled,
@@ -305,6 +312,7 @@ internal sealed class LearningModeComponent(NextApplicationController controller
         {
             rows.Add(new Picker("native.settings.learning-mode")
             {
+                SystemFont = true,
                 Title = text("LearningMode_Title"),
                 Style = "segmented",
                 IsEnabled = !state.Saving,
@@ -331,6 +339,7 @@ internal sealed class LearningModeComponent(NextApplicationController controller
         }
         return new Form("native.settings.learning-mode.screen")
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -368,6 +377,7 @@ internal sealed class AboutComponent(NextApplicationController controller) : Com
                 notice == "Settings_NoReleaseNotes" ? NextTextTone.Secondary : NextTextTone.Danger));
         var page = new Form("native.settings.about.screen")
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -433,6 +443,6 @@ internal sealed class AboutComponent(NextApplicationController controller) : Com
                     : style.Text(id, item.Text, SourceTextRole.Body1);
             })],
         }));
-        return new Form(WhatsNew) { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Settings_WhatsNew"), Children = [.. sections] };
+        return new Form(WhatsNew) { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Settings_WhatsNew"), Children = [.. sections] };
     }
 }

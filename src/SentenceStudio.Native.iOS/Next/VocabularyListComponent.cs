@@ -38,7 +38,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 {
                     Children = [new Toolbar(Prefix + ".toolbar")
                     {
-                        Children = [new Form(Prefix + ".screen") { BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Vocabulary_Title") }]
+                        Children = [new Form(Prefix + ".screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Vocabulary_Title") }]
                     }],
                 });
         var state = browser.ListState;
@@ -49,6 +49,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
 
         var page = new Form(Prefix + ".screen")
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -172,6 +173,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 value.Equals(current, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
             children.Add(new Picker($"{Prefix}.filter.{filter.Type}")
             {
+                SystemFont = true,
                 Title = text(filter.LabelKey),
                 Style = "menu",
                 Options = [.. options],
@@ -243,6 +245,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 },
                 new Picker(Prefix + ".select.language")
                 {
+                    SystemFont = true,
                     Title = text("Vocabulary_BulkActionSetLanguage"),
                     Style = "menu",
                     Options =
@@ -489,6 +492,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 [
                     new Form(Prefix + ".select.tags.screen")
                     {
+                        TitleDisplayMode = "inline",
                         BackgroundLight = NextRoles.Page,
                         BackgroundDark = NextRoles.Page,
                         RowBackgroundLight = NextRoles.Card,
@@ -567,6 +571,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 [
                     new Form(Prefix + ".chooser.screen")
                     {
+                        TitleDisplayMode = "inline",
                         BackgroundLight = NextRoles.Page,
                         BackgroundDark = NextRoles.Page,
                         RowBackgroundLight = NextRoles.Card,

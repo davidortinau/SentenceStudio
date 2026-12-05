@@ -45,6 +45,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                 {
                     Children = [new Form(ScreenId)
                     {
+                        TitleDisplayMode = "inline",
                         TabBarHidden = true,
                         BackgroundLight = NextRoles.Page,
                         BackgroundDark = NextRoles.Page,
@@ -57,6 +58,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         var sections = Sections(state, browser, text);
         var page = new Form(ScreenId)
         {
+            TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
@@ -336,6 +338,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         // Source: off while saving.
         fields.Add(new Picker(Prefix + ".language")
         {
+            SystemFont = true,
             Title = text("VocabWordEdit_Language"),
             Style = "menu",
             IsEnabled = !state.Saving,
@@ -358,6 +361,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         var typeLocked = state.Saving || detail.HasConstituentLinks;
         fields.Add(new Picker(Prefix + ".type")
         {
+            SystemFont = true,
             Title = text("NativeResources_TypeFilter"),
             Style = "menu",
             IsEnabled = !typeLocked,
@@ -687,6 +691,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         bool enabled, Func<string, string> text) =>
         new(id)
         {
+            SystemFont = true,
             Title = text("RefSentences_Register"),
             Style = "menu",
             IsEnabled = enabled,
@@ -915,6 +920,7 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         else
             fields.AddRange(detail.AvailableResources.Select(resource => new Toggle($"{Prefix}.resource.{resource.Id}")
             {
+                SystemFont = true,
                 Title = resource.Title,
                 IsOn = selected.Contains(resource.Id),
                 IsEnabled = !state.Saving && !resource.IsSmartResource,

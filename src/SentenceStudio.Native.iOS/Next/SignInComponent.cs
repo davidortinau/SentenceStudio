@@ -55,6 +55,7 @@ internal sealed class SignInComponent(
                 securePasswordField(),
                 new Toggle(NativeAccess.RememberMe)
                 {
+                    SystemFont = true,
                     Title = text(NativeText.RememberMe),
                     IsOn = controller.RememberMe,
                     IsEnabled = !controller.IsBusy,
@@ -64,13 +65,14 @@ internal sealed class SignInComponent(
         });
         sections.Add(new Section("native.auth.submit.section")
         {
-            Children = [new ActionButton(NativeAccess.SignIn)
+            // Source SubmitRow: the prominent action centred on the page, no row behind it.
+            Children = [NextStyle.CenteredRow("native.auth.submit.row", new ActionButton(NativeAccess.SignIn)
             {
                 Title = text(controller.IsBusy ? "Login_SigningIn" : NativeText.SignIn),
-                Symbol = "arrow.right",
+                Style = "borderedProminent",
                 IsEnabled = controller.CanSignIn,
                 Action = controller.SignIn,
-            }]
+            })]
         });
         if (!controller.IsBusy && controller.Auth is { Phase: NativePhase.PendingSync, UserId: null })
             sections.Add(new Section("native.auth.retry.section")

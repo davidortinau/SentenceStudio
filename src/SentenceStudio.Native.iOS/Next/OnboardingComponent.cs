@@ -72,13 +72,13 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 sections.Add(Intro(style, text("Onboarding_SetupJourney")));
                 sections.Add(new Section("native.onboarding.start.section")
                 {
-                    Children = [new ActionButton("native.onboarding.start")
+                    Children = [NextStyle.CenteredRow("native.onboarding.start.row", new ActionButton("native.onboarding.start")
                     {
                         Title = text("Onboarding_GetStarted"),
                         Style = "borderedProminent",
                         IsEnabled = !busy,
                         Action = controller.NextOnboardingStep,
-                    }],
+                    })],
                 });
                 break;
             case 1:
@@ -162,12 +162,13 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 {
                     sections.Add(new Section("native.onboarding.finish.section")
                     {
-                        Children = [new ActionButton("native.onboarding.finish.starter")
-                        {
-                            Title = text("Onboarding_CreateStarter"),
-                            Style = "borderedProminent",
-                            Action = () => controller.FinishOnboarding(true),
-                        }],
+                        Children = [NextStyle.CenteredRow("native.onboarding.finish.starter.row",
+                            new ActionButton("native.onboarding.finish.starter")
+                            {
+                                Title = text("Onboarding_CreateStarter"),
+                                Style = "borderedProminent",
+                                Action = () => controller.FinishOnboarding(true),
+                            })],
                     });
                     sections.Add(new Section("native.onboarding.skip.section")
                     {
@@ -287,6 +288,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
             [
                 new Picker("native.onboarding.minutes")
                 {
+                    SystemFont = true,
                     Title = text("Onboarding_StudyDuration"),
                     Style = "menu",
                     IsEnabled = !busy,
@@ -308,6 +310,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 },
                 new Picker("native.onboarding.level")
                 {
+                    SystemFont = true,
                     Title = text("Onboarding_TargetLevel"),
                     Style = "menu",
                     IsEnabled = !busy,

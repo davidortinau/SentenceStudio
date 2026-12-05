@@ -2,10 +2,12 @@ using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.SwiftUI.Next;
 using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
 
 internal sealed class QuizSettingsComponent(
+    Func<NextStyle> readStyle,
     Func<SettingsState> readState,
     Func<string, string> text,
     Action<string> selectVoiceLanguage,
@@ -17,6 +19,7 @@ internal sealed class QuizSettingsComponent(
         var state = readState();
         return new Form("native.settings.form")
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -36,10 +39,15 @@ internal sealed class QuizSettingsComponent(
 
     private Element[] Sections(QuizSettingsDraft quiz, SettingsState state)
     {
+        var style = readStyle();
+        // Source: the help and error lines are themed Caption1 text in the secondary tone.
+        StyledText Help(string key, string value) =>
+            style.Text(key, value, SourceTextRole.Caption1, NextTextTone.Secondary);
         var voice = new List<Element>
         {
             new Picker("native.settings.quiz.voice-language")
             {
+                SystemFont = true,
                 Title = text("Settings_LanguageLabel"),
                 Options = NativeQuizSettings.Languages.Select(language =>
                     new PickerOption { Value = language, Title = LanguageName(language) }).ToArray(),
@@ -56,6 +64,7 @@ internal sealed class QuizSettingsComponent(
             || !string.IsNullOrWhiteSpace(quiz.VoiceId))
             voice.Add(new Picker("native.settings.quiz.voice")
             {
+                SystemFont = true,
                 Title = text("Settings_VoiceLabel"),
                 Options = (quiz.VoiceOptions.IsDefaultOrEmpty
                         ? ImmutableArray.Create(new NativeQuizVoiceOption(
@@ -66,17 +75,19 @@ internal sealed class QuizSettingsComponent(
                 Changed = value => quizChanged(draft => draft with { VoiceId = value }),
             });
         if (state.VoiceErrorKey is { } error)
-            voice.Add(new Caption("native.settings.quiz.voices.error") { Value = text(error) });
-        voice.Add(new VStack("native.settings.quiz.direction.group")
+            voice.Add(Help("native.settings.quiz.voices.error", text(error)));
+        // Source: a flexible-width VStack, the item gap between label, segments and help.
+        voice.Add(new Surface("native.settings.quiz.direction.group")
         {
+            Spacing = SourceUiLayout.ItemGap,
+            FlexibleWidth = true,
             Children =
             [
-                new Text("native.settings.quiz.direction.label")
-                {
-                    Value = text("Settings_PromptLanguageLabel")
-                },
+                style.Text("native.settings.quiz.direction.label", text("Settings_PromptLanguageLabel"),
+                    SourceTextRole.Body1),
                 new Picker("native.settings.quiz.direction")
                 {
+                    SystemFont = true,
                     Title = text("Settings_PromptLanguageLabel"),
                     Style = "segmented",
                     Options =
@@ -88,10 +99,7 @@ internal sealed class QuizSettingsComponent(
                     Selection = quiz.Direction,
                     Changed = value => quizChanged(draft => draft with { Direction = value }),
                 },
-                new Caption("native.settings.quiz.direction.help")
-                {
-                    Value = text("Settings_PromptLanguageHelp")
-                },
+                Help("native.settings.quiz.direction.help", text("Settings_PromptLanguageHelp")),
             ],
         });
         voice.Add(Switch("autoplay", "Settings_AutoplayAudio", quiz.AutoplayAudio,
@@ -118,25 +126,25 @@ internal sealed class QuizSettingsComponent(
                         value => draft => draft with { AudioPrompt = value }),
                     Switch("photo", "Settings_PhotoModality", quiz.PhotoPrompt,
                         value => draft => draft with { PhotoPrompt = value }),
-                    new Caption("native.settings.quiz.modalities.help")
-                    {
-                        Value = text("Settings_ModalitiesHelp")
-                    },
+                    Help("native.settings.quiz.modalities.help", text("Settings_ModalitiesHelp")),
                 ],
             },
             new Section("native.settings.quiz.section.save")
             {
                 Children =
                 [
-                    new VStack("native.settings.quiz.duration.group")
+                    new Surface("native.settings.quiz.duration.group")
                     {
+                        Spacing = SourceUiLayout.ItemGap,
+                        FlexibleWidth = true,
                         Children =
                         [
-                            new Text("native.settings.quiz.duration.label") { Value = duration },
+                            style.Text("native.settings.quiz.duration.label", duration, SourceTextRole.Body1),
                             new Slider("native.settings.quiz.duration")
                             {
                                 Title = duration, Minimum = 1, Maximum = 10,
-                                Step = 0.5,
+                                // No Step: the source slider is continuous (no tick marks);
+                                // SnapDuration snaps the value.
                                 Value = quiz.AutoAdvanceSeconds,
                                 Changed = raw => quizChanged(draft => draft with
                                 {
@@ -167,6 +175,7 @@ internal sealed class QuizSettingsComponent(
         Func<bool, Func<QuizSettingsDraft, QuizSettingsDraft>> change) =>
         new($"native.settings.quiz.{key}")
         {
+            SystemFont = true,
             Title = text(titleKey), IsOn = isOn,
             Changed = value => quizChanged(change(value)),
         };

@@ -118,7 +118,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     /// <summary>Source SourceUiStyle.Text: the role's size, weight, line height, theme face and tone.</summary>
     internal StyledText Text(string key, string value, SourceTextRole role,
         NextTextTone tone = NextTextTone.Body, bool heading = false, bool strong = false,
-        SourceColorPair? color = null, string speechLanguage = "")
+        SourceColorPair? color = null, string speechLanguage = "", bool strikethrough = false)
     {
         var metrics = SourceUiTypography.For(role, viewportWidth,
             appearance.Selection.FontScale, appearance.Selection.ThemeId);
@@ -135,6 +135,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             ColorLight = colors.Light,
             ColorDark = colors.Dark,
             SpeechLanguage = speechLanguage,
+            Strikethrough = strikethrough,
         };
     }
 
@@ -329,6 +330,15 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     };
 
     /// <summary>A theme-tinted SF Symbol (source leading row glyphs and card icons).</summary>
+    /// <summary>Source NativeForm.CenteredRow: the child at its own width, centred, with no row behind it.</summary>
+    internal static Surface CenteredRow(string key, Element child) => new(key)
+    {
+        FlexibleWidth = true,
+        FrameAlignment = "center",
+        RowBackgroundHidden = true,
+        Children = [child],
+    };
+
     internal static Symbol Glyph(string key, string name, string role = NextRoles.Primary,
         double size = 0) => new(key)
     {

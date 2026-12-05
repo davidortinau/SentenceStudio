@@ -54,6 +54,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             sections.Add(Counts(state));
         var page = new Form(NativeAccess.QuizQuestion + ".page")
         {
+            TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
@@ -172,6 +173,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
         // Source LearningDetailsView: a status badge over a two-column metric grid.
         return new Form("native.quiz.details.screen")
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,

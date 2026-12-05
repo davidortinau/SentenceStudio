@@ -40,7 +40,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         _profile = new ProfileComponent(controller);
         _learningMode = new LearningModeComponent(controller);
         _about = new AboutComponent(controller);
-        _quiz = new QuizSettingsComponent(() => controller.Settings, NextApplicationController.Text,
+        _quiz = new QuizSettingsComponent(() => controller.Style, () => controller.Settings, NextApplicationController.Text,
             controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
         _appearance = new AppearanceComponent(() => controller.Style, () => controller.Settings,
             NextApplicationController.Text, controller.SelectTheme, controller.SelectMode,
@@ -193,6 +193,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             Children = [new Form("native.library.list")
             {
+                TitleDisplayMode = "inline",
                 BackgroundLight = NextRoles.Page,
                 BackgroundDark = NextRoles.Page,
                 RowBackgroundLight = NextRoles.Card,
@@ -284,6 +285,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             Children = [new Form("native.settings.home")
             {
+                TitleDisplayMode = "inline",
                 BackgroundLight = NextRoles.Page,
                 BackgroundDark = NextRoles.Page,
                 RowBackgroundLight = NextRoles.Card,
@@ -368,6 +370,7 @@ internal sealed class NextAppComponent : Component, IDisposable
         var text = NextApplicationController.Text;
         return new Form(_controller.ActivityHostId + ".failed")
         {
+            TitleDisplayMode = "inline",
             TabBarHidden = true,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,

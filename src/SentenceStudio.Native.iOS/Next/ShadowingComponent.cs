@@ -5,13 +5,8 @@ using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Next;
 
-// The Shadowing page. Texts and automation IDs match the old head's ShadowingScreen.
-// Waits for Next runtime (each part has an interim form here):
-// - the bar waveform with tap-to-seek (a 0..1 Slider);
-// - BottomInset for the pinned footer (a Section after the card);
-// - an icon-only ActionButton (source Play is icon-only; here Play keeps its title and carries
-//   the source accessibility label);
-// - an accessibility adjustable action and value on the play head.
+// The Shadowing page. Texts and automation IDs match the old head's ShadowingScreen: a scroll of
+// cards on the page colour, the bar waveform, and the footer pinned above the bottom safe area.
 internal sealed class ShadowingComponent : Component, INextActivity
 {
     private readonly NextActivityHost _host;
@@ -57,8 +52,8 @@ internal sealed class ShadowingComponent : Component, INextActivity
         }
         catch (Exception ex)
         {
-            // The source page has no notice area; the failure stays in the log, as in the old head.
             _host.Logger?.LogError(ex, "Next Shadowing action failed.");
+            _state = _state with { ErrorKey = NativeText.UnexpectedError };
         }
         _host.Publish();
     }
@@ -66,109 +61,171 @@ internal sealed class ShadowingComponent : Component, INextActivity
     protected override Element Body()
     {
         var state = _state;
-        Element[] sections = state.Phase switch
+        var style = _host.Style();
+        var items = new List<Element>();
+        var ready = state.Phase == NativePhase.Ready && state.Current is not null;
+        switch (state.Phase)
         {
-            NativePhase.Idle or NativePhase.Loading =>
-            [
-                new Section("native.shadowing.status")
-                {
-                    Children = [new Progress(NativeShadowingAccess.Loading) { Title = Text(NativeShadowingText.Generating) }]
-                },
-            ],
-            NativePhase.Ready when state.Current is { } sentence => [Card(state, sentence), Footer(state)],
-            NativePhase.Empty or NativePhase.Ready =>
-            [
-                Failure(NativeShadowingAccess.Empty, NativeShadowingText.NoSentences, NativeShadowingAccess.EmptyBack),
-            ],
-            _ =>
-            [
-                Failure(NativeShadowingAccess.Error, state.ErrorKey ?? NativeShadowingText.LoadFailed,
-                    NativeShadowingAccess.Back),
-            ],
+            case NativePhase.Idle:
+            case NativePhase.Loading:
+                items.Add(new Progress(NativeShadowingAccess.Loading) { Title = Text(NativeShadowingText.Generating) });
+                items.Add(style.Text("native.shadowing.loading.text", Text(NativeShadowingText.Generating),
+                    SourceTextRole.Body1, NextTextTone.Secondary));
+                break;
+            case NativePhase.Ready when state.Current is { } sentence:
+                if (state.ErrorKey is { } error)
+                    items.Add(style.Alert(NativeShadowingAccess.Error, Text(error), NativeMessageKind.Error,
+                        compact: true));
+                items.Add(Card(state, sentence, style));
+                if (state.ShowsWaveform)
+                    items.Add(Waveform(state, style));
+                if (state.AudioIssue != NativeShadowingAudioIssue.None)
+                    items.Add(style.Alert(NativeShadowingAccess.AudioStatus, Text(
+                            state.AudioIssue == NativeShadowingAudioIssue.Offline
+                                ? NativeShadowingText.AudioOffline
+                                : NativeShadowingText.AudioFailed),
+                        NativeMessageKind.Error, compact: true));
+                break;
+            default:
+                // Empty, Blocked and Error offer only Go Back (source empty state).
+                var empty = state.Phase == NativePhase.Empty;
+                items.Add(style.Text(empty ? NativeShadowingAccess.Empty : NativeShadowingAccess.Error,
+                    Text(state.ErrorKey ?? NativeShadowingText.NoSentences), SourceTextRole.Body1,
+                    NextTextTone.Secondary));
+                items.Add(style.Button(NativeShadowingAccess.EmptyBack, Text(NativeShadowingText.GoBack),
+                    _host.Exit, NextButtonRole.Secondary));
+                break;
+        }
+        var content = new Surface("native.shadowing.content")
+        {
+            Spacing = SourceUiLayout.PageGap,
+            FlexibleWidth = true,
+            FrameAlignment = ready ? "leading" : "center",
+            Alignment = ready ? "leading" : "center",
+            PaddingTop = 16,
+                PaddingLeading = SourceUiLayout.PhoneGutter,
+                PaddingTrailing = SourceUiLayout.PhoneGutter,
+            PaddingBottom = 16,
+            Children = [.. items],
         };
-        return new Form(NativeShadowingAccess.Screen)
+        var scroll = new Scroll(NativeShadowingAccess.Screen)
         {
+            TitleDisplayMode = "inline",
             TabBarHidden = true,
+            Title = Text(NativeShadowingText.Title),
+            Padding = 0,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
-            RowBackgroundLight = NextRoles.Card,
-            RowBackgroundDark = NextRoles.Card,
-            Title = Text(NativeShadowingText.Title),
-            Children = sections,
+            Children = [content],
+        };
+        // Source: Views.BottomInset(page(scroll), Footer) when a sentence is shown. The root
+        // stays the same BottomInset on every path; only Ready adds the pinned footer.
+        return new BottomInset("native.shadowing.inset")
+        {
+            Spacing = 0,
+            BackgroundLight = NextRoles.Page,
+            BackgroundDark = NextRoles.Page,
+            Children = ready ? [scroll, Footer(state, style)] : [scroll],
         };
     }
 
-    private Section Failure(string id, string key, string backId) => new($"{id}.section")
+    // Source SentenceCard: the sentence in Display, the translation and notes in secondary, and
+    // a plain Small secondary "Show/Hide translation" link, padded 24 in a card, centred.
+    private Surface Card(NativeShadowingState state, NativeShadowingSentence sentence, NextStyle style)
     {
-        Children =
-        [
-            new Text(id) { Value = Text(key) },
-            new ActionButton(backId)
-            {
-                Title = Text(NativeShadowingText.GoBack),
-                Symbol = "chevron.backward",
-                Action = _host.Exit,
-            },
-        ],
-    };
-
-    private Section Card(NativeShadowingState state, NativeShadowingSentence sentence)
-    {
-        var style = _host.Style();
-        // Source SentenceCard: the sentence in Display, the translation and notes in secondary.
-        var children = new List<Element>
+        var lines = new List<Element>
         {
             style.Text(NativeShadowingAccess.Target, sentence.TargetText, SourceTextRole.Display),
         };
         if (state.ShowTranslation && sentence.NativeText is { } translation)
-            children.Add(style.Text(NativeShadowingAccess.Translation, translation, SourceTextRole.Body1,
+            lines.Add(style.Text(NativeShadowingAccess.Translation, translation, SourceTextRole.Body1,
                 NextTextTone.Secondary));
         if (!string.IsNullOrWhiteSpace(sentence.PronunciationNotes))
-            children.Add(style.Text(NativeShadowingAccess.Pronunciation, sentence.PronunciationNotes,
+            lines.Add(style.Text(NativeShadowingAccess.Pronunciation, sentence.PronunciationNotes,
                 SourceTextRole.Small, NextTextTone.Secondary));
         if (sentence.HasTranslation)
-            children.Add(new ActionButton(NativeShadowingAccess.TranslationToggle)
+        {
+            var label = $"{Text(state.ShowTranslation ? NativeShadowingText.Hide : NativeShadowingText.Show)} {Text(NativeShadowingText.Translation)}";
+            lines.Add(new Button(NativeShadowingAccess.TranslationToggle)
             {
-                Title = $"{Text(state.ShowTranslation ? NativeShadowingText.Hide : NativeShadowingText.Show)} {Text(NativeShadowingText.Translation)}",
-                Symbol = state.ShowTranslation ? "eye.slash" : "eye",
+                Style = "plain",
+                MinHeight = SourceUiLayout.MinimumTouchHeight,
                 Action = () => Fire(_presenter.ToggleTranslationAsync),
+                Children = [style.Text(NativeShadowingAccess.TranslationToggle + ".label", label,
+                    SourceTextRole.Small, NextTextTone.Secondary)],
             });
-        if (state.ShowsWaveform)
-        {
-            children.Add(new Slider(NativeShadowingAccess.Seek)
-            {
-                Title = Text(NativeShadowingText.Position),
-                Value = state.Position,
-                Minimum = 0,
-                Maximum = 1,
-                Step = 0.01,
-                Changed = fraction => Fire(token => _presenter.SeekAsync(fraction, token)),
-            });
-            children.Add(new Caption(NativeShadowingAccess.Elapsed) { Value = NativeShadowingWaveform.PositionValue(state) });
         }
-        var issue = state.AudioIssue switch
+        var card = style.Card(NativeShadowingAccess.Card, [.. lines], padding: 24);
+        return new Surface("native.shadowing.card.frame")
         {
-            NativeShadowingAudioIssue.Offline => NativeShadowingText.AudioOffline,
-            NativeShadowingAudioIssue.Failed => NativeShadowingText.AudioFailed,
-            _ => null,
+            FlexibleWidth = true,
+            FrameAlignment = "center",
+            Children = [card],
         };
-        if (issue is not null)
-            children.Add(new Caption(NativeShadowingAccess.AudioStatus) { Value = Text(issue) });
-        return new Section(NativeShadowingAccess.Card) { Children = [.. children] };
     }
 
-    // Source footer: secondary Prev and Next, the selected speed primary, Play primary, and
-    // "n / total" in Caption1 secondary, on the page.
-    private Section Footer(NativeShadowingState state)
+    // Source WaveformDisplay: 80 bars 60 high (Accent played, TertiaryText unplayed, spacing 2,
+    // radius 1, at least 0.04), tap-to-seek, one adjustable element moved a tenth of the clip,
+    // and the elapsed and total times in Caption2 under it, on a rounded SecondarySurface.
+    private static readonly WaveformBar[] Bars =
+        [.. NativeShadowingWaveform.Bars.Select(height => new WaveformBar { Height = height })];
+
+    private Surface Waveform(NativeShadowingState state, NextStyle style) => new(NativeShadowingAccess.Waveform)
     {
-        var style = _host.Style();
+        Spacing = 4,
+        FlexibleWidth = true,
+        Alignment = "leading",
+        PaddingTop = 12,
+        PaddingBottom = 12,
+        PaddingLeading = 12,
+        PaddingTrailing = 12,
+        CornerRadius = 8,
+        FillLight = NextRoles.Track,
+        FillDark = NextRoles.Track,
+        Children =
+        [
+            new Waveform(NativeShadowingAccess.Seek)
+            {
+                Bars = Bars,
+                Position = state.Position,
+                PlayedLight = NextRoles.Accent,
+                PlayedDark = NextRoles.Accent,
+                UnplayedLight = NextRoles.Tertiary,
+                UnplayedDark = NextRoles.Tertiary,
+                Height = 60,
+                Spacing = 2,
+                BarRadius = 1,
+                MinimumBar = 0.04,
+                Step = 0.1,
+                Label = Text(NativeShadowingText.Position),
+                ValueText = NativeShadowingWaveform.PositionValue(state),
+                Seeked = fraction => Fire(token => _presenter.SeekAsync(fraction, token)),
+            },
+            new HStack("native.shadowing.waveform.times")
+            {
+                Children =
+                [
+                    style.Text(NativeShadowingAccess.Elapsed,
+                        NativeShadowingWaveform.FormatTime(state.Position * state.DurationSeconds),
+                        SourceTextRole.Caption2),
+                    new Spacer("native.shadowing.waveform.gap"),
+                    style.Text(NativeShadowingAccess.Duration,
+                        NativeShadowingWaveform.FormatTime(state.DurationSeconds), SourceTextRole.Caption2),
+                ],
+            },
+        ],
+    };
+
+    // Source footer: secondary Prev and Next, the selected speed primary, an icon-only Play
+    // (play.fill/pause.fill) on the primary fill, and "n / total" in Caption1 secondary, padded
+    // 12 and the gutter on the page colour.
+    private Surface Footer(NativeShadowingState state, NextStyle style)
+    {
         var play = Text(state.IsPlaying ? NativeShadowingText.Pause : NativeShadowingText.Play);
         Element playButton = state.IsBuffering
-            ? new Progress(NativeShadowingAccess.Play) { Title = play }
-            // Source Play is icon-only (play.fill/pause.fill); ActionButton has no icon-only form
-            // and a title plus symbol does not fit the row, so the titled button carries the label.
-            : style.Button(NativeShadowingAccess.Play, play, () => Fire(_presenter.TogglePlaybackAsync),
-                compact: true, accessibilityText: play);
+            ? new Progress(NativeShadowingAccess.Play) { Title = Text(NativeShadowingText.Generating) }
+            : style.Button(NativeShadowingAccess.Play, string.Empty, () => Fire(_presenter.TogglePlaybackAsync),
+                compact: true, symbol: state.IsPlaying ? "pause.fill" : "play.fill", accessibilityText: play);
         var previous = style.Button(NativeShadowingAccess.Previous, Text(NativeShadowingText.Previous),
             () => Fire(_presenter.PreviousAsync), NextButtonRole.Secondary, state.CanGoPrevious, compact: true);
         var next = style.Button(NativeShadowingAccess.Next, Text(NativeShadowingText.Next),
@@ -181,37 +238,42 @@ internal sealed class ShadowingComponent : Component, INextActivity
         };
         // Source WithStackingWhenTooWide (issue 463): one row where Previous, the speeds around
         // Play, and Next fit at their own widths, one under another where they do not.
-        var rows = new List<Element>
+        return new Surface("native.shadowing.footer")
         {
-            new Surface("native.shadowing.footer.center")
-            {
-                FlexibleWidth = true,
-                FrameAlignment = "center",
-                Children = [new FitStack("native.shadowing.footer.row")
-                {
-                    Spacing = 8,
-                    Children =
-                    [
-                        previous,
-                        new Surface("native.shadowing.footer.speeds") { Axis = "horizontal", Spacing = 8, Children = center },
-                        next,
-                    ],
-                }],
-            },
-        };
-        rows.Add(new Surface("native.shadowing.footer.counter")
-        {
+            Spacing = 8,
             FlexibleWidth = true,
             FrameAlignment = "center",
-            Children = [style.Text(NativeShadowingAccess.Counter, $"{state.Index + 1} / {state.Count}",
-                SourceTextRole.Caption1, NextTextTone.Secondary)],
-        });
-        return new Section("native.shadowing.footer")
-        {
-            RowBackgroundLight = NextRoles.Page,
-            RowBackgroundDark = NextRoles.Page,
-            RowSeparator = "hidden",
-            Children = [new Surface("native.shadowing.footer.stack") { Spacing = 8, FlexibleWidth = true, Children = [.. rows] }],
+            PaddingTop = 12,
+            PaddingBottom = 12,
+            PaddingLeading = SourceUiLayout.PhoneGutter,
+            PaddingTrailing = SourceUiLayout.PhoneGutter,
+            FillLight = NextRoles.Page,
+            FillDark = NextRoles.Page,
+            Children =
+            [
+                new Surface("native.shadowing.footer.center")
+                {
+                    FlexibleWidth = true,
+                    FrameAlignment = "center",
+                    Children = [new FitStack("native.shadowing.footer.row")
+                    {
+                        Spacing = 8,
+                        Children =
+                        [
+                            previous,
+                            new Surface("native.shadowing.footer.speeds") { Axis = "horizontal", Spacing = 8, Children = center },
+                            next,
+                        ],
+                    }],
+                },
+                new Surface("native.shadowing.footer.counter")
+                {
+                    FlexibleWidth = true,
+                    FrameAlignment = "center",
+                    Children = [style.Text(NativeShadowingAccess.Counter, $"{state.Index + 1} / {state.Count}",
+                        SourceTextRole.Caption1, NextTextTone.Secondary)],
+                },
+            ],
         };
     }
 

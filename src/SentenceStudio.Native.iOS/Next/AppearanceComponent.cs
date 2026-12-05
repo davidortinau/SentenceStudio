@@ -26,6 +26,7 @@ internal sealed class AppearanceComponent(
         if (state is not { IsOpen: true, OwnerBlocked: false })
             return new Form("native.settings.appearance.form")
             {
+                TitleDisplayMode = "inline",
                 BackgroundLight = NextRoles.Page,
                 BackgroundDark = NextRoles.Page,
                 RowBackgroundLight = NextRoles.Card,
@@ -58,6 +59,7 @@ internal sealed class AppearanceComponent(
                     },
                     new Picker("native.settings.mode")
                     {
+                        SystemFont = true,
                         Title = text("Settings_ModeLabel"),
                         Style = "segmented",
                         Options =
@@ -73,8 +75,11 @@ internal sealed class AppearanceComponent(
                                 selectMode(mode);
                         },
                     },
-                    new VStack("native.settings.scale.group")
+                    // Source: a flexible-width VStack with the item gap between the rows.
+                    new Surface("native.settings.scale.group")
                     {
+                        Spacing = SourceUiLayout.ItemGap,
+                        FlexibleWidth = true,
                         Children =
                         [
                             style.Text("native.settings.scale.label", percent, SourceTextRole.Body1),
@@ -83,7 +88,8 @@ internal sealed class AppearanceComponent(
                                 Title = percent,
                                 Minimum = AppearanceSelection.MinFontScale,
                                 Maximum = AppearanceSelection.MaxFontScale,
-                                Step = 0.05,
+                                // No Step: the source slider is continuous (no tick marks) and
+                                // the controller snaps the value.
                                 Value = selection.FontScale,
                                 Changed = setFontScale,
                             },
@@ -111,6 +117,7 @@ internal sealed class AppearanceComponent(
             });
         return new Form("native.settings.appearance.form")
         {
+            TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,
@@ -142,6 +149,8 @@ internal sealed class AppearanceComponent(
             [
                 new Surface($"native.settings.theme.{theme.Id}.content")
                 {
+                    // Source: the colours and the name each centred in the swatch.
+                    Alignment = "center",
                     Spacing = SourceUiLayout.ItemGap,
                     FlexibleWidth = true,
                     FrameAlignment = "center",
