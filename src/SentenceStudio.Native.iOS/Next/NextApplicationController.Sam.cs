@@ -399,6 +399,8 @@ internal sealed partial class NextApplicationController
                 return;
             }
             _sam?.Close();
+            // Source ApplicationController.Sam.cs:389/421/436.
+            CloseResourceOpenedFromStudy();
             SelectedTab = StudyTab;
             await StartQuizAsync(launch);
         });
@@ -425,6 +427,8 @@ internal sealed partial class NextApplicationController
                     return;
                 }
                 _sam?.Close();
+                // Source ApplicationController.Sam.cs:389/421/436.
+                CloseResourceOpenedFromStudy();
                 SelectedTab = StudyTab;
                 await StartQuizAsync(quiz);
                 return;
@@ -440,6 +444,8 @@ internal sealed partial class NextApplicationController
                 return;
             }
             _sam?.Close();
+            // Source ApplicationController.Sam.cs:389/421/436.
+            CloseResourceOpenedFromStudy();
             SelectedTab = StudyTab;
             StartActivity(activity with { ScenarioId = launch.ScenarioId, Language = launch.Language });
         });

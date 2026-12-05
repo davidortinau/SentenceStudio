@@ -441,8 +441,14 @@ internal sealed class NextAppComponent : Component, IDisposable
                     ? new ComponentHost("native.skills.add.host", _skillAdd)
                     : new ComponentHost("native.skills.edit.host", _skillEdit));
         }
+        // Source OpenResourceFromDashboard: the resource Study opened goes above the open page, or
+        // starts in the detail column when no page is open (SceneNavigation.Push:108-131).
+        var placeLevels = path.Count;
+        var studyResourceOpen = resources is null && _controller.IsResourceFormFromStudy;
+        if (studyResourceOpen)
+            path.Add(new ComponentHost("native.resources.edit.host", _resourceEdit));
         var shown = path.Count;
-        var startsInDetail = importOpen || youTubeOpen;
+        var startsInDetail = importOpen || youTubeOpen || studyResourceOpen && placeLevels == 0;
         var detailRoot = NextSplitLayout.DetailRootIndex(startsInDetail);
         if (shown > 0)
             _libraryPinRestored = false;
@@ -450,6 +456,18 @@ internal sealed class NextAppComponent : Component, IDisposable
         // Close the open pages above the first `count` levels, as Back from the top would.
         void CloseTo(int count)
         {
+            if (studyResourceOpen && count < shown)
+            {
+                _controller.CloseResourceForm();
+                if (count >= placeLevels)
+                    return;
+            }
+            CloseOpenPageTo(count);
+        }
+
+        void CloseOpenPageTo(int count)
+        {
+            var shown = placeLevels;
             if (importOpen)
             {
                 if (count < shown && vocabularyFormOpen)
@@ -504,6 +522,8 @@ internal sealed class NextAppComponent : Component, IDisposable
                     _controller.CloseVocabularyDuplicates();
                 return;
             }
+            if (skills is null)
+                return;
             if (count == 0)
                 _controller.CloseSkills();
             else if (count == 1 && skills is { IsFormOpen: true })
@@ -694,7 +714,7 @@ internal sealed class NextAppComponent : Component, IDisposable
 
     // Source sidebar selection: true while any Library page is open.
     private bool HasLibraryPage => _controller.ImportContent is not null || _controller.YouTubeImport is not null
-        || _controller.Resources is not null || _controller.IsLibraryPairsOpen
+        || _controller.ResourceForm is not null || _controller.IsLibraryPairsOpen
         || _controller.Vocabulary is not null || _controller.Skills is not null;
 
     // Source ApplicationScene.Library ColumnPlaceholder: an empty split view column says what to
@@ -1118,6 +1138,8 @@ internal sealed class NextAppComponent : Component, IDisposable
                 if (resources.IsFormOpen)
                     (resources.IsCreating ? _resourceAdd : _resourceEdit).Render("resource-form");
             }
+            else if (_controller.IsResourceFormFromStudy)
+                _resourceEdit.Render("resource-form");
             if (_controller.ImportContent is not null)
                 _importContent.Render("import-content");
             if (_controller.YouTubeImport is not null)

@@ -36,7 +36,7 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
     protected override Element Body()
     {
         var text = NextApplicationController.Text;
-        var resources = controller.Resources;
+        var resources = controller.ResourceForm;
         var title = text(creating ? "ResourceAdd_Title" : "Resources_Title");
         if (resources is not { IsFormOpen: true } || resources.IsCreating != creating)
             return Wrap(null, null, () => { }, () => { }, _ => { },
@@ -52,7 +52,8 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         if (!creating && state.Title is { Length: > 0 } named)
             title = named;
         var page = ConflictAlert(conflict && !_conflictAcknowledged, resources, text,
-            Page(Sections(state, resources, text), title, NextSplitLayout.ResourceFormHidesTabBar(creating, state.IsSmartResource)));
+            Page(Sections(state, resources, text), title, NextSplitLayout.ResourceFormHidesTabBar(creating, state.IsSmartResource,
+                controller.IsResourceFormFromStudy)));
         var toolbar = new List<Element> { page };
         toolbar.AddRange(Actions(state, resources, text).Select((action, index) =>
             new ToolbarItem($"{ScreenId}.action.{index}") { Placement = "primaryAction", Children = [action] }));
@@ -69,7 +70,7 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         Action<string> sheetDismissed,
         Element page)
     {
-        var resources = controller.Resources;
+        var resources = controller.ResourceForm;
         return SkillsListComponent.Confirmation(DialogId, message, confirm, cancel,
             new FileImporter(Id + "vocabulary.file.importer")
             {

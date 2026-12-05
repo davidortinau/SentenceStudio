@@ -303,12 +303,14 @@ internal static class DashboardChooseOwn
                 continue;
             var key = $"native.plan.insight.resource.{Uri.EscapeDataString(resource.Id ?? index.ToString(CultureInfo.InvariantCulture))}";
             index++;
-            // Not ported in slice 8B part 2: Study opening a resource in the Library
-            // (source ApplicationController.OpenResourceFromDashboard, App/ApplicationController.cs:1044).
+            // Source PlanInsightView.cs:52-84: the title opens the resource in the Library
+            // (ApplicationController.OpenResourceFromDashboard, App/ApplicationController.cs:1044).
+            var resourceId = resource.Id;
             yield return new Button(key)
             {
                 Style = "plain",
-                IsEnabled = false,
+                IsEnabled = !string.IsNullOrWhiteSpace(resourceId),
+                Action = () => controller.OpenResourceFromStudy(resourceId),
                 MinHeight = SourceUiLayout.MinimumTouchHeight,
                 AccessibilityText = resource.Title,
                 Children =

@@ -42,12 +42,11 @@ internal static class NextSplitLayout
     /// <summary>
     /// Source ApplicationScene.cs:745-753: the resource editor hides the tab bar (Save or Cancel
     /// decides how you leave); a smart resource, which you only read, keeps it. The form is in a
-    /// Library split column, so the hide applies only in a compact width. The source also hides
-    /// it when Study opened the resource (IsResourceFormFromStudy); Study does not open a
-    /// resource in Next yet (DashboardChooseOwn.InsightDetails).
+    /// Library split column, so the hide applies only in a compact width. A resource that Study
+    /// opened (IsResourceFormFromStudy) also hides it: Back returns to the Study tab.
     /// </summary>
-    internal static bool ResourceFormHidesTabBar(bool creating, bool smartResource) =>
-        creating || !smartResource;
+    internal static bool ResourceFormHidesTabBar(bool creating, bool smartResource, bool fromStudy) =>
+        creating || !smartResource || fromStudy;
 
     /// <summary>The detail column's root level: 0 when the first page starts in the detail column.</summary>
     internal static int DetailRootIndex(bool startsInDetail) => startsInDetail ? 0 : 1;

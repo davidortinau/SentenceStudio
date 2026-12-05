@@ -116,11 +116,15 @@ public sealed class NativeNextSplitLayoutTests
     }
 
     [Theory]
-    // Source ApplicationScene.cs:745-753: an editor hides the tab bar; a smart resource you read keeps it.
-    [InlineData(true, false, true)]
-    [InlineData(true, true, true)]
-    [InlineData(false, false, true)]
-    [InlineData(false, true, false)]
-    public void OnlyAReadSmartResourceKeepsTheTabBar(bool creating, bool smartResource, bool expected) =>
-        Assert.Equal(expected, NextSplitLayout.ResourceFormHidesTabBar(creating, smartResource));
+    // Source ApplicationScene.cs:745-753: an editor hides the tab bar; a smart resource you read
+    // keeps it, unless Study opened it (IsResourceFormFromStudy).
+    [InlineData(true, false, false, true)]
+    [InlineData(true, true, false, true)]
+    [InlineData(false, false, false, true)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, true, true, true)]
+    [InlineData(false, false, true, true)]
+    public void OnlyASmartResourceReadFromTheLibraryKeepsTheTabBar(bool creating, bool smartResource,
+        bool fromStudy, bool expected) =>
+        Assert.Equal(expected, NextSplitLayout.ResourceFormHidesTabBar(creating, smartResource, fromStudy));
 }

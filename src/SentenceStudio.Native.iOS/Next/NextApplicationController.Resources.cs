@@ -21,6 +21,100 @@ internal sealed partial class NextApplicationController
     private bool IsLibraryPageOpen =>
         Skills is not null || Vocabulary is not null || IsLibraryPairsOpen || Resources is not null || IsImportOpen || IsYouTubeOpen;
 
+    // Source ApplicationController._resourceFormFromDashboard: Study opened the resource form, so
+    // its close goes back to the Study tab.
+    private bool _resourceFormFromStudy;
+
+    /// <summary>Source IsResourceFormFromStudy (App/ApplicationController.cs:137).</summary>
+    internal bool IsResourceFormFromStudy => _resourceFormFromStudy && _resources?.IsFormOpen == true;
+
+    /// <summary>
+    /// The browser whose form the Library draws: the Resources list's, or the form Study opened
+    /// with no Resources list under it.
+    /// </summary>
+    internal NextResourcesBrowser? ResourceForm => Resources ?? (IsResourceFormFromStudy ? _resources : null);
+
+    /// <summary>
+    /// Source HasLibraryEditor (App/ApplicationController.Library.cs:127): Save or Cancel decides
+    /// how the open editor closes, so nothing from another tab replaces it. A smart resource
+    /// being read is not an editor.
+    /// </summary>
+    internal bool HasLibraryEditor =>
+        _resources is { IsFormOpen: true } resources && (resources.IsCreating || !resources.FormState.IsSmartResource)
+        || _vocabulary?.IsFormOpen == true || Skills?.IsFormOpen == true || HasPairsChild
+        || YouTubeChannel is not null;
+
+    // Source NavigationBlocked (App/ApplicationController.cs:190).
+    private bool IsLibraryNavigationBlocked => IsBusy
+        || _resources?.IsNavigationBlocked == true || _skills?.IsPending == true
+        || _vocabulary?.IsNavigationBlocked == true || _import?.IsNavigationBlocked == true
+        || _youTube?.IsNavigationBlocked == true || _youTubeChannel?.IsNavigationBlocked == true
+        || _samSlotPhase == NextSamSlotPhase.CheckingShown;
+
+    /// <summary>
+    /// Source OpenResourceFromDashboard (App/ApplicationController.cs:1044-1073): a resource title
+    /// in the plan's Insight opens that resource in the Library tab. An open Library editor is
+    /// shown instead; a form that does not open leaves Study selected.
+    /// </summary>
+    internal void OpenResourceFromStudy(string? id)
+    {
+        if (_disposed || !HasAuthenticatedShell || SelectedTab != StudyTab || IsLibraryNavigationBlocked
+            || string.IsNullOrWhiteSpace(id) || IsQuizOpen || IsActivityOpen || IsStudyPairsOpen
+            || Dashboard.Phase != NativePhase.Ready
+            || Dashboard.Narrative?.Resources.Any(resource => resource.Id == id) != true)
+            return;
+        if (HasLibraryEditor)
+        {
+            SelectTab(LibraryTab);
+            return;
+        }
+        if (LibraryOwner() is not { } owner)
+        {
+            _logger?.LogWarning("Study resource navigation refused an absent or untrusted owner.");
+            return;
+        }
+        if (EnsureResources(owner) is not { } resources)
+            return;
+        if (resources.IsFormOpen)
+            resources.OnFormPopped();
+        _resourceFormFromStudy = true;
+        // The form opens before the first await and the load finishes on it. It opens before the
+        // tab changes, so the Library's count read does not see the flag without a form.
+        RunResources(() => resources.OpenAsync(id));
+        if (!resources.IsFormOpen)
+        {
+            _resourceFormFromStudy = false;
+            Publish();
+            return;
+        }
+        SelectTab(LibraryTab);
+    }
+
+    /// <summary>
+    /// Source ReturnToDashboardAfterResourceForm (App/ApplicationController.cs:1076): the form
+    /// Study opened has closed (Back, Delete), so the Study tab shows again.
+    /// </summary>
+    private void ReturnToStudyAfterResourceForm()
+    {
+        if (!_resourceFormFromStudy || _resources?.IsFormOpen == true)
+            return;
+        _resourceFormFromStudy = false;
+        SelectTab(StudyTab);
+    }
+
+    /// <summary>
+    /// Source CloseResourceOpenedFromStudy (App/ApplicationController.Sam.cs:485): a Study launch
+    /// from Sam closes the smart resource Study opened; an editor stays open.
+    /// </summary>
+    private void CloseResourceOpenedFromStudy()
+    {
+        if (!IsResourceFormFromStudy || _resources is not { IsCreating: false, FormState.IsSmartResource: true })
+            return;
+        _resources?.OnFormPopped();
+        if (_resources?.IsFormOpen != true)
+            _resourceFormFromStudy = false;
+    }
+
     private NextResourcesBrowser? EnsureResources(string owner)
     {
         if (_services is null)
@@ -45,6 +139,7 @@ internal sealed partial class NextApplicationController
     {
         if (_resources?.LoadedCount is { } count && _resourceOwner is { } owner && LibraryOwner() == owner)
             _resourceCount = (owner, count);
+        ReturnToStudyAfterResourceForm();
         Publish();
     }
 
@@ -75,6 +170,7 @@ internal sealed partial class NextApplicationController
         }
         if (EnsureResources(owner) is not { } resources)
             return;
+        _resourceFormFromStudy = false;
         RunResources(async () =>
         {
             var open = resources.OpenListAsync();
@@ -141,6 +237,7 @@ internal sealed partial class NextApplicationController
     {
         _resourceCount = null;
         _resourceOwner = null;
+        _resourceFormFromStudy = false;
         if (_resources is not { } resources)
             return;
         _resources = null;
