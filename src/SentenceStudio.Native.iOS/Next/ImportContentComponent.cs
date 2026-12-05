@@ -654,10 +654,11 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
         return button;
     }
 
-    // The source opens a created word in the vocabulary editor (OpenImportedWord); the Next
-    // Library has no route from Import to the word editor yet, so the rows are not buttons.
-    private Surface ResultRow(ContentImportItemResult item, int index, Func<string, string> text)
+    // Source ResultRow: a row whose word can open (CanOpenWord) is a plain button with the
+    // open-in-editor glyph after the lemma; it opens the word editor over the results.
+    private Button ResultRow(ContentImportItemResult item, int index, Func<string, string> text)
     {
+        var clickable = ImportContentCoordinator.CanOpenWord(item);
         var style = controller.Style;
         var appearance = controller.Appearance;
         var id = $"{Prefix}.item.{index}";
@@ -678,9 +679,12 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
             _ => ("questionmark.circle", "Vocabulary_Unknown", appearance.SecondaryText, new SourceColorPair("#FFFFFF", "#FFFFFF")),
         };
         var reason = ImportServiceText.Message(item.Reason, text);
+        var lemma = new List<Element> { style.Text(id + ".lemma", item.Lemma, SourceTextRole.Body1Strong) };
+        if (clickable)
+            lemma.Add(NextStyle.Glyph(id + ".lemma.open", "arrow.up.right.square", NextRoles.Secondary));
         var column = new List<Element>
         {
-            style.Text(id + ".lemma", item.Lemma, SourceTextRole.Body1Strong),
+            new Surface(id + ".lemma.row") { Axis = "horizontal", Spacing = 4, Children = [.. lemma] },
             style.Text(id + ".native", item.NativeLanguageTerm, SourceTextRole.Body2, NextTextTone.Secondary),
             new Surface(id + ".badges")
             {
@@ -709,13 +713,27 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
                     style.Text(id + ".reason.text", reason, SourceTextRole.Caption1, NextTextTone.Danger),
                 ],
             });
-        return new Surface(id)
+        return new Button(id)
         {
-            Spacing = 4,
-            Alignment = "leading",
+            Style = "plain",
+            IsEnabled = clickable,
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
             AccessibilityText = string.Join(", ", new[] { item.Lemma, item.NativeLanguageTerm, text(typeKey), text(statusKey), reason }
                 .Where(part => !string.IsNullOrWhiteSpace(part))),
-            Children = [.. column],
+            Action = () =>
+            {
+                if (clickable && item.VocabularyWordId is { } word)
+                    controller.OpenImportedWord(word);
+            },
+            Children = [new Surface(id + ".body")
+            {
+                Spacing = 4,
+                Alignment = "leading",
+                FlexibleWidth = true,
+                FrameAlignment = "leading",
+                Children = [.. column],
+            }],
         };
     }
 

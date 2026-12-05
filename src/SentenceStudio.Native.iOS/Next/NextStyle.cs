@@ -182,6 +182,17 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     /// message kind, at the theme radius.
     /// </summary>
     internal Surface Alert(string key, string message, NativeMessageKind kind, bool compact = false)
+        => Alert(key, message, kind, compact, inline: false);
+
+    /// <summary>
+    /// Source SourceUiMessages.InlineMessage (NativeForm.Notice): the kind's icon and Body2 text on
+    /// the alert surface, with no form row behind it.
+    /// </summary>
+    internal Surface InlineMessage(string key, string message, NativeMessageKind kind,
+        Func<string, string> localized) => Alert(key, message, kind, compact: true, inline: true, localized);
+
+    private Surface Alert(string key, string message, NativeMessageKind kind, bool compact, bool inline,
+        Func<string, string>? localized = null)
     {
         var (fill, text, border) = kind switch
         {
@@ -194,8 +205,37 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             _ => (appearance.DangerAlertFill, appearance.DangerAlertText, appearance.DangerAlertBorder),
         };
         var vertical = compact ? 8 : 16;
+        Element content = Text(key + ".text", message, SourceTextRole.Body1, color: text);
+        if (inline)
+        {
+            var (symbol, label) = kind switch
+            {
+                NativeMessageKind.Success => ("checkmark.circle.fill", "Common_Success"),
+                NativeMessageKind.Info => ("info.circle.fill", "NativeMessage_Information"),
+                NativeMessageKind.Warning => ("exclamationmark.triangle.fill", "NativeMessage_Warning"),
+                _ => ("xmark.octagon.fill", "Common_Error"),
+            };
+            content = new Surface(key + ".row")
+            {
+                Axis = "horizontal",
+                Spacing = 8,
+                Alignment = "center",
+                Children =
+                [
+                    new Symbol(key + ".icon")
+                    {
+                        Name = symbol,
+                        ColorLight = text.Light,
+                        ColorDark = text.Dark,
+                        AccessibilityText = localized?.Invoke(label) ?? string.Empty,
+                    },
+                    Text(key + ".text", message, SourceTextRole.Body2, color: text),
+                ],
+            };
+        }
         return new Surface(key)
         {
+            RowBackgroundHidden = inline,
             FlexibleWidth = true,
             FrameAlignment = "leading",
             Alignment = "leading",
@@ -209,7 +249,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             BorderLight = border.Light,
             BorderDark = border.Dark,
             BorderWidth = 1,
-            Children = [Text(key + ".text", message, SourceTextRole.Body1, color: text)],
+            Children = [content],
         };
     }
 

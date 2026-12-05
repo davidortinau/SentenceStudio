@@ -292,6 +292,9 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
         {
             AccessibilityText = $"{title}, {metadata}",
             // Source ListRow: Delete is red but asks first, so no full swipe; smart resources have none.
+            // Not ported: the source leading swipe "Study This" (graduationcap, "{row}.{id}.study")
+            // opens Choose My Own with this resource (Features/LearningResources/LearningResourcesView.cs:388).
+            // Next has leading SwipeActions, but Choose My Own is not on Next yet.
             SwipeAllowsFullSwipe = false,
             SwipeActions = resource.IsSmartResource ? [] :
             [

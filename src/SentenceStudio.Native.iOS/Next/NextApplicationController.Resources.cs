@@ -19,7 +19,7 @@ internal sealed partial class NextApplicationController
         _resourceCount is { } counted && LibraryOwner() == counted.Owner ? counted.Count : null;
 
     private bool IsLibraryPageOpen =>
-        Skills is not null || Vocabulary is not null || IsPairsOpen || Resources is not null || IsImportOpen;
+        Skills is not null || Vocabulary is not null || IsPairsOpen || Resources is not null || IsImportOpen || IsYouTubeOpen;
 
     private NextResourcesBrowser? EnsureResources(string owner)
     {

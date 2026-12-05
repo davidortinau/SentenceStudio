@@ -154,6 +154,7 @@ internal sealed partial class NextApplicationController
         ReleaseMinimalPairs();
         ReleaseResources();
         ReleaseImport();
+        ReleaseYouTube();
         if (_skills is not { } skills)
             return;
         _skills = null;

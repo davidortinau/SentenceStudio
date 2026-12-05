@@ -26,19 +26,7 @@ internal sealed partial class NextApplicationController
             _logger?.LogWarning("Vocabulary navigation refused an absent or untrusted owner.");
             return;
         }
-        if (_vocabulary is null)
-        {
-            var provider = _services.Provider;
-            _vocabulary = new NextVocabularyBrowser(
-                provider.GetRequiredService<INativeResourceStore>(),
-                provider.GetRequiredService<DeviceUserScopeProvider>(),
-                provider.GetRequiredService<IPreferencesService>(),
-                provider.GetRequiredService<INativeQuizMedia>(),
-                provider.GetRequiredService<ILogger<VocabularyBrowser>>(),
-                Text);
-            _vocabulary.Changed += Publish;
-        }
-        var vocabulary = _vocabulary;
+        var vocabulary = _vocabulary ??= CreateVocabularyBrowser();
         RunVocabulary(async () =>
         {
             if (!await vocabulary.OpenAsync(owner))
@@ -117,6 +105,20 @@ internal sealed partial class NextApplicationController
         await action();
         RefreshLibraryCounts();
         Publish();
+    }
+
+    private NextVocabularyBrowser CreateVocabularyBrowser()
+    {
+        var provider = _services!.Provider;
+        var vocabulary = new NextVocabularyBrowser(
+            provider.GetRequiredService<INativeResourceStore>(),
+            provider.GetRequiredService<DeviceUserScopeProvider>(),
+            provider.GetRequiredService<IPreferencesService>(),
+            provider.GetRequiredService<INativeQuizMedia>(),
+            provider.GetRequiredService<ILogger<VocabularyBrowser>>(),
+            Text);
+        vocabulary.Changed += Publish;
+        return vocabulary;
     }
 
     private void CloseVocabularyBrowser()

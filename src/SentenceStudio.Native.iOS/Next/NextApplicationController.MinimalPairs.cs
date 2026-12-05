@@ -46,8 +46,11 @@ internal sealed partial class NextApplicationController
         && _pairsState is { Phase: NativePhase.Ready, Destination: not NativeDestination.TodaysPlan }
         && _pairsState.Page != NativeMinimalPairsPage.List;
 
-    /// <summary>The Library's Minimal Pairs row. The launch is the Choose My Own route, as in the old head.</summary>
-    internal void OpenMinimalPairs()
+    /// <summary>
+    /// The Library's Minimal Pairs row. The launch is the Choose My Own route, as in the old head.
+    /// <paramref name="create"/> (the Create Pair quick add) opens the create page over the list.
+    /// </summary>
+    internal void OpenMinimalPairs(bool create = false)
     {
         if (_disposed || IsBusy || _services is null || IsLibraryPageOpen)
             return;
@@ -64,14 +67,14 @@ internal sealed partial class NextApplicationController
         _pairsState = new(NativePhase.Loading);
         _pairsChildDismissed = false;
         Publish();
-        OpenPairsAsync(presenter, owner).Observe(error =>
+        OpenPairsAsync(presenter, owner, create).Observe(error =>
         {
             _logger?.LogError(error, "Minimal Pairs could not open.");
             PairsOpenFailed(presenter);
         });
     }
 
-    private async Task OpenPairsAsync(NativeMinimalPairsPresenter presenter, string owner)
+    private async Task OpenPairsAsync(NativeMinimalPairsPresenter presenter, string owner, bool create)
     {
         var selection = _dashboard?.SelectNavigationEntry();
         if (selection is null || selection.UserId != owner)
@@ -89,7 +92,10 @@ internal sealed partial class NextApplicationController
             PairsOpenFailed(presenter);
             return;
         }
-        ApplyPairs(presenter, await presenter.OpenAsync(launch, _lifetime.Token));
+        var opened = await presenter.OpenAsync(launch, _lifetime.Token);
+        ApplyPairs(presenter, opened);
+        if (create && ReferenceEquals(presenter, _pairsPresenter) && opened.Page == NativeMinimalPairsPage.List)
+            ApplyPairs(presenter, await presenter.OpenCreateAsync(_lifetime.Token));
     }
 
     /// <summary>The open failed: the list shows its error with Go Back (never a spinner).</summary>

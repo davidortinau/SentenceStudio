@@ -134,7 +134,8 @@ internal sealed partial class NextApplicationController
         if (_import is null)
             return;
         // The path still holds the page, so the next render shows it again.
-        if (_import.IsNavigationBlocked)
+        // An imported word's save or delete also blocks it: ReleaseImport disposes that browser.
+        if (_import.IsNavigationBlocked || _vocabulary is { IsNavigationBlocked: true })
         {
             Publish();
             return;
@@ -145,10 +146,42 @@ internal sealed partial class NextApplicationController
         Publish();
     }
 
+    /// <summary>
+    /// Source OpenImportedWord: the imported word's editor above the results (Back returns to
+    /// them). The owner's vocabulary is read first, as on the Vocabulary page, and read again
+    /// each time, as the import may have added words since the last read.
+    /// </summary>
+    internal void OpenImportedWord(string wordId)
+    {
+        if (_disposed || _services is null || ImportContent is not { IsNavigationBlocked: false }
+            || string.IsNullOrWhiteSpace(wordId) || Vocabulary is { IsFormOpen: true })
+            return;
+        if (LibraryOwner() is not { } owner)
+        {
+            _logger?.LogWarning("An imported word's editor refused an absent or untrusted owner.");
+            return;
+        }
+        var vocabulary = _vocabulary ??= CreateVocabularyBrowser();
+        RunVocabulary(async () =>
+        {
+            if (vocabulary.IsOpen)
+                await vocabulary.ReloadAsync();
+            else if (!await vocabulary.OpenAsync(owner))
+            {
+                _logger?.LogWarning("An imported word's editor was refused for the owner.");
+                return;
+            }
+            if (ReferenceEquals(_vocabulary, vocabulary) && ImportContent is not null)
+                vocabulary.OpenListWord(wordId);
+        });
+    }
+
     private void ReleaseImport()
     {
         if (_import is not { } import)
             return;
+        // The imported word's editor shares the Vocabulary browser; it closes with the page.
+        CloseVocabularyBrowser();
         _import = null;
         import.Changed -= Publish;
         import.ResourcesWritten -= OnImportResourcesWritten;

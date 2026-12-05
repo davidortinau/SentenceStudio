@@ -31,6 +31,8 @@ internal sealed class NextAppComponent : Component, IDisposable
     private readonly ResourceFormComponent _resourceAdd;
     private readonly ResourceFormComponent _resourceEdit;
     private readonly ImportContentComponent _importContent;
+    private readonly YouTubeImportComponent _youTubeImport;
+    private readonly YouTubeChannelComponent _youTubeChannel;
 
     internal NextAppComponent(NextApplicationController controller)
     {
@@ -64,6 +66,8 @@ internal sealed class NextAppComponent : Component, IDisposable
         _resourceAdd = new ResourceFormComponent(controller, creating: true);
         _resourceEdit = new ResourceFormComponent(controller, creating: false);
         _importContent = new ImportContentComponent(controller);
+        _youTubeImport = new YouTubeImportComponent(controller);
+        _youTubeChannel = new YouTubeChannelComponent(controller);
         controller.Changed += OnChanged;
     }
 
@@ -169,8 +173,31 @@ internal sealed class NextAppComponent : Component, IDisposable
         var resources = _controller.Resources;
         var resourceFormOpen = false;
         var importOpen = _controller.ImportContent is not null;
+        var youTubeOpen = _controller.YouTubeImport is not null;
+        var channelOpen = false;
         if (importOpen)
+        {
             path.Add(new ComponentHost("native.import.content.host", _importContent));
+            // Source OpenImportedWord: a created or updated word opens its edit page over the
+            // results; its Find Duplicates opens the duplicate page there too.
+            if (vocabulary is not null)
+            {
+                vocabularyFormOpen = vocabulary.IsFormOpen;
+                duplicatesShown = vocabulary.DuplicatePanel is not null
+                    && (!vocabularyFormOpen || vocabulary.WordFromDuplicates);
+                if (duplicatesShown)
+                    path.Add(new ComponentHost("native.vocabulary.duplicates.host", _duplicates));
+                if (vocabularyFormOpen)
+                    path.Add(new ComponentHost("native.vocabulary.edit.host", _wordEdit));
+            }
+        }
+        else if (youTubeOpen)
+        {
+            path.Add(new ComponentHost("native.import.youtube.host", _youTubeImport));
+            channelOpen = _controller.YouTubeChannel is not null;
+            if (channelOpen)
+                path.Add(new ComponentHost("native.import.youtube.channel.host", _youTubeChannel));
+        }
         else if (resources is not null)
         {
             path.Add(new ComponentHost("native.resources.host", _resourcesList));
@@ -241,8 +268,24 @@ internal sealed class NextAppComponent : Component, IDisposable
             {
                 if (importOpen)
                 {
+                    if (count < shown && vocabularyFormOpen)
+                    {
+                        _controller.CloseVocabularyWord();
+                        if (duplicatesShown && count <= 1)
+                            _controller.CloseVocabularyDuplicates();
+                    }
+                    else if (count < shown && duplicatesShown)
+                        _controller.CloseVocabularyDuplicates();
                     if (count == 0)
                         _controller.CloseImportContent();
+                    return;
+                }
+                if (youTubeOpen)
+                {
+                    if (count < shown && channelOpen)
+                        _controller.CloseYouTubeChannel();
+                    if (count == 0)
+                        _controller.CloseYouTubeImport();
                     return;
                 }
                 if (resources is not null)
@@ -283,8 +326,8 @@ internal sealed class NextAppComponent : Component, IDisposable
         };
     }
 
-    // Source ApplicationScene.Library QuickAddGrid: bordered icon-and-label tiles, two columns.
-    // The source's minimal-pair and YouTube tiles wait for their Next create flows.
+    // Source ApplicationScene.Library QuickAddGrid: bordered icon-and-label tiles, two columns,
+    // in the source order (ApplicationController.Library.cs:183 LibraryQuickAddItems).
     private Section QuickAdd()
     {
         var style = _controller.Style;
@@ -293,7 +336,9 @@ internal sealed class NextAppComponent : Component, IDisposable
         [
             ("resource", "doc.badge.plus", "Resources_AddResource", _controller.OpenResourceCreate),
             ("skill", "target", "Skills_AddSkillProfile", () => _controller.OpenSkills(create: true)),
+            ("minimal-pair", "waveform.badge.plus", NativeMinimalPairsText.CreatePair, () => OpenMinimalPairs(create: true)),
             ("import-content", "square.and.arrow.down", "Nav_ImportContent", _controller.OpenImportContent),
+            ("youtube-import", "play.rectangle", "Import_YouTubeImport", _controller.OpenYouTubeImport),
         ];
         return new Section("native.library.quickadd.section")
         {
@@ -341,10 +386,12 @@ internal sealed class NextAppComponent : Component, IDisposable
         };
     }
 
-    private void OpenMinimalPairs()
+    private void OpenMinimalPairs() => OpenMinimalPairs(create: false);
+
+    private void OpenMinimalPairs(bool create)
     {
         _pairsList.Reset();
-        _controller.OpenMinimalPairs();
+        _controller.OpenMinimalPairs(create);
     }
 
     private Element LibraryRow(string id, string symbol, string titleKey, int? count, Action open) =>
@@ -579,6 +626,12 @@ internal sealed class NextAppComponent : Component, IDisposable
             }
             if (_controller.ImportContent is not null)
                 _importContent.Render("import-content");
+            if (_controller.YouTubeImport is not null)
+            {
+                _youTubeImport.Render("youtube-import");
+                if (_controller.YouTubeChannel is not null)
+                    _youTubeChannel.Render("youtube-channel");
+            }
         }
         else if (_controller.IsOnboardingRoute)
             _onboarding.Render("onboarding");

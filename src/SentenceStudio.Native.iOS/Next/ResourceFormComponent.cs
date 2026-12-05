@@ -29,6 +29,10 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
 
     private string SheetId => creating ? "native.resources.add.sheet" : "native.resources.edit.sheet";
 
+    // Source ApplicationScene.cs:776-787: the conflict alert shows once each time the phase
+    // becomes Conflict; Keep Editing (or a dismiss) leaves the inline notice and Reload.
+    private bool _conflictAcknowledged;
+
     protected override Element Body()
     {
         var text = NextApplicationController.Text;
@@ -36,12 +40,19 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         var title = text(creating ? "ResourceAdd_Title" : "Resources_Title");
         if (resources is not { IsFormOpen: true } || resources.IsCreating != creating)
             return Wrap(null, null, () => { }, () => { }, () => { },
-                new Toolbar(ScreenId + ".toolbar") { Children = [Page([], title)] });
+                new Toolbar(ScreenId + ".toolbar")
+                {
+                    Children = [ConflictAlert(false, null, text, Page([], title))],
+                });
         var state = resources.FormState;
+        var conflict = state.Phase == NativeResourceDetailPhase.Conflict;
+        if (!conflict)
+            _conflictAcknowledged = false;
         // Source ResourceFormTitle: the edit page shows the resource's (draft) title.
         if (!creating && state.Title is { Length: > 0 } named)
             title = named;
-        var page = Page(Sections(state, resources, text), title);
+        var page = ConflictAlert(conflict && !_conflictAcknowledged, resources, text,
+            Page(Sections(state, resources, text), title));
         var toolbar = new List<Element> { page };
         toolbar.AddRange(Actions(state, resources, text).Select((action, index) =>
             new ToolbarItem($"{ScreenId}.action.{index}") { Placement = "primaryAction", Children = [action] }));
@@ -85,6 +96,35 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                 ],
             });
     }
+
+    private Alert ConflictAlert(bool presented, NextResourcesBrowser? resources, Func<string, string> text,
+        Element page) => new(Id + "conflict.alert")
+    {
+        Title = text("NativeResources_ConflictTitle"),
+        Message = text("NativeResources_Conflict"),
+        IsPresented = presented,
+        Actions =
+        [
+            new DialogAction { Identifier = NativeAccess.ResourceReload, Title = text("NativeResources_ReloadDiscard") },
+            new DialogAction { Identifier = "native.resources.edit.conflict.keep", Title = text("NativeResources_KeepEditing") },
+        ],
+        Selected = id =>
+        {
+            _conflictAcknowledged = true;
+            if (id == NativeAccess.ResourceReload && resources is not null)
+                controller.RunResources(resources.ReloadDraftAsync);
+            else
+                Render("conflict-keep");
+        },
+        Dismissed = _ =>
+        {
+            if (_conflictAcknowledged)
+                return;
+            _conflictAcknowledged = true;
+            Render("conflict-dismissed");
+        },
+        Children = [page],
+    };
 
     private Form Page(List<Element> sections, string title) => new(ScreenId)
     {
