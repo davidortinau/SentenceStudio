@@ -243,6 +243,16 @@ public sealed class NativeNextSlice1FixContractTests
         Assert.DoesNotContain("MinimizeBehavior = \"onScrollDown\",", app);
     }
 
+    [Fact]
+    public void AppearanceScaleEnds_HaveNoSpacer()
+    {
+        var appearance = Source("Next/AppearanceComponent.cs");
+        var ends = SourceSlice.Between(appearance, "\"native.settings.scale.min\"", "\"native.settings.scale.max\"");
+        Assert.DoesNotContain("new Spacer(", ends);
+        Assert.Contains("new Surface(\"native.settings.scale.max.frame\")", ends);
+        Assert.Contains("FrameAlignment = \"trailing\",", ends);
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(

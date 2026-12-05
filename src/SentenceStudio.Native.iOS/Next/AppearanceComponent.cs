@@ -103,9 +103,15 @@ internal sealed class AppearanceComponent(
                                 [
                                     style.Text("native.settings.scale.min", "85%",
                                         SourceTextRole.Caption1, NextTextTone.Secondary),
-                                    new Spacer("native.settings.scale.gap"),
-                                    style.Text("native.settings.scale.max", "150%",
-                                        SourceTextRole.Caption1, NextTextTone.Secondary),
+                                    // Source AppearanceSettingsView.cs:96-97: 150% fills the rest
+                                    // of the row at its trailing edge (WithFlexibleWidth), no Spacer.
+                                    new Surface("native.settings.scale.max.frame")
+                                    {
+                                        FlexibleWidth = true,
+                                        FrameAlignment = "trailing",
+                                        Children = [style.Text("native.settings.scale.max", "150%",
+                                            SourceTextRole.Caption1, NextTextTone.Secondary)],
+                                    },
                                 ],
                             },
                         ],
