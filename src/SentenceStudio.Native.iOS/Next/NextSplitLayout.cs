@@ -41,19 +41,13 @@ internal static class NextSplitLayout
 
     /// <summary>
     /// Source ApplicationScene.cs:745-753: the resource editor hides the tab bar (Save or Cancel
-    /// decides how you leave); a smart resource, which you only read, keeps it. The source also
-    /// hides it when Study opened the resource; Study does not open a resource in Next yet
-    /// (DashboardChooseOwn).
+    /// decides how you leave); a smart resource, which you only read, keeps it. The form is in a
+    /// Library split column, so the hide applies only in a compact width. The source also hides
+    /// it when Study opened the resource (IsResourceFormFromStudy); Study does not open a
+    /// resource in Next yet (DashboardChooseOwn.InsightDetails).
     /// </summary>
     internal static bool ResourceFormHidesTabBar(bool creating, bool smartResource) =>
         creating || !smartResource;
-
-    /// <summary>
-    /// Source SwiftUINode tabBarVisibility: a page in a Library split column hides the tab bar
-    /// only in a compact width. A page pushed on the full-width Import stack (the import word,
-    /// ApplicationScene.Import.cs:106) hides it in every width.
-    /// </summary>
-    internal static bool WordPageHidesTabBarOnlyInCompactWidth(bool fromImport) => !fromImport;
 
     /// <summary>The detail column's root level: 0 when the first page starts in the detail column.</summary>
     internal static int DetailRootIndex(bool startsInDetail) => startsInDetail ? 0 : 1;

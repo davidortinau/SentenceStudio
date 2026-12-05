@@ -123,12 +123,4 @@ public sealed class NativeNextSplitLayoutTests
     [InlineData(false, true, false)]
     public void OnlyAReadSmartResourceKeepsTheTabBar(bool creating, bool smartResource, bool expected) =>
         Assert.Equal(expected, NextSplitLayout.ResourceFormHidesTabBar(creating, smartResource));
-
-    [Theory]
-    // Source tabBarVisibility: the Library word is in the split (compact only); the import word
-    // is on the full-width Import stack (every width).
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public void TheImportWordHidesTheTabBarInEveryWidth(bool fromImport, bool compactOnly) =>
-        Assert.Equal(compactOnly, NextSplitLayout.WordPageHidesTabBarOnlyInCompactWidth(fromImport));
 }

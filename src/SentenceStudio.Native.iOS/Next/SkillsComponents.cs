@@ -306,7 +306,7 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
         var skills = controller.Skills;
         if (skills is not { IsFormOpen: true } || skills.FormState.Creating != creating)
             return SkillsListComponent.Confirmation(DialogId, null, () => { }, () => { },
-                new Form(ScreenId) { TitleDisplayMode = "inline", TabBarHidden = true, TabBarHiddenOnlyInCompactWidth = true, BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") });
+                new Form(ScreenId) { TitleDisplayMode = "inline", TabBarHidden = true, BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") });
         var state = skills.FormState;
         var busy = state.Phase is SkillFormPhase.Saving or SkillFormPhase.Deleting;
         var editable = state.Phase is SkillFormPhase.Creating
@@ -398,10 +398,8 @@ internal sealed class SkillFormComponent(NextApplicationController controller, b
         {
             ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
-            // Source ApplicationScene.cs:437: a page in the Library split hides the tab bar only
-            // in a compact width.
+            // Source ApplicationScene.cs:437. In a regular width the Library split keeps the tab bar.
             TabBarHidden = true,
-            TabBarHiddenOnlyInCompactWidth = true,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
             RowBackgroundLight = NextRoles.Card,

@@ -578,6 +578,12 @@ internal sealed class NextAppComponent : Component, IDisposable
             ContentIdealWidth = contentWidth.Ideal,
             ContentMaxWidth = contentWidth.Max,
             HorizontalSizeClassChanged = _controller.ChangeHorizontalSizeClass,
+            // Source SplitView.swift SplitColumnView (msuInSplitColumn): a page in a column hides
+            // the tab bar only in a compact width. A page pushed on the detail stack (the import
+            // word, a word opened from Duplicates, Add Channel) does not get the column value and
+            // hides it in every width, in the released build and on Next .20 alike (source
+            // ApplicationScene.Vocabulary.cs:217-233 pushes that word above Duplicates).
+            TabBarHiddenOnlyInCompactWidth = true,
             // Source OnVisibilityChanged: with nothing open the sidebar has no button, so when the
             // system tucks it away it comes straight back (once), after SwiftUI's own update.
             // Leaving the detail-only view (the sidebar button) ends full screen.
@@ -860,6 +866,9 @@ internal sealed class NextAppComponent : Component, IDisposable
             SidebarIdealWidth = NextSplitLayout.SidebarIdealWidth,
             SidebarMaxWidth = NextSplitLayout.SidebarMaxWidth,
             HorizontalSizeClassChanged = _controller.ChangeHorizontalSizeClass,
+            // Source SplitView.swift SplitColumnView: every split column keeps the tab bar in a
+            // regular width.
+            TabBarHiddenOnlyInCompactWidth = true,
             // Source OnSettingsCompactColumnChanged: back to the list closes the page.
             CompactColumnChanged = column =>
             {
