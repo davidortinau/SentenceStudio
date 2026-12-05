@@ -99,7 +99,7 @@ public sealed class VocabularyStatusBadgeLocalizationTests
     }
 
     /// <summary>Three words of the learner's: one Known by score, one being learned, one never practised.</summary>
-    private static async Task<ActivityPageFixture> SeededFixtureAsync(string culture = "ko")
+    internal static async Task<ActivityPageFixture> SeededFixtureAsync(string culture = "ko")
     {
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
@@ -130,7 +130,7 @@ public sealed class VocabularyStatusBadgeLocalizationTests
     /// The list is virtualized and draws no row until the browser reports the viewport. This
     /// reports one, as the page's script would, so the rows are drawn.
     /// </summary>
-    private static async Task ShowRowsAsync(ActivityPageFixture fixture, int pageId, object page)
+    internal static async Task ShowRowsAsync(ActivityPageFixture fixture, int pageId, object page)
     {
         await fixture.Renderer.InvokeAsync(page, "StateHasChanged");
         var list = fixture.Renderer.FindComponent(pageId, c => c.GetType().IsGenericType
