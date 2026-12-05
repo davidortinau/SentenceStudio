@@ -501,6 +501,69 @@ progress, not accepted parity:
 - A theme, mode or text-size change restyles the whole running app, and the
   choice is kept after a relaunch.
 
+## Slice 7 pairs (Sam)
+
+After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.12`
+(`Next/SamComponent.cs`, `Next/SamSettingsComponent.cs`,
+`Next/NextApplicationController.Sam.cs`, the 4th `Tab` and the Sam `Sheet` in
+`Next/NextAppComponent.cs`). The controller drives the same shared
+`NativeSamPresenter` and AI pipeline as `Features/Sam/SamView.cs` and
+`App/ApplicationScene.Sam.cs`; no reply is fake. Before images are from the
+old-bridge reference build (`slice1-reference`, `001c7f55`) on the same
+simulator (iPhone, 402x874). Each pair image has the source on the left and
+Next on the right. Account: the Squad test account (Jayne), in the Coach
+cohort, against a local API with an AI key. The AI reply text is different on
+each send (live model).
+Every pair is **progress — not accepted**.
+
+| Pair | Next API used | Observed differences | Status |
+|---|---|---|---|
+| [tabbar-seoulpop-dark](sam-tabbar-seoulpop-dark-pair.png) | `Tabs` 4th `Tab` (`Role = "search"`, `Hidden`, `MinimizeBehavior`) | 쌤 is the 4th item in both builds. The search role does not make a separate trailing slot in either build. Before: Study selected, the compact Sam panel is up. After: Settings selected, no panel. | progress — not accepted |
+| [tabbar-seoulpop-light](sam-tabbar-seoulpop-light-pair.png) | same | Before: the Study dashboard has the plan switch and insight card (not ported, see "Not ported"). Tab bar: same order, icon and label. | progress — not accepted |
+| [settingsrow-seoulpop-dark](sam-settingsrow-seoulpop-dark-pair.png) | `Form` row (NavRow) | The icon-to-text gap and the row height are a little smaller on Next. The coach row is on one line in both. | progress — not accepted |
+| [coachsettings-seoulpop-dark](sam-coachsettings-seoulpop-dark-pair.png) | `Form`, segmented `Picker`, Danger row | Text and order are the same. Next line spacing is a little larger. Delete coach history uses the Danger tint in both. | progress — not accepted |
+| [coachsettings-seoulpop-light](sam-coachsettings-seoulpop-light-pair.png) | same | Before is caught at the end of the push animation (the Settings root shows at the left edge). | progress — not accepted |
+| [keyboard-seoulpop-light](sam-keyboard-seoulpop-light-pair.png) | `Sheet` (`fraction:0.6`/`large`), `BottomInset`, `TextField`, `Flow` | Before: the composer is behind the keyboard. After: the composer stays above the keyboard. Next has the notices bell missing from the toolbar. The source send is a filled circle when the field is empty; Next draws a muted circle. | progress — not accepted |
+| [typing-seoulpop-dark](sam-typing-seoulpop-dark-pair.png) | `TextField`, character count | Same text and count. Send: source white filled circle, Next accent fill. | progress — not accepted |
+| [loading-seoulpop-dark](sam-loading-seoulpop-dark-pair.png) | `ProgressView` + one status text | Same spinner and "Reading your recent practice...". Send: source white, Next muted while busy. | progress — not accepted |
+| [reply-seoulpop-dark](sam-reply-seoulpop-dark-pair.png) | `Scroll` (`ScrollTarget`/anchor bottom), bubble `Surface` | Real AI replies (text differs). Source "Copy message" / "Report this response" are underlined and gray with more bottom padding; Next links are accent and not underlined. | progress — not accepted |
+| [reply-seoulpop-light](sam-reply-seoulpop-light-pair.png) | same | Same as dark. After: the sheet is at the large detent. | progress — not accepted |
+| [main-sketchy-dark](sam-main-sketchy-dark-pair.png) | `Flow` suggestion chips | Both use a flow. Next chip padding is a little larger. Send: source white, Next muted. | progress — not accepted |
+| [conversations-seoulpop-dark](sam-conversations-seoulpop-dark-pair.png) | pushed page in the sheet, row `Menu` | Same rows and New conversation button. Row count differs (throwaway data). | progress — not accepted |
+| [menu-seoulpop-dark](sam-menu-seoulpop-dark-pair.png) | `Menu` | Rename, Close conversation, Delete conversation in the default color in both. | progress — not accepted |
+| [deleteconfirm-seoulpop-dark](sam-deleteconfirm-seoulpop-dark-pair.png) | inline confirm card, Danger button (`DangerButtonFill`) | Same text, Cancel and Delete. Cancel was tapped; nothing was deleted. | progress — not accepted |
+
+Behavior differences:
+
+- Keyboard: in the source, the composer goes behind the keyboard after
+  compose; on Next it stays above the keyboard. Next sets the scroll and tap
+  keyboard dismissal as the source does; this is not compared on the device.
+- The tab title showed "Sam" instead of "쌤" at a fresh launch until Next also
+  refreshed the Sam slot after the dashboard loads (source
+  `App/ApplicationController.cs:332`); fixed, progress — not accepted.
+- The "Conversation deleted" notice stays after navigation in both (shared
+  presenter).
+- Transitions (sheet open, detent change, conversations push): not compared
+  frame by frame.
+
+Runtime gaps (code markers `// Waits for Next runtime`):
+
+- `Tab.BadgeCount` for unread notices on the Sam slot
+  (`App/ApplicationScene.Sam.cs:141`; marker `Next/NextAppComponent.cs:138`).
+- A blocking overlay with Cancel over the whole app while the slow slot check
+  runs (`App/ApplicationScene.cs:336-341`; marker `Next/NextAppComponent.cs:163`;
+  an `Alert` with Cancel stands in).
+- The search tab role does not draw a separate trailing slot
+  (`App/ApplicationScene.cs:305`); it does not in the source build either.
+
+Not ported (scope): the notices bell and Notices view
+(`App/ApplicationScene.Sam.cs:33,346`), and the iPad inspector column
+(`App/ApplicationScene.Sam.cs:196-223`).
+
+Not compared or not verified: the AI error state (the API had a key, so no
+error was seen), iPad, VoiceOver, Hangul typing, 150% text, a write
+confirmation from Sam, memory candidates, and rename/close of a conversation.
+
 ## What still differs
 
 Runtime gaps (each needs a Next API; no UIKit work-around is used):
@@ -538,7 +601,7 @@ Not ported on Next yet (product scope, not a runtime gap):
   Choose My Own on Next). YouTube Import, YouTube Channel, the Create Pair and
   YouTube Quick add tiles and `OpenImportedWord` are on Next since the slice 5
   leftovers (progress — not accepted).
-- Settings Sam coach row (`Features/Settings/SettingsView.cs:282`) and the Sam tab.
+- Sam: the notices bell and the iPad inspector column (see "Slice 7 pairs (Sam)").
 - Vocabulary Recent lookups toolbar item (`VocabularyListComponent.cs:128`).
 
 Data and timing differences (not styling):

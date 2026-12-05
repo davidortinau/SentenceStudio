@@ -272,6 +272,10 @@ Open:
   (`LearningResourcesCoordinator.cs:381,399`). `.10` has `TextField.Submitted`
   but no search submit (marker in `Next/ResourceFormComponent.cs`).
 - Reading viewport-width slider (`Next/ReadingComponent.cs:11`).
+- `Tab.BadgeCount` for unread notices on the Sam tab
+  (`App/ApplicationScene.Sam.cs:141`; marker `Next/NextAppComponent.cs:138`).
+- A blocking overlay with Cancel over the whole app for the slow Sam slot check
+  (`App/ApplicationScene.cs:336-341`; marker `Next/NextAppComponent.cs:163`).
 - `StyledText.LineLimit` (int, SwiftUI `.lineLimit(n)`, tail truncation):
   YouTube titles (`Features/Import/YouTubeImportView.cs:137,392`,
   `Features/Import/YouTubeChannelView.cs:262`; markers in
@@ -283,8 +287,8 @@ Open:
   `Next/YouTubeImportComponent.cs:232`, `Next/YouTubeChannelComponent.cs:278`).
 - Not ported on Next yet (product scope): the iPad Library split view (`.11`
   has `SplitView`), the Resources Study This swipe (needs Choose My Own), Vocabulary Recent lookups (`Next/VocabularyListComponent.cs:109`), Choose My
-  Own from a Vocabulary row swipe (`:358`) or a Minimal Pairs row, Sam (coach
-  row and tab).
+  Own from a Vocabulary row swipe (`:358`) or a Minimal Pairs row, the Sam
+  notices bell and iPad inspector column (`App/ApplicationScene.Sam.cs:33,196-223`).
 
 Earlier evidence (Debug, `.5`, dedicated simulator) stays in `slice6/` and
 `slice8/`.
