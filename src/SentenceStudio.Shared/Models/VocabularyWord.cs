@@ -98,8 +98,17 @@ public partial class VocabularyWord : ObservableObject
     [NotMapped]
     public string EncodingStrengthLabel { get; set; } = "Basic";
     
-    public static List<VocabularyWord> ParseVocabularyWords(string vocabList, string delimiter = "comma")
+    public static List<VocabularyWord> ParseVocabularyWords(string vocabList, string delimiter = "comma") =>
+        ParseVocabularyWords(vocabList, delimiter, out _);
+
+    /// <summary>
+    /// Parses the list and says how many non-blank lines were left out because they are not two
+    /// terms (no delimiter, or more than one outside quotes), so a caller can tell the learner.
+    /// </summary>
+    public static List<VocabularyWord> ParseVocabularyWords(
+        string vocabList, string delimiter, out int unreadableLines)
     {
+        unreadableLines = 0;
         if (string.IsNullOrWhiteSpace(vocabList))
             return new List<VocabularyWord>();
 
@@ -126,6 +135,10 @@ public partial class VocabularyWord : ObservableObject
                     TargetLanguageTerm = parts[0].Replace("\"", "").Trim(),
                     NativeLanguageTerm = parts[1].Replace("\"", "").Trim()
                 });
+            }
+            else if (!string.IsNullOrWhiteSpace(line))
+            {
+                unreadableLines++;
             }
         }
         return vocabWords;
