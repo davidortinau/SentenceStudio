@@ -592,6 +592,60 @@ public sealed class VocabQuizSentenceShortcutTests
         total.Groups["count"].Value.Should().Be("1");
     }
 
+    /// <summary>
+    /// Issue 649: grading is down, the learner presses Retry without touching the kept sentence,
+    /// and grading is back. The same text is graded, the editor clears, and one turn and one
+    /// stored attempt exist; the unavailable submission stored none.
+    /// </summary>
+    [Fact]
+    public async Task RetryingAKeptSentence_GradesTheSameText_AndRecordsOneAttempt()
+    {
+        var ai = new ScriptedAiGateway { Respond = _ => throw new HttpRequestException("Grading is down.") };
+        ActivityPageHarness? opened = null;
+        await using var harness = await OpenQuizAsync(
+            beforeRender: created => opened = created,
+            configure: services =>
+            {
+                services.AddSingleton<IAiGatewayClient>(ai);
+                services.AddSingleton<IFileSystemService>(_ => new TemplateFiles(opened!.AppData.FullName));
+            });
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        var sentence = $"{word.TargetLanguageTerm} 좋아요.";
+        await harness.DispatchAsync("OpenSentenceShortcut");
+        harness.Set("sentenceShortcutInput", sentence);
+        await harness.DispatchAsync("SubmitSentenceShortcut");
+
+        harness.Get<string>("sentenceShortcutInput").Should().Be(sentence, "the ungraded sentence is kept");
+        (await harness.WithDbAsync(db => db.VocabularyProgresses.CountAsync())).Should().Be(0);
+        (await harness.WithDbAsync(db => db.VocabularyLearningContexts.CountAsync())).Should().Be(0);
+
+        ai.Respond = _ => new GradeResponse
+        {
+            Accuracy = 90,
+            Fluency = 85,
+            VocabularyAnalysis =
+            [
+                new VocabularyAnalysis
+                {
+                    UsedForm = word.TargetLanguageTerm,
+                    DictionaryForm = word.TargetLanguageTerm,
+                    UsageCorrect = true,
+                    UsageExplanation = "Used correctly."
+                }
+            ]
+        };
+        // Retry: no Set of the input. The page sends what the editor still holds.
+        await harness.DispatchAsync("SubmitSentenceShortcut");
+
+        ai.Prompts.Should().HaveCount(2);
+        ai.Prompts[1].Should().Contain(sentence, "Retry grades the kept text");
+        harness.Get<string>("sentenceShortcutInput").Should().BeEmpty("a graded submission clears the editor");
+        harness.Get<int>("totalTurns").Should().Be(1);
+        harness.Get<int>("correctCount").Should().Be(1);
+        (await harness.WithDbAsync(db => db.VocabularyLearningContexts.CountAsync())).Should().Be(1);
+        (await harness.WithDbAsync(db => db.VocabularyProgresses.SumAsync(p => p.TotalAttempts))).Should().Be(1);
+    }
+
     private static void AssertTargetOnly(string html, VocabularyWord word)
     {
         html.Should().Contain(word.TargetLanguageTerm);
