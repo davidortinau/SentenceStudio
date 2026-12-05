@@ -103,8 +103,9 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   asked; autonomous issue work delivers through a PR.
 - Start work from current `origin/main`, and when a branch merges move its checkout off it:
   `git fetch origin`, then `git switch --detach origin/main` or a new branch from `origin/main`.
-  A session-start warning (`scripts/checkout-currency-hint.sh`) says when a checkout's rule files
-  are behind; update it before other work and read the changed rules again.
+  When the session-start warning (`scripts/checkout-currency-hint.sh`) says the checkout's rule
+  files are behind, tell the Captain and follow the rules as they are on `origin/main`; move or
+  merge a checkout with unmerged work only when he asks.
 - Never rewrite history, force-push, amend, discard uncommitted changes, or use a bare
   `git stash` (denied in `.claude/settings.json`).
 
