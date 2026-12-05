@@ -65,10 +65,10 @@ else
                 </button>
             </div>
             <div class="btn-group btn-group-sm" role="group">
-                <button class="btn @(viewMode == "grid" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetViewMode("grid")' title="Grid view">
+                <button class="btn @(viewMode == "grid" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetViewMode("grid")' title='@Localize["Vocabulary_GridView"]'>
                     <i class="bi bi-grid-3x3-gap"></i>
                 </button>
-                <button class="btn @(viewMode == "list" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetViewMode("list")' title="List view">
+                <button class="btn @(viewMode == "list" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetViewMode("list")' title='@Localize["Vocabulary_ListView"]'>
                     <i class="bi bi-list-ul"></i>
                 </button>
             </div>
@@ -172,7 +172,7 @@ else
 
         @if (HasActiveFilters)
         {
-            <button class="btn btn-ss-secondary" @onclick="ClearFilters" title="Clear all filters">
+            <button class="btn btn-ss-secondary" @onclick="ClearFilters" title='@Localize["Vocabulary_ClearFilters"]'>
                 <i class="bi bi-x-lg"></i>
             </button>
         }
@@ -689,7 +689,7 @@ else
                                 <span class="badge @GetEncodingBadgeClass(item)">@Localize[EncodingScoreHelper.GetLabelKey(item.EncodingLabel)]</span>
                                 @if (item.IsKnown)
                                 {
-                                    <span class="badge bg-success" title="Mastered through practice and verified">@Localize["Vocabulary_Known"]</span>
+                                    <span class="badge bg-success" title="@GetStatusTooltip(item)">@GetStatusLabel(item)</span>
                                 }
                                 else
                                 {
@@ -1605,11 +1605,12 @@ else
         _ => "bi-question-circle"
     };
 
-    private static string GetStatusTooltip(VocabularyCardItem item) => item.StatusText switch
+    private string GetStatusTooltip(VocabularyCardItem item) => Localize[item.StatusText switch
     {
-        "Learning" => "Currently studying",
-        _ => "Not yet studied"
-    };
+        "Known" => "Vocabulary_StatusTooltipKnown",
+        "Learning" => "Vocabulary_StatusTooltipLearning",
+        _ => "Vocabulary_StatusTooltipUnknown"
+    }];
 
     private static string GetEncodingBadgeClass(VocabularyCardItem item) => item.EncodingLabel switch
     {

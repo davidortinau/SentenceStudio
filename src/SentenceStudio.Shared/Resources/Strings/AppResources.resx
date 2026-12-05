@@ -3044,6 +3044,18 @@ For example: {0} ...</value>
     <value>Known</value>
     <comment>Status badge</comment>
   </data>
+  <data name="Vocabulary_StatusTooltipKnown" xml:space="preserve">
+    <value>Mastered through practice and verified</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipLearning" xml:space="preserve">
+    <value>Currently studying</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipUnknown" xml:space="preserve">
+    <value>Not yet studied</value>
+    <comment>Status badge tooltip</comment>
+  </data>
   <data name="Vocabulary_GridView" xml:space="preserve">
     <value>Grid view</value>
     <comment>View toggle title</comment>
