@@ -324,12 +324,25 @@ New runtime gaps found with `.16`:
   (about 35 pt) are black (system) in Next; the released build is navy to
   the edges. The runtime draws the fill with `.background { shape.fill }`,
   which does not ignore the safe area. No app workaround.
+  `.17` evidence (runtime `9927c4e`, `NextPageFillModifier`): the Matching
+  board edges are (4,7,14) at the top and (6,9,19) at the bottom, with 0 pt
+  of black, the same RGB as the old build; the iPad titled Matching page has
+  no black pixels. The iPad Library split columns (not a titled `Surface`)
+  are still black at the top (about 204 pt) and bottom (20 pt), the same as
+  `.16`. Open until the Captain accepts it (see `parity/README.md`,
+  "Package `.17` pairs").
 - Accessibility frame: a `Button` that is alone in a horizontal row
   `Surface` next to a flexible placeholder reports the full row width in the
-  accessibility tree (378 pt; the visible tile is 187 pt). The tap target is
-  the visible tile.
+  accessibility tree (378 pt; the visible tile is 187 pt). `.17` finding:
+  the old build reports 187 pt, and an activation on the Next frame hit the
+  tile in the other column. The trigger is `AccessibilityHidden = true` on
+  the empty placeholder `Surface`; the app placeholder no longer sets it (the
+  source placeholder does not hide). The runtime behavior with a hidden
+  sibling stays open (see `parity/README.md`, "Matching accessibility").
 - The accessibility tree did not show the English tiles that appear after a
   Korean tile is selected (UI dump and `ui_find`) until a later change.
+  Not reproduced on `.17`; the old build shows them too. Open until a
+  VoiceOver check.
 
 New runtime gaps found with `.11`:
 

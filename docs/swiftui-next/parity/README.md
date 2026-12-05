@@ -511,6 +511,122 @@ Not verified:
 - The old-build animation timing.
 - VoiceOver, Light, other themes.
 
+## Package `.17` pairs
+
+Package `0.2.0-next.20261204.17` (runtime `9927c4e`, SHA256
+`076b4743a6329f0f4225fac171bb9f1c7651c7819deb6f3881848291c1a2f8d1`). No new
+API. A titled `Surface` now draws its page fill under the safe areas
+(`NextPageFillModifier`, `background(_:ignoresSafeAreaEdges: .all)`);
+untitled cards do not change. Old build: the old-bridge reference
+(`001c7f55`), installed over the same bundle ID with `xcrun simctl install`.
+Theme seoul-pop Dark, iPhone 402x874, the Squad test account (Jayne). Each
+pair image has the old build on the left and Next on the right. The words are
+random on each load, so the words and the hidden cells differ in every pair.
+Every row is **progress — not accepted**; only the Captain accepts parity.
+
+Titled `Surface` pages in `Next/`: only `VocabularyMatchingComponent.cs:109`
+(the Matching board). The other titled pages are `Scroll`, `Form` or `Page`,
+and the iPad split columns do not use a titled `Surface`.
+
+Edge colours (`xcrun simctl io` screenshot, 3x, pixel column x = 3; RGB and
+the length of the black (0,0,0) run from the edge):
+
+| Capture | Top edge | Bottom edge | Black at top | Black at bottom |
+| --- | --- | --- | --- | --- |
+| Old build board (`p17-matching-board-…-before`) | (4,7,14) | (6,9,19) | 0 pt | 0 pt |
+| Next `.16` board (`p16-matching-board-…-after`) | (0,0,0) | (0,0,0) | 116 pt | 34 pt |
+| Next `.17` board (`p17-matching-board-…-after`) | (4,7,14) | (6,9,19) | 0 pt | 0 pt |
+| Old build summary | (4,7,14) | (6,9,19) | 0 pt | 0 pt |
+| Next `.17` summary (`Scroll`) | (4,7,14) | (6,9,19) | 0 pt | 0 pt |
+| Next `.17` Study dashboard (no titled `Surface`) | (11,13,25) | (6,9,19) | 0 pt | 0 pt |
+
+| Pair | State | Differences | Status |
+| --- | --- | --- | --- |
+| [p17-matching-board-seoulpop-dark](p17-matching-board-seoulpop-dark-pair.png) | Board at the start, 0/8, hide native on | The black bands of `.16` are not there: Next is navy under the navigation bar and at the home indicator, the same RGB as the old build (see the table). The Next status icons are still smaller and the Next board starts about 6 pt higher. | progress — not accepted |
+| [p17-matching-selected-seoulpop-dark](p17-matching-selected-seoulpop-dark-pair.png) | One Korean tile alone in its row selected, English tiles shown | Same selected fill and borders. No black bands. | progress — not accepted |
+| [p17-matching-matched-seoulpop-dark](p17-matching-matched-seoulpop-dark-pair.png) | One correct pair, 1/8, Misses 0, after the feedback | Matched tiles dim in both; the English tiles hide again in both. | progress — not accepted |
+| [p17-matching-wrong-feedback-seoulpop-dark](p17-matching-wrong-feedback-seoulpop-dark-pair.png) | Wrong pair, during the feedback | Both builds dim the board and show both tapped tiles with the selected fill; 1/8, Misses 0 in both (counter not yet changed). | progress — not accepted |
+| [p17-matching-wrong-seoulpop-dark](p17-matching-wrong-seoulpop-dark-pair.png) | Wrong pair, after the feedback, 1/8, Misses 1 | The Korean tile is not selected, the English tiles hide again, the miss counter is 1 in both. | progress — not accepted |
+| [p17-matching-complete-seoulpop-dark](p17-matching-complete-seoulpop-dark-pair.png) | All pairs matched, Matched 8, Misses 1 | Same as `.16`: the old stats card is taller and the old Play Again is lower. | progress — not accepted |
+
+Interaction on `.17` (Next, phone): select a tile, a correct match, a wrong
+match (Misses 1) and the complete state work. Same in the old build.
+
+iPad (`1BC8CDDA-73E9-4939-8E7D-FFF809956DD1`, portrait, Next only, no new
+reference capture):
+
+- [p17-ipad-matching-board-next-portrait](p17-ipad-matching-board-next-portrait.png):
+  the titled Matching page is navy to every edge (0 black pixels in 3 columns).
+- [p17-ipad-library-empty-next-portrait](p17-ipad-library-empty-next-portrait.png):
+  the Library split. The content and detail columns are still black from the
+  top to about 204 pt and for 20 pt at the bottom. The `.16` capture
+  (`ipad-library-empty-next-portrait.png`) has the same values. The
+  reference is navy there. Not changed by `.17` (the split does not use a
+  titled `Surface`), so not a `.17` regression; the gap stays open.
+
+Regressions found on `.17`: none on the phone Matching page, the summary or
+the Study dashboard. No `Exception` and no `NEXT_RENDER_ERROR` in the phone
+and iPad logs.
+
+### Matching accessibility
+
+Status: open. Tool: the mobile-canvas `ui_dump`, `ui_find` and `ui_tap`
+(identifier) tools on the phone simulator. `ui_tap` taps the centre of the
+reported accessibility frame, which is also the default VoiceOver activation
+point. Note: `ui_tap` and `ui_find` match an identifier as a substring
+(`native.matching.tile.1` also finds `tile.15`); use a unique identifier.
+
+(b) A tile alone in its row reports the full row width.
+
+- Repro: open Study > Choose My Own > See All > Vocabulary Matching (hide
+  native on). Find a row where one cell is a hidden English tile (for
+  example `native.matching.grid.row0`). Run `ui_dump`, then
+  `ui_tap identifier native.matching.tile.<N>` for the lone Korean tile.
+- Next `.17` before the fix: the lone tiles report x 12, width 378 (the
+  drawn tile is 187). The frame stays 378 after the English tiles appear.
+  `ui_tap` on `tile.15` hit the English tile in the other column and counted
+  a miss. Evidence:
+  [p17-a11y-next-before-fix-board-dump.json](p17-a11y-next-before-fix-board-dump.json),
+  [p17-a11y-next-before-fix-selected-dump.json](p17-a11y-next-before-fix-selected-dump.json),
+  [p17-a11y-next-before-fix-uitap-tile15.png](p17-a11y-next-before-fix-uitap-tile15.png).
+- Old build: every tile reports width 187, also a lone tile. `ui_tap` on the
+  lone `tile.15` selected the correct tile. Evidence:
+  [p17-a11y-old-board-dump.json](p17-a11y-old-board-dump.json),
+  [p17-a11y-old-selected-dump.json](p17-a11y-old-selected-dump.json).
+- Cause in the app port: the Next placeholder set
+  `AccessibilityHidden = true`; the source placeholder is an empty
+  `VStack` without it. A different placeholder key alone did not change the
+  frame; removing `AccessibilityHidden` alone did.
+- Next after the fix (`VocabularyMatchingComponent.Placeholder` without
+  `AccessibilityHidden`): every tile reports width 187, the placeholders are
+  not in the tree, and `ui_tap` on a lone tile selected that tile.
+  Evidence:
+  [p17-a11y-next-after-fix-board-dump.json](p17-a11y-next-after-fix-board-dump.json),
+  [p17-a11y-next-after-fix-selected-dump.json](p17-a11y-next-after-fix-selected-dump.json),
+  [p17-a11y-next-after-fix-uitap-tile8.png](p17-a11y-next-after-fix-uitap-tile8.png).
+- Runtime note (probable runtime issue, for the runtime session): a
+  horizontal `Surface` row with a flexible `Button` and a flexible empty
+  `Surface` with `AccessibilityHidden = true` gives the `Button` an
+  accessibility frame of the full row width, and the frame does not update
+  when the hidden cell is later replaced by a `Button`.
+
+(a) English tiles not in the tree after a Korean tile is selected.
+
+- Repro: the same board; `ui_tap` a Korean tile, then `ui_dump` at once,
+  after 1 s and after 4 s.
+- Next `.17`: all 16 tiles are in the dump at once, after 1 s and after
+  4 s (before the fix), and in the after-fix dump, with the English labels.
+  Not reproduced on `.17`.
+- Old build: all 16 tiles are in the dump after the selection.
+- Classification: not reproduced on `.17`; same as the old build in the
+  captured states. Open until a VoiceOver check.
+
+VoiceOver: not verified. The simulator has no VoiceOver key
+(`com.apple.Accessibility VoiceOverTouchEnabled` does not exist), so no
+setting was written. `ui_tap` at the frame centre is the proxy. Neither
+build reports `selected` in the dump (`AccessibilitySelected` is set in
+both).
+
 ## Slice 4 pairs (Scene, Video Watching)
 
 After images on `Microsoft.SwiftUI.Next 0.2.0-next.20261204.9`
