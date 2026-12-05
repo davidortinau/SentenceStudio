@@ -41,7 +41,7 @@ internal sealed class QuizSettingsComponent(
                 : [new Section("native.settings.owner-unavailable.section")
                 {
                     Children = [readStyle().InlineMessage("native.settings.owner-unavailable",
-                        text("NativeSettings_OwnerUnavailable"), NativeMessageKind.Error, text)]
+                        text("NativeSettings_OwnerUnavailable"), NativeMessageKind.Error, text, compact: true)]
                 }],
         };
 

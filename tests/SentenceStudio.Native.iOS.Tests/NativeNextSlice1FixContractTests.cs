@@ -253,6 +253,53 @@ public sealed class NativeNextSlice1FixContractTests
         Assert.Contains("FrameAlignment = \"trailing\",", ends);
     }
 
+    [Theory]
+    [InlineData("Next/AccountComponents.cs", "\"native.register.go-to-sign-in\"")]
+    [InlineData("Next/AccountComponents.cs", "\"native.register.submit\"")]
+    [InlineData("Next/AccountComponents.cs", "\"native.forgot.submit\"")]
+    [InlineData("Next/OnboardingComponent.cs", "Prominent(\"native.onboarding.start\"")]
+    [InlineData("Next/OnboardingComponent.cs", "Prominent(\"native.onboarding.finish.starter\"")]
+    [InlineData("Next/OnboardingComponent.cs", "Prominent(\"native.onboarding.next\"")]
+    [InlineData("Next/ReadinessComponent.cs", "Prominent(\"native.auth.sync.retry\"")]
+    public void SourceProminentButtons_UseTheOnPrimaryLabel(string file, string marker)
+    {
+        var source = Source(file);
+        Assert.DoesNotContain("Style = \"borderedProminent\"", source);
+        var at = source.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(at > 0, $"{marker} not found in {file}");
+        Assert.Contains("NextStyle.Prominent(", source[Math.Max(0, at - 60)..(at + marker.Length)]);
+    }
+
+    [Fact]
+    public void InlineMessage_DrawsTheSourceFullFormByDefault()
+    {
+        var style = Source("Next/NextStyle.cs");
+        Assert.Contains("Func<string, string> localized, bool compact = false)", style);
+        Assert.Contains("NativeMessageKind.Error, Text);", SourceSlice.FromTo(Source("Next/NextActivityParts.cs"),
+            "style.InlineMessage(id, message,", "\n"));
+        Assert.Contains("Spacing = compact ? 8 : 12,", style);
+        Assert.Contains("compact ? SourceTextRole.Body2 : SourceTextRole.Body1", style);
+    }
+
+    [Theory]
+    [InlineData("Next/SignInComponent.cs")]
+    [InlineData("Next/ReadinessComponent.cs")]
+    [InlineData("Next/QuizSettingsComponent.cs")]
+    [InlineData("Next/YouTubeImportComponent.cs")]
+    [InlineData("Next/ClozeComponent.cs")]
+    [InlineData("Next/DashboardChooseOwn.cs")]
+    [InlineData("Next/VocabularyMatchingComponent.cs")]
+    [InlineData("Next/RecentLookupsComponent.cs")]
+    [InlineData("Next/NextActivityParts.cs", "rows.Add(style.InlineMessage(")]
+    public void SourceCompactNotices_PassCompact(string file, string marker = "InlineMessage(")
+    {
+        var source = Source(file);
+        var at = source.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(at > 0, $"No InlineMessage in {file}");
+        var call = source[at..source.IndexOf(';', at)];
+        Assert.Contains("compact: true", call);
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(

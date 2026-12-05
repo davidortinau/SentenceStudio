@@ -19,7 +19,8 @@ internal sealed class SignInComponent(
         // Source SignInView notices: the error Notice, and Loading while a stored session restores.
         var notices = new List<Element>();
         if (controller.Auth.ErrorKey is { } error)
-            notices.Add(style.InlineMessage(NativeAccess.AuthError, text(error), NativeMessageKind.Error, text));
+            notices.Add(style.InlineMessage(NativeAccess.AuthError, text(error), NativeMessageKind.Error, text,
+                compact: true));
         if (!busy && loading)
             notices.Add(style.Text("native.auth.loading", text("Common_Loading"), SourceTextRole.Body2,
                 NextTextTone.Secondary));

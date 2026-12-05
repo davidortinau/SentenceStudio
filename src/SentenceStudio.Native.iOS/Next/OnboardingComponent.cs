@@ -73,13 +73,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 sections.Add(Intro(style, text("Onboarding_SetupJourney")));
                 sections.Add(new Section("native.onboarding.start.section")
                 {
-                    Children = [NextStyle.CenteredRow("native.onboarding.start.row", new ActionButton("native.onboarding.start")
-                    {
-                        Title = text("Onboarding_GetStarted"),
-                        Style = "borderedProminent",
-                        IsEnabled = !busy,
-                        Action = controller.NextOnboardingStep,
-                    })],
+                    Children = [NextStyle.CenteredRow("native.onboarding.start.row", NextStyle.Prominent("native.onboarding.start",
+                        text("Onboarding_GetStarted"), !busy, controller.NextOnboardingStep))],
                 });
                 break;
             case 1:
@@ -164,12 +159,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                     sections.Add(new Section("native.onboarding.finish.section")
                     {
                         Children = [NextStyle.CenteredRow("native.onboarding.finish.starter.row",
-                            new ActionButton("native.onboarding.finish.starter")
-                            {
-                                Title = text("Onboarding_CreateStarter"),
-                                Style = "borderedProminent",
-                                Action = () => controller.FinishOnboarding(true),
-                            })],
+                            NextStyle.Prominent("native.onboarding.finish.starter",
+                                text("Onboarding_CreateStarter"), true, () => controller.FinishOnboarding(true)))],
                     });
                     sections.Add(new Section("native.onboarding.skip.section")
                     {
@@ -199,13 +190,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                             IsEnabled = !busy,
                             Action = controller.BackOnboardingStep,
                         },
-                        new ActionButton("native.onboarding.next")
-                        {
-                            Title = text("Onboarding_Next"),
-                            Style = "borderedProminent",
-                            IsEnabled = controller.CanGoNextOnboarding,
-                            Action = controller.NextOnboardingStep,
-                        },
+                        NextStyle.Prominent("native.onboarding.next", text("Onboarding_Next"),
+                            controller.CanGoNextOnboarding, controller.NextOnboardingStep),
                     ],
                 }],
             });

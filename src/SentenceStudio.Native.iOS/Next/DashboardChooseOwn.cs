@@ -83,7 +83,7 @@ internal static class DashboardChooseOwn
         if (choice.ErrorKey is { } error)
         {
             yield return style.InlineMessage("native.dashboard.chooseown.error", Text(error),
-                NativeMessageKind.Error, Text);
+                NativeMessageKind.Error, Text, compact: true);
             yield return style.Button("native.dashboard.chooseown.retry", Text(NativeText.Retry),
                 controller.RetryChooseOwn, NextButtonRole.Secondary, !controller.IsBusy);
             yield break;

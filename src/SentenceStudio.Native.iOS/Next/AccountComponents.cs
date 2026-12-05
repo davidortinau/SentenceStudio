@@ -147,13 +147,9 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
             });
             sections.Add(new Section("native.register.go-to-sign-in.section")
             {
-                Children = [new ActionButton("native.register.go-to-sign-in")
-                {
-                    Title = text("Register_GoToSignIn"),
-                    Style = "borderedProminent",
-                    FullWidth = true,
-                    Action = controller.OpenSignIn,
-                }],
+                // Source SubmitRow: the prominent action centred on the page, no row behind it.
+                Children = [NextStyle.CenteredRow("native.register.go-to-sign-in.row", NextStyle.Prominent(
+                    "native.register.go-to-sign-in", text("Register_GoToSignIn"), true, controller.OpenSignIn))],
             });
             return new Form(Screen) { ScrollDismissesKeyboard = "interactively", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
         }
@@ -227,14 +223,10 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
         });
         sections.Add(new Section("native.register.submit.section")
         {
-            Children = [new ActionButton("native.register.submit")
-            {
-                Title = text(busy ? "Register_CreatingAccount" : "Register_CreateAccount"),
-                Style = "borderedProminent",
-                FullWidth = true,
-                IsEnabled = controller.CanRegister,
-                Action = controller.Register,
-            }],
+            // Source SubmitRow: the prominent action centred on the page, no row behind it.
+            Children = [NextStyle.CenteredRow("native.register.submit.row", NextStyle.Prominent(
+                "native.register.submit", text(busy ? "Register_CreatingAccount" : "Register_CreateAccount"),
+                controller.CanRegister, controller.Register))],
         });
         sections.Add(new Section("native.register.sign-in.section")
         {
@@ -272,13 +264,9 @@ internal sealed class ForgotPasswordComponent(NextApplicationController controll
             });
             sections.Add(new Section("native.forgot.back.section")
             {
-                Children = [new ActionButton("native.forgot.back")
-                {
-                    Title = text("ForgotPassword_BackToSignIn"),
-                    Style = "borderedProminent",
-                    FullWidth = true,
-                    Action = controller.OpenSignIn,
-                }],
+                // Source SubmitRow: the prominent action centred on the page, no row behind it.
+                Children = [NextStyle.CenteredRow("native.forgot.back.row", NextStyle.Prominent(
+                    "native.forgot.back", text("ForgotPassword_BackToSignIn"), true, controller.OpenSignIn))],
             });
             return new Form(Screen) { ScrollDismissesKeyboard = "interactively", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Children = [.. sections] };
         }
@@ -301,14 +289,10 @@ internal sealed class ForgotPasswordComponent(NextApplicationController controll
         });
         sections.Add(new Section("native.forgot.submit.section")
         {
-            Children = [new ActionButton("native.forgot.submit")
-            {
-                Title = text(busy ? "ForgotPassword_Sending" : "ForgotPassword_SendResetLink"),
-                Style = "borderedProminent",
-                FullWidth = true,
-                IsEnabled = controller.CanRequestRecovery,
-                Action = controller.RequestRecovery,
-            }],
+            // Source SubmitRow: the prominent action centred on the page, no row behind it.
+            Children = [NextStyle.CenteredRow("native.forgot.submit.row", NextStyle.Prominent(
+                "native.forgot.submit", text(busy ? "ForgotPassword_Sending" : "ForgotPassword_SendResetLink"),
+                controller.CanRequestRecovery, controller.RequestRecovery))],
         });
         sections.Add(new Section("native.forgot.back.section")
         {

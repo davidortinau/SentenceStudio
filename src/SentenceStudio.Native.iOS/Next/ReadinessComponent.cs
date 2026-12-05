@@ -43,18 +43,14 @@ internal sealed class ReadinessComponent(NextApplicationController controller) :
             sections.Add(new Section("native.auth.sync.notices")
             {
                 Children = [style.InlineMessage(NativeAccess.AuthError,
-                    text(controller.Auth.ErrorKey ?? NativeText.ConnectionError), NativeMessageKind.Error, text)],
+                    text(controller.Auth.ErrorKey ?? NativeText.ConnectionError), NativeMessageKind.Error, text,
+                    compact: true)],
             });
             sections.Add(new Section("native.auth.sync.retry.section")
             {
                 // Source SubmitRow: the prominent action centred on the page, no row behind it.
-                Children = [NextStyle.CenteredRow("native.auth.sync.retry.row", new ActionButton("native.auth.sync.retry")
-                {
-                    Title = text(NativeText.Retry),
-                    Style = "borderedProminent",
-                    IsEnabled = !busy,
-                    Action = controller.RetryReadiness,
-                })],
+                Children = [NextStyle.CenteredRow("native.auth.sync.retry.row", NextStyle.Prominent("native.auth.sync.retry",
+                    text(NativeText.Retry), !busy, controller.RetryReadiness))],
             });
             sections.Add(new Section("native.auth.sync.signout.section")
             {

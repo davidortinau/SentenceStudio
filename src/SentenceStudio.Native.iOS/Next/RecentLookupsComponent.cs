@@ -20,7 +20,8 @@ internal sealed class RecentLookupsComponent(NextApplicationController controlle
         var state = controller.RecentLookups?.State ?? RecentLookupsState.Closed;
         var content = new List<Element>();
         if (state.Notice is { IsError: true } error)
-            content.Add(style.InlineMessage(RecentLookupsAccess.Notice, error.Format(Text), error.Kind, Text));
+            content.Add(style.InlineMessage(RecentLookupsAccess.Notice, error.Format(Text), error.Kind, Text,
+                compact: true));
         switch (state.Phase)
         {
             case RecentLookupsPhase.Blocked:

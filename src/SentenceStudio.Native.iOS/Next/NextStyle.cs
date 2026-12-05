@@ -199,11 +199,13 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         => Alert(key, message, kind, compact, inline: false);
 
     /// <summary>
-    /// Source SourceUiMessages.InlineMessage (NativeForm.Notice): the kind's icon and Body2 text on
-    /// the alert surface, with no form row behind it.
+    /// Source SourceUiMessages.InlineMessage: the kind's icon and text on the alert surface, with no
+    /// form row behind it. Full (the source default): Body1, spacing 12, padding 16. Compact
+    /// (NativeForm.Notice, banners): Body2, spacing 8, padding 8.
     /// </summary>
     internal Surface InlineMessage(string key, string message, NativeMessageKind kind,
-        Func<string, string> localized) => Alert(key, message, kind, compact: true, inline: true, localized);
+        Func<string, string> localized, bool compact = false)
+        => Alert(key, message, kind, compact, inline: true, localized);
 
     /// <summary>The theme's Bootstrap alert fill, text and border for a message kind.</summary>
     internal (SourceColorPair Fill, SourceColorPair Text, SourceColorPair Border) AlertColors(
@@ -265,7 +267,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             content = new Surface(key + ".row")
             {
                 Axis = "horizontal",
-                Spacing = 8,
+                Spacing = compact ? 8 : 12,
                 Alignment = "center",
                 Children =
                 [
@@ -278,7 +280,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
                         Size = SourceImageSize,
                         AccessibilityText = localized?.Invoke(label) ?? string.Empty,
                     },
-                    Text(key + ".text", message, SourceTextRole.Body2, color: text),
+                    Text(key + ".text", message, compact ? SourceTextRole.Body2 : SourceTextRole.Body1,
+                        color: text),
                 ],
             };
         }

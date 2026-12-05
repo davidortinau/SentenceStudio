@@ -412,7 +412,8 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
         if (state.Error is { } error)
             yield return new Section(Prefix + ".error.section")
             {
-                Children = [style.InlineMessage(Prefix + ".error", error.Format(text), NativeMessageKind.Error, text)],
+                Children = [style.InlineMessage(Prefix + ".error", error.Format(text), NativeMessageKind.Error, text,
+                    compact: true)],
             };
     }
 

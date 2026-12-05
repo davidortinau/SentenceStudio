@@ -142,7 +142,8 @@ internal sealed class ClozeComponent : Component, INextActivity
                 NativeMessages.Banners(state.Notice), style) is { } banner)
             yield return banner;
         if (state.ErrorKey is { } error)
-            yield return style.InlineMessage(NativeClozeAccess.Error, Text(error), NativeMessageKind.Error, Text);
+            yield return style.InlineMessage(NativeClozeAccess.Error, Text(error), NativeMessageKind.Error, Text,
+                compact: true);
     }
 
     private Surface InputBar(NativeClozeState state, NextStyle style)

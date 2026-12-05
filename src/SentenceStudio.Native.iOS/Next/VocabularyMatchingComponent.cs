@@ -86,7 +86,7 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
             case NativePhase.Ready:
                 if (state.ErrorKey is { } error)
                     items.Add(style.InlineMessage(NativeMatchingAccess.Error, Text(error), NativeMessageKind.Error,
-                        Text));
+                        Text, compact: true));
                 items.Add(Status(state, style));
                 items.Add(Grid(state, style));
                 break;
