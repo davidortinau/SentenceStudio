@@ -3021,6 +3021,10 @@
     <value>연습을 통해 익히고 확인된 단어</value>
     <comment>Status badge tooltip</comment>
   </data>
+  <data name="Vocabulary_StatusTooltipKnownByMark" xml:space="preserve">
+    <value>직접 아는 단어로 표시함</value>
+    <comment>Status badge tooltip for a word the learner marked Known</comment>
+  </data>
   <data name="Vocabulary_StatusTooltipLearning" xml:space="preserve">
     <value>현재 학습 중</value>
     <comment>Status badge tooltip</comment>

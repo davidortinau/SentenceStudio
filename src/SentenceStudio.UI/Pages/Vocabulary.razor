@@ -1605,8 +1605,10 @@ else
         _ => "bi-question-circle"
     };
 
+    // A word the learner marked Known may have no practice at all, so it must not claim any.
     private string GetStatusTooltip(VocabularyCardItem item) => Localize[item.StatusText switch
     {
+        "Known" when item.KnownSource == VocabularyKnownSource.Learner => "Vocabulary_StatusTooltipKnownByMark",
         "Known" => "Vocabulary_StatusTooltipKnown",
         "Learning" => "Vocabulary_StatusTooltipLearning",
         _ => "Vocabulary_StatusTooltipUnknown"
@@ -2485,6 +2487,7 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
         public LearningMode Mode { get; set; }
 
         public bool IsKnown => VocabularyKnownRule.IsKnown(Progress, Mode);
+        public VocabularyKnownSource KnownSource => VocabularyKnownRule.Source(Progress, Mode);
         public bool IsLearning => VocabularyKnownRule.IsLearning(Progress, Mode);
         public bool IsOrphaned => !AssociatedResources.Any();
 
