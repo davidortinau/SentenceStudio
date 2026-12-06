@@ -364,8 +364,9 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   restored. Capture-procedure item, closed.
 - Eye icon on Sign In: the glyph already uses the Primary role
   (`NextStyle.Glyph` default and the button tint,
-  `Next/AccountComponents.cs:80-96`). Position is open and needs a decision.
-  The source (`Features/Authentication/SignInView.cs:128-150`) puts the show/hide
+  `Next/AccountComponents.cs:80-96`). Position: coordinator decision, keep
+  the source layout. This is a reference-render divergence that Captain must
+  accept; it is not accepted yet. The source (`Features/Authentication/SignInView.cs:128-150`) puts the show/hide
   button at the row end. The refiso capture shows it in the middle of the row,
   after a truncated placeholder, which is an old-bridge layout result. Next
   puts it at the row end. A probe with a fixed-size field reproduced the refiso
