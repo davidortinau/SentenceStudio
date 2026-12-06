@@ -43,17 +43,24 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
         _renderedStep = step;
         var sections = new List<Element>
         {
+            // Source OnboardingView.Heading: on the page (no row background), the welcome one centred.
             new Section("native.onboarding.heading.section")
             {
-                Children = [style.Text("native.onboarding.heading", text(step switch
+                Children = [new Surface("native.onboarding.heading.content")
                 {
-                    0 => "Onboarding_Welcome",
-                    1 => "Onboarding_NativeLanguage",
-                    2 => "Onboarding_TargetLanguage",
-                    3 => "Onboarding_YourName",
-                    4 => "Onboarding_LearningPreferences",
-                    _ => "Onboarding_AllSet",
-                }), step == 0 ? SourceTextRole.Display : SourceTextRole.Title1, heading: true)],
+                    FlexibleWidth = true,
+                    FrameAlignment = step == 0 ? "center" : "leading",
+                    RowBackgroundHidden = true,
+                    Children = [style.Text("native.onboarding.heading", text(step switch
+                    {
+                        0 => "Onboarding_Welcome",
+                        1 => "Onboarding_NativeLanguage",
+                        2 => "Onboarding_TargetLanguage",
+                        3 => "Onboarding_YourName",
+                        4 => "Onboarding_LearningPreferences",
+                        _ => "Onboarding_AllSet",
+                    }), step == 0 ? SourceTextRole.Display : SourceTextRole.Title1, heading: true)],
+                }],
             },
         };
         var notices = new List<Element>();
@@ -179,8 +186,13 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
             {
                 RowBackgroundLight = NextRoles.Page,
                 RowBackgroundDark = NextRoles.Page,
-                Children = [new HStack("native.onboarding.navigation.row")
+                // Source: HStack(back, next), ItemGap spacing, flexible width, centred.
+                Children = [new Surface("native.onboarding.navigation.row")
                 {
+                    Axis = "horizontal",
+                    Spacing = SourceUiLayout.ItemGap,
+                    FlexibleWidth = true,
+                    FrameAlignment = "center",
                     Children =
                     [
                         new ActionButton("native.onboarding.back")
@@ -203,7 +215,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
             Children = [new Surface("native.onboarding.progress")
             {
                 Axis = "horizontal",
-                Spacing = 8,
+                // Source OnboardingView.StepDots: spacing 4.
+                Spacing = 4,
                 FlexibleWidth = true,
                 FrameAlignment = "center",
                 Children = [.. Enumerable.Range(0, NextApplicationController.OnboardingSteps).Select(index =>
@@ -234,7 +247,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
 
     private static Section Intro(NextStyle style, string value) => new("native.onboarding.intro.section")
     {
-        Children = [style.Text("native.onboarding.intro", value, SourceTextRole.Body1)],
+        // Source NativeForm.Notice (not an error): Body2, secondary tone.
+        Children = [style.Text("native.onboarding.intro", value, SourceTextRole.Body2, NextTextTone.Secondary)],
     };
 
     private static Section Languages(string kind, IEnumerable<string> languages, string selected,

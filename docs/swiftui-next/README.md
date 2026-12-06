@@ -592,6 +592,39 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   where refiso shows "Search resources...", and Done has no Primary tint.
   The selector pair is not the same selection state, so row order was not
   compared. Each needs a source check.
+- New-user Welcome (R8-14, app-owned, fixed; runtime-checked on `.31`): the
+  Welcome card now uses the Title1 heading, the glyphs above the card titles
+  and an Add button that opens the resource form from Study, as the source
+  does. Pairs `r8-reset/pair-w-1..4.png` match. Observations, open, each needs
+  a source check: the Add Resource Save button has a Primary tint in Next and
+  is plain in refiso; the form placeholder text is brighter in Next; the
+  Library quick-add tiles are Card colour with a border in Next and Page
+  colour in refiso.
+- Dashboard sync-retry (checked on `.31`, matches): with the API stopped
+  through Aspire, both apps show `native.dashboard.sync.pending` with the
+  same text and Retry at the same frame. Next also gives Retry an ID. After
+  the API started again, both recovered to the Welcome. Pair:
+  `r8-reset/pair-sync-retry.png`.
+- Auth pending-sync (R8-16, `native.auth.retry`, not reached): this state needs a
+  failed token refresh with a stored session
+  (`NativeAuthPresenter.cs:94-106`). With a valid access token an offline
+  launch goes to the dashboard pending state instead. It needs an expired
+  token to capture.
+- Register and Onboarding (R8-15, app-owned, fixed; runtime-checked on `.31`):
+  two isolated accounts were made through the app Register flow (see
+  `.squad/test-accounts.md`). Their emails are malformed because a field kept
+  text from an earlier attempt; the client and the API accept an email with
+  more than one "@" (backend validation gap, out of scope). Onboarding fixes
+  against `Features/Onboarding/OnboardingView.cs`: the heading is on the page
+  (no card) and the welcome heading is centred (`Heading()`); the intro is
+  Body2 Secondary (`NativeForm.Notice`, not an error); the step dots have
+  spacing 4 (`StepDots`); Back and Next are a centred pair with ItemGap
+  spacing. Pairs for steps 0-5: `r8-reset/pair-ob-0..5.png`. Reference-render
+  divergences, which follow the source and need Captain's acceptance: the
+  source centres Get Started and Create Starter Content (`CenteredRow`), and
+  refiso draws them leading; the source centres the Back/Next pair, and
+  refiso spreads it across the row. The pairs stop before the finish step,
+  so no starter content was made.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit
 "build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.
