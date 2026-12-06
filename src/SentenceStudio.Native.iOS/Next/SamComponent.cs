@@ -241,6 +241,7 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
     private static TextField Field(string key, string placeholder, string value, Action<string> changed,
         bool enabled = true) => new(key)
     {
+        LineHeight = NextStyle.InputLineHeight,
         Placeholder = placeholder,
         AccessibilityText = placeholder,
         Value = value,
@@ -261,27 +262,48 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
         AlertBox(style, id, [style.Text(id + ".text", message, SourceTextRole.Body2,
             color: AlertText(style, NativeMessageKind.Info))], NativeMessageKind.Info);
 
-    // Source SourceUiStyle.TextLinkButton: a glyph and a caption title in the link colour, as wide
-    // as its label.
+    // Source SourceUiStyle.TextLinkButton (SourceUiStyle.cs:243-275), base themes: the Button role in
+    // TertiaryText, the title underlined except in sketchy, the glyph at the title size, spacing 4 and
+    // the minimum touch height. A full-width link is padded 6/16 and centred; otherwise the second
+    // WithPadding replaces the first, so it is padded 6/0 and as wide as its label.
     private static Button LinkButton(NextStyle style, string id, string title, string symbol, Action action,
-        bool enabled = true) => new(id)
+        bool enabled = true, bool fillsWidth = false)
     {
-        Style = "plain",
-        IsEnabled = enabled,
-        AccessibilityText = title,
-        Action = action,
-        Children =
-        [
-            new HStack(id + ".label")
-            {
-                Children =
-                [
-                    NextStyle.Glyph(id + ".icon", symbol, NextRoles.Primary, 13),
-                    style.Text(id + ".title", title, SourceTextRole.Caption1, NextTextTone.Primary),
-                ],
-            },
-        ],
-    };
+        var text = style.Text(id + ".title", title, SourceTextRole.Button, NextTextTone.Tertiary,
+            underline: style.Appearance.Selection.ThemeId != "sketchy");
+        return new(id)
+        {
+            Style = "plain",
+            IsEnabled = enabled,
+            AccessibilityText = title,
+            Action = action,
+            MinHeight = SourceUiLayout.MinimumTouchHeight,
+            Children =
+            [
+                new Surface(id + ".label")
+                {
+                    FlexibleWidth = fillsWidth,
+                    MinHeight = SourceUiLayout.MinimumTouchHeight,
+                    PaddingTop = 6,
+                    PaddingBottom = 6,
+                    PaddingLeading = fillsWidth ? 16 : 0,
+                    PaddingTrailing = fillsWidth ? 16 : 0,
+                    Children =
+                    [
+                        new HStack(id + ".row")
+                        {
+                            Spacing = 4,
+                            Children =
+                            [
+                                NextStyle.Glyph(id + ".icon", symbol, NextRoles.Tertiary, text.Size),
+                                text,
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+    }
 
     private static FitStack Row(string key, params Element[] children) =>
         new(key) { Spacing = 8, Children = children };
@@ -359,7 +381,7 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
             parts.Add(LinkButton(style, $"native.sam.evidence.toggle.{index}",
                 Text(expanded ? "Coach_HideEvidence" : "Coach_ViewEvidence"),
                 expanded ? "chevron.up" : "chevron.down",
-                () => controller.SamAct(sam => sam.ToggleEvidence(entryId))));
+                () => controller.SamAct(sam => sam.ToggleEvidence(entryId)), fillsWidth: true));
             if (expanded)
                 parts.Add(Evidence(style, entry, index));
         }
@@ -1105,6 +1127,7 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
         var usable = ComposerUsable(state);
         var field = new TextField("native.sam.composer")
         {
+            LineHeight = NextStyle.InputLineHeight,
             Placeholder = Text("Coach_ComposerPlaceholder"),
             Value = state.Draft,
             IsEnabled = usable,

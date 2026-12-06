@@ -123,7 +123,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     internal StyledText Text(string key, string value, SourceTextRole role,
         NextTextTone tone = NextTextTone.Body, bool heading = false, bool strong = false,
         SourceColorPair? color = null, string speechLanguage = "", bool strikethrough = false,
-        int lineLimit = 0, string accessibilityText = "")
+        int lineLimit = 0, string accessibilityText = "", bool underline = false)
     {
         var metrics = SourceUiTypography.For(role, viewportWidth,
             appearance.Selection.FontScale, appearance.Selection.ThemeId);
@@ -141,6 +141,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             ColorDark = colors.Dark,
             SpeechLanguage = speechLanguage,
             Strikethrough = strikethrough,
+            Underline = underline,
             LineLimit = lineLimit,
             AccessibilityText = accessibilityText,
         };
