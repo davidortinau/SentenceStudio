@@ -202,6 +202,7 @@ internal static class NextActivityParts
         Action submit, bool enabled, bool focused, Action<bool> focusChanged, string speechLanguage = "ko-KR") =>
         new(id)
         {
+            LineHeight = NextStyle.InputLineHeight,
             Placeholder = placeholder,
             AccessibilityText = placeholder,
             Value = value,

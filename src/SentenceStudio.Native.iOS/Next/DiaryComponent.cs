@@ -366,11 +366,12 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
     private TextEditor EditorField(NativeDiaryEditorState editor, NextStyle style)
     {
         var placeholder = Text(NativeDiaryText.EditorPlaceholder);
-        // Waits for Next runtime: a font size (and the 1.5 line height) on TextEditor, so the
-        // -/+ buttons resize the diary text (Features/Activities/DiaryScreen.cs:320-321). The size
-        // label and the stored preference change; the text keeps the input role size.
+        // Waits for Next runtime: a font size on TextEditor, so the -/+ buttons resize the diary
+        // text (Features/Activities/DiaryScreen.cs:320-321). The size label and the stored
+        // preference change; the text keeps the input role size. The 1.5 line height is set.
         return new TextEditor(NativeDiaryAccess.Input)
         {
+            LineHeight = NextStyle.InputLineHeight,
             AccessibilityText = placeholder,
             Placeholder = placeholder,
             Value = editor.Content,

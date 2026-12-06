@@ -118,6 +118,7 @@ internal sealed class HowDoYouSayComponent : Component, INextActivity
         var label = string.Format(CultureInfo.CurrentCulture, Text(NativeHowDoYouSayText.EnterPhrase), language);
         var field = new TextField(NativeHowDoYouSayAccess.Input)
         {
+            LineHeight = NextStyle.InputLineHeight,
             Placeholder = Text(NativeHowDoYouSayText.TypePhrase),
             AccessibilityText = label,
             Value = state.Input,

@@ -517,6 +517,7 @@ internal sealed class SceneComponent : Component, INextActivity
             [
                 style.InputBox("native.scene.input.box", new TextField(NativeSceneAccess.Input)
                 {
+                    LineHeight = NextStyle.InputLineHeight,
                     Placeholder = Text(NativeSceneText.DescribeWhatYouSee),
                     AccessibilityText = Text(NativeSceneText.DescribeWhatYouSee),
                     Value = _presenter.State.Draft,
@@ -588,6 +589,7 @@ internal sealed class SceneComponent : Component, INextActivity
                 [
                     style.InputBox("native.scene.gallery.url.box", new TextField(NativeSceneAccess.GalleryUrl)
                     {
+                        LineHeight = NextStyle.InputLineHeight,
                         Placeholder = Text(NativeSceneText.PasteImageUrl),
                         AccessibilityText = Text(NativeSceneText.PasteImageUrl),
                         Value = _presenter.State.Gallery?.NewImageUrl ?? string.Empty,

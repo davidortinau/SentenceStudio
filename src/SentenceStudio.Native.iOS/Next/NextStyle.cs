@@ -396,8 +396,15 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
             ShadowY = hardShadow ? 3 : 0,
             FontSize = metrics.Size,
             FontWeight = appearance.FontWeight(metrics.Weight),
+            LineHeight = metrics.LineHeight,
         };
     }
+
+    /// <summary>
+    /// Source SourceUiStyle.Input, TextInput and ComposerField line height
+    /// (SourceUiTypography Input role, SourceUiStyle.cs:536-537,566-567).
+    /// </summary>
+    internal const double InputLineHeight = 1.5;
 
     /// <summary>
     /// Source NativeForm.Editor: a TextEditor at least <paramref name="rows"/> lines of the input

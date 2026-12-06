@@ -449,6 +449,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
         {
             children.Add(new TextField(NativeAccess.QuizAnswer)
             {
+                LineHeight = NextStyle.InputLineHeight,
                 Placeholder = Text(correcting ? NativeText.CorrectionRequired : NativeText.AnswerRequired),
                 Value = controller.QuizAnswer,
                 Changed = controller.ChangeQuizAnswer,
@@ -520,6 +521,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                 },
                 new TextField(sentence.AccessibilityId)
                 {
+                    LineHeight = NextStyle.InputLineHeight,
                     Placeholder = Text("VocabQuiz_SentencePlaceholder"),
                     Value = controller.SentenceInput,
                     Changed = controller.ChangeSentenceInput,

@@ -480,6 +480,7 @@ internal sealed class ConversationComponent : Component, INextActivity
         var placeholder = Text(NativeConversationText.TypeMessage);
         var field = new TextField(NativeConversationAccess.Input)
         {
+            LineHeight = NextStyle.InputLineHeight,
             Placeholder = placeholder,
             Value = _typed,
             IsEnabled = state.CanEdit,
