@@ -26,10 +26,10 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.28.nupkg`
-(runtime commit `d3fc7ab`). Its SHA-256 is
-`4647d4228fd918d60e92ad9594195dbd650476c4f0052efbeedf900ab7b4f281`.
-Status on `.28`: progress — not accepted.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.29.nupkg`
+(runtime commit `3b5441b`). Its SHA-256 is
+`a87422f2544c040af2624a40343688d3b59ef42e25125d3c8243ce222f4765fd`.
+Status on `.29`: progress — not accepted.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -343,6 +343,28 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   simulator found every segment of the three pickers by
   `segmentedControls[key].buttons`, selected a second segment, and restored
   the original value. VoiceOver itself is not checked.
+- Line height on iOS 26 (F-27): closed in `.29` (runtime commit `3b5441b`).
+  `StyledText.LineHeight` now sets the line height as the released bridge
+  does, so one-line text with `LineHeight` > 1 is taller. No app change: every
+  role already sets `LineHeight` (`Next/NextStyle.cs`, `Text`). On the phone
+  simulator the Sign In heading baselines moved by 2 px (at 3x) to the
+  refiso positions; Dashboard and Voice & Quiz captions match refiso. Evidence
+  is kept outside the repo (session evidence `r7-29`). Progress — not accepted.
+- Toggle switch does not change on a short tap (R4-1): not a runtime gap. A
+  switch needs a 0.1-0.15 s press or an XCUITest `.tap()`. Captures now use a
+  0.12 s press; on `.29` the Voice & Quiz Audio toggle turned on and was
+  restored. Capture-procedure item, closed.
+- Eye icon on Sign In: the glyph already uses the Primary role
+  (`NextStyle.Glyph` default and the button tint,
+  `Next/AccountComponents.cs:80-96`). Position is open and needs a decision.
+  The source (`Features/Authentication/SignInView.cs:128-150`) puts the show/hide
+  button at the row end. The refiso capture shows it in the middle of the row,
+  after a truncated placeholder, which is an old-bridge layout result. Next
+  puts it at the row end. A probe with a fixed-size field reproduced the refiso
+  position, but a long password then overflowed the row, so the app keeps the
+  source layout.
+- The hidden `SecureField` is visible in the accessibility tree (R4-2): runtime
+  limitation, open, in the runtime queue.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit
 "build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.
