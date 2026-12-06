@@ -392,10 +392,16 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   source layout.
 - The hidden `SecureField` is visible in the accessibility tree (R4-2): closed
   in `.30`. An XCUITest probe found one `native.auth.password` element, a
-  `TextField`, after the reveal, and the typed value was kept. iOS shows
-  "Save Password?" after the full sign-out, type and reveal flow in Next
-  (2/2) and in refiso (2/2). It is iOS AutoFill behavior that the reference
-  also has, not a Next regression. No prompt appeared after sign-in.
+  `TextField`, after the reveal, and the typed value was kept.
+- "Save Password?" after Show (R8-5): open runtime regression in `.30`. The
+  check "no prompt after reveal" fails. After sign-out, type and reveal, iOS
+  showed the prompt in Next in 2 of 3 runs (the first run did not show it)
+  and in refiso in 2 of 2 runs. Since `.7` Next did not show it (see the `.7`
+  `SecureField` item above). The `.30` R4-2 fix swaps the filled `SecureField`
+  for a `TextField` (runtime `Views.g.swift:483-495`), and iOS AutoFill reads
+  the removed secure field as a submitted password. The app cannot fix it
+  without removing the source `password` content type. No prompt appeared
+  after sign-in. Sent to the runtime session.
 - Sam link buttons (R8-1, app-owned): copy, report and the evidence toggle now
   follow the source `TextLinkButton` (`Styling/SourceUiStyle.cs:243-275`) in
   the base themes: Button role in TertiaryText, underlined except in sketchy,
