@@ -105,11 +105,10 @@ simulator was set back to Seoul Pop, Dark, 100%.
 Sam Notices (found in the notices port, `0.2.0-next.20261204.17`; markers
 "Waits for Next runtime" in the code):
 
-1. Bell badge. Source `Features/Sam/NoticesView.cs` `Bell` uses
-   `.WithBadge(unread)`. Next `ActionButton` and `ToolbarItem` have no badge,
-   so the unread count is only in the bell title (spoken name) and on the Sam
-   tab (`Next/SamComponent.cs:109`). Need: `ActionButton.BadgeCount` or
-   `ToolbarItem.BadgeCount` (0 or less hides, as `Tab.BadgeCount`).
+1. Bell badge: closed in `.32`. Source `Features/Sam/NoticesView.cs` `Bell`
+   uses `.WithBadge(unread)`. `.32` adds `ActionButton.BadgeCount`; the bell
+   and the Sam entry pass the unread count (see R8-11). A badge above 0 is not
+   runtime-checked yet.
 2. Toast single tap. Source `OpenNoticesFromToast` opens the notifications on a
    tap. Next `Toast` has only `Dismissed`, `DoubleTapped` and `SwipeSelected`
    (`Next/NextAppComponent.cs:163`). The code takes a `Dismissed` reason
@@ -454,7 +453,8 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   reported "not opened" because `native.diary.editor` was missing from the
   tree (see R8-6).
 - Toast replaces the page identifier (R8-6): runtime fix in `.31`, app
-  change applied, runtime check blocked. `.31` no longer puts the toast key on
+  change applied, Diary identifier check passed on `.31`; the visible toast
+  and the other toast wrappers are still unchecked. `.31` no longer puts the toast key on
   the page, and `BottomInset` has an `Identifier` that names the content and
   the bar together. The Diary list toast now has its own key, so the list
   keeps `native.diary.list`. The viewer scroll carries `native.diary.viewer`
@@ -600,12 +600,26 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   100 s neither app showed a notice. With no unread notice, both apps show
   no badge on the tab, the entry and the bell (`r8-32/pair-b-*.png`).
   Earlier evidence: `r8-31-runtime/pair-r811-*.png`, `r811-next`, `r811s-*`.
+  The fresh review of the `.32` range found that Study's Minimal Pairs page
+  (an activity in the source, `ApplicationScene.Activities.cs:91`) and its
+  child (`:217`), and the Library pairs child (`ApplicationScene.Library.cs:433`),
+  had no entry. They now use `WithSamEntry`. Check: the Study pairs page,
+  the Study create page and the Library create page have `native.sam.toolbar`
+  in Next and refiso (`r8-32r/m-pairs/m-{1,2,3}-*-pair.png`). On the empty
+  create page, Next dims Create, as the source does
+  (`MinimalPairsScreen.cs:458`, `CanCreate`); the old bridge does not dim the
+  toolbar button. This is a reference-render difference. The import word page
+  (`ApplicationScene.Import.cs:108`) is not ported yet (see the open import
+  word gap).
 - List row surface (R8-9, app-owned, fixed): the source `ThemedList` and
   `BrowserPage.NativeList` use `ListRowSurface`, which is the page background
   (`SourceUiStyle.cs:110-113`, `BrowserPage.cs:310-337`); `GroupedForm` keeps
   `CardSurface`. Next now uses the Page row background on the Vocabulary,
   Resources, Skills and Minimal pairs lists, the ChooseOwn resource and skill
-  selectors and the resource quick-add sheet. Forms and the bulk sheet keep
+  selectors, the resource quick-add sheet and the Vocabulary filter chooser
+  (`VocabularyListView.cs:370`; found by the `.32` range review; not
+  runtime-checked, because the chooser opens only for a filter with more than
+  30 values and the test account has none). Forms and the bulk sheet keep
   Card. Same-state pairs (Next left, refiso right) for Resources, Vocabulary,
   Skills, Minimal pairs and both selectors: the row colour matches on all
   (sampled pixels equal). Evidence: `r8-31-runtime/pair-r89-*.png`,

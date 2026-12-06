@@ -272,11 +272,15 @@ internal sealed class NextAppComponent : Component, IDisposable
         var pairsChild = pairsOpen && _controller.HasPairsChild;
         if (pairsOpen)
         {
-            page = new ComponentHost("native.study.minimalpairs.host", _pairsList);
+            // Source: Study's Minimal Pairs is an activity page, so it and its child carry Sam's
+            // entry (ApplicationScene.Activities.cs:91,217).
+            page = WithSamEntry("native.study.minimalpairs.sam",
+                new ComponentHost("native.study.minimalpairs.host", _pairsList));
             if (pairsChild)
-                child = _controller.PairsState.Page == NativeMinimalPairsPage.Create
-                    ? new ComponentHost("native.study.minimalpairs.create.host", _pairCreate)
-                    : new ComponentHost("native.study.minimalpairs.session.host", _pairSession);
+                child = WithSamEntry("native.study.minimalpairs.child.sam",
+                    _controller.PairsState.Page == NativeMinimalPairsPage.Create
+                        ? new ComponentHost("native.study.minimalpairs.create.host", _pairCreate)
+                        : new ComponentHost("native.study.minimalpairs.session.host", _pairSession));
         }
         var logOpen = page is null && _controller.ActivityLog is not null;
         if (logOpen)
@@ -469,10 +473,12 @@ internal sealed class NextAppComponent : Component, IDisposable
         {
             place = LibraryPlace.Pairs;
             path.Add(new ComponentHost("native.minimalpairs.host", _pairsList));
+            // Source ApplicationScene.Library.cs:433: the pairs child page carries Sam's entry.
             if (pairsChild)
-                path.Add(_controller.PairsState.Page == NativeMinimalPairsPage.Create
-                    ? new ComponentHost("native.minimalpairs.create.host", _pairCreate)
-                    : new ComponentHost("native.minimalpairs.session.host", _pairSession));
+                path.Add(WithSamEntry("native.minimalpairs.child.sam",
+                    _controller.PairsState.Page == NativeMinimalPairsPage.Create
+                        ? new ComponentHost("native.minimalpairs.create.host", _pairCreate)
+                        : new ComponentHost("native.minimalpairs.session.host", _pairSession)));
         }
         else if (vocabulary is not null)
         {

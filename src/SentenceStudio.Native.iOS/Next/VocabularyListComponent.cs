@@ -610,8 +610,9 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                         TitleDisplayMode = "inline",
                         BackgroundLight = NextRoles.Page,
                         BackgroundDark = NextRoles.Page,
-                        RowBackgroundLight = NextRoles.Card,
-                        RowBackgroundDark = NextRoles.Card,
+                        // Source BrowserPage.NativeList: ListRowSurface, the page colour (R8-9).
+                        RowBackgroundLight = NextRoles.Page,
+                        RowBackgroundDark = NextRoles.Page,
                         Title = text(filter.LabelKey),
                         // Source Views.Searchable "native.vocabulary.chooser.search".
                         SearchEnabled = true,
