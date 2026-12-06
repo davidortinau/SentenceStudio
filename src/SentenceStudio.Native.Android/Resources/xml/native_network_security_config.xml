@@ -3,5 +3,8 @@
   <base-config cleartextTrafficPermitted="false" />
   <domain-config cleartextTrafficPermitted="true">
     <domain>10.0.2.2</domain>
+    <!-- A phone on USB reaches the Mac's local API through adb reverse (AndroidDebugHttp). -->
+    <domain>127.0.0.1</domain>
+    <domain>localhost</domain>
   </domain-config>
 </network-security-config>

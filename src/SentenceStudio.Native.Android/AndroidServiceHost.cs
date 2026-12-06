@@ -236,9 +236,9 @@ internal sealed class AndroidServiceHost : IDisposable
                 "Native API URL must be an absolute root URL without credentials or query.");
 #if DEBUG
         if (uri.Scheme is not ("http" or "https")
-            || uri.Scheme == "http" && uri.Host != "10.0.2.2")
+            || uri.Scheme == "http" && !AndroidDebugHttp.IsAllowedHost(uri.Host))
             throw new InvalidOperationException(
-                "Debug HTTP must target the Android emulator's isolated host alias.");
+                "Debug HTTP must target the emulator's host alias or the phone's loopback (adb reverse).");
 #else
         if (uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("Native Release requires an HTTPS API URL.");
