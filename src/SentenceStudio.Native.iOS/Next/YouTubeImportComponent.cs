@@ -103,20 +103,12 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
     internal static Section? MessageBanners(NextApplicationController controller, string prefix,
         System.Collections.Immutable.ImmutableArray<NativeMessage> messages, Action dismiss, Func<string, string> text)
     {
-        var banners = NativeMessages.Banners(messages);
-        if (banners.IsEmpty)
-            return null;
-        var rows = new List<Element>();
-        for (var index = 0; index < banners.Length; index++)
-            rows.Add(controller.Style.Alert($"{prefix}.message.{index}", banners[index].Format(text),
-                banners[index].Kind, compact: true));
-        rows.Add(new ActionButton(prefix + ".message.dismiss")
-        {
-            Title = text("Common_Dismiss"),
-            Symbol = "xmark",
-            Action = dismiss,
-        });
-        return new Section(prefix + ".messages") { Children = [.. rows] };
+        // Source SourceUiMessages.MessageBanners: kind icon, compact text, one xmark dismiss.
+        return NextActivityParts.Banners(prefix + ".message.banners", prefix + ".message",
+                NativeMessages.Banners(messages), controller.Style, dismiss, prefix + ".message.dismiss",
+                text("Common_Close")) is { } banners
+            ? new Section(prefix + ".messages") { Children = [banners] }
+            : null;
     }
 
     // Source: the tab group (selected filled); the system segmented control.

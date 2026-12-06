@@ -335,7 +335,11 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   on its Form (`VocabularyWordComponent.cs:49,63`). Check on `.32`, same
   steps as below: after Back, Next and refiso both keep the bar minimized (2
   tab bar buttons). Pairs: `r8-32/pair-r82b-v-{2-scrolled,3-pushed,4-back}.png`,
-  bar notes `r8-32/v-{next,refiso}/v-*-bar.txt`. Earlier result: the `.31` check ran on the phone simulator with Jayne
+  bar notes `r8-32/v-{next,refiso}/v-*-bar.txt`. Rechecked on the 1d21dc31
+  binary: the same result (both 2 buttons, frame 0,791,402,83, after Back);
+  pairs `r8-32c/pair-r82-v-{2-scrolled,3-pushed,4-back}.png`. The probe assert
+  "tab bar still minimized after Back" expects the pre-R8-2 behavior and is
+  stale. Earlier result: the `.31` check ran on the phone simulator with Jayne
   signed in to both apps. Library > Vocabulary, two swipes up (the bar
   minimizes), tap a word, then Back. refiso keeps the bar minimized (2 tab
   bar buttons); Next `.31` expands it (4 buttons). Evidence:
@@ -611,6 +615,23 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   toolbar button. This is a reference-render difference. The import word page
   (`ApplicationScene.Import.cs:108`) is not ported yet (see the open import
   word gap).
+  Order rechecked on the 1d21dc31 binary: Scene has Back, Gallery (268.7)
+  then Sam (331.7); Translation has Back then Sam (341.7); the frames are
+  the same in Next and refiso. Pairs `r8-32c/pair-r811-{scene,translation}.png`.
+- Message banners (R8-15, app-owned, fixed, found in the R8-11 Scene pair):
+  the source `SourceUiMessages.MessageBanners` draws each error or warning
+  with the kind icon and Body2 text, and one `xmark` dismiss
+  (`Styling/SourceUiMessages.cs:33-53,89-111`). Next Scene drew the alert
+  without the icon in Body1; Minimal Pairs drew coloured text and a titled
+  Dismiss button; Import and YouTube (import and channel) drew the alert
+  without the icon and a titled Dismiss button. All four now use
+  `NextActivityParts.Banners`, as the other activities do. Runtime check on
+  Scene (no images): icon, text and dismiss frames are the same as refiso
+  (`r8-32c/pair-scene-banner-fixed.png`, `k2-next`). Not runtime-checked:
+  Minimal Pairs, Import and YouTube banners (no state with this account
+  shows one). Open: the source Import and YouTube banners are in an
+  elevated card (padding 8, radius 8; `ImportContentView.cs:161`); Next
+  keeps them in a form Section.
 - List row surface (R8-9, app-owned, fixed): the source `ThemedList` and
   `BrowserPage.NativeList` use `ListRowSurface`, which is the page background
   (`SourceUiStyle.cs:110-113`, `BrowserPage.cs:310-337`); `GroupedForm` keeps

@@ -224,33 +224,10 @@ internal sealed class SceneComponent : Component, INextActivity
     }
 
     // Source MessageBanners: errors and warnings on their alert surfaces with one Dismiss.
-    private Element? Notices(NativeSceneState state, NextStyle style, string prefix)
-    {
-        var banners = NativeMessages.Banners(state.Notices);
-        if (banners.IsEmpty)
-            return null;
-        var rows = new List<Element>();
-        for (var index = 0; index < banners.Length; index++)
-            rows.Add(style.Alert($"{NativeSceneAccess.Notice}.{index}", banners[index].Format(Text),
-                banners[index].Kind, compact: true));
-        return new Surface(prefix + ".notices")
-        {
-            Axis = "horizontal",
-            Spacing = 8,
-            FlexibleWidth = true,
-            Children =
-            [
-                new Surface(NativeSceneAccess.Notices) { Spacing = 6, FlexibleWidth = true, Children = [.. rows] },
-                new Button(NativeSceneAccess.DismissNotices)
-                {
-                    Style = "plain",
-                    AccessibilityText = Text(NativeSceneText.Dismiss),
-                    Action = () => Fire(_presenter.DismissNoticesAsync),
-                    Children = [new Symbol(NativeSceneAccess.DismissNotices + ".symbol") { Name = "xmark", ImageScale = NextStyle.SourceImageScale }],
-                },
-            ],
-        };
-    }
+    private Element? Notices(NativeSceneState state, NextStyle style, string prefix) =>
+        NextActivityParts.Banners(prefix + ".notices", NativeSceneAccess.Notice, NativeMessages.Banners(state.Notices),
+            style, () => Fire(_presenter.DismissNoticesAsync), NativeSceneAccess.DismissNotices,
+            Text(NativeSceneText.Dismiss));
 
     // Source scene image card: the image at most 400 high (object-fit contain), padded 8.
     private Surface SceneImage(NativeSceneState state, NextStyle style, bool wide)

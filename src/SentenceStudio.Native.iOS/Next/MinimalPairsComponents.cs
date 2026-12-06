@@ -23,25 +23,12 @@ internal static class MinimalPairsParts
     {
         if (state.Notices.IsDefaultOrEmpty)
             return null;
-        var style = controller.Style;
-        var children = new List<Element>();
-        var banners = NativeMessages.Banners(state.Notices);
-        for (var index = 0; index < banners.Length; index++)
-        {
-            var banner = banners[index];
-            var line = style.Text($"{NativeMinimalPairsAccess.Notice}.{index}", banner.Format(Text),
-                SourceTextRole.Body1, banner.IsError ? NextTextTone.Danger : NextTextTone.Warning);
-            children.Add(line);
-        }
-        if (banners.Length > 0)
-            children.Add(new ActionButton(NativeMinimalPairsAccess.DismissNotices)
-            {
-                Title = Text(NativeMinimalPairsText.Dismiss),
-                Symbol = "xmark",
-                Action = () => controller.RunPairs((presenter, token) => presenter.DismissNoticesAsync(token)),
-            });
-        return children.Count == 0 ? null
-            : new Section(NativeMinimalPairsAccess.Notices) { Children = [.. children] };
+        return NextActivityParts.Banners(NativeMinimalPairsAccess.Notices + ".banners", NativeMinimalPairsAccess.Notice,
+                NativeMessages.Banners(state.Notices), controller.Style,
+                () => controller.RunPairs((presenter, token) => presenter.DismissNoticesAsync(token)),
+                NativeMinimalPairsAccess.DismissNotices, Text(NativeMinimalPairsText.Dismiss)) is { } banners
+            ? new Section(NativeMinimalPairsAccess.Notices) { Children = [banners] }
+            : null;
     }
 
     /// <summary>

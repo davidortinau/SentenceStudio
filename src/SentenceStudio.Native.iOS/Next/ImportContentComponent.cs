@@ -77,27 +77,12 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
         controller.Style.MessageToast(Prefix + ".toast", controller.ImportToast, controller.CloseImportToast, page);
 
     // Source Messages: errors and warnings on their alert surfaces with one Dismiss.
-    private Section? Banners(ImportContentCoordinator import, Func<string, string> text)
-    {
-        var banners = NativeMessages.Banners(import.Messages);
-        if (banners.IsEmpty)
-            return null;
-        var rows = new List<Element>();
-        for (var index = 0; index < banners.Length; index++)
-            rows.Add(controller.Style.Alert($"{Prefix}.message.{index}", banners[index].Format(text),
-                banners[index].Kind, compact: true));
-        rows.Add(new ActionButton(Prefix + ".message.dismiss")
+    private Section? Banners(ImportContentCoordinator import, Func<string, string> text) =>
+        YouTubeImportComponent.MessageBanners(controller, Prefix, import.Messages, () =>
         {
-            Title = text("Common_Dismiss"),
-            Symbol = "xmark",
-            Action = () =>
-            {
-                import.DismissMessages();
-                controller.RefreshImport();
-            },
-        });
-        return new Section(Prefix + ".messages") { Children = [.. rows] };
-    }
+            import.DismissMessages();
+            controller.RefreshImport();
+        }, text);
 
     // ---------------------------------------------------------------- wizard (source steps 1-6)
 
