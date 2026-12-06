@@ -329,10 +329,14 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   An XCUITest probe on the phone simulator: after a scroll minimizes the bar
   on the Library list, a push to Vocabulary and a push to Voice & Quiz show
   the expanded bar. On Voice & Quiz the bar does not minimize in Next or in
-  refiso, so that page no longer shows the symptom. Closed in `.30`.
-  New difference (R8-2, minor): after Library > Vocabulary > Back, refiso
-  keeps the bar minimized and Next `.30` expands it. The released evidence
-  shows expansion on a new page; the source sets only `OnScrollDown`.
+  refiso, so that page no longer shows the symptom. R3-2 (the carry-over on
+  a navigation push) is closed in `.30`; the evidence is the r32 probe pair.
+- Tab bar expands after Back (R8-2, open, runtime-owned, minor): this is a
+  separate item, not part of R3-2. After Library > Vocabulary > Back, refiso
+  keeps the bar minimized and Next `.30` expands it. It is a side effect of
+  the `.30` expand-on-navigation change, which also runs on a pop. The
+  released evidence shows expansion only on a new page, and the source sets
+  only `OnScrollDown`. No app control; it is in the runtime queue.
 - Named segmented pickers became one accessibility element (R4-3, `.25`;
   closed in `.27`): `AccessibilityText` on a model that is not in the runtime's
   `isControl` list adds `.accessibilityElement(children: .combine)`
@@ -403,9 +407,21 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   a fixed-size glyph, spacing 4 and the minimum touch height. The evidence
   toggle fills the width, centred, padded 6/16; copy and report are as wide as
   their label, padded 6/0 (the second source `WithPadding` replaces the
-  first). Code check only: Sam is not offered on the isolated API. Open
-  limitation: the brite and sketchy border, corners, hard shadow and 6/16
-  padding inside the border are not drawn in Next.
+  first). Runtime check: Sam was enabled for the isolated test account only
+  (a local API user-secret cohort entry, reversible), and the question "When
+  did I last practice?" gave a reply with evidence in both apps. XCUITest
+  pairs at the default text size and at accessibility-extra-large: copy and
+  report match the refiso labels, underline, colour and glyph size, and the
+  glyph keeps its fixed size at AX-XL. The evidence toggle is centred and
+  full width in both apps (frame 346 x 44 pt at x 28); it opens the same
+  "Why this" card. Frames differ by less than 2 pt. Closed for the base
+  theme (progress — not accepted). Two notes: evidence is kept in client
+  memory only, so after a relaunch the toggle is not shown in either app;
+  and with an empty composer the Next send arrow is dimmed and the refiso
+  arrow is white. The source is a disabled Bootstrap button, which dims
+  (`UI/Shared/Coach/CoachComposer.razor:33`), so Next follows the source and
+  refiso differs. Open limitation: the brite and sketchy border, corners,
+  hard shadow and 6/16 padding inside the border are not drawn in Next.
 - Sam tab when Sam is not available: refiso shows the alert; Next shows the
   Notifications sheet with the reason row. Both follow the same source rule
   (`App/ApplicationController.Library.cs:585-597`,
