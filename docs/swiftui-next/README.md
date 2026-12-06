@@ -393,15 +393,10 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
 - The hidden `SecureField` is visible in the accessibility tree (R4-2): closed
   in `.30`. An XCUITest probe found one `native.auth.password` element, a
   `TextField`, after the reveal, and the typed value was kept.
-- "Save Password?" after Show (R8-5): open runtime regression in `.30`. The
-  check "no prompt after reveal" fails. After sign-out, type and reveal, iOS
-  showed the prompt in Next in 2 of 3 runs (the first run did not show it)
-  and in refiso in 2 of 2 runs. Since `.7` Next did not show it (see the `.7`
-  `SecureField` item above). The `.30` R4-2 fix swaps the filled `SecureField`
-  for a `TextField` (runtime `Views.g.swift:483-495`), and iOS AutoFill reads
-  the removed secure field as a submitted password. The app cannot fix it
-  without removing the source `password` content type. No prompt appeared
-  after sign-in. Sent to the runtime session.
+- "Save Password?" after Show (R8-5): not a defect. After sign-out, type and
+  reveal, iOS AutoFill shows the prompt in Next (2 of 3 runs) and in refiso
+  (2 of 2 runs). It is iOS behavior, and the released app shows it too, so
+  this is parity. Captain's decision; closed.
 - Sam link buttons (R8-1, app-owned): copy, report and the evidence toggle now
   follow the source `TextLinkButton` (`Styling/SourceUiStyle.cs:243-275`) in
   the base themes: Button role in TertiaryText, underlined except in sketchy,
@@ -418,6 +413,43 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   the notices open alone; with none, the alert. The Next copy has a "Synced"
   notice and the refiso copy has none, so this is a data-state difference,
   not a code difference.
+- Diary today card height (R8-4, app-owned): the source draws every Diary
+  symbol as a plain `Views.Image`, which the old shim scales large. Next drew
+  them at the default (medium) scale. `DiaryComponent.SourceIcon` now sets
+  `ImageScale = NextStyle.SourceImageScale` on the Diary glyphs and on the
+  feedback symbol. At accessibility-extra-large, in the same state
+  ("Continue today's entry. 0 words"), the card is 238.7 pt in Next and
+  236.7 pt in refiso; the glyphs (53 x 53, chevron 24.3 x 42.7) and the label
+  x position (106) match. The remaining 2 pt comes from text frames
+  (1-1.3 pt each). The earlier 335/432.7 pt numbers came from two different
+  states. Progress — not accepted.
+- Diary editor on the first tap (R8-4): not a defect. Next and refiso both
+  open the editor on the first tap at accessibility-extra-large. The probe
+  reported "not opened" because `native.diary.editor` was missing from the
+  tree (see R8-6).
+- Toast replaces the page identifier (R8-6): open runtime gap. The runtime
+  toast container sets its key as the accessibility identifier and replaces
+  the identifier of the page inside it, so the source page IDs
+  `native.diary.list`, `native.diary.editor` and `native.diary.viewer`
+  (`docs/feature-map.md`) were missing. App workaround: the list toast uses
+  the list key, and the child page keeps a constant toast key (a changed
+  component root key is not shown, `Reconciler.cs:125`) and puts the page ID
+  on the content surface. The other toast wrappers (Minimal Pairs, Import,
+  Scene) are not checked yet.
+  Remaining difference: the source `native.diary.editor` contains the body
+  and the editor bar (`DiaryScreen.cs:289-293`). In Next the bar is the pinned
+  `BottomInset` child, which the runtime names `native.diary.child.inset`
+  (`Views.g.swift:5120-5127`), so the editor ID covers only the body. Needs a
+  runtime way to name the inset container.
+- Button symbols in Diary (R8-8): open runtime gap. New prompt, font -/+,
+  Save and Get feedback use plain `Views.Image` symbols in the source
+  (`DiaryScreen.cs:363-364,416,426,450-451,547`), which the old shim scales
+  large. `ActionButton` has no `ImageScale`, so these symbols are drawn at the
+  default scale.
+- Symbol scale on other pages (R8-7): open, shared owner. About 68 other
+  `NextStyle.Glyph` callers use the default scale. Where the source uses a
+  plain `Views.Image` with no fixed size, the source symbol is large. A change
+  of the `Glyph` default needs a recapture of every page that uses it.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit
 "build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.

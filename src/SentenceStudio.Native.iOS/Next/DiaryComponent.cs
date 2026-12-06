@@ -167,7 +167,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
                     PaddingTrailing = 24,
                     Children =
                     [
-                        NextStyle.Glyph(NativeDiaryAccess.Empty + ".icon", "book.closed", NextRoles.Secondary),
+                        SourceIcon(NativeDiaryAccess.Empty + ".icon", "book.closed", NextRoles.Secondary),
                         style.Text(NativeDiaryAccess.Empty + ".text", Text(NativeDiaryText.EmptyState),
                             SourceTextRole.Body2, NextTextTone.Secondary),
                     ],
@@ -175,8 +175,15 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
         }
         var page = NextActivityParts.Page(NativeDiaryAccess.List, "native.diary.list.content",
             Text(NativeDiaryText.Title), items, style);
-        return WithToast("native.diary.toast", page, style);
+        // The runtime Toast sets its key as the identifier over the page's own key, so the toast
+        // carries the source page identifier (DiaryScreen.cs:184).
+        return WithToast(NativeDiaryAccess.List, page, style);
     }
+
+    // Source DiaryScreen draws every symbol as a plain Views.Image, which the old shim scales
+    // large at the body font (SwiftUINode.swift:2082-2090).
+    private static Symbol SourceIcon(string key, string name, string role = NextRoles.Primary) =>
+        NextStyle.Glyph(key, name, role, imageScale: NextStyle.SourceImageScale);
 
     private Button TodayCard(NativeDiaryListState list, NextStyle style)
     {
@@ -201,7 +208,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
                         Alignment = "center",
                         Children =
                         [
-                            NextStyle.Glyph(NativeDiaryAccess.Today + ".icon", "square.and.pencil"),
+                            SourceIcon(NativeDiaryAccess.Today + ".icon", "square.and.pencil"),
                             new Surface(NativeDiaryAccess.Today + ".labels")
                             {
                                 Spacing = 2,
@@ -215,7 +222,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
                                         NextTextTone.Secondary),
                                 ],
                             },
-                            NextStyle.Glyph(NativeDiaryAccess.Today + ".chevron", "chevron.right", NextRoles.Secondary),
+                            SourceIcon(NativeDiaryAccess.Today + ".chevron", "chevron.right", NextRoles.Secondary),
                         ],
                     },
                 ]),
@@ -254,6 +261,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
                 Name = "sparkles",
                 ColorLight = NextRoles.Primary,
                 ColorDark = NextRoles.Primary,
+                ImageScale = NextStyle.SourceImageScale,
                 AccessibilityText = Text(NativeDiaryText.HasFeedback),
             });
         var label = entry.HasFeedback ? $"{date}. {words}. {Text(NativeDiaryText.HasFeedback)}" : $"{date}. {words}";
@@ -321,11 +329,11 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
         }
         else
         {
-            key = "native.diary.child.loading";
+            key = "native.diary.child.content";
             items.Add(Spinner(Text(NativeDiaryText.Title)));
         }
         var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
-        var scroll = new Scroll(key)
+        var scroll = new Scroll(key + ".scroll")
         {
             Title = ChildTitle,
             TitleDisplayMode = "inline",
@@ -337,7 +345,10 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
             BackgroundDark = NextRoles.Page,
             Children =
             [
-                new Surface(key + ".content")
+                // The toast's identifier replaces the scroll's, and the root key must not change
+                // (Reconciler), so the content carries the source page identifier
+                // (DiaryScreen.cs:293,533).
+                new Surface(key)
                 {
                     // Source editor body spacing 12 and padding 16/8; the viewer uses the page gap.
                     Spacing = bar is null ? SourceUiLayout.PageGap : 12,
@@ -400,7 +411,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
         var collapsed = editor.IsPromptCollapsed;
         var toggleLabel = new List<Element>
         {
-            NextStyle.Glyph(NativeDiaryAccess.PromptToggle + ".chevron", collapsed ? "chevron.right" : "chevron.down",
+            SourceIcon(NativeDiaryAccess.PromptToggle + ".chevron", collapsed ? "chevron.right" : "chevron.down",
                 NextRoles.Secondary),
             style.Text(NativeDiaryAccess.PromptToggle + ".text",
                 Text(NativeDiaryText.Prompt).ToUpper(CultureInfo.CurrentCulture), SourceTextRole.Small,
@@ -478,7 +489,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
 
     private Surface InputBar(NativeDiaryEditorState editor, NextStyle style)
     {
-        var stars = Enumerable.Range(1, 3).Select(index => (Element)NextStyle.Glyph(
+        var stars = Enumerable.Range(1, 3).Select(index => (Element)SourceIcon(
             $"{NativeDiaryAccess.Stars}.{index}", index <= editor.Stars ? "star.fill" : "star",
             index <= editor.Stars ? NextRoles.Warning : NextRoles.Secondary)).ToArray();
         var starRow = new Surface(NativeDiaryAccess.Stars)
@@ -539,7 +550,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
                 AccessibilityText = Text(NativeDiaryText.Saved),
                 Children =
                 [
-                    NextStyle.Glyph(NativeDiaryAccess.SaveStatus + ".icon", "checkmark.circle", NextRoles.Success),
+                    SourceIcon(NativeDiaryAccess.SaveStatus + ".icon", "checkmark.circle", NextRoles.Success),
                     style.Text(NativeDiaryAccess.SaveStatus + ".text", Text(NativeDiaryText.Saved),
                         SourceTextRole.Small, NextTextTone.Success),
                 ],
@@ -597,7 +608,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
                 PaddingTrailing = 24,
                 Children =
                 [
-                    NextStyle.Glyph(NativeDiaryAccess.NotFound + ".icon", "exclamationmark.triangle", NextRoles.Warning),
+                    SourceIcon(NativeDiaryAccess.NotFound + ".icon", "exclamationmark.triangle", NextRoles.Warning),
                     style.Text(NativeDiaryAccess.NotFound + ".text", Text(NativeDiaryText.NotFound),
                         SourceTextRole.Body1, NextTextTone.Secondary),
                     style.Button(NativeDiaryAccess.GoBack, Text(NativeDiaryText.GoBack),
@@ -667,7 +678,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
                         Alignment = "center",
                         Children =
                         [
-                            NextStyle.Glyph(NativeDiaryAccess.Feedback + ".icon", "sparkles"),
+                            SourceIcon(NativeDiaryAccess.Feedback + ".icon", "sparkles"),
                             style.Text(NativeDiaryAccess.Feedback + ".title.text", Text(NativeDiaryText.AiFeedback),
                                 SourceTextRole.Title3, heading: true),
                         ],
