@@ -91,7 +91,7 @@ internal sealed class ReadingComponent : Component, INextActivity
                 // Error, Empty and Blocked offer only Go Back (source error/empty states).
                 var empty = state.Phase == NativePhase.Empty;
                 if (!empty)
-                    items.Add(NextStyle.Glyph("native.reading.warning", "exclamationmark.triangle", NextRoles.Warning));
+                    items.Add(NextStyle.Glyph("native.reading.warning", "exclamationmark.triangle", NextRoles.Warning, imageScale: NextStyle.SourceImageScale));
                 items.Add(style.Text(empty ? NativeReadingAccess.Empty : NativeReadingAccess.Error,
                     Text(state.ErrorKey ?? NativeReadingText.NoContent), SourceTextRole.Body1, NextTextTone.Secondary));
                 items.Add(style.Button(NativeReadingAccess.GoBack, Text(NativeReadingText.GoBack), _host.Exit,

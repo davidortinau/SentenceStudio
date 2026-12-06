@@ -407,7 +407,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                         LexicalUnitType.Phrase => "text.quote",
                         LexicalUnitType.Sentence => "text.alignleft",
                         _ => "textformat"
-                    }),
+                    }, imageScale: NextStyle.SourceImageScale),
                     new Surface(id + ".terms")
                     {
                         Alignment = "leading",

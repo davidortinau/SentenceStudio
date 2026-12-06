@@ -245,7 +245,7 @@ internal sealed class HowDoYouSayComponent : Component, INextActivity
                 AccessibilityText = Text(NativeHowDoYouSayText.Delete),
                 Action = () => Fire(token => _presenter.DeleteAsync(entry.Id, token)),
                 Children = [NextStyle.Glyph(NativeHowDoYouSayAccess.EntryDelete(entry.Id) + ".icon", "trash",
-                    NextRoles.Danger)],
+                    NextRoles.Danger, imageScale: NextStyle.SourceImageScale)],
             };
             return (Element)style.Card(NativeHowDoYouSayAccess.Entry(entry.Id),
             [

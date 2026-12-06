@@ -462,10 +462,44 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   (`DiaryScreen.cs:363-364,416,426,450-451,547`), which the old shim scales
   large. `ActionButton` has no `ImageScale`, so these symbols are drawn at the
   default scale.
-- Symbol scale on other pages (R8-7): open, shared owner. About 68 other
-  `NextStyle.Glyph` callers use the default scale. Where the source uses a
-  plain `Views.Image` with no fixed size, the source symbol is large. A change
-  of the `Glyph` default needs a recapture of every page that uses it.
+- Symbol scale on other pages (R8-7, app-owned): progress, not accepted. The
+  `Glyph` default is unchanged. Each of the 48 callers that used the default
+  scale was checked against the source at `001c7f55`:
+  - Plain `Views.Image` with colour only (old shim scales large): 46 callers
+    now pass `imageScale: NextStyle.SourceImageScale`. These are in Account
+    (rule line and mismatch triangle, `AccountViews.cs:148,171`), Activity log
+    (`ActivityLogView.cs:32,395`), Conversation (`ConversationScreen.cs:367,437,495`),
+    ChooseOwn and Plan insight (`ChooseOwnView.cs:108`,
+    `ChooseOwnSelectorView.cs:55`, `PlanInsightView.cs:24,30,57,156,243`),
+    plan card chevron (`PlanCardView.cs:71`), HowDoYouSay trash
+    (`HowDoYouSayScreen.cs:238`), Import (`ImportContentView.cs:639`), the
+    activity summary heading (`QuizSummaryView.cs:27`, `NextActivityParts.Heading`),
+    NumberDrill (`NumberDrillScreen.cs:213,251,291-292`), Onboarding
+    (`OnboardingView.cs:324,355`), Quiz result mark (`QuizQuestionView.cs:327`),
+    Reading (`ReadingScreen.cs:175`), resource row (`LearningResourceRowView.cs:32`),
+    Sam (`SamView.cs:470,512`), Scene (`SceneScreen.cs:196,260,281,296,451,463`),
+    Skills (`SkillsView.cs:158`), Translation (`TranslationScreen.cs:178,196,224`),
+    Vocabulary duplicates (`VocabularyDuplicatesView.cs:172,365`), Vocabulary
+    list (`VocabularyListView.cs:834`), Matching
+    (`VocabularyMatchingScreen.cs:141,149`) and Writing (`WritingScreen.cs:180`).
+  - `WithFixedSymbolSize(22)`: Vocabulary duplicates group symbol
+    (`VocabularyDuplicatesView.cs:279-280`) now uses size 22.
+  - `Views.Label` (not a plain image): Import and resource form sparkles
+    (`ImportContentView.cs:283`, `LearningResourceView.cs:79`) stay at the
+    default scale.
+  - The new-user Welcome `translate` symbol used size 40 with no source reason;
+    the source is a plain image (`DashboardWelcomeView.cs:22-24`), so it now
+    uses the large scale.
+  - Callers that already set a size or scale were not changed.
+  Same-state pairs (refiso left, Next right) were captured for Today, the open
+  insight, ChooseOwn, Conversation, Scene, Translate, Writing, Practice log,
+  Resources, Vocabulary and Skills. Symbol sizes match on all 12 states.
+- List row surface (R8-9, app-owned, open): found in the R8-7 pairs, and
+  present before it. The source `ThemedList` uses `ListRowSurface`, which is
+  the page background (`SourceUiStyle.cs:110-113`,
+  `SourceUiAppearance.cs:58`). Next lists set `RowBackground = Card` in 21
+  places, so Resources, Vocabulary and Skills show one filled surface where
+  refiso shows the page colour. Each list needs a source check before a fix.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit
 "build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.

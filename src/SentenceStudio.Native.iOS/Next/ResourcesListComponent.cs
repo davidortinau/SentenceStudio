@@ -263,7 +263,7 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
         {
             Children =
             [
-                NextStyle.Glyph(id + ".icon", Icon(resource.MediaType)),
+                NextStyle.Glyph(id + ".icon", Icon(resource.MediaType), imageScale: NextStyle.SourceImageScale),
                 new Surface(id + ".terms")
                 {
                     Alignment = "leading",

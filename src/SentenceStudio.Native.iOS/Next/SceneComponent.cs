@@ -272,7 +272,7 @@ internal sealed class SceneComponent : Component, INextActivity
                 FrameAlignment = "center",
                 Children =
                 [
-                    NextStyle.Glyph(NativeSceneAccess.ImageFailed + ".symbol", "photo", NextRoles.Text),
+                    NextStyle.Glyph(NativeSceneAccess.ImageFailed + ".symbol", "photo", NextRoles.Text, imageScale: NextStyle.SourceImageScale),
                     style.Text(NativeSceneAccess.ImageFailed + ".text", Text(NativeSceneText.ImageFailed),
                         SourceTextRole.Body2, NextTextTone.Secondary),
                 ],
@@ -411,7 +411,7 @@ internal sealed class SceneComponent : Component, INextActivity
                 FrameAlignment = "leading",
                 Children =
                 [
-                    NextStyle.Glyph($"{id}.suggested.symbol", "lightbulb", NextRoles.Success),
+                    NextStyle.Glyph($"{id}.suggested.symbol", "lightbulb", NextRoles.Success, imageScale: NextStyle.SourceImageScale),
                     style.Text($"{id}.suggested.text", result.RecommendedSentence, SourceTextRole.Small,
                         NextTextTone.Success, speechLanguage: KoreanSpeech),
                 ],
@@ -433,7 +433,7 @@ internal sealed class SceneComponent : Component, INextActivity
                     Spacing = 4,
                     Children =
                     [
-                        NextStyle.Glyph($"{id}.grammar.symbol", "pencil", NextRoles.Text),
+                        NextStyle.Glyph($"{id}.grammar.symbol", "pencil", NextRoles.Text, imageScale: NextStyle.SourceImageScale),
                         style.Text($"{id}.grammar.text", result.GrammarNotes, SourceTextRole.Small,
                             NextTextTone.Secondary),
                     ],
@@ -463,7 +463,7 @@ internal sealed class SceneComponent : Component, INextActivity
                     [
                         style.Text($"{id}.toggle.text", toggle, SourceTextRole.Caption1, NextTextTone.Secondary),
                         NextStyle.Glyph($"{id}.toggle.symbol", expanded ? "chevron.up" : "chevron.down",
-                            NextRoles.Primary),
+                            NextRoles.Primary, imageScale: NextStyle.SourceImageScale),
                     ],
                 },
             ],
@@ -700,7 +700,7 @@ internal sealed class SceneComponent : Component, INextActivity
             {
                 MinHeight = 96,
                 FrameAlignment = "center",
-                Children = [NextStyle.Glyph(id + ".failed.symbol", "photo", NextRoles.Text)],
+                Children = [NextStyle.Glyph(id + ".failed.symbol", "photo", NextRoles.Text, imageScale: NextStyle.SourceImageScale)],
             },
             _ => new Surface(id + ".loading")
             {
@@ -728,7 +728,7 @@ internal sealed class SceneComponent : Component, INextActivity
                     color: new SourceColorPair("#FFFFFF", "#FFFFFF"))],
             });
         if (selecting)
-            marks.Add(NextStyle.Glyph($"{id}.checked", item.IsChecked ? "checkmark.circle.fill" : "circle"));
+            marks.Add(NextStyle.Glyph($"{id}.checked", item.IsChecked ? "checkmark.circle.fill" : "circle", imageScale: NextStyle.SourceImageScale));
         if (marks.Count > 0)
             parts.Add(new Surface(id + ".marks") { Axis = "horizontal", Spacing = 4, Children = [.. marks] });
         var bordered = item.IsChecked || item.IsCurrent;

@@ -429,7 +429,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                     // a hidden symbol would still be read by VoiceOver (no Hidden API on Next).
                     graded
                         ? NextStyle.Glyph(id + ".mark", wrong ? "xmark.circle.fill" : "checkmark.circle.fill",
-                            "#FFFFFF")
+                            "#FFFFFF", imageScale: NextStyle.SourceImageScale)
                         : new Circle(id + ".mark.space")
                         {
                             Diameter = MarkDiameter,

@@ -238,7 +238,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             {
                 Children =
                 [
-                    NextStyle.Glyph(id + ".icon", state.Archived ? "archivebox" : "target"),
+                    NextStyle.Glyph(id + ".icon", state.Archived ? "archivebox" : "target", imageScale: NextStyle.SourceImageScale),
                     new Surface(id + ".terms")
                     {
                         Alignment = "leading",

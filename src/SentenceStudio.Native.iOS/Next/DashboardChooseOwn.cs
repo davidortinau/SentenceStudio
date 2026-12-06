@@ -142,7 +142,7 @@ internal static class DashboardChooseOwn
             [
                 style.Card(id + ".card",
                 [
-                    NextStyle.Glyph(id + ".symbol", ChooseOwnSymbol(route)),
+                    NextStyle.Glyph(id + ".symbol", ChooseOwnSymbol(route), imageScale: NextStyle.SourceImageScale),
                     style.Text(id + ".title", label, SourceTextRole.Body1Strong),
                 ]),
             ],
@@ -200,7 +200,7 @@ internal static class DashboardChooseOwn
                 [
                     new ActionButton(key) { Title = option.Title, Action = () => controller.SelectChooseOwn(id) },
                     new Spacer(key + ".spacer"),
-                    NextStyle.Glyph(key + ".mark", selection.SelectedSkillId == id ? "checkmark" : "circle"),
+                    NextStyle.Glyph(key + ".mark", selection.SelectedSkillId == id ? "checkmark" : "circle", imageScale: NextStyle.SourceImageScale),
                 ],
             });
         }
@@ -267,7 +267,7 @@ internal static class DashboardChooseOwn
                             MinHeight = SourceUiLayout.MinimumTouchHeight,
                             Children =
                             [
-                                NextStyle.Glyph("native.plan.insight.symbol", "lightbulb"),
+                                NextStyle.Glyph("native.plan.insight.symbol", "lightbulb", imageScale: NextStyle.SourceImageScale),
                                 // Source: the title is flexible width (no spacer), so it takes the
                                 // free width before the symbols and stays on one line.
                                 new Surface("native.plan.insight.titlebox")
@@ -279,7 +279,7 @@ internal static class DashboardChooseOwn
                                         Text("Dashboard_TodaysInsight"), SourceTextRole.Body2)],
                                 },
                                 NextStyle.Glyph("native.plan.insight.chevron",
-                                    expanded ? "chevron.up" : "chevron.down", NextRoles.Text),
+                                    expanded ? "chevron.up" : "chevron.down", NextRoles.Text, imageScale: NextStyle.SourceImageScale),
                             ],
                         },
                     ],
@@ -332,7 +332,7 @@ internal static class DashboardChooseOwn
                         Spacing = SourceUiLayout.ItemGap,
                         Children =
                         [
-                            NextStyle.Glyph(key + ".symbol", ResourceSymbol(resource.MediaType)),
+                            NextStyle.Glyph(key + ".symbol", ResourceSymbol(resource.MediaType), imageScale: NextStyle.SourceImageScale),
                             style.Text(key + ".title", resource.Title, SourceTextRole.Body2Strong,
                                 NextTextTone.Primary),
                         ],
@@ -385,7 +385,7 @@ internal static class DashboardChooseOwn
                     Children =
                     [
                         NextStyle.Glyph("native.plan.insight.sample-words.symbol",
-                            hasStruggling ? "arrow.turn.down.right" : "sparkles", NextRoles.Secondary),
+                            hasStruggling ? "arrow.turn.down.right" : "sparkles", NextRoles.Secondary, imageScale: NextStyle.SourceImageScale),
                         style.Text("native.plan.insight.sample-words.text", Format(hasStruggling
                                 ? "Dashboard_WordsToReview" : "Dashboard_WordsToDiscover",
                             string.Join(", ", sampleTerms)), SourceTextRole.Small, NextTextTone.Secondary),
@@ -456,7 +456,7 @@ internal static class DashboardChooseOwn
                             CategoryKind.Struggling => "exclamationmark.triangle",
                             CategoryKind.New => "sparkles",
                             _ => "checkmark.circle",
-                        }, NextRoles.Secondary),
+                        }, NextRoles.Secondary, imageScale: NextStyle.SourceImageScale),
                         style.Text(id + ".title", heading, SourceTextRole.Small, NextTextTone.Secondary),
                     ],
                 },

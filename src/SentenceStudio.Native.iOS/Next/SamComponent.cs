@@ -574,7 +574,7 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
                     {
                         Children =
                         [
-                            NextStyle.Glyph(optionId + ".icon", selected ? "largecircle.fill.circle" : "circle"),
+                            NextStyle.Glyph(optionId + ".icon", selected ? "largecircle.fill.circle" : "circle", imageScale: NextStyle.SourceImageScale),
                             style.Text(optionId + ".title", Text(key), SourceTextRole.Body2),
                         ],
                     },
@@ -614,7 +614,7 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
                 Alignment = "center",
                 Children =
                 [
-                    NextStyle.Glyph(prefix + ".icon", WriteIcon(stage), NextRoles.Text),
+                    NextStyle.Glyph(prefix + ".icon", WriteIcon(stage), NextRoles.Text, imageScale: NextStyle.SourceImageScale),
                     new Surface(prefix + ".title.box")
                     {
                         FlexibleWidth = true,

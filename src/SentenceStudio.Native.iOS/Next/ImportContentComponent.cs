@@ -683,7 +683,7 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
         var reason = ImportServiceText.Message(item.Reason, text);
         var lemma = new List<Element> { style.Text(id + ".lemma", item.Lemma, SourceTextRole.Body1Strong) };
         if (clickable)
-            lemma.Add(NextStyle.Glyph(id + ".lemma.open", "arrow.up.right.square", NextRoles.Secondary));
+            lemma.Add(NextStyle.Glyph(id + ".lemma.open", "arrow.up.right.square", NextRoles.Secondary, imageScale: NextStyle.SourceImageScale));
         var column = new List<Element>
         {
             new Surface(id + ".lemma.row") { Axis = "horizontal", Spacing = 4, Children = [.. lemma] },

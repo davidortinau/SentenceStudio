@@ -188,7 +188,7 @@ internal static class DashboardSections
         var starterBusy = controller.DashboardStarterBusy;
         var intro = new List<Element>
         {
-            NextStyle.Glyph("native.dashboard.newuser.symbol", "translate", size: 40),
+            NextStyle.Glyph("native.dashboard.newuser.symbol", "translate", imageScale: NextStyle.SourceImageScale),
             style.Text("native.dashboard.newuser.title", Text("Dashboard_NewUserTitle"), SourceTextRole.Title2,
                 heading: true),
             style.Text("native.dashboard.newuser.description", Text("Dashboard_NewUserDescription"),
@@ -312,7 +312,7 @@ internal static class DashboardSections
                             FrameAlignment = "leading",
                             Children = [.. lines],
                         },
-                        NextStyle.Glyph($"native.plan.card.chevron.{card.Id}", "chevron.right", NextRoles.Secondary),
+                        NextStyle.Glyph($"native.plan.card.chevron.{card.Id}", "chevron.right", NextRoles.Secondary, imageScale: NextStyle.SourceImageScale),
                     ],
                 },
             ],

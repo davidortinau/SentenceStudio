@@ -303,7 +303,7 @@ internal sealed class ConversationComponent : Component, INextActivity
                 Alignment = "center",
                 Children =
                 [
-                    NextStyle.Glyph(noteId + ".icon", "book.closed", NextRoles.Secondary),
+                    NextStyle.Glyph(noteId + ".icon", "book.closed", NextRoles.Secondary, imageScale: NextStyle.SourceImageScale),
                     style.Text(noteId + ".text", note.Format(Text), SourceTextRole.Caption1, NextTextTone.Secondary),
                 ],
             });
@@ -391,7 +391,7 @@ internal sealed class ConversationComponent : Component, INextActivity
                         Alignment = "center",
                         Children =
                         [
-                            NextStyle.Glyph($"{id}.listen.icon", "speaker.wave.2"),
+                            NextStyle.Glyph($"{id}.listen.icon", "speaker.wave.2", imageScale: NextStyle.SourceImageScale),
                             style.Text($"{id}.listen.text", Text(NativeConversationText.Listen), SourceTextRole.Body2,
                                 NextTextTone.Primary),
                         ],
@@ -597,7 +597,7 @@ internal sealed class ConversationComponent : Component, INextActivity
         Element indicator = state.Voice == NativeConversationVoice.Connecting
             ? new Progress(NativeConversationAccess.VoiceStatus + ".progress") { Title = string.Empty, AccessibilityText = status }
             : NextStyle.Glyph(NativeConversationAccess.VoiceStatus + ".icon",
-                state.Voice == NativeConversationVoice.PartnerSpeaking ? "speaker.wave.2.fill" : "mic.fill");
+                state.Voice == NativeConversationVoice.PartnerSpeaking ? "speaker.wave.2.fill" : "mic.fill", imageScale: NextStyle.SourceImageScale);
         var appearance = style.Appearance;
         return new Surface(NativeConversationAccess.VoicePanel)
         {

@@ -146,7 +146,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                             Element marker = index == done
                                 ? new Progress(id + ".marker")
                                 : NextStyle.Glyph(id + ".marker", index < done ? "checkmark.circle.fill" : "circle",
-                                    index < done ? NextRoles.Success : NextRoles.Secondary);
+                                    index < done ? NextRoles.Success : NextRoles.Secondary, imageScale: NextStyle.SourceImageScale);
                             return (Element)new HStack(id)
                             {
                                 Children = [marker, style.Text(id + ".label", text(key), SourceTextRole.Body2)],
@@ -249,7 +249,7 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 new Spacer(id + ".spacer"),
             };
             if (selected == language)
-                row.Add(NextStyle.Glyph(id + ".selected", "checkmark"));
+                row.Add(NextStyle.Glyph(id + ".selected", "checkmark", imageScale: NextStyle.SourceImageScale));
             return (Element)new Button(id)
             {
                 AccessibilityText = language,

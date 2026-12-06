@@ -205,7 +205,7 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
                 Children =
                 [
                     NextStyle.Glyph(NativeMatchingAccess.MatchedCount + ".icon", "checkmark.circle.fill",
-                        NextRoles.Success),
+                        NextRoles.Success, imageScale: NextStyle.SourceImageScale),
                     style.Text(NativeMatchingAccess.MatchedCount + ".text",
                         $"{state.MatchedPairs}/{state.TotalPairs}", SourceTextRole.Small),
                 ],
@@ -220,7 +220,7 @@ internal sealed class VocabularyMatchingComponent : Component, INextActivity
                 Children =
                 [
                     NextStyle.Glyph(NativeMatchingAccess.MissCount + ".icon", "xmark.circle.fill",
-                        NextRoles.Danger),
+                        NextRoles.Danger, imageScale: NextStyle.SourceImageScale),
                     style.Text(NativeMatchingAccess.MissCount + ".text",
                         state.Misses.ToString(CultureInfo.CurrentCulture), SourceTextRole.Small),
                 ],

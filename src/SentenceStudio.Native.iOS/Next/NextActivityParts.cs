@@ -98,7 +98,7 @@ internal static class NextActivityParts
             Alignment = "center",
             Children =
             [
-                NextStyle.Glyph(key + ".icon", symbol, symbolRole),
+                NextStyle.Glyph(key + ".icon", symbol, symbolRole, imageScale: NextStyle.SourceImageScale),
                 style.Text(key + ".text", title, SourceTextRole.Title1, heading: true),
             ],
         });

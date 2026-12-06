@@ -188,7 +188,7 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
                 [
                     NextStyle.Glyph(id + ".icon",
                         met switch { true => "checkmark.circle", false => "xmark.circle", _ => "circle" },
-                        NextStyle.RoleOf(tone)),
+                        NextStyle.RoleOf(tone), imageScale: NextStyle.SourceImageScale),
                     style.Text(id + ".label", label, SourceTextRole.Caption1, tone),
                 ],
             });
@@ -198,7 +198,7 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
             {
                 Children =
                 [
-                    NextStyle.Glyph("native.register.mismatch.icon", "exclamationmark.triangle", NextRoles.Danger),
+                    NextStyle.Glyph("native.register.mismatch.icon", "exclamationmark.triangle", NextRoles.Danger, imageScale: NextStyle.SourceImageScale),
                     style.Text("native.register.mismatch.label", text("Register_PasswordsDoNotMatch"),
                         SourceTextRole.Caption1, NextTextTone.Danger),
                 ],

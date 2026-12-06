@@ -116,7 +116,7 @@ internal sealed class ActivityLogComponent(NextApplicationController controller)
                 PaddingTrailing = 48,
                 Children =
                 [
-                    NextStyle.Glyph(Prefix + ".empty.icon", "calendar.badge.exclamationmark", NextRoles.Secondary),
+                    NextStyle.Glyph(Prefix + ".empty.icon", "calendar.badge.exclamationmark", NextRoles.Secondary, imageScale: NextStyle.SourceImageScale),
                     style.Text(Prefix + ".empty.text", Text("ActivityLog_EmptyState"), SourceTextRole.Body1,
                         NextTextTone.Secondary),
                 ],
@@ -401,7 +401,7 @@ internal sealed class ActivityLogComponent(NextApplicationController controller)
             Children =
             [
                 NextStyle.Glyph(id + ".check", entry.IsCompleted ? "checkmark.circle.fill" : "circle",
-                    entry.IsCompleted ? NextRoles.Success : NextRoles.Secondary),
+                    entry.IsCompleted ? NextRoles.Success : NextRoles.Secondary, imageScale: NextStyle.SourceImageScale),
                 NextStyle.Dot(id + ".category", color, 12),
                 new Surface(id + ".labels")
                 {

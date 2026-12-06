@@ -179,7 +179,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
             {
                 Children =
                 [
-                    NextStyle.Glyph(id + ".warning.icon", "exclamationmark.triangle.fill", NextRoles.Warning),
+                    NextStyle.Glyph(id + ".warning.icon", "exclamationmark.triangle.fill", NextRoles.Warning, imageScale: NextStyle.SourceImageScale),
                     style.Text(id + ".differences",
                         string.Join(", ", VocabularyDuplicateFinder.Differences(group, text)),
                         SourceTextRole.Body2, strong: true),
@@ -218,7 +218,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
                         Children =
                         [
                             NextStyle.Glyph(wordId + ".choose.mark", included ? "checkmark.circle.fill" : "circle",
-                                included ? NextRoles.Primary : NextRoles.Secondary),
+                                included ? NextRoles.Primary : NextRoles.Secondary, size: 22),
                             new VStack(wordId) { Children = [.. copy] },
                         ],
                     }],
@@ -332,7 +332,7 @@ internal sealed class VocabularyDuplicatesComponent(NextApplicationController co
         {
             Children =
             [
-                NextStyle.Glyph(id + ".icon", symbol, NextStyle.RoleOf(tone)),
+                NextStyle.Glyph(id + ".icon", symbol, NextStyle.RoleOf(tone), imageScale: NextStyle.SourceImageScale),
                 controller.Style.Text(id, label, SourceTextRole.Small, tone),
             ],
         };

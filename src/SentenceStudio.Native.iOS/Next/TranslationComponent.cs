@@ -177,7 +177,7 @@ internal sealed class TranslationComponent : Component, INextActivity
         Spacing = 8,
         Children =
         [
-            NextStyle.Glyph(key + ".icon", symbol, NextRoles.Text),
+            NextStyle.Glyph(key + ".icon", symbol, NextRoles.Text, imageScale: NextStyle.SourceImageScale),
             style.Text(key + ".text", Text(textKey), SourceTextRole.Title3, heading: true),
         ],
     };
@@ -207,7 +207,7 @@ internal sealed class TranslationComponent : Component, INextActivity
                 Children =
                 [
                     NextStyle.Glyph(NativeTranslationAccess.FeedbackInput + ".icon", "quote.bubble",
-                        NextRoles.Secondary),
+                        NextRoles.Secondary, imageScale: NextStyle.SourceImageScale),
                     style.Text(NativeTranslationAccess.FeedbackInput + ".text", feedback.SubmittedInput,
                         SourceTextRole.Body1, speechLanguage: "ko-KR"),
                 ],
@@ -252,7 +252,7 @@ internal sealed class TranslationComponent : Component, INextActivity
                         Children =
                         [
                             NextStyle.Glyph(NativeTranslationAccess.DetailsToggle + ".icon",
-                                state.DetailsExpanded ? "chevron.down" : "chevron.right", NextRoles.Secondary),
+                                state.DetailsExpanded ? "chevron.down" : "chevron.right", NextRoles.Secondary, imageScale: NextStyle.SourceImageScale),
                             style.Text(NativeTranslationAccess.DetailsToggle + ".text",
                                 Text(NativeTranslationText.ShowDetails), SourceTextRole.Caption1,
                                 NextTextTone.Secondary),

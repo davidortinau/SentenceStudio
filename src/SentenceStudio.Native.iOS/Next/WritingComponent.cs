@@ -201,7 +201,7 @@ internal sealed class WritingComponent : Component, INextActivity
                         Children =
                         [
                             NextStyle.Glyph($"{id}.details.toggle.chevron",
-                                expanded ? "chevron.down" : "chevron.right", NextRoles.Text),
+                                expanded ? "chevron.down" : "chevron.right", NextRoles.Text, imageScale: NextStyle.SourceImageScale),
                             style.Text($"{id}.details.toggle.text", Text(NativeWritingText.ShowDetails),
                                 SourceTextRole.Caption1, NextTextTone.Secondary),
                         ],

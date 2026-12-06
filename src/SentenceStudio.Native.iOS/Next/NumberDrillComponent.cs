@@ -220,7 +220,7 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                     Children =
                     [
                         NextStyle.Glyph(NativeNumberDrillAccess.ItemContext + ".icon", ContextSymbol(item.ContextCode),
-                            NextRoles.Text),
+                            NextRoles.Text, imageScale: NextStyle.SourceImageScale),
                         style.Text(NativeNumberDrillAccess.ItemContext + ".text", item.ContextCode,
                             SourceTextRole.Small, NextTextTone.Secondary),
                     ],
@@ -268,7 +268,7 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                         Spacing = 4,
                         Children =
                         [
-                            NextStyle.Glyph(NativeNumberDrillAccess.NounCue + ".icon", "tag", NextRoles.Text),
+                            NextStyle.Glyph(NativeNumberDrillAccess.NounCue + ".icon", "tag", NextRoles.Text, imageScale: NextStyle.SourceImageScale),
                             style.Text(NativeNumberDrillAccess.NounCue + ".text", item.NounCue, SourceTextRole.Body2,
                                 NextTextTone.Secondary),
                         ],
@@ -326,8 +326,8 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                         Children =
                         [
                             NextStyle.Glyph(NativeNumberDrillAccess.HintToggle + ".chevron",
-                                _hintsOpen ? "chevron.down" : "chevron.right", NextRoles.Text),
-                            NextStyle.Glyph(NativeNumberDrillAccess.HintToggle + ".icon", "lightbulb", NextRoles.Text),
+                                _hintsOpen ? "chevron.down" : "chevron.right", NextRoles.Text, imageScale: NextStyle.SourceImageScale),
+                            NextStyle.Glyph(NativeNumberDrillAccess.HintToggle + ".icon", "lightbulb", NextRoles.Text, imageScale: NextStyle.SourceImageScale),
                             style.Text(NativeNumberDrillAccess.HintToggle + ".text", Text(NativeNumberDrillText.ShowHint),
                                 SourceTextRole.Body2, NextTextTone.Secondary),
                         ],
