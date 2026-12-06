@@ -396,6 +396,15 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   "Save Password?" after the full sign-out, type and reveal flow in Next
   (2/2) and in refiso (2/2). It is iOS AutoFill behavior that the reference
   also has, not a Next regression. No prompt appeared after sign-in.
+- Sam link buttons (R8-1, app-owned): copy, report and the evidence toggle now
+  follow the source `TextLinkButton` (`Styling/SourceUiStyle.cs:243-275`) in
+  the base themes: Button role in TertiaryText, underlined except in sketchy,
+  a fixed-size glyph, spacing 4 and the minimum touch height. The evidence
+  toggle fills the width, centred, padded 6/16; copy and report are as wide as
+  their label, padded 6/0 (the second source `WithPadding` replaces the
+  first). Code check only: Sam is not offered on the isolated API. Open
+  limitation: the brite and sketchy border, corners, hard shadow and 6/16
+  padding inside the border are not drawn in Next.
 - Sam tab when Sam is not available: refiso shows the alert; Next shows the
   Notifications sheet with the reason row. Both follow the same source rule
   (`App/ApplicationController.Library.cs:585-597`,

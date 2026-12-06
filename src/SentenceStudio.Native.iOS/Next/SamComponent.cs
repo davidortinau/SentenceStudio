@@ -271,6 +271,9 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
     {
         var text = style.Text(id + ".title", title, SourceTextRole.Button, NextTextTone.Tertiary,
             underline: style.Appearance.Selection.ThemeId != "sketchy");
+        // The source fixes the glyph at the role size; it does not grow with the system text size.
+        var glyphSize = SourceUiTypography.For(SourceTextRole.Button, style.ViewportWidth,
+            style.Selection.FontScale, style.Selection.ThemeId).Size;
         return new(id)
         {
             Style = "plain",
@@ -283,6 +286,7 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
                 new Surface(id + ".label")
                 {
                     FlexibleWidth = fillsWidth,
+                    FrameAlignment = fillsWidth ? "center" : "leading",
                     MinHeight = SourceUiLayout.MinimumTouchHeight,
                     PaddingTop = 6,
                     PaddingBottom = 6,
@@ -295,7 +299,7 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
                             Spacing = 4,
                             Children =
                             [
-                                NextStyle.Glyph(id + ".icon", symbol, NextRoles.Tertiary, text.Size),
+                                NextStyle.Glyph(id + ".icon", symbol, NextRoles.Tertiary, glyphSize),
                                 text,
                             ],
                         },
