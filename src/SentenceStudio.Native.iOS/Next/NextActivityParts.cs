@@ -248,10 +248,11 @@ internal static class NextActivityParts
         for (var index = 0; index < banners.Count; index++)
             rows.Add(style.InlineMessage(banners.Count == 1 && dismiss is null ? rowPrefix : $"{rowPrefix}.{index}",
                 banners[index].Format(Text), banners[index].Kind, Text, compact: true));
-        var stack = new Surface(key) { Spacing = 6, FlexibleWidth = true, Children = [.. rows] };
+        // Source MessageBanners puts NativeMessageAccess.Banner on the outer element in both shapes.
         if (dismiss is null)
-            return stack;
-        return new Surface(key + ".group")
+            return new Surface(NativeMessageAccess.Banner) { Spacing = 6, FlexibleWidth = true, Children = [.. rows] };
+        var stack = new Surface(key) { Spacing = 6, FlexibleWidth = true, Children = [.. rows] };
+        return new Surface(NativeMessageAccess.Banner)
         {
             Axis = "horizontal",
             Spacing = 8,

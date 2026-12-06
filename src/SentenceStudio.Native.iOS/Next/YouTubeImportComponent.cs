@@ -13,7 +13,7 @@ namespace SentenceStudio.Native.iOS.Next;
 /// </summary>
 internal sealed class YouTubeImportComponent(NextApplicationController controller) : Component
 {
-    private const string Prefix = "native.import.youtube";
+    internal const string Prefix = "native.import.youtube";
     internal static readonly SourceColorPair YouTubeRed = new("#FF0000", "#FF0000");
     internal static readonly SourceColorPair InfoBadge = new("#0DCAF0", "#0DCAF0");
     internal static readonly SourceColorPair DarkBadgeText = new("#000000", "#000000");

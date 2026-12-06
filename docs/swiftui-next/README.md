@@ -618,7 +618,7 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   Order rechecked on the 1d21dc31 binary: Scene has Back, Gallery (268.7)
   then Sam (331.7); Translation has Back then Sam (341.7); the frames are
   the same in Next and refiso. Pairs `r8-32c/pair-r811-{scene,translation}.png`.
-- Message banners (R8-15, app-owned, fixed, found in the R8-11 Scene pair):
+- Message banners (R8-17, app-owned, fixed, found in the R8-11 Scene pair):
   the source `SourceUiMessages.MessageBanners` draws each error or warning
   with the kind icon and Body2 text, and one `xmark` dismiss
   (`Styling/SourceUiMessages.cs:33-53,89-111`). Next Scene drew the alert
@@ -631,7 +631,14 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   Minimal Pairs, Import and YouTube banners (no state with this account
   shows one). Open: the source Import and YouTube banners are in an
   elevated card (padding 8, radius 8; `ImportContentView.cs:161`); Next
-  keeps them in a form Section.
+  keeps them in a form Section. Review fix: the outer banner element now has
+  the source ID `native.message.banner` (`SourceUiMessages.cs:103,108`) for
+  every activity, and the YouTube channel page uses the import page IDs
+  (`native.import.youtube.message.*`, source `ApplicationController.YouTube.cs:314-317`).
+  Scene recheck: `native.message.banner` (12,132,378x56) and the dismiss
+  frame are the same as refiso (`r8-32c/k3-next`). Open: refiso exposes the
+  row ID `native.scene.notice.0`; Next exposes only `.icon` and `.text` on
+  that row (shared alert surface, all activities).
 - List row surface (R8-9, app-owned, fixed): the source `ThemedList` and
   `BrowserPage.NativeList` use `ListRowSurface`, which is the page background
   (`SourceUiStyle.cs:110-113`, `BrowserPage.cs:310-337`); `GroupedForm` keeps

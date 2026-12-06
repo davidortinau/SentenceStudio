@@ -31,7 +31,7 @@ internal sealed class YouTubeChannelComponent(NextApplicationController controll
         else
         {
             var state = channel.State;
-            if (YouTubeImportComponent.MessageBanners(controller, Prefix, channel.Messages, () =>
+            if (YouTubeImportComponent.MessageBanners(controller, YouTubeImportComponent.Prefix, channel.Messages, () =>
                 {
                     channel.DismissMessages();
                     controller.RefreshYouTube();
