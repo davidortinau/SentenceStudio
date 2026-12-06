@@ -44,7 +44,7 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
         var skills = controller.Skills;
         if (skills is null)
             return Confirmation("native.skills.delete", null, () => { }, () => { },
-                new Form("native.skills.screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Skills_Title") });
+                new Form("native.skills.screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Page, RowBackgroundDark = NextRoles.Page, Title = text("Skills_Title") });
         var state = skills.ListState;
         var ready = state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
         var sections = new List<Element>();
@@ -64,8 +64,8 @@ internal sealed class SkillsListComponent(NextApplicationController controller) 
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
-            RowBackgroundLight = NextRoles.Card,
-            RowBackgroundDark = NextRoles.Card,
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
             Title = text("Skills_Title"),
             NavigationSubtitle = Subtitle(state, ready, text),
             // Source BrowserPage.PageSearch: the system search field, one outline in every state.

@@ -213,8 +213,8 @@ internal static class DashboardChooseOwn
             SearchChanged = controller.FilterChooseOwn,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
-            RowBackgroundLight = NextRoles.Card,
-            RowBackgroundDark = NextRoles.Card,
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
             Children = [new Section(prefix + ".rows") { Children = [.. rows] }],
         };
         return new Toolbar(prefix + ".toolbar")

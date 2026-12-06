@@ -544,11 +544,23 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   Same-state pairs (refiso left, Next right) were captured for Today, the open
   insight, ChooseOwn, Conversation, Scene, Translate, Writing, Practice log,
   Resources, Vocabulary and Skills. Symbol sizes match on all 12 states.
-- Symbol colour and name (R8-10, app-owned, open): found in the R8-8 audit.
-  Minimal pairs count and chosen-word icons have no Success, Danger or Primary
-  colour (`MinimalPairsScreen.cs:509,628,633`). The Quiz summary icon uses
-  `.fill` names where the source uses `checkmark.circle`/`xmark.circle`
-  (`QuizSummaryView.cs:70`). Not fixed in this change.
+- Symbol colour and name (R8-10, app-owned, fixed; runtime check open):
+  found in the R8-8 audit. Minimal pairs chosen-word icon is now Primary, the
+  correct count Success and the incorrect count Danger
+  (`MinimalPairsScreen.cs:509,628,633`). The Quiz summary icon now uses
+  `checkmark.seal` (known), `checkmark.circle.fill` (ready to rotate out),
+  `checkmark.circle` or `xmark.circle`, Success for known or correct and
+  Danger otherwise (`QuizSummaryView.cs:70-81`). Not yet seen at runtime:
+  the isolated account has no minimal pairs, and creating one or finishing a
+  quiz writes data.
+- Quiz summary and page structure (R8-12, app-owned, open): the source summary
+  (`QuizSummaryView.cs`) has a `book.closed` Title1 heading, a card (max width
+  500) with four statistics in one row (Correct and Mastered in Success),
+  result rows of icon, bold word, "→" and meaning, and a docked footer with
+  Continue (Primary) and Done (Secondary), side by side at 568 pt or wider.
+  Next (`QuizComponent.Summary`) uses Form sections with statistic rows and a
+  status caption, and the whole Quiz page is a Form (`QuizComponent.cs:54-64`).
+  Not changed in this commit.
 - Sam entry on activity pages (R8-11, app-owned, fixed; order open): the
   source puts "Ask {coach}" (`native.sam.toolbar`,
   `bubble.left.and.bubble.right.fill`) in the navigation bar of the
@@ -563,12 +575,23 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   items come before the page's own; the runtime has no item order. No
   unread badge (ActionButton has no badge). Evidence:
   `r8-31-runtime/pair-r811-*.png`, `r811-next`, `r811s-*`.
-- List row surface (R8-9, app-owned, open): found in the R8-7 pairs, and
-  present before it. The source `ThemedList` uses `ListRowSurface`, which is
-  the page background (`SourceUiStyle.cs:110-113`,
-  `SourceUiAppearance.cs:58`). Next lists set `RowBackground = Card` in 21
-  places, so Resources, Vocabulary and Skills show one filled surface where
-  refiso shows the page colour. Each list needs a source check before a fix.
+- List row surface (R8-9, app-owned, fixed): the source `ThemedList` and
+  `BrowserPage.NativeList` use `ListRowSurface`, which is the page background
+  (`SourceUiStyle.cs:110-113`, `BrowserPage.cs:310-337`); `GroupedForm` keeps
+  `CardSurface`. Next now uses the Page row background on the Vocabulary,
+  Resources, Skills and Minimal pairs lists, the ChooseOwn resource and skill
+  selectors and the resource quick-add sheet. Forms and the bulk sheet keep
+  Card. Same-state pairs (Next left, refiso right) for Resources, Vocabulary,
+  Skills, Minimal pairs and both selectors: the row colour matches on all
+  (sampled pixels equal). Evidence: `r8-31-runtime/pair-r89-*.png`,
+  `r89-next`, `r89-ref`.
+- List observations (R8-13, app-owned, open, found in the R8-9 pairs):
+  Resources draws separator lines above and below the list in Next and its
+  cards are about 3 pt shorter; the Minimal pairs empty text has a larger top
+  inset and indent in Next; the resource selector placeholder is "Search"
+  where refiso shows "Search resources...", and Done has no Primary tint.
+  The selector pair is not the same selection state, so row order was not
+  compared. Each needs a source check.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit
 "build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.

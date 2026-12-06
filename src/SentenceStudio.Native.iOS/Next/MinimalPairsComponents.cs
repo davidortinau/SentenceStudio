@@ -149,8 +149,8 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
-            RowBackgroundLight = NextRoles.Card,
-            RowBackgroundDark = NextRoles.Card,
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
             Title = Text(NativeMinimalPairsText.Title),
             NavigationSubtitle = subtitle,
             // Source BrowserPage.PageSearch: the system search field, no tokens.
@@ -487,7 +487,13 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
             {
                 Children =
                 [
-                    new Symbol(id + ".icon") { Name = "checkmark.circle.fill", ImageScale = NextStyle.SourceImageScale },
+                    new Symbol(id + ".icon")
+                    {
+                        Name = "checkmark.circle.fill",
+                        ColorLight = NextRoles.Primary,
+                        ColorDark = NextRoles.Primary,
+                        ImageScale = NextStyle.SourceImageScale,
+                    },
                     controller.Style.Text(id, chosen.Target, SourceTextRole.Body1, NextTextTone.Primary,
                         speechLanguage: MinimalPairsParts.SpeechLanguage),
                 ],
@@ -630,7 +636,13 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                         AccessibilityText = $"{Text(NativeMinimalPairsText.Correct)} {session.CorrectCount}",
                         Children =
                         [
-                            new Symbol(NativeMinimalPairsAccess.CorrectCount + ".icon") { Name = "checkmark", ImageScale = NextStyle.SourceImageScale },
+                            new Symbol(NativeMinimalPairsAccess.CorrectCount + ".icon")
+                            {
+                                Name = "checkmark",
+                                ColorLight = NextRoles.Success,
+                                ColorDark = NextRoles.Success,
+                                ImageScale = NextStyle.SourceImageScale,
+                            },
                             style.Text(NativeMinimalPairsAccess.CorrectCount + ".value",
                                 session.CorrectCount.ToString(CultureInfo.CurrentCulture), SourceTextRole.Title3,
                                 NextTextTone.Success),
@@ -642,7 +654,13 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                         AccessibilityText = $"{Text(NativeMinimalPairsText.Incorrect)} {session.IncorrectCount}",
                         Children =
                         [
-                            new Symbol(NativeMinimalPairsAccess.IncorrectCount + ".icon") { Name = "xmark", ImageScale = NextStyle.SourceImageScale },
+                            new Symbol(NativeMinimalPairsAccess.IncorrectCount + ".icon")
+                            {
+                                Name = "xmark",
+                                ColorLight = NextRoles.Danger,
+                                ColorDark = NextRoles.Danger,
+                                ImageScale = NextStyle.SourceImageScale,
+                            },
                             style.Text(NativeMinimalPairsAccess.IncorrectCount + ".value",
                                 session.IncorrectCount.ToString(CultureInfo.CurrentCulture), SourceTextRole.Title3,
                                 NextTextTone.Danger),

@@ -39,7 +39,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                 {
                     Children = [new Toolbar(Prefix + ".toolbar")
                     {
-                        Children = [new Form(Prefix + ".screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Vocabulary_Title") }]
+                        Children = [new Form(Prefix + ".screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Page, RowBackgroundDark = NextRoles.Page, Title = text("Vocabulary_Title") }]
                     }],
                 });
         var state = browser.ListState;
@@ -53,8 +53,8 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
-            RowBackgroundLight = NextRoles.Card,
-            RowBackgroundDark = NextRoles.Card,
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
             Title = text("Vocabulary_Title"),
             // Source WithNavigationSubtitle: the count under the title.
             NavigationSubtitle = browser.ListSubtitle(state),

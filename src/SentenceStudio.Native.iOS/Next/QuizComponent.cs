@@ -616,7 +616,11 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                         new Symbol($"{NativeAccess.QuizSummaryResult}.{index}.icon")
                         {
                             Name = result.MarkedKnown ? "checkmark.seal"
-                                : result.WasCorrect ? "checkmark.circle.fill" : "xmark.circle.fill",
+                                : result.WasCorrect
+                                    ? result.ReadyToRotateOut ? "checkmark.circle.fill" : "checkmark.circle"
+                                    : "xmark.circle",
+                            ColorLight = result.MarkedKnown || result.WasCorrect ? NextRoles.Success : NextRoles.Danger,
+                            ColorDark = result.MarkedKnown || result.WasCorrect ? NextRoles.Success : NextRoles.Danger,
                             ImageScale = NextStyle.SourceImageScale,
                         },
                         new VStack($"{NativeAccess.QuizSummaryResult}.{index}.terms")

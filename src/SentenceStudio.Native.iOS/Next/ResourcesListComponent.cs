@@ -27,7 +27,7 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
             return SkillsListComponent.Confirmation(Prefix + ".delete", null, () => { }, () => { },
                 new Toolbar(Prefix + ".toolbar")
                 {
-                    Children = [new Form(Prefix + ".screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Card, RowBackgroundDark = NextRoles.Card, Title = text("Resources_Title") }],
+                    Children = [new Form(Prefix + ".screen") { TitleDisplayMode = "inline", BackgroundLight = NextRoles.Page, BackgroundDark = NextRoles.Page, RowBackgroundLight = NextRoles.Page, RowBackgroundDark = NextRoles.Page, Title = text("Resources_Title") }],
                 });
         var state = resources.ListState;
         var ready = state.Phase is NativeResourceListPhase.Populated or NativeResourceListPhase.Empty
@@ -37,8 +37,8 @@ internal sealed class ResourcesListComponent(NextApplicationController controlle
             TitleDisplayMode = "inline",
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
-            RowBackgroundLight = NextRoles.Card,
-            RowBackgroundDark = NextRoles.Card,
+            RowBackgroundLight = NextRoles.Page,
+            RowBackgroundDark = NextRoles.Page,
             Title = text("Resources_Title"),
             NavigationSubtitle = resources.CountText,
             // Source BrowserPage.PageSearch: no search while the owner is unknown.
