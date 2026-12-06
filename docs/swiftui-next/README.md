@@ -639,6 +639,21 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   frame are the same as refiso (`r8-32c/k3-next`). Open: refiso exposes the
   row ID `native.scene.notice.0`; Next exposes only `.icon` and `.text` on
   that row (shared alert surface, all activities).
+  Fresh review finding: Reading drew `style.Alert` directly; the source is
+  `style.MessageBanners(state.Notice, text, NativeReadingAccess.Notice)`
+  (`ReadingScreen.cs:191`). Reading now uses `NextActivityParts.Banners`.
+  Not runtime-checked (no Reading notice state with this account).
+- Submit row hit area (R8-18, runtime, open): the source
+  `NativeForm.CenteredRow` puts the prominent button in a full-width row
+  (`Styling/NativeForm.cs:155-158`); `NextStyle.CenteredRow` is the same
+  structure. Both apps expose `native.auth.submit` with the row frame
+  (16,419,370x64). In refiso a tap at the row centre signs in; in Next only
+  a tap on the visible pill (x 32-106) does, and a centre tap does nothing
+  (no login request in the log). Evidence `r8-32c/h-next` (h-1 centre: no
+  change; h-2 pill: Study dashboard, POST /api/auth/login). The probes now
+  tap the pill. Failed sign-in pair after the probe change:
+  `r8-32c/pair-f-{0-signedout,1-failed,2-failed-nokb}.png` (error
+  `native.auth.error` and cleared password in both).
 - List row surface (R8-9, app-owned, fixed): the source `ThemedList` and
   `BrowserPage.NativeList` use `ListRowSurface`, which is the page background
   (`SourceUiStyle.cs:110-113`, `BrowserPage.cs:310-337`); `GroupedForm` keeps

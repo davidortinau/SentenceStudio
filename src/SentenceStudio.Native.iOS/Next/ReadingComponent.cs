@@ -81,8 +81,9 @@ internal sealed class ReadingComponent : Component, INextActivity
                 if (state.ResourceTitle is { Length: > 0 } title)
                     items.Add(style.Text(NativeReadingAccess.Title, title, SourceTextRole.Title2, heading: true));
                 // Source: errors and warnings are inline banners; success and info are the toast.
-                if (state.Notice is { IsBanner: true } notice)
-                    items.Add(style.Alert(NativeReadingAccess.Notice, notice.Format(Text), notice.Kind, compact: true));
+                if (NextActivityParts.Banners("native.message.banner", NativeReadingAccess.Notice,
+                        NativeMessages.Banners(state.Notice), style) is { } banner)
+                    items.Add(banner);
                 if (AudioStatus(state, style) is { } audio)
                     items.Add(audio);
                 items.Add(Passage(state, style));
