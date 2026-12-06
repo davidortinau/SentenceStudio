@@ -207,7 +207,16 @@ public sealed class NativeNextSlice1FixContractTests
         Assert.Contains("ForegroundLight = NextRoles.OnPrimary,", prominent);
         Assert.Contains("ForegroundDark = NextRoles.OnPrimary,", prominent);
         Assert.Contains("IsEnabled = enabled,", prominent);
-        Assert.Contains("NextStyle.Prominent(NativeAccess.SignIn,", Source("Next/SignInComponent.cs"));
+        // R8-19 (Captain-approved deviation): Sign In is a full-width theme Primary button that keeps
+        // the Primary fill when disabled; the other Prominent callers keep the source style.
+        var signIn = Source("Next/SignInComponent.cs");
+        Assert.DoesNotContain("NextStyle.Prominent(NativeAccess.SignIn,", signIn);
+        Assert.Contains("style.Button(NativeAccess.SignIn,", signIn);
+        Assert.Contains("NextButtonRole.Primary, controller.CanSignIn, fullWidth: true)", signIn);
+        var button = SourceSlice.Between(style, "internal ActionButton Button(", "internal const double InputLineHeight");
+        Assert.Contains("NextButtonRole.Primary => appearance.Primary,", button);
+        Assert.Contains("NextButtonRole.Primary => appearance.OnPrimary,", button);
+        Assert.Contains("DisabledOpacity = 0.65,", button);
     }
 
     [Fact]

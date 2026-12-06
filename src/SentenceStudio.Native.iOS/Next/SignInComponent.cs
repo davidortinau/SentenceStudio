@@ -48,10 +48,12 @@ internal sealed class SignInComponent(
         });
         sections.Add(new Section("native.auth.submit.section")
         {
-            // Source SubmitRow: the prominent action centred on the page, no row behind it.
-            Children = [NextStyle.CenteredRow("native.auth.submit.row", NextStyle.Prominent(NativeAccess.SignIn,
-                text(busy || loading ? "Login_SigningIn" : NativeText.SignIn), controller.CanSignIn,
-                controller.SignIn))]
+            // Captain-approved deviation from source SubmitRow (a system prominent pill that turns grey
+            // when disabled): a full-width theme Primary button with OnPrimary text. Disabled, it keeps
+            // the Primary fill at the theme disabled opacity. See docs/swiftui-next/README.md, R8-19.
+            Children = [NextStyle.CenteredRow("native.auth.submit.row", style.Button(NativeAccess.SignIn,
+                text(busy || loading ? "Login_SigningIn" : NativeText.SignIn), controller.SignIn,
+                NextButtonRole.Primary, controller.CanSignIn, fullWidth: true))]
         });
         if (!controller.IsBusy && controller.Auth is { Phase: NativePhase.PendingSync, UserId: null })
             sections.Add(new Section("native.auth.retry.section")

@@ -407,6 +407,12 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   puts it at the row end. A probe with a fixed-size field reproduced the refiso
   position, but a long password then overflowed the row, so the app keeps the
   source layout.
+  Captain's decision (2026-12-06): the eye must match the released app, at the
+  trailing edge of the Password row with the full placeholder "Enter your
+  password". Next already does this in every state (eye x 336, field 215 pt
+  wide, no truncation); no app change. Pairs (Next left, refiso right):
+  `r8-32c/pair-eye-{f-0-signedout,f-2-failed-nokb,f-3-shown,f-4-hidden-again}.png`.
+  Closed.
 - The hidden `SecureField` is visible in the accessibility tree (R4-2): closed
   in `.30`. An XCUITest probe found one `native.auth.password` element, a
   `TextField`, after the reveal, and the typed value was kept.
@@ -654,6 +660,24 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   tap the pill. Failed sign-in pair after the probe change:
   `r8-32c/pair-f-{0-signedout,1-failed,2-failed-nokb}.png` (error
   `native.auth.error` and cleared password in both).
+- Sign In button style (R8-19, approved deviation, Captain-directed): Captain
+  said "fix that Sign In button. The style isn't a primary action styling as
+  I would expect. It looks odd." The source `SubmitRow` draws
+  `NativeForm.Prominent`, a system prominent pill at its own width at the
+  leading edge (x 32-106) that iOS draws grey when disabled
+  (`Features/Authentication/SignInView.cs:55-64,126`,
+  `Styling/NativeForm.cs:146-158`). Next now draws `NextStyle.Button` with the
+  Primary role (`SourceUiStyle.SourceButton`): full width in the submit row,
+  theme Primary fill and border, OnPrimary label, Button text role. Disabled
+  (empty fields or a request in progress), it keeps the Primary fill at the
+  theme disabled opacity 0.65, so it reads as disabled but not as a grey
+  placeholder. ID `native.auth.submit` and the enabled rule are the same.
+  Only Sign In changes; other `NextStyle.Prominent` callers keep the source
+  style. Before/after (before left, after right):
+  `r8-32c/signin-ba-{f-0-signedout,f-0b-typed,f-2-failed-nokb,disabled}.png`
+  (`sb-before`, `sb-after`). The before empty capture kept a password from an
+  earlier run, so `signin-ba-disabled.png` pairs the before disabled state
+  (request in progress) with the after empty state. Pending Captain review.
 - List row surface (R8-9, app-owned, fixed): the source `ThemedList` and
   `BrowserPage.NativeList` use `ListRowSurface`, which is the page background
   (`SourceUiStyle.cs:110-113`, `BrowserPage.cs:310-337`); `GroupedForm` keeps
