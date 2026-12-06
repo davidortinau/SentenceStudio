@@ -189,7 +189,7 @@ internal static class DashboardSections
         var intro = new List<Element>
         {
             NextStyle.Glyph("native.dashboard.newuser.symbol", "translate", imageScale: NextStyle.SourceImageScale),
-            style.Text("native.dashboard.newuser.title", Text("Dashboard_NewUserTitle"), SourceTextRole.Title2,
+            style.Text("native.dashboard.newuser.title", Text("Dashboard_NewUserTitle"), SourceTextRole.Title1,
                 heading: true),
             style.Text("native.dashboard.newuser.description", Text("Dashboard_NewUserDescription"),
                 SourceTextRole.Body1, NextTextTone.Secondary),
@@ -206,24 +206,27 @@ internal static class DashboardSections
         };
         yield return style.Card("native.dashboard.newuser.starter.card",
         [
+            NextStyle.Glyph("native.dashboard.newuser.starter.symbol", "paperplane.fill",
+                imageScale: NextStyle.SourceImageScale),
             style.Text("native.dashboard.newuser.starter.title", Text("Dashboard_QuickStart"), SourceTextRole.Title3,
                 heading: true),
             style.Text("native.dashboard.newuser.starter.description", Text("NativeDashboard_QuickStartDescription"),
                 SourceTextRole.Small, NextTextTone.Secondary),
             style.Button("native.dashboard.newuser.starter",
                 Text(starterBusy ? "Dashboard_SettingUp" : "Dashboard_CreateStarterResource"),
-                controller.CreateDashboardStarter, enabled: !busy && !starterBusy, fullWidth: true,
-                symbol: "paperplane.fill"),
+                controller.CreateDashboardStarter, enabled: !busy && !starterBusy, fullWidth: true),
         ], padding: SourceUiLayout.LargeCardInset);
         yield return style.Card("native.dashboard.newuser.add.card",
         [
+            NextStyle.Glyph("native.dashboard.newuser.add.symbol", "square.and.pencil",
+                imageScale: NextStyle.SourceImageScale),
             style.Text("native.dashboard.newuser.add.title", Text("Dashboard_CreateYourOwn"), SourceTextRole.Title3,
                 heading: true),
             style.Text("native.dashboard.newuser.add.description", Text("Dashboard_CreateYourOwnDescription"),
                 SourceTextRole.Small, NextTextTone.Secondary),
-            // Waits for slice 3 (Resources): Add a resource opens the resource editor.
-            style.Button("native.dashboard.newuser.add", Text("Dashboard_AddAResource"), static () => { },
-                NextButtonRole.Secondary, enabled: false, fullWidth: true, symbol: "square.and.pencil"),
+            style.Button("native.dashboard.newuser.add", Text("Dashboard_AddAResource"),
+                controller.OpenResourceCreateFromStudy, NextButtonRole.Secondary,
+                enabled: !busy && !starterBusy, fullWidth: true),
         ], padding: SourceUiLayout.LargeCardInset);
     }
 

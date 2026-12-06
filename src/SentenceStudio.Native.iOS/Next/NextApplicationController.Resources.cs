@@ -94,6 +94,45 @@ internal sealed partial class NextApplicationController
     }
 
     /// <summary>
+    /// Source OpenResourceAddFromDashboard/OpenResourceCreate (App/ApplicationController.cs:1107-1139):
+    /// the new learner's Add a Resource opens the add form above the Library's Resources list.
+    /// An open editor, Import or YouTube page is shown instead, so its draft is kept.
+    /// </summary>
+    internal void OpenResourceCreateFromStudy()
+    {
+        if (_disposed || !HasAuthenticatedShell || SelectedTab != StudyTab || IsLibraryNavigationBlocked
+            || IsQuizOpen || IsActivityOpen || IsStudyPairsOpen)
+            return;
+        if (HasLibraryEditor || IsImportOpen || IsYouTubeOpen)
+        {
+            SelectTab(LibraryTab);
+            return;
+        }
+        if (LibraryOwner() is not { } owner)
+        {
+            _logger?.LogWarning("Study resource add refused an absent or untrusted owner.");
+            return;
+        }
+        if (EnsureResources(owner) is not { } resources)
+            return;
+        if (resources.IsFormOpen)
+            resources.OnFormPopped();
+        // Vocabulary, Skills or Minimal Pairs (and Recent lookups above Vocabulary) close.
+        CloseVocabulary();
+        CloseSkills();
+        if (IsLibraryPairsOpen)
+            CloseMinimalPairs();
+        _resourceFormFromStudy = false;
+        RunResources(async () =>
+        {
+            var open = resources.OpenListAsync();
+            resources.OpenCreate();
+            await open;
+        });
+        SelectTab(LibraryTab);
+    }
+
+    /// <summary>
     /// Source ReturnToDashboardAfterResourceForm (App/ApplicationController.cs:1076): the form
     /// Study opened has closed (Back, Delete), so the Study tab shows again.
     /// </summary>
