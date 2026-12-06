@@ -155,6 +155,18 @@ internal sealed partial class NextApplicationController
         Publish();
     }
 
+    /// <summary>Source SamView.EntryLabel: "Ask {coach}".</summary>
+    internal string SamEntryLabel => SamSlotText("Coach_OpenNamed");
+
+    /// <summary>Source SamActions.Open: compact below 992 pt, expanded at or above it.</summary>
+    internal void OpenSamFromEntry()
+    {
+        if (_disposed || !IsSamAvailable || SamState.IsOpen)
+            return;
+        var size = _viewportWidth < 992 ? NativeSamPanelSize.Compact : NativeSamPanelSize.Expanded;
+        SamDo((sam, token) => sam.OpenAsync(size, token));
+    }
+
     private void OpenSamPanelFromTab()
     {
         if (!IsSamAvailable || SamState.IsOpen)

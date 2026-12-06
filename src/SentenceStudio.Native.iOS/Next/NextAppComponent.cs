@@ -260,12 +260,13 @@ internal sealed class NextAppComponent : Component, IDisposable
         var text = NextApplicationController.Text;
         var title = text(_controller.Dashboard.IsNewUser ? "Dashboard_Welcome" : "Nav_Study");
         Element? page = _controller.IsActivityOpen
-            ? _controller.IsActivityPopPending ? null : ActivityPage()
-            : _controller.IsQuizOpen ? new ComponentHost("native.quiz.host", _vocabQuiz)
+            ? _controller.IsActivityPopPending ? null : WithSamEntry("native.activity.sam", ActivityPage())
+            : _controller.IsQuizOpen ? WithSamEntry("native.quiz.sam", new ComponentHost("native.quiz.host", _vocabQuiz))
             : null;
-        var child = page is not null && !_controller.HasActivityOpenFailed
+        Element? child = page is not null && !_controller.HasActivityOpenFailed
             && _controller.Activity is INextChildPageActivity parent
-                ? parent.ChildPage(_controller.ActivityHostId + ".child") : null;
+                && parent.ChildPage(_controller.ActivityHostId + ".child") is { } childPage
+                    ? WithSamEntry("native.activity.child.sam", childPage) : null;
         // Choose My Own's Minimal Pairs: the shared pair list, its create page or session over it.
         var pairsOpen = page is null && _controller.IsStudyPairsOpen;
         var pairsChild = pairsOpen && _controller.HasPairsChild;
@@ -313,6 +314,31 @@ internal sealed class NextAppComponent : Component, IDisposable
                     _controller.LeaveQuiz();
             },
         };
+    }
+
+    // Source ApplicationScene.WithSamToolbar: the activity, its child page and the quiz carry
+    // Sam's entry in the navigation bar ("Ask {coach}"), disabled while his panel is open. The
+    // wrapper stays on every render so the page is not remounted when Sam's availability loads.
+    // Waits for Next runtime: ActionButton has no badge, so source WithBadge(unread) is not drawn.
+    private Toolbar WithSamEntry(string id, Element page)
+    {
+        var children = new List<Element> { page };
+        if (_controller.IsSamAvailable)
+            children.Add(new ToolbarItem("native.sam.toolbar.item")
+            {
+                Placement = "primaryAction",
+                Children =
+                [
+                    new ActionButton("native.sam.toolbar")
+                    {
+                        Title = _controller.SamEntryLabel,
+                        Symbol = "bubble.left.and.bubble.right.fill",
+                        IsEnabled = !_controller.SamState.IsOpen,
+                        Action = _controller.OpenSamFromEntry,
+                    },
+                ],
+            });
+        return new Toolbar(id) { Children = [.. children] };
     }
 
     // Source ApplicationScene _selectorSheet: the Choose My Own resource or skill selector

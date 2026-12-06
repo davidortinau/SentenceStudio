@@ -331,9 +331,12 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   refiso, so that page no longer shows the symptom. R3-2 (the carry-over on
   a navigation push) is closed in `.30`; the evidence is the r32 probe pair.
 - Tab bar expands after Back (R8-2, runtime fix in `.31`, runtime check
-  blocked): `.31` keeps a minimized bar on Back. The app has no change for
-  this item. The check needs a signed-in Next app, and the isolated stack
-  (Docker) is down, so it is not checked yet. Earlier record: this is a
+  FAILED, open): the `.31` check ran on the phone simulator with Jayne
+  signed in to both apps. Library > Vocabulary, two swipes up (the bar
+  minimizes), tap a word, then Back. refiso keeps the bar minimized (2 tab
+  bar buttons); Next `.31` expands it (4 buttons). Evidence:
+  `r8-31-runtime/pair-r82-vocab-back.png`, `r82v-*/v-4-bar.txt`. The app has
+  no change for this item; it goes back to the runtime queue. Earlier record: this is a
   separate item, not part of R3-2. After Library > Vocabulary > Back, refiso
   keeps the bar minimized and Next `.30` expands it. It is a side effect of
   the `.30` expand-on-navigation change, which also runs on a pop. The
@@ -546,6 +549,20 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   colour (`MinimalPairsScreen.cs:509,628,633`). The Quiz summary icon uses
   `.fill` names where the source uses `checkmark.circle`/`xmark.circle`
   (`QuizSummaryView.cs:70`). Not fixed in this change.
+- Sam entry on activity pages (R8-11, app-owned, fixed; order open): the
+  source puts "Ask {coach}" (`native.sam.toolbar`,
+  `bubble.left.and.bubble.right.fill`) in the navigation bar of the
+  activity, its child page and the quiz (`ApplicationScene.Activities.cs:87,91,217`,
+  `ApplicationScene.cs:555`, `SamView.ToolbarEntry`). Next had no entry on
+  these pages. `NextAppComponent.WithSamEntry` now adds it while Sam is
+  available, disabled while his panel is open; it opens compact below
+  992 pt (source `SamActions.Open`). Checked on Scene, Conversation,
+  Translation, Writing and the Diary editor: the entry is present, opens the
+  compact panel, and stays after Close, as in refiso. Open: Next draws the
+  entry first in the bar and refiso draws it last, because the outer toolbar
+  items come before the page's own; the runtime has no item order. No
+  unread badge (ActionButton has no badge). Evidence:
+  `r8-31-runtime/pair-r811-*.png`, `r811-next`, `r811s-*`.
 - List row surface (R8-9, app-owned, open): found in the R8-7 pairs, and
   present before it. The source `ThemedList` uses `ListRowSurface`, which is
   the page background (`SourceUiStyle.cs:110-113`,
