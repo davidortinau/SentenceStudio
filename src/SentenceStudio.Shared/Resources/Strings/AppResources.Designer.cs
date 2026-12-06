@@ -18266,6 +18266,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Marked as known by you.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipKnownByMark {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipKnownByMark", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Currently studying.
         /// </summary>
         internal static string Vocabulary_StatusTooltipLearning {

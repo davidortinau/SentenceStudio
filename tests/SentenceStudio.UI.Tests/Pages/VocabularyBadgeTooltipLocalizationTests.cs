@@ -1,5 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Data;
+using SentenceStudio.Shared.Models;
+using SentenceStudio.WebUI.Services;
 using SentenceStudio.UI.Tests.Activities;
 using VocabularyPage = SentenceStudio.WebUI.Pages.Vocabulary;
 
@@ -85,6 +89,32 @@ public sealed class VocabularyBadgeTooltipLocalizationTests
 
         fixture.Renderer.ElementTexts(id, "button", "title", t => t == "모든 필터 지우기").Should().HaveCount(1);
         fixture.Renderer.ElementTexts(id, "button", "title", t => t == "Clear all filters").Should().BeEmpty();
+    }
+
+    // A word the learner marked Known may have no practice, so its tooltip claims none.
+    [Theory]
+    [InlineData("en", "Marked as known by you", "Mastered through practice and verified", "Known")]
+    [InlineData("ko", "직접 아는 단어로 표시함", "연습을 통해 익히고 확인된 단어", "알고 있음")]
+    public async Task AKnownWord_GetsATooltipThatSaysWhoDecided(string culture, string byMark, string byPractice, string badge)
+    {
+        await using var fixture = await VocabularyStatusBadgeLocalizationTests.SeededFixtureAsync(culture);
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var (_, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("넷", "four"));
+            db.VocabularyProgresses.Add(new VocabularyProgress
+            {
+                VocabularyWordId = words[0].Id, UserId = ActivityPageFixture.OwnerA,
+                VerificationState = VerificationStatus.Confirmed, MasteryScore = 0f
+            });
+            await db.SaveChangesAsync();
+        }
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        await VocabularyStatusBadgeLocalizationTests.ShowRowsAsync(fixture, id, page);
+
+        // The word marked Known and the word that reached Known by score each have their own.
+        TitledSpanTexts(fixture, id, byMark).Should().Equal(badge);
+        TitledSpanTexts(fixture, id, byPractice).Should().Equal(badge);
     }
 
     private static List<string> TitledSpanTexts(ActivityPageFixture fixture, int pageId, params string[] titles) =>
