@@ -346,10 +346,18 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
 - Line height on iOS 26 (F-27): closed in `.29` (runtime commit `3b5441b`).
   `StyledText.LineHeight` now sets the line height as the released bridge
   does, so one-line text with `LineHeight` > 1 is taller. No app change: every
-  role already sets `LineHeight` (`Next/NextStyle.cs`, `Text`). On the phone
+  text role drawn through `NextStyle.Text` already sets `LineHeight`. On the phone
   simulator the Sign In heading baselines moved by 2 px (at 3x) to the
   refiso positions; Dashboard and Voice & Quiz captions match refiso. Evidence
   is kept outside the repo (session evidence `r7-29`). Progress — not accepted.
+- Button and Input line height: open runtime gap. The source applies the
+  Button and Input role line height (1.5) to button labels and text/composer
+  fields (`Styling/SourceUiStyle.cs:257-258,470-471,536-537,566-567`). In
+  `.29` only `StyledText` has `LineHeight`; `ActionButton`, `TextField`,
+  `SecureField` and `TextEditor` have none, so `NextStyle.Button` and
+  `NextStyle.Input` cannot set it. At default sizes the 44 pt minimum touch
+  height hides the difference; at larger Dynamic Type or with multi-line
+  labels the source controls are taller.
 - Toggle switch does not change on a short tap (R4-1): not a runtime gap. A
   switch needs a 0.1-0.15 s press or an XCUITest `.tap()`. Captures now use a
   0.12 s press; on `.29` the Voice & Quiz Audio toggle turned on and was
