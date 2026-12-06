@@ -157,13 +157,13 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                 style.Button(NativeNumberDrillAccess.ItemsDecrease, string.Empty,
                     () => Fire(token => _presenter.ChangeItemCountAsync(-1, token)), NextButtonRole.Outline,
                     !state.IsBusy && state.ItemCount > NativeNumberDrillPresenter.MinItems, symbol: "minus",
-                    accessibilityText: Text(NativeNumberDrillText.FewerItems)),
+                    accessibilityText: Text(NativeNumberDrillText.FewerItems), imageScale: NextStyle.SourceImageScale),
                 style.Text("native.numberdrill.items.value", state.ItemCount.ToString(CultureInfo.CurrentCulture),
                     SourceTextRole.Body1),
                 style.Button(NativeNumberDrillAccess.ItemsIncrease, string.Empty,
                     () => Fire(token => _presenter.ChangeItemCountAsync(+1, token)), NextButtonRole.Outline,
                     !state.IsBusy && state.ItemCount < NativeNumberDrillPresenter.MaxItems, symbol: "plus",
-                    accessibilityText: Text(NativeNumberDrillText.MoreItems)),
+                    accessibilityText: Text(NativeNumberDrillText.MoreItems), imageScale: NextStyle.SourceImageScale),
             ],
         });
         rows.Add(new Toggle(NativeNumberDrillAccess.DueOnly)
@@ -467,6 +467,7 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                         Name = feedback.IsCorrect ? "checkmark.circle.fill" : "xmark.circle.fill",
                         ColorLight = ink.Light,
                         ColorDark = ink.Dark,
+                        ImageScale = NextStyle.SourceImageScale,
                     },
                     style.Text(NativeNumberDrillAccess.Verdict + ".text", verdict, SourceTextRole.Title3, color: ink),
                 ],
@@ -495,6 +496,7 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                         Name = "info.circle",
                         ColorLight = ink.Light,
                         ColorDark = ink.Dark,
+                        ImageScale = NextStyle.SourceImageScale,
                     },
                     LabeledLine(NativeNumberDrillAccess.ErrorClass, $"{feedback.ErrorClass}:", tip, ink, style),
                 ],
@@ -521,6 +523,8 @@ internal sealed class NumberDrillComponent : Component, INextActivity
             {
                 Title = Text(NativeNumberDrillText.IWasCorrect),
                 Symbol = "checkmark",
+                // SuccessOutlineSmallButton does not resize its glyph, so the old shim draws it large.
+                ImageScale = NextStyle.SourceImageScale,
                 Style = "bootstrap",
                 IsEnabled = !state.IsOverriding,
                 Action = () => Fire(_presenter.OverrideAsync),
@@ -571,7 +575,7 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                 Alignment = "center",
                 Children =
                 [
-                    new Symbol(id + ".icon") { Name = symbol, ColorLight = ink.Light, ColorDark = ink.Dark },
+                    new Symbol(id + ".icon") { Name = symbol, ColorLight = ink.Light, ColorDark = ink.Dark, ImageScale = NextStyle.SourceImageScale },
                     style.Text(id + ".text", message, SourceTextRole.Body2, color: ink),
                 ],
             },
@@ -621,6 +625,7 @@ internal sealed class NumberDrillComponent : Component, INextActivity
                             Name = "checkmark",
                             ColorLight = white.Light,
                             ColorDark = white.Dark,
+                            ImageScale = NextStyle.SourceImageScale,
                         },
                         style.Text(NativeNumberDrillAccess.CorrectCount + ".text", correct, SourceTextRole.SmallStrong,
                             color: white),

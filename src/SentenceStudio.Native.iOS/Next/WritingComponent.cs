@@ -252,7 +252,7 @@ internal sealed class WritingComponent : Component, INextActivity
             .ToList();
         buttons.Add(style.Button(NativeWritingAccess.Shuffle, string.Empty, () => Fire(_presenter.ShuffleAsync),
             NextButtonRole.Secondary, symbol: "shuffle", accessibilityText: Text(NativeWritingText.Shuffle),
-            fullWidth: true));
+            fullWidth: true, imageScale: NextStyle.SourceImageScale));
         return new Surface(NativeWritingAccess.ChooseVocab)
         {
             Spacing = 8,
@@ -291,14 +291,16 @@ internal sealed class WritingComponent : Component, INextActivity
             }, Grade, true, _inputFocused, focused => _inputFocused = focused);
         var translate = style.Button(NativeWritingAccess.Translate, string.Empty, () => Fire(_presenter.TranslateAsync),
             NextButtonRole.Secondary, state.CanTranslate, symbol: "character.bubble",
-            accessibilityText: Text(NativeWritingText.Translate), customAvailability: true, horizontalPadding: 12);
+            accessibilityText: Text(NativeWritingText.Translate), customAvailability: true, horizontalPadding: 12,
+            imageScale: NextStyle.SourceImageScale);
         // Source: the send icon on narrow screens, the "Grade" text from md up; a spinner while grading.
         var wide = style.ViewportWidth >= 768;
         Element grade = state.IsGrading
             ? NextActivityParts.BusyButton(NativeWritingAccess.Grade, Text(NativeWritingText.Grade), style)
             : style.Button(NativeWritingAccess.Grade, wide ? Text(NativeWritingText.Grade) : string.Empty, Grade,
                 enabled: state.CanGrade, symbol: wide ? string.Empty : "paperplane.fill",
-                accessibilityText: Text(NativeWritingText.Grade), customAvailability: true, horizontalPadding: 14);
+                accessibilityText: Text(NativeWritingText.Grade), customAvailability: true, horizontalPadding: 14,
+                imageScale: wide ? string.Empty : NextStyle.SourceImageScale);
         var footer = new List<Element>
         {
             style.Text(NativeWritingAccess.Count, string.Format(CultureInfo.CurrentCulture,

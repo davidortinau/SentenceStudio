@@ -26,10 +26,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.30.nupkg`
-(runtime commit `39063c3`). Its SHA-256 is
-`013e9498443d793d3faa476010d354e9a96bcecb1339a41ec9995f1428349d8c`.
-Status on `.30`: progress — not accepted.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.31.nupkg`. Its SHA-256 is
+`a43f0801edda35a8c66481d33e32f458d796acf80a1c6672ec433d86543fda6c`.
+Status on `.31`: progress — not accepted.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -331,7 +330,10 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   the expanded bar. On Voice & Quiz the bar does not minimize in Next or in
   refiso, so that page no longer shows the symptom. R3-2 (the carry-over on
   a navigation push) is closed in `.30`; the evidence is the r32 probe pair.
-- Tab bar expands after Back (R8-2, open, runtime-owned, minor): this is a
+- Tab bar expands after Back (R8-2, runtime fix in `.31`, runtime check
+  blocked): `.31` keeps a minimized bar on Back. The app has no change for
+  this item. The check needs a signed-in Next app, and the isolated stack
+  (Docker) is down, so it is not checked yet. Earlier record: this is a
   separate item, not part of R3-2. After Library > Vocabulary > Back, refiso
   keeps the bar minimized and Next `.30` expands it. It is a side effect of
   the `.30` expand-on-navigation change, which also runs on a pop. The
@@ -443,25 +445,70 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   open the editor on the first tap at accessibility-extra-large. The probe
   reported "not opened" because `native.diary.editor` was missing from the
   tree (see R8-6).
-- Toast replaces the page identifier (R8-6): open runtime gap. The runtime
-  toast container sets its key as the accessibility identifier and replaces
-  the identifier of the page inside it, so the source page IDs
-  `native.diary.list`, `native.diary.editor` and `native.diary.viewer`
-  (`docs/feature-map.md`) were missing. App workaround: the list toast uses
-  the list key, and the child page keeps a constant toast key (a changed
-  component root key is not shown, `Reconciler.cs:125`) and puts the page ID
-  on the content surface. The other toast wrappers (Minimal Pairs, Import,
-  Scene) are not checked yet.
-  Remaining difference: the source `native.diary.editor` contains the body
-  and the editor bar (`DiaryScreen.cs:289-293`). In Next the bar is the pinned
-  `BottomInset` child, which the runtime names `native.diary.child.inset`
-  (`Views.g.swift:5120-5127`), so the editor ID covers only the body. Needs a
-  runtime way to name the inset container.
-- Button symbols in Diary (R8-8): open runtime gap. New prompt, font -/+,
-  Save and Get feedback use plain `Views.Image` symbols in the source
-  (`DiaryScreen.cs:363-364,416,426,450-451,547`), which the old shim scales
-  large. `ActionButton` has no `ImageScale`, so these symbols are drawn at the
-  default scale.
+- Toast replaces the page identifier (R8-6): runtime fix in `.31`, app
+  change applied, runtime check blocked. `.31` no longer puts the toast key on
+  the page, and `BottomInset` has an `Identifier` that names the content and
+  the bar together. The Diary list toast now has its own key, so the list
+  keeps `native.diary.list`. The viewer scroll carries `native.diary.viewer`
+  (`DiaryScreen.cs:532-533`). The editor inset carries `native.diary.editor`,
+  which covers the body and the editor bar, as the source does
+  (`DiaryScreen.cs:289-293`). The tree check needs Diary data in a signed-in
+  Next app; the isolated stack (Docker) is down, so it is not checked yet. The
+  other toast wrappers (Minimal Pairs, Import, Scene) are not checked yet.
+- Image-only button symbols (R8-8): runtime fix in `.31`
+  (`ActionButton.ImageScale`), app change applied, runtime pairs blocked.
+  `NextStyle.Button` has an `imageScale` parameter. The source rule
+  (`SourceUiStyle.cs:516-526`) is: a symbol beside a title gets the button
+  font size, which the default scale matches; a symbol alone is a plain
+  `Views.Image`, which the old shim scales large. Callers that now pass the
+  large scale:
+
+  | Page | Button | Source |
+  |---|---|---|
+  | Diary | New prompt (narrow, no title) | `DiaryScreen.cs:362-364` |
+  | Diary | Font - and + | `DiaryScreen.cs:416,426` |
+  | Diary | Save (width < 768, no title) | `DiaryScreen.cs:450-451` |
+  | Number drill | Minus and plus | `NumberDrillScreen.cs:154,159` |
+  | Scene | Grade, New scene | `SceneScreen.cs:319,327` |
+  | Reading | Play/pause | `ReadingScreen.cs:366` |
+  | Shadowing | Play/pause | `ShadowingScreen.cs:292` |
+  | Writing | Shuffle, Translate, Grade (narrow only) | `WritingScreen.cs:241,260,268` |
+  | Word association | Add | `WordAssociationScreen.cs:275` |
+
+  Titled buttons (for example Diary Get feedback) keep the default scale. The
+  comparison pairs need data in a signed-in Next app and are not captured yet.
+
+  Symbols built directly (not through `NextStyle.Button` or `Glyph`) were
+  audited with the same rule (source paths under `src/SentenceStudio.Native.iOS`
+  at `001c7f55`):
+  - Large scale (plain `Views.Image`): Reading sentence previous/next and word
+    panel close (`ReadingScreen.cs:356,412`) and vocab mark (`:441`); Scene
+    gallery select/close and notices dismiss (`SceneScreen.cs:376,382`,
+    `SourceUiMessages.cs:104`, shared `NextActivityParts` dismiss); Word
+    association clue remove, previous, clock, result and alert icons
+    (`WordAssociationScreen.cs:202,206,226,299,411,419`); Cloze and Translation
+    chevrons (`ClozeScreen.cs:186,192`, `TranslationScreen.cs:332,336`);
+    Conversation mic (`ConversationScreen.cs:453`); Flashcard result mark
+    (`FlashcardScreen.cs:293`); Import option check, reason icon and badges
+    (`ImportContentView.cs:681,725,750-754`); Minimal pairs waveform, checks
+    and counts (`MinimalPairsScreen.cs:395,398,509,564,628,633,701`); Number
+    drill verdict, info, alerts and count (`NumberDrillScreen.cs:185,403,423,438,488`);
+    Quiz photo close, details icon and close, summary icon
+    (`QuizView.cs:279`, `QuizLearningDetailsView.cs:22,27`, `QuizSummaryView.cs:70`);
+    Vocabulary list marks (`VocabularyListView.cs:419,896`); YouTube badges
+    (`YouTubeImportView.cs:516`, `YouTubeChannelView.cs:326`).
+  - Titled exception: Number drill "I was correct" checkmark is large, because
+    `SuccessOutlineSmallButton` does not call `SizeGlyphsBesideTitle`
+    (`NumberDrillScreen.cs:455-460`, `SourceUiStyle.cs:398-401,510-513`).
+  - Fixed size: Flashcard answer arrows beside a title use the Button font
+    size (`FlashcardScreen.cs:253,264`, `SourceUiStyle.cs:516-526`).
+  - Unchanged: `Views.Label` symbols (Import warning and complete, YouTube
+    channel warning and saved, vocabulary sparkles), fixed sizes already set
+    (Notices 20, YouTube 24), Diary sparkles (already large).
+  - Found, not fixed (not scale): Minimal pairs count and chosen-word icons
+    have no colour (source Success/Danger/Primary, `MinimalPairsScreen.cs:509,628,633`);
+    the Quiz summary icon uses `.fill` names where the source uses
+    `checkmark.circle`/`xmark.circle` (`QuizSummaryView.cs:70`). Recorded as R8-10.
 - Symbol scale on other pages (R8-7, app-owned): progress, not accepted. The
   `Glyph` default is unchanged. Each of the 48 callers that used the default
   scale was checked against the source at `001c7f55`:
@@ -494,6 +541,11 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   Same-state pairs (refiso left, Next right) were captured for Today, the open
   insight, ChooseOwn, Conversation, Scene, Translate, Writing, Practice log,
   Resources, Vocabulary and Skills. Symbol sizes match on all 12 states.
+- Symbol colour and name (R8-10, app-owned, open): found in the R8-8 audit.
+  Minimal pairs count and chosen-word icons have no Success, Danger or Primary
+  colour (`MinimalPairsScreen.cs:509,628,633`). The Quiz summary icon uses
+  `.fill` names where the source uses `checkmark.circle`/`xmark.circle`
+  (`QuizSummaryView.cs:70`). Not fixed in this change.
 - List row surface (R8-9, app-owned, open): found in the R8-7 pairs, and
   present before it. The source `ThemedList` uses `ListRowSurface`, which is
   the page background (`SourceUiStyle.cs:110-113`,

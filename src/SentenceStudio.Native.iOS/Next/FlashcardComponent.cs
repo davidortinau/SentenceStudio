@@ -207,7 +207,15 @@ internal sealed class FlashcardComponent : Component, INextActivity
         bool enabled, Action action, NextStyle style)
     {
         var appearance = style.Appearance;
-        var glyph = new Symbol(id + ".symbol") { Name = symbol, ColorLight = ink.Light, ColorDark = ink.Dark };
+        var glyph = new Symbol(id + ".symbol")
+        {
+            Name = symbol,
+            ColorLight = ink.Light,
+            ColorDark = ink.Dark,
+            // Source SourceUiStyle.SizeGlyphsBesideTitle: the glyph is fixed at the Button role size.
+            Size = SourceUiTypography.For(SourceTextRole.Button, style.ViewportWidth,
+                style.Selection.FontScale, style.Selection.ThemeId).Size,
+        };
         var text = style.Text(id + ".text", label, SourceTextRole.Button, color: ink);
         var corners = appearance.Selection.ThemeId == "sketchy" ? "255,25,25,225,225,25,25,255" : string.Empty;
         return new Button(id)
@@ -292,6 +300,7 @@ internal sealed class FlashcardComponent : Component, INextActivity
                         Name = result.WasCorrect ? "checkmark.circle.fill" : "xmark.circle.fill",
                         ColorLight = mark.Light,
                         ColorDark = mark.Dark,
+                        ImageScale = NextStyle.SourceImageScale,
                     },
                     style.Text(id + ".target", result.Card.TargetTerm, SourceTextRole.Body1Bold,
                         NextTextTone.Primary, speechLanguage: NativeFlashcardText.TargetSpeechLanguage),

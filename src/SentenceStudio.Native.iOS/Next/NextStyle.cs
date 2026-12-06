@@ -309,7 +309,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         string symbol = "", bool compact = false, string accessibilityText = "",
         bool customAvailability = false, double? horizontalPadding = null, bool selected = false,
         SourceTextRole textRole = SourceTextRole.Button, double? verticalPadding = null,
-        double minHeight = SourceUiLayout.MinimumTouchHeight, bool fixedWidth = false, int lineLimit = 0)
+        double minHeight = SourceUiLayout.MinimumTouchHeight, bool fixedWidth = false, int lineLimit = 0,
+        string imageScale = "")
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = SourceUiTypography.For(textRole, viewportWidth, 1,
@@ -360,6 +361,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         {
             Title = title,
             Symbol = symbol,
+            ImageScale = imageScale,
             AccessibilityText = accessibilityText,
             AccessibilitySelected = selected,
             Style = "bootstrap",

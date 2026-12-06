@@ -175,10 +175,13 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
         }
         var page = NextActivityParts.Page(NativeDiaryAccess.List, "native.diary.list.content",
             Text(NativeDiaryText.Title), items, style);
-        // The runtime Toast sets its key as the identifier over the page's own key, so the toast
-        // carries the source page identifier (DiaryScreen.cs:184).
-        return WithToast(NativeDiaryAccess.List, page, style);
+        return WithToast("native.diary.list.toast", page, style);
     }
+
+    // Source LabelButton: a symbol beside a title gets the button font size
+    // (SourceUiStyle.SizeGlyphsBesideTitle, which the default scale matches); a symbol alone
+    // is a plain Views.Image, drawn large (DiaryScreen.cs:362-364,416,426,450-451).
+    private static string IconOnlyScale(bool titled) => titled ? string.Empty : NextStyle.SourceImageScale;
 
     // Source DiaryScreen draws every symbol as a plain Views.Image, which the old shim scales
     // large at the body font (SwiftUINode.swift:2082-2090).
@@ -312,10 +315,15 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
         var style = _host.Style();
         var items = new List<Element>();
         Element? bar = null;
-        string key;
+        string scrollKey, contentKey;
+        var insetIdentifier = string.Empty;
         if (state.Page == NativeDiaryPage.Editor && state.Editor is { IsLoading: false } editor)
         {
-            key = NativeDiaryAccess.Editor;
+            // Source: the body and the editor bar together carry the editor identifier
+            // (DiaryScreen.cs:289-293).
+            scrollKey = "native.diary.editor.scroll";
+            contentKey = "native.diary.editor.body";
+            insetIdentifier = NativeDiaryAccess.Editor;
             if (Notices(style) is { } notices)
                 items.Add(notices);
             items.Add(PromptCard(editor, style));
@@ -324,16 +332,19 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
         }
         else if (state.Page == NativeDiaryPage.Viewer && state.Viewer is { IsLoading: false } viewer)
         {
-            key = NativeDiaryAccess.Viewer;
+            // Source: the scroll carries the viewer identifier (DiaryScreen.cs:532-533).
+            scrollKey = NativeDiaryAccess.Viewer;
+            contentKey = "native.diary.viewer.content-stack";
             items.AddRange(Viewer(viewer, style));
         }
         else
         {
-            key = "native.diary.child.content";
+            contentKey = "native.diary.child.content";
+            scrollKey = contentKey + ".scroll";
             items.Add(Spinner(Text(NativeDiaryText.Title)));
         }
         var gutter = SourceUiLayout.PageGutter(style.ViewportWidth);
-        var scroll = new Scroll(key + ".scroll")
+        var scroll = new Scroll(scrollKey)
         {
             Title = ChildTitle,
             TitleDisplayMode = "inline",
@@ -345,10 +356,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
             BackgroundDark = NextRoles.Page,
             Children =
             [
-                // The toast's identifier replaces the scroll's, and the root key must not change
-                // (Reconciler), so the content carries the source page identifier
-                // (DiaryScreen.cs:293,533).
-                new Surface(key)
+                new Surface(contentKey)
                 {
                     // Source editor body spacing 12 and padding 16/8; the viewer uses the page gap.
                     Spacing = bar is null ? SourceUiLayout.PageGap : 12,
@@ -366,6 +374,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
         // The root stays the same BottomInset on every path; only the editor adds its bar.
         var inset = new BottomInset("native.diary.child.inset")
         {
+            Identifier = insetIdentifier,
             Spacing = 0,
             BackgroundLight = NextRoles.Page,
             BackgroundDark = NextRoles.Page,
@@ -458,7 +467,7 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
             header.Add(style.Button(NativeDiaryAccess.NewPrompt, wide ? label : string.Empty,
                 () => Fire(_presenter.RefreshPromptAsync), NextButtonRole.Secondary, !editor.IsLoadingPrompt,
                 symbol: "arrow.clockwise", accessibilityText: label, customAvailability: true,
-                horizontalPadding: 10));
+                horizontalPadding: 10, imageScale: IconOnlyScale(wide)));
         }
         var rows = new List<Element>
         {
@@ -514,13 +523,13 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
             style.Button(NativeDiaryAccess.FontDecrease, string.Empty, () => Fire(_presenter.DecreaseFontSizeAsync),
                 NextButtonRole.Secondary, editor.CanDecreaseFont, symbol: "minus",
                 accessibilityText: Text(NativeDiaryText.DecreaseFontSize), customAvailability: true,
-                horizontalPadding: 10),
+                horizontalPadding: 10, imageScale: IconOnlyScale(false)),
             style.Text(NativeDiaryAccess.FontSize, $"{editor.FontSize}px", SourceTextRole.Small,
                 accessibilityText: $"{Text("Reading_FontSize")} {editor.FontSize}"),
             style.Button(NativeDiaryAccess.FontIncrease, string.Empty, () => Fire(_presenter.IncreaseFontSizeAsync),
                 NextButtonRole.Secondary, editor.CanIncreaseFont, symbol: "plus",
                 accessibilityText: Text(NativeDiaryText.IncreaseFontSize), customAvailability: true,
-                horizontalPadding: 10),
+                horizontalPadding: 10, imageScale: IconOnlyScale(false)),
         };
         var wide = style.ViewportWidth >= 600;
         var status = new List<Element>();
@@ -556,10 +565,11 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
                 ],
             });
         var saveLabel = Text(NativeDiaryText.Save);
-        var save = style.Button(NativeDiaryAccess.Save, style.ViewportWidth >= 768 ? saveLabel : string.Empty,
+        var saveTitled = style.ViewportWidth >= 768;
+        var save = style.Button(NativeDiaryAccess.Save, saveTitled ? saveLabel : string.Empty,
             () => Fire(token => _presenter.SaveAsync(false, token)), enabled: editor.CanSave,
             symbol: "square.and.arrow.down", accessibilityText: saveLabel, customAvailability: true,
-            horizontalPadding: 12);
+            horizontalPadding: 12, imageScale: IconOnlyScale(saveTitled));
         Element[] trailing = wide ? [.. right, .. status, save] : [.. status, .. right, save];
         var trailingRow = new Surface("native.diary.bar.right")
         {

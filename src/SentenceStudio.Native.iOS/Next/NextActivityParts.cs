@@ -114,6 +114,7 @@ internal static class NextActivityParts
         {
             Title = string.Empty,
             Symbol = symbol,
+            ImageScale = NextStyle.SourceImageScale,
             Style = bordered ? "bordered" : "plain",
             IsEnabled = enabled,
             MinHeight = SourceUiLayout.MinimumTouchHeight,
@@ -263,7 +264,7 @@ internal static class NextActivityParts
                     Style = "plain",
                     AccessibilityText = dismissLabel,
                     Action = dismiss,
-                    Children = [new Symbol(dismissId + ".symbol") { Name = "xmark" }],
+                    Children = [new Symbol(dismissId + ".symbol") { Name = "xmark", ImageScale = NextStyle.SourceImageScale }],
                 },
             ],
         };

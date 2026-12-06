@@ -210,7 +210,7 @@ internal sealed class ReadingComponent : Component, INextActivity
                 () => Fire(_presenter.PreviousSentenceAsync), state.CanNavigate),
             style.Button(NativeReadingAccess.PlayPause, string.Empty, () => Fire(_presenter.TogglePlaybackAsync),
                 enabled: state.CanTogglePlayback, symbol: state.IsPlaying ? "pause.fill" : "play.fill",
-                compact: true, accessibilityText: play),
+                compact: true, accessibilityText: play, imageScale: NextStyle.SourceImageScale),
             Icon("forward.end.fill", NativeReadingText.NextSentence, NativeReadingAccess.Next,
                 () => Fire(_presenter.NextSentenceAsync), state.CanNavigate),
             new Surface("native.reading.counter.frame")
@@ -282,7 +282,7 @@ internal sealed class ReadingComponent : Component, INextActivity
         PaddingBottom = 6,
         PaddingLeading = 6,
         PaddingTrailing = 6,
-        Children = [new Symbol(id + ".symbol") { Name = symbol }],
+        Children = [new Symbol(id + ".symbol") { Name = symbol, ImageScale = NextStyle.SourceImageScale }],
     };
 
     private static string SpeedValue(float speed) => speed.ToString("0.0#", CultureInfo.InvariantCulture);
@@ -309,7 +309,7 @@ internal sealed class ReadingComponent : Component, INextActivity
                         PaddingBottom = 8,
                         PaddingLeading = 8,
                         PaddingTrailing = 8,
-                        Children = [new Symbol(NativeReadingAccess.WordPanelClose + ".symbol") { Name = "xmark" }],
+                        Children = [new Symbol(NativeReadingAccess.WordPanelClose + ".symbol") { Name = "xmark", ImageScale = NextStyle.SourceImageScale }],
                     },
                 ],
             },
@@ -351,6 +351,7 @@ internal sealed class ReadingComponent : Component, INextActivity
                         Name = "checkmark.circle",
                         ColorLight = "#FFFFFF",
                         ColorDark = "#FFFFFF",
+                        ImageScale = NextStyle.SourceImageScale,
                     },
                     style.Text("native.reading.word.vocab.text", Text(NativeReadingText.InYourVocab),
                         SourceTextRole.Badge, color: new SourceColorPair("#FFFFFF", "#FFFFFF")),

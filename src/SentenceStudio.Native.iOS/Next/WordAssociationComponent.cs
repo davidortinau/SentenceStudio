@@ -208,6 +208,7 @@ internal sealed class WordAssociationComponent : Component, INextActivity
                         Name = "clock",
                         ColorLight = NextRoles.Secondary,
                         ColorDark = NextRoles.Secondary,
+                        ImageScale = NextStyle.SourceImageScale,
                         AccessibilityText = Text(NativeWordAssociationText.Pending),
                     },
                     new Surface($"{id}.text.frame")
@@ -220,6 +221,7 @@ internal sealed class WordAssociationComponent : Component, INextActivity
                     {
                         Title = string.Empty,
                         Symbol = "xmark",
+                        ImageScale = NextStyle.SourceImageScale,
                         Style = "bordered",
                         IsEnabled = !state.IsGrading,
                         MinHeight = SourceUiLayout.MinimumTouchHeight,
@@ -270,6 +272,7 @@ internal sealed class WordAssociationComponent : Component, INextActivity
                     Name = clue.Related ? "checkmark.circle.fill" : "xmark.circle.fill",
                     ColorLight = clue.Related ? NextRoles.Success : NextRoles.Danger,
                     ColorDark = clue.Related ? NextRoles.Success : NextRoles.Danger,
+                    ImageScale = NextStyle.SourceImageScale,
                     AccessibilityText = Text(clue.Related ? NativeWordAssociationText.Related
                         : NativeWordAssociationText.NotRelated),
                 },
@@ -299,7 +302,7 @@ internal sealed class WordAssociationComponent : Component, INextActivity
         }, AddClue, !state.IsGrading, _inputFocused, focused => _inputFocused = focused);
         var add = style.Button(NativeWordAssociationAccess.Add, string.Empty, AddClue, enabled: state.CanAddClue,
             symbol: "plus", accessibilityText: Text(NativeWordAssociationText.AddClue), customAvailability: true,
-            horizontalPadding: 14);
+            horizontalPadding: 14, imageScale: NextStyle.SourceImageScale);
         var rows = new List<Element>
         {
             new Surface("native.word-association.input.row")
@@ -336,6 +339,7 @@ internal sealed class WordAssociationComponent : Component, INextActivity
                 {
                     Title = string.Empty,
                     Symbol = "chevron.left",
+                    ImageScale = NextStyle.SourceImageScale,
                     Style = "bordered",
                     IsEnabled = state.CanPrevious,
                     MinHeight = SourceUiLayout.MinimumTouchHeight,
@@ -409,6 +413,7 @@ internal sealed class WordAssociationComponent : Component, INextActivity
                             Name = allTime ? "star.fill" : "calendar.badge.plus",
                             ColorLight = ink.Light,
                             ColorDark = ink.Dark,
+                            ImageScale = NextStyle.SourceImageScale,
                         },
                         style.Text(NativeWordAssociationAccess.HighScore + ".text",
                             Text(allTime ? NativeWordAssociationText.NewAllTimeHigh : NativeWordAssociationText.BestWeek),

@@ -326,6 +326,7 @@ internal sealed class ConversationComponent : Component, INextActivity
                         Name = "mic.fill",
                         ColorLight = NextRoles.Secondary,
                         ColorDark = NextRoles.Secondary,
+                        ImageScale = NextStyle.SourceImageScale,
                         AccessibilityText = Text(NativeConversationText.Voice),
                     },
                     body,

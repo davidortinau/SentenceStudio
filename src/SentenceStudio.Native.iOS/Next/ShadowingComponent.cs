@@ -225,7 +225,8 @@ internal sealed class ShadowingComponent : Component, INextActivity
         Element playButton = state.IsBuffering
             ? new Progress(NativeShadowingAccess.Play) { Title = Text(NativeShadowingText.Generating) }
             : style.Button(NativeShadowingAccess.Play, string.Empty, () => Fire(_presenter.TogglePlaybackAsync),
-                compact: true, symbol: state.IsPlaying ? "pause.fill" : "play.fill", accessibilityText: play);
+                compact: true, symbol: state.IsPlaying ? "pause.fill" : "play.fill", accessibilityText: play,
+                imageScale: NextStyle.SourceImageScale);
         // Source ShadowingScreen.Compact (:340): the text labels keep to one line.
         var previous = style.Button(NativeShadowingAccess.Previous, Text(NativeShadowingText.Previous),
             () => Fire(_presenter.PreviousAsync), NextButtonRole.Secondary, state.CanGoPrevious, compact: true,

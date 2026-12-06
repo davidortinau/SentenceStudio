@@ -366,7 +366,7 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
             {
                 Children =
                 [
-                    new Symbol(id + ".icon") { Name = "waveform", ColorLight = primary.Light, ColorDark = primary.Dark },
+                    new Symbol(id + ".icon") { Name = "waveform", ColorLight = primary.Light, ColorDark = primary.Dark, ImageScale = NextStyle.SourceImageScale },
                     new VStack(id + ".terms") { Children = [.. lines] },
                     new Spacer(id + ".spacer"),
                     // Source WithHidden: the checkmark keeps its place when the pair is not chosen
@@ -376,6 +376,7 @@ internal sealed class MinimalPairsListComponent(NextApplicationController contro
                         Name = "checkmark",
                         ColorLight = highlighted ? primary.Light : NextRoles.Card,
                         ColorDark = highlighted ? primary.Dark : NextRoles.Card,
+                        ImageScale = NextStyle.SourceImageScale,
                         AccessibilityHidden = !highlighted,
                     },
                 ],
@@ -486,7 +487,7 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
             {
                 Children =
                 [
-                    new Symbol(id + ".icon") { Name = "checkmark.circle.fill" },
+                    new Symbol(id + ".icon") { Name = "checkmark.circle.fill", ImageScale = NextStyle.SourceImageScale },
                     controller.Style.Text(id, chosen.Target, SourceTextRole.Body1, NextTextTone.Primary,
                         speechLanguage: MinimalPairsParts.SpeechLanguage),
                 ],
@@ -532,6 +533,7 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
                     Name = "checkmark",
                     ColorLight = selected ? primary.Light : NextRoles.Card,
                     ColorDark = selected ? primary.Dark : NextRoles.Card,
+                    ImageScale = NextStyle.SourceImageScale,
                     AccessibilityHidden = !selected,
                 },
             };
@@ -628,7 +630,7 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                         AccessibilityText = $"{Text(NativeMinimalPairsText.Correct)} {session.CorrectCount}",
                         Children =
                         [
-                            new Symbol(NativeMinimalPairsAccess.CorrectCount + ".icon") { Name = "checkmark" },
+                            new Symbol(NativeMinimalPairsAccess.CorrectCount + ".icon") { Name = "checkmark", ImageScale = NextStyle.SourceImageScale },
                             style.Text(NativeMinimalPairsAccess.CorrectCount + ".value",
                                 session.CorrectCount.ToString(CultureInfo.CurrentCulture), SourceTextRole.Title3,
                                 NextTextTone.Success),
@@ -640,7 +642,7 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                         AccessibilityText = $"{Text(NativeMinimalPairsText.Incorrect)} {session.IncorrectCount}",
                         Children =
                         [
-                            new Symbol(NativeMinimalPairsAccess.IncorrectCount + ".icon") { Name = "xmark" },
+                            new Symbol(NativeMinimalPairsAccess.IncorrectCount + ".icon") { Name = "xmark", ImageScale = NextStyle.SourceImageScale },
                             style.Text(NativeMinimalPairsAccess.IncorrectCount + ".value",
                                 session.IncorrectCount.ToString(CultureInfo.CurrentCulture), SourceTextRole.Title3,
                                 NextTextTone.Danger),
@@ -770,6 +772,7 @@ internal sealed class MinimalPairsSessionComponent(NextApplicationController con
                                     Name = "checkmark",
                                     ColorLight = check.Light,
                                     ColorDark = check.Dark,
+                                    ImageScale = NextStyle.SourceImageScale,
                                 }
                                 : new Circle(id + ".check.space")
                                 {

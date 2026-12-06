@@ -571,7 +571,13 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
     {
         var children = new List<Element>
         {
-            new Symbol(id + ".symbol") { Name = symbol, ColorLight = ink.Light, ColorDark = ink.Dark },
+            new Symbol(id + ".symbol")
+            {
+                Name = symbol,
+                ColorLight = ink.Light,
+                ColorDark = ink.Dark,
+                ImageScale = NextStyle.SourceImageScale,
+            },
             controller.Style.Text(id + ".label", label, SourceTextRole.BadgeSmall, color: ink),
         };
         if (running)

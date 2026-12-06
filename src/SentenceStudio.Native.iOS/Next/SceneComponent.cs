@@ -246,7 +246,7 @@ internal sealed class SceneComponent : Component, INextActivity
                     Style = "plain",
                     AccessibilityText = Text(NativeSceneText.Dismiss),
                     Action = () => Fire(_presenter.DismissNoticesAsync),
-                    Children = [new Symbol(NativeSceneAccess.DismissNotices + ".symbol") { Name = "xmark" }],
+                    Children = [new Symbol(NativeSceneAccess.DismissNotices + ".symbol") { Name = "xmark", ImageScale = NextStyle.SourceImageScale }],
                 },
             ],
         };
@@ -501,7 +501,7 @@ internal sealed class SceneComponent : Component, INextActivity
             }
             : style.Button(NativeSceneAccess.Grade, string.Empty, Grade, enabled: _canGrade,
                 symbol: "paperplane.fill", accessibilityText: Text(NativeSceneText.Grade),
-                customAvailability: true, horizontalPadding: 14);
+                customAvailability: true, horizontalPadding: 14, imageScale: NextStyle.SourceImageScale);
         return new Surface("native.scene.input.bar")
         {
             Axis = "horizontal",
@@ -539,7 +539,7 @@ internal sealed class SceneComponent : Component, INextActivity
                 style.Button(NativeSceneAccess.NewScene, string.Empty,
                     () => Fire(_presenter.NewSceneAsync), NextButtonRole.Secondary, state.CanChangeScene,
                     symbol: "arrow.clockwise", accessibilityText: Text(NativeSceneText.Loading), customAvailability: true,
-                    horizontalPadding: 12),
+                    horizontalPadding: 12, imageScale: NextStyle.SourceImageScale),
                 grade,
             ],
         };
@@ -678,7 +678,7 @@ internal sealed class SceneComponent : Component, INextActivity
         PaddingBottom = 8,
         PaddingLeading = 8,
         PaddingTrailing = 8,
-        Children = [new Symbol(id + ".symbol") { Name = symbol }],
+        Children = [new Symbol(id + ".symbol") { Name = symbol, ImageScale = NextStyle.SourceImageScale }],
     };
 
     // Source GalleryTile: the image 96 high, the "Current" badge and the select circle, on a

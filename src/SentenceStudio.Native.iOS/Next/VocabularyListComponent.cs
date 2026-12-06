@@ -444,7 +444,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
             {
                 Children =
                 [
-                    new Symbol(id + ".mark") { Name = selected ? "checkmark.circle.fill" : "circle" },
+                    new Symbol(id + ".mark") { Name = selected ? "checkmark.circle.fill" : "circle", ImageScale = NextStyle.SourceImageScale },
                     new Surface(id + ".terms")
                     {
                         Alignment = "leading",
@@ -639,7 +639,7 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
         var key = $"{Prefix}.chooser.option.{id}";
         var label = new List<Element> { new Text(key + ".title") { Value = title }, new Spacer(key + ".spacer") };
         if (selected)
-            label.Add(new Symbol(key + ".check") { Name = "checkmark" });
+            label.Add(new Symbol(key + ".check") { Name = "checkmark", ImageScale = NextStyle.SourceImageScale });
         return new Button(key)
         {
             AccessibilityText = title,

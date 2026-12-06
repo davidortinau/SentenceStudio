@@ -546,6 +546,7 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
                             Name = "checkmark",
                             ColorLight = NextRoles.Primary,
                             ColorDark = NextRoles.Primary,
+                            ImageScale = NextStyle.SourceImageScale,
                             Opacity = selected ? 1 : 0,
                         },
                     ],
@@ -711,6 +712,7 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
                         Name = "exclamationmark.circle",
                         ColorLight = NextRoles.Danger,
                         ColorDark = NextRoles.Danger,
+                        ImageScale = NextStyle.SourceImageScale,
                     },
                     style.Text(id + ".reason.text", reason, SourceTextRole.Caption1, NextTextTone.Danger),
                 ],
@@ -756,7 +758,13 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
         AccessibilityText = accessibility,
         Children =
         [
-            new Symbol(id + ".symbol") { Name = symbol, ColorLight = ink.Light, ColorDark = ink.Dark },
+            new Symbol(id + ".symbol")
+            {
+                Name = symbol,
+                ColorLight = ink.Light,
+                ColorDark = ink.Dark,
+                ImageScale = NextStyle.SourceImageScale,
+            },
             controller.Style.Text(id + ".label", label, SourceTextRole.BadgeSmall, color: ink),
         ],
     };

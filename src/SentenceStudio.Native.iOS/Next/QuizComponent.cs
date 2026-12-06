@@ -125,7 +125,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                         new Button("native.quiz.photo.close")
                         {
                             Action = controller.CloseQuizOverlay,
-                            Children = [new Symbol("native.quiz.photo.close.symbol") { Name = "xmark" }],
+                            Children = [new Symbol("native.quiz.photo.close.symbol") { Name = "xmark", ImageScale = NextStyle.SourceImageScale }],
                         },
                     ],
                 },
@@ -190,14 +190,14 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                         {
                             Children =
                             [
-                                new Symbol("native.quiz.details.heading.symbol") { Name = "info.circle" },
+                                new Symbol("native.quiz.details.heading.symbol") { Name = "info.circle", ImageScale = NextStyle.SourceImageScale },
                                 style.Text("native.quiz.details.heading", Text("VocabQuiz_LearningDetails"),
                                     SourceTextRole.Title3, heading: true),
                                 new Spacer("native.quiz.details.heading.gap"),
                                 new Button("native.quiz.details.close")
                                 {
                                             Action = controller.CloseQuizOverlay,
-                                    Children = [new Symbol("native.quiz.details.close.symbol") { Name = "xmark" }],
+                                    Children = [new Symbol("native.quiz.details.close.symbol") { Name = "xmark", ImageScale = NextStyle.SourceImageScale }],
                                 },
                             ],
                         },
@@ -616,7 +616,8 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                         new Symbol($"{NativeAccess.QuizSummaryResult}.{index}.icon")
                         {
                             Name = result.MarkedKnown ? "checkmark.seal"
-                                : result.WasCorrect ? "checkmark.circle.fill" : "xmark.circle.fill"
+                                : result.WasCorrect ? "checkmark.circle.fill" : "xmark.circle.fill",
+                            ImageScale = NextStyle.SourceImageScale,
                         },
                         new VStack($"{NativeAccess.QuizSummaryResult}.{index}.terms")
                         {
