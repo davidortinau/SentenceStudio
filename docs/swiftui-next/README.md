@@ -26,9 +26,9 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.31.nupkg`. Its SHA-256 is
-`a43f0801edda35a8c66481d33e32f458d796acf80a1c6672ec433d86543fda6c`.
-Status on `.31`: progress — not accepted.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.32.nupkg`. Its SHA-256 is
+`cff17742993d76b68390812690f7705f96c0a821884f04b4953a61ac6220feab` (runtime commit `69256b6`).
+Status on `.32`: progress — not accepted.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -330,8 +330,13 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   the expanded bar. On Voice & Quiz the bar does not minimize in Next or in
   refiso, so that page no longer shows the symptom. R3-2 (the carry-over on
   a navigation push) is closed in `.30`; the evidence is the r32 probe pair.
-- Tab bar expands after Back (R8-2, runtime fix in `.31`, runtime check
-  FAILED, open): the `.31` check ran on the phone simulator with Jayne
+- Tab bar expands after Back (R8-2): closed on `.32` (R8-2b, runtime fix:
+  the expand waits 80 ms and is skipped while a page that hides the tab bar
+  is on screen). No app change: the word editor already sets `TabBarHidden`
+  on its Form (`VocabularyWordComponent.cs:49,63`). Check on `.32`, same
+  steps as below: after Back, Next and refiso both keep the bar minimized (2
+  tab bar buttons). Pairs: `r8-32/pair-r82b-v-{2-scrolled,3-pushed,4-back}.png`,
+  bar notes `r8-32/v-{next,refiso}/v-*-bar.txt`. Earlier result: the `.31` check ran on the phone simulator with Jayne
   signed in to both apps. Library > Vocabulary, two swipes up (the bar
   minimizes), tap a word, then Back. refiso keeps the bar minimized (2 tab
   bar buttons); Next `.31` expands it (4 buttons). Evidence:
@@ -456,8 +461,11 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   (`DiaryScreen.cs:532-533`). The editor inset carries `native.diary.editor`,
   which covers the body and the editor bar, as the source does
   (`DiaryScreen.cs:289-293`). The tree check needs Diary data in a signed-in
-  Next app; the isolated stack (Docker) is down, so it is not checked yet. The
-  other toast wrappers (Minimal Pairs, Import, Scene) are not checked yet.
+  Next app. Checked on `.31` after the stack restarted: `native.diary.editor`
+  is in the editor tree once and `native.diary.list` stays on the list. Diary
+  raises no toast in the probe states, so a visible toast over the page was
+  not captured. The other toast wrappers (Minimal Pairs, Import, Scene) are
+  not checked yet.
 - Image-only button symbols (R8-8): runtime fix in `.31`
   (`ActionButton.ImageScale`), app change applied, runtime pairs blocked.
   `NextStyle.Button` has an `imageScale` parameter. The source rule
@@ -478,8 +486,16 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   | Writing | Shuffle, Translate, Grade (narrow only) | `WritingScreen.cs:241,260,268` |
   | Word association | Add | `WordAssociationScreen.cs:275` |
 
-  Titled buttons (for example Diary Get feedback) keep the default scale. The
-  comparison pairs need data in a signed-in Next app and are not captured yet.
+  Titled buttons (for example Diary Get feedback) keep the default scale.
+  Activity pairs on `.31` (Jayne signed in to both apps, ChooseOwn > activity):
+  Reading, Shadowing, Word association and Number drill are not same-state
+  pairs. Each app has its own device data and resource selection: Reading
+  shows "Resource has no transcript." in Next and "No reading content
+  available." in refiso; Shadowing generates sentences in Next and shows "No
+  sentences available" in refiso; Word association has vocabulary in Next
+  and no resource in refiso; the Number drill Age tap did not open the drill
+  in either app. So the image-only button pairs for these pages stay blocked
+  by data differences. Evidence: `r8-31-runtime/pair-k-*.png`, `k-*-{next,refiso}`.
 
   Symbols built directly (not through `NextStyle.Button` or `Glyph`) were
   audited with the same rule (source paths under `src/SentenceStudio.Native.iOS`
@@ -561,7 +577,7 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   Next (`QuizComponent.Summary`) uses Form sections with statistic rows and a
   status caption, and the whole Quiz page is a Form (`QuizComponent.cs:54-64`).
   Not changed in this commit.
-- Sam entry on activity pages (R8-11, app-owned, fixed; order open): the
+- Sam entry on activity pages (R8-11, app-owned, fixed; order closed on `.32`): the
   source puts "Ask {coach}" (`native.sam.toolbar`,
   `bubble.left.and.bubble.right.fill`) in the navigation bar of the
   activity, its child page and the quiz (`ApplicationScene.Activities.cs:87,91,217`,
@@ -570,11 +586,20 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   available, disabled while his panel is open; it opens compact below
   992 pt (source `SamActions.Open`). Checked on Scene, Conversation,
   Translation, Writing and the Diary editor: the entry is present, opens the
-  compact panel, and stays after Close, as in refiso. Open: Next draws the
-  entry first in the bar and refiso draws it last, because the outer toolbar
-  items come before the page's own; the runtime has no item order. No
-  unread badge (ActionButton has no badge). Evidence:
-  `r8-31-runtime/pair-r811-*.png`, `r811-next`, `r811s-*`.
+  compact panel, and stays after Close, as in refiso. On `.31` Next drew the
+  entry first in the bar. On `.32` the outer Sam toolbar sets
+  `ItemsFollowContent = true`, so the entry comes after the page items, as
+  the source Overlay does (`ApplicationScene.Sam.cs:77-86`). Check on `.32`:
+  Scene (Image Gallery, then Ask) and Translation have the same item frames
+  in Next and refiso. Pairs: `r8-32/pair-r811-{scene,translation}.png`.
+  Unread badge: `.32` adds `ActionButton.BadgeCount`; the entry
+  (`ApplicationScene.Sam.cs:115`) and the Sam header bell (`:398`) now pass
+  the unread count, and the Sam tab already did (`:143`). The badge with a
+  count above 0 is not runtime-checked: the source raises the sync notice
+  only after 4 failed syncs, and with the API stopped through Aspire for
+  100 s neither app showed a notice. With no unread notice, both apps show
+  no badge on the tab, the entry and the bell (`r8-32/pair-b-*.png`).
+  Earlier evidence: `r8-31-runtime/pair-r811-*.png`, `r811-next`, `r811s-*`.
 - List row surface (R8-9, app-owned, fixed): the source `ThemedList` and
   `BrowserPage.NativeList` use `ListRowSurface`, which is the page background
   (`SourceUiStyle.cs:110-113`, `BrowserPage.cs:310-337`); `GroupedForm` keeps
@@ -619,11 +644,12 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   (no card) and the welcome heading is centred (`Heading()`); the intro is
   Body2 Secondary (`NativeForm.Notice`, not an error); the step dots have
   spacing 4 (`StepDots`); Back and Next are a centred pair with ItemGap
-  spacing. Pairs for steps 0-5: `r8-reset/pair-ob-0..5.png`. Reference-render
-  divergences, which follow the source and need Captain's acceptance: the
-  source centres Get Started and Create Starter Content (`CenteredRow`), and
-  refiso draws them leading; the source centres the Back/Next pair, and
-  refiso spreads it across the row. The pairs stop before the finish step,
+  spacing. Pairs for steps 0-5: `r8-reset/pair-ob-0..5.png`. Approved
+  disposition (Captain, user-directed): Onboarding keeps the source layout.
+  The centred Get Started and Create Starter Content (`CenteredRow`; refiso
+  draws them leading) and the centred Back/Next pair (refiso spreads it
+  across the row) are an accepted deviation from the refiso render. This
+  covers only the CenteredRow and Back/Next layout, not all of Onboarding. The pairs stop before the finish step,
   so no starter content was made.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit

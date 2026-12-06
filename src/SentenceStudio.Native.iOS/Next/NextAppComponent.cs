@@ -319,7 +319,8 @@ internal sealed class NextAppComponent : Component, IDisposable
     // Source ApplicationScene.WithSamToolbar: the activity, its child page and the quiz carry
     // Sam's entry in the navigation bar ("Ask {coach}"), disabled while his panel is open. The
     // wrapper stays on every render so the page is not remounted when Sam's availability loads.
-    // Waits for Next runtime: ActionButton has no badge, so source WithBadge(unread) is not drawn.
+    // Source WithBadge(unread) (ApplicationScene.Sam.cs:115). The source hosts the entry in a top
+    // overlay, so it follows the page's own items; ItemsFollowContent gives the same order.
     private Toolbar WithSamEntry(string id, Element page)
     {
         var children = new List<Element> { page };
@@ -334,11 +335,12 @@ internal sealed class NextAppComponent : Component, IDisposable
                         Title = _controller.SamEntryLabel,
                         Symbol = "bubble.left.and.bubble.right.fill",
                         IsEnabled = !_controller.SamState.IsOpen,
+                        BadgeCount = _controller.NoticeUnread,
                         Action = _controller.OpenSamFromEntry,
                     },
                 ],
             });
-        return new Toolbar(id) { Children = [.. children] };
+        return new Toolbar(id) { ItemsFollowContent = true, Children = [.. children] };
     }
 
     // Source ApplicationScene _selectorSheet: the Choose My Own resource or skill selector

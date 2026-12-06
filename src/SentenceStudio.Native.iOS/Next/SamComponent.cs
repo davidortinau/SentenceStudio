@@ -99,18 +99,19 @@ internal sealed class SamComponent(NextApplicationController controller) : Compo
     private IEnumerable<ToolbarItem> HeaderActions(NativeSamState state)
     {
         var compact = state.Size == NativeSamPanelSize.Compact;
-        ToolbarItem Item(string id, string title, string symbol, Action action, bool enabled) =>
+        ToolbarItem Item(string id, string title, string symbol, Action action, bool enabled, int badge = 0) =>
             new(id + ".item")
             {
                 Placement = "primaryAction",
-                Children = [new ActionButton(id) { Title = title, Symbol = symbol, IsEnabled = enabled, Action = action }],
+                Children = [new ActionButton(id)
+                {
+                    Title = title, Symbol = symbol, IsEnabled = enabled, BadgeCount = badge, Action = action,
+                }],
             };
         // Source NoticesView.Bell: first in the header, so it is the last to leave it for "More".
-        // Waits for Next runtime: ActionButton and ToolbarItem have no badge in
-        // 0.2.0-next.20261204.17, so the unread count is only in the bell's title (its spoken
-        // name) and on Sam's tab; source .WithBadge(unread) draws it on the bell as well.
+        // Source .WithBadge(unread) (ApplicationScene.Sam.cs:398) draws the count on the bell.
         yield return Item(NextNotices.BellId, NextNoticeRules.BellLabel(controller.NoticeUnread, Text), "bell",
-            controller.ToggleNotices, true);
+            controller.ToggleNotices, true, controller.NoticeUnread);
         yield return Item("native.sam.conversations.toggle", Text("Coach_ConversationsToggle"), "list.bullet",
             () => controller.SamDo((sam, token) => sam.ToggleConversationsAsync(token)), !state.Busy);
         yield return Item("native.sam.new", Text("Coach_NewConversation"), "square.and.pencil",
