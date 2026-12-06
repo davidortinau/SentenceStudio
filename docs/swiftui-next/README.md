@@ -26,10 +26,10 @@ toolbar, sheet, cover and countdown-ring markers in the Dashboard and Quiz.
 Code still marked "Waits for Next runtime" is listed in "Runtime gaps" below.
 
 The local preview package is
-`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.29.nupkg`
-(runtime commit `3b5441b`). Its SHA-256 is
-`a87422f2544c040af2624a40343688d3b59ef42e25125d3c8243ce222f4765fd`.
-Status on `.29`: progress — not accepted.
+`lib/swiftui-next/Microsoft.SwiftUI.Next.0.2.0-next.20261204.30.nupkg`
+(runtime commit `39063c3`). Its SHA-256 is
+`013e9498443d793d3faa476010d354e9a96bcecb1339a41ec9995f1428349d8c`.
+Status on `.30`: progress — not accepted.
 The iOS project uses this worktree-owned feed through its local NuGet config.
 No global NuGet configuration or shared local feed was changed.
 
@@ -325,6 +325,14 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   (`Runtime.swift:1078-1085`, `Views.g.swift:2251` at `a27a6fef`); the
   difference is in its tab and navigation hosting. No app control; runtime
   gap, no workaround.
+  `.30` (runtime commit `39063c3`) expands a minimized bar on navigation.
+  An XCUITest probe on the phone simulator: after a scroll minimizes the bar
+  on the Library list, a push to Vocabulary and a push to Voice & Quiz show
+  the expanded bar. On Voice & Quiz the bar does not minimize in Next or in
+  refiso, so that page no longer shows the symptom. Closed in `.30`.
+  New difference (R8-2, minor): after Library > Vocabulary > Back, refiso
+  keeps the bar minimized and Next `.30` expands it. The released evidence
+  shows expansion on a new page; the source sets only `OnScrollDown`.
 - Named segmented pickers became one accessibility element (R4-3, `.25`;
   closed in `.27`): `AccessibilityText` on a model that is not in the runtime's
   `isControl` list adds `.accessibilityElement(children: .combine)`
@@ -358,6 +366,16 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   `NextStyle.Input` cannot set it. At default sizes the 44 pt minimum touch
   height hides the difference; at larger Dynamic Type or with multi-line
   labels the source controls are taller.
+  Closed in `.30` for buttons and app inputs: `NextStyle.Button` sets
+  `LineHeight` from the role metrics, and `NextStyle.InputLineHeight` (1.5)
+  is set on the activity field, the Sam field and composer, the Conversation
+  composer, How Do You Say, the Quiz answer and sentence fields, the Scene
+  input and URL field, and the Diary editor. Not changed: `NativeForm` and
+  Sign In fields (they follow their own source style) and the `Page` search
+  prompt (no `LineHeight` API; limitation). At accessibility-extra-large the
+  Next Writing input grows to 76 pt and shows typed text without clipping.
+  A same-state refiso pair is blocked: the refiso copy has no words for
+  Writing (empty state), and its Diary editor is a container, not a field.
 - Toggle switch does not change on a short tap (R4-1): not a runtime gap. A
   switch needs a 0.1-0.15 s press or an XCUITest `.tap()`. Captures now use a
   0.12 s press; on `.29` the Voice & Quiz Audio toggle turned on and was
@@ -372,8 +390,19 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   puts it at the row end. A probe with a fixed-size field reproduced the refiso
   position, but a long password then overflowed the row, so the app keeps the
   source layout.
-- The hidden `SecureField` is visible in the accessibility tree (R4-2): runtime
-  limitation, open, in the runtime queue.
+- The hidden `SecureField` is visible in the accessibility tree (R4-2): closed
+  in `.30`. An XCUITest probe found one `native.auth.password` element, a
+  `TextField`, after the reveal, and the typed value was kept. iOS shows
+  "Save Password?" after the full sign-out, type and reveal flow in Next
+  (2/2) and in refiso (2/2). It is iOS AutoFill behavior that the reference
+  also has, not a Next regression. No prompt appeared after sign-in.
+- Sam tab when Sam is not available: refiso shows the alert; Next shows the
+  Notifications sheet with the reason row. Both follow the same source rule
+  (`App/ApplicationController.Library.cs:585-597`,
+  `Next/NextApplicationController.Sam.cs:220-230`): with notices to show,
+  the notices open alone; with none, the alert. The Next copy has a "Synced"
+  notice and the refiso copy has none, so this is a data-state difference,
+  not a code difference.
 
 Changes for `.12` (runtime commit `a4fef6d`, package commit
 "build(ios): adopt Microsoft.SwiftUI.Next 0.2.0-next.20261204.12"). No new API.
