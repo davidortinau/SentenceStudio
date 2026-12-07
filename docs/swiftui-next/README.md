@@ -662,6 +662,12 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   tap the pill. Failed sign-in pair after the probe change:
   `r8-32c/pair-f-{0-signedout,1-failed,2-failed-nokb}.png` (error
   `native.auth.error` and cleared password in both).
+  These measurements are of the earlier `NextStyle.Prominent` pill. R8-19
+  replaced Sign In with a full-width `NextStyle.Button`
+  (`SignInComponent.cs:54-56`, `FlexibleWidth`), so on Sign In a centre tap
+  probably lands on the button now. That is not runtime-checked yet. R8-18
+  stays open for the shared `CenteredRow` hit area of the other
+  `NextStyle.Prominent` callers and for the recheck with runtime `.33`.
 - Sign In button style (R8-19, user-accepted deviation, Captain-directed): Captain
   said "fix that Sign In button. The style isn't a primary action styling as
   I would expect. It looks odd." The source `SubmitRow` draws
