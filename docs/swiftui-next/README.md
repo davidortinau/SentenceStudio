@@ -400,19 +400,21 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
 - Eye icon on Sign In: the glyph already uses the Primary role
   (`NextStyle.Glyph` default and the button tint,
   `Next/AccountComponents.cs:80-96`). Position: coordinator decision, keep
-  the source layout. This is a reference-render divergence that Captain must
-  accept; it is not accepted yet. The source (`Features/Authentication/SignInView.cs:128-150`) puts the show/hide
+  the source layout. This is a reference-render divergence that Captain
+  accepted (see below). The source (`Features/Authentication/SignInView.cs:128-150`) puts the show/hide
   button at the row end. The refiso capture shows it in the middle of the row,
   after a truncated placeholder, which is an old-bridge layout result. Next
   puts it at the row end. A probe with a fixed-size field reproduced the refiso
   position, but a long password then overflowed the row, so the app keeps the
   source layout.
-  Captain's decision (2026-12-06): the eye must match the released app, at the
-  trailing edge of the Password row with the full placeholder "Enter your
-  password". Next already does this in every state (eye x 336, field 215 pt
-  wide, no truncation); no app change. Pairs (Next left, refiso right):
+  Captain's decision (2026-12-06, confirmed again with the sides labelled):
+  keep the Next layout, with the eye at the trailing edge of the Password row
+  and the full placeholder "Enter your password" (eye x 336, field 215 pt
+  wide, no truncation). This is a user-accepted deviation from the released
+  app, which puts the eye after the field and truncates the placeholder
+  ("Enter your pas..."). No app change. Pairs (Next left, refiso right):
   `r8-32c/pair-eye-{f-0-signedout,f-2-failed-nokb,f-3-shown,f-4-hidden-again}.png`.
-  Closed.
+  Closed as an accepted deviation.
 - The hidden `SecureField` is visible in the accessibility tree (R4-2): closed
   in `.30`. An XCUITest probe found one `native.auth.password` element, a
   `TextField`, after the reveal, and the typed value was kept.
