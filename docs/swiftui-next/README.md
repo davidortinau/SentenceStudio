@@ -662,7 +662,7 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   tap the pill. Failed sign-in pair after the probe change:
   `r8-32c/pair-f-{0-signedout,1-failed,2-failed-nokb}.png` (error
   `native.auth.error` and cleared password in both).
-- Sign In button style (R8-19, approved deviation, Captain-directed): Captain
+- Sign In button style (R8-19, user-accepted deviation, Captain-directed): Captain
   said "fix that Sign In button. The style isn't a primary action styling as
   I would expect. It looks odd." The source `SubmitRow` draws
   `NativeForm.Prominent`, a system prominent pill at its own width at the
@@ -679,7 +679,9 @@ item is progress, not accepted parity; only Captain accepts parity. Evidence:
   `r8-32c/signin-ba-{f-0-signedout,f-0b-typed,f-2-failed-nokb,disabled}.png`
   (`sb-before`, `sb-after`). The before empty capture kept a password from an
   earlier run, so `signin-ba-disabled.png` pairs the before disabled state
-  (request in progress) with the after empty state. Pending Captain review.
+  (request in progress) with the after empty state. Captain reviewed the
+  before/after pairs and accepted this deviation from the source
+  (2026-12-06). Closed as an accepted deviation.
 - List row surface (R8-9, app-owned, fixed): the source `ThemedList` and
   `BrowserPage.NativeList` use `ListRowSurface`, which is the page background
   (`SourceUiStyle.cs:110-113`, `BrowserPage.cs:310-337`); `GroupedForm` keeps
