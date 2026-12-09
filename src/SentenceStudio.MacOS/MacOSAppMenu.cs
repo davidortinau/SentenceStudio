@@ -166,6 +166,14 @@ public static class MacOSAppMenu
         {
             Step("invalidate caches", () => services.GetService<ProgressCacheService>()?.InvalidateAll());
 
+            // Before the sign-out removes the active profile id the app state finds it by.
+            Step("clear cached profile", () =>
+            {
+                var appState = services.GetService<IAppState>();
+                if (appState is not null)
+                    appState.CurrentUserProfile = null;
+            });
+
             await StepAsync("sign out", async () =>
             {
                 if (services.GetService<AuthenticationStateProvider>() is MauiAuthenticationStateProvider auth)
@@ -177,13 +185,6 @@ public static class MacOSAppMenu
                 var prefs = services.GetService<IPreferencesService>();
                 prefs?.Set("app_is_authenticated", false);
                 prefs?.Remove("active_profile_id");
-            });
-
-            Step("clear cached profile", () =>
-            {
-                var appState = services.GetService<IAppState>();
-                if (appState is not null)
-                    appState.CurrentUserProfile = null;
             });
         }
 

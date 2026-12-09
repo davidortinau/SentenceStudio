@@ -111,6 +111,46 @@ public sealed class WebAppStateIsolationTests : IDisposable
         state.CurrentUserProfile!.Id.Should().Be(LearnerA);
     }
 
+    [Fact]
+    public void Logout_EvictsTheDepartingProfile_SoSigningBackInDoesNotBringItBack()
+    {
+        // The device's order (NavMenu, Onboarding, the Account menu): the profile is evicted while
+        // the active profile id is still there, then sign-out removes the id, then the same
+        // account signs in again without the app state being replaced.
+        var preferences = new InMemoryPreferences();
+        using var provider = new ServiceCollection()
+            .AddSingleton<IPreferencesService>(preferences)
+            .AddSingleton<IAppState, AppState>()
+            .BuildServiceProvider();
+        var state = provider.GetRequiredService<IAppState>();
+
+        preferences.Set("active_profile_id", LearnerA);
+        var cached = Profile(LearnerA, "Name before sign-out");
+        state.CurrentUserProfile = cached;
+
+        state.CurrentUserProfile = null;
+        preferences.Remove("active_profile_id");
+        state.CurrentUserProfile.Should().BeNull();
+
+        preferences.Set("active_profile_id", LearnerA);
+        state.CurrentUserProfile.Should().BeNull(
+            "the profile cached before sign-out is stale once the learner has changed it elsewhere");
+    }
+
+    private sealed class InMemoryPreferences : IPreferencesService
+    {
+        private readonly Dictionary<string, object> _values = new();
+
+        public T Get<T>(string key, T defaultValue)
+            => _values.TryGetValue(key, out var value) && value is T typed ? typed : defaultValue;
+
+        public void Set<T>(string key, T value) => _values[key] = value!;
+
+        public void Remove(string key) => _values.Remove(key);
+
+        public void Clear() => _values.Clear();
+    }
+
     private void AsCircuit(string profileId)
     {
         _http.HttpContext = null;
