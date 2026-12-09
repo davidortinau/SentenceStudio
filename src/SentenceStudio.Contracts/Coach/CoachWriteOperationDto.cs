@@ -13,7 +13,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// ordinary Accept or a protected confirmation. It is never used to decide whether something is
 /// allowed — that decision belongs to the server and is made again on every approval request.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWriteRiskClass>))]
 [WireEnumFallback(nameof(CoachWriteRiskClass.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown already means \u201crender no approval control\u201d. This is the member that makes an "
     + "unreadable proposal unactionable rather than mis-channelled.")]
@@ -39,7 +39,7 @@ public enum CoachWriteRiskClass
 /// other than <see cref="Proposed"/> as "no approval control", and only <see cref="Executed"/> as
 /// "this happened" — never an HTTP status, and never what the model said in its reply.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWriteStatus>))]
 [WireEnumFallback(nameof(CoachWriteStatus.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown already means \u201chonest unavailable card, never an action\u201d. Only Proposed draws "
     + "approval controls and only Executed claims a change happened, so an unreadable status can do "
@@ -82,7 +82,7 @@ public enum CoachWriteStatus
 /// screen-reader label in the learner's language, and a kind the client does not recognise falls
 /// back to the generic wording instead of printing an internal string at the learner.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWriteChangeKind>))]
 [WireEnumFallback(nameof(CoachWriteChangeKind.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown already means \u201cneutral copy; never print an internal identifier\u201d, and "
     + "SamWritePresentation.HeadingKey already resolves it to the generic heading.")]
@@ -147,7 +147,7 @@ public enum CoachWriteChangeKind
 /// The kind of thing an executed change touched.
 /// The zero value is None, so an unread receipt never claims to point at a row.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWriteTargetKind>))]
 [WireEnumFallback(nameof(CoachWriteTargetKind.None), WireEnumFallbackKind.SafeZero,
     "None already means \u201cnothing, or nothing was created\u201d, so an unreadable receipt never "
     + "claims to point at a row the client could then offer to open or undo.")]

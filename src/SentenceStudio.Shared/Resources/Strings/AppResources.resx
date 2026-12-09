@@ -281,10 +281,6 @@
     <value>Url:</value>
     <comment/>
   </data>
-  <data name="Details" xml:space="preserve">
-    <value>Details ></value>
-    <comment/>
-  </data>
   <data name="LearningResources" xml:space="preserve">
     <value>Learning Resources</value>
     <comment/>
@@ -744,6 +740,14 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Profile_DeletionFailed" xml:space="preserve">
     <value>Deletion failed: {0}</value>
     <comment>Profile: Account deletion failure toast</comment>
+  </data>
+  <data name="Profile_DeletionNothingRemoved" xml:space="preserve">
+    <value>The account could not be deleted because some data could not be erased. Nothing was removed. Please try again.</value>
+    <comment>Profile: Account deletion failure reason when nothing was erased</comment>
+  </data>
+  <data name="Profile_DeletionPartlyRemoved" xml:space="preserve">
+    <value>The account could not be deleted because some data could not be erased. Part of your data has already been removed and cannot be restored. Please try again to finish removing the rest.</value>
+    <comment>Profile: Account deletion failure reason when part of the data was already erased</comment>
   </data>
   <data name="NativeProfile_OwnerUnavailable" xml:space="preserve">
     <value>Sign in with a verified account to view your profile.</value>
@@ -7049,21 +7053,6 @@ For example: {0} ...</value>
   </data>
   <data name="NativeCommon_SomethingWentWrong" xml:space="preserve">
     <value>Something went wrong on this screen. Tap Retry to load it again. The details are kept in Notifications.</value>
-  </data>
-  <data name="NativeNotice_StudyProblemTitle" xml:space="preserve">
-    <value>Something went wrong on Study</value>
-  </data>
-  <data name="NativeNotice_ProblemBody" xml:space="preserve">
-    <value>The app did not expect this error: {0}. Trying again usually works. Nothing was sent anywhere.</value>
-  </data>
-  <data name="NativeNotice_ProblemTitle" xml:space="preserve">
-    <value>Something went wrong</value>
-  </data>
-  <data name="NativeCommon_ActionFailed" xml:space="preserve">
-    <value>That did not work. Please try again. The details are kept in Notifications.</value>
-  </data>
-  <data name="NativeCommon_ActionInterrupted" xml:space="preserve">
-    <value>The connection was interrupted before that finished. Please try again.</value>
   </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>Create a starter resource with common vocabulary for your target language so you can begin practicing immediately.</value>

@@ -2468,9 +2468,10 @@ public class ContentClassificationResult
 }
 
 /// <summary>
-/// Internal AI response DTO for content classification prompt.
+/// AI response DTO for content classification prompt. Public so AppLib's source-generated
+/// AI response context can list it.
 /// </summary>
-internal class ContentClassificationAiResponse
+public class ContentClassificationAiResponse
 {
     [Description("Classified type: vocabulary, phrases, or transcript")]
     public string? Type { get; set; }

@@ -281,10 +281,6 @@
     <value>URL:</value>
     <comment/>
   </data>
-  <data name="Details" xml:space="preserve">
-    <value>상세 정보 ></value>
-    <comment/>
-  </data>
   <data name="LearningResources" xml:space="preserve">
     <value>학습 자료</value>
     <comment/>
@@ -720,6 +716,14 @@
   <data name="Profile_DeletionFailed" xml:space="preserve">
     <value>삭제 실패: {0}</value>
     <comment>Profile: Account deletion failure toast</comment>
+  </data>
+  <data name="Profile_DeletionNothingRemoved" xml:space="preserve">
+    <value>일부 데이터를 지울 수 없어 계정을 삭제하지 못했습니다. 아무것도 삭제되지 않았습니다. 다시 시도해 주세요.</value>
+    <comment>Profile: Account deletion failure reason when nothing was erased</comment>
+  </data>
+  <data name="Profile_DeletionPartlyRemoved" xml:space="preserve">
+    <value>일부 데이터를 지울 수 없어 계정을 삭제하지 못했습니다. 데이터의 일부는 이미 삭제되었으며 복원할 수 없습니다. 나머지를 삭제하려면 다시 시도해 주세요.</value>
+    <comment>Profile: Account deletion failure reason when part of the data was already erased</comment>
   </data>
   <data name="NativeProfile_OwnerUnavailable" xml:space="preserve">
     <value>프로필을 보려면 확인된 계정으로 로그인하세요.</value>
@@ -6629,21 +6633,6 @@
   </data>
   <data name="NativeCommon_SomethingWentWrong" xml:space="preserve">
     <value>이 화면에서 문제가 발생했습니다. 다시 시도를 눌러 다시 불러오세요. 자세한 내용은 알림에 보관됩니다.</value>
-  </data>
-  <data name="NativeNotice_StudyProblemTitle" xml:space="preserve">
-    <value>학습 화면에서 문제가 발생했습니다</value>
-  </data>
-  <data name="NativeNotice_ProblemBody" xml:space="preserve">
-    <value>앱이 예상하지 못한 오류입니다: {0}. 다시 시도하면 대부분 해결됩니다. 이 정보는 어디로도 전송되지 않았습니다.</value>
-  </data>
-  <data name="NativeNotice_ProblemTitle" xml:space="preserve">
-    <value>문제가 발생했습니다</value>
-  </data>
-  <data name="NativeCommon_ActionFailed" xml:space="preserve">
-    <value>작업을 완료하지 못했습니다. 다시 시도해 주세요. 자세한 내용은 알림에 보관됩니다.</value>
-  </data>
-  <data name="NativeCommon_ActionInterrupted" xml:space="preserve">
-    <value>작업이 끝나기 전에 연결이 끊겼습니다. 다시 시도해 주세요.</value>
   </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>바로 연습을 시작할 수 있도록 학습 언어의 자주 쓰는 어휘로 시작용 학습 자료를 만듭니다.</value>

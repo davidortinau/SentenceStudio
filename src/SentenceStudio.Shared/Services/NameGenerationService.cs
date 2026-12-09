@@ -40,8 +40,7 @@ public class NameGenerationService
 
     public async Task<string[]> GenerateNamesAsync(string targetLanguage)
     {
-        var settings = _configuration.GetRequiredSection("Settings").Get<Settings>();
-        var hasApiKey = !string.IsNullOrEmpty(settings?.OpenAIKey);
+        var hasApiKey = !string.IsNullOrEmpty(_configuration.GetRequiredSection("Settings")[nameof(Settings.OpenAIKey)]);
 
         if (hasApiKey && _connectivity.IsInternetAvailable)
         {

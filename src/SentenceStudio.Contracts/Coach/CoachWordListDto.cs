@@ -37,7 +37,7 @@ public sealed record CoachWordListRowDto(
     CoachDestinationDto? Destination);
 
 /// <summary>Which words a list holds.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWordListKind>))]
 [WireEnumFallback(nameof(Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value; the client shows the rows under a neutral heading.")]
 public enum CoachWordListKind
@@ -49,7 +49,7 @@ public enum CoachWordListKind
 }
 
 /// <summary>The order of a word list's rows.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWordListOrder>))]
 [WireEnumFallback(nameof(Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value; the client shows the rows as sent without naming an order.")]
 public enum CoachWordListOrder

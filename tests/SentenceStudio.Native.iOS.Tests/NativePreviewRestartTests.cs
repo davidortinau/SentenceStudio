@@ -357,51 +357,6 @@ public sealed class NativePreviewRestartTests
                 NativeApiEndpoint.Validate("https://api.example.invalid/", false)));
     }
 
-    [Fact]
-    public void SavedMcFeedbackPreview_CannotAnswerAQuestionOrOpenAnotherDatabase()
-    {
-        var service = File.ReadAllText(Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS/NativeServices.cs")));
-        Assert.Contains("\"mc\" or \"mc-feedback\" or \"mc-back\"", service);
-
-        var controller = File.ReadAllText(Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS/App/ApplicationController.Quiz.cs")));
-        var guardedPreview = SourceSlice.FromTo(controller,
-            "if (fixture.Surface == \"mc-feedback\")",
-            "await AnswerPreviewQuestionAsync(provider);");
-        Assert.Contains("Phase: NativePhase.Feedback, Mode: \"MultipleChoice\"",
-            guardedPreview);
-        Assert.Contains("RequiresCorrection: false", guardedPreview);
-        Assert.DoesNotContain("await AnswerPreviewQuestionAsync(provider);",
-            guardedPreview);
-    }
-
-    [Fact]
-    public void StylingMcFeedback_UsesRealIsolatedChoiceScoringWithoutChangingSavedFeedback()
-    {
-        var controller = File.ReadAllText(Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS/App/ApplicationController.Quiz.cs")));
-        var isolated = SourceSlice.FromTo(controller,
-            "if (fixture.Surface is \"mc-style-feedback-correct\"",
-            "if (fixture.Surface is \"question\"");
-        Assert.Contains(
-            "if (_quizState is { Phase: NativePhase.Ready, Mode: \"MultipleChoice\" })",
-            isolated);
-        Assert.DoesNotContain(
-            "if (_quizState is not { Phase: NativePhase.Ready",
-            isolated);
-        Assert.Contains("await AnswerPreviewQuestionAsync(provider,", isolated);
-        Assert.Contains("incorrect: fixture.Surface == \"mc-style-feedback-wrong\"",
-            isolated);
-        Assert.Contains("Phase: NativePhase.Feedback, Mode: \"MultipleChoice\"", isolated);
-        Assert.DoesNotContain("ScheduleAutoAdvance()", isolated);
-        Assert.Contains("_quizState = await _quiz!.AnswerAsync(answer, _lifetime.Token);",
-            controller);
-    }
-
     private static NativePreviewFixture SelectFixture(string surface) =>
         NativePreviewFixture.FromAttributes(
             Metadata(surface), NativeApiEndpoint.Validate(

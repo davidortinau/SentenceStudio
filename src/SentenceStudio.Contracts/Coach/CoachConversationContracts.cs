@@ -7,7 +7,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// Who named a conversation.
 /// The zero value is Generated, so an unset value never claims the learner chose the title.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachConversationTitleOrigin>))]
 [WireEnumFallback(nameof(CoachConversationTitleOrigin.Unreadable), WireEnumFallbackKind.NeutralMember,
     "Unreadable already means \u201cthe stored title could not be read; render a placeholder\u201d, which "
     + "is the same situation. Generated \u2014 the zero value \u2014 is documented as \u201csafe to "
@@ -265,7 +265,7 @@ public sealed class CoachMessagePageDto
 /// The state of one durable turn operation.
 /// The zero value is Failed, so an unset value never shows a success state.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachTurnOperationState>))]
 [WireEnumFallback(nameof(CoachTurnOperationState.Failed), WireEnumFallbackKind.SafeZero,
     "Failed is the documented unset value and it keeps the learner\u2019s own message while claiming no "
     + "result. Completed would have the client read a Result that may be absent, and Running would leave "
@@ -380,7 +380,7 @@ public sealed record CoachConversationTurnRequest
 }
 
 /// <summary>The format of a conversation export.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachExportFormat>))]
 [WireEnumFallback(nameof(CoachExportFormat.Json), WireEnumFallbackKind.DeliberateNeutral,
     "Request-side only: the client chooses the format and the server never sends one back. Json is the "
     + "machine-readable member, so a client that somehow parsed an unknown format still asks for the "
