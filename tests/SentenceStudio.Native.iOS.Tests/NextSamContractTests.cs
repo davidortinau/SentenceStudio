@@ -106,6 +106,21 @@ public sealed class NextSamContractTests
         Assert.DoesNotContain("DangerButtonFill", settings);
     }
 
+    [Fact]
+    public void AWordRowFromSam_OpensTheLibraryEditorOverARunningQuizOrActivity()
+    {
+        // Issue 755: each tab keeps its own page, so the Study tab's quiz or activity stays as it
+        // was while the Library tab opens the word. Only another page over the browser blocks it.
+        var sam = Source("Next/NextApplicationController.Sam.cs");
+        var handler = SourceSlice.Between(sam, "private void OnSamWordRequested", "private void ClearSamForAccountBoundary");
+        var guard = SourceSlice.Between(handler, "if (", "ReportWordOpenBlockedByScreen");
+        Assert.DoesNotContain("IsQuizOpen", guard);
+        Assert.DoesNotContain("IsActivityOpen", guard);
+        Assert.Contains("SelectedTab = LibraryTab", handler);
+        Assert.DoesNotContain("LeaveQuiz", handler);
+        Assert.DoesNotContain("LeaveActivity", handler);
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(

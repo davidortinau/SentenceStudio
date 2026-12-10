@@ -40,16 +40,18 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
     /// <summary>
     /// Why the app will not put a row that opens this word under the reply, or null when it will.
     /// The row shows both sides of the word, so it is not offered while the learner's screen keeps
-    /// this word's answer hidden; and a native screen refuses to leave a running quiz or activity,
-    /// which would lose the learner's place, so there the row would not open anything (issue 755).
-    /// Sam is told, so it never promises a row that is not there.
+    /// this word's answer hidden. On Android a running quiz or activity is the whole screen and
+    /// leaving it would lose the learner's place, so its row would open nothing; on iOS the quiz or
+    /// activity stays on the Study tab while the Library tab opens the word (issue 755). Sam is
+    /// told, so it never promises a row that is not there.
     /// </summary>
     internal static string? WhyNoRow(CoachClientScreenContext? screen, string wordId)
     {
         if (PlanVocabularyTool.HiddenOnScreen(screen).Contains(wordId))
             return "No row is shown: the learner's screen is keeping this word's answer hidden. Do not mention a row. "
                 + "Say the word can be opened from the Library once they have answered.";
-        if (screen?.ScreenId is NativeQuizScreenId or NativeActivityScreenId)
+        if (screen?.ScreenId is NativeQuizScreenId or NativeActivityScreenId
+            && !string.Equals(screen.Platform, "ios", StringComparison.OrdinalIgnoreCase))
             return "No row is shown: a quiz or activity is running and leaving it would lose their place. Do not mention a row. "
                 + "Say the word can be opened from the Library when they have finished.";
         return null;

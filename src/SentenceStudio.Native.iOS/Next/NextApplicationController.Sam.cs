@@ -465,11 +465,13 @@ internal sealed partial class NextApplicationController
 
     /// <summary>
     /// A word row in one of Sam's lists: Sam closes and the Library opens that word's editor.
-    /// Sam stays open, with a notice, until the editor has actually opened.
+    /// Sam stays open, with a notice, until the editor has actually opened. A quiz or activity on
+    /// the Study tab keeps its page while the Library tab is selected (each tab has its own stack),
+    /// so the learner finds it as they left it.
     /// </summary>
     private void OnSamWordRequested(string owner, string wordId)
     {
-        if (IsQuizOpen || IsActivityOpen || IsStudyPairsOpen || _services is null || LibraryOwner() is not { } libraryOwner
+        if (IsStudyPairsOpen || _services is null || LibraryOwner() is not { } libraryOwner
             || libraryOwner != owner || (IsLibraryPageOpen && Vocabulary is null))
         {
             // Another Library page sits over the vocabulary browser, so the editor would not show.

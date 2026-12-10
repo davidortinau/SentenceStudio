@@ -100,10 +100,10 @@ public class CoachRequestedWordRowTests
         detail.OpenRow.Should().Contain("shows one row");
     }
 
-    private static CoachClientScreenContext Screen(string screenId, string? hiddenWordId = null) => new()
+    private static CoachClientScreenContext Screen(string screenId, string? hiddenWordId = null, string platform = "ios") => new()
     {
         ScreenId = screenId,
-        Platform = "ios",
+        Platform = platform,
         AnswerHidden = hiddenWordId is not null,
         Items = hiddenWordId is null
             ? []
@@ -114,17 +114,18 @@ public class CoachRequestedWordRowTests
     };
 
     [Theory]
-    [InlineData("native.vocabulary-quiz", true, "once they have answered")]
-    [InlineData("native.vocabulary-quiz", false, "when they have finished")]
-    [InlineData("native.activity", false, "when they have finished")]
+    [InlineData("ios", "native.vocabulary-quiz", true, "once they have answered")]
+    [InlineData("android", "native.vocabulary-quiz", true, "once they have answered")]
+    [InlineData("android", "native.vocabulary-quiz", false, "when they have finished")]
+    [InlineData("android", "native.activity", false, "when they have finished")]
     public async Task A_screen_that_rules_the_row_out_leaves_no_row_and_tells_Sam_where_to_send_the_learner(
-        string screenId, bool answerHidden, string say)
+        string platform, string screenId, bool answerHidden, string say)
     {
         using var fixture = new CoachToolTestFixture();
         fixture.SeedProfile(CoachToolTestFixture.UserA);
         var word = fixture.SeedWord("사과", "apple");
         fixture.SeedProgress(CoachToolTestFixture.UserA, word.Id, masteryScore: 0.42f, totalAttempts: 10, correctAttempts: 7);
-        fixture.Turn.ClientScreen = Screen(screenId, answerHidden ? word.Id : null);
+        fixture.Turn.ClientScreen = Screen(screenId, answerHidden ? word.Id : null, platform);
         fixture.Turn.ReadWord = Kick;
 
         var detail = await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
@@ -132,6 +133,26 @@ public class CoachRequestedWordRowTests
         fixture.Turn.ReadWord.Should().BeNull("a word read earlier in the turn must not stay under this reply");
         detail.OpenRow.Should().Contain("No row is shown").And.Contain("Library").And.Contain(say);
         detail.TargetTerm.Should().Be("사과", "an explicit question about the word is still answered");
+    }
+
+    [Theory]
+    [InlineData("native.vocabulary-quiz")]
+    [InlineData("native.activity")]
+    public async Task On_iOS_a_word_asked_for_during_a_quiz_or_activity_still_gets_its_row(string screenId)
+    {
+        // Review of pull request 764: the iOS Study tab keeps its quiz or activity while the
+        // Library tab opens the word, so the row has somewhere to go that loses nothing.
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA);
+        var word = fixture.SeedWord("사과", "apple");
+        fixture.SeedProgress(CoachToolTestFixture.UserA, word.Id, masteryScore: 0.42f, totalAttempts: 10, correctAttempts: 7);
+        fixture.Turn.ClientScreen = Screen(screenId);
+
+        var detail = await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
+
+        fixture.Turn.ReadWord.Should().NotBeNull();
+        fixture.Turn.ReadWord!.WordId.Should().Be(word.Id);
+        detail.OpenRow.Should().Contain("shows one row");
     }
 
     [Fact]
