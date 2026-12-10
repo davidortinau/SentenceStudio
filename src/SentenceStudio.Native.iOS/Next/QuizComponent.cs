@@ -811,7 +811,6 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
         var sentence = state.Sentence!;
         var results = state.SentenceResults;
         var graded = !results.IsDefaultOrEmpty && !results.All(result => result.GradeUnavailable);
-        var allUnavailable = !results.IsDefaultOrEmpty && results.All(result => result.GradeUnavailable);
         var submitting = state.IsSentenceSubmitting || controller.IsBusy;
         var headerButton = graded
             ? style.Button("native.quiz.sentence.continue", Text("VocabQuiz_ContinueQuiz"),
@@ -865,7 +864,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             style.Text("native.quiz.sentence.separate", Text("VocabQuiz_SeparateMultiple"),
                 SourceTextRole.Caption1, NextTextTone.Secondary),
             style.Button("native.quiz.sentence.grade",
-                Text(submitting ? "Common_Loading" : allUnavailable ? NativeText.Retry : "VocabQuiz_GradeSentences"),
+                Text(submitting ? "Common_Loading" : state.SentenceGradeButtonIsRetry ? NativeText.Retry : "VocabQuiz_GradeSentences"),
                 controller.SubmitSentence,
                 enabled: !submitting && !string.IsNullOrWhiteSpace(controller.SentenceInput)),
         };

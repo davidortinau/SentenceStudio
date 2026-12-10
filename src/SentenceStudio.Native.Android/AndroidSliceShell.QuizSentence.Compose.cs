@@ -85,7 +85,7 @@ internal sealed partial class AndroidSliceShell
             Placeholder = new Text(placeholder),
         };
         var gradeLabel = Localize(submitting ? "Common_Loading"
-            : allUnavailable ? NativeText.Retry : "VocabQuiz_GradeSentences");
+            : state.SentenceGradeButtonIsRetry ? NativeText.Retry : "VocabQuiz_GradeSentences");
         var grade = Action(gradeLabel, "native.quiz.sentence.grade", SubmitQuizSentence,
             !busy && !string.IsNullOrWhiteSpace(SentenceDraft.Value.Text));
         var card = new List<ComposableNode>
