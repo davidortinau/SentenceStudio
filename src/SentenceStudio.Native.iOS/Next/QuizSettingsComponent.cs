@@ -127,6 +127,8 @@ internal sealed class QuizSettingsComponent(
             value => draft => draft with { AutoplayAudio = value }));
         voice.Add(Switch("mnemonics", "Settings_ShowMnemonics", quiz.ShowMnemonics,
             value => draft => draft with { ShowMnemonics = value }));
+        voice.Add(Switch("hide-choices", "Settings_HideQuizChoices", quiz.HideChoices,
+            value => draft => draft with { HideChoices = value }));
 
         var duration = string.Format(CultureInfo.CurrentCulture,
             text("Settings_AutoAdvanceDurationLabel"),

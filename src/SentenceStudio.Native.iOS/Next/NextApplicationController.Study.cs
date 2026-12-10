@@ -285,7 +285,14 @@ internal sealed partial class NextApplicationController
         Run(async () => SetQuiz(await quiz.PlayAnswerChoiceAsync(index, turn, _lifetime.Token)));
     }
 
-    internal void ToggleQuizSentenceHints()
+    internal void RevealQuizChoices()
+    {
+        if (Quiz is not { ChoicesHidden: true })
+            return;
+        SetQuizOverlay(presenter => presenter.RevealChoices());
+    }
+
+        internal void ToggleQuizSentenceHints()
     {
         if (Quiz is not { CanShowSentenceHints: true })
             return;

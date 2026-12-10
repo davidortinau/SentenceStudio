@@ -527,6 +527,15 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
     private void Choices(List<Element> items, NativeQuizState state, bool audioChoices, bool choicesShowResult)
     {
         var busy = controller.IsBusy;
+        // Issue 757: hidden options keep their tiles (the layout does not jump) with the text
+        // unseen and unread; Show answers, or a tap on a tile, shows them. The runtime has no
+        // blur modifier, so the text is hidden outright.
+        var hidden = state.ChoicesHidden && state.Phase == NativePhase.Ready;
+        if (hidden)
+            items.Add(NextStyle.CenteredRow("native.quiz.choices.reveal.frame", QuizPrimary(
+                "native.quiz.choices.reveal", Text("NativeVocabQuiz_ShowChoices"), "eye",
+                leadingSymbol: true, controller.RevealQuizChoices, !busy)));
+        var rows = hidden ? new List<Element>() : items;
         for (var index = 0; index < state.Choices.Length; index++)
         {
             var optionIndex = index;
@@ -542,13 +551,13 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                     + (correct ? $", {Text(NativeText.QuizCorrect)}" : wrong ? $", {Text(NativeText.QuizIncorrect)}" : string.Empty)
                 : string.Empty;
             var tile = Choice(id, audioChoices ? letter : choice.Text, correct, wrong,
-                state.Phase == NativePhase.Ready && state.CanSubmit && !busy,
-                () => controller.SelectQuizChoice(choice.Text), label,
+                hidden ? !busy : state.Phase == NativePhase.Ready && state.CanSubmit && !busy,
+                hidden ? controller.RevealQuizChoices : () => controller.SelectQuizChoice(choice.Text), label,
                 index == 0 && state.Phase == NativePhase.Feedback && choicesShowResult
-                    ? FeedbackStatus(state) : string.Empty);
-            if (!audioChoices)
+                    ? FeedbackStatus(state) : string.Empty, hidden);
+            if (!audioChoices || hidden)
             {
-                items.Add(tile);
+                rows.Add(tile);
                 continue;
             }
             items.Add(new Surface($"{id}.option")
@@ -573,6 +582,8 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                 ],
             });
         }
+        if (hidden)
+            items.Add(new Group("native.quiz.choices.hidden") { AccessibilityHidden = true, Children = rows.ToArray() });
     }
 
     // Released QuizQuestionView.QuizChoice: a bordered tile at the theme radius with a Title3
@@ -581,7 +592,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
     private const double MarkDiameter = 20;
 
     private ActionButton Choice(string id, string answer, bool correct, bool wrong, bool enabled, Action select,
-        string label, string announcement)
+        string label, string announcement, bool hidden = false)
     {
         var style = Style;
         var appearance = style.Appearance;
@@ -610,7 +621,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
             BorderDark = border.Dark,
             BorderWidth = 1,
             DisabledOpacity = 1,
-            Children = [OperatingSystem.IsMacOS() ? MacChoiceLabel(id, answer, graded) : new HStack(id + ".label")
+            Children = [OperatingSystem.IsMacOS() ? MacChoiceLabel(id, answer, graded, hidden) : new HStack(id + ".label")
             {
                 Spacing = SourceUiLayout.ItemGap,
                 Children =
@@ -622,6 +633,7 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
                         FlexibleWidth = true,
                         FrameAlignment = "leading",
                         Alignment = "leading",
+                        Opacity = hidden ? 0 : 1,
                         Children =
                         [
                             style.Text(id + ".text", answer.Trim(), SourceTextRole.Title3,
@@ -645,9 +657,10 @@ internal sealed class QuizComponent(NextApplicationController controller) : Comp
 
     // Released macOS VocabQuiz.razor:425-445: a .btn row with the answer centered and no result
     // mark; the Success or Danger fill alone carries the grade.
-    private Element MacChoiceLabel(string id, string answer, bool graded) =>
+    private Element MacChoiceLabel(string id, string answer, bool graded, bool hidden) =>
         new Surface(id + ".title")
         {
+            Opacity = hidden ? 0 : 1,
             FlexibleWidth = true,
             FrameAlignment = "center",
             Alignment = "center",

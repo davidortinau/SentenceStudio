@@ -296,6 +296,8 @@ public sealed record NativeQuizSettingsState(
 {
     public ImmutableArray<NativeQuizVoiceOption> VoiceOptions { get; init; } = [];
     public string? ErrorKey { get; init; }
+    /// <summary>Multiple-choice options start hidden until the learner shows them (issue 757).</summary>
+    public bool HideChoicesUntilRevealed { get; init; }
 }
 
 public sealed record NativeQuizVoiceOption(string Id, string Name);
@@ -413,6 +415,12 @@ public sealed record NativeQuizState(
     public bool CanMarkKnown { get; init; }
     public bool CanShowSentenceHints { get; init; }
     public bool SentenceHintsExpanded { get; init; }
+    /// <summary>
+    /// Issue 757: Hide answer choices is on and the learner has not shown this question's
+    /// options yet. The head hides the options from sight and from assistive technology and
+    /// offers Show answers (<see cref="NativeQuizPresenter.RevealChoices"/>); a pick is refused.
+    /// </summary>
+    public bool ChoicesHidden { get; init; }
     public bool CanPlayAnswerAudio { get; init; }
     /// <summary>
     /// This turn's prompt autoplays (AutoPlayVocabAudio) once the head has it on screen: the

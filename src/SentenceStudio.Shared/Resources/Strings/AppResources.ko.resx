@@ -3321,6 +3321,14 @@
     <value>연상 표시</value>
     <comment>Switch label</comment>
   </data>
+  <data name="Settings_HideQuizChoices" xml:space="preserve">
+    <value>답 보기를 누를 때까지 선택지 숨기기</value>
+    <comment>Switch label (issue 757)</comment>
+  </data>
+  <data name="NativeVocabQuiz_ShowChoices" xml:space="preserve">
+    <value>답 보기</value>
+    <comment>Button that reveals hidden multiple-choice options (issue 757)</comment>
+  </data>
   <data name="Settings_SavePreferences" xml:space="preserve">
     <value>환경설정 저장</value>
     <comment>Button text</comment>
