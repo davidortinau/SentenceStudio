@@ -66,6 +66,19 @@ public sealed class NativeSourceFontContractTests
                 StringComparison.Ordinal) == true);
     }
 
+    [Fact]
+    public void NextNeuchaWeight_ReachesHangulThroughTheCascadeList()
+    {
+        // KD-FONT-SKETCHY-WEIGHT: SwiftUI drops the weight on single-face Neucha, so a weighted
+        // Neucha must carry the weighted Hangul face in a CTFont cascade list.
+        var source = File.ReadAllText(Path.Combine(HeadPath, "Next", "AppCompositions.cs"));
+        Assert.Contains("? Font.CTFont(faceName, points, [fallback])", source);
+        Assert.Contains("FontWeight.Bold => \"AppleSDGothicNeo-Bold\"", source);
+        Assert.Contains("faceName != \"Neucha\" ? null", source);
+        Assert.Contains("e = e.Font(AppFont.Face(FontName, Size, Weight));", source);
+        Assert.DoesNotContain("CustomFixedSize(FontName, Size)", source);
+    }
+
     private static string HeadPath => Path.GetFullPath(Path.Combine(
         Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS"));
 

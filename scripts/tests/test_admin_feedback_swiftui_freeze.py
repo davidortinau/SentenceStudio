@@ -47,7 +47,7 @@ gh() {{ echo "gh $*" >> {root}/calls; }}
 
     def test_the_rule_names_the_folders_and_the_result_of_its_stage(self):
         said, _, _ = self.run_steps("swiftui_rule stuck")
-        self.assertIn("tests/SentenceStudio.Native.SwiftUIViews.Tests/", said)
+        self.assertIn("tests/SentenceStudio.Native.iOS.Tests/", said)
         self.assertIn('reply "RESULT: stuck" with the next line exactly "Waits for the SwiftUI bridge rewrite"', said)
         self.assertEqual(self.run_steps("swiftui_rule stuck", frozen=False)[0], "")
 

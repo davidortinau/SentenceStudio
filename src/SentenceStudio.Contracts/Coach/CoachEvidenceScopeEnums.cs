@@ -28,7 +28,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// twenty of eighty". Without it a learner reading a coach claim has no way to tell a complete
 /// answer from a page, and neither does the coach.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachEvidenceCoverage>))]
 [WireEnumFallback(nameof(CoachEvidenceCoverage.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client renders it as no coverage claim at all. "
     + "Every other member asserts something specific about how much of the learner's data was "
@@ -73,7 +73,7 @@ public enum CoachEvidenceCoverage
 /// <summary>
 /// The order the rows behind an evidence item came back in.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachEvidenceOrder>))]
 [WireEnumFallback(nameof(CoachEvidenceOrder.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown renders no ordering claim. Collapsing onto a named order would tell the learner their "
     + "rows are ranked by something this build invented, and a wrong ranking claim reads as a "
@@ -125,7 +125,7 @@ public enum CoachEvidenceOrder
 /// tells them apart. It is a grouping and diagnosis key; the learner reads the server's localized
 /// label, never this member's name.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachDefinitionCode>))]
 [WireEnumFallback(nameof(CoachDefinitionCode.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value. This code names which population was counted, so "
     + "collapsing onto a real definition would label one question's answer with another question's "
@@ -206,7 +206,7 @@ public enum CoachDefinitionCode
 /// the two are reconciled.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWithheldReason>))]
 [WireEnumFallback(nameof(CoachWithheldReason.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown renders as 'some rows were not shown' with no reason attached, which is the honest "
     + "reading. Collapsing onto None would claim nothing was withheld while a non-zero WithheldCount "
@@ -248,7 +248,7 @@ public enum CoachWithheldReason
 /// is one: a string the server writes is a string the server has to know the learner's language to
 /// write, and it does not.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachEvidenceValueCode>))]
 [WireEnumFallback(nameof(CoachEvidenceValueCode.Unknown), WireEnumFallbackKind.SafeZero,
     "The zero member already means 'the server did not name this value'. A code this build cannot "
     + "read lands there and the client falls back to the server's own prose label, which is exactly "

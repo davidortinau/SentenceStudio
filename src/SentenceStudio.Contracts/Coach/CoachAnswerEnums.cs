@@ -7,7 +7,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// What a pedagogical answer is about. A closed set: the model classifies into it, it never
 /// invents a topic, and the client can style each one without parsing prose.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachAnswerTopic>))]
 [WireEnumFallback(nameof(CoachAnswerTopic.Other), WireEnumFallbackKind.NeutralMember,
     "Other is literally defined as \u201ca language-learning question that fits none of the above\u201d, "
     + "which is exactly true of a topic this build cannot name. Vocabulary \u2014 the zero value \u2014 "
@@ -43,7 +43,7 @@ public enum CoachAnswerTopic
 /// The role each block plays in an answer, so a client can order and style them without reading
 /// the text.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachAnswerBlockKind>))]
 [WireEnumFallback(nameof(CoachAnswerBlockKind.Note), WireEnumFallbackKind.NeutralMember,
     "Note is \u201ca short aside\u201d: it introduces the text without claiming what the text does. "
     + "Answer \u2014 the zero value \u2014 is the worst possible landing spot, because the contract says "
@@ -87,7 +87,7 @@ public enum CoachAnswerBlockKind
 /// The model cannot name a locale. Letting it do so would put an arbitrary, unvalidated string
 /// into a field clients use to pick fonts, text direction, and speech voices.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachLanguageRole>))]
 [WireEnumFallback(nameof(CoachLanguageRole.Display), WireEnumFallbackKind.DeliberateNeutral,
     "Display is the safe reading for a span whose language role this build cannot name: it inherits the "
     + "answer\u2019s own display language tag, which is what CoachAnswer already does for a span with no "

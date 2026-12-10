@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 using CoreSync;
@@ -152,7 +153,7 @@ internal sealed class NativeProgressIdentityReconciler(
                 Pooling = false
             }.ToString()).Options);
 
-    private T? TryMaterialize<T>(SyncItem item) where T : class, new()
+    private T? TryMaterialize<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(SyncItem item) where T : class, new()
     {
         var row = new T();
         try
@@ -207,7 +208,7 @@ internal sealed class NativeProgressIdentityReconciler(
     private static bool IsGuid(string? value) =>
         Guid.TryParse(value, out var id) && id != Guid.Empty;
 
-    private static class Columns<T>
+    private static class Columns<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>
     {
         public static readonly PropertyInfo[] All = typeof(T)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)

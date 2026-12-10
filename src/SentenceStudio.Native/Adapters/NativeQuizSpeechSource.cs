@@ -88,8 +88,9 @@ public sealed class NativeQuizSpeechSource(
 
         FailFastWhenRecentlyUnreachable();
         using var client = CreateClient(owner, HasOwner);
-        var response = await ObserveAsync(() => client.GetFromJsonAsync<NativeQuizVoiceResponse>(
-            "/api/v1/speech/voices?language=" + language, cancellationToken), cancellationToken);
+        var response = await ObserveAsync(() => client.GetFromJsonAsync(
+            "/api/v1/speech/voices?language=" + language,
+            NativeJson.Info<NativeQuizVoiceResponse>(NativeJson.Web), cancellationToken), cancellationToken);
         if (!HasOwner())
             throw new UnauthorizedAccessException("Voice discovery owner changed.");
         return response?.Voices ?? [];

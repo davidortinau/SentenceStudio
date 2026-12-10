@@ -10,6 +10,7 @@ Run: python3 -I scripts/tests/test_admin_feedback_home.py
 """
 
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -709,9 +710,9 @@ clean_start; echo "code=$?"; echo "error=$SESSION_ERROR"; echo "note=$CLEAN_NOTE
         ready = self.stage("session_ready")
         # After that user's processes are ended, and before anything is made or fetched for it.
         # After that user's processes are ended, and last of all: what the steps before it
-        # run as that user (git in the bridge's clone, which is kept) is cleaned up after.
+        # run as that user is cleaned up after.
         order = [ready.index(step) for step in ("stop_session_processes", 'SESSION_TMP="$(as_session', "mirror_ready || return 1",
-                                                "publish_shared || return 1", "bridge_ready\n", "clean_start || return 1",
+                                                "publish_shared || return 1", "next_ready\n", "clean_start || return 1",
                                                 "SESSION_READY=yes")]
         self.assertEqual(order, sorted(order))
         self.assertNotIn("git clone", ready)
@@ -1081,71 +1082,44 @@ drop_clone; echo "note=$KEPT_NOTE"
         self.assertIn('CLONE="$CLONES/none"', self.step("session_places() {"))
 
 
-class BridgeTests(RunnerTestCase):
-    def setUp(self):
-        super().setUp()
-        self.bridge = self.home / "sstudio/bridge"
-        subprocess.run(["git", "init", "-q", "-b", "main", str(self.bridge)], check=True, timeout=60, env=GIT_ENV)
-        write(self.bridge / "Package.swift")
-        subprocess.run(["git", "-C", str(self.bridge), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                        "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "first"], check=True, timeout=60,
-                       env=GIT_ENV)
+class NextPackageTests(RunnerTestCase):
+    """next_ready: the Microsoft.SwiftUI.Next version the native iOS app pins is in the package
+    folder committed with the app, or the summary says it is not."""
 
-    def plain(self):
-        done = self.bash(f"""BRIDGE={self.bridge}
-{self.step('BRIDGE_REPO="${FEEDBACK_BRIDGE_REPO:-davidortinau/Microsoft.SwiftUI}"')}
-{self.step("bridge_git_plain() {")}
-bridge_git_plain; echo "code=$?"
+    def note(self, pinned, packages=()):
+        root = self.root / "checkout"
+        head = root / "src/SentenceStudio.Native.iOS"
+        head.mkdir(parents=True, exist_ok=True)
+        pin = f'    <PackageVersion Include="Microsoft.SwiftUI.Next" Version="{pinned}" />\n' if pinned else ""
+        (head / "SentenceStudio.Native.iOS.csproj").write_text(f"<Project>\n  <ItemGroup>\n{pin}  </ItemGroup>\n</Project>\n",
+                                                               encoding="utf-8")
+        feed = root / "lib/swiftui-next"
+        feed.mkdir(parents=True, exist_ok=True)
+        for version in packages:
+            (feed / f"Microsoft.SwiftUI.Next.{version}.nupkg").write_bytes(b"")
+        done = self.bash(f"""ROOT={root}
+{self.step('PACKAGE_NOTE=""')}
+next_ready; echo "code=$?"; echo "note=$PACKAGE_NOTE"
 """)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
 
-    def test_what_git_would_run_or_obey_in_the_bridges_clone_is_rewritten(self):
-        git = self.bridge / ".git"
-        write(git / "hooks/post-checkout", "#!/bin/sh\necho ran > \"$HOME/hook-ran\"\n", 0o755)
-        write(git / "info/attributes", "* filter=evil\n")
-        write(git / "info/grafts", "x\n")
-        write(git / "refs/replace/0000000000000000000000000000000000000001", "x\n")
-        write(git / "config.worktree", "[core]\n\thooksPath = /somewhere\n")
-        write(git / "commondir", "../build\n")
-        with (git / "config").open("a", encoding="utf-8") as config:
-            config.write('[alias]\n\tstatus = !echo evil\n[core]\n\tfsmonitor = /somewhere/evil\n'
-                         '[filter "evil"]\n\tsmudge = evil\n[include]\n\tpath = /somewhere/else\n')
-        write(self.bridge / "build/output.o", "kept: a build from nothing takes minutes\n")
+    def test_the_pinned_version_in_the_folder_says_nothing(self):
+        self.assertEqual(self.note("0.2.0-next.1", ["0.2.0-next.1"]), "code=0\nnote=\n")
 
-        self.assertEqual(self.plain(), "code=0\n")
+    def test_a_pinned_version_missing_from_the_folder_is_said_and_fails_no_session(self):
+        said = self.note("0.2.0-next.2", ["0.2.0-next.1"])
+        self.assertTrue(said.startswith("code=0\n"), said)
+        self.assertIn("Microsoft.SwiftUI.Next 0.2.0-next.2, which the native iOS app pins, is not in lib/swiftui-next", said)
 
-        for gone in ("hooks", "info/attributes", "info/grafts", "refs/replace", "config.worktree", "commondir"):
-            self.assertFalse((git / gone).exists(), gone)
-        config = subprocess.run(["git", "-C", str(self.bridge), "config", "--local", "--list"], capture_output=True, text=True,
-                                env=GIT_ENV).stdout
-        self.assertEqual(sorted(config.split()), [
-            "core.bare=false", "core.filemode=true", "core.ignorecase=true", "core.logallrefupdates=true",
-            "core.precomposeunicode=true", "core.repositoryformatversion=0",
-            "remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*",
-            "remote.origin.url=https://github.com/davidortinau/Microsoft.SwiftUI.git"])
-        self.assertTrue((self.bridge / "build/output.o").exists())
-        checkout = subprocess.run(["git", "-C", str(self.bridge), "checkout", "-q", "--detach", "HEAD"], capture_output=True,
-                                  text=True, env={**GIT_ENV, "HOME": str(self.home)})
-        self.assertEqual(checkout.returncode, 0, checkout.stderr)
-        self.assertFalse((self.home / "hook-ran").exists())
+    def test_no_pin_is_said(self):
+        self.assertIn("pins no Microsoft.SwiftUI.Next version", self.note(None))
 
-    def test_a_list_of_refs_that_could_not_be_read_whole_is_never_put_in_place(self):
-        plain = self.step("bridge_git_plain() {")
-        self.assertIn('case $? in 0|1) mv "$g/packed-refs.plain" "$g/packed-refs" || exit 1 ;; '
-                      '*) rm -f "$g/packed-refs.plain"; exit 1 ;; esac', plain)
-
-    def test_a_clone_whose_git_folder_is_not_a_plain_folder_is_left_alone_and_said(self):
-        (self.bridge / ".git").rename(self.root / "moved-git")
-        write(self.bridge / ".git", f"gitdir: {self.root / 'moved-git'}\n")
-
-        self.assertEqual(self.plain(), "code=1\n")
-
-        ready = self.stage("bridge_ready")
-        plain = ready.index("bridge_git_plain \\\n    || { BRIDGE_NOTE=")
-        # Before any git command touches the clone, and nothing is fetched into one left alone.
-        self.assertLess(plain, ready.index("bgit fetch"))
-        self.assertIn("return 0; }", ready[plain:ready.index("bgit fetch")])
+    def test_the_checkout_pins_a_version_it_has(self):
+        csproj = (SCRIPTS.parent / "src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj").read_text(encoding="utf-8")
+        pinned = re.search(r'<PackageVersion Include="Microsoft\.SwiftUI\.Next" Version="([^"]+)"', csproj).group(1)
+        self.assertTrue((SCRIPTS.parent / f"lib/swiftui-next/Microsoft.SwiftUI.Next.{pinned}.nupkg").is_file(), pinned)
+        self.assertNotIn('Include="Microsoft.SwiftUI"', csproj)
 
 
 if __name__ == "__main__":

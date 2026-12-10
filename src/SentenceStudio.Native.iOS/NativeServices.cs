@@ -30,9 +30,16 @@ public sealed class NativeServices : IDisposable
 
     public static NativeServices Create()
     {
+#if MACOS
+        // macOS LocalApplicationData is the user's shared Application Support, not an app sandbox.
+        var folder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Foundation.NSBundle.MainBundle.BundleIdentifier ?? "SentenceStudio.Native.macOS");
+#else
         var folder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "SentenceStudio.Native.iOS");
+#endif
         Directory.CreateDirectory(folder);
         // EnsureCreated previews are not migratable; a new file keeps the old sandbox intact.
         var database = Path.Combine(folder,

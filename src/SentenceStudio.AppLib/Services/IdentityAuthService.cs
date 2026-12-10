@@ -467,11 +467,19 @@ public sealed partial class IdentityAuthService : IAuthService
         _logger.LogInformation("Signed out; stored credentials removed and verified, profile cleared");
     }
 
-    public async Task<bool> DeleteAccountAsync()
+    public async Task<bool> DeleteAccountAsync() => (await DeleteAccountWithOutcomeAsync()).Deleted;
+
+    public async Task<AuthAccountDeletionResult> DeleteAccountWithOutcomeAsync()
     {
         try
         {
-            var response = await _http.DeleteAsync("/api/auth/account");
+            using var request = await CreateAuthorizedRequestAsync(HttpMethod.Delete, "/api/auth/account");
+            if (request is null)
+            {
+                _logger.LogWarning("Account deletion failed: no valid access token");
+                return new(false);
+            }
+            using var response = await _http.SendAsync(request);
             if (response.IsSuccessStatusCode)
             {
                 try
@@ -489,15 +497,39 @@ public sealed partial class IdentityAuthService : IAuthService
                         "for {Count} key(s). Silent restore is blocked.",
                         ex.AffectedKeys.Count);
                 }
-                return true;
+                return new(true);
             }
             _logger.LogWarning("Account deletion failed: {Status}", response.StatusCode);
-            return false;
+            return new(false, await ReadProblemDetailAsync(response).ConfigureAwait(false));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Account deletion failed");
-            return false;
+            return new(false);
+        }
+    }
+
+    // The API refuses a delete with a ProblemDetails body whose detail tells the learner what
+    // happened to their data; any other body yields no detail.
+    private static async Task<string?> ReadProblemDetailAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(body))
+                return null;
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("detail", out var detail)
+                || detail.ValueKind != JsonValueKind.String)
+                return null;
+            // Only the first line: a development exception page puts a stack trace after it.
+            var text = detail.GetString()!.Split('\n', 2)[0].Trim();
+            return text.Length == 0 ? null : text;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
@@ -505,9 +537,16 @@ public sealed partial class IdentityAuthService : IAuthService
     {
         try
         {
-            var response = await _http.PostAsJsonAsync("/api/auth/change-password",
+            using var request = await CreateAuthorizedRequestAsync(HttpMethod.Post, "/api/auth/change-password");
+            if (request is null)
+            {
+                _logger.LogWarning("Password change failed: no valid access token");
+                return false;
+            }
+            request.Content = JsonContent.Create(
                 new ChangePasswordRequest(currentPassword, newPassword),
                 AuthJsonContext.Default.ChangePasswordRequest);
+            using var response = await _http.SendAsync(request);
 
             if (response.IsSuccessStatusCode)
             {
@@ -523,6 +562,19 @@ public sealed partial class IdentityAuthService : IAuthService
             _logger.LogError(ex, "Password change failed");
             return false;
         }
+    }
+
+    // AuthClient has no AuthenticatedHttpMessageHandler (it would depend on this service), so
+    // account endpoints that need the signed-in user attach the bearer token here.
+    private async Task<HttpRequestMessage?> CreateAuthorizedRequestAsync(HttpMethod method, string path)
+    {
+        var token = await GetAccessTokenAsync(Array.Empty<string>()).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(token))
+            return null;
+
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return request;
     }
 
     /// <summary>

@@ -350,7 +350,7 @@ public sealed class VocabularyPartOfSpeechBackfillService
                 w.LexicalUnitType.ToString()))
             .ToList();
 
-        var payload = JsonSerializer.Serialize(items);
+        var payload = JsonSerializer.Serialize(items, SharedJsonContext.Default.ListVocabularyPartOfSpeechRequestItem);
 
         var messages = new List<ChatMessage>
         {

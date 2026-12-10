@@ -104,6 +104,7 @@ public static class VocabularyDuplicateResolver
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        TypeInfoResolver = SharedJsonContext.Default,
     };
 
     /// <summary>The groups in batches of <see cref="BatchSize"/>, one AI call each.</summary>
@@ -167,7 +168,7 @@ public static class VocabularyDuplicateResolver
             GroupAlias(index), group.Term.Trim(), group.Copies.Select((copy, copyIndex) => new PromptCopy(
                 CopyAlias(index, copyIndex), copy.Meaning, Blank(copy.Lemma), Blank(copy.PartOfSpeech), copy.Kind,
                 Blank(copy.Language), Blank(copy.MemoryAid), Blank(copy.Example),
-                copy.Resources.Count == 0 ? null : copy.Resources)).ToArray())).ToArray(), PromptJson));
+                copy.Resources.Count == 0 ? null : copy.Resources)).ToArray())).ToArray(), SharedJsonContext.Info<PromptGroup[]>(PromptJson)));
         return prompt.ToString();
     }
 
@@ -341,8 +342,8 @@ public static class VocabularyDuplicateResolver
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private sealed record PromptGroup(string Id, string Term, IReadOnlyList<PromptCopy> Copies);
+    internal sealed record PromptGroup(string Id, string Term, IReadOnlyList<PromptCopy> Copies);
 
-    private sealed record PromptCopy(string Id, string Meaning, string? Lemma, string? PartOfSpeech,
+    internal sealed record PromptCopy(string Id, string Meaning, string? Lemma, string? PartOfSpeech,
         string Kind, string? Language, string? MemoryAid, string? Example, IReadOnlyList<string>? Resources);
 }

@@ -21,6 +21,7 @@
     <Using Include="Xunit" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/SentenceStudio.Native/SentenceStudio.Native.csproj" />
+    <Compile Include="../Shared/JsonWireSample.cs" Link="Shared/JsonWireSample.cs" />
   </ItemGroup>
 
   <ItemGroup>

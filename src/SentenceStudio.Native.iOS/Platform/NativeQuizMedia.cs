@@ -148,12 +148,14 @@ public sealed class NativeQuizMedia(
                 _decoderError = (_, _) => SignalPlayback(player, false);
                 player.FinishedPlaying += _finishedPlaying;
                 player.DecoderError += _decoderError;
+#if IOS
                 _interruptionObserver = AVAudioSession.Notifications.ObserveInterruption(
                     (_, interruption) =>
                     {
                         if (interruption.InterruptionType == AVAudioSessionInterruptionType.Began)
                             SignalPlayback(player, false);
                     });
+#endif
                 if (!player.Play())
                 {
                     StopPlaybackCore();

@@ -17,15 +17,15 @@ namespace SentenceStudio.Services.Api;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Every request and every response goes through <see cref="WireJson.Client"/>.</b> That is the
+/// <b>Every request and every response goes through <see cref="WireJson.Client"/></b> (as
+/// <see cref="CoachJsonContext.ClientOptions"/>, the same options with source-generated metadata,
+/// so the calls stay trim- and AOT-safe). That is the
 /// one place enum tolerance is installed, so a server that ships a new member of a coach enum
 /// degrades one card rather than throwing inside <c>ReadFromJsonAsync</c> and taking the whole
 /// conversation down with it. A new call site that forgets the options is a call site that is
 /// strict again, which is why the read path funnels through a single
 /// <see cref="ReadAsync{T}"/> helper instead of calling <c>ReadFromJsonAsync</c> per method.
-/// The one exception is the availability read, which the NativeAOT dashboard makes: it uses
-/// <see cref="CoachJsonContext.AvailabilityResponse"/>, the same options with source-generated
-/// metadata.
+/// A new request or response type must be added to <see cref="CoachJsonContext"/>.
 /// </para>
 /// <para>
 /// It is deliberately the client's options and not the server's. The API keeps strict binding, so
@@ -87,7 +87,7 @@ public sealed class CoachApiClient : ICoachApiClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        using var response = await _httpClient.PostAsJsonAsync($"{BasePath}/sessions", request, WireJson.Client, cancellationToken)
+        using var response = await _httpClient.PostAsJsonAsync($"{BasePath}/sessions", request, CoachJsonContext.InfoFor(request), cancellationToken)
             .ConfigureAwait(false);
         await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
@@ -156,7 +156,7 @@ public sealed class CoachApiClient : ICoachApiClient
         using var response = await _httpClient.PostAsJsonAsync(
                 "/api/v1/application/vocabulary-sets/approve",
                 request,
-                WireJson.Client,
+                CoachJsonContext.InfoFor(request),
                 cancellationToken)
             .ConfigureAwait(false);
         await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
@@ -211,7 +211,7 @@ public sealed class CoachApiClient : ICoachApiClient
 
         using var message = new HttpRequestMessage(HttpMethod.Post, ConversationsPath)
         {
-            Content = JsonContent.Create(request, options: WireJson.Client)
+            Content = JsonContent.Create(request, CoachJsonContext.InfoFor(request))
         };
 
         // Also sent as a header so a proxy or a generic retry layer can see that this request is
@@ -300,7 +300,7 @@ public sealed class CoachApiClient : ICoachApiClient
             HttpMethod.Patch,
             $"{ConversationsPath}/{Uri.EscapeDataString(conversationId)}")
         {
-            Content = JsonContent.Create(request, options: WireJson.Client)
+            Content = JsonContent.Create(request, CoachJsonContext.InfoFor(request))
         };
 
         if (request.ExpectedStateVersion is { } version)
@@ -340,7 +340,7 @@ public sealed class CoachApiClient : ICoachApiClient
             HttpMethod.Post,
             $"{ConversationsPath}/{Uri.EscapeDataString(conversationId)}/turns")
         {
-            Content = JsonContent.Create(sent, options: WireJson.Client)
+            Content = JsonContent.Create(sent, CoachJsonContext.InfoFor(sent))
         };
 
         AddIdempotencyKey(message, sent.IdempotencyKey);
@@ -640,7 +640,7 @@ public sealed class CoachApiClient : ICoachApiClient
 
     private async Task<CoachTurnResponse> PostForTurnAsync<TRequest>(string path, TRequest request, CancellationToken cancellationToken)
     {
-        using var response = await _httpClient.PostAsJsonAsync(path, request, WireJson.Client, cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.PostAsJsonAsync(path, request, CoachJsonContext.InfoFor(request), cancellationToken).ConfigureAwait(false);
         await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
         return await ReadRequiredAsync<CoachTurnResponse>(response, cancellationToken).ConfigureAwait(false);
     }
@@ -664,7 +664,7 @@ public sealed class CoachApiClient : ICoachApiClient
             return default;
         }
 
-        return await response.Content.ReadFromJsonAsync<T>(WireJson.Client, cancellationToken).ConfigureAwait(false);
+        return await response.Content.ReadFromJsonAsync(CoachJsonContext.Info<T>(), cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<T> ReadRequiredAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -748,7 +748,7 @@ public sealed class CoachApiClient : ICoachApiClient
         ArgumentNullException.ThrowIfNull(request);
 
         using var response = await _httpClient
-            .PostAsJsonAsync($"{MemoriesPath}/{Uri.EscapeDataString(factId)}/approve", request, WireJson.Client, cancellationToken)
+            .PostAsJsonAsync($"{MemoriesPath}/{Uri.EscapeDataString(factId)}/approve", request, CoachJsonContext.InfoFor(request), cancellationToken)
             .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
@@ -769,7 +769,7 @@ public sealed class CoachApiClient : ICoachApiClient
         ArgumentNullException.ThrowIfNull(request);
 
         using var response = await _httpClient
-            .PostAsJsonAsync($"{MemoriesPath}/{Uri.EscapeDataString(factId)}/reject", request, WireJson.Client, cancellationToken)
+            .PostAsJsonAsync($"{MemoriesPath}/{Uri.EscapeDataString(factId)}/reject", request, CoachJsonContext.InfoFor(request), cancellationToken)
             .ConfigureAwait(false);
 
         // Declining something that is already gone reached the outcome the learner asked for.
@@ -790,7 +790,7 @@ public sealed class CoachApiClient : ICoachApiClient
         ArgumentNullException.ThrowIfNull(request);
 
         using var response = await _httpClient
-            .PutAsJsonAsync($"{MemoriesPath}/{Uri.EscapeDataString(factId)}", request, WireJson.Client, cancellationToken)
+            .PutAsJsonAsync($"{MemoriesPath}/{Uri.EscapeDataString(factId)}", request, CoachJsonContext.InfoFor(request), cancellationToken)
             .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
@@ -898,7 +898,7 @@ public sealed class CoachApiClient : ICoachApiClient
         var path = $"{ConversationsPath}/{Uri.EscapeDataString(conversationId)}" +
                    $"/responses/{Uri.EscapeDataString(messageId)}/report";
 
-        using var response = await _httpClient.PostAsJsonAsync(path, request, WireJson.Client, cancellationToken)
+        using var response = await _httpClient.PostAsJsonAsync(path, request, CoachJsonContext.InfoFor(request), cancellationToken)
             .ConfigureAwait(false);
 
         // Reporting off, an unknown conversation, and somebody else's conversation are one

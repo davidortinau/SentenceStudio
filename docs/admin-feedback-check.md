@@ -394,8 +394,8 @@ so it can be finished by hand.
 The Captain has a separate job rewriting the SwiftUI bridge (2026-12-04). While the file
 `state/swiftui-freeze` exists:
 
-- sessions change nothing under `src/SentenceStudio.Native.iOS/`, `tests/SentenceStudio.Native.iOS.Tests/`
-  or `tests/SentenceStudio.Native.SwiftUIViews.Tests/`, nothing in the bridge and no bridge version
+- sessions change nothing under `src/SentenceStudio.Native.iOS/` or
+  `tests/SentenceStudio.Native.iOS.Tests/`, nothing in the bridge and no bridge version
   pin (their prompt says so); shared code is fine;
 - work that cannot be done without them is deferred: an issue's session replies `RESULT: diagnosed`,
   a pass on a pull request `RESULT: stuck`, with the next line `Waits for the SwiftUI bridge
@@ -592,7 +592,7 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     is marked limited until the reset it names (plus five minutes; an hour when it names
     none) in `state/model-limits/<model>`. Until then the other fix model takes its sessions,
     and the summary says so. When both are at their limits, fix work is held as at the daily
-    cap while the rest of each pass (triage, merges, a release, the bridge) goes on; the
+    cap while the rest of each pass (triage, merges, a release) goes on; the
     status issue names the models at their limits and until when. A session that worked and then
     hit the limit is handled as any session that ended. Such records have the stage
     `fix limit` and do not count toward the daily cap. Until 2026-12-03 a limit counted as
@@ -604,7 +604,7 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     and the status issue says when the count starts again. Triage still runs when it is due.
   - **Every time the Captain reads is on his own clock.** He is in St. Louis, and asked on
     2026-11-29 that no time be shown to him in UTC. The status issue, the runner's comments on
-    issues and pull requests, the bridge's note, a follow-up pass's heading in a session's log
+    issues and pull requests, a follow-up pass's heading in a session's log
     and `scripts/admin-feedback-usage.py report` show Central time, as in "7:41 PM CST" (the
     zone is `FEEDBACK_TZ`, `America/Chicago` by default). The sessions write theirs the same
     way (`docs/admin-feedback-fix.md`, "The activity log"; "The summary" below). What the
@@ -645,8 +645,8 @@ A review agent on GitHub reads each pull request and recommends what to do with 
   on GitHub.) Each summary ends with the commit it ran from. If `origin/main` cannot be
   fetched, the last copy runs and the summary says so.
 - **Whose login a session uses** (2026-11-18). A fix session uses the GitHub App
-  `ss-fix-agent` (App ID 5826863), installed on this repository (and, once the Captain adds
-  it, on the SwiftUI bridge's: see "The SwiftUI bridge" below), never the Captain's login. Its pushes, pull requests and comments show as `ss-fix-agent[bot]`, and so do its
+  `ss-fix-agent` (App ID 5826863), installed on this repository, with a token for this
+  repository alone, never the Captain's login. Its pushes, pull requests and comments show as `ss-fix-agent[bot]`, and so do its
   commits. The app can write contents, pull requests and issues, and read Actions, checks and
   statuses; it has no access to workflows. The `main` ruleset (restrict updates and deletions,
   block force pushes, bypass for repository admins) refuses it on `main`.
@@ -750,14 +750,6 @@ A review agent on GitHub reads each pull request and recommends what to do with 
       moved to `~lemuel/sstudio/kept/` and the summary says so. Whether GitHub has them is
       asked of the runner's own copy, fetched at that moment (`clone_on_github`), never of
       the clone: what a clone says GitHub holds is the session's to write.
-    - **The SwiftUI bridge's clone** is kept for its build output (a build from nothing takes
-      minutes), so before each session its hooks, replaced objects, grafts and attributes are
-      removed and its configuration rewritten to name the origin and nothing else
-      (`bridge_git_plain`). Sessions' branches stay in it. This narrows what a session can
-      leave there and does not close it: a repository nested among its working files can
-      still carry a configuration git obeys. The runner's own git commands in that clone
-      therefore run before the home is cleaned, and what remains is that a session's own
-      git, in this one clone, can be steered by an earlier session.
     - **A session cannot stop the next start** by what it leaves where the script writes: a
       link or a file where the set-aside folder goes is moved out of the way
       (`set-aside-was-<stamp>`), a mark made into a folder is replaced, and the clean has a
@@ -776,8 +768,8 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     - **Still a session's to change for the next one**, because each is too large to restore
       or is macOS's own: the package cache (a changed package would be built into a later
       session's test run), the Docker machine's disk and images, `~lemuel/Library`, the
-      per-user cache folder beside the temporary one (compilers' caches), the bridge's
-      working files and build output, and the check's own files in `fix`, which are handed
+      per-user cache folder beside the temporary one (compilers' caches), and the check's own
+      files in `fix`, which are handed
       from one pass on an issue to the next on purpose.
     - **Still there for a session that goes looking**, though nothing loads them: the
       set-aside folders of the last 14 days (an earlier session's Claude Code state among
@@ -791,7 +783,7 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     pass nobody asked for does not start on a branch that changes it: "The review"), the
     mirror's `NuGet.config` with its local feed pointed at
     `LocalNuGets` there, and in that folder the `.nupkg` files that are on no feed, copied from
-    `~/work/LocalNuGets` and `~/work/Microsoft.SwiftUI/artifacts` (`FEEDBACK_LOCAL_FEEDS`). **A
+    `~/work/LocalNuGets` (`FEEDBACK_LOCAL_FEEDS`). **A
     package that exists only in the Captain's package cache is not there:** put its `.nupkg`
     in `~/work/LocalNuGets`, or a session's restore fails with NU1101.
   - **Nothing outlives a session.** Before a session starts, between the session and the
@@ -806,112 +798,26 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     Azure sign-in (Sam and the other AI features on its stack, `scripts/admin-api.sh`). For
     an issue the triage filed, the runner itself reads the codes of the reports it names
     (`sam-show`, at most five) and hands them to the session as a file.
-  - **The SwiftUI bridge** (2026-11-24). The native iOS app draws through the package
-    `Microsoft.SwiftUI`, whose source is its own public repository,
-    `davidortinau/Microsoft.SwiftUI` (`FEEDBACK_BRIDGE_REPO`). A session wrote that this source
-    "is not on this machine": it had only the package, and the Captain's checkout
-    (`~/work/Microsoft.SwiftUI`) is in his home. Now:
-    - **The clone.** `~lemuel/sstudio/bridge`, made and fetched by the runner as that user
-      before each session (`bridge_ready`), then left with nothing uncommitted at `origin/main`,
-      or at the tag of the version this checkout pins while `main` does not hold it. A
-      session's branches stay; what one left uncommitted goes to that clone's stash; its tags
-      are made the repository's own. When the clone cannot be made or fetched the session
-      still runs, and the summary says so.
-    - **The Captain's packages.** The same step puts every `Microsoft.SwiftUI` package in
-      `/Users/Shared/sstudio-feedback/LocalNuGets` (copied from his `artifacts`) into that
-      user's package folder when its copy is missing or differs (`scripts/session-bridge.sh
-      sync`). So a version he packs reaches the sessions, and a copy a session packed from
-      its branch does not outlive the one he packed from merged source.
-    - **A change.** A session branches there, gives the change the next version, commits,
-      and runs `scripts/session-bridge.sh pack`, which refuses uncommitted changes and a
-      version that has a tag: the bridge's own build, pack and verify, then the
-      package into that user's package folder (`~lemuel/.nuget/packages`), because the two
-      project files that name the bridge's feed point into the Captain's home and NuGet looks
-      in the package folder first. So a session's builds and the runner's proof, which runs as
-      the same user, use the new version. Nobody else has it yet.
-    - **Its pull request.** The session pushes `feedback/issue-<n>` to the bridge's repository
-      and opens a pull request there, as `ss-fix-agent[bot]`. For that the app must be
-      installed on the bridge's repository as well, which is the Captain's to do once: GitHub,
-      Settings, Applications, Installed GitHub Apps, `ss-fix-agent`, Configure, Repository
-      access, add `Microsoft.SwiftUI`. Give the bridge's `main` the ruleset this
-      repository's `main` has first (restrict updates and deletions, block force pushes,
-      bypass for repository admins): on 2026-11-24 it had no protection, and the app can write
-      contents. The session's token is asked for these two
-      repositories and no other (`scripts/admin-feedback-agent-token.py`), and for the bridge
-      only when a ruleset restricts updates of its `main`; `admin-feedback-agent-token.py
-      check` says whether the bridge is covered and, if not, which of the two is missing.
-      Until both are there the token is for this repository alone, the session is told it
-      cannot push (`PUSH=no`), puts the bridge's diff in this repository's pull request and
-      asks. A token without the bridge is not kept between sessions, so the next session
-      after the Captain's change has it. The pull request goes to the branch that holds the
-      pinned version (`PR_BASE`): `main` once he has merged `split-view` into it, which
-      2026-11-24 he had not (`main` was at preview.46, the pinned preview.66 on `split-view`).
-    - **After the Captain merges a bridge pull request**, the version exists as source only,
-      and the runner makes it a package by itself (2026-11-25; before that he packed and
-      tagged by hand). At the start of every pass `bridge_release` runs
-      `scripts/admin-feedback-bridge-release.sh`, as the Captain's user and never as the
-      sessions':
-      - It reads where the bridge's `main` is (one `git ls-remote`) and does nothing more
-        while `main` is where it last looked.
-      - When the version `main` names has no tag, it makes a clean copy of that commit under
-        `~/sstudio-feedback-check/bridge-release`, runs the bridge's own tests (the managed
-        ones, then the Swift side's: a version with a failing test of either is not packed,
-        and the release's notes and the status say both counts) and its build,
-        pack and verify (`scripts/session-bridge.sh test` and `package`, the steps a session
-        proved the change with), copies the package into `~/work/Microsoft.SwiftUI/artifacts`
-        and makes the release `v<version>` on the bridge's repository at that commit, with
-        the package attached. Two minutes in the trials, more after a change to the Swift
-        side; sessions wait for it, so the next one has the package (`publish_shared` and
-        `sync` hand it on). It runs with the Captain's own temporary folder: launchd sets
-        none, and NuGet's locks in `/tmp/NuGetScratch` belong to the sessions' user here.
-      - It packs only while an active ruleset restricts updates of the bridge's `main` and
-        nobody but the repository's admins may bypass it: then what is on `main` is what the
-        Captain merged, and this step runs the bridge's build scripts as him. The sessions'
-        login can open a pull request there and cannot merge one.
-      - That login can make branches and tags, so neither is taken on trust. `main` is read
-        by its whole name. A tag of the version counts only where it is on `main`; one made
-        elsewhere while the version is packed gets no release, and the release's tag is read
-        back afterwards. A version that has its tag while the feed has no package of it is
-        said in the status issue. (A ruleset on the bridge that keeps everyone but admins from
-        creating tags `v*` would close this at the source; it had none on 2026-11-25.)
-      - It never replaces a package of that version in the feed that it did not put there
-        itself; it stops, before building, and says so. What it put there is recorded in
-        `state/bridge-release-fed`, because two packs of one commit are not the same bytes:
-        a later try that finds its own package makes the release from it and builds nothing.
-        A copy of the version in the Captain's own package folder that differs is named, and
-        left.
-      - A release that fails is tried again after an hour, three times in all for one commit,
-        and is not a failed pass. To have it look again sooner, remove
-        `~/sstudio-feedback-check/state/bridge-release-seen`.
-      - `main` changed in `src` or `native` under a version that already has its tag is said
-        and not packed: a change reaches the app only under the next version. The Swift
-        side's tests (`native/MicrosoftSwiftUIShim/Tests`) are in no package and do not
-        count as such a change.
-      - What it decided for a commit of `main` stands until `main` moves. A change to this
-        script does not make it look at the same commit again, so a note the older script
-        wrote stays in the status issue; remove
-        `~/sstudio-feedback-check/state/bridge-release-seen` to have it decide again.
-      - What it last decided is the section "SwiftUI bridge" of the status issue
-        (`state/bridge-release-note`); a pass that packed says so in its summary (a line
-        that begins `BRIDGE:`) and in a notification; the log of the last release is
-        `bridge-release/release.log`. Why it could not look, when it could not, is in
-        `state/bridge-release.err`.
-      So a bridge change needs two merges from the Captain and nothing else: the bridge's
-      pull request first, then, once the status issue says the version is tagged, the pull
-      request here that pins it. The package in `artifacts` is what his builds restore; the
-      tag is what says the version was given out (a session's `pack` refuses a tagged
-      version, and the runner starts the next change from `main`).
-    - **The first session to use it** (2026-11-24, the follow-up on pull request 263) found
-      the cause in the bridge and fixed it there, and was let down twice by the helper, both
-      mended the same day. It was told `PUSH=no` with a token that covered the bridge: GitHub
-      reports every permission of an app's token on a repository as false, so the helper now
-      asks the token which repositories it is for. And its `pack` stopped for good at the
-      bridge's first `dotnet run`, after two runs of the tests: the helper now builds with no
-      build server and no kept build nodes, as the runner's proof always has, and every step
-      has a time limit. The cause of that stop was not confirmed; it did not happen again.
-    - **What this does not cover.** A session's package is built from its own branch, so it
-      is for that session's builds and the proof, never for a phone: a build for Duotopia
-      uses the package packed from merged source.
+  - **The SwiftUI runtime.** The native iOS app draws through the package
+    `Microsoft.SwiftUI.Next`, pinned in `src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj`
+    and committed with the app in `lib/swiftui-next` (the feed that
+    `src/SentenceStudio.Native.iOS/NuGet.Config` names). A session's worktree therefore has it,
+    and the runner gives it nothing more. Before each session `next_ready` checks that the
+    pinned version is in that folder; when it is not, or nothing is pinned, the session still
+    runs and the summary says so, because its builds of the app cannot restore. Sessions do
+    not change the runtime: a gap is reported in the pull request ("The SwiftUI runtime" in
+    `docs/admin-feedback-fix.md`).
+    - **Until 2026-12** the app drew through the older package `Microsoft.SwiftUI` 0.1.x, whose
+      source was `davidortinau/Microsoft.SwiftUI`. Sessions had a clone of it at
+      `~lemuel/sstudio/bridge` (`scripts/session-bridge.sh`), could open pull requests there,
+      and the runner packed and released a merged version by itself
+      (`scripts/admin-feedback-bridge-release.sh`). The app no longer uses that package, so
+      the clone, both scripts, the release step, the `BRIDGE:` summary line, the status
+      issue's "SwiftUI bridge" section and the `view-test` proof are removed. Files a removed
+      step left (`~/sstudio-feedback-check/bridge-release`,
+      `state/bridge-release-*`, `~lemuel/sstudio/bridge`) are read by nothing now and can be
+      deleted by hand. The fix agent's token is asked for this repository alone; a kept token
+      from before, which also covered the bridge's repository, is not used again.
   - **Its own Docker and simulators** (2026-11-24). The Captain's Docker is never shared with
     it: that socket can mount his whole home. It has a Colima virtual machine of its own
     (`brew install colima docker`, done once by the Captain's user; the machine is under

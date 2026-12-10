@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 using CoreSync;
@@ -409,7 +410,7 @@ public static class VocabularyProgressConcurrentMerge
         return copy;
     }
 
-    private static T? Overlay<T>(T row, SyncItem item, ILogger logger) where T : class
+    private static T? Overlay<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(T row, SyncItem item, ILogger logger) where T : class
     {
         try
         {
@@ -484,7 +485,7 @@ public static class VocabularyProgressConcurrentMerge
             All.ToDictionary(property => property.Name, StringComparer.Ordinal);
     }
 
-    private static class ColumnsOf<T>
+    private static class ColumnsOf<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>
     {
         // Scalar columns only: navigations (references and collections) are never copied.
         public static readonly PropertyInfo[] All = typeof(T)

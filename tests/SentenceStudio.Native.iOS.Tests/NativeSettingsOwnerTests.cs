@@ -10,7 +10,6 @@ using SentenceStudio.Data;
 using SentenceStudio.Native;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Native.Features.Settings;
-using SentenceStudio.Native.iOS.Features.Settings;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Services;
@@ -766,4 +765,12 @@ public sealed class NativeSettingsOwnerTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
+}
+
+file static class NextAppearanceSave
+{
+    // Same call as NextApplicationController.Appearance.cs.
+    internal static SentenceStudio.Native.iOS.Styling.SourceUiAppearance? SaveAppearance(
+        this SettingsCoordinator settings, AppearanceSelection selection) =>
+        settings.SaveAppearance(selection, SentenceStudio.Native.iOS.Styling.SourceUiAppearance.Save);
 }
