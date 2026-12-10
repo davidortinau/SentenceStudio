@@ -189,7 +189,7 @@ internal sealed partial class NextApplicationController
                 await RecoverFromRefusedCardAsync(card, launchOwner, NativeText.QuizUnavailable);
                 return;
             }
-            await StartQuizAsync(launch);
+            await StartQuizAsync(launch, card, launchOwner);
         });
     }
 
@@ -206,7 +206,8 @@ internal sealed partial class NextApplicationController
         Dashboard = await _dashboard!.ReloadAfterRefusedCardAsync(
             card, launchOwner, ownerChangedKey, _lifetime.Token);
 
-    private async Task StartQuizAsync(NativeQuizLaunch launch)
+    private async Task StartQuizAsync(
+        NativeQuizLaunch launch, NativePlanCard? card = null, string? launchOwner = null)
     {
         CancelQuizTimers();
         _quiz?.Dispose();
@@ -216,7 +217,18 @@ internal sealed partial class NextApplicationController
         Quiz = new(NativePhase.Loading, NativeDestination.VocabularyQuiz);
         _logger?.LogInformation("NEXT_QUIZ opening.");
         Publish();
-        SetQuiz(await _quiz.OpenAsync(launch, _lifetime.Token));
+        var opened = await _quiz.OpenAsync(launch, _lifetime.Token);
+        // A plan card the quiz presenter refuses goes back to the reloaded plan with the notice,
+        // not to the quiz's own "active profile" error.
+        if (card is not null && launchOwner is not null && _dashboard is not null
+            && _dashboard.RecoverFromRefusedQuizAsync(card, launchOwner, opened, _lifetime.Token) is { } recovery)
+        {
+            CloseQuiz();
+            Publish();
+            Dashboard = await recovery;
+            return;
+        }
+        SetQuiz(opened);
     }
 
     internal void ChangeQuizAnswer(string value)

@@ -368,33 +368,121 @@ public sealed class NativeDashboardProjectionTests
     }
 
     [Fact]
-    public async Task RefusedPlanCard_ReloadsThePlanAndKeepsItsCardsWithANoticeNamingTheCard()
+    public async Task RefusedPlanCard_QuizRefusedAfterSelectionReloadsThePlanWithANoticeNamingTheCard()
     {
-        using var fixture = new NativeSliceFixture();
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
         await fixture.SeedAsync(NativeSliceFixture.UserA);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.SkillProfiles.Add(new SkillProfile
+            {
+                Id = "skill-a", UserProfileId = NativeSliceFixture.UserA,
+                Title = "Current skill", Language = "Korean"
+            });
+            await db.SaveChangesAsync();
+        }
         fixture.SetPlanActivities(NativeSliceFixture.UserA,
-            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1),
-            (nameof(PlanActivityType.Listening),
+            (nameof(PlanActivityType.VocabularyReview), null, "skill-a", 6, 1),
+            (nameof(PlanActivityType.Writing),
                 fixture.ResourceId(NativeSliceFixture.UserA), null, 10, 2));
         Assert.Equal(NativePhase.Ready,
             (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
         var dashboard = fixture.Dashboard;
-        var plan = await dashboard.GenerateAsync();
-        var refused = plan.Cards[1];
-        // A card that is not a vocabulary review is a refusal of the quiz launch.
-        Assert.Null(await dashboard.SelectAssignedQuizAsync(refused.Id));
+        var card = (await dashboard.GenerateAsync()).Cards[0];
+        Assert.Equal(PlanActivityType.VocabularyReview, card.Activity);
 
-        var state = await dashboard.ReloadAfterRefusedCardAsync(
-            refused, NativeSliceFixture.UserA, NativeText.QuizUnavailable);
+        // The skill is archived after the plan was made: selection still hands out a launch,
+        // and the quiz presenter is the one that refuses it.
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            (await db.SkillProfiles.SingleAsync(skill => skill.Id == "skill-a")).IsArchived = true;
+            await db.SaveChangesAsync();
+        }
+        var launch = await dashboard.SelectAssignedQuizAsync(card.Id);
+        Assert.NotNull(launch);
+        var opened = await fixture.Quiz.OpenAsync(launch);
+        Assert.Equal(NativePhase.Blocked, opened.Phase);
+        Assert.Equal(NativeText.QuizUnavailable, opened.ErrorKey);
 
+        var recovery = dashboard.RecoverFromRefusedQuizAsync(card, NativeSliceFixture.UserA, opened);
+
+        Assert.NotNull(recovery);
+        var state = await recovery;
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.Null(state.ErrorKey);
         Assert.Equal(2, state.Cards.Length);
-        Assert.Equal(refused.Id, state.RefusedCard?.Id);
-        Assert.Equal(refused.Id, dashboard.State.RefusedCard?.Id);
+        Assert.Equal(card.Id, state.RefusedCard?.Id);
+        Assert.Equal(card.Id, dashboard.State.RefusedCard?.Id);
 
         // The next load is a fresh plan: the notice does not outlive the reload that follows it.
         Assert.Null((await dashboard.LoadAsync()).RefusedCard);
+    }
+
+    [Fact]
+    public async Task RefusedPlanCard_AQuizThatOpensIsNotRecovered()
+    {
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1));
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        var dashboard = fixture.Dashboard;
+        var card = (await dashboard.GenerateAsync()).Cards[0];
+        var launch = await dashboard.SelectAssignedQuizAsync(card.Id);
+        Assert.NotNull(launch);
+        var opened = await fixture.Quiz.OpenAsync(launch);
+        Assert.NotEqual(NativePhase.Blocked, opened.Phase);
+
+        Assert.Null(dashboard.RecoverFromRefusedQuizAsync(card, NativeSliceFixture.UserA, opened));
+    }
+
+    [Fact]
+    public async Task RefusedPlanCard_ActivityTimerRefusalIsReportedAndTheDashboardRecovers()
+    {
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1),
+            (nameof(PlanActivityType.Writing),
+                fixture.ResourceId(NativeSliceFixture.UserA), null, 10, 2));
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        var dashboard = fixture.Dashboard;
+        var card = (await dashboard.GenerateAsync()).Cards[1];
+        var launcher = fixture.Provider.GetRequiredService<NativeActivityLaunchService>();
+        var launch = await launcher.FromPlanCardAsync(card.Id);
+        Assert.NotNull(launch);
+
+        // An activity page's scope: a timer that accepts the card reports no refusal.
+        using (var scope = fixture.Scope())
+        {
+            Assert.True(await scope.ServiceProvider.GetRequiredService<NativeActivityTimer>().StartAsync(launch));
+            Assert.False(scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>().PlanCardRefused);
+        }
+
+        // The card's plan row changed after the launch was made, so the timer refuses it.
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            (await db.DailyPlanCompletions.SingleAsync(row =>
+                row.UserProfileId == NativeSliceFixture.UserA && row.PlanItemId == card.Id))
+                .ActivityType = nameof(PlanActivityType.Reading);
+            await db.SaveChangesAsync();
+        }
+        using var refusing = fixture.Scope();
+        Assert.False(await refusing.ServiceProvider.GetRequiredService<NativeActivityTimer>().StartAsync(launch));
+        Assert.True(refusing.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>().PlanCardRefused);
+
+        var state = await dashboard.ReloadAfterRefusedCardAsync(
+            card, NativeSliceFixture.UserA, NativeMatchingText.Unavailable);
+
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.Null(state.ErrorKey);
+        Assert.Equal(card.Id, state.RefusedCard?.Id);
+        Assert.Equal(2, state.Cards.Length);
     }
 
     [Fact]

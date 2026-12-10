@@ -243,6 +243,18 @@ public sealed partial class NativeDashboardPresenter(
             : state;
     }
 
+    /// <summary>
+    /// The quiz presenter opens a selected launch and can still refuse it (the card's skill was
+    /// archived, its row changed). That refusal gets the same recovery as a refused selection;
+    /// null when <paramref name="opened"/> is not one.
+    /// </summary>
+    public Task<NativeDashboardState>? RecoverFromRefusedQuizAsync(
+        NativePlanCard card, string launchOwner, NativeQuizState opened,
+        CancellationToken cancellationToken = default) =>
+        opened is { Phase: NativePhase.Blocked, ErrorKey: NativeText.QuizUnavailable }
+            ? ReloadAfterRefusedCardAsync(card, launchOwner, NativeText.QuizUnavailable, cancellationToken)
+            : null;
+
     public async Task<NativeQuizLaunch?> SelectAssignedQuizAsync(
         string planItemId, CancellationToken cancellationToken = default)
     {
