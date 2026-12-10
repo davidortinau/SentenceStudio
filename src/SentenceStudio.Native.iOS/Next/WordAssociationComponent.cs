@@ -327,16 +327,15 @@ internal sealed class WordAssociationComponent : Component, INextActivity
             rows.Add(style.Button(NativeWordAssociationAccess.Grade, Text(NativeWordAssociationText.GradeClues),
                 () => Fire(_presenter.GradeAsync), enabled: state.CanGrade,
                 symbol: "checkmark.circle", customAvailability: true, iconSpacing: 4));
-        // Source issue 463: Next / Finish round keeps its own width at the default text size and
-        // below; above it the label wraps inside the row.
-        var keepsWidth = AdvanceKeepsItsWidth(style.DynamicType);
+        // Issue 463 / 640: the row offers Next / Finish round what is left before the position
+        // beside it, at every text size; it wraps only when even that is too little.
         var advance = state.IsLastWord
             ? style.Button(NativeWordAssociationAccess.Finish, Text(NativeWordAssociationText.FinishRound),
                 () => Fire(_presenter.FinishAsync), enabled: state.CanAdvance, customAvailability: true,
-                fixedWidth: keepsWidth)
+                layoutPriority: 1)
             : style.Button(NativeWordAssociationAccess.Next, Text(NativeWordAssociationText.Next),
                 () => Fire(_presenter.NextAsync), NextButtonRole.Secondary, state.CanAdvance,
-                customAvailability: true, fixedWidth: keepsWidth);
+                customAvailability: true, layoutPriority: 1);
         rows.Add(new Surface("native.word-association.nav")
         {
             Axis = "horizontal",
@@ -369,9 +368,6 @@ internal sealed class WordAssociationComponent : Component, INextActivity
         });
         return NextActivityParts.DockedBar("native.word-association.input-bar", [.. rows], style);
     }
-
-    /// <summary>Source AdvanceKeepsItsWidth: up to the default ("large") system text size.</summary>
-    internal static bool AdvanceKeepsItsWidth(int dynamicType) => dynamicType <= 3;
 
     private void AddClue()
     {
