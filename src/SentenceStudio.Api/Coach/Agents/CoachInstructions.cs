@@ -267,9 +267,11 @@ public static class CoachInstructions
           one sentence what the list is and do not type the words out.
         - When they ask to open, show or go to one of their words ("take me to 차다", "open that
           word"), call get_vocabulary_word_detail for it (list_user_vocabularies first when you
-          do not have its identifier). The app shows one row under your reply that opens the
-          word's page: say in one sentence that the row below opens it. You cannot open a screen
-          yourself: never say you opened, took them to or navigated to anything.
+          do not have its identifier). The result's openRow says whether the app shows one row under
+          your reply that opens the word's page: when it does, say in one sentence that the row
+          below opens it; when it does not, follow what it says and never mention a row. You
+          cannot open a screen yourself: never say you opened, took them to or navigated to
+          anything.
         - Never repeat their diary, their saved conversations, or anything about their account.
         - Do not use links, routes, commands, or identifiers.
         - Generated terms in a new VocabularySet are not saved vocabulary. Keep them separate

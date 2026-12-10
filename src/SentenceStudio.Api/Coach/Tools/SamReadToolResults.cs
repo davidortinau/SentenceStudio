@@ -56,6 +56,7 @@ public sealed record VocabularyWordDetail(
     [property: Description("Total practice attempts.")] int TotalAttempts,
     [property: Description("Correct attempts.")] int CorrectAttempts,
     [property: Description("True if the learner set this word's status themselves (marked it Known, or chose Practice again or Start over).")] bool IsLearnerAdded,
+    [property: Description("Whether the app shows a row under your reply that opens this word's page, and what to say when it does not.")] string OpenRow,
     [property: Description("What this answer covers, how it is ordered, and what it withheld.")] CoachResultScope Scope) : ICoachScopedResult;
 
 /// <summary>One example sentence on the learner's word.</summary>

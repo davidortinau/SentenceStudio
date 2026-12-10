@@ -2020,11 +2020,12 @@ public sealed class CoachSessionService : ICoachSessionService
 
     /// <summary>
     /// True when the server shows something under this turn's reply whatever the reply says: the
-    /// words a list tool read, as rows, or a proposal a tool recorded, as a card. Either is the
+    /// words a list tool read, or the one word a detail read left, as rows, or a proposal a tool recorded, as a card. Either is the
     /// content an announcement could mean.
     /// </summary>
     private async Task<bool> ShowsRowsOrACardAsync(CoachSession session, CancellationToken cancellationToken) =>
         _writeTurn?.ListedWords is { Words.Count: > 0 }
+        || _writeTurn?.ReadWord is not null
         || await HasProposalThisTurnAsync(session, cancellationToken).ConfigureAwait(false);
 
     /// <summary>
@@ -2402,7 +2403,7 @@ public sealed class CoachSessionService : ICoachSessionService
         var withMemory = await AttachMemoryCandidateAsync(
             userProfileId, session, request, intent, withVocabularySet, cancellationToken).ConfigureAwait(false);
 
-        var withWords = AttachReadWord(request, _writeAuthority.IsWordListRequest(LearnerTextFor(request))
+        var withWords = AttachReadWord(_writeAuthority.IsWordListRequest(LearnerTextFor(request))
             ? AttachWordList(withMemory)
             : withMemory);
 
@@ -2579,17 +2580,16 @@ public sealed class CoachSessionService : ICoachSessionService
     /// <summary>
     /// The word <c>get_vocabulary_word_detail</c> read this turn, as one row under the reply that
     /// opens the word's page. Sam cannot open a screen itself, so this row is how "take me to that
-    /// word" is answered (issue 755). A list already under the reply takes its place, and a word
-    /// the learner's screen is hiding the answer to gets no row: the row shows both sides.
+    /// word" is answered (issue 755). A list already under the reply takes its place. The tool
+    /// leaves no word when the screen rules the row out (<c>VocabularyWordDetailTool.WhyNoRow</c>).
     /// </summary>
     private CoachOperationResult<CoachTurnResponse> AttachReadWord(
-        CoachTurnRequest request, CoachOperationResult<CoachTurnResponse> reduced)
+        CoachOperationResult<CoachTurnResponse> reduced)
     {
         if (_writeTurn?.ReadWord is not { } word
             || !reduced.IsOk || reduced.Value is not { } response
             || response.Status != CoachTurnStatus.Completed
-            || response.WordList is not null
-            || Tools.SamTools.PlanVocabularyTool.HiddenOnScreen(request.ClientScreen).Contains(word.WordId))
+            || response.WordList is not null)
         {
             return reduced;
         }

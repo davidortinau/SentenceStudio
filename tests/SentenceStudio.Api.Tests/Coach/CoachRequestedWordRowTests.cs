@@ -92,9 +92,69 @@ public class CoachRequestedWordRowTests
         fixture.SeedProfile(CoachToolTestFixture.UserA);
         var word = fixture.SeedWord("사과", "apple");
         fixture.SeedProgress(CoachToolTestFixture.UserA, word.Id, masteryScore: 0.42f, totalAttempts: 10, correctAttempts: 7);
+        fixture.Turn.ClientScreen = Screen("native.library");
 
-        await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
+        var detail = await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
 
         fixture.Turn.ReadWord.Should().BeEquivalentTo(new PlanVocabularyEntry(word.Id, "사과", "apple", 42, null));
+        detail.OpenRow.Should().Contain("shows one row");
+    }
+
+    private static CoachClientScreenContext Screen(string screenId, string? hiddenWordId = null) => new()
+    {
+        ScreenId = screenId,
+        Platform = "ios",
+        AnswerHidden = hiddenWordId is not null,
+        Items = hiddenWordId is null
+            ? []
+            : [new CoachClientScreenItem
+            {
+                Kind = CoachClientScreenItemKinds.VocabularyWord, Id = hiddenWordId, Label = "사과", Focus = true
+            }]
+    };
+
+    [Theory]
+    [InlineData("native.vocabulary-quiz", true, "once they have answered")]
+    [InlineData("native.vocabulary-quiz", false, "when they have finished")]
+    [InlineData("native.activity", false, "when they have finished")]
+    public async Task A_screen_that_rules_the_row_out_leaves_no_row_and_tells_Sam_where_to_send_the_learner(
+        string screenId, bool answerHidden, string say)
+    {
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA);
+        var word = fixture.SeedWord("사과", "apple");
+        fixture.SeedProgress(CoachToolTestFixture.UserA, word.Id, masteryScore: 0.42f, totalAttempts: 10, correctAttempts: 7);
+        fixture.Turn.ClientScreen = Screen(screenId, answerHidden ? word.Id : null);
+        fixture.Turn.ReadWord = Kick;
+
+        var detail = await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
+
+        fixture.Turn.ReadWord.Should().BeNull("a word read earlier in the turn must not stay under this reply");
+        detail.OpenRow.Should().Contain("No row is shown").And.Contain("Library").And.Contain(say);
+        detail.TargetTerm.Should().Be("사과", "an explicit question about the word is still answered");
+    }
+
+    [Fact]
+    public async Task A_reply_that_announces_the_row_is_not_an_empty_announcement()
+    {
+        // Review of pull request 764: "Here is the row that opens the word." announces what the
+        // server attaches, so the model is not asked again and the row survives.
+        var writeTurn = new CoachWriteTurnScope();
+        using var harness = new CoachConversationHarness(writeTurn: writeTurn);
+        var conversationId = await harness.CreateConversationAsync();
+        harness.Coach.Script.Enqueue(Reply("Here is the row that opens the word."));
+        harness.Coach.Script.Enqueue(Reply("A second reply that must not be used."));
+        harness.Coach.OnRun = _ =>
+        {
+            writeTurn.ReadWord = Kick;
+            return Task.CompletedTask;
+        };
+
+        var turn = await harness.TurnAsync(conversationId, "take me to the vocabulary entry for 차다");
+
+        turn.IsOk.Should().BeTrue(turn.Detail);
+        harness.Coach.RunCount.Should().Be(1);
+        turn.Value!.Result!.Messages.Select(message => message.Text).Should().Equal("Here is the row that opens the word.");
+        turn.Value.Result.WordList!.Rows.Should().ContainSingle().Which.WordId.Should().Be("word-1");
     }
 }
