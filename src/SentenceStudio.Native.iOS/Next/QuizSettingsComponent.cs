@@ -62,7 +62,7 @@ internal sealed class QuizSettingsComponent(
         StyledText Feedback() => style.Text("native.settings.quiz.feedback", text(state.FeedbackKey!),
             SourceTextRole.Body2, NextTextTone.Secondary);
         var voice = new List<Element>();
-        if (SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Top))
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Top))
             voice.Add(Feedback());
         voice.AddRange(
         [
@@ -155,7 +155,7 @@ internal sealed class QuizSettingsComponent(
                     Switch("photo", "Settings_PhotoModality", quiz.PhotoPrompt,
                         value => draft => draft with { PhotoPrompt = value }),
                     Help("native.settings.quiz.modalities.help", text("Settings_ModalitiesHelp")),
-                    .. SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Modalities)
+                    .. state.HasFeedbackAt(SettingsFeedbackPlace.Modalities)
                         ? new Element[] { Feedback() } : [],
                 ],
             },
@@ -191,7 +191,7 @@ internal sealed class QuizSettingsComponent(
                     ProfileComponent.FormButton("native.settings.quiz.save", text("Settings_SavePreferences"),
                         "checkmark.circle", string.Empty, AppColors.Primary.Light, AppColors.Primary.Dark,
                         !state.VoiceLoading, saveQuiz),
-                    .. SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Save)
+                    .. state.HasFeedbackAt(SettingsFeedbackPlace.Save)
                         ? new Element[] { Feedback() } : [],
                 ],
             },

@@ -23,7 +23,7 @@ internal sealed partial class AndroidSliceShell
         ComposableNode Feedback() => Body(Localize(state.FeedbackKey!), palette, secondary: true,
             modifier: Modifier.TestTag("native.settings.quiz.feedback"));
         var rows = new List<ComposableNode>();
-        if (SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Top))
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Top))
             rows.Add(Feedback());
         rows.Add(
             // No heading: the page's title bar names it.
@@ -84,7 +84,7 @@ internal sealed partial class AndroidSliceShell
             value => EditQuizSettings(draft => draft with { PhotoPrompt = value }),
             enabled, palette));
         rows.Add(Caption(Localize("Settings_ModalitiesHelp"), palette));
-        if (SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Modalities))
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Modalities))
             rows.Add(Feedback());
 
         var duration = DurationTitle(quiz.AutoAdvanceSeconds);
@@ -109,7 +109,7 @@ internal sealed partial class AndroidSliceShell
         });
         rows.Add(Action(Localize("Settings_SavePreferences"), "native.settings.quiz.save",
             SaveQuizSettings, enabled && !state.VoiceLoading));
-        if (SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Save))
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Save))
             rows.Add(Feedback());
         return Card(palette, "native.settings.quiz", rows.ToArray());
     }

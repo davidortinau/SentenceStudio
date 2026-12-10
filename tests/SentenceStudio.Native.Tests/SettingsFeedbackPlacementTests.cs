@@ -4,21 +4,25 @@ namespace SentenceStudio.Native.Tests;
 
 public sealed class SettingsFeedbackPlacementTests
 {
-    [Theory]
-    [InlineData("Settings_ModalityRequired", "Modalities")]
-    [InlineData("Settings_PreferencesSaved", "Save")]
-    [InlineData("NativeCommon_SaveFailed", "Top")]
-    public void FeedbackIsPlacedWhereTheChangedControlIs(string key, string placeName)
+    private static readonly QuizSettingsDraft Draft = new(
+        "Mixed", true, true, true, false, false, 4, "Korean", "voice", []);
+
+    [Fact]
+    public void ForEdit_PlacesTheMessageInTheSectionOfTheChangedControl()
     {
-        var place = Enum.Parse<SettingsFeedbackPlace>(placeName);
-        Assert.Equal(place, SettingsFeedbackPlacement.For(key));
-        Assert.True(SettingsFeedbackPlacement.IsAt(key, place));
+        Assert.Equal(SettingsFeedbackPlace.Modalities,
+            SettingsFeedbackPlacement.ForEdit(Draft, Draft with { AudioPrompt = true }));
+        Assert.Equal(SettingsFeedbackPlace.Modalities,
+            SettingsFeedbackPlacement.ForEdit(Draft, Draft with { TextPrompt = false }));
+        Assert.Equal(SettingsFeedbackPlace.Save,
+            SettingsFeedbackPlacement.ForEdit(Draft, Draft with { AutoAdvanceSeconds = 6 }));
+        Assert.Equal(SettingsFeedbackPlace.Top,
+            SettingsFeedbackPlacement.ForEdit(Draft, Draft with { AutoplayAudio = false }));
+        Assert.Equal(SettingsFeedbackPlace.Top,
+            SettingsFeedbackPlacement.ForEdit(Draft, Draft with { Direction = "TargetToNative" }));
     }
 
     [Fact]
-    public void NoFeedbackIsAtNoPlace()
-    {
-        foreach (var place in Enum.GetValues<SettingsFeedbackPlace>())
-            Assert.False(SettingsFeedbackPlacement.IsAt(null, place));
-    }
+    public void ForEdit_OfAnEditThatChangedNothingKeepsTheLastPlace() =>
+        Assert.Null(SettingsFeedbackPlacement.ForEdit(Draft, Draft));
 }

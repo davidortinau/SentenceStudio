@@ -76,7 +76,13 @@ internal static class SettingsOwnerAccess
 
 internal sealed record SettingsState(
     bool IsOpen, bool OwnerBlocked, QuizSettingsDraft? Quiz,
-    bool VoiceLoading, string? VoiceErrorKey, string? FeedbackKey);
+    bool VoiceLoading, string? VoiceErrorKey, string? FeedbackKey,
+    SettingsFeedbackPlace FeedbackPlace = SettingsFeedbackPlace.Save)
+{
+    /// <summary>Whether the page draws its feedback message in that section.</summary>
+    internal bool HasFeedbackAt(SettingsFeedbackPlace place) =>
+        FeedbackKey is not null && FeedbackPlace == place;
+}
 
 internal sealed class SettingsCoordinator : IDisposable
 {
@@ -90,6 +96,8 @@ internal sealed class SettingsCoordinator : IDisposable
     private DeviceUserScopeProvider.ScopeStamp _stamp;
     private QuizSettingsDraft? _draft;
     private string? _feedbackKey;
+    // The section of the control that started the store, so its message is drawn beside it.
+    private SettingsFeedbackPlace _feedbackPlace = SettingsFeedbackPlace.Save;
     private string? _voiceErrorKey;
     private bool _voiceLoading;
     // The last store of the draft did not take: the page shows what the store does not hold.
@@ -132,7 +140,7 @@ internal sealed class SettingsCoordinator : IDisposable
             {
                 revoked = RevokeIfStaleLocked();
                 state = new(_open, _blocked, _draft, _voiceLoading,
-                    _voiceErrorKey, _feedbackKey);
+                    _voiceErrorKey, _feedbackKey, _feedbackPlace);
             }
             if (revoked)
                 Changed?.Invoke();
@@ -214,6 +222,7 @@ internal sealed class SettingsCoordinator : IDisposable
             {
                 var before = _draft!;
                 _draft = change(before);
+                var place = SettingsFeedbackPlacement.ForEdit(before, _draft);
                 if (_feedbackKey is not null)
                 {
                     _feedbackKey = null;
@@ -226,7 +235,7 @@ internal sealed class SettingsCoordinator : IDisposable
                 // last store failed: then it is the retry, and the failure is said again
                 // if it fails again.
                 if ((_draft != before || _unsaved)
-                    && SaveDraftLocked(confirm: false))
+                    && SaveDraftLocked(confirm: false, place ?? _feedbackPlace))
                     notify = true;
             }
         }
@@ -436,7 +445,7 @@ internal sealed class SettingsCoordinator : IDisposable
             changed = RevokeIfStaleLocked();
             if (!changed && !_voiceLoading && _draft is not null
                 && IsCurrentOwnerLocked())
-                changed = SaveDraftLocked(confirm: true);
+                changed = SaveDraftLocked(confirm: true, SettingsFeedbackPlace.Save);
         }
         if (changed)
             Changed?.Invoke();
@@ -448,7 +457,7 @@ internal sealed class SettingsCoordinator : IDisposable
     /// when it worked, and shows only a failure or the restored text prompt. Returns whether
     /// what the page shows changed.
     /// </summary>
-    private bool SaveDraftLocked(bool confirm)
+    private bool SaveDraftLocked(bool confirm, SettingsFeedbackPlace place)
     {
         var owner = _owner!;
         var original = _draft!;
@@ -490,6 +499,7 @@ internal sealed class SettingsCoordinator : IDisposable
             _feedbackKey = saved?.ErrorKey == NativeText.QuizUnavailable
                 ? NativeText.SaveFailed
                 : saved?.ErrorKey ?? NativeText.SaveFailed;
+        _feedbackPlace = place;
         ++_viewVersion;
         return true;
     }

@@ -3,27 +3,30 @@ namespace SentenceStudio.Native.Features.Settings;
 /// <summary>Where on the Voice and Quiz page a feedback message is drawn.</summary>
 internal enum SettingsFeedbackPlace
 {
-    /// <summary>Top of the page, where the first controls are: a store that did not take.</summary>
+    /// <summary>The first section, with the voice, prompt language, autoplay and mnemonics.</summary>
     Top,
-    /// <summary>Under the modalities, beside the switch the learner flipped.</summary>
+    /// <summary>Under the modality switches.</summary>
     Modalities,
-    /// <summary>Under Save Preferences, which the learner just pressed.</summary>
+    /// <summary>Under Save Preferences, beside the duration slider and the button.</summary>
     Save,
 }
 
 internal static class SettingsFeedbackPlacement
 {
     /// <summary>
-    /// A setting is stored as it is changed, so the message about it must be seen from the control
-    /// that was changed, not only at the page's end below Save Preferences (issue 615).
+    /// The message about a store is drawn in the section of the control that started it, so the
+    /// learner sees it where they are, not at the page's far end (issue 615). Null when the
+    /// edit changed nothing (a retry): the message stays where the last one was.
     /// </summary>
-    internal static SettingsFeedbackPlace For(string feedbackKey) => feedbackKey switch
+    internal static SettingsFeedbackPlace? ForEdit(QuizSettingsDraft before, QuizSettingsDraft after)
     {
-        "Settings_ModalityRequired" => SettingsFeedbackPlace.Modalities,
-        "Settings_PreferencesSaved" => SettingsFeedbackPlace.Save,
-        _ => SettingsFeedbackPlace.Top,
-    };
-
-    internal static bool IsAt(string? feedbackKey, SettingsFeedbackPlace place) =>
-        feedbackKey is not null && For(feedbackKey) == place;
+        if (before == after)
+            return null;
+        if (before.TextPrompt != after.TextPrompt || before.AudioPrompt != after.AudioPrompt
+            || before.PhotoPrompt != after.PhotoPrompt)
+            return SettingsFeedbackPlace.Modalities;
+        if (before.AutoAdvanceSeconds != after.AutoAdvanceSeconds)
+            return SettingsFeedbackPlace.Save;
+        return SettingsFeedbackPlace.Top;
+    }
 }
