@@ -119,7 +119,7 @@ export FEEDBACK_SESSION_PATH="/opt/homebrew/bin:/usr/local/share/dotnet:/usr/loc
 MIRROR_CONFIG="${FEEDBACK_NUGET_CONFIG:-$OUT/NuGet.config}"
 # Folders of packages that are on no feed (the Captain's own builds). Their .nupkg files are
 # copied to $SHARED/LocalNuGets before a session: its user cannot read them where they are.
-LOCAL_FEEDS="${FEEDBACK_LOCAL_FEEDS:-$HOME/work/LocalNuGets:$HOME/work/Microsoft.SwiftUI/artifacts}"
+LOCAL_FEEDS="${FEEDBACK_LOCAL_FEEDS:-$HOME/work/LocalNuGets}"
 # The Captain's builds of the Ailoha agent (what the Debug app links to be driven) and of its
 # command, published to $SHARED/ailoha for a session that runs the app (scripts/session-sim.sh).
 AILOHA_AGENT="${FEEDBACK_AILOHA_AGENT:-$HOME/work/ailoha-artifacts/swift-touch/AilohaAgent.xcframework}"
@@ -145,9 +145,6 @@ FIX_LIMIT=1800
 CHECKS_WAIT=3000
 # The longest one run of a session's proof may take; the runner makes two (see verify_pr).
 PROOF_LIMIT=900
-# The longest a release of the SwiftUI bridge may take at the start of a pass (the limits of
-# its steps in scripts/admin-feedback-bridge-release.sh and scripts/session-bridge.sh).
-BRIDGE_LIMIT=4500
 # The longest a release at the Captain's word may take (the limits of its steps in
 # scripts/admin-feedback-release.sh).
 RELEASE_LIMIT=6600
@@ -193,10 +190,10 @@ finish() {
     [ -n "${FEEDBACK_CHECK_UPDATE:-}" ] && echo "$FEEDBACK_CHECK_UPDATE"
   } >> "$RUN"
   cp "$RUN" "$OUT/latest.md"
-  printf '%s  %s\n' "$STAMP" "$(grep -E '^(BRIDGE|RELEASE|MERGED|NEXT|SETTLED|RERUN|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):' "$RUN" | tr '\n' ' ' | cut -c1-600)" >> "$OUT/history.log"
+  printf '%s  %s\n' "$STAMP" "$(grep -E '^(RELEASE|MERGED|NEXT|SETTLED|RERUN|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):' "$RUN" | tr '\n' ' ' | cut -c1-600)" >> "$OUT/history.log"
   # A run that fails before status is defined (a missing script) cannot write the status issue.
   declare -F status >/dev/null && { stop_keeping_status; status; }
-  [ "$NOTIFY" = yes ] && notify "$(grep -E '^(BRIDGE|RELEASE|MERGED|NEXT|RESULT|FIX RESULT):|^MAIN CI: red|^CHECKS: .* [1-9][0-9]* failed' "$RUN" | cut -c1-110 | tr '\n' ' ' | cut -c1-220)"
+  [ "$NOTIFY" = yes ] && notify "$(grep -E '^(RELEASE|MERGED|NEXT|RESULT|FIX RESULT):|^MAIN CI: red|^CHECKS: .* [1-9][0-9]* failed' "$RUN" | cut -c1-110 | tr '\n' ' ' | cut -c1-220)"
   # Keep the last 200 runs.
   ls -1t "$OUT"/run-*.md 2>/dev/null | tail -n +201 | while read -r old; do rm -f "$old" "${old%.md}.err"; done
   [ "$FAILED" = yes ] && exit 1
@@ -214,7 +211,7 @@ fail() {
 LOCK="$OUT/.lock"
 BUSY=0; [ "$MODE" = --pass ] && BUSY=10
 if ! mkdir "$LOCK" 2>/dev/null; then
-  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((BRIDGE_LIMIT + RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ]; then
+  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ]; then
     rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || { rm -f "$RUN"; exit "$BUSY"; }
   else
     case "$MODE" in --home-*) echo "Another run of the check holds the lock. Try again when it has ended." >&2; rm -f "$RUN"; exit 1 ;; esac
@@ -234,8 +231,8 @@ fi
 cd "$ROOT" || fail "The checkout at $ROOT is not there."
 for needed in scripts/admin-api.sh scripts/admin-feedback-issue.sh scripts/admin-feedback-pr.py \
               scripts/admin-feedback-agent-token.py scripts/admin-feedback-verify.py \
-              scripts/admin-feedback-usage.py scripts/session-ailoha.sh scripts/session-bridge.sh scripts/session-clean.sh \
-              scripts/admin-feedback-bridge-release.sh scripts/admin-feedback-next.py docs/admin-feedback-check.md \
+              scripts/admin-feedback-usage.py scripts/session-ailoha.sh scripts/session-clean.sh \
+              scripts/admin-feedback-next.py docs/admin-feedback-check.md \
               scripts/admin-feedback-merge.py scripts/admin-feedback-release.sh \
               docs/admin-feedback-fix.md docs/admin-api.md; do
   [ -f "$needed" ] || fail "$needed is missing from the checkout at $ROOT (on branch $(git rev-parse --abbrev-ref HEAD 2>/dev/null)). The check cannot run from a branch without it."
@@ -302,29 +299,6 @@ stop_keeping_status() {
   kill "$STATUS_KEEPER" 2>/dev/null; wait "$STATUS_KEEPER" 2>/dev/null
   STATUS_KEEPER=""
   rm -f "$OUT/state/status-keeper.err"
-}
-
-# A version of the SwiftUI bridge that the Captain merged is packed, put in his feed and tagged
-# before anything else in the pass, so the session that follows already has it (Captain,
-# 2026-11-25: "make 3 automatic"; until then he packed and tagged by hand after merging a
-# bridge pull request). scripts/admin-feedback-bridge-release.sh decides and does it, as the
-# Captain's user and only from the bridge's main. While main has nothing new it costs one
-# `git ls-remote`. What it did goes into the summary as a BRIDGE line; a release that fails
-# is not a failed pass. Why it could not look, when it could not, is in
-# state/bridge-release.err.
-BRIDGE_RELEASED=no
-bridge_release() {
-  local due line err="$OUT/state/bridge-release.err"
-  # The bridge is being rewritten elsewhere: nothing of it is packed from here meanwhile.
-  [ -f "$OUT/state/swiftui-freeze" ] && return 0
-  due="$(/bin/bash "$ROOT/scripts/admin-feedback-bridge-release.sh" due 2> "$err")" && rm -f "$err"
-  [ -n "$due" ] || return 0
-  # The status issue says that it is packing from its keeper's next rewrite on.
-  keep_status
-  line="$(/bin/bash "$ROOT/scripts/admin-feedback-bridge-release.sh" release 2> "$err")" && rm -f "$err"
-  [ -n "$line" ] || return 0
-  { echo "$line"; echo; } >> "$RUN"
-  BRIDGE_RELEASED=yes; NOTIFY=yes
 }
 
 # What merged pull requests left for later is filed as issues before the pass looks for work,
@@ -575,7 +549,7 @@ SWIFTUI_FREEZE="$OUT/state/swiftui-freeze"
 SWIFTUI_DEFERRED="Waits for the SwiftUI bridge rewrite"
 # What renders or tests iOS views through the bridge. Kept in step with SWIFTUI_PATHS in
 # scripts/admin-feedback-merge.py (a test compares them).
-SWIFTUI_PATHS="src/SentenceStudio.Native.iOS/ tests/SentenceStudio.Native.iOS.Tests/ tests/SentenceStudio.Native.SwiftUIViews.Tests/"
+SWIFTUI_PATHS="src/SentenceStudio.Native.iOS/ tests/SentenceStudio.Native.iOS.Tests/"
 # The rule a session is given while the freeze is on. $1 the result that defers: "diagnosed"
 # for an issue, "stuck" for a pass on a pull request.
 swiftui_rule() {
@@ -680,9 +654,9 @@ pass_gate() {
   fi
   # A session to settle is settled even at the cap; it starts no new one.
   if [ "$TRIAGE_DUE" = no ] && { [ "$waiting" = no ] || { [ "$FIX_ALLOWED" = no ] && [ ! -f "$INFLIGHT" ]; }; }; then
-    # A pass that packed the bridge, filed what a merged pull request left, or asked the
-    # reviewer to read a pull request again, has that to say and nothing else to do.
-    { [ "$BRIDGE_RELEASED" = no ] && [ "$NEXT_FILED" = no ] && [ "$REVIEW_AGAIN" = no ] \
+    # A pass that filed what a merged pull request left, or asked the reviewer to read a pull
+    # request again, has that to say and nothing else to do.
+    { [ "$NEXT_FILED" = no ] && [ "$REVIEW_AGAIN" = no ] \
       && [ "$RELEASED" = no ] && [ "$MERGED_SOME" = no ] && [ "$RERUN" = no ]; } || finish
     status
     rm -f "$RUN"
@@ -697,10 +671,16 @@ pass_gate() {
 # reply and a record of what was used and nothing else. $1 seconds, $2 where the reply goes,
 # $3 where errors go, $4 where the usage record goes, rest: claude's arguments. The triage
 # session runs here; a fix session sets SESSION_LAUNCH and runs as the session's user.
+# Hooks are off in every session (NO_HOOKS): a hook's command and what it prints come from the
+# checkout, which on a pull request branch an earlier session wrote, and a hook's script need
+# not be one of RULE_FILES. Settings given on the command line outrank the project's, so a
+# branch cannot turn them back on. Hooks only: the rest of a branch's .claude/settings.json
+# still applies, and rules_changed sees a change to it.
+NO_HOOKS='{"disableAllHooks":true}'
 run_here() { local limit=$1; shift; perl -e 'alarm shift; exec @ARGV or exit 127' "$limit" "$@"; }
 session() {
   local limit=$1 reply=$2 errors=$3 record=$4; shift 4
-  "${SESSION_LAUNCH:-run_here}" "$limit" claude "$@" --output-format stream-json --verbose \
+  "${SESSION_LAUNCH:-run_here}" "$limit" claude "$@" --settings "$NO_HOOKS" --output-format stream-json --verbose \
       2> "$errors" < /dev/null \
     | python3 -I "$ROOT/scripts/admin-feedback-usage.py" filter --reply "$reply" --record "$record"
   local codes=("${PIPESTATUS[@]}")
@@ -836,7 +816,6 @@ session_places() {
   WORKTREES="$SESSION_HOME/sstudio/trees"
   SESSION_FIX="$SESSION_HOME/sstudio/fix"
   SESSION_GH="$SESSION_HOME/sstudio/gh"
-  BRIDGE="$SESSION_HOME/sstudio/bridge"
 }
 
 # Runs a command as the session's user, from /, with an environment made from nothing: none of
@@ -992,13 +971,10 @@ session_docker_state() {
 # - Each session's worktree is made in a clone of its own, made for it from a copy of the
 #   repository that the Captain's user keeps and that user cannot write ($MIRROR), and removed
 #   with the worktree. A worktree that is kept keeps its clone.
-# - The SwiftUI bridge's clone, which is kept for its build output, has its hooks and
-#   configuration rewritten before each session (bridge_git_plain).
 #
 # Kept in place and not looked into, so still a session's to change for the next: the package
 # cache (~/.nuget/packages, ~/.local/share/NuGet), the Docker machine's disk (~/.colima/_lima),
-# what macOS keeps in ~/Library (keychain, preferences, simulators), the bridge's working files
-# and the check's own files in ~/sstudio/fix (logs, proofs and lists, handed from one pass on an
+# what macOS keeps in ~/Library (keychain, preferences, simulators) and the check's own files in ~/sstudio/fix (logs, proofs and lists, handed from one pass on an
 # issue to the next on purpose).
 # Without an image no session starts: the home cannot be told from one a session changed.
 HOME_IMAGE="$OUT/home-image"
@@ -1186,83 +1162,29 @@ session_ready() {
     || { SESSION_ERROR="the folders under $SESSION_HOME/sstudio could not be made"; return 1; }
   mirror_ready || return 1
   publish_shared || return 1
-  bridge_ready
-  # Last, so that whatever the steps above ran as that user (git in the bridge's clone, which
-  # is kept) cannot leave something in the home for the session.
+  next_ready
+  # Last, so that whatever the steps above ran as that user cannot leave something in the home
+  # for the session.
   clean_start || return 1
   SESSION_READY=yes
 }
 
-# The SwiftUI bridge's source for the sessions (Captain, 2026-11-24: a session wrote that the
-# bridge's source "is not on this machine"; it had only the package). The bridge is a public
-# repository of its own, so the sessions' user clones it without a login. Before each session
-# the clone is fetched and put, with nothing uncommitted, where the next change starts: main,
-# or the tag of the version this checkout pins when main does not hold that version yet. A
-# session's branches stay in the clone; what one left uncommitted is put in the clone's own
-# stash, never thrown away. Its tags are made to be the repository's own, because a tag there
-# says a version was given out. Then the packages the Captain packed go into that user's
-# package folder (scripts/session-bridge.sh sync): it cannot read the feed the project files
-# name, and a copy of a version that a session packed from its branch must not outlive the one
-# he packed from merged source. No session fails over any of this: BRIDGE_NOTE, in the run's
-# summary, says what could not be done.
-BRIDGE_REPO="${FEEDBACK_BRIDGE_REPO:-davidortinau/Microsoft.SwiftUI}"
-# The bridge's clone is kept from one session to the next for its build output (a build from
-# nothing takes minutes), so what git itself would run or obey there is rewritten before any
-# git command touches it: no hooks, no replaced objects, no grafts or attributes of the
-# clone's own, no other folder named as its common one, and a configuration that names the
-# origin and nothing else. Done on the files, with no git command, because a git command
-# would already obey them. Returns 1 when the clone's .git is not a plain folder.
-# This narrows what a session can leave there and does not close it: a repository nested
-# among the working files can still carry a configuration that git obeys when it looks into
-# it. So the runner's own git commands here run before the home is cleaned (session_ready),
-# and what remains is that a session's own git, in this one clone, can be steered by an
-# earlier session. Closing that means a clone of its own per session and a build from nothing.
-bridge_git_plain() {
-  as_session /bin/sh -c '
-    g="$1/.git"
-    [ -d "$g" ] && [ ! -L "$g" ] || exit 1
-    rm -rf "$g/hooks" "$g/info/attributes" "$g/info/grafts" "$g/refs/replace" "$g/config.worktree" "$g/commondir" || exit 1
-    if [ -f "$g/packed-refs" ] && [ ! -L "$g/packed-refs" ]; then
-      grep -v " refs/replace/" "$g/packed-refs" > "$g/packed-refs.plain"
-      # 0 and 1 are grep having read all of it (1: no line was left); anything else, a full
-      # disk among it, would put a short file where the branches and tags of the clone are.
-      case $? in 0|1) mv "$g/packed-refs.plain" "$g/packed-refs" || exit 1 ;; *) rm -f "$g/packed-refs.plain"; exit 1 ;; esac
-    fi
-    rm -f "$g/config" && printf "%s\n" "[core]" "	repositoryformatversion = 0" "	filemode = true" "	bare = false" \
-      "	logallrefupdates = true" "	ignorecase = true" "	precomposeunicode = true" \
-      "[remote \"origin\"]" "	url = https://github.com/$2.git" "	fetch = +refs/heads/*:refs/remotes/origin/*" > "$g/config"
-  ' sh "$BRIDGE" "$BRIDGE_REPO" 2>/dev/null
-}
-BRIDGE_NOTE=""
-bgit() { as_session git -C "$BRIDGE" "$@"; }
-bridge_ready() {
-  local pinned base synced
-  BRIDGE_NOTE=""
-  if ! there "$BRIDGE/.git"; then
-    as_session git clone -q "https://github.com/$BRIDGE_REPO.git" "$BRIDGE" >/dev/null 2>&1 \
-      || { BRIDGE_NOTE="The SwiftUI bridge ($BRIDGE_REPO) could not be cloned to $BRIDGE, so sessions cannot read or change it."; return 0; }
-  fi
-  bridge_git_plain \
-    || { BRIDGE_NOTE="The SwiftUI bridge's clone in $BRIDGE is not a plain clone any more and could not be made one, so it was left alone: sessions have it as it was, and nothing was fetched into it."; return 0; }
-  bgit fetch -q --prune --prune-tags --tags --force origin 2>/dev/null \
-    || BRIDGE_NOTE="The SwiftUI bridge in $BRIDGE could not be fetched; sessions have it as it was."
-  if [ -n "$(bgit status --porcelain 2>/dev/null)" ]; then
-    bgit -c user.name=session -c user.email=session@localhost stash push -q -u \
-        -m "left uncommitted by a session, found $(his_time '%Y-%m-%d %-I:%M %p %Z')" 2>/dev/null \
-      || { BRIDGE_NOTE="The SwiftUI bridge in $BRIDGE has uncommitted changes that could not be set aside; it was left as it is."; return 0; }
-  fi
-  pinned="$(sed -n 's/.*<PackageVersion Include="Microsoft\.SwiftUI" Version="\([A-Za-z0-9.-]*\)".*/\1/p' \
+# The native iOS app draws through Microsoft.SwiftUI.Next, at the version its project file pins,
+# from the package folder committed with the app (lib/swiftui-next, named by the head's own
+# NuGet.Config). A session's worktree has that folder, so its builds need nothing from here; this
+# says in the run's summary when the pinned version is not in the folder, because then no build
+# of the app can restore it. No session fails over it.
+PACKAGE_NOTE=""
+next_ready() {
+  local pinned
+  PACKAGE_NOTE=""
+  pinned="$(sed -n 's/.*<PackageVersion Include="Microsoft\.SwiftUI\.Next" Version="\([A-Za-z0-9.-]*\)".*/\1/p' \
     "$ROOT/src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj" 2>/dev/null | head -1)"
-  base=origin/main
-  if [ -n "$pinned" ] && bgit rev-parse -q --verify "refs/tags/v$pinned^{commit}" >/dev/null 2>&1 \
-     && ! bgit merge-base --is-ancestor "refs/tags/v$pinned" origin/main 2>/dev/null; then
-    base="refs/tags/v$pinned"
+  if [ -z "$pinned" ]; then
+    PACKAGE_NOTE="The native iOS project file pins no Microsoft.SwiftUI.Next version, so sessions cannot build the app."
+  elif [ ! -f "$ROOT/lib/swiftui-next/Microsoft.SwiftUI.Next.$pinned.nupkg" ]; then
+    PACKAGE_NOTE="Microsoft.SwiftUI.Next $pinned, which the native iOS app pins, is not in lib/swiftui-next, so sessions cannot build the app."
   fi
-  bgit checkout -q --detach "$base" 2>/dev/null \
-    || BRIDGE_NOTE="The SwiftUI bridge in $BRIDGE could not be put at ${base#refs/tags/}; it was left where it was."
-  # The script is read from here: the sessions' user cannot read this checkout.
-  synced="$(as_session /bin/bash -s sync "$SHARED/LocalNuGets" < "$ROOT/scripts/session-bridge.sh" 2>/dev/null)" \
-    || BRIDGE_NOTE="${BRIDGE_NOTE:+$BRIDGE_NOTE }A SwiftUI bridge package the Captain packed could not be put in the sessions' package folder ($(printf '%s' "$synced" | tr '\n' ' ' | cut -c1-200)), so their builds may use another copy of that version."
   return 0
 }
 
@@ -1333,6 +1255,10 @@ export GIT_CONFIG_COUNT=2 \
   GIT_CONFIG_KEY_0=credential.https://github.com.helper GIT_CONFIG_VALUE_0= \
   GIT_CONFIG_KEY_1=credential.https://github.com.helper GIT_CONFIG_VALUE_1="!$(command -v gh) auth git-credential"
 export GIT_SSH_COMMAND=false GIT_SSH=false
+# Silences the session-start hint about a stale checkout (scripts/checkout-currency-hint.sh,
+# which reads this name), meant for the Captain's own sessions. Hooks are off here anyway
+# (NO_HOOKS); this keeps the hint quiet should they ever be on.
+export SSTUDIO_SKIP_CHECKOUT_HINT=1
 export GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email"
 # Its own Docker and the PostgreSQL server in it (start_session_docker), once they are up.
 # The runner hands over no connection string when there is no Docker to start.
@@ -1936,7 +1862,7 @@ follow_up_stage() {
     echo
     [ -n "$VERDICT" ] && { echo "$VERDICT"; echo; }
     echo "$docker_state"
-    [ -n "$BRIDGE_NOTE" ] && echo "$BRIDGE_NOTE"
+    [ -n "$PACKAGE_NOTE" ] && echo "$PACKAGE_NOTE"
     leave_tree "$branch" "$tree"
     echo "Activity log: $log"
     echo "$([ "$by_review" = yes ] && echo "The review it was handed" || echo "His request"): $request"
@@ -2135,7 +2061,7 @@ fix_stage() {
     echo
     [ -n "$VERDICT" ] && { echo "$VERDICT"; echo; }
     echo "$docker_state"
-    [ -n "$BRIDGE_NOTE" ] && echo "$BRIDGE_NOTE"
+    [ -n "$PACKAGE_NOTE" ] && echo "$PACKAGE_NOTE"
     leave_tree "$branch" "$tree"
     echo "Activity log: $log"
     echo
@@ -2305,16 +2231,14 @@ case "$MODE" in
   --pass)
     # Left by a pass that died during a release: this pass holds the lock, so none runs.
     rm -f "$OUT/state/releasing"
-    bridge_release
     # A pull request an earlier pass could not make ready again; never while a session may
     # still be running on it (the fix stage settles that one first).
     [ -f "$INFLIGHT" ] || ready_again
     [ -f "$INFLIGHT" ] || release_at_his_word
     if [ -f "$RELEASE_WAITING" ] && [ ! -f "$INFLIGHT" ]; then
       # A release of his waits for main's checks: no session starts, so that the release is
-      # looked at again at the next start and not after a session's hour. What this pass
-      # already did (a bridge version packed) is said, and the status issue says it waits.
-      [ "$BRIDGE_RELEASED" = no ] || finish
+      # looked at again at the next start and not after a session's hour. The status issue
+      # says it waits.
       status
       rm -f "$RUN"
       exit "$IDLE"
@@ -2333,7 +2257,6 @@ case "$MODE" in
     fuzz_stage || fix_stage ;;
   both)
     keep_status
-    bridge_release
     next_on_merge
     triage_and_stamp
     main_ci

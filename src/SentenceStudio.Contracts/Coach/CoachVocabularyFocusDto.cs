@@ -71,7 +71,7 @@ public sealed class CoachVocabularyFocusWordDto
 /// <remarks>
 /// Appended-only: this travels inside receipts, which are stored and replayed.
 /// </remarks>
-[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<CoachVocabularyFocusStatus>))]
 [WireEnumFallback(nameof(CoachVocabularyFocusStatus.Unchanged), WireEnumFallbackKind.SafeZero,
     "Unchanged is \u201cthe change did not touch the focus\u201d, so the client shows no focus claim at "
     + "all. Applied, Cleared and Restored each assert something specific happened to the learner\u2019s "

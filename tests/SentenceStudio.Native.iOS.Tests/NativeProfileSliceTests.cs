@@ -331,74 +331,15 @@ public sealed class NativeProfileSliceTests
             "NativeProfile_AccountActionUnavailable",
             "Profile_Saved", "NativeProfile_Saving", "NativeProfile_SaveInvalid",
             "NativeProfile_SaveRejected", "NativeProfile_SaveFailed",
-            "NativeProfile_SaveLocalFailed", "NativeProfile_EmailReadOnly"
+            "NativeProfile_SaveLocalFailed", "NativeProfile_EmailReadOnly",
+            "Profile_PasswordsDoNotMatch", "PasswordPolicy_Error_Generic",
+            "Profile_PasswordChanged", "Profile_PasswordChangeFailed",
+            "Profile_AccountDeleted", "Profile_DeletionFailed"
         })
             Assert.True(resources.Any(entry =>
                 entry.Attribute("name")?.Value == key
                 && !string.IsNullOrWhiteSpace(entry.Element("value")?.Value)),
                 $"{resourceFile} lacks {key}");
-    }
-
-    [Fact]
-    public void SwiftUIProfileHasOwnedRouteSourceControlsAndNoWriteOrExport()
-    {
-        var view = Source("Features/Profile/ProfileView.cs");
-        var scene = Source("App/ApplicationScene.Profile.cs");
-        var app = Source("App/ApplicationController.Profile.cs");
-        var dashboard = Source("Features/Dashboard/DashboardView.cs");
-        foreach (var control in new[]
-        {
-            "native.profile.name", "native.profile.email",
-            "native.profile.language.native", "native.profile.language.target",
-            "native.profile.language.display", "\"native.profile.minutes\"",
-            "\"native.profile.level\"", "native.profile.save",
-            "native.profile.password.current", "native.profile.password.new",
-            "native.profile.password.confirm", "native.profile.delete.request"
-        })
-            Assert.Contains(control, view);
-        Assert.Contains("NativeOnboardingOptions.NativeLanguages", view);
-        Assert.Contains("NativeOnboardingOptions.SessionMinutes", view);
-        Assert.Contains("NativeOnboardingOptions.CefrLevels", view);
-        // Captain 2026-11-13 (the native form pattern): a grouped Form; the unavailable
-        // password and account actions stay, disabled.
-        Assert.Contains("NativeForm.Page(style, sections, \"native.profile.scroll\"", view);
-        Assert.Contains("Disabled(NativeForm.Field(label, string.Empty, id,", view);
-        // Save (decision 8d) runs the shared owner-checked save, from the toolbar (as every
-        // editor); email is a read-only value row.
-        Assert.Contains("return Views.Toolbar(Page(style, sections), save);", view);
-        Assert.Contains("save.IsEnabled = state.CanSave;", view);
-        Assert.Contains("\"native.profile.save.status\"", view);
-        Assert.Contains("NativeForm.Value(text(\"Profile_Email\"), draft.Email, \"native.profile.email\")",
-            view);
-        Assert.Contains("NativeProfile_EmailReadOnly", view);
-        Assert.Contains("if (await profile.SaveAsync(_lifetime.Token))", app);
-        // A saved language's smart resources make the Library's resource list stale.
-        Assert.Contains("_resources?.NoteResourcesWritten();", app);
-        Assert.Contains("GetRequiredService<INativeProfileRemoteStore>()", app);
-        Assert.Contains("delete.IsEnabled = false;", scene);
-        Assert.Contains("Views.Alert(_profileSlot,", scene);
-        // The Settings split view's detail column shows Profile (Captain 2026-11-15).
-        Assert.Contains("Replace(_settingsDetailSlot, _profileDeleteAlert);", scene);
-        Assert.Contains("_renderedProfileVersion != _app.ProfileViewVersion", scene);
-        Assert.Contains("Replace(_profileSlot, _app.RenderProfile(_style))", scene);
-        Assert.Contains("NativeSettingsPage.Profile => \"Profile_PageTitle\"",
-            Source("Features/Settings/SettingsView.cs"));
-        Assert.Contains("NativePreviewFixture.FromAssembly()?.Owner", app);
-        Assert.Contains("scope.TryGetUserProfileId(out var activeOwner)", app);
-        Assert.Contains("GetByIdAsync(owner, cancellationToken)",
-            Source("../SentenceStudio.Native/Features/Profile/ProfileCoordinator.cs"));
-        // The profile row at the top of the Settings sidebar opens Profile.
-        Assert.Contains("native.settings.profile", Source("Features/Settings/SettingsView.cs"));
-        Assert.Contains("selected == NativeSettingsPage.Profile, () => select(NativeSettingsPage.Profile))",
-            Source("Features/Settings/SettingsView.cs"));
-        Assert.Contains("if (page == NativeSettingsPage.Profile)\n        {\n"
-            + "            // A refused open still shows the page: it says so, with Sign Out under it.\n"
-            + "            OpenProfile();",
-            Source("App/ApplicationController.cs"));
-        Assert.DoesNotContain("ExportAllData", view);
-        Assert.DoesNotContain("SaveAsync(", view);
-        Assert.DoesNotContain("DeleteAccountAsync(", view + app);
-        Assert.DoesNotContain("ChangePasswordAsync(", view + app);
     }
 
     private static string Head => Path.GetFullPath(Path.Combine(

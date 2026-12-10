@@ -469,6 +469,27 @@ public sealed class VocabQuizSentenceShortcutTests
     }
 
     /// <summary>
+    /// Issue 648: a sentence whose grading call failed says so on its row, as the native card
+    /// does, and draws no score, no verdict badge and no target-word feedback label.
+    /// </summary>
+    [Fact]
+    public async Task AnUngradedSentenceRow_SaysTheGradeIsUnavailable_AndShowsNoScores()
+    {
+        await using var harness = await OpenQuizAsync();
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        await harness.DispatchAsync("OpenSentenceShortcut");
+
+        await SubmitUngradedSentenceAsync(harness, word);
+
+        var card = harness.Html();
+        card.Should().Contain("grade this sentence right now");
+        card.Should().NotContain("Needs another try", "the sentence was not graded, so it is not a wrong one")
+            .And.NotContain("0% accuracy")
+            .And.NotContain("Target-word feedback")
+            .And.NotContain("bi-exclamation-circle-fill");
+    }
+
+    /// <summary>
     /// Issue 438: Continue is still the header's action once any sentence of the submission was
     /// graded, alone or beside one that could not be.
     /// </summary>

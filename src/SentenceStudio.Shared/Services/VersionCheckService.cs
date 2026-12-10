@@ -1,6 +1,7 @@
 using System;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
@@ -15,6 +16,11 @@ public class VersionCheckResult
 
 public class VersionCheckService
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        TypeInfoResolver = SharedJsonContext.Default,
+    };
+
     private readonly HttpClient _httpClient;
     private readonly ILogger<VersionCheckService>? _logger;
     private VersionCheckResult? _cachedResult;
@@ -38,7 +44,7 @@ public class VersionCheckService
 
         try
         {
-            var result = await _httpClient.GetFromJsonAsync<VersionCheckResult>("/api/version/latest");
+            var result = await _httpClient.GetFromJsonAsync("/api/version/latest", SharedJsonContext.Info<VersionCheckResult>(JsonOptions));
             if (result != null)
             {
                 _cachedResult = result;

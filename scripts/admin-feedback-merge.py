@@ -123,8 +123,7 @@ def enabled():
 # that renders or tests iOS views through the bridge is merged with nobody asked. Kept in step
 # with SWIFTUI_PATHS in scripts/admin-feedback-check.sh (a test compares them).
 SWIFTUI_FREEZE = OUT / "state" / "swiftui-freeze"
-SWIFTUI_PATHS = ("src/SentenceStudio.Native.iOS/", "tests/SentenceStudio.Native.iOS.Tests/",
-                 "tests/SentenceStudio.Native.SwiftUIViews.Tests/")
+SWIFTUI_PATHS = ("src/SentenceStudio.Native.iOS/", "tests/SentenceStudio.Native.iOS.Tests/")
 
 
 def allowed(files):

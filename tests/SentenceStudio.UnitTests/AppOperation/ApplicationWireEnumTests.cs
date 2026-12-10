@@ -33,7 +33,7 @@ public sealed class ApplicationWireEnumTests
             fallback.Rationale.Length.Should().BeGreaterThan(40, enumType.Name);
 
             enumType.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType
-                .Should().Be(typeof(JsonStringEnumConverter), enumType.Name);
+                .Should().Be(typeof(JsonStringEnumConverter<>).MakeGenericType(enumType), enumType.Name);
         }
     }
 

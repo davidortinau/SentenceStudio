@@ -19,9 +19,10 @@ public sealed record VocabularyDuplicateUndoRecord(IReadOnlyList<VocabularyDupli
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+        TypeInfoResolver = SharedJsonContext.Default,
     };
 
-    public string ToJson() => JsonSerializer.Serialize(this, Json);
+    public string ToJson() => JsonSerializer.Serialize(this, SharedJsonContext.Info<VocabularyDuplicateUndoRecord>(Json));
 
     /// <summary>The record, or null when <paramref name="json"/> is empty or not one.</summary>
     public static VocabularyDuplicateUndoRecord? FromJson(string? json)
@@ -30,7 +31,7 @@ public sealed record VocabularyDuplicateUndoRecord(IReadOnlyList<VocabularyDupli
             return null;
         try
         {
-            return JsonSerializer.Deserialize<VocabularyDuplicateUndoRecord>(json, Json);
+            return JsonSerializer.Deserialize(json, SharedJsonContext.Info<VocabularyDuplicateUndoRecord>(Json));
         }
         catch (JsonException)
         {

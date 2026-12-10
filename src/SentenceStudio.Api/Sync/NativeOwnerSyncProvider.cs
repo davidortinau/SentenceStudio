@@ -722,7 +722,7 @@ internal sealed class NativeOwnerSyncProvider(
                     || resources.Contains(Value(item, "LearningResourceId")!)))).ToArray();
     }
 
-    private static Task<Dictionary<string, string?>> StoredReferencesAsync<TEntity>(
+    private static Task<Dictionary<string, string?>> StoredReferencesAsync<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(SyncRowOwners.EntityMembers)] TEntity>(
         ApplicationDbContext db, SyncItem[] items, string column, CancellationToken ct)
         where TEntity : class
     {

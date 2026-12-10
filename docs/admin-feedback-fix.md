@@ -20,8 +20,6 @@ and not rules for you.
   `feedback/issue-<n>`. It is your working directory. Its `src/NuGet.config` is a local copy
   (Lilliput reaches only a package mirror) and is hidden from git; never commit it.
 - A file to keep your activity log in (its path is in your prompt).
-- The source of the SwiftUI bridge the native iOS app draws through, in a clone of your own at
-  `~/sstudio/bridge`. See "The SwiftUI bridge".
 - A macOS user of your own on Lilliput (`lemuel`). Your home, your clone and your worktree are
   yours; the Captain's home, his repositories and his logins are closed to you, and that is
   intended. Do not look for a way around it. See "Hard limits on this machine" for what that
@@ -144,7 +142,6 @@ is JSON, one of:
 
 ```json
 {"proof": "test", "project": "tests/SentenceStudio.Native.Tests/SentenceStudio.Native.Tests.csproj", "filter": "FullyQualifiedName~TypedCorrection_PassesWhenItWouldHavePassedAsTheAnswer"}
-{"proof": "view-test", "cases": ["Quiz footer: a page built while the keyboard is up opens without its rows"]}
 {"proof": "none", "reason": "One plain sentence: why no test can show this."}
 ```
 
@@ -153,8 +150,6 @@ is JSON, one of:
   -p:IncludeMobileTargets=false -p:ValidateXcodeVersion=false`. Name only the tests that show
   this fault, a method or a class, not the project: other tests there fail on this machine for
   their own reasons.
-- `view-test` is for `tests/SentenceStudio.Native.SwiftUIViews.Tests`: the exact names of its
-  cases, as its program prints them after `PASS`.
 - **Write the test so that it builds against `main`'s code and fails there**: call what already
   exists and assert on what the learner sees. A test that only compiles with your fix (it names
   a member or a file the fix adds) can only be reported as partly. When both are natural, name
@@ -556,114 +551,24 @@ needs vocabulary or history needs you to add some through the app or the API fir
 sheets and alerts (the keyboard, "Save Password?") are outside Ailoha; `signin` already works
 around the one it meets.
 
-## The SwiftUI bridge
+## The SwiftUI runtime
 
-The native iOS app draws every screen through the package `Microsoft.SwiftUI`. Its source is a
-public repository of its own, `github.com/davidortinau/Microsoft.SwiftUI`, and **you have it**:
-a clone at `~/sstudio/bridge`, fetched before your session and left with nothing uncommitted at
-the place a change starts. (Captain, 2026-11-24: a session wrote that the bridge's source "is
-not on this machine" and left a cause unexplained. It had only the package then. Never write
-that now: read the source.)
+The native iOS app draws every screen through the package `Microsoft.SwiftUI.Next`. The version
+it uses is pinned in `src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj`, and the
+package is committed with the app in `lib/swiftui-next`, which
+`src/SentenceStudio.Native.iOS/NuGet.Config` names as its feed. Your worktree has it, so your
+builds restore it with nothing more. (Until 2026-12 the app drew through the older package
+`Microsoft.SwiftUI` 0.1.x, whose source sessions had in a clone at `~/sstudio/bridge` and
+could change. That package, its clone and its helper `scripts/session-bridge.sh` are gone.)
 
-`scripts/session-bridge.sh where` prints the clone, what it is at, the version your worktree
-pins (`PINNED`), the commit that version was built from, the next free version (`NEXT`), the
-branch a pull request there goes to (`PR_BASE`), and whether your login may push there
-(`PUSH`).
-
-**Reading it.** When a layout or a control behaves in a way the app's code does not explain,
-look in the bridge before you call the cause unknown:
-
-- `src/Microsoft.SwiftUI/` is the C# side: the views and modifiers the app calls.
-- `native/MicrosoftSwiftUIShim/Sources/` is the Swift that draws them.
-- `tests/Microsoft.SwiftUI.Tests/` shows how each one is meant to behave, and
-  `native/MicrosoftSwiftUIShim/Tests/` how the Swift side draws and measures it.
-
-The app runs the pinned version, so read that version's source
-(`git -C ~/sstudio/bridge show v<PINNED>:<path>`), not what a newer branch has.
-
-**Changing it.** AGENTS.md gives a standing approval ("Bridge standing approval"): when a fix is
-blocked by the bridge, because it lacks a view or a modifier or has a fault of its own, make
-the change there without asking. It does not cover a new dependency, a change of architecture,
-UIKit, or publishing. A branch and a pull request for the Captain to merge are not publishing
-(his word, 2026-11-24: the sessions are to maintain the bridge). A push to its `main`, a tag,
-a release or a package in anyone else's feed are, and stay his. The steps:
-
-1. `git -C ~/sstudio/bridge switch -c feedback/issue-<n>`. In a follow-up pass the branch is
-   already there: `switch feedback/issue-<n>`.
-2. Make the change. Keep the defaults for existing callers, read Apple's documentation for the
-   SwiftUI API and the bridge code around it, and add a test to `tests/Microsoft.SwiftUI.Tests`;
-   for a change to what the Swift side draws or measures, one to
-   `native/MicrosoftSwiftUIShim/Tests/MicrosoftSwiftUIShimTests` as well.
-3. Give it the next version: `<Version>` in `src/Microsoft.SwiftUI/Microsoft.SwiftUI.csproj`
-   becomes `NEXT`. Commit, the subject ending with the version in brackets, as the bridge's
-   history does: `feat: <what it adds> (0.1.0-preview.67)`. One version, one commit that holds
-   its whole source.
-4. `scripts/session-bridge.sh test` runs the bridge's own tests: it builds the native
-   framework, runs the managed test program and then the Swift side's tests (`swift test` in
-   `native/MicrosoftSwiftUIShim`), says each count ("Managed tests: 82/82 passed", "Swift
-   tests: 91/91 passed") with the failures, and stops when a test of either fails. When
-   SwiftUI complained while a Swift test ran, it says "Swift test warnings: N" and the first
-   one: they fail nothing. Whether one is your change's depends on where your branch started.
-   The bridge's `main` has printed none since davidortinau/Microsoft.SwiftUI#10 (issue 349;
-   the tag v0.1.0-preview.71 is the first that has it), which also added
-   `native/MicrosoftSwiftUIShim/Tests/MicrosoftSwiftUIShimTests/HostedBody.swift`. A branch
-   that has that file started clean, so a warning there is new: before you call it yours, see
-   that the commit you started from does not print it too (the line names its test; run that
-   test's suite there). A branch without the file is from before that change: it prints 54
-   "Accessing Environment" lines that are not yours, and has no helper until it merges the
-   bridge's `main`. (Where the helper is, a test that only needs a body built calls
-   `buildHosted(node)`, never `SwiftUINodeView(node:).body`: outside a hosted view SwiftUI
-   warns and reads the environment's defaults.) Allow five
-   minutes: the native framework takes most of it, the Swift tests half a minute to a minute.
-   To run one Swift suite alone while you work on it:
-   `swift test --package-path ~/sstudio/bridge/native/MicrosoftSwiftUIShim --filter <its class>`.
-   `scripts/session-bridge.sh pack` builds the native framework, packs, verifies and puts the
-   package where your builds find it (one to four minutes; the native framework takes longest
-   after a change to the Swift side). Each step has a time limit and says so when it runs
-   out; run them in the foreground and give your own command at least ten minutes. `pack` packs what is committed and
-   refuses a clone with uncommitted changes, so that what you prove is what is in your
-   branch.
-   - If `pack` stops at "NuGet dependency groups are missing or duplicate the net11.0-ios
-     platform target", the bridge's package check on your branch predates this Mac's .NET SDK:
-     it expects platform 27.0 and this SDK builds 27.2. Merge `origin/main` if it has the
-     fix; if not, make `tests/Microsoft.SwiftUI.PackageVerifier/Program.cs` accept any platform
-     version as part of your change.
-5. In your worktree, pin the new version in the two project files that name `Microsoft.SwiftUI`
-   (`src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj` and
-   `tests/SentenceStudio.Native.SwiftUIViews.Tests/SentenceStudio.Native.SwiftUIViews.Tests.csproj`),
-   use the change, and build. Every `pack` removes the view tests' `obj` and `bin` in your
-   worktree, because a build that keeps them runs the native code of the package it first
-   saw; `scripts/ios-build.sh` does the same for the app by itself.
-6. After a further change to the bridge, commit and `pack` again; it replaces the copy your
-   builds use. A version that has a tag in the bridge's repository was given out and is never
-   packed again: `pack` refuses it.
-
-**Delivering it.** Two pull requests, each naming the other:
-
-- **The bridge's.** `git -C ~/sstudio/bridge push -u origin feedback/issue-<n>`, then
-  `gh pr create --repo davidortinau/Microsoft.SwiftUI --base <PR_BASE> --head feedback/issue-<n>`.
-  `PR_BASE` is the branch that holds the pinned version: `main`, or another branch while the
-  Captain has not merged that line into `main`; against the wrong one the pull request would
-  carry every version in between. Say what it adds or mends, the tests, and which
-  SentenceStudio pull request needs it. Never push to the bridge's `main` or to `PR_BASE`
-  itself, and make no tag and no release there: those say a version was given out, and that
-  is the Captain's to say by merging.
-- **This repository's**, as always, pinning the new version. Its first line under "The fix":
-  "Needs bridge <version>: merge <the bridge pull request> first." GitHub's checks do not build
-  the iOS head, so they pass without the package; the runner's proof runs as your user and has
-  it.
-- **When `where` says `PUSH=no`**, your login has no access to the bridge's repository: the
-  app is not installed on it, or its `main` is not yet protected (the runner asks for access
-  only when it is). Do not try to push and do not look for another way. Your branch stays in
-  the clone: the runner keeps every branch there. Put the bridge change's diff in this
-  repository's pull request, and under "Needs your answer" ask for what
-  docs/admin-feedback-check.md, "The SwiftUI bridge", says is needed, to be followed by
-  `/revise push the bridge branch`.
-- Under "Left undone", say that nobody else has the package yet: once the Captain merges the
-  bridge's pull request the runner packs that version from `main`, puts it in his feed and
-  tags it, within about ten minutes (docs/admin-feedback-check.md, "The SwiftUI bridge"; the
-  status issue says when). Until then his own builds of your branch cannot restore, so the
-  bridge's pull request is merged first and this one after the tag is there.
+A screen keeps the released app's design, layout, style and behavior. The released app is also
+SwiftUI, so this is normally done in app code: the runtime gives the SwiftUI API and C#
+adapters for it, and the app's own compositions (cards, page styles, button styles) live in
+the app. The runtime's source is not on this machine, and you do not change the runtime or its
+package. When a fix is blocked by the runtime, because it lacks a SwiftUI view or modifier or
+has a fault of its own, do what the app can do without it, and under "Needs your answer" in
+the pull request say what the runtime is missing: the view or modifier, what the released app
+does, and what the app gets instead.
 
 ## Where you stop
 
@@ -679,8 +584,8 @@ Do everything short of these, write up the rest, and say in your result what is 
 - **Work only in your own worktree.** You run as the macOS user `lemuel`; the Captain's home is
   closed to you. Anything in AGENTS.md or the docs that points into `/Users/davidortinau` (his
   checkouts, his local package folders, his memory notes) is not yours to read: use what is in
-  your worktree and in `/Users/Shared/sstudio-feedback`. Where they name
-  `~/work/Microsoft.SwiftUI`, yours is `~/sstudio/bridge` ("The SwiftUI bridge").
+  your worktree and in `/Users/Shared/sstudio-feedback`. The SwiftUI runtime's package is in
+  your worktree ("The SwiftUI runtime").
 - **Never touch the Captain's running stack.** It listens on this Mac's localhost ports, which
   you can reach (the API on 5081 among them): do not call it, and do not use its database
   ports. Never run `aspire stop --all`.
@@ -697,13 +602,11 @@ Do everything short of these, write up the rest, and say in your result what is 
   on purpose, and expect nothing from an earlier session to be running.
 - A package restore that fails with NU1101 for a package no feed has (the Captain's own builds
   come from `/Users/Shared/sstudio-feedback/LocalNuGets`) is not yours to fix: say which
-  package is missing and stop there. `Microsoft.SwiftUI` is the one you can pack yourself
-  ("The SwiftUI bridge").
+  package is missing and stop there.
 - No Azure commands (`az`, `azd`), no production database access, no deploy scripts.
 - No push to `main` or `native-platform-heads`, no force push, no history rewriting, no merge.
 - Do not comment on, close or edit any issue but the one you were given, and do not touch other
-  repositories. The one exception is the SwiftUI bridge's repository, and there only a branch
-  `feedback/issue-<n>` and its pull request ("The SwiftUI bridge").
+  repositories.
 - Build with `-p:IncludeMobileTargets=false`. Name the project and target framework.
 - The API tests that need PostgreSQL read `COACH_PG_TEST_CONNECTION` and
   `APP_OPERATION_PG_TEST_CONNECTION`. Both are already in your environment and point at a

@@ -186,6 +186,85 @@ public class ContentImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ParseContentAsync_TabRow_WithTabInsideQuotedField_KeepsTheWholeField()
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ContentImportService>();
+
+        var request = new ContentImportRequest
+        {
+            RawText = "먹다\t\"to eat\tto have\"\n마시다\tto drink",
+            ContentType = ContentType.Vocabulary
+        };
+
+        var preview = await service.ParseContentAsync(request);
+
+        preview.DetectedFormat.Should().Contain("TSV");
+        preview.Rows.Should().HaveCount(2);
+        preview.Rows[0].TargetLanguageTerm.Should().Be("먹다");
+        preview.Rows[0].NativeLanguageTerm.Should().Be("to eat\tto have");
+        preview.Rows[1].NativeLanguageTerm.Should().Be("to drink");
+    }
+
+    [Fact]
+    public async Task ParseContentAsync_PipeRow_WithPipeInsideQuotedField_KeepsTheWholeField()
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ContentImportService>();
+
+        var request = new ContentImportRequest
+        {
+            RawText = "먹다|\"to eat|to have\"\n마시다|to drink",
+            ContentType = ContentType.Vocabulary
+        };
+
+        var preview = await service.ParseContentAsync(request);
+
+        preview.DetectedFormat.Should().Contain("Pipe");
+        preview.Rows[0].NativeLanguageTerm.Should().Be("to eat|to have");
+        preview.Rows[1].NativeLanguageTerm.Should().Be("to drink");
+    }
+
+    [Fact]
+    public async Task ParseContentAsync_CsvRow_WithInchMarkBeforeQuotedField_DoesNotJoinTheFields()
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ContentImportService>();
+
+        // 5" is a measurement: the quote is a character, and the comma after it ends the field.
+        var request = new ContentImportRequest
+        {
+            RawText = "5\" nail,\"a nail, five inches\"\n못,nail",
+            ContentType = ContentType.Vocabulary
+        };
+
+        var preview = await service.ParseContentAsync(request);
+
+        preview.DetectedFormat.Should().Contain("CSV");
+        preview.Rows.Should().HaveCount(2);
+        preview.Rows[0].TargetLanguageTerm.Should().Be("5\" nail");
+        preview.Rows[0].NativeLanguageTerm.Should().Be("a nail, five inches");
+        preview.Rows[1].TargetLanguageTerm.Should().Be("못");
+    }
+
+    [Fact]
+    public async Task ParseContentAsync_CsvRow_WithQuotedComma_StillKeepsTheWholeField()
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ContentImportService>();
+
+        var request = new ContentImportRequest
+        {
+            RawText = "먹다,\"to eat, to have\"\n마시다,to drink",
+            ContentType = ContentType.Vocabulary
+        };
+
+        var preview = await service.ParseContentAsync(request);
+
+        preview.Rows[0].NativeLanguageTerm.Should().Be("to eat, to have");
+    }
+
+    [Fact]
     public async Task ParseContentAsync_ParsesJSONArray_Format()
     {
         // Arrange

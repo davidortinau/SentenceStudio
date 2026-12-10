@@ -46,6 +46,18 @@ internal sealed class NativeVoiceAudio(ILogger<NativeVoiceAudio> logger) : INati
     public async Task<bool> RequestMicrophoneAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+#if MACOS
+        switch (AVCaptureDevice.GetAuthorizationStatus(AVAuthorizationMediaType.Audio))
+        {
+            case AVAuthorizationStatus.Authorized:
+                return true;
+            case AVAuthorizationStatus.Denied:
+            case AVAuthorizationStatus.Restricted:
+                return false;
+        }
+        var granted = await AVCaptureDevice.RequestAccessForMediaTypeAsync(AVAuthorizationMediaType.Audio)
+            .WaitAsync(cancellationToken);
+#else
         switch (AVAudioApplication.SharedInstance.RecordPermission)
         {
             case AVAudioApplicationRecordPermission.Granted:
@@ -54,6 +66,7 @@ internal sealed class NativeVoiceAudio(ILogger<NativeVoiceAudio> logger) : INati
                 return false;
         }
         var granted = await AVAudioApplication.RequestRecordPermissionAsync().WaitAsync(cancellationToken);
+#endif
         logger.LogInformation("Microphone permission for voice mode: {Granted}", granted);
         return granted;
     }
@@ -86,6 +99,7 @@ internal sealed class NativeVoiceAudio(ILogger<NativeVoiceAudio> logger) : INati
             if (_engine is not null)
                 throw new InvalidOperationException("Voice audio is already running.");
 
+#if IOS
             var session = AVAudioSession.SharedInstance();
             var categoryError = session.SetCategory(AVAudioSessionCategory.PlayAndRecord,
                 AVAudioSessionCategoryOptions.DefaultToSpeaker | AVAudioSessionCategoryOptions.AllowBluetooth);
@@ -100,6 +114,7 @@ internal sealed class NativeVoiceAudio(ILogger<NativeVoiceAudio> logger) : INati
                 NativeAudioSession.UsePlayback(logger);
                 throw new InvalidOperationException($"Voice audio session failed: {activeError.LocalizedDescription}");
             }
+#endif
 
             var engine = new AVAudioEngine();
             try
@@ -114,8 +129,10 @@ internal sealed class NativeVoiceAudio(ILogger<NativeVoiceAudio> logger) : INati
                 _converter = null;
                 engine.Stop();
                 engine.Dispose();
+#if IOS
                 session.SetActive(false, AVAudioSessionSetActiveOptions.NotifyOthersOnDeactivation, out _);
                 NativeAudioSession.UsePlayback(logger);
+#endif
                 throw;
             }
         }
@@ -236,11 +253,13 @@ internal sealed class NativeVoiceAudio(ILogger<NativeVoiceAudio> logger) : INati
             player?.Stop();
             engine.Stop();
             engine.Dispose();
+#if IOS
             var session = AVAudioSession.SharedInstance();
             session.SetActive(false, AVAudioSessionSetActiveOptions.NotifyOthersOnDeactivation, out var error);
             if (error is not null)
                 logger.LogWarning("Voice audio session did not deactivate: {Description}", error.LocalizedDescription);
             NativeAudioSession.UsePlayback(logger);
+#endif
             logger.LogInformation("Voice audio stopped");
         }
         catch (Exception ex)
@@ -259,7 +278,11 @@ internal sealed class NativeVoiceAudio(ILogger<NativeVoiceAudio> logger) : INati
             _scheduled--;
             if (_scheduled == 0)
             {
+#if MACOS
+                var latency = _engine?.OutputNode.PresentationLatency ?? 0;
+#else
                 var latency = AVAudioSession.SharedInstance().OutputLatency;
+#endif
                 _quietUntil = DateTime.UtcNow.AddSeconds(QuietTailSeconds + latency);
                 idle = _playbackIdle;
             }

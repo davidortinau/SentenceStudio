@@ -42,7 +42,7 @@ public sealed class CoachActivityLaunchDto
 }
 
 /// <summary>The activities Sam can open. Each maps to the route its tile opens.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachActivityKind>))]
 [WireEnumFallback(nameof(Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value; a client that cannot name the activity opens nothing.")]
 public enum CoachActivityKind
