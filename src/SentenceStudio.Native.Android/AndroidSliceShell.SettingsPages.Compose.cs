@@ -246,9 +246,6 @@ internal sealed partial class AndroidSliceShell
                 break;
             case NativeSettingsPage.VoiceQuiz:
                 viewport.Add(RenderQuizSettingsSection(state, quiz, palette));
-                if (state.FeedbackKey is { } feedback)
-                    viewport.Add(Body(Localize(feedback), palette, secondary: true,
-                        modifier: Modifier.TestTag("native.settings.quiz.feedback")));
                 break;
         }
         return viewport;

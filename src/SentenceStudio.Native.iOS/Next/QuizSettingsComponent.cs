@@ -57,8 +57,15 @@ internal sealed class QuizSettingsComponent(
         // Source: the help and error lines are themed Caption1 text in the secondary tone.
         StyledText Help(string key, string value) =>
             style.Text(key, value, SourceTextRole.Caption1, NextTextTone.Secondary);
-        var voice = new List<Element>
-        {
+        // The message sits in the section of the control that was changed (issue 615): below Save
+        // Preferences it is off screen on a phone.
+        StyledText Feedback() => style.Text("native.settings.quiz.feedback", text(state.FeedbackKey!),
+            SourceTextRole.Body2, NextTextTone.Secondary);
+        var voice = new List<Element>();
+        if (SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Top))
+            voice.Add(Feedback());
+        voice.AddRange(
+        [
             new Picker("native.settings.quiz.voice-language")
             {
                 SystemFont = true,
@@ -70,7 +77,7 @@ internal sealed class QuizSettingsComponent(
                 Selection = quiz.VoiceLanguage,
                 Changed = selectVoiceLanguage,
             },
-        };
+        ]);
         if (state.VoiceLoading)
             voice.Add(new Progress("native.settings.quiz.voices.loading")
             {
@@ -148,6 +155,8 @@ internal sealed class QuizSettingsComponent(
                     Switch("photo", "Settings_PhotoModality", quiz.PhotoPrompt,
                         value => draft => draft with { PhotoPrompt = value }),
                     Help("native.settings.quiz.modalities.help", text("Settings_ModalitiesHelp")),
+                    .. SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Modalities)
+                        ? new Element[] { Feedback() } : [],
                 ],
             },
             new Section("native.settings.quiz.section.save")
@@ -182,15 +191,11 @@ internal sealed class QuizSettingsComponent(
                     ProfileComponent.FormButton("native.settings.quiz.save", text("Settings_SavePreferences"),
                         "checkmark.circle", string.Empty, AppColors.Primary.Light, AppColors.Primary.Dark,
                         !state.VoiceLoading, saveQuiz),
+                    .. SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Save)
+                        ? new Element[] { Feedback() } : [],
                 ],
             },
         };
-        if (state.FeedbackKey is { } feedback)
-            sections.Add(new Section("native.settings.quiz.section.feedback")
-            {
-                Children = [style.Text("native.settings.quiz.feedback", text(feedback), SourceTextRole.Body2,
-                    NextTextTone.Secondary)]
-            });
         return sections.ToArray();
     }
 

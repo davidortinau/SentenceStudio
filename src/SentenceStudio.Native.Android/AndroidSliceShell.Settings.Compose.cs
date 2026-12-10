@@ -18,15 +18,20 @@ internal sealed partial class AndroidSliceShell
         SettingsState state, QuizSettingsDraft quiz, AndroidVisualPalette palette)
     {
         var enabled = !Busy.Value;
-        var rows = new List<ComposableNode>
-        {
+        // The message sits beside the control that was changed (issue 615): at the page's end it
+        // is off screen on a phone.
+        ComposableNode Feedback() => Body(Localize(state.FeedbackKey!), palette, secondary: true,
+            modifier: Modifier.TestTag("native.settings.quiz.feedback"));
+        var rows = new List<ComposableNode>();
+        if (SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Top))
+            rows.Add(Feedback());
+        rows.Add(
             // No heading: the page's title bar names it.
             MoreDropdown("settings.voice-language", "native.settings.quiz.voice-language",
                 Localize("Settings_LanguageLabel"),
                 NativeQuizSettings.Languages.Select(language =>
                     (language, Localize(LanguageNameKey(language)))).ToArray(),
-                quiz.VoiceLanguage, SelectSettingsVoiceLanguage, enabled, palette),
-        };
+                quiz.VoiceLanguage, SelectSettingsVoiceLanguage, enabled, palette));
         if (state.VoiceLoading)
             rows.Add(Body(Localize("Common_Loading"), palette, secondary: true,
                 modifier: Modifier.TestTag("native.settings.quiz.voices.loading")));
@@ -79,6 +84,8 @@ internal sealed partial class AndroidSliceShell
             value => EditQuizSettings(draft => draft with { PhotoPrompt = value }),
             enabled, palette));
         rows.Add(Caption(Localize("Settings_ModalitiesHelp"), palette));
+        if (SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Modalities))
+            rows.Add(Feedback());
 
         var duration = DurationTitle(quiz.AutoAdvanceSeconds);
         rows.Add(Body(duration, palette,
@@ -102,6 +109,8 @@ internal sealed partial class AndroidSliceShell
         });
         rows.Add(Action(Localize("Settings_SavePreferences"), "native.settings.quiz.save",
             SaveQuizSettings, enabled && !state.VoiceLoading));
+        if (SettingsFeedbackPlacement.IsAt(state.FeedbackKey, SettingsFeedbackPlace.Save))
+            rows.Add(Feedback());
         return Card(palette, "native.settings.quiz", rows.ToArray());
     }
 

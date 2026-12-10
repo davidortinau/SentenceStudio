@@ -181,6 +181,19 @@ public sealed class NativeNextSlice1FixContractTests
     }
 
     [Fact]
+    public void SettingsFeedback_IsDrawnInTheSectionOfTheChangedControl_NotAfterSavePreferences()
+    {
+        // Issue 615: a setting is stored as it is changed, so its message ("a prompt type is
+        // needed", "not saved") must be on screen beside the switch, not the page's last section.
+        var quiz = Source("Next/QuizSettingsComponent.cs");
+        Assert.DoesNotContain("native.settings.quiz.section.feedback", quiz);
+        var modalities = SourceSlice.Between(quiz, "\"native.settings.quiz.section.modalities\"",
+            "\"native.settings.quiz.section.save\"");
+        Assert.Contains("SettingsFeedbackPlace.Modalities", modalities);
+        Assert.Contains("SettingsFeedbackPlace.Top", quiz);
+    }
+
+    [Fact]
     public void SettingsRows_StayEnabled_AndOpenOnlyWhenLibraryNavigationIsNotBlocked()
     {
         var app = Source("Next/NextAppComponent.cs");
