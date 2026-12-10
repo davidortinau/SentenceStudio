@@ -1,0 +1,47 @@
+using System.Runtime.CompilerServices;
+
+namespace SentenceStudio.Native.iOS.Tests;
+
+// Issue 701: the quiz summary's footer (Next/QuizComponent.cs, Summary).
+public sealed class NativeQuizSummaryFooterContractTests
+{
+    // At the ordinary text sizes Continue quiz and Done share one row on any screen. The width
+    // alone cannot decide that: a phone's text-scaled width is under the 568 points the row
+    // asks for, so a width-only rule stacks the two on every phone.
+    [Theory]
+    [InlineData(375d)]
+    [InlineData(402d)]
+    public void QuizSummary_AtOrdinaryTextSizes_PutsContinueAndDoneSideBySideOnAPhone(double phone)
+    {
+        Assert.True(NativeAdaptiveLayout.EffectiveWidth(phone, 1.0) < 568,
+            "A phone is now wide enough for the width rule; this test no longer shows issue 701.");
+        var summary = Summary();
+        var decision = SourceSlice.Between(summary, "var sideBySide =", "Element row = sideBySide");
+        Assert.Contains("style.DynamicType < AccessibilityDynamicType", decision);
+        Assert.Contains("Axis = \"horizontal\"", summary);
+        Assert.Contains("Spacing = SourceUiLayout.ItemGap", summary);
+    }
+
+    // No strip between the divider and the buttons: the footer stacks them with no spacing
+    // and the bar under the divider is painted.
+    [Fact]
+    public void QuizSummary_Footer_HasNoGapBetweenDividerAndButtons()
+    {
+        var footer = SourceSlice.Between(Summary(), "return new VStack(\"native.quiz.summary.footer\")",
+            "NextStyle.CenteredRow(\"native.quiz.summary.actions.frame\"");
+        Assert.Contains("Spacing = 0", footer);
+        Assert.Contains("new Divider(\"native.quiz.summary.footer.divider\")", footer);
+        Assert.Contains("NextActivityParts.DockedBar(\"native.quiz.summary.bar\"", footer);
+        var bar = SourceSlice.Between(Source("Next/NextActivityParts.cs"),
+            "internal static Surface DockedBar(", "/// <summary>Source MessageBanners");
+        Assert.Contains("FillLight = (fill ?? AppColors.Page).Light", bar);
+    }
+
+    private static string Summary() => SourceSlice.Between(Source("Next/QuizComponent.cs"),
+        "private Element? Summary(List<Element> items, NativeQuizState state)", "private Surface Statistic(");
+
+    private static string Source(string relative) => File.ReadAllText(Path.Combine(Path.GetFullPath(
+        Path.Combine(Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS")), relative));
+
+    private static string CurrentFile([CallerFilePath] string path = "") => path;
+}
