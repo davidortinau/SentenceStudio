@@ -400,16 +400,16 @@ public sealed class NativeDashboardProjectionTests
             (await db.SkillProfiles.SingleAsync(skill => skill.Id == "skill-a")).IsArchived = true;
             await db.SaveChangesAsync();
         }
-        var launch = await dashboard.SelectAssignedQuizAsync(card.Id);
-        Assert.NotNull(launch);
-        var opened = await fixture.Quiz.OpenAsync(launch);
-        Assert.Equal(NativePhase.Blocked, opened.Phase);
-        Assert.Equal(NativeText.QuizUnavailable, opened.ErrorKey);
+        Assert.NotNull(await dashboard.SelectAssignedQuizAsync(card.Id));
+        var closed = false;
 
-        var recovery = dashboard.RecoverFromRefusedQuizAsync(card, NativeSliceFixture.UserA, opened);
+        // The production open path: the quiz page opens, the real quiz presenter refuses it.
+        var result = await dashboard.OpenQuizCardAsync(
+            card, launch => fixture.Quiz.OpenAsync(launch), () => closed = true);
 
-        Assert.NotNull(recovery);
-        var state = await recovery;
+        Assert.True(closed);
+        Assert.Null(result.Opened);
+        var state = Assert.IsType<NativeDashboardState>(result.Recovered);
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.Null(state.ErrorKey);
         Assert.Equal(2, state.Cards.Length);
@@ -431,12 +431,14 @@ public sealed class NativeDashboardProjectionTests
             (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
         var dashboard = fixture.Dashboard;
         var card = (await dashboard.GenerateAsync()).Cards[0];
-        var launch = await dashboard.SelectAssignedQuizAsync(card.Id);
-        Assert.NotNull(launch);
-        var opened = await fixture.Quiz.OpenAsync(launch);
-        Assert.NotEqual(NativePhase.Blocked, opened.Phase);
+        var closed = false;
 
-        Assert.Null(dashboard.RecoverFromRefusedQuizAsync(card, NativeSliceFixture.UserA, opened));
+        var result = await dashboard.OpenQuizCardAsync(
+            card, launch => fixture.Quiz.OpenAsync(launch), () => closed = true);
+
+        Assert.False(closed);
+        Assert.Null(result.Recovered);
+        Assert.NotEqual(NativePhase.Blocked, Assert.IsType<NativeQuizState>(result.Opened).Phase);
     }
 
     [Fact]
@@ -453,14 +455,19 @@ public sealed class NativeDashboardProjectionTests
         var dashboard = fixture.Dashboard;
         var card = (await dashboard.GenerateAsync()).Cards[1];
         var launcher = fixture.Provider.GetRequiredService<NativeActivityLaunchService>();
-        var launch = await launcher.FromPlanCardAsync(card.Id);
-        Assert.NotNull(launch);
+        var launched = await dashboard.LaunchActivityCardAsync(card, launcher);
+        Assert.Null(launched.Recovered);
+        var launch = Assert.IsType<NativeActivityLaunch>(launched.Launch);
+        var released = false;
 
-        // An activity page's scope: a timer that accepts the card reports no refusal.
+        // An activity page's scope: a timer that accepts the card is not recovered.
         using (var scope = fixture.Scope())
         {
             Assert.True(await scope.ServiceProvider.GetRequiredService<NativeActivityTimer>().StartAsync(launch));
-            Assert.False(scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>().PlanCardRefused);
+            Assert.Null(await dashboard.RecoverFromRefusedActivityAsync(
+                card, launched.LaunchOwner,
+                scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(), () => released = true));
+            Assert.False(released);
         }
 
         // The card's plan row changed after the launch was made, so the timer refuses it.
@@ -474,11 +481,13 @@ public sealed class NativeDashboardProjectionTests
         }
         using var refusing = fixture.Scope();
         Assert.False(await refusing.ServiceProvider.GetRequiredService<NativeActivityTimer>().StartAsync(launch));
-        Assert.True(refusing.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>().PlanCardRefused);
 
-        var state = await dashboard.ReloadAfterRefusedCardAsync(
-            card, NativeSliceFixture.UserA, NativeMatchingText.Unavailable);
+        var state = await dashboard.RecoverFromRefusedActivityAsync(
+            card, launched.LaunchOwner,
+            refusing.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(), () => released = true);
 
+        Assert.True(released);
+        Assert.NotNull(state);
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.Null(state.ErrorKey);
         Assert.Equal(card.Id, state.RefusedCard?.Id);

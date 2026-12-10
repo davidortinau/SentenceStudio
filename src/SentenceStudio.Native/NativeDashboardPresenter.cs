@@ -244,16 +244,68 @@ public sealed partial class NativeDashboardPresenter(
     }
 
     /// <summary>
-    /// The quiz presenter opens a selected launch and can still refuse it (the card's skill was
-    /// archived, its row changed). That refusal gets the same recovery as a refused selection;
-    /// null when <paramref name="opened"/> is not one.
+    /// Opens a Vocabulary Review plan card. A refused selection, or a quiz the quiz presenter
+    /// opens as unavailable (the card's skill was archived, its row changed), goes back to the
+    /// reloaded plan with the notice instead of the quiz's own "active profile" error.
+    /// <paramref name="open"/> opens the head's quiz page; <paramref name="closeRefused"/> closes
+    /// it when it was refused. An owner change still gets the old error.
     /// </summary>
-    public Task<NativeDashboardState>? RecoverFromRefusedQuizAsync(
-        NativePlanCard card, string launchOwner, NativeQuizState opened,
-        CancellationToken cancellationToken = default) =>
-        opened is { Phase: NativePhase.Blocked, ErrorKey: NativeText.QuizUnavailable }
-            ? ReloadAfterRefusedCardAsync(card, launchOwner, NativeText.QuizUnavailable, cancellationToken)
-            : null;
+    public async Task<NativePlanCardOpen<NativeQuizState>> OpenQuizCardAsync(
+        NativePlanCard card, Func<NativeQuizLaunch, Task<NativeQuizState>> open, Action closeRefused,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(open);
+        ArgumentNullException.ThrowIfNull(closeRefused);
+        var launchOwner = LaunchOwner();
+        var launch = await SelectAssignedQuizAsync(card.Id, cancellationToken);
+        if (launch is null)
+            return new(null, await ReloadAfterRefusedCardAsync(
+                card, launchOwner, NativeText.QuizUnavailable, cancellationToken));
+        var opened = await open(launch);
+        if (opened is not { Phase: NativePhase.Blocked, ErrorKey: NativeText.QuizUnavailable })
+            return new(opened, null);
+        closeRefused();
+        return new(null, await ReloadAfterRefusedCardAsync(
+            card, launchOwner, NativeText.QuizUnavailable, cancellationToken));
+    }
+
+    /// <summary>
+    /// The first half of opening an activity plan card: the launch, or, when it is refused, the
+    /// reloaded plan with the notice. Pair it with <see cref="RecoverFromRefusedActivityAsync"/>
+    /// once the page has opened, because the page's timer can still refuse the card.
+    /// </summary>
+    public async Task<NativeActivityCardLaunch> LaunchActivityCardAsync(
+        NativePlanCard card, NativeActivityLaunchService launcher, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(launcher);
+        var launchOwner = LaunchOwner();
+        var launch = await launcher.FromPlanCardAsync(card.Id, cancellationToken);
+        return launch is null
+            ? new(launchOwner, null, await ReloadAfterRefusedCardAsync(
+                card, launchOwner, NativeMatchingText.Unavailable, cancellationToken))
+            : new(launchOwner, launch, null);
+    }
+
+    /// <summary>
+    /// After an activity page opened: when its timer refused the plan card (its row changed after
+    /// the launch), release the page and return the reloaded plan with the notice; null when the
+    /// card was accepted.
+    /// </summary>
+    public async Task<NativeDashboardState?> RecoverFromRefusedActivityAsync(
+        NativePlanCard card, string launchOwner, NativeActivityLaunchOutcome outcome, Action releasePage,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        ArgumentNullException.ThrowIfNull(releasePage);
+        if (!outcome.PlanCardRefused)
+            return null;
+        releasePage();
+        return await ReloadAfterRefusedCardAsync(card, launchOwner, NativeMatchingText.Unavailable, cancellationToken);
+    }
+
+    private string LaunchOwner() => TryCurrentUser(out var owner) ? owner : string.Empty;
 
     public async Task<NativeQuizLaunch?> SelectAssignedQuizAsync(
         string planItemId, CancellationToken cancellationToken = default)

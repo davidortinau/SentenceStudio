@@ -228,6 +228,13 @@ public sealed record NativeChooseOwnState(
     bool ShowAllActivities = false,
     string? ErrorKey = null);
 
+/// <summary>What opening a quiz plan card came to: the opened page's state, or, when the card was refused, the reloaded plan.</summary>
+public sealed record NativePlanCardOpen<T>(T? Opened, NativeDashboardState? Recovered) where T : class;
+
+/// <summary>An activity plan card's launch and the owner it was made for, or the reloaded plan when it was refused.</summary>
+public sealed record NativeActivityCardLaunch(
+    string LaunchOwner, NativeActivityLaunch? Launch, NativeDashboardState? Recovered);
+
 public sealed record NativeDashboardState(
     NativePhase Phase,
     DateOnly? PlanDate = null,

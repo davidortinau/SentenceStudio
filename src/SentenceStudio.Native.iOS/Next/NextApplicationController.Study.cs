@@ -175,39 +175,34 @@ internal sealed partial class NextApplicationController
         {
             if (NextActivities.Supports(card.Activity))
             {
-                var activityOwner = LaunchOwner();
-                Run(() => OpenActivityCardAsync(card, activityOwner));
+                Run(() => OpenActivityCardAsync(card));
             }
             return;
         }
-        var launchOwner = LaunchOwner();
         Run(async () =>
         {
-            var launch = await _dashboard.SelectAssignedQuizAsync(cardId, _lifetime.Token);
-            if (launch is null)
+            var result = await _dashboard.OpenQuizCardAsync(card, OpenQuizPageAsync, () =>
             {
-                await RecoverFromRefusedCardAsync(card, launchOwner, NativeText.QuizUnavailable);
-                return;
-            }
-            await StartQuizAsync(launch, card, launchOwner);
+                CloseQuiz();
+                Publish();
+            }, _lifetime.Token);
+            if (result.Recovered is { } recovered)
+                Dashboard = recovered;
+            else if (result.Opened is { } opened)
+                SetQuiz(opened);
         });
     }
 
-    /// <summary>The active owner when a plan card is tapped; a refusal is judged against it.</summary>
-    private string LaunchOwner() =>
-        _services!.Provider.GetRequiredService<DeviceUserScopeProvider>().TryGetUserProfileId(out var owner)
-            ? owner : string.Empty;
+    private async Task StartQuizAsync(NativeQuizLaunch launch) => SetQuiz(await OpenQuizPageAsync(launch));
 
-    /// <summary>
-    /// A plan card was refused: reload the plan and keep it on screen with a notice naming the
-    /// card. Only an owner change keeps the "active profile" error.
-    /// </summary>
-    private async Task RecoverFromRefusedCardAsync(NativePlanCard card, string launchOwner, string ownerChangedKey) =>
-        Dashboard = await _dashboard!.ReloadAfterRefusedCardAsync(
-            card, launchOwner, ownerChangedKey, _lifetime.Token);
+    /// <summary>Opens the quiz page and returns its first state; the caller decides whether to show it.</summary>
+    private async Task<NativeQuizState> OpenQuizPageAsync(NativeQuizLaunch launch)
+    {
+        PrepareQuizPage(launch);
+        return await _quiz!.OpenAsync(launch, _lifetime.Token);
+    }
 
-    private async Task StartQuizAsync(
-        NativeQuizLaunch launch, NativePlanCard? card = null, string? launchOwner = null)
+    private void PrepareQuizPage(NativeQuizLaunch launch)
     {
         CancelQuizTimers();
         _quiz?.Dispose();
@@ -217,18 +212,6 @@ internal sealed partial class NextApplicationController
         Quiz = new(NativePhase.Loading, NativeDestination.VocabularyQuiz);
         _logger?.LogInformation("NEXT_QUIZ opening.");
         Publish();
-        var opened = await _quiz.OpenAsync(launch, _lifetime.Token);
-        // A plan card the quiz presenter refuses goes back to the reloaded plan with the notice,
-        // not to the quiz's own "active profile" error.
-        if (card is not null && launchOwner is not null && _dashboard is not null
-            && _dashboard.RecoverFromRefusedQuizAsync(card, launchOwner, opened, _lifetime.Token) is { } recovery)
-        {
-            CloseQuiz();
-            Publish();
-            Dashboard = await recovery;
-            return;
-        }
-        SetQuiz(opened);
     }
 
     internal void ChangeQuizAnswer(string value)
