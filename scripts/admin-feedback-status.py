@@ -203,18 +203,7 @@ def looks_every(path=None):
     return f"every {round(seconds / 60)} minutes"
 
 
-def bridge_note(path=None):
-    """What the runner last decided about the SwiftUI bridge's main
-    (scripts/admin-feedback-bridge-release.sh), as (state, text). The file's first line is the
-    state (packing, released, nothing or failed) and the rest is what to say."""
-    try:
-        state, _, text = (path or OUT / "state" / "bridge-release-note").read_text(encoding="utf-8").partition("\n")
-    except OSError:
-        return "", ""
-    return state.strip(), " ".join(text.split())
-
-
-def render(note, running, queue, prs, waiting_on_you, recent, today, cap, every="regularly", bridge="",
+def render(note, running, queue, prs, waiting_on_you, recent, today, cap, every="regularly",
            needs=(), release=()):
     lines = [f"_Kept by the feedback check on Lilliput (docs/admin-feedback-check.md). Last changed {local()}._", ""]
     if note:
@@ -235,8 +224,6 @@ def render(note, running, queue, prs, waiting_on_you, recent, today, cap, every=
     lines += queue[:QUEUE_SHOWN] or ["Nothing waiting."]
     if len(queue) > QUEUE_SHOWN:
         lines += [f"- and {len(queue) - QUEUE_SHOWN} more, in the order the check takes them"]
-    if bridge:
-        lines += ["", "## SwiftUI bridge", "", bridge]
     lines += ["", "## Open pull requests", ""]
     lines += prs or ["None."]
     lines += ["", f"## Last {PASSES_SHOWN} passes", ""]
@@ -585,14 +572,10 @@ def write(cap, windows, handled, note, show=False):
               if today >= cap else "")
     note = " ".join(part for part in (paused_note(), capped, limits_note(), note) if part)
     queue, prs, waiting_on_you, *more = gather(windows, handled)
-    packing, bridge = bridge_note()
-    # No session runs while a version of the bridge is packed or a release runs, and the check
-    # is not idle.
-    running = in_flight() or releasing() or (
-        "Packing a new version of the SwiftUI bridge (below); sessions start when it is done."
-        if packing == "packing" and bridge else None)
+    # No session runs while a release runs, and the check is not idle.
+    running = in_flight() or releasing()
     body = render(note, running, queue, prs, waiting_on_you,
-                  passes(OUT / "history.log", records), today, cap, looks_every(), bridge,
+                  passes(OUT / "history.log", records), today, cap, looks_every(),
                   needs=more[0] if more else (), release=release_note())
     if show:
         print(body, end="")

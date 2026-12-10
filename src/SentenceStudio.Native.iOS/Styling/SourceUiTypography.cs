@@ -85,4 +85,18 @@ internal static class SourceUiTypography
             ? metrics with { Weight = 700 }
             : metrics;
     }
+
+    /// <summary>
+    /// Source SourceUiStyle.Input at TextScale: the Input role at scale 1, times the app text size
+    /// and the system text size, each one time.
+    /// </summary>
+    internal static SourceTextMetrics InputAtTextScale(
+        double viewportWidth, double fontScale, int dynamicTypeSize, string? themeId = null)
+    {
+        var metrics = For(SourceTextRole.Input, viewportWidth, 1, themeId);
+        return metrics with
+        {
+            Size = metrics.Size * fontScale * SourceUiLayout.DynamicTypeScale(dynamicTypeSize),
+        };
+    }
 }

@@ -1,0 +1,146 @@
+using System.Diagnostics;
+using CoreFoundation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.SwiftUI.Next;
+using SentenceStudio.Native.iOS.Platform;
+
+namespace SentenceStudio.Native.iOS.Next;
+
+/// <summary>The tab shell and the scene phase (source ApplicationController.Library/Recovery).</summary>
+/// <remarks>
+/// Coming back to the app reloads a Study whose load the trip away broke, without being asked:
+/// at once, and once more a few seconds later if the network was not up yet. A healthy Study is
+/// never reloaded behind the learner's back.
+/// </remarks>
+internal sealed partial class NextApplicationController
+{
+    internal const string StudyTab = "native.tab.study";
+    internal const string SettingsTab = "native.tab.settings";
+
+    /// <summary>The wait before the second automatic reload (the radio may not be up at the return).</summary>
+    private static readonly TimeSpan SecondReloadDelay = TimeSpan.FromSeconds(4);
+
+    private NativeSyncMonitor? _syncMonitor;
+    private NextScenePhase _scenePhase = NextScenePhase.Active;
+    private bool _awayFromForeground;
+    private bool _studyReloadArmed;
+    private long _leftForegroundAt;
+    private int _studyReloadsLeft;
+
+    internal string SelectedTab { get; private set; } = StudyTab;
+
+    private bool IsOnStudyPage => !IsQuizOpen && !IsActivityOpen && !IsStudyPairsOpen;
+
+    internal void SelectTab(string tab)
+    {
+        if (!HasAuthenticatedShell || SelectedTab == tab)
+            return;
+        // Source ApplicationScene: Sam's slot opens Sam over the current tab and is never selected.
+        if (tab == SamTab)
+        {
+            OpenSamFromTab();
+            Publish();
+            return;
+        }
+        SelectedTab = tab is SettingsTab or LibraryTab ? tab : StudyTab;
+        if (SelectedTab == LibraryTab)
+            OnLibrarySelected();
+        if (SelectedTab == SettingsTab)
+            OnSettingsSelected();
+        // A Study whose load the trip away broke is reloaded once the learner is looking at it.
+        if (SelectedTab == StudyTab)
+            ReloadStudyIfDue();
+        Publish();
+    }
+
+    private void StartSyncMonitor(IServiceProvider provider) =>
+        _syncMonitor = provider.GetRequiredService<NativeSyncMonitor>();
+
+    /// <summary>The scene's phase, from SwiftUI, on the main thread.</summary>
+    internal void OnScenePhaseChanged(NextScenePhase phase)
+    {
+        if (_disposed)
+            return;
+        _scenePhase = phase;
+        if (phase == NextScenePhase.Background)
+        {
+            if (!_awayFromForeground)
+            {
+                _leftForegroundAt = Stopwatch.GetTimestamp();
+                _logger?.LogInformation(
+                    "The app left the foreground on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
+                    SelectedTab, Dashboard.Phase, IsBusy);
+                // A suspended app sends nothing: the waiting warnings and errors go now.
+                NativeTelemetry.FlushOnLeavingForeground();
+            }
+            _awayFromForeground = true;
+            return;
+        }
+        if (phase != NextScenePhase.Active || !_awayFromForeground)
+            return;
+        _awayFromForeground = false;
+        _logger?.LogInformation(
+            "The app returned to the foreground after {AwaySeconds:F0} s on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
+            Stopwatch.GetElapsedTime(_leftForegroundAt).TotalSeconds,
+            SelectedTab, Dashboard.Phase, IsBusy);
+        // Whatever was left unconfirmed when the app was suspended is tried now.
+        _syncMonitor?.Nudge();
+        // Armed only by what the trip away could have broken: a Study load that was running,
+        // or one that had already failed.
+        _studyReloadArmed = _dashboard is not null && HasAuthenticatedShell && IsOnStudyPage
+            && (IsBusy || Dashboard.Phase is NativePhase.Error or NativePhase.Loading);
+        _studyReloadsLeft = 2;
+        ReloadStudyIfDue();
+    }
+
+    /// <summary>
+    /// Reloads a Study that shows the failure the trip away left. Run on the return, each time
+    /// an action ends, and when the Study tab is chosen: the reload waits for the learner to
+    /// look at Study, so it never holds up another screen.
+    /// </summary>
+    private void ReloadStudyIfDue()
+    {
+        if (!_studyReloadArmed || _disposed || _dashboard is null
+            || _scenePhase != NextScenePhase.Active)
+            return;
+        if (!IsOnStudyPage)
+        {
+            // The learner went on into an activity or the quiz: what Study does later is theirs.
+            _studyReloadArmed = false;
+            return;
+        }
+        if (IsBusy || Dashboard.Phase == NativePhase.Loading)
+            return;
+        if (Dashboard.Phase != NativePhase.Error)
+        {
+            _studyReloadArmed = false;
+            return;
+        }
+        if (SelectedTab != StudyTab)
+            return;
+        if (_studyReloadsLeft == 2)
+        {
+            _studyReloadsLeft = 1;
+            _logger?.LogInformation("Study is loaded again after the app returned to the foreground.");
+            RefreshDashboard();
+            return;
+        }
+        // The first reload failed too. One more, a little later, and then it is the learner's.
+        _studyReloadArmed = false;
+        if (_studyReloadsLeft != 1)
+            return;
+        _studyReloadsLeft = 0;
+        DispatchQueue.MainQueue.DispatchAfter(new DispatchTime(DispatchTime.Now, SecondReloadDelay), () =>
+        {
+            if (_disposed || IsBusy || _dashboard is null
+                || _scenePhase != NextScenePhase.Active
+                || !IsOnStudyPage
+                || SelectedTab != StudyTab
+                || Dashboard.Phase != NativePhase.Error)
+                return;
+            _logger?.LogInformation("Study is loaded once more after the first reload failed.");
+            RefreshDashboard();
+        });
+    }
+}

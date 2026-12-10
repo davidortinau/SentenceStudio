@@ -61,8 +61,8 @@ public sealed class OwnerBoundNativeAiGateway(
             using var response = await client.PostAsync("/api/v1/realtime/client-secret", content: null,
                 cancellationToken);
             response.EnsureSuccessStatusCode();
-            var secret = await response.Content.ReadFromJsonAsync<RealtimeClientSecretResponse>(
-                cancellationToken);
+            var secret = await response.Content.ReadFromJsonAsync(
+                NativeJson.Info<RealtimeClientSecretResponse>(NativeJson.Web), cancellationToken);
             if (secret is null || string.IsNullOrWhiteSpace(secret.ClientSecret)
                 || !Uri.TryCreate(secret.Endpoint, UriKind.Absolute, out var endpoint)
                 || endpoint.Scheme != Uri.UriSchemeHttps)

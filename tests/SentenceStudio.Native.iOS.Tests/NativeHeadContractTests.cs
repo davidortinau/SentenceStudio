@@ -38,22 +38,21 @@ public sealed class NativeHeadContractTests
             reference => reference.Attribute("Include")?.Value
                 == "../SentenceStudio.Shared/SentenceStudio.Shared.csproj");
         Assert.Contains(project.Descendants("PackageReference"),
+            reference => reference.Attribute("Include")?.Value == "Microsoft.SwiftUI.Next");
+        Assert.DoesNotContain(project.Descendants("PackageReference"),
             reference => reference.Attribute("Include")?.Value == "Microsoft.SwiftUI");
         Assert.Contains(project.Descendants("PackageReference"),
             reference => reference.Attribute("Include")?.Value == "Microsoft.Maui.Essentials");
         Assert.Equal("true", project.Descendants("UseMauiEssentials").Single().Value);
-        // The head and the view tests draw through one bridge, so the two projects pin one
-        // exact version. The number is not repeated here: a test that named it fell behind the
-        // project whenever a bridge change edited the two project files and not this one
-        // (issue 358).
         var bridge = BridgeVersion(project);
         Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$", bridge);
-        var viewTests = BridgeVersion(XDocument.Load(Path.Combine(
-            ViewTestsPath, "SentenceStudio.Native.SwiftUIViews.Tests.csproj")));
-        Assert.True(bridge == viewTests,
-            $"SentenceStudio.Native.iOS.csproj pins Microsoft.SwiftUI {bridge} and "
-            + $"SentenceStudio.Native.SwiftUIViews.Tests.csproj pins {viewTests}: the view tests "
-            + "must draw through the bridge the app ships.");
+        // The old-bridge UI sources are deleted, not excluded from the build.
+        var head = HeadPath;
+        Assert.False(Directory.Exists(Path.Combine(head, "App")));
+        Assert.False(Directory.Exists(Path.Combine(head, "Features")));
+        foreach (var removed in new[] { "Styling/NativeForm.cs", "Styling/SourceUiStyle.cs",
+                     "Styling/SourceUiMessages.cs", "Platform/NativeSystemState.cs" })
+            Assert.False(File.Exists(Path.Combine(head, removed)), removed);
         Assert.DoesNotContain(project.Descendants("PackageReference"), reference =>
         {
             var packageId = reference.Attribute("Include")?.Value ?? string.Empty;
@@ -116,7 +115,8 @@ public sealed class NativeHeadContractTests
         Assert.DoesNotContain("Preferences.Default.Clear(", preferences);
 
         var program = File.ReadAllText(Path.Combine(HeadPath, "Program.cs"));
-        Assert.Contains("SwiftUIApplication.Run(scene.Root, controller.OnScenePhaseChanged)", program);
+        Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged)", program);
+        Assert.DoesNotContain("SwiftUIApplication", program);
         Assert.DoesNotContain("Platform.Init(", program);
         Assert.DoesNotContain("SceneDelegate", program);
 
@@ -124,23 +124,6 @@ public sealed class NativeHeadContractTests
         Assert.Contains("services.AddSingleton<IPreferencesService, NativePreferences>();", services);
         Assert.Contains("services.AddSingleton<ISecureStorageService, NativeKeychain>();", services);
         Assert.Contains("new IdentityAuthService(", services);
-        Assert.Contains("services.AddSingleton<IAuthService, NativeProfileAuthService>();", services);
-    }
-
-    [Fact]
-    public void CanonicalHead_UsesExistingCoreSyncAndGeneratesMissingPlanAfterOwnerBoundRestore()
-    {
-        var services = File.ReadAllText(Path.Combine(HeadPath, "NativeServices.cs"));
-        var controller = File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationController.cs"));
-
-        Assert.Contains("services.AddSyncServices(database, endpoint, downloadOnlyProfile: true)", services);
-        Assert.Contains("services.AddSingleton<ISyncService, SyncService>();", services);
-        Assert.Contains("services.AddOwnerBoundNativeSyncReadiness();", services);
-        Assert.DoesNotContain("services.AddSingleton<INativeSyncReadiness, NativeApiSyncReadiness>();",
-            services);
-        Assert.Contains("await _dashboard.LoadAsync(_lifetime.Token)", controller);
-        Assert.Contains("await _dashboard.RefreshAsync(_lifetime.Token)", controller);
         Assert.Contains("services.AddSingleton<IAuthService, NativeProfileAuthService>();", services);
     }
 
@@ -158,81 +141,6 @@ public sealed class NativeHeadContractTests
             debugNetworking.Attribute("Condition")!.Value, StringComparison.Ordinal);
         var shim = File.ReadAllText(Path.Combine(HeadPath, "Native", "AilohaDebugShim.swift"));
         Assert.Contains("portFallbackCount: 32", shim);
-    }
-
-    [Fact]
-    public void NamedFeatureViews_AreMountedDirectlyUnderSwiftUIOwnedScene()
-    {
-        var scene = File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationScene.cs"));
-        var dashboard = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Dashboard", "DashboardView.cs"));
-        var quiz = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Quiz", "QuizView.cs"));
-        var controller = File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationController.Quiz.cs"));
-
-        Assert.Contains("Views.VStack(_app.RenderDashboardContent(_style))", scene);
-        Assert.Contains("_app.RenderQuizContent(_style, out _quizPhotoCover)", scene);
-        Assert.Contains("Views.VStack(_app.RenderResources", File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationScene.Library.cs")));
-        Assert.Contains("Views.VStack(ResourceFormContent())", scene);
-        Assert.Contains("SelectedAnswer = value", controller);
-        Assert.Contains("WithAccessibilityIdentifier(NativeAccess.Plan)", dashboard);
-        Assert.Contains("WithAccessibilityIdentifier(\"native.quiz.screen\")", quiz);
-        Assert.DoesNotContain("SwiftUIHost.CreateController", scene);
-        Assert.DoesNotContain("UIStackView", scene);
-    }
-
-    [Fact]
-    public void SwiftUIStack_PushesQuizAndRoutesSystemBackThroughPresenterOnce()
-    {
-        var scene = File.ReadAllText(Path.Combine(HeadPath, "App/ApplicationScene.cs"));
-        var controller = File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationController.Quiz.cs"));
-        var feature = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Quiz", "QuizView.cs"));
-
-        Assert.Contains("Views.NavigationStack(_selectorSheet", scene);
-        Assert.Contains("_dashboardStack.Push(\"quiz\", WithSamToolbar(_dashboardStack, \"quiz\", _quizSheet))", scene);
-        Assert.Contains("_app.OnQuizPopped()", scene);
-        Assert.Contains("OnActivityRoutesChanged(routes.Count) || routes.Count != 0", scene);
-        Assert.Contains("if (_app.IsQuizOpen)", scene);
-        Assert.Contains("if (_handlingNativePop || !_nativePopPending)", controller);
-        Assert.Contains("await BackFromQuizAsync()", controller);
-        Assert.Contains("_nativePopPending", controller);
-        Assert.DoesNotContain("UINavigationController", scene);
-        Assert.DoesNotContain("WithAccessibilityIdentifier(\"native.quiz.back\")", feature);
-    }
-
-    [Fact]
-    public void QuizNextResults_AreDroppedWhenTheLearnerLeftTheQuizDuringTheAdvance()
-    {
-        var source = File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationController.Quiz.cs"));
-
-        // Committed advances run on the presenter lifetime, so NextAsync can
-        // return normally after a cancel; the head must re-check afterwards.
-        var auto = SourceSlice.FromTo(source, "private async Task RunAutoAdvanceAsync(",
-            "private void CancelAutoAdvance()");
-        var next = auto.IndexOf("await quiz.NextAsync(expectedTurnId", StringComparison.Ordinal);
-        Assert.True(next >= 0);
-        var guard = auto.IndexOf("if (_disposed || cancellation.IsCancellationRequested",
-            next, StringComparison.Ordinal);
-        Assert.True(guard > next);
-        Assert.True(guard < auto.IndexOf("_quizState = state;", StringComparison.Ordinal));
-        Assert.Contains("!ReferenceEquals(_quiz, quiz)", auto[guard..]);
-
-        var manual = SourceSlice.FromTo(source, "private async Task AdvanceQuizAsync()",
-            "private void PlayQuizAudio(");
-        var awaited = manual.LastIndexOf("await quiz.NextAsync(", StringComparison.Ordinal);
-        var manualGuard = manual.IndexOf(
-            "if (_disposed || !IsQuizOpen || !ReferenceEquals(_quiz, quiz))",
-            StringComparison.Ordinal);
-        Assert.True(awaited >= 0 && manualGuard > awaited);
-        Assert.True(manualGuard < manual.IndexOf("_quizState = state;", StringComparison.Ordinal));
-        Assert.True(manualGuard < manual.IndexOf("_destination = NativeDestination.QuizSummary",
-            StringComparison.Ordinal));
     }
 
     [Fact]
@@ -266,208 +174,6 @@ public sealed class NativeHeadContractTests
     }
 
     [Fact]
-    public void QuizCorrectionFocus_YieldsToAnOpenSam()
-    {
-        var source = File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationController.Quiz.cs"));
-
-        // Each Sam keystroke rebuilds the quiz; a correction that always requested focus
-        // pulled the keyboard out of Sam's composer (Captain, 2026-11-17).
-        Assert.Contains("private bool QuizAnswerShouldFocus => _quizInputFocused\n"
-            + "        || (_quizState.RequiresCorrection && !IsSamPresented);",
-            source.ReplaceLineEndings("\n"));
-        // A sentence turn's one input is its editor, with a focus flag of its own (issue 444);
-        // every other turn's field, a correction's among them, still asks through
-        // QuizAnswerShouldFocus.
-        var inputs = SourceSlice.FromTo(source, "private QuizViewInputs QuizInputs()",
-            "internal SwiftView RenderQuiz(SourceUiStyle style)").ReplaceLineEndings("\n");
-        Assert.Contains("var inputShouldFocus = _quizState.Sentence is not null\n"
-            + "            ? _sentenceInputFocused : QuizAnswerShouldFocus;", inputs);
-        Assert.Contains("canRetry, inputShouldFocus, _sentenceInput, _quizKeyboardVisible)",
-            inputs);
-        Assert.DoesNotContain("_quizState.RequiresCorrection || _quizInputFocused", source);
-    }
-
-    [Fact]
-    public void TypedAnswer_IsClearedForEveryNewTurnOnManualNextAndAutoAdvance()
-    {
-        var source = File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationController.Quiz.cs"));
-
-        // The answer is scoped to the Ready turn it was typed for: a new turn
-        // id clears the text, focus, and correction flag so Submit is disabled.
-        var clear = SourceSlice.FromTo(source, "private void ClearQuizAnswerForNewTurn()",
-            "private void AdvanceQuiz()");
-        Assert.Contains("Phase: NativePhase.Ready, TurnId: { } turnId", clear);
-        Assert.Contains("string.Equals(_quizAnswerTurnId, turnId", clear);
-        Assert.Contains("_answer = string.Empty;", clear);
-        Assert.Contains("_quizInputFocused = false;", clear);
-        Assert.Contains("_quizCorrectionCompleted = false;", clear);
-
-        // Auto-advance (the reported carry-over) clears before publishing.
-        var auto = SourceSlice.FromTo(source, "private async Task RunAutoAdvanceAsync(",
-            "private void CancelAutoAdvance()");
-        var assigned = auto.LastIndexOf("_quizState = state;", StringComparison.Ordinal);
-        var cleared = auto.IndexOf("ClearQuizAnswerForNewTurn();", assigned,
-            StringComparison.Ordinal);
-        Assert.True(assigned >= 0 && cleared > assigned);
-        Assert.True(cleared < auto.IndexOf("Publish();", assigned, StringComparison.Ordinal));
-
-        var manual = SourceSlice.FromTo(source, "private async Task AdvanceQuizAsync()",
-            "private void PlayQuizAudio(");
-        Assert.Contains("ClearQuizAnswerForNewTurn();", manual);
-
-        // Every render re-checks, so resume/retry/continue paths cannot carry
-        // a previous answer into a new turn either. The inputs are built in QuizInputs since
-        // issue 431 (the scene asks for them before it decides to draw): it clears before it
-        // reads the answer, and the page is built from what it returns.
-        var inputs = SourceSlice.FromTo(source, "private QuizViewInputs QuizInputs()",
-            "new QuizViewInputs(_answer");
-        Assert.Contains("ClearQuizAnswerForNewTurn();", inputs);
-        var render = SourceSlice.FromTo(source, "internal SwiftView RenderQuiz(SourceUiStyle style)",
-            "return QuizView.Page(style, QuizViewState, inputs,");
-        Assert.Contains("var inputs = QuizInputs();", render);
-    }
-
-    [Fact]
-    public void ResumeChoiceBack_UsesOwnerCheckedPresenterWithoutUnopenedRoundSnapshot()
-    {
-        var source = File.ReadAllText(Path.Combine(
-            HeadPath, "App/ApplicationController.Quiz.cs"));
-        var back = SourceSlice.FromTo(source, "private async Task BackFromQuizAsync()",
-            "private async Task RetryQuizAsync()");
-
-        Assert.DoesNotContain("NativePhase.ResumeChoice", back);
-        Assert.Equal(1, back.Split("await _quiz.BackAsync(",
-            StringSplitOptions.None).Length - 1);
-        Assert.Contains("await ReturnToDashboardAsync();", back);
-        Assert.True(back.LastIndexOf("await _quiz.BackAsync(", StringComparison.Ordinal)
-            < back.LastIndexOf("await ReturnToDashboardAsync()", StringComparison.Ordinal));
-        Assert.DoesNotContain("SuspendAsync(", back);
-        Assert.DoesNotContain("SaveSnapshotAsync(", back);
-    }
-
-    [Fact]
-    public void QuizKeepsChoicesButShowsStatusAndAnswerBeforeThem()
-    {
-        var feature = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Quiz", "QuizQuestionView.cs"));
-        var question = SourceSlice.Between(feature, "internal static void Add(",
-            "private static SwiftView QuizChoice(");
-
-        var term = question.IndexOf(
-            "native.quiz.correct-answer", StringComparison.Ordinal);
-        var feedback = question.IndexOf(
-            "if (state.Phase == NativePhase.Feedback)", StringComparison.Ordinal);
-        var choices = question.IndexOf(
-            "if (state.Mode == \"MultipleChoice\")", StringComparison.Ordinal);
-        Assert.True(feedback >= 0 && term > feedback && choices > term);
-        Assert.Contains("QuizChoice(style, state, choice.Text,", question);
-        // AF-Q03: audio letters follow CanSubmit only (no per-choice listen gate).
-        Assert.Contains("&& !state.CanSubmit,", question);
-        Assert.DoesNotContain("canSelectAudioChoice", question);
-        Assert.Contains("else if (state.Mode == \"Text\")", question);
-        Assert.Contains("state.SelectedAnswer ?? answer", question);
-        Assert.Contains("NativeText.CorrectionRequired : NativeText.AnswerRequired",
-            question);
-        Assert.Contains("answerChanged(value);", question);
-        Assert.Contains("!string.IsNullOrWhiteSpace(value)", question);
-        Assert.Contains("|| string.IsNullOrWhiteSpace(_answer)",
-            File.ReadAllText(Path.Combine(
-                HeadPath, "App/ApplicationController.Quiz.cs")));
-        var app = File.ReadAllText(Path.Combine(HeadPath, "App/ApplicationController.Quiz.cs"));
-        var selectChoice = System.Text.RegularExpressions.Regex.Replace(
-            SourceSlice.FromTo(app, "SelectChoice: value =>", "PlayPrompt:"), @"\s+", " ");
-        Assert.Contains(
-            "if (_busy || _quizState.Phase != NativePhase.Ready || !_quizState.CanSubmit) return;",
-            selectChoice);
-    }
-
-    [Fact]
-    public void QuizSummary_ProjectsWordMeaningAndLocalizedTextualResult()
-    {
-        var feature = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Quiz", "QuizSummaryView.cs"));
-        var quiz = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Quiz", "QuizView.cs"));
-        var feedback = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Quiz", "QuizFeedbackView.cs"));
-        Assert.Contains("state.Results.IsDefault ? [] : state.Results", feature);
-        Assert.Contains("case NativePhase.Error when state.Destination == NativeDestination.QuizSummary:",
-            quiz);
-        Assert.Contains("result.TargetLanguageTerm", feature);
-        Assert.Contains("result.NativeLanguageTerm", feature);
-        Assert.Contains("result.WasCorrect", feature);
-        Assert.Contains("? result.ReadyToRotateOut", feature);
-        Assert.Contains(": NativeText.QuizCorrect", feature);
-        Assert.Contains(": NativeText.QuizIncorrect", feature);
-        Assert.Contains("NativeAccess.QuizSummaryResult", feature);
-        Assert.Contains("Views.Text(result.TargetLanguageTerm.Trim())", feature);
-        Assert.Contains("text(NativeText.QuizOverride)", feedback);
-        Assert.DoesNotContain("if (state.Prompt?.ShowPhoto == true)", feature);
-    }
-
-    [Fact]
-    public void QuizPrompt_UsesSwiftUIDynamicTypeAndKeepsSourcePromptSemantics()
-    {
-        var reference = File.ReadAllText(Path.Combine(
-            HeadPath, "..", "SentenceStudio.UI", "Pages", "VocabQuiz.razor"));
-        var feature = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Quiz", "QuizQuestionView.cs"));
-        var quiz = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Quiz", "QuizView.cs"));
-        Assert.Contains("ss-display mb-2\" style=\"color: var(--bs-primary);\"",
-            reference);
-        Assert.Contains("WithAccessibilityIdentifier(NativeAccess.QuizQuestion)", feature);
-        Assert.Contains("SourceTextRole.Display, SourceTextTone.Primary", feature);
-        Assert.Contains("Views.BottomInset(page, footer)", quiz);
-        Assert.DoesNotContain("UIFontMetrics", feature);
-    }
-
-    [Fact]
-    public void SignInUsesSwiftUIFormAndSecureFieldWithoutUIKitKeyboardGuide()
-    {
-        var source = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Authentication", "SignInView.cs"));
-        // Captain 2026-11-13 (the native form pattern): a grouped SwiftUI Form.
-        Assert.Contains("NativeForm.Page(style, sections, screenId, screenId)", source);
-        Assert.Contains("Views.SecureField(placeholder, value, changed)", source);
-        Assert.Contains("NativeAccess.Email,", source);
-        Assert.Contains("NativeAccess.Password, NativeAccess.PasswordVisibility", source);
-        Assert.DoesNotContain("View.KeyboardLayoutGuide", source);
-    }
-
-    [Fact]
-    public void LearningDetails_AreARealInformationSheetWithoutPlaceholderCaption()
-    {
-        Assert.DoesNotContain("\"mc-details\"", File.ReadAllText(Path.Combine(
-            HeadPath, "Platform", "NativePreviewFixture.cs")));
-        Assert.DoesNotContain("QuizDetailsLocalized",
-            File.ReadAllText(Path.Combine(
-                HeadPath, "Features", "Quiz", "QuizLearningDetailsView.cs")));
-        Assert.DoesNotContain("native.quiz.details.unavailable",
-            File.ReadAllText(Path.Combine(
-                HeadPath, "Features", "Quiz", "QuizLearningDetailsView.cs")));
-        Assert.Contains("_quiz.OpenDetails()",
-            File.ReadAllText(Path.Combine(
-                HeadPath, "App/ApplicationController.Quiz.cs")));
-    }
-
-    [Fact]
-    public void NativeSignInControls_HaveRealVisibilityAndRememberBehavior()
-    {
-        var signIn = File.ReadAllText(Path.Combine(
-            HeadPath, "Features", "Authentication", "SignInView.cs"));
-        Assert.Contains("NativeAccess.PasswordVisibility", signIn);
-        Assert.Contains("? Views.TextField(placeholder, value, changed)", signIn);
-        Assert.Contains(": Views.SecureField(placeholder, value, changed)", signIn);
-        Assert.Contains("NativeAccess.RememberMe", signIn);
-        Assert.Contains("_email, password, _rememberMe, _lifetime.Token)",
-            File.ReadAllText(Path.Combine(
-                HeadPath, "App/ApplicationController.cs")));
-    }
-
-    [Fact]
     public void AuthenticatedSample_IsOptInAndDebugOnly()
     {
         var project = XDocument.Load(Path.Combine(HeadPath, "SentenceStudio.Native.iOS.csproj"));
@@ -481,18 +187,21 @@ public sealed class NativeHeadContractTests
     }
 
     [Fact]
-    public void SwiftUiPreview_UsesOnlyTheStandaloneLocalArtifactFeed()
+    public void SwiftUiNextPreview_UsesTheWorktreeOwnedFeed()
     {
         var config = XDocument.Load(Path.Combine(HeadPath, "NuGet.Config"));
         var source = Assert.Single(config.Descendants("packageSources")
             .Descendants("add"));
-        Assert.Equal("swiftui-preview", source.Attribute("key")?.Value);
-        Assert.EndsWith("/Microsoft.SwiftUI/artifacts",
-            source.Attribute("value")?.Value, StringComparison.Ordinal);
+        Assert.Equal("swiftui-next-preview", source.Attribute("key")?.Value);
+        var feed = source.Attribute("value")!.Value;
+        Assert.False(Path.IsPathRooted(feed));
+        Assert.Equal(Path.GetFullPath(Path.Combine(HeadPath, "../../lib/swiftui-next")),
+            Path.GetFullPath(Path.Combine(HeadPath, feed)));
+        Assert.True(Directory.Exists(Path.Combine(HeadPath, feed)));
 
         var mapping = Assert.Single(config.Descendants("packageSource"));
-        Assert.Equal("swiftui-preview", mapping.Attribute("key")?.Value);
-        Assert.Equal("Microsoft.SwiftUI",
+        Assert.Equal("swiftui-next-preview", mapping.Attribute("key")?.Value);
+        Assert.Equal("Microsoft.SwiftUI.Next",
             Assert.Single(mapping.Descendants("package")).Attribute("pattern")?.Value);
     }
 
@@ -512,12 +221,9 @@ public sealed class NativeHeadContractTests
     private static string HeadPath => Path.GetFullPath(
         Path.Combine(Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS"));
 
-    private static string ViewTestsPath => Path.GetFullPath(
-        Path.Combine(Path.GetDirectoryName(CurrentFile())!, "../SentenceStudio.Native.SwiftUIViews.Tests"));
-
     private static string BridgeVersion(XDocument project) =>
         project.Descendants("PackageVersion")
-            .Single(item => item.Attribute("Include")?.Value == "Microsoft.SwiftUI")
+            .Single(item => item.Attribute("Include")?.Value == "Microsoft.SwiftUI.Next")
             .Attribute("Version")?.Value ?? string.Empty;
 
     private static string CurrentFile([CallerFilePath] string file = "") => file;

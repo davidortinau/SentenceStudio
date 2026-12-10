@@ -1787,7 +1787,7 @@ public class ProgressService : IProgressService
             string? narrativeJson = null;
             if (plan.Narrative != null)
             {
-                narrativeJson = System.Text.Json.JsonSerializer.Serialize(plan.Narrative);
+                narrativeJson = System.Text.Json.JsonSerializer.Serialize(plan.Narrative, SharedJsonContext.Default.PlanNarrative);
             }
 
             if (existing == null)
@@ -1926,7 +1926,7 @@ public class ProgressService : IProgressService
         {
             try
             {
-                narrative = System.Text.Json.JsonSerializer.Deserialize<PlanNarrative>(freshestNarrativeJson);
+                narrative = System.Text.Json.JsonSerializer.Deserialize(freshestNarrativeJson, SharedJsonContext.Default.PlanNarrative);
             }
             catch (Exception ex)
             {

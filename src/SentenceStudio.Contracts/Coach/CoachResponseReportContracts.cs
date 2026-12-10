@@ -79,7 +79,7 @@ public static class CoachResponseReportability
 /// without the attribute the request fails to bind before any handler runs.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachResponseReportReason>))]
 [WireEnumFallback(nameof(CoachResponseReportReason.Other), WireEnumFallbackKind.NeutralMember,
     "Other is \u201cnone of the above\u201d, which is what an unnameable reason is. DidNotAnswer \u2014 "
     + "the zero value \u2014 would attribute a specific complaint to a learner who did not make it.")]
@@ -110,7 +110,7 @@ public enum CoachResponseReportReason
 /// attempt must leave them exactly where the first one did rather than showing an error for
 /// something that already worked. Serialized by name for the same reason the reason enum is.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachResponseReportState>))]
 [WireEnumFallback(nameof(CoachResponseReportState.AlreadyReported), WireEnumFallbackKind.NeutralMember,
     "AlreadyReported is the no-op reading: it tells the client the report exists and suppresses a second "
     + "submit. Recorded \u2014 the zero value \u2014 would claim this request wrote something, which is "

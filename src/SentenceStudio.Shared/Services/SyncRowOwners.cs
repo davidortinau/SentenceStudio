@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
@@ -88,7 +89,14 @@ public static class SyncRowOwners
         ApplicationDbContext db, string[] ids, CancellationToken ct) =>
         DirectOwnersAsync<VocabularyWord>(db, ids, "UserProfileId", ct);
 
-    public static async Task<Dictionary<string, string?>> DirectOwnersAsync<TEntity>(
+    /// <summary>The members EF Core's <c>DbContext.Set&lt;TEntity&gt;()</c> requires on an entity type.</summary>
+    public const DynamicallyAccessedMemberTypes EntityMembers =
+        DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.NonPublicConstructors
+        | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields
+        | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties
+        | DynamicallyAccessedMemberTypes.Interfaces;
+
+    public static async Task<Dictionary<string, string?>> DirectOwnersAsync<[DynamicallyAccessedMembers(EntityMembers)] TEntity>(
         ApplicationDbContext db, string[] ids, string ownerProperty, CancellationToken ct)
         where TEntity : class
     {

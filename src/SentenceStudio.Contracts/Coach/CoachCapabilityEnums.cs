@@ -12,7 +12,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// Two axes beat one multiplied axis: the §5.4 matrix is readable precisely because each row fixes
 /// an effect class and then constrains the ceremony around it.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachCapabilityEffectClass>))]
 [WireEnumFallback(nameof(CoachCapabilityEffectClass.Read), WireEnumFallbackKind.SafeZero,
     "The zero member is the only effect class that changes nothing, so an unreadable effect class "
     + "lands on the one value that cannot authorize a write, a launch, or an external call.")]
@@ -38,7 +38,7 @@ public enum CoachCapabilityEffectClass
 }
 
 /// <summary>How a capability's effect is taken back. Plan §5.2.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachCapabilityReversal>))]
 [WireEnumFallback(nameof(CoachCapabilityReversal.None), WireEnumFallbackKind.SafeZero,
     "The zero member already means 'there is no undo'. An unreadable reversal landing there "
     + "understates what the learner can take back, which withholds a comfort rather than "
@@ -59,7 +59,7 @@ public enum CoachCapabilityReversal
 }
 
 /// <summary>What the learner is asked before the effect happens. Plan §5.2.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachCapabilityConfirmation>))]
 [WireEnumFallback(nameof(CoachCapabilityConfirmation.Confirm), WireEnumFallbackKind.NeutralMember,
     "Deliberately NOT the zero member. Confirmation's zero is None — ask the learner nothing — and "
     + "collapsing an unreadable value there would silently remove a gate. Confirm is the strictest "
@@ -83,7 +83,7 @@ public enum CoachCapabilityConfirmation
 }
 
 /// <summary>What record the effect leaves. Plan §5.2.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachCapabilityReceiptKind>))]
 [WireEnumFallback(nameof(CoachCapabilityReceiptKind.None), WireEnumFallbackKind.SafeZero,
     "The zero member already means no receipt was written. Claiming a receipt exists when the "
     + "value could not be read would point a learner at a record that may not be there.")]
@@ -100,7 +100,7 @@ public enum CoachCapabilityReceiptKind
 }
 
 /// <summary>How far the effect reaches. Plan §5.2.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachCapabilityScope>))]
 [WireEnumFallback(nameof(CoachCapabilityScope.Device), WireEnumFallbackKind.SafeZero,
     "The zero member is the narrowest reach. An unreadable scope confined to the device cannot be "
     + "mistaken for something that touches the account.")]
@@ -117,7 +117,7 @@ public enum CoachCapabilityScope
 }
 
 /// <summary>Where a capability executes. Plan §5.2.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachCapabilitySurface>))]
 [WireEnumFallback(nameof(CoachCapabilitySurface.Server), WireEnumFallbackKind.SafeZero,
     "The zero member is the surface the server can actually speak for. Landing an unreadable "
     + "surface on Client would make the handshake the deciding factor for something whose location "
@@ -141,7 +141,7 @@ public enum CoachCapabilitySurface
 /// A ceiling, never an answer, and never stored as one. See
 /// <see cref="CoachCapabilityAvailabilityRank"/> for the ordering the §5.3 minimum needs.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachCapabilityAvailability>))]
 [WireEnumFallback(nameof(CoachCapabilityAvailability.Unknown), WireEnumFallbackKind.AppendedSentinel,
     "The zero member is Present, the most permissive value in the set, so a tolerant read must not "
     + "land there. Unknown is the planned sentinel and is last in the planned member order, so it "
@@ -172,7 +172,7 @@ public enum CoachCapabilityAvailability
 /// Ordinals follow the ladder, so <c>&gt;=</c> is the promotion test the plan writes it as. Unlike
 /// <see cref="CoachCapabilityAvailability"/>, the ordinal order here is meaningful and load-bearing.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachCapabilityStage>))]
 [WireEnumFallback(nameof(CoachCapabilityStage.Off), WireEnumFallbackKind.SafeZero,
     "The zero member is the bottom of the ladder, so an unreadable stage permits nothing. Any "
     + "other landing spot would promote a capability by accident, which is what §5.3 rule 3 "
@@ -201,7 +201,7 @@ public enum CoachCapabilityStage
 /// <summary>
 /// A capability a connected client build declares it can execute. Plan §5.5.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachClientCapabilityCode>))]
 [WireEnumFallback(nameof(CoachClientCapabilityCode.Unknown), WireEnumFallbackKind.SafeZero,
     "An unrecognised code grants nothing. The zero member is dropped from the merged handshake, so "
     + "an unreadable code is exactly as powerless as an absent one and the turn still renders.")]

@@ -226,13 +226,23 @@ else if (currentItem != null)
                         <div class="d-flex justify-content-between align-items-start gap-3">
                             <div class="flex-grow-1">
                                 <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                                    <span class="badge @(result.UsageCorrect ? "bg-success" : "bg-warning text-dark")">
-                                        @(result.UsageCorrect ? Localize["VocabQuiz_CountsTowardMastery"] : Localize["VocabQuiz_NeedsAnotherTry"])
-                                    </span>
-                                    <span class="ss-caption1 text-secondary-ss">@((int)result.Accuracy)% accuracy • @((int)result.Fluency)% fluency</span>
+                                    @if (result.GradeUnavailable)
+                                    {
+                                        <span class="ss-caption1 text-secondary-ss vocabquiz-sentence-ungraded">@result.UsageExplanation</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge @(result.UsageCorrect ? "bg-success" : "bg-warning text-dark")">
+                                            @(result.UsageCorrect ? Localize["VocabQuiz_CountsTowardMastery"] : Localize["VocabQuiz_NeedsAnotherTry"])
+                                        </span>
+                                        <span class="ss-caption1 text-secondary-ss">@((int)result.Accuracy)% accuracy • @((int)result.Fluency)% fluency</span>
+                                    }
                                 </div>
                                 <p class="ss-body1 mb-1">@result.Sentence</p>
-                                <small class="d-block text-secondary-ss"><strong>@Localize["VocabQuiz_TargetWordFeedback"]</strong> @result.UsageExplanation</small>
+                                @if (!result.GradeUnavailable)
+                                {
+                                    <small class="d-block text-secondary-ss"><strong>@Localize["VocabQuiz_TargetWordFeedback"]</strong> @result.UsageExplanation</small>
+                                }
 
                                 @if (!string.IsNullOrWhiteSpace(result.RecommendedSentence))
                                 {
@@ -240,7 +250,10 @@ else if (currentItem != null)
                                 }
                             </div>
 
-                            <i class="bi @(result.UsageCorrect ? "bi-check-circle-fill text-success" : "bi-exclamation-circle-fill text-warning") fs-4"></i>
+                            @if (!result.GradeUnavailable)
+                            {
+                                <i class="bi @(result.UsageCorrect ? "bi-check-circle-fill text-success" : "bi-exclamation-circle-fill text-warning") fs-4"></i>
+                            }
                         </div>
 
                         @if (!string.IsNullOrWhiteSpace(result.AccuracyExplanation)

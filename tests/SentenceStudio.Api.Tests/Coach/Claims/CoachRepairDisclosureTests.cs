@@ -276,12 +276,20 @@ public sealed class CoachRepairDisclosureTests
         // CoachLimitationCode rides the same DTO and is the precedent. Diverging here — a bespoke
         // tolerant converter on one enum and not the other — is how two properties on one response
         // end up with different behaviour on an old client.
-        static JsonConverterAttribute? Converter(Type type) =>
-            type.GetCustomAttribute<JsonConverterAttribute>();
+        // Each wire enum closes the generic converter over itself (AOT-safe), so compare the
+        // generic definition and check that each converter is closed over its own enum.
+        static Type Converter(Type type) =>
+            type.GetCustomAttribute<JsonConverterAttribute>()!.ConverterType!;
 
-        Converter(typeof(CoachRepairDisclosure))!.ConverterType
-            .Should().Be(Converter(typeof(CoachLimitationCode))!.ConverterType,
+        var disclosure = Converter(typeof(CoachRepairDisclosure));
+        var limitation = Converter(typeof(CoachLimitationCode));
+
+        disclosure.IsGenericType.Should().BeTrue();
+        disclosure.GetGenericTypeDefinition()
+            .Should().Be(limitation.GetGenericTypeDefinition(),
                 "the two closed enums on CoachTurnResponse serialise the same way");
+        disclosure.GetGenericArguments().Should().Equal(typeof(CoachRepairDisclosure));
+        limitation.GetGenericArguments().Should().Equal(typeof(CoachLimitationCode));
     }
 
     [Fact]

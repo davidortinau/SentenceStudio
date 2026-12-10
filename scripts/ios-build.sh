@@ -10,7 +10,7 @@
 # Incremental builds have shipped stale copies of two generated outputs, so this script
 # moves both aside before every build (they are regenerated):
 #   obj/<cfg>/net11.0-ios/<rid>/R2R                            (an old AppLib, 2026-11-06)
-#   obj/<cfg>/net11.0-ios/<rid>/Microsoft.SwiftUI.resources.zip (an old bridge shim)
+#   obj/<cfg>/net11.0-ios/<rid>/Microsoft.SwiftUI.Next.resources.zip (a stale runtime)
 # After the build it checks the bundle ID, the API URL, that no SentenceStudio assembly
 # in the .app is older than its own project's output, that the app's shim code matches
 # the package's, and for Release that no Ailoha files are present.
@@ -40,11 +40,11 @@ while [ $# -gt 0 ]; do
 done
 
 OBJ=$HEAD_DIR/obj/$CFG/net11.0-ios/$RID
-APP=$HEAD_DIR/bin/$CFG/net11.0-ios/$RID/SentenceStudio.Native.iOS.app
+APP=$HEAD_DIR/bin/Next/$CFG/net11.0-ios/$RID/SentenceStudio.Native.iOS.app
 ASIDE="${TMPDIR:-/tmp}/sstudio-stale-ios-outputs/$(date +%Y%m%d-%H%M%S)-$CFG-$RID"
 LOG="${TMPDIR:-/tmp}/sstudio-ios-build-$CFG-$RID.log"
 
-for stale in "$OBJ/R2R" "$OBJ/Microsoft.SwiftUI.resources.zip"; do
+for stale in "$OBJ/R2R" "$OBJ/Microsoft.SwiftUI.Next.resources.zip"; do
   if [ -e "$stale" ]; then
     mkdir -p "$ASIDE"
     mv "$stale" "$ASIDE/"
@@ -91,6 +91,7 @@ for dll in "$APP"/SentenceStudio*.dll; do
   # The project's own output for the iOS target when it has one (a multi-targeted project's
   # other targets build at other times), else its only target's.
   proj=src/${name%.dll}/bin/$CFG
+  [ "$name" != SentenceStudio.Native.iOS.dll ] || proj=$HEAD_DIR/bin/Next/$CFG
   src=$(ls -t "$proj"/net11.0-ios*/"$name" "$proj"/net11.0-ios*/*/"$name" 2>/dev/null | head -1 || true)
   [ -n "$src" ] || src=$(ls -t "$proj"/*/"$name" 2>/dev/null | head -1 || true)
   # No output found for it (a project folder not named after its assembly): the old rule,
@@ -104,15 +105,20 @@ else
 fi
 rm -f "$MARK"
 
-APP_SHIM="$APP/Frameworks/MicrosoftSwiftUIShim.framework/MicrosoftSwiftUIShim"
+APP_SHIM="$APP/Frameworks/MicrosoftSwiftUINext.framework/MicrosoftSwiftUINext"
 if [ "$SLICE" = simulator ]; then SLICE_DIR='*simulator*'; else SLICE_DIR='ios-arm64'; fi
-PKG_SHIM=$(find "$OBJ/Microsoft.SwiftUI.resources.zip" -path "*/$SLICE_DIR/*" \
-  -name MicrosoftSwiftUIShim -type f 2>/dev/null | head -1)
+PKG_SHIM=$(find "$OBJ/Microsoft.SwiftUI.Next.resources.zip" -path "*/$SLICE_DIR/*" \
+  -name MicrosoftSwiftUINext -type f 2>/dev/null | head -1)
 text_md5() { otool -arch arm64 -s __TEXT __text "$1" | tail -n +3 | md5; }
 if [ -n "$PKG_SHIM" ] && [ -f "$APP_SHIM" ] && [ "$(text_md5 "$APP_SHIM")" = "$(text_md5 "$PKG_SHIM")" ]; then
-  ok "SwiftUI shim matches the package"
+  ok "SwiftUI Next runtime matches the package"
 else
-  fail "SwiftUI shim in the app differs from the package (or one is missing)"
+  fail "SwiftUI Next runtime in the app differs from the package (or one is missing)"
+fi
+if [ -e "$APP/Microsoft.SwiftUI.dll" ] || [ -e "$APP/Frameworks/MicrosoftSwiftUIShim.framework" ]; then
+  fail "old SwiftUI runtime is present in the Next-only app"
+else
+  ok "no old SwiftUI runtime"
 fi
 
 if [ "$CFG" = Release ]; then
