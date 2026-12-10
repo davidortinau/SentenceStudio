@@ -88,7 +88,7 @@ public sealed class NativeQuizHiddenChoicesTests
     }
 
     [Fact]
-    public async Task AudioChoices_HiddenRefusePlayback_ShownPlayTarget_FeedbackWritesTarget()
+    public async Task AudioChoices_HiddenRefusePlayback_ShownPlayTarget_FeedbackKeepsPlay()
     {
         // Native prompt with playable answer audio: once shown, the tiles are letters with Play,
         // as before this setting (AF-Q03); after the grade the correct letter is marked and every
