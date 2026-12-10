@@ -18221,6 +18221,42 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Mastered through practice and verified.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipKnown {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipKnown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Marked as known by you.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipKnownByMark {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipKnownByMark", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Currently studying.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipLearning {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipLearning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not yet studied.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipUnknown {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipUnknown", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Strong.
         /// </summary>
         internal static string Vocabulary_Strong {
@@ -18640,6 +18676,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabWordEdit_LemmaPlaceholder {
             get {
                 return ResourceManager.GetString("VocabWordEdit_LemmaPlaceholder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The word was saved, but its resources or parts could not be updated. Save again to retry..
+        /// </summary>
+        internal static string VocabWordEdit_LinksNotUpdated {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_LinksNotUpdated", resourceCulture);
             }
         }
 

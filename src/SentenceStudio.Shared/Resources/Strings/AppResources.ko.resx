@@ -3021,6 +3021,22 @@
     <value>알고 있음</value>
     <comment>Status badge</comment>
   </data>
+  <data name="Vocabulary_StatusTooltipKnown" xml:space="preserve">
+    <value>연습을 통해 익히고 확인된 단어</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipKnownByMark" xml:space="preserve">
+    <value>직접 아는 단어로 표시함</value>
+    <comment>Status badge tooltip for a word the learner marked Known</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipLearning" xml:space="preserve">
+    <value>현재 학습 중</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipUnknown" xml:space="preserve">
+    <value>아직 학습하지 않음</value>
+    <comment>Status badge tooltip</comment>
+  </data>
   <data name="Vocabulary_GridView" xml:space="preserve">
     <value>그리드 보기</value>
     <comment>View toggle title</comment>
@@ -7614,6 +7630,10 @@
   <data name="VocabWordEdit_NoResourcesSelected" xml:space="preserve">
     <value>이 단어는 아직 어떤 리소스에도 없습니다.</value>
     <comment>Vocabulary word editor: shown when the word belongs to no resource</comment>
+  </data>
+  <data name="VocabWordEdit_LinksNotUpdated" xml:space="preserve">
+    <value>단어는 저장되었지만 리소스 또는 구성 요소를 업데이트하지 못했습니다. 다시 저장하여 재시도하세요.</value>
+    <comment>Vocabulary word editor: error when a resource or part link failed to save; the word itself is saved</comment>
   </data>
   <data name="RefSentences_SaveFailed" xml:space="preserve">
     <value>문장을 저장하지 못했습니다. 다시 시도해 주세요.</value>

@@ -22,10 +22,9 @@ namespace SentenceStudio.Shared.Diagnostics;
 /// fix, where four call sites were masked and the rest were not.
 /// </para>
 /// <para>
-/// Shape matches the convention <c>DataRecoveryService</c> already established
-/// (<c>dav***@ortinau.com</c>): a short prefix, then the domain. Keeping the domain leaves a
-/// wrong-tenant or wrong-environment mistake diagnosable; dropping the local part is what stops
-/// the line identifying a person.
+/// The shape is a short prefix, then the domain (<c>dav***@ortinau.com</c>). Keeping the domain
+/// leaves a wrong-tenant or wrong-environment mistake diagnosable; dropping the local part is what
+/// stops the line identifying a person.
 /// </para>
 /// </remarks>
 public static partial class AuthLogRedaction

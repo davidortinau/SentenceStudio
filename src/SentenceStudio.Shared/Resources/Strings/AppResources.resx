@@ -3048,6 +3048,22 @@ For example: {0} ...</value>
     <value>Known</value>
     <comment>Status badge</comment>
   </data>
+  <data name="Vocabulary_StatusTooltipKnown" xml:space="preserve">
+    <value>Mastered through practice and verified</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipKnownByMark" xml:space="preserve">
+    <value>Marked as known by you</value>
+    <comment>Status badge tooltip for a word the learner marked Known</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipLearning" xml:space="preserve">
+    <value>Currently studying</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipUnknown" xml:space="preserve">
+    <value>Not yet studied</value>
+    <comment>Status badge tooltip</comment>
+  </data>
   <data name="Vocabulary_GridView" xml:space="preserve">
     <value>Grid view</value>
     <comment>View toggle title</comment>
@@ -8052,6 +8068,10 @@ For example: {0} ...</value>
   <data name="VocabWordEdit_NoResourcesSelected" xml:space="preserve">
     <value>This word isn't in any resource yet.</value>
     <comment>Vocabulary word editor: shown when the word belongs to no resource</comment>
+  </data>
+  <data name="VocabWordEdit_LinksNotUpdated" xml:space="preserve">
+    <value>The word was saved, but its resources or parts could not be updated. Save again to retry.</value>
+    <comment>Vocabulary word editor: error when a resource or part link failed to save; the word itself is saved</comment>
   </data>
   <data name="RefSentences_SaveFailed" xml:space="preserve">
     <value>Couldn't save the sentence. Please try again.</value>

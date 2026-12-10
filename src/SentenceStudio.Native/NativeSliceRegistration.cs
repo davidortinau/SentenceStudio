@@ -156,7 +156,6 @@ public static class NativeSliceRegistration
                 sp.GetRequiredService<IPreferencesService>(),
                 sp.GetRequiredService<ILogger<IdentityAuthService>>(),
                 syncService: null,
-                dataRecovery: null,
                 userProfileRepo: null)));
         return services;
     }

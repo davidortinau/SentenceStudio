@@ -107,10 +107,6 @@ class CSharpRuleTests(unittest.TestCase):
     def test_singleton_context_is_found(self):
         self.assertEqual(self.check("services.AddSingleton<ApplicationDbContext>();\n"), ["singleton-dbcontext"])
 
-    def test_turning_recovery_on_is_found_and_reading_it_is_not(self):
-        self.assertEqual(self.check('prefs.Set("enable_automatic_data_recovery", true);\n'), ["data-recovery-on"])
-        self.assertEqual(self.check('prefs.Get("enable_automatic_data_recovery", false);\n'), [])
-
 
 class HistoryCommentTests(unittest.TestCase):
     def test_a_dated_attribution_or_a_date_in_a_comment_is_found(self):

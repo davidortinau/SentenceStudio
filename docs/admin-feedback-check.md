@@ -389,6 +389,30 @@ unattended end to end. The script's tests run it against stand-ins for Azure, th
 GitHub. If a step fails the reply says which, and each step is the script the runbook names,
 so it can be finished by hand.
 
+### While the SwiftUI bridge is rewritten
+
+The Captain has a separate job rewriting the SwiftUI bridge (2026-12-04). While the file
+`state/swiftui-freeze` exists:
+
+- sessions change nothing under `src/SentenceStudio.Native.iOS/` or
+  `tests/SentenceStudio.Native.iOS.Tests/`, nothing in the bridge and no bridge version
+  pin (their prompt says so); shared code is fine;
+- work that cannot be done without them is deferred: an issue's session replies `RESULT: diagnosed`,
+  a pass on a pull request `RESULT: stuck`, with the next line `Waits for the SwiftUI bridge
+  rewrite`, and the runner labels the issue `hold:swiftui-rewrite`, which keeps it out of the queue;
+- no pull request that changes those folders is merged with nobody asked;
+- no bridge version is packed.
+
+When the rewrite is integrated: delete `state/swiftui-freeze`, then give each held issue back by
+whether its branch `feedback/issue-<n>` still exists, which is what the fix stage looks at:
+
+- no such branch: remove `hold:swiftui-rewrite` and `feedback-attempted`; the next pass works it;
+- the branch and an open pull request: remove only `hold:swiftui-rewrite` and comment `/revise`
+  on the pull request;
+- the branch with its pull request closed: delete the branch (on GitHub and in the runner's
+  checkout), then remove both labels. Removing them with the branch still there only has the
+  next pass skip the issue.
+
 ### The fuzz pass after a release
 
 A `/release` that deployed (`all` or `azure`, ended with code 0) leaves `state/fuzz-due` holding
@@ -649,6 +673,15 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     Captain's login; only the note that a session started is the app's.
   - The app's key and the Captain's GitHub login are out of a session's reach: both are his
     macOS user's, and a session is another user (next point).
+- **Hooks are off in every session** (2026-12-04). Every session, triage included, starts
+  with `--settings '{"disableAllHooks":true}'` (`NO_HOOKS`); settings given on the command line
+  outrank the project's, so a branch cannot turn hooks back on. A hook runs a script from the
+  checkout and what it prints becomes the session's context, and that script need not be one
+  of the files `rules_changed` compares. This covers hooks only: the rest of a branch's
+  `.claude/settings.json` still applies, and a change to it is caught by `rules_changed`.
+  Sessions also run with `SSTUDIO_SKIP_CHECKOUT_HINT=1`, the switch of the session-start
+  stale-checkout hint (`scripts/checkout-currency-hint.sh`), which is for the Captain's own
+  sessions.
 - **The sessions' macOS user** (Captain, 2026-11-24). A fix session, and the runner's proof of
   the code it wrote, run as the macOS user `lemuel` (`FEEDBACK_SESSION_USER`), a standard
   account for this job only, through `sudo -n -H -u lemuel` with an environment made from

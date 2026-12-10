@@ -27,7 +27,6 @@ public sealed partial class IdentityAuthService : IAuthService
     private readonly IPreferencesService _preferences;
     private readonly ILogger<IdentityAuthService> _logger;
     private readonly ISyncService? _syncService;
-    private readonly DataRecoveryService? _dataRecovery;
     private readonly UserProfileRepository? _userProfileRepo;
 
     /// <summary>
@@ -64,7 +63,6 @@ public sealed partial class IdentityAuthService : IAuthService
         IPreferencesService preferences,
         ILogger<IdentityAuthService> logger,
         ISyncService? syncService = null,
-        DataRecoveryService? dataRecovery = null,
         UserProfileRepository? userProfileRepo = null,
         SentenceStudio.Abstractions.Keychain.LegacyCredentialAdoption? legacyAdoption = null)
     {
@@ -73,7 +71,6 @@ public sealed partial class IdentityAuthService : IAuthService
         _preferences = preferences;
         _logger = logger;
         _syncService = syncService;
-        _dataRecovery = dataRecovery;
         _userProfileRepo = userProfileRepo;
         _legacyAdoption = legacyAdoption;
         _tokenStore = new AuthTokenStore(secureStorage, preferences, logger);
@@ -764,24 +761,6 @@ public sealed partial class IdentityAuthService : IAuthService
             _preferences.Set("active_profile_id", response.UserProfileId);
             _logger.LogInformation("Active profile set to {ProfileId}", response.UserProfileId);
 
-            // Re-tag any orphaned local data (e.g. after server wipe + re-registration)
-            // before sync pushes records to the server.
-            // Gated by enable_automatic_data_recovery (default false) — set to true only when
-            // a known server wipe has occurred. Safeguards inside the service provide a second
-            // line of defence even when the flag is on.
-            if (_dataRecovery != null && _preferences.Get("enable_automatic_data_recovery", false))
-            {
-                try
-                {
-                    var emailForRecovery = ExtractEmailFromJwt(response.Token);
-                    await _dataRecovery.RecoverOrphanedDataAsync(response.UserProfileId!, emailForRecovery);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Orphan data recovery failed — sync will proceed without recovery");
-                }
-            }
-
             // Backfill Name/Email on the local UserProfile from JWT claims
             // so the mobile app shows them even though Identity lives server-side.
             await BackfillProfileFromJwtAsync(response.Token);
@@ -989,22 +968,6 @@ public sealed partial class IdentityAuthService : IAuthService
                 ?? jwt.Claims.FirstOrDefault(c => c.Type == "email")?.Value
                 ?? jwt.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value
                 ?? jwt.Claims.FirstOrDefault(c => c.Type == "name")?.Value;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string? ExtractEmailFromJwt(string? token)
-    {
-        if (token is null) return null;
-        try
-        {
-            var handler = new JwtSecurityTokenHandler();
-            var jwt = handler.ReadJwtToken(token);
-            return jwt.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value
-                ?? jwt.Claims.FirstOrDefault(c => c.Type == "email")?.Value;
         }
         catch
         {
