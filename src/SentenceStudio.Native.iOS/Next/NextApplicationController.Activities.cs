@@ -160,7 +160,18 @@ internal sealed partial class NextApplicationController
             Publish();
     }
 
-    internal void ExitActivity() => Run(ExitActivityAsync);
+    /// <summary>
+    /// Go Back and Back on every activity page. Run drops an action while another is busy
+    /// (the card tap's tail), so a Go Back tapped then did nothing; the exit is kept as a pending
+    /// pop instead, as for the swipe, and runs when the busy action ends.
+    /// </summary>
+    internal void ExitActivity()
+    {
+        if (IsBusy && IsActivityOpen)
+            LeaveActivity();
+        else
+            Run(ExitActivityAsync);
+    }
 
     private async Task ExitActivityAsync()
     {
