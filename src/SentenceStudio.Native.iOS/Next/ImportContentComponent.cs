@@ -543,8 +543,8 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
                         new AppSymbol(id + ".check")
                         {
                             Name = "checkmark",
-                            ColorLight = AppColors.Primary.Light,
-                            ColorDark = AppColors.Primary.Dark,
+                            ColorLight = AppColors.PrimaryText.Light,
+                            ColorDark = AppColors.PrimaryText.Dark,
                             ImageScale = NextStyle.SourceImageScale,
                             Opacity = selected ? 1 : 0,
                         },
@@ -797,8 +797,8 @@ internal sealed class ImportContentComponent(NextApplicationController controlle
         string id, Action<string> changed, bool enabled) => new(id)
     {
         SystemFont = true,
-        TintLight = AppColors.Primary.Light,
-        TintDark = AppColors.Primary.Dark,
+        TintLight = AppColors.PrimaryText.Light,
+        TintDark = AppColors.PrimaryText.Dark,
         Title = label,
         Style = "menu",
         IsEnabled = enabled,

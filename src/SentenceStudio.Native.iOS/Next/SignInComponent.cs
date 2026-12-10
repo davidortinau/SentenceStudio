@@ -66,10 +66,10 @@ internal sealed class SignInComponent(
             {
                 Children = [new ActionButton("native.auth.retry")
                 {
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
-                    ForegroundLight = AppColors.Primary.Light,
-                    ForegroundDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
+                    ForegroundLight = AppColors.PrimaryText.Light,
+                    ForegroundDark = AppColors.PrimaryText.Dark,
                     Title = text("NativeAuth_RestoreSessionRetry"),
                     Symbol = "arrow.clockwise",
                     Action = controller.RetryReadiness,
@@ -80,10 +80,10 @@ internal sealed class SignInComponent(
             {
                 Children = [new ActionButton("native.auth.forgot")
                 {
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
-                    ForegroundLight = AppColors.Primary.Light,
-                    ForegroundDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
+                    ForegroundLight = AppColors.PrimaryText.Light,
+                    ForegroundDark = AppColors.PrimaryText.Dark,
                     Title = text("Login_ForgotPassword"), Action = forgotPassword,
                     IsEnabled = !controller.IsBusy,
                 }]
@@ -96,10 +96,10 @@ internal sealed class SignInComponent(
                 Title = text("Login_NoAccountCreateOne"),
                 Children = [new ActionButton("native.auth.register")
                 {
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
-                    ForegroundLight = AppColors.Primary.Light,
-                    ForegroundDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
+                    ForegroundLight = AppColors.PrimaryText.Light,
+                    ForegroundDark = AppColors.PrimaryText.Dark,
                     Title = text("Login_CreateOne"), Action = createAccount,
                     IsEnabled = !controller.IsBusy,
                 }]

@@ -30,8 +30,8 @@ internal sealed class ReadinessComponent(NextApplicationController controller) :
                         {
                             Title = string.Empty,
                             AccessibilityText = text("MainLayout_Syncing"),
-                            TintLight = AppColors.Primary.Light,
-                            TintDark = AppColors.Primary.Dark,
+                            TintLight = AppColors.PrimaryText.Light,
+                            TintDark = AppColors.PrimaryText.Dark,
                         },
                         style.Text("native.auth.sync.description",
                             $"{text("MainLayout_SyncingDescription")}\n{text("MainLayout_ThisMayTakeAMoment")}",
@@ -57,10 +57,10 @@ internal sealed class ReadinessComponent(NextApplicationController controller) :
             {
                 Children = [new ActionButton("native.auth.sync.signout")
                 {
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
-                    ForegroundLight = AppColors.Primary.Light,
-                    ForegroundDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
+                    ForegroundLight = AppColors.PrimaryText.Light,
+                    ForegroundDark = AppColors.PrimaryText.Dark,
                     Title = text("Nav_Logout"),
                     IsEnabled = !busy,
                     Action = controller.SignOut,

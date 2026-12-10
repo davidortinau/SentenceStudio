@@ -18,6 +18,36 @@ public sealed class SourceUiAppearanceTests
         Assert.True(Contrast(appearance.Danger.Light, "#FFFFFF") < 4.5);
     }
 
+    [Theory]
+    [InlineData("sketchy")]
+    [InlineData("flatly")]
+    [InlineData("seoul-pop")]
+    [InlineData("brite")]
+    public void PrimaryText_ReadsOnPageAndCardSurfacesInBothModes(string themeId)
+    {
+        var appearance = SourceUiAppearance.FromSelection(new AppearanceSelection(themeId, ThemeMode.Dark, 1));
+        foreach (var (text, surfaces) in new[]
+        {
+            (appearance.PrimaryText.Dark, new[] { appearance.BodyBackground.Dark, appearance.CardSurface.Dark, appearance.SecondarySurface.Dark }),
+            (appearance.PrimaryText.Light, new[] { appearance.BodyBackground.Light, appearance.CardSurface.Light, appearance.SecondarySurface.Light }),
+        })
+        {
+            foreach (var surface in surfaces)
+                Assert.True(Contrast(text, surface) >= 4.5, $"{themeId}: {text} on {surface}");
+        }
+    }
+
+    [Fact]
+    public void PrimaryText_FallsBackToBodyTextWhereThePrimaryIsDarkOnADarkSurface()
+    {
+        foreach (var themeId in new[] { "sketchy", "flatly" })
+        {
+            var appearance = SourceUiAppearance.FromSelection(new AppearanceSelection(themeId, ThemeMode.Dark, 1));
+            Assert.True(Contrast(appearance.Primary.Dark, appearance.BodyBackground.Dark) < 4.5, themeId);
+            Assert.Equal(appearance.Text.Dark, appearance.PrimaryText.Dark);
+        }
+    }
+
     private static double Luminance(string hex)
     {
         double Channel(int offset)

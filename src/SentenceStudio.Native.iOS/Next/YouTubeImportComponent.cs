@@ -317,8 +317,8 @@ internal sealed class YouTubeImportComponent(NextApplicationController controlle
                 children.Add(new Picker(Prefix + ".track")
                 {
                     SystemFont = true,
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
                     Title = text("Import_TranscriptLanguage"),
                     Style = "menu",
                     IsEnabled = !state.IsLoadingTranscript && !state.IsSaving,

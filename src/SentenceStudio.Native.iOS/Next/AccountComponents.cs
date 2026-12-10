@@ -101,10 +101,10 @@ internal static class AccountParts
                         new ActionButton(id + ".visibility")
                         {
                             Style = "plain",
-                            TintLight = AppColors.Primary.Light,
-                            TintDark = AppColors.Primary.Dark,
-                            ForegroundLight = AppColors.Primary.Light,
-                            ForegroundDark = AppColors.Primary.Dark,
+                            TintLight = AppColors.PrimaryText.Light,
+                            TintDark = AppColors.PrimaryText.Dark,
+                            ForegroundLight = AppColors.PrimaryText.Light,
+                            ForegroundDark = AppColors.PrimaryText.Dark,
                             IsEnabled = enabled,
                             AccessibilityText = text(shown ? NativeText.HidePassword : NativeText.ShowPassword),
                             Action = toggle,
@@ -224,7 +224,7 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
             {
                 Children =
                 [
-                    NextStyle.Glyph("native.register.sent.icon", "envelope.badge", AppColors.Primary, 48),
+                    NextStyle.Glyph("native.register.sent.icon", "envelope.badge", AppColors.PrimaryText, 48),
                     style.Text("native.register.complete", text("Register_CheckYourEmail"),
                         SourceTextRole.Title2, heading: true),
                     style.Text("native.register.sent.detail", string.Format(CultureInfo.CurrentCulture,
@@ -367,10 +367,10 @@ internal sealed class RegisterComponent(NextApplicationController controller) : 
             Title = text("Register_AlreadyHaveAccount"),
             Children = [new ActionButton("native.register.sign-in")
             {
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
-                ForegroundLight = AppColors.Primary.Light,
-                ForegroundDark = AppColors.Primary.Dark,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
+                ForegroundLight = AppColors.PrimaryText.Light,
+                ForegroundDark = AppColors.PrimaryText.Dark,
                 Title = text(NativeText.SignIn),
                 IsEnabled = !busy,
                 Action = controller.OpenSignIn,
@@ -443,10 +443,10 @@ internal sealed class ForgotPasswordComponent(NextApplicationController controll
         {
             Children = [new ActionButton("native.forgot.back")
             {
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
-                ForegroundLight = AppColors.Primary.Light,
-                ForegroundDark = AppColors.Primary.Dark,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
+                ForegroundLight = AppColors.PrimaryText.Light,
+                ForegroundDark = AppColors.PrimaryText.Dark,
                 Title = text("ForgotPassword_BackToSignIn"),
                 IsEnabled = !busy,
                 Action = controller.OpenSignIn,

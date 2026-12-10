@@ -130,10 +130,10 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                             {
                                 Title = name,
                                 // Source NativeForm.Action: Primary tint and label ink.
-                                TintLight = AppColors.Primary.Light,
-                                TintDark = AppColors.Primary.Dark,
-                                ForegroundLight = AppColors.Primary.Light,
-                                ForegroundDark = AppColors.Primary.Dark,
+                                TintLight = AppColors.PrimaryText.Light,
+                                TintDark = AppColors.PrimaryText.Dark,
+                                ForegroundLight = AppColors.PrimaryText.Light,
+                                ForegroundDark = AppColors.PrimaryText.Dark,
                                 IsEnabled = !busy,
                                 Action = () => controller.ChooseOnboardingName(name),
                             })],
@@ -180,10 +180,10 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                         {
                             Title = text("Onboarding_SkipSetup"),
                             // Source NativeForm.Action: Primary tint and label ink.
-                            TintLight = AppColors.Primary.Light,
-                            TintDark = AppColors.Primary.Dark,
-                            ForegroundLight = AppColors.Primary.Light,
-                            ForegroundDark = AppColors.Primary.Dark,
+                            TintLight = AppColors.PrimaryText.Light,
+                            TintDark = AppColors.PrimaryText.Dark,
+                            ForegroundLight = AppColors.PrimaryText.Light,
+                            ForegroundDark = AppColors.PrimaryText.Dark,
                             Action = () => controller.FinishOnboarding(false),
                         }],
                     });
@@ -210,10 +210,10 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                             Title = text("Onboarding_Back"),
                             Style = "bordered",
                             // Source NativeForm.Bordered: Primary tint and label ink.
-                            TintLight = AppColors.Primary.Light,
-                            TintDark = AppColors.Primary.Dark,
-                            ForegroundLight = AppColors.Primary.Light,
-                            ForegroundDark = AppColors.Primary.Dark,
+                            TintLight = AppColors.PrimaryText.Light,
+                            TintDark = AppColors.PrimaryText.Dark,
+                            ForegroundLight = AppColors.PrimaryText.Light,
+                            ForegroundDark = AppColors.PrimaryText.Dark,
                             IsEnabled = !busy,
                             Action = controller.BackOnboardingStep,
                         }),
@@ -254,10 +254,10 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 Title = text("Nav_Logout"),
                 Symbol = "arrow.left.square",
                 // Source NativeForm.Action: Primary tint and label ink.
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
-                ForegroundLight = AppColors.Primary.Light,
-                ForegroundDark = AppColors.Primary.Dark,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
+                ForegroundLight = AppColors.PrimaryText.Light,
+                ForegroundDark = AppColors.PrimaryText.Dark,
                 IsEnabled = !busy,
                 Action = controller.SignOut,
             }],
@@ -303,8 +303,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 new AppSymbol(id + ".selected")
                 {
                     Name = "checkmark",
-                    ColorLight = AppColors.Primary.Light,
-                    ColorDark = AppColors.Primary.Dark,
+                    ColorLight = AppColors.PrimaryText.Light,
+                    ColorDark = AppColors.PrimaryText.Dark,
                     ImageScale = NextStyle.SourceImageScale,
                     Opacity = selected == language ? 1 : 0,
                     AccessibilityHidden = selected != language,
@@ -340,8 +340,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 new Picker("native.onboarding.minutes")
                 {
                     SystemFont = true,
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
                     Title = text("Onboarding_StudyDuration"),
                     Style = "menu",
                     IsEnabled = !busy,
@@ -364,8 +364,8 @@ internal sealed class OnboardingComponent(NextApplicationController controller) 
                 new Picker("native.onboarding.level")
                 {
                     SystemFont = true,
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
                     Title = text("Onboarding_TargetLevel"),
                     Style = "menu",
                     IsEnabled = !busy,

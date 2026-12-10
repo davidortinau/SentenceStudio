@@ -237,7 +237,7 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
                         Spacing = 6,
                         Children =
                         [
-                            NextStyle.Glyph(Id + "readonly.icon", "sparkles", AppColors.Primary),
+                            NextStyle.Glyph(Id + "readonly.icon", "sparkles", AppColors.PrimaryText),
                             style.Text(Id + "readonly.title", text("ResourceEdit_SmartResource"), SourceTextRole.Body1, NextTextTone.Primary),
                         ],
                     },
@@ -384,8 +384,8 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
         return new Picker(id)
         {
             SystemFont = true,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.PrimaryText.Light,
+            TintDark = AppColors.PrimaryText.Dark,
             Title = label,
             Style = "menu",
             IsEnabled = enabled,
@@ -535,8 +535,8 @@ internal sealed class ResourceFormComponent(NextApplicationController controller
             Title = title,
             Symbol = symbol ?? string.Empty,
             IsEnabled = enabled,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.PrimaryText.Light,
+            TintDark = AppColors.PrimaryText.Dark,
             Action = action,
         };
 

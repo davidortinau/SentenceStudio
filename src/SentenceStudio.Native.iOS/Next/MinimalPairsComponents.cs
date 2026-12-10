@@ -497,8 +497,8 @@ internal sealed class MinimalPairsCreateComponent(NextApplicationController cont
                     new AppSymbol(id + ".icon")
                     {
                         Name = "checkmark.circle.fill",
-                        ColorLight = AppColors.Primary.Light,
-                        ColorDark = AppColors.Primary.Dark,
+                        ColorLight = AppColors.PrimaryText.Light,
+                        ColorDark = AppColors.PrimaryText.Dark,
                         ImageScale = NextStyle.SourceImageScale,
                     },
                     controller.Style.Text(id, chosen.Target, SourceTextRole.Body1, NextTextTone.Primary,

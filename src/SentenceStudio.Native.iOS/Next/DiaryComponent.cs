@@ -264,8 +264,8 @@ internal sealed class DiaryComponent : Component, INextActivity, INextChildPageA
             right.Add(new AppSymbol($"{id}.feedback")
             {
                 Name = "sparkles",
-                ColorLight = AppColors.Primary.Light,
-                ColorDark = AppColors.Primary.Dark,
+                ColorLight = AppColors.PrimaryText.Light,
+                ColorDark = AppColors.PrimaryText.Dark,
                 ImageScale = NextStyle.SourceImageScale,
                 AccessibilityText = Text(NativeDiaryText.HasFeedback),
             });

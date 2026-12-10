@@ -162,12 +162,29 @@ public sealed class NativeNextSlice1FixContractTests
         var signIn = SourceSlice.From(Source("Next/SignInComponent.cs"), "new Toggle(NativeAccess.RememberMe)");
         Assert.Contains("TintLight = AppColors.Primary.Light,", SourceSlice.Between(signIn, "{", "Changed ="));
         var quiz = Source("Next/QuizSettingsComponent.cs");
+        // A menu's value is text on the surface, so it takes the readable primary; a switch's tint is a fill.
         foreach (var start in new[] { "new Picker(\"native.settings.quiz.voice-language\")",
-            "new Picker(\"native.settings.quiz.voice\")", "private Toggle Switch(" })
-            Assert.Contains("TintLight = AppColors.Primary.Light,", SourceSlice.Between(SourceSlice.From(quiz, start), "{", "Changed ="));
+            "new Picker(\"native.settings.quiz.voice\")" })
+            Assert.Contains("TintLight = AppColors.PrimaryText.Light,", SourceSlice.Between(SourceSlice.From(quiz, start), "{", "Changed ="));
+        Assert.Contains("TintLight = AppColors.Primary.Light,",
+            SourceSlice.Between(SourceSlice.From(quiz, "private Toggle Switch("), "{", "Changed ="));
         // Source QuizSettingsView.cs:58-68: the segmented direction picker has no tint.
         var direction = SourceSlice.From(quiz, "new Picker(\"native.settings.quiz.direction\")");
         Assert.DoesNotContain("TintLight", SourceSlice.Between(direction, "{", "Changed ="));
+    }
+
+    [Fact]
+    public void DarkThemeText_UsesTheReadablePrimaryNotTheFillPrimary()
+    {
+        // Sketchy and Flatly have a dark primary: the root tint (selected sidebar row, tab label,
+        // picker values) and the Primary text tone must not use it as text on a dark surface.
+        var style = Source("Next/NextStyle.cs");
+        Assert.Contains(".Tint(AppColors.PrimaryText.ToColor())", style);
+        Assert.DoesNotContain(".Tint(AppColors.Primary.ToColor())", style);
+        Assert.Contains("NextTextTone.Primary => AppColors.PrimaryText,", style);
+        Assert.Contains("NextTextTone.Primary => appearance.PrimaryText,", style);
+        var settings = Source("Next/SettingsPagesComponents.cs");
+        Assert.DoesNotContain("AppColors.Primary.Light, AppColors.Primary.Dark,", settings);
     }
 
     [Fact]

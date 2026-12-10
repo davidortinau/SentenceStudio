@@ -444,8 +444,8 @@ internal sealed class VocabularyListComponent(NextApplicationController controll
                     {
                         Name = selected ? "checkmark.circle.fill" : "circle",
                         ImageScale = NextStyle.SourceImageScale,
-                        ColorLight = AppColors.Primary.Light,
-                        ColorDark = AppColors.Primary.Dark,
+                        ColorLight = AppColors.PrimaryText.Light,
+                        ColorDark = AppColors.PrimaryText.Dark,
                         Size = 17 * style.TextScale,
                     },
                     new Surface(id + ".terms")

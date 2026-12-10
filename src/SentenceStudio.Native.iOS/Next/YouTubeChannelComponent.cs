@@ -126,8 +126,8 @@ internal sealed class YouTubeChannelComponent(NextApplicationController controll
         rows.Add(new Picker(Prefix + ".language")
         {
             SystemFont = true,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.PrimaryText.Light,
+            TintDark = AppColors.PrimaryText.Dark,
             Title = $"{text("ChannelDetail_Language")} *",
             Style = "menu",
             IsEnabled = editable,
@@ -138,8 +138,8 @@ internal sealed class YouTubeChannelComponent(NextApplicationController controll
         rows.Add(new Picker(Prefix + ".interval")
         {
             SystemFont = true,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.PrimaryText.Light,
+            TintDark = AppColors.PrimaryText.Dark,
             Title = text("ChannelDetail_CheckInterval"),
             Style = "menu",
             IsEnabled = editable,

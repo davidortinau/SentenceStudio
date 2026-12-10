@@ -48,7 +48,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         var root = child
             .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
             .ForegroundStyle(AppColors.Text.ToColor())
-            .Tint(AppColors.Primary.ToColor())
+            .Tint(AppColors.PrimaryText.ToColor())
             .Background(AppColors.Page.ToColor())
             .OnGeometryChange(size => widthChanged(size.Width));
         // Source SourceUiStyle.TextScale: plain text and system controls take the theme face at
@@ -566,8 +566,8 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
         double size = 0, string imageScale = "") => new(key)
     {
         Name = name,
-        ColorLight = (role ?? AppColors.Primary).Light,
-        ColorDark = (role ?? AppColors.Primary).Dark,
+        ColorLight = (role ?? AppColors.PrimaryText).Light,
+        ColorDark = (role ?? AppColors.PrimaryText).Dark,
         Size = size,
         ImageScale = imageScale,
     };
@@ -600,7 +600,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     {
         NextTextTone.Secondary => AppColors.Secondary,
         NextTextTone.Tertiary => AppColors.Tertiary,
-        NextTextTone.Primary => AppColors.Primary,
+        NextTextTone.Primary => AppColors.PrimaryText,
         NextTextTone.OnPrimary => AppColors.OnPrimary,
         NextTextTone.Success => AppColors.Success,
         NextTextTone.Danger => AppColors.Danger,
@@ -612,7 +612,7 @@ internal sealed class NextStyle(SourceUiAppearance appearance, double viewportWi
     {
         NextTextTone.Secondary => appearance.SecondaryText,
         NextTextTone.Tertiary => appearance.TertiaryText,
-        NextTextTone.Primary => appearance.Primary,
+        NextTextTone.Primary => appearance.PrimaryText,
         NextTextTone.OnPrimary => appearance.OnPrimary,
         NextTextTone.Success => appearance.Success,
         NextTextTone.Danger => appearance.Danger,

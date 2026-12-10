@@ -424,8 +424,8 @@ internal sealed class NextAppComponent : Component, IDisposable
             {
                 Title = title,
                 Symbol = symbol,
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
                 IsEnabled = enabled,
                 Action = action,
             },
@@ -789,8 +789,8 @@ internal sealed class NextAppComponent : Component, IDisposable
                             Title = text(_libraryFullScreen ? "Library_ExitFullScreen" : "Library_FullScreen"),
                             Symbol = _libraryFullScreen
                                 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                            TintLight = AppColors.Primary.Light,
-                            TintDark = AppColors.Primary.Dark,
+                            TintLight = AppColors.PrimaryText.Light,
+                            TintDark = AppColors.PrimaryText.Dark,
                             Action = () =>
                             {
                                 _libraryFullScreen = !_libraryFullScreen;
@@ -933,7 +933,7 @@ internal sealed class NextAppComponent : Component, IDisposable
                     lineLimit: 1)],
             });
         children.Add(selected
-            ? NextStyle.Glyph(id + ".chevron", "checkmark", AppColors.Primary, 15)
+            ? NextStyle.Glyph(id + ".chevron", "checkmark", AppColors.PrimaryText, 15)
             : NextStyle.Glyph(id + ".chevron", "chevron.right", AppColors.Secondary, 13));
         return new ActionButton(id)
         {
@@ -1084,7 +1084,7 @@ internal sealed class NextAppComponent : Component, IDisposable
                 Spacing = 12,
                 Children =
                 [
-                    NextStyle.Glyph(id + ".icon", "person.crop.circle.fill", AppColors.Primary, 40),
+                    NextStyle.Glyph(id + ".icon", "person.crop.circle.fill", AppColors.PrimaryText, 40),
                     new Surface(id + ".textbox")
                     {
                         Alignment = "leading",
@@ -1094,7 +1094,7 @@ internal sealed class NextAppComponent : Component, IDisposable
                     },
                     new Spacer(id + ".spacer"),
                     selected
-                        ? NextStyle.Glyph(id + ".chevron", "checkmark", AppColors.Primary, 15)
+                        ? NextStyle.Glyph(id + ".chevron", "checkmark", AppColors.PrimaryText, 15)
                         : NextStyle.Glyph(id + ".chevron", "chevron.right", AppColors.Secondary, 13),
                 ],
             }],

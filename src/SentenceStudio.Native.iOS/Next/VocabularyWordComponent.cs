@@ -236,16 +236,16 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
                         {
                             AccessibilityText = text("VocabWordEdit_PlayAudio"),
                             Style = "plain",
-                            TintLight = AppColors.Primary.Light,
-                            TintDark = AppColors.Primary.Dark,
+                            TintLight = AppColors.PrimaryText.Light,
+                            TintDark = AppColors.PrimaryText.Dark,
                             Children =
                             [
                                 new AppSymbol(Prefix + ".audio.symbol")
                                 {
                                     Name = state.PlayingAudio ? "speaker.wave.3.fill" : "speaker.wave.2",
                                     ImageScale = NextStyle.SourceImageScale,
-                                    ColorLight = AppColors.Primary.Light,
-                                    ColorDark = AppColors.Primary.Dark,
+                                    ColorLight = AppColors.PrimaryText.Light,
+                                    ColorDark = AppColors.PrimaryText.Dark,
                                 },
                             ],
                             IsEnabled = !state.PlayingAudio && !state.Saving
@@ -264,8 +264,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
             {
                 Title = text("VocabWordEdit_FindDuplicates"),
                 Symbol = "doc.on.doc",
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
                 IsEnabled = state.CanFindDuplicates,
                 Action = () => controller.RunVocabulary(browser.FindDuplicatesAsync),
             });
@@ -291,8 +291,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         yield return new ActionButton(Prefix + ".translation.check")
         {
             Title = text(nameKey),
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.PrimaryText.Light,
+            TintDark = AppColors.PrimaryText.Dark,
             // Source WithAccessibilityAnnouncement on the result notice.
             Announcement = message ?? string.Empty,
             AnnouncementRequest = _translationAnnouncer.Request(message),
@@ -363,8 +363,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         fields.Add(new Picker(Prefix + ".language")
         {
             SystemFont = true,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.PrimaryText.Light,
+            TintDark = AppColors.PrimaryText.Dark,
             Title = text("VocabWordEdit_Language"),
             Style = "menu",
             IsEnabled = !state.Saving,
@@ -388,8 +388,8 @@ internal sealed class VocabularyWordComponent(NextApplicationController controll
         fields.Add(new Picker(Prefix + ".type")
         {
             SystemFont = true,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.PrimaryText.Light,
+            TintDark = AppColors.PrimaryText.Dark,
             Title = text("NativeResources_TypeFilter"),
             Style = "menu",
             IsEnabled = !typeLocked,
