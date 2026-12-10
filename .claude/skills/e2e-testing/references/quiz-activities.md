@@ -151,8 +151,13 @@ Setting: Quiz settings, "Hide answer choices until I tap Show answers"
 | Direction | Before Show answers | After Show answers | Expected |
 |-----------|---------------------|--------------------|----------|
 | TargetToNative | target prompt (text and/or audio), option tiles empty and hidden from VoiceOver | native options | Learner recalls the meaning of the target word, then recognizes it; a tile tap shows the options and never grades |
-| NativeToTarget | native prompt, option tiles empty | target options | Learner recalls the target form before seeing it; the target form is on screen once shown and in feedback |
+| NativeToTarget, written choices (answer audio off) | native prompt, option tiles empty | target options written | Learner recalls the target form before seeing it; the written target form is on screen once shown and colored in feedback |
+| NativeToTarget, audio choices (answer audio playable) | native prompt, tiles empty, Play refused | letters A-D with Play, as without the setting (AF-Q03) | Learner recalls, then hears the target forms; feedback marks the correct letter, the options stay playable and the target form is not written |
+| NativeToTarget, answer audio failed | native prompt, tiles empty | target options written (text fallback) | As written choices |
 | Mixed | per turn as above | per turn | Each question starts hidden again |
+
+Photo prompt on or off does not change the hidden state: the photo or written prompt shows as
+without the setting, and only the options are hidden.
 
 Steps: turn the setting on, save, start the quiz. `native.quiz.choices.reveal` is on screen and
 the option text is not; tap it (or a tile) and the four options show; pick one and feedback

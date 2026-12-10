@@ -88,6 +88,51 @@ public sealed class NativeQuizHiddenChoicesTests
     }
 
     [Fact]
+    public async Task AudioChoices_HiddenRefusePlayback_ShownPlayTarget_FeedbackWritesTarget()
+    {
+        // Native prompt with playable answer audio: once shown, the tiles are letters with Play,
+        // as before this setting (AF-Q03); after the grade the correct letter is marked and every
+        // option can still be played.
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.QuizPreferences.DisplayDirection = "NativeToTarget";
+        fixture.QuizPreferences.UseTextPrompt = true;
+        fixture.QuizPreferences.UseAudioPrompt = true;
+        fixture.QuizPreferences.AutoPlayVocabAudio = false;
+        fixture.QuizPreferences.HideChoicesUntilRevealed = true;
+        fixture.Media.AudioAvailable = true;
+        var planId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
+        using var quiz = fixture.Quiz;
+        var question = await quiz.OpenAsync(
+            (await fixture.Dashboard.SelectAssignedQuizAsync(planId))!).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("MultipleChoice", question.Mode);
+        Assert.True(question.ChoicesHidden);
+        Assert.True(question.CanPlayAnswerAudio);
+        var playedBefore = fixture.Media.Played.Count;
+        var refused = await quiz.PlayAnswerChoiceAsync(0, question.TurnId!);
+        Assert.True(refused.ChoicesHidden);
+        Assert.Empty(refused.HeardAnswerChoiceIndices);
+        Assert.Equal(playedBefore, fixture.Media.Played.Count);
+
+        var shown = quiz.RevealChoices();
+        Assert.False(shown.ChoicesHidden);
+        Assert.True(shown.CanPlayAnswerAudio);
+        var played = await quiz.PlayAnswerChoiceAsync(1, shown.TurnId!);
+        Assert.Equal(1, Assert.Single(played.HeardAnswerChoiceIndices));
+        Assert.Equal(shown.Choices[1].Text, fixture.Media.Played[^1].Text);
+        Assert.Null(played.SelectedAnswer);
+
+        var feedback = await quiz.AnswerAsync(shown.Choices[0].Text);
+        Assert.Equal(NativePhase.Feedback, feedback.Phase);
+        Assert.False(feedback.ChoicesHidden);
+        Assert.True(feedback.CanPlayAnswerAudio);
+        var replayed = await quiz.PlayAnswerChoiceAsync(0, feedback.TurnId!);
+        Assert.Equal(NativePhase.Feedback, replayed.Phase);
+        Assert.Equal(shown.Choices[0].Text, fixture.Media.Played[^1].Text);
+    }
+
+    [Fact]
     public void Setting_IsSavedAndReadBack_OffByDefault()
     {
         using var fixture = new NativeSliceFixture();
