@@ -39,6 +39,7 @@ internal sealed partial class NextApplicationController
         if (_dashboardOwner == Auth.UserId)
             return;
         _dashboardOwner = Auth.UserId;
+        _dashboardPlanToast = null;
         Dashboard = new(NativePhase.Loading);
         Publish();
         Dashboard = await _dashboard.LoadAfterSignInAsync(_lifetime.Token);
@@ -157,11 +158,31 @@ internal sealed partial class NextApplicationController
     internal bool CanRegeneratePlan =>
         Dashboard.Mode == NativeDashboardMode.TodaysPlan && Dashboard.Phase == NativePhase.Ready && !IsBusy;
 
+    // Kept apart from Dashboard: a reload after the regenerate (sync) replaces the state.
+    private NativeMessage? _dashboardPlanToast;
+    private long _dashboardPlanToastClosedId;
+
+    /// <summary>What Regenerate Plan did (same plan, or a changed one), until its timer or a tap closes it.</summary>
+    internal NativeMessage? DashboardPlanToast =>
+        _dashboardPlanToast is { } toast && toast.Id > _dashboardPlanToastClosedId ? toast : null;
+
+    internal void CloseDashboardPlanToast(long id)
+    {
+        if (id <= _dashboardPlanToastClosedId)
+            return;
+        _dashboardPlanToastClosedId = id;
+        Publish();
+    }
+
     internal void RegeneratePlan()
     {
         if (_dashboard is null)
             return;
-        Run(async () => Dashboard = await _dashboard.RegenerateAsync(_lifetime.Token));
+        Run(async () =>
+        {
+            Dashboard = await _dashboard.RegenerateAsync(_lifetime.Token);
+            _dashboardPlanToast = Dashboard.PlanNotice;
+        });
     }
 
     internal void OpenPlanCard(string cardId)

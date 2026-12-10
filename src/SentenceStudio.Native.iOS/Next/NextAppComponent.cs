@@ -307,7 +307,9 @@ internal sealed class NextAppComponent : Component, IDisposable
         var shown = page is null ? 0 : child is null ? 1 : 2;
         return new NavigationStack("native.study.stack")
         {
-            Children = [ChooseOwnSheet(StudyToolbar(DashboardSections.Page(_controller, title)))],
+            Children = [ChooseOwnSheet(_controller.Style.MessageToast("native.dashboard.toast",
+                _controller.DashboardPlanToast, _controller.CloseDashboardPlanToast,
+                StudyToolbar(DashboardSections.Page(_controller, title))))],
             Path = page is null ? [] : child is null ? [page] : [page, child],
             // A refused pop (a save failure keeps the quiz open) keeps the page in the path,
             // and the next render shows it again.
