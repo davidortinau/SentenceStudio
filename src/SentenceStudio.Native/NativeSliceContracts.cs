@@ -63,6 +63,7 @@ public static class NativeText
     public const string QuizFreshWords = "VocabQuiz_FreshWords";
     public const string QuizNoFreshWords = "VocabQuiz_NoFreshWords";
     public const string QuizUnavailable = "VocabQuiz_LaunchUnavailable";
+    public const string CardRefused = "NativeDashboard_CardRefused";
     public const string Resume = "VocabQuiz_Resume";
     public const string StartFresh = "VocabQuiz_StartFresh";
     public const string ResumeUnavailable = "VocabQuiz_ResumeUnavailable";
@@ -260,6 +261,11 @@ public sealed record NativeDashboardState(
     /// <summary>The owner's current profile name, read on every load (source WelcomeMessage).</summary>
     public string? ProfileName { get; init; }
     public NativeChooseOwnState? ChooseOwn { get; init; }
+    /// <summary>
+    /// The plan card that could not be opened, set on a reloaded, ready plan so the screen says
+    /// so above the cards instead of replacing them with an error.
+    /// </summary>
+    public NativePlanCard? RefusedCard { get; init; }
 
     public ImmutableArray<TagInsightDto> StrugglingCategories =>
         Narrative?.VocabInsight?.StrugglingCategories

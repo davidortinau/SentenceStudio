@@ -218,6 +218,31 @@ public sealed partial class NativeDashboardPresenter(
         }
     }
 
+    /// <summary>
+    /// A plan card was refused (the plan changed, the row or skill is gone). While the active
+    /// owner is still the one that started the launch, today's plan is read again and stays on
+    /// screen with the refused card named in <see cref="NativeDashboardState.RefusedCard"/>.
+    /// An owner change returns the error that names the profile, which is then the real reason.
+    /// </summary>
+    public async Task<NativeDashboardState> ReloadAfterRefusedCardAsync(
+        NativePlanCard card, string launchOwner, string ownerChangedKey,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (!TryCurrentUser(out var owner) || owner != launchOwner)
+        {
+            logger.LogWarning("Native plan card {Activity} was refused because the active owner changed.",
+                card.Activity);
+            return SetState(new(NativePhase.Error, ErrorKey: ownerChangedKey));
+        }
+
+        logger.LogWarning("Native plan card {Activity} was refused; reloading today's plan.", card.Activity);
+        var state = await LoadAsync(cancellationToken);
+        return state.Phase == NativePhase.Ready
+            ? SetState(state with { RefusedCard = card }, owner)
+            : state;
+    }
+
     public async Task<NativeQuizLaunch?> SelectAssignedQuizAsync(
         string planItemId, CancellationToken cancellationToken = default)
     {
@@ -229,9 +254,16 @@ public sealed partial class NativeDashboardPresenter(
 
         using var lease = plans.ForOwner(userId);
         var plan = await lease.Service.GetTodayAsync(cancellationToken);
-        if (!TryCurrentUser(out var currentUser) || currentUser != userId
-            || plan is null)
+        if (!TryCurrentUser(out var currentUser) || currentUser != userId)
+        {
+            logger.LogWarning("Native quiz card launch refused: the active owner changed while it opened.");
             return null;
+        }
+        if (plan is null)
+        {
+            logger.LogWarning("Native quiz card launch refused: the owner has no plan for today.");
+            return null;
+        }
 
         var item = plan.Items.SingleOrDefault(card =>
             card.Id == planItemId && card.ActivityType == nameof(PlanActivityType.VocabularyReview));
@@ -239,7 +271,7 @@ public sealed partial class NativeDashboardPresenter(
             await ReconcileCompletedQuizSessionsAsync(userId, plan, cancellationToken);
         if (item is null)
         {
-            logger.LogWarning("Native quiz card launch refused an unavailable item.");
+            logger.LogWarning("Native quiz card launch refused: the card is not a vocabulary review in today's plan.");
             return null;
         }
 

@@ -28,15 +28,27 @@ public sealed class NativeActivityLaunchService(
 
         using var lease = plans.ForOwner(userId);
         var plan = await lease.Service.GetTodayAsync(cancellationToken);
-        if (!owner.IsActive(userId) || plan is null
-            || plan.GeneratedForDate != lease.LocalDate)
+        if (!owner.IsActive(userId))
+        {
+            logger.LogWarning("Native activity card launch refused: the active owner changed while it opened.");
             return null;
+        }
+        if (plan is null || plan.GeneratedForDate != lease.LocalDate)
+        {
+            logger.LogWarning("Native activity card launch refused: no plan for today's date.");
+            return null;
+        }
         var item = plan.Items.SingleOrDefault(card => card.Id == planItemId);
-        if (item is null
-            || !Enum.TryParse<PlanActivityType>(item.ActivityType, false, out var type)
+        if (item is null)
+        {
+            logger.LogWarning("Native activity card launch refused: the card is not in today's plan.");
+            return null;
+        }
+        if (!Enum.TryParse<PlanActivityType>(item.ActivityType, false, out var type)
             || NativeActivityCatalog.ForPlanType(type) is not { } definition)
         {
-            logger.LogWarning("Native activity card launch refused an unavailable or unimplemented item.");
+            logger.LogWarning("Native activity card launch refused: activity type {ActivityType} is not implemented.",
+                item.ActivityType);
             return null;
         }
 

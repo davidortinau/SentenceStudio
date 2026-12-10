@@ -368,6 +368,58 @@ public sealed class NativeDashboardProjectionTests
     }
 
     [Fact]
+    public async Task RefusedPlanCard_ReloadsThePlanAndKeepsItsCardsWithANoticeNamingTheCard()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1),
+            (nameof(PlanActivityType.Listening),
+                fixture.ResourceId(NativeSliceFixture.UserA), null, 10, 2));
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        var dashboard = fixture.Dashboard;
+        var plan = await dashboard.GenerateAsync();
+        var refused = plan.Cards[1];
+        // A card that is not a vocabulary review is a refusal of the quiz launch.
+        Assert.Null(await dashboard.SelectAssignedQuizAsync(refused.Id));
+
+        var state = await dashboard.ReloadAfterRefusedCardAsync(
+            refused, NativeSliceFixture.UserA, NativeText.QuizUnavailable);
+
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.Null(state.ErrorKey);
+        Assert.Equal(2, state.Cards.Length);
+        Assert.Equal(refused.Id, state.RefusedCard?.Id);
+        Assert.Equal(refused.Id, dashboard.State.RefusedCard?.Id);
+
+        // The next load is a fresh plan: the notice does not outlive the reload that follows it.
+        Assert.Null((await dashboard.LoadAsync()).RefusedCard);
+    }
+
+    [Fact]
+    public async Task RefusedPlanCard_AfterAnOwnerChangeKeepsTheActiveProfileError()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        await fixture.SeedAsync(NativeSliceFixture.UserB);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1));
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        var dashboard = fixture.Dashboard;
+        var plan = await dashboard.GenerateAsync();
+        fixture.Activate(NativeSliceFixture.UserB);
+
+        var state = await dashboard.ReloadAfterRefusedCardAsync(
+            plan.Cards[0], NativeSliceFixture.UserA, NativeText.QuizUnavailable);
+
+        Assert.Equal(NativePhase.Error, state.Phase);
+        Assert.Equal(NativeText.QuizUnavailable, state.ErrorKey);
+        Assert.Null(state.RefusedCard);
+    }
+
+    [Fact]
     public async Task PlanCardsAndProgress_UseOwnedResourceDataAndPersistedMinutes()
     {
         using var fixture = new NativeSliceFixture();

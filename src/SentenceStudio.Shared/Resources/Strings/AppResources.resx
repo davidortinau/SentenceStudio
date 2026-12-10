@@ -1126,6 +1126,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="NativeDashboard_ChooseOwnUnavailable" xml:space="preserve">
     <value>Activity choices could not be loaded. Try again.</value>
   </data>
+  <data name="NativeDashboard_CardRefused" xml:space="preserve">
+    <value>{0} could not be opened, so today's plan was reloaded. Choose a card to try again.</value>
+  </data>
   <data name="NativeDashboard_SelectionUnavailable" xml:space="preserve">
     <value>Some selected resources or skills are unavailable. Please select them again.</value>
   </data>

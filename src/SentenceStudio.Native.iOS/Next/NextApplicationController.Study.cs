@@ -2,6 +2,7 @@ using CoreFoundation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Services;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.iOS.Next;
@@ -173,21 +174,37 @@ internal sealed partial class NextApplicationController
         if (card.Activity != PlanActivityType.VocabularyReview)
         {
             if (NextActivities.Supports(card.Activity))
-                Run(() => OpenActivityCardAsync(cardId));
+            {
+                var activityOwner = LaunchOwner();
+                Run(() => OpenActivityCardAsync(card, activityOwner));
+            }
             return;
         }
+        var launchOwner = LaunchOwner();
         Run(async () =>
         {
             var launch = await _dashboard.SelectAssignedQuizAsync(cardId, _lifetime.Token);
             if (launch is null)
             {
-                Dashboard = Dashboard with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.QuizUnavailable };
+                await RecoverFromRefusedCardAsync(card, launchOwner, NativeText.QuizUnavailable);
                 return;
             }
             await StartQuizAsync(launch);
         });
     }
+
+    /// <summary>The active owner when a plan card is tapped; a refusal is judged against it.</summary>
+    private string LaunchOwner() =>
+        _services!.Provider.GetRequiredService<DeviceUserScopeProvider>().TryGetUserProfileId(out var owner)
+            ? owner : string.Empty;
+
+    /// <summary>
+    /// A plan card was refused: reload the plan and keep it on screen with a notice naming the
+    /// card. Only an owner change keeps the "active profile" error.
+    /// </summary>
+    private async Task RecoverFromRefusedCardAsync(NativePlanCard card, string launchOwner, string ownerChangedKey) =>
+        Dashboard = await _dashboard!.ReloadAfterRefusedCardAsync(
+            card, launchOwner, ownerChangedKey, _lifetime.Token);
 
     private async Task StartQuizAsync(NativeQuizLaunch launch)
     {

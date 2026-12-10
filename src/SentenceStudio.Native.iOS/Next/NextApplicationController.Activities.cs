@@ -95,16 +95,15 @@ internal sealed partial class NextApplicationController
     /// <summary>A new id for each activity, so a new page never reuses the old page's nodes.</summary>
     internal string ActivityHostId => $"native.activity.host.{_activitySequence}";
 
-    private async Task OpenActivityCardAsync(string cardId)
+    private async Task OpenActivityCardAsync(NativePlanCard card, string launchOwner)
     {
         if (_services is null)
             return;
         var launch = await _services.Provider.GetRequiredService<NativeActivityLaunchService>()
-            .FromPlanCardAsync(cardId, _lifetime.Token);
+            .FromPlanCardAsync(card.Id, _lifetime.Token);
         if (launch is null)
         {
-            Dashboard = Dashboard with {
-                Phase = NativePhase.Error, ErrorKey = NativeMatchingText.Unavailable };
+            await RecoverFromRefusedCardAsync(card, launchOwner, NativeMatchingText.Unavailable);
             return;
         }
         StartActivity(launch);

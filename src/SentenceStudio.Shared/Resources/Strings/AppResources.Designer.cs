@@ -9571,6 +9571,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} could not be opened, so today&apos;s plan was reloaded. Choose a card to try again..
+        /// </summary>
+        internal static string NativeDashboard_CardRefused {
+            get {
+                return ResourceManager.GetString("NativeDashboard_CardRefused", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Activity choices could not be loaded. Try again..
         /// </summary>
         internal static string NativeDashboard_ChooseOwnUnavailable {
