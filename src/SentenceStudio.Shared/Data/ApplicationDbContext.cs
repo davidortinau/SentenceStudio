@@ -54,6 +54,8 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Composite indexes use property names: an anonymous-type lambda builds an expression
+        // tree that the trimmer flags (IL2026) for NativeAOT.
         // Configure table names to match CoreSync expectations (singular)
         // Synced entities use string (GUID) PKs — tell EF not to auto-generate values
         modelBuilder.Entity<LearningResource>().ToTable("LearningResource").HasKey(e => e.Id);
@@ -112,18 +114,18 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         // owner-scoped list query is a single index range scan.
         modelBuilder.Entity<Conversation>().Property(e => e.UserProfileId).IsRequired(false);
         modelBuilder.Entity<Conversation>().HasIndex(e => e.UserProfileId);
-        modelBuilder.Entity<Conversation>().HasIndex(e => new { e.UserProfileId, e.CreatedAt });
+        modelBuilder.Entity<Conversation>().HasIndex(nameof(Conversation.UserProfileId), nameof(Conversation.CreatedAt));
 
         modelBuilder.Entity<ConversationChunk>().ToTable("ConversationChunk").HasKey(e => e.Id);
         modelBuilder.Entity<ConversationChunk>().Property(e => e.Id).ValueGeneratedNever();
         modelBuilder.Entity<ConversationChunk>().Property(e => e.UserProfileId).IsRequired(false);
         modelBuilder.Entity<ConversationChunk>().HasIndex(e => e.UserProfileId);
-        modelBuilder.Entity<ConversationChunk>().HasIndex(e => new { e.UserProfileId, e.ConversationId });
+        modelBuilder.Entity<ConversationChunk>().HasIndex(nameof(ConversationChunk.UserProfileId), nameof(ConversationChunk.ConversationId));
         
         modelBuilder.Entity<ResourceVocabularyMapping>().ToTable("ResourceVocabularyMapping").HasKey(e => e.Id);
         modelBuilder.Entity<ResourceVocabularyMapping>().Property(e => e.Id).ValueGeneratedNever();
         modelBuilder.Entity<ResourceVocabularyMapping>()
-            .HasIndex(e => new { e.ResourceId, e.VocabularyWordId });
+            .HasIndex(nameof(ResourceVocabularyMapping.ResourceId), nameof(ResourceVocabularyMapping.VocabularyWordId));
         modelBuilder.Entity<ResourceVocabularyMapping>()
             .HasIndex(e => e.VocabularyWordId);
         
@@ -156,7 +158,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         // Only one active row per (user, local-day, plan-item); archived rows
         // retain their original ids and progress when a plan is regenerated.
         modelBuilder.Entity<DailyPlanCompletion>()
-            .HasIndex(e => new { e.UserProfileId, e.Date, e.PlanItemId })
+            .HasIndex(nameof(DailyPlanCompletion.UserProfileId), nameof(DailyPlanCompletion.Date), nameof(DailyPlanCompletion.PlanItemId))
             .IsUnique()
             .HasFilter(isNpgsql ? "\"IsArchived\" = FALSE" : "\"IsArchived\" = 0");
 
@@ -175,7 +177,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .HasColumnType("date");
         }
         modelBuilder.Entity<DailyPlan>()
-            .HasIndex(e => new { e.UserProfileId, e.Date })
+            .HasIndex(nameof(DailyPlan.UserProfileId), nameof(DailyPlan.Date))
             .IsUnique();
 
         modelBuilder.Entity<UserActivity>().ToTable("UserActivity").HasKey(e => e.Id);
@@ -192,14 +194,14 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         // One diary entry per (user, day, language). Allows multi-language diaries later
         // without breaking the one-per-day-per-language rule.
         modelBuilder.Entity<DiaryEntry>()
-            .HasIndex(e => new { e.UserProfileId, e.EntryDate, e.Language })
+            .HasIndex(nameof(DiaryEntry.UserProfileId), nameof(DiaryEntry.EntryDate), nameof(DiaryEntry.Language))
             .IsUnique();
         
         // Non-synced entities (keep int auto-increment PKs)
         modelBuilder.Entity<StreamHistory>().ToTable("StreamHistory").HasKey(e => e.Id);
         modelBuilder.Entity<StreamHistory>().Property(e => e.Id).ValueGeneratedNever();
         modelBuilder.Entity<StreamHistory>().Property(e => e.UserProfileId).IsRequired(false);
-        modelBuilder.Entity<StreamHistory>().HasIndex(e => new { e.UserProfileId, e.CreatedAt });
+        modelBuilder.Entity<StreamHistory>().HasIndex(nameof(StreamHistory.UserProfileId), nameof(StreamHistory.CreatedAt));
         modelBuilder.Entity<Story>().ToTable("Story").HasKey(e => e.Id);
         modelBuilder.Entity<GradeResponse>().ToTable("GradeResponse").HasKey(e => e.Id);
         // Phase 3 (docs/sync-all-tables-plan.md): text IDs and an owner, so these rows sync.
@@ -222,9 +224,9 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<ActivitySession>().ToTable("ActivitySession").HasKey(e => e.Id);
         modelBuilder.Entity<ActivitySession>().Property(e => e.Id).ValueGeneratedNever();
         modelBuilder.Entity<ActivitySession>().Property(e => e.Status).HasConversion<string>();
-        modelBuilder.Entity<ActivitySession>().HasIndex(e => new { e.UserId, e.ActivityType, e.Status });
+        modelBuilder.Entity<ActivitySession>().HasIndex(nameof(ActivitySession.UserId), nameof(ActivitySession.ActivityType), nameof(ActivitySession.Status));
         modelBuilder.Entity<ActivitySession>()
-            .HasIndex(e => new { e.UserId, e.ActivityType, e.LaunchContextKey })
+            .HasIndex(nameof(ActivitySession.UserId), nameof(ActivitySession.ActivityType), nameof(ActivitySession.LaunchContextKey))
             .IsUnique()
             .HasFilter("\"Status\" = 'InProgress'");
         modelBuilder.Entity<ConversationMemoryState>().ToTable("ConversationMemoryState").HasKey(e => e.Id);
@@ -299,7 +301,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         // Index for channel polling: find active channels due for check
         modelBuilder.Entity<MonitoredChannel>()
-            .HasIndex(mc => new { mc.IsActive, mc.LastCheckedAt });
+            .HasIndex(nameof(MonitoredChannel.IsActive), nameof(MonitoredChannel.LastCheckedAt));
 
         // WordAssociationScore — string GUID PK, not synced but uses GUIDs for consistency
         modelBuilder.Entity<WordAssociationScore>().ToTable("WordAssociationScore").HasKey(e => e.Id);
@@ -307,7 +309,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         // Create unique constraint to ensure one progress record per vocabulary word per user
         modelBuilder.Entity<VocabularyProgress>()
-            .HasIndex(vp => new { vp.VocabularyWordId, vp.UserId })
+            .HasIndex(nameof(VocabularyProgress.VocabularyWordId), nameof(VocabularyProgress.UserId))
             .IsUnique();
 
         // Configure many-to-many relationship between LearningResource and VocabularyWord
@@ -347,7 +349,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         // Unique constraint to prevent duplicate pairs (normalized order)
         modelBuilder.Entity<MinimalPair>()
-            .HasIndex(mp => new { mp.UserId, mp.VocabularyWordAId, mp.VocabularyWordBId })
+            .HasIndex(nameof(MinimalPair.UserId), nameof(MinimalPair.VocabularyWordAId), nameof(MinimalPair.VocabularyWordBId))
             .IsUnique();
 
         // Configure MinimalPairAttempt relationships
@@ -377,10 +379,10 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         // Indexes for efficient queries
         modelBuilder.Entity<MinimalPairAttempt>()
-            .HasIndex(mpa => new { mpa.PairId, mpa.CreatedAt });
+            .HasIndex(nameof(MinimalPairAttempt.PairId), nameof(MinimalPairAttempt.CreatedAt));
 
         modelBuilder.Entity<MinimalPairAttempt>()
-            .HasIndex(mpa => new { mpa.SessionId, mpa.SequenceNumber });
+            .HasIndex(nameof(MinimalPairAttempt.SessionId), nameof(MinimalPairAttempt.SequenceNumber));
 
         // RefreshToken and ASP.NET Identity belong to the PostgreSQL server model.
 #if IOS || ANDROID || MACCATALYST || MACOS
@@ -424,7 +426,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         
         // Unique constraint: one constituent link per phrase-constituent pair
         modelBuilder.Entity<PhraseConstituent>()
-            .HasIndex(pc => new { pc.PhraseWordId, pc.ConstituentWordId })
+            .HasIndex(nameof(PhraseConstituent.PhraseWordId), nameof(PhraseConstituent.ConstituentWordId))
             .IsUnique();
 
         // NumberDrill entities configuration (Phase 1 — MVP)
@@ -446,7 +448,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<NumberMasteryProgress>().HasIndex(e => e.UserProfileId);
         modelBuilder.Entity<NumberMasteryProgress>().Property(e => e.System).HasConversion<string>();
         modelBuilder.Entity<NumberMasteryProgress>()
-            .HasIndex(e => new { e.UserProfileId, e.LanguageCode, e.ContextCode, e.CounterId, e.System, e.Bucket })
+            .HasIndex(nameof(NumberMasteryProgress.UserProfileId), nameof(NumberMasteryProgress.LanguageCode), nameof(NumberMasteryProgress.ContextCode), nameof(NumberMasteryProgress.CounterId), nameof(NumberMasteryProgress.System), nameof(NumberMasteryProgress.Bucket))
             .IsUnique();
 
         modelBuilder.Entity<NumberAttempt>().ToTable("NumberAttempt").HasKey(e => e.Id);
@@ -463,7 +465,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<VocabularyLookup>().Property(e => e.ResourceId).IsRequired(false);
         modelBuilder.Entity<VocabularyLookup>().Ignore(e => e.TargetTerm);
         modelBuilder.Entity<VocabularyLookup>().Ignore(e => e.NativeTerm);
-        modelBuilder.Entity<VocabularyLookup>().HasIndex(e => new { e.UserProfileId, e.LastLookedUpAt });
+        modelBuilder.Entity<VocabularyLookup>().HasIndex(nameof(VocabularyLookup.UserProfileId), nameof(VocabularyLookup.LastLookedUpAt));
 
         // Duplicate decisions (docs/duplicate-merge-ai-plan.md): owner-scoped and synced. The ID
         // is derived from owner, kind, term and copies (SyncIds.VocabularyDuplicateDecision); the
@@ -473,7 +475,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<VocabularyDuplicateDecision>().Property(e => e.Kind).HasConversion<string>();
         modelBuilder.Entity<VocabularyDuplicateDecision>().Property(e => e.DecidedBy).HasConversion<string>();
         modelBuilder.Entity<VocabularyDuplicateDecision>().Ignore(e => e.CopyIdList);
-        modelBuilder.Entity<VocabularyDuplicateDecision>().HasIndex(e => new { e.UserProfileId, e.TermKey });
+        modelBuilder.Entity<VocabularyDuplicateDecision>().HasIndex(nameof(VocabularyDuplicateDecision.UserProfileId), nameof(VocabularyDuplicateDecision.TermKey));
 
         // Ignore entities that shouldn't be in the database
         modelBuilder.Ignore<Reply>();

@@ -175,6 +175,14 @@ public sealed class NativeProductionSyncInterleavingTests
             CancellationToken cancellationToken) =>
             inner.FindAsync(userId, launchContextKey, turnId, cancellationToken);
 
+        // Bound at run time so this file builds without the fix, whose port adds this method
+        // (docs/admin-feedback-fix.md, "The proof").
+        public Task<IReadOnlySet<string>> FindAnsweredWordIdsAsync(
+            string userId, string launchContextKey, string sourceSessionId,
+            CancellationToken cancellationToken) =>
+            ((dynamic)inner).FindAnsweredWordIdsAsync(
+                userId, launchContextKey, sourceSessionId, cancellationToken);
+
         public async Task<NativeQuizCommitReceipt> CommitAsync(
             string userId, string launchContextKey, string turnId,
             VocabularyAttempt attempt, CancellationToken cancellationToken)

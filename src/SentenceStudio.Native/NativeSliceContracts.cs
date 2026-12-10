@@ -141,6 +141,15 @@ public enum NativePasswordRecoveryOutcome
 public sealed record NativePasswordRecoveryResult(
     NativePasswordRecoveryOutcome Outcome, string? ErrorKey = null);
 
+/// <summary>
+/// The result of Delete My Account. <see cref="AuthState"/> is the presenter state after the
+/// request: Sign In when the account is deleted, unchanged when the server refused it.
+/// <see cref="FailureDetailKey"/> is the resource key for the server's reason for a refused
+/// delete, when it is one of the known reasons.
+/// </summary>
+public sealed record NativeAccountDeletionResult(
+    bool Deleted, NativeAuthState AuthState, string? FailureDetailKey = null);
+
 public sealed record NativeOnboardingDraft(
     string Name, string NativeLanguage, string TargetLanguage,
     int PreferredSessionMinutes = 15, string TargetCefrLevel = "A2");

@@ -5,8 +5,7 @@
       "CS0618": 1,
       "CS8524": 3,
       "CS8604": 1,
-      "CS8625": 1,
-      "EF1003": 1
+      "CS8625": 1
     },
     "SentenceStudio.Shared": {
       "AsyncFixer02": 3,
@@ -55,8 +54,7 @@
       "CS0618": 1,
       "CS8524": 3,
       "CS8604": 1,
-      "CS8625": 1,
-      "EF1003": 1
+      "CS8625": 1
     },
     "SentenceStudio.Shared": {
       "AsyncFixer02": 3,
@@ -96,14 +94,13 @@
       "CS8625": 6
     },
     "SentenceStudio.UI": {
-      "BL0016": 38,
+      "BL0016": 1,
       "CS0162": 3,
       "CS0618": 7,
       "CS4014": 2
     },
     "SentenceStudio.WebApp": {
-      "BL0013": 2,
-      "BL0016": 2
+      "BL0013": 2
     }
   }
 }

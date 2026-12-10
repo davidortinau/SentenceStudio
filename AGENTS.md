@@ -101,21 +101,27 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - Work on a branch. Code review before every push, its findings fixed. Push only after the
   Captain approves. "Merge to main" or "ship it" means merge directly to `main`, no PR unless
   asked; autonomous issue work delivers through a PR.
+- Start work from current `origin/main`, and when your branch merges move its checkout off it:
+  `git fetch origin`, then `git switch --no-overwrite-ignore` with `--detach origin/main` or
+  `-c <branch> origin/main` (the option stops git replacing an ignored local file that main now
+  tracks). When the session-start warning (`scripts/checkout-currency-hint.sh`) says a
+  checkout's rule files are behind, tell the Captain and follow the rules as they are on
+  `origin/main`; move or merge that checkout only when he asks.
 - Never rewrite history, force-push, amend, discard uncommitted changes, or use a bare
   `git stash` (denied in `.claude/settings.json`).
 
 ## Build, run and verify
 
-- Check the SDK once per session (`global.json`, `dotnet --list-sdks`, `dotnet workload list`;
-  `.squad/skills/dotnet-sdk-detection/SKILL.md` if anything is unexpected). The local
+- Check the SDK once per session (`dotnet --list-sdks`, `dotnet workload list`, and `global.json`
+  if one exists; `.squad/skills/dotnet-sdk-detection/SKILL.md` if anything is unexpected). A local
   `global.json` is developer-specific; never replace it.
 - Server and shared code is `net10.0`; WebApp and native follow their project files. Minimums:
   Android API 36, iOS 26, macOS 26. Name the real project and target framework in builds; no
   concurrent builds that share outputs.
 - Native heads: simulator before a device, verify app ID, process, binary and visible state, act
   through stable IDs and confirm the state changed. WebApp: through Aspire with isolated database
-  and storage, driven with Playwright. Old MAUI heads: reference capture only
-  (`maui-devflow-debug`).
+  and storage, driven with Playwright (in the Copilot App, its Canvas browser first). Old MAUI
+  heads: reference capture only (`maui-devflow-debug`).
 - **Devices** (Duotopia, the Pixel 5, the Captain's Mac) are production: never uninstall, clear, reset or
   replace their apps without his permission in that turn. The macOS proof uses a separate Debug
   bundle ID and sandbox.
@@ -141,8 +147,7 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - **Owner scoping:** every read, write, sync, export, media, preference, history, Sam and
   background operation resolves the owner from the trusted user scope, and passes the active
   user ID. An absent owner means no data and no write, logged; never an unfiltered query, never a
-  guessed owner. Prove two-user isolation with real database tests. No automatic orphan recovery
-  without reading `.squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md`.
+  guessed owner. Prove two-user isolation with real database tests.
 - **Migrations:** a shared schema change has both PostgreSQL and SQLite migrations
   (`.squad/skills/ef-dual-provider-migrations/SKILL.md`, `scripts/validate-migration-attributes.sh`,
   `scripts/validate-mobile-migrations.sh`), proven in `__EFMigrationsHistory` on scratch SQLite.

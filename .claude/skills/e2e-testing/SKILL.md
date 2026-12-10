@@ -1,16 +1,11 @@
 ---
 name: e2e-testing
 description: >
-  End-to-end testing and verification for SentenceStudio. USE THIS SKILL whenever the user says
-  "test", "verify", "check", "validate", "confirm it works", "smoke test", "run the app and check",
-  "does it work", "try it", "make sure", or any variation of testing a feature or fix in a running app.
-  Also use after EVERY bug fix or feature implementation as a mandatory final verification step — even
-  if you think a build check is enough. Covers: launching via Aspire, interacting with Playwright (webapp)
-  or Ailoha (replacement native heads) or maui-devflow-debug (reference MAUI heads),
-  verifying UI state, checking database records, and reading structured logs.
-  If someone asks you to test anything in this app, or to verify a fix works, or to run a smoke test,
-  or to check that CRUD operations work, or to confirm audio/quiz/import/activity features behave correctly
-  — this is the skill to use. Do NOT skip this skill when verification is needed.
+  End-to-end testing and verification of SentenceStudio in a running app. Use when the user asks to
+  test, verify or smoke-test a feature or fix, and as the final verification step after every bug fix
+  or feature implementation, where a passing build is not enough. Covers: launching via Aspire,
+  interacting with Playwright (webapp) or Ailoha (replacement native heads) or maui-devflow-debug
+  (reference MAUI heads), verifying UI state, checking database records, and reading structured logs.
 ---
 
 # E2E Testing
@@ -27,9 +22,10 @@ The rule is simple: **if you changed it, you test it**.
 
 ## Testing Platforms
 
-For the replacement app, use the native checkout's `AGENTS.md` and the
-current rebuild session's persistent `files/native-platform-rebuild.json`
-state matrix. Runtime checks must
+For the replacement app, use the native checkout's `AGENTS.md` and the rebuild
+plan's state matrix: `native-platform-rebuild.json` in the current rebuild
+session's persistent `files/` folder (Copilot session state, outside the
+repository). Runtime checks must
 exercise **actual SwiftUI-rendered** iOS screens/navigation and **actual
 Jetpack Compose-rendered** Android screens/navigation. A `SwiftView` declaration
 translated to UIKit, a SwiftUI host around UIKit content, a UIKit navigation
@@ -111,27 +107,23 @@ lsof -nP -iTCP:7071 -sTCP:LISTEN
 
 - **Something is listening and you are an agent:** do not restart it and do not test against it.
   You need a **separately materialized project path** (a different worktree or full clone
-  supplied by the session/workspace system -- NOT this worktree). From that separate path:
+  supplied by the session/workspace system -- NOT this worktree). From that separate path, start
+  a stack of your own:
   ```bash
-  # 1. Clone the volume (run from anywhere)
-  scripts/clone-local-db-volume.sh --source <established> \
-    --destination sentencestudio-agent-<task>-db-data \
-    --database sentencestudio --username <db-user> --verify --verify-table '"UserProfile"'
-
-  # 2. Configure the SEPARATE project path's user secrets
-  dotnet user-secrets set "LocalDb:DataVolume" "sentencestudio-agent-<task>-db-data" \
-    --project <SEPARATE_PATH>/src/SentenceStudio.AppHost
-
-  # 3. Start from the SEPARATE path (never from this worktree's AppHost path)
-  cd <SEPARATE_PATH>/src/SentenceStudio.AppHost
-  ASPNETCORE_URLS='https://localhost:7171' aspire run
-
-  # 4. Mandatory post-recovery gate
-  scripts/post-aspire-restore.sh --expected-volume sentencestudio-agent-<task>-db-data
+  scripts/session-stack.sh up      # own database, cache, storage and ports; waits for the API and
+                                   # the web app, then prints API=<address> and WEBAPP=<address>
+  scripts/session-stack.sh urls    # prints the two addresses again
+  scripts/session-stack.sh down    # stops it and removes only the containers and volumes it made
   ```
+  It starts on an empty database with the local test accounts seeded
+  (`docs/local-dev-test-accounts.md`); voice, Sam and the other AI features do not work on it. Use
+  the `WEBAPP` address it prints wherever this skill says `https://localhost:7071`. For a test
+  that needs a copy of real data, follow "Safe agent E2E sequence" in
+  `docs/local-dev-database-volumes.md` instead (clone the volume, run on the clone).
   ```
   UNSAFE - DO NOT RUN from the same path as a live AppHost:
-  aspire run --isolated   # does NOT provide path isolation
+  aspire run --isolated          # does NOT provide path isolation
+  scripts/session-stack.sh up    # starts with --isolated, so the same holds
   ```
 - **Nothing is listening:** start normally.
 
@@ -204,12 +196,13 @@ See [webapp-gotchas.md](references/webapp-gotchas.md) for the full DB verificati
 Stop **only the stack you started**. If you started an isolated agent stack, stop that one and
 leave the human's `https://localhost:7071` running.
 
-## Native App Testing Workflow
+## MAUI Reference Head Workflow
 
-Use the **maui-devflow-debug** skill for native testing. Key commands:
+For the old MAUI heads (reference capture only), use the **maui-devflow-debug** skill. The
+replacement native heads are driven through Ailoha, as Testing Platforms says. Key commands:
 
 ```bash
-# Build and run the macOS head (preferred native surface)
+# Build and run the MAUI macOS head
 dotnet run -f net11.0-macos --project src/SentenceStudio.MacOS/SentenceStudio.MacOS.csproj
 
 # Verify integration health, then wait for the agent
@@ -281,7 +274,7 @@ Click any 🔊 button and verify:
 2. Button returns to normal (playback complete)
 3. No errors in browser console or Aspire logs
 
-On webapp, audio uses JS interop (`audioInterop.js`). On native, it uses `Plugin.Maui.Audio`.
+On webapp, audio uses JS interop (`audioInterop.js`). On the MAUI heads, it uses `Plugin.Maui.Audio`.
 
 ### AI calls succeed through Aspire
 
@@ -321,9 +314,11 @@ The deploy command succeeds when files are uploaded. It does NOT verify:
 - Environment variables and secrets are configured
 - The specific change you deployed actually works
 
-### No /health Endpoint Exists
+### The deployed API has no /health endpoint
 
-SentenceStudio has no dedicated health endpoint. Instead, the validation script uses a proxy health check:
+`/health` is mapped only in Development (the local Aspire stack answers it on
+`https://localhost:7012/health`); the deployed API does not expose it. The post-deploy validation
+script uses a proxy health check instead:
 
 ```bash
 # POST with bad credentials → 400 or 401 = app is alive and processing requests
@@ -371,13 +366,6 @@ var words = await context.VocabularyWords
     .ToListAsync();
 ```
 
-### Sync/Retagging Data Recovery
-
-When retagging user IDs (e.g., merging anonymous → authenticated user data):
-1. **Clear CoreSync tracking tables** after retagging — sync won't upload retagged data if the old tracking entries still exist
-2. Handle `UNIQUE` constraint conflicts — the target user may already have some of the same data
-3. Use the `DataRecoveryService` pattern: scan all user-scoped tables, retag orphans, handle conflicts gracefully
-
 ---
 
 ## Migration validation gate (REQUIRED before mobile deploy)
@@ -385,9 +373,11 @@ When retagging user IDs (e.g., merging anonymous → authenticated user data):
 **Any PR that adds or modifies an EF Core migration MUST pass `scripts/validate-mobile-migrations.sh` before the author can claim the work item complete.**
 
 This script:
-- Builds the Mac Catalyst Debug head
-- Launches it via `maui devflow`
-- Scans the first 15s of native logs for migration failures or schema sanity check errors
+- Builds the macOS Debug head (`net11.0-macos`)
+- Launches it on a disposable scratch database, never the live one, and confirms through
+  `maui devflow` that the attached agent is the build it launched
+- Checks the native logs for migration failures or schema sanity check errors, and
+  `__EFMigrationsHistory` for the latest migration going from pending to applied
 - Fails with exit code 1 if any migration errors are detected
 
 **If the script reports failures, FIX THE MIGRATION — do not deploy.** Schema integrity is non-negotiable.
@@ -397,10 +387,7 @@ Run it from the repo root:
 bash scripts/validate-mobile-migrations.sh
 ```
 
-Expected output on success:
-```
-✅ Mobile migrations validated on net10.0-maccatalyst — no errors found
-```
+On success it prints `Migration validation passed on <target framework>.` and exits 0.
 
 On failure, the script will print the full native log showing the error context. Common failure modes:
 - `SQLite Error X: 'near "ALTER": syntax error'` — migration uses unsupported SQLite operation

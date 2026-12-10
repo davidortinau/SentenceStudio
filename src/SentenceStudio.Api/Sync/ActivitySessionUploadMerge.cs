@@ -23,7 +23,7 @@ namespace SentenceStudio.Api.Sync;
 internal static class ActivitySessionUploadMerge
 {
     public const string Table = "ActivitySession";
-    private const string OwnerColumn = "UserId";
+    internal const string OwnerColumn = "UserId";
 
     /// <summary>Which copy of each run row wins, and the records of the other runs to keep.</summary>
     public sealed record RunPlan(LatestCopyUploadMerge.Plan Copies, IReadOnlyList<ActivitySession> Records)

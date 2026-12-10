@@ -25,7 +25,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
 {
     internal const string ReceiptActivityType = ActivitySessionTypes.NativeAttemptReceipt;
     private const string QuizSessionActivityType = ActivitySessionTypes.VocabularyReview;
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = NativeJson.Web;
 
     public async Task<NativeQuizCommitReceipt?> FindAsync(
         string userId, string launchContextKey, string turnId,
@@ -50,6 +50,65 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         return existing?.Receipt;
     }
 
+    public async Task<IReadOnlySet<string>> FindAnsweredWordIdsAsync(
+        string userId, string launchContextKey, string sourceSessionId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(launchContextKey)
+            || string.IsNullOrWhiteSpace(sourceSessionId))
+            throw new ArgumentException(
+                "A quiz receipt read needs an owner, a launch context and a run.");
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        RequireSqlite(db);
+        NativeQuizOwnerGuard.RequireActiveOwner(
+            userId, userScope, preferences, cancellationToken);
+
+        // The run's row is reused by later runs of the same launch context, which restart its
+        // StartedAt; suspending and resuming a run does not. Receipts written since that
+        // start are this run's, so words answered in an earlier run stay available.
+        var runStartedAt = await db.ActivitySessions.AsNoTracking()
+            .Where(row => row.Id == sourceSessionId && row.UserId == userId
+                && row.LaunchContextKey == launchContextKey)
+            .Select(row => (DateTime?)row.StartedAt)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (runStartedAt is null)
+            return new HashSet<string>(StringComparer.Ordinal);
+
+        // ReceiptKey is the JSON array [context, turn]: the context's own prefix matches
+        // only that context, never another one that starts with the same text.
+        var prefix = NativeJson.Serialize(new[] { launchContextKey }, JsonOptions)[..^1] + ",";
+        var states = await db.ActivitySessions.AsNoTracking()
+            .Where(row => row.UserId == userId && row.ActivityType == ReceiptActivityType
+                && row.LaunchContextKey.StartsWith(prefix)
+                && row.StartedAt >= runStartedAt)
+            .Select(row => row.StateJson)
+            .ToListAsync(cancellationToken);
+        var words = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var json in states)
+        {
+            StoredAttemptReceipt journal;
+            try
+            {
+                journal = NativeJson.Deserialize<StoredAttemptReceipt>(json, JsonOptions)
+                    ?? throw new JsonException("Quiz attempt receipt is empty.");
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException(
+                    "The persisted quiz attempt receipt is invalid.", ex);
+            }
+            if (journal.UserId == userId && journal.LaunchContextKey == launchContextKey
+                && journal.SourceSessionId == sourceSessionId)
+                words.Add(journal.Attempt?.VocabularyWordId
+                    ?? throw new InvalidOperationException("Quiz attempt receipt identity is invalid."));
+        }
+        NativeQuizOwnerGuard.RequireActiveOwner(
+            userId, userScope, preferences, cancellationToken);
+        return words;
+    }
+
     public async Task<NativeQuizCommitReceipt> CommitAsync(
         string userId, string launchContextKey, string turnId,
         VocabularyAttempt attempt, CancellationToken cancellationToken)
@@ -59,8 +118,8 @@ public sealed class NativeQuizAttemptCommitterAdapter(
 
         // VocabularyAttempt is mutable. Freeze every field before the first
         // await, and compare the entire payload against the persisted turn.
-        var frozenAttempt = JsonSerializer.Deserialize<VocabularyAttempt>(
-            JsonSerializer.Serialize(attempt, JsonOptions), JsonOptions)
+        var frozenAttempt = NativeJson.Deserialize<VocabularyAttempt>(
+            NativeJson.Serialize(attempt, JsonOptions), JsonOptions)
             ?? throw new InvalidOperationException("Quiz attempt could not be captured.");
         if (frozenAttempt.UserId != userId)
             throw new UnauthorizedAccessException("Quiz attempt belongs to another owner.");
@@ -157,7 +216,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
             UserId = userId,
             ActivityType = ReceiptActivityType,
             LaunchContextKey = ReceiptKey(launchContextKey, turnId),
-            StateJson = JsonSerializer.Serialize(journal, JsonOptions),
+            StateJson = NativeJson.Serialize(journal, JsonOptions),
             Status = ActivitySessionStatus.InProgress,
             StartedAt = nowUtc,
             UpdatedAt = nowUtc
@@ -218,7 +277,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         StoredAttemptReceipt journal;
         try
         {
-            journal = JsonSerializer.Deserialize<StoredAttemptReceipt>(
+            journal = NativeJson.Deserialize<StoredAttemptReceipt>(
                 row.StateJson, JsonOptions)
                 ?? throw new JsonException("Quiz attempt receipt is empty.");
         }
@@ -635,11 +694,11 @@ public sealed class NativeQuizAttemptCommitterAdapter(
     // JSON array escaping makes the pair injective even if a context contains
     // delimiters. The existing filtered unique index supplies the constraint.
     private static string ReceiptKey(string launchContextKey, string turnId) =>
-        JsonSerializer.Serialize(new[] { launchContextKey, turnId }, JsonOptions);
+        NativeJson.Serialize(new[] { launchContextKey, turnId }, JsonOptions);
 
     private static bool SameAttempt(VocabularyAttempt left, VocabularyAttempt right) =>
-        string.Equals(JsonSerializer.Serialize(left, JsonOptions),
-            JsonSerializer.Serialize(right, JsonOptions), StringComparison.Ordinal);
+        string.Equals(NativeJson.Serialize(left, JsonOptions),
+            NativeJson.Serialize(right, JsonOptions), StringComparison.Ordinal);
 
     private static bool ContextMatches(
         VocabularyLearningContext context, VocabularyAttempt attempt) =>
@@ -905,7 +964,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
     private sealed record VerifiedReceipt(
         NativeQuizCommitReceipt Receipt, StoredAttemptReceipt State);
 
-    private sealed record StoredAttemptReceipt
+    internal sealed record StoredAttemptReceipt
     {
         public StoredAttemptReceipt() { }
 

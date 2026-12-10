@@ -5,6 +5,8 @@ using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 
+using SentenceStudio.Native.Adapters;
+
 namespace SentenceStudio.Native.Notices;
 
 /// <summary>
@@ -81,7 +83,7 @@ public sealed class NativeNoticeCenter(
     /// <summary>Resolved conditions and events kept as history; the oldest go first.</summary>
     internal const int EarlierLimit = 30;
 
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = NativeJson.Web;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly object _gate = new();
     private string? _loadedOwner;
@@ -258,7 +260,7 @@ public sealed class NativeNoticeCenter(
             return _notices;
         try
         {
-            var rows = JsonSerializer.Deserialize<StoredNotice[]>(stored, JsonOptions) ?? [];
+            var rows = NativeJson.Deserialize<StoredNotice[]>(stored, JsonOptions) ?? [];
             _notices = Trim([.. rows.Where(row => !string.IsNullOrWhiteSpace(row.Key)
                     && !string.IsNullOrWhiteSpace(row.TitleKey)
                     && Enum.IsDefined(row.Kind) && Enum.IsDefined(row.Severity))
@@ -276,7 +278,7 @@ public sealed class NativeNoticeCenter(
     }
 
     private void Save(string owner, ImmutableArray<NativeNotice> notices) =>
-        preferences.Set(StoreKeyPrefix + owner, JsonSerializer.Serialize(
+        preferences.Set(StoreKeyPrefix + owner, NativeJson.Serialize(
             notices.Select(notice => new StoredNotice
             {
                 Key = notice.Key, Kind = notice.Kind, Severity = notice.Severity,
@@ -298,7 +300,7 @@ public sealed class NativeNoticeCenter(
         return false;
     }
 
-    private sealed class StoredNotice
+    internal sealed class StoredNotice
     {
         public string? Key { get; set; }
         public NativeNoticeKind Kind { get; set; }

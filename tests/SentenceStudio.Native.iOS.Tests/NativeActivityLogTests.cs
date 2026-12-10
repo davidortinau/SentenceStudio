@@ -267,20 +267,6 @@ public sealed class NativeActivityLogTests
     }
 
     [Fact]
-    public void ZeroMinuteDayViewChecksForRecordsBeforeRenderingRestOrStatus()
-    {
-        var path = Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS/Features/ActivityLog/ActivityLogView.cs"));
-        var view = File.ReadAllText(path);
-        Assert.Contains("day.Plans.Any(plan => plan.Items.Count > 0)", view);
-        Assert.Contains("if (!hasRecords)", view);
-        Assert.Contains("Views.Text($\"{count}/{total}\")", view);
-        Assert.Contains("ActivityLog_Rest", view);
-        Assert.Contains("native.activity-log.day.{day.Date:yyyyMMdd}", view);
-    }
-
-    [Fact]
     public async Task WeekHeadingUsesTheSameMondayToSundayDatesAsItsSevenSqliteCells()
     {
         using var fixture = new HistorySqlite();
@@ -349,32 +335,6 @@ public sealed class NativeActivityLogTests
         Assert.True(coordinator.State.HasMore);
         Assert.Null(coordinator.State.SelectedDay);
         Assert.Equal(beforeReads, await fixture.TotalChangesAsync());
-    }
-
-    [Fact]
-    public void NativeSourceCompositionKeepsOverflowSelectionAndUniformDayCells()
-    {
-        var root = Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS"));
-        var view = File.ReadAllText(Path.Combine(root,
-            "Features/ActivityLog/ActivityLogView.cs"));
-        var scene = File.ReadAllText(Path.Combine(root,
-            "App/ApplicationScene.ActivityLog.cs"));
-        Assert.Contains("Views.Menu(icon, buttons)", view);
-        Assert.Contains("Views.Label(text(\"More\"), \"ellipsis\")", view);
-        Assert.DoesNotContain("Views.Image(\"ellipsis.vertical\")", view);
-        Assert.Contains("\"checkmark.circle.fill\" : \"circle\"", view);
-        Assert.Contains("Views.Image(state.Filter == category", view);
-        Assert.Contains("row.Clear()", view);
-        Assert.DoesNotContain("indicator.Text =", view);
-        Assert.Contains("ActivityLogWeekHeader.Format(week, culture)", view);
-        Assert.Contains("placeholder.WithMinimumHeight(", view);
-        Assert.Contains("dot.WithRoundedSurface(", view);
-        Assert.Contains("Views.HStack(button)", view);
-        Assert.Contains("state.Weeks.Count == 0 && !state.HasMore", view);
-        Assert.Contains("text(\"ActivityLog_EmptyState\")", view);
-        Assert.DoesNotContain("NativeActivityLog_FilterEmpty", view);
-        Assert.Contains("ActivityLogView.Filters(state, _style", scene);
     }
 
     [Theory]

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ElevenLabs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -79,14 +80,14 @@ public sealed class NativeReadingAudioSource(
                     Stability = 0.5f,
                     SimilarityBoost = 0.75f,
                     Speed = 1.0f
-                }, cancellationToken);
+                }, NativeJson.Info<SynthesizeTimestampedRequest>(NativeJson.Web), cancellationToken);
             reachability?.RecordResponse();
             if (!reply.IsSuccessStatusCode)
             {
                 logger.LogWarning("Timestamped speech returned {Status}.", (int)reply.StatusCode);
                 return null;
             }
-            response = await reply.Content.ReadFromJsonAsync<SynthesizeTimestampedResponse>(cancellationToken);
+            response = await reply.Content.ReadFromJsonAsync(NativeJson.Info<SynthesizeTimestampedResponse>(NativeJson.Web), cancellationToken);
         }
         catch (HttpRequestException ex) when (ex.StatusCode is null)
         {
@@ -156,8 +157,8 @@ public sealed class NativeReadingAudioSource(
         {
             if (!File.Exists(audioPath) || !File.Exists(metaPath))
                 return null;
-            var meta = JsonSerializer.Deserialize<CacheMeta>(
-                await File.ReadAllTextAsync(metaPath, cancellationToken));
+            var meta = NativeJson.Deserialize<CacheMeta>(
+                await File.ReadAllTextAsync(metaPath, cancellationToken), NativeJson.Default);
             var bytes = await File.ReadAllBytesAsync(audioPath, cancellationToken);
             // A transcript edit invalidates the cached timings.
             if (meta is null || meta.Transcript != transcript || bytes.Length == 0)
@@ -165,7 +166,7 @@ public sealed class NativeReadingAudioSource(
             return new TimestampedAudio
             {
                 AudioData = bytes,
-                Characters = meta.Characters ?? [],
+                Characters = CacheMeta.FromCache(meta.Characters),
                 FullTranscript = transcript,
                 Duration = meta.Duration
             };
@@ -184,12 +185,12 @@ public sealed class NativeReadingAudioSource(
         {
             Directory.CreateDirectory(Path.GetDirectoryName(audioPath)!);
             await File.WriteAllBytesAsync(audioPath, audio.AudioData, cancellationToken);
-            await File.WriteAllTextAsync(metaPath, JsonSerializer.Serialize(new CacheMeta
+            await File.WriteAllTextAsync(metaPath, NativeJson.Serialize(new CacheMeta
             {
-                Characters = audio.Characters,
+                Characters = CacheMeta.ToCache(audio.Characters),
                 Duration = audio.Duration,
                 Transcript = audio.FullTranscript
-            }), cancellationToken);
+            }, NativeJson.Default), cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -198,11 +199,36 @@ public sealed class NativeReadingAudioSource(
         }
     }
 
-    private sealed class CacheMeta
+    internal sealed class CacheMeta
     {
-        public TimestampedTranscriptCharacter[]? Characters { get; set; }
+        public CachedCharacter[]? Characters { get; set; }
         public double Duration { get; set; }
         public string Transcript { get; set; } = string.Empty;
+
+        internal static CachedCharacter[] ToCache(TimestampedTranscriptCharacter[]? characters) =>
+            (characters ?? []).Select(c => new CachedCharacter
+            {
+                Character = c.Character,
+                StartTime = c.StartTime,
+                EndTime = c.EndTime
+            }).ToArray();
+
+        internal static TimestampedTranscriptCharacter[] FromCache(CachedCharacter[]? characters) =>
+            TimestampedSpeech.ToCharacters((characters ?? []).Select(c => (c.Character ?? string.Empty, c.StartTime, c.EndTime)));
+    }
+
+    // The ElevenLabs character type has private setters that the JSON source generator cannot set,
+    // so the cache file stores this copy. The property names match the earlier cache files.
+    internal sealed class CachedCharacter
+    {
+        [JsonPropertyName("character")]
+        public string? Character { get; set; }
+
+        [JsonPropertyName("character_start_times_seconds")]
+        public double StartTime { get; set; }
+
+        [JsonPropertyName("character_end_times_seconds")]
+        public double EndTime { get; set; }
     }
 }
 

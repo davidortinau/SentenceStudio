@@ -6268,15 +6268,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Details &gt;.
-        /// </summary>
-        internal static string Details {
-            get {
-                return ResourceManager.GetString("Details", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to AI feedback.
         /// </summary>
         internal static string Diary_AiFeedback {
@@ -9427,24 +9418,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to That did not work. Please try again. The details are kept in Notifications..
-        /// </summary>
-        internal static string NativeCommon_ActionFailed {
-            get {
-                return ResourceManager.GetString("NativeCommon_ActionFailed", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The connection was interrupted before that finished. Please try again..
-        /// </summary>
-        internal static string NativeCommon_ActionInterrupted {
-            get {
-                return ResourceManager.GetString("NativeCommon_ActionInterrupted", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to The connection was interrupted before this finished loading. Tap Retry to load it again..
         /// </summary>
         internal static string NativeCommon_ConnectionInterrupted {
@@ -9918,33 +9891,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeNotice_NeedsAttention {
             get {
                 return ResourceManager.GetString("NativeNotice_NeedsAttention", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The app did not expect this error: {0}. Trying again usually works. Nothing was sent anywhere..
-        /// </summary>
-        internal static string NativeNotice_ProblemBody {
-            get {
-                return ResourceManager.GetString("NativeNotice_ProblemBody", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Something went wrong.
-        /// </summary>
-        internal static string NativeNotice_ProblemTitle {
-            get {
-                return ResourceManager.GetString("NativeNotice_ProblemTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Something went wrong on Study.
-        /// </summary>
-        internal static string NativeNotice_StudyProblemTitle {
-            get {
-                return ResourceManager.GetString("NativeNotice_StudyProblemTitle", resourceCulture);
             }
         }
 
@@ -12546,6 +12492,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Profile_DeletionFailed {
             get {
                 return ResourceManager.GetString("Profile_DeletionFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The account could not be deleted because some data could not be erased. Nothing was removed. Please try again..
+        /// </summary>
+        internal static string Profile_DeletionNothingRemoved {
+            get {
+                return ResourceManager.GetString("Profile_DeletionNothingRemoved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The account could not be deleted because some data could not be erased. Part of your data has already been removed and cannot be restored. Please try again to finish removing the rest..
+        /// </summary>
+        internal static string Profile_DeletionPartlyRemoved {
+            get {
+                return ResourceManager.GetString("Profile_DeletionPartlyRemoved", resourceCulture);
             }
         }
 
@@ -18257,6 +18221,42 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Mastered through practice and verified.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipKnown {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipKnown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Marked as known by you.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipKnownByMark {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipKnownByMark", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Currently studying.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipLearning {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipLearning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not yet studied.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipUnknown {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipUnknown", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Strong.
         /// </summary>
         internal static string Vocabulary_Strong {
@@ -18676,6 +18676,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabWordEdit_LemmaPlaceholder {
             get {
                 return ResourceManager.GetString("VocabWordEdit_LemmaPlaceholder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The word was saved, but its resources or parts could not be updated. Save again to retry..
+        /// </summary>
+        internal static string VocabWordEdit_LinksNotUpdated {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_LinksNotUpdated", resourceCulture);
             }
         }
 

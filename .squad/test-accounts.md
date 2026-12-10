@@ -38,6 +38,19 @@ If a sim/environment has never been registered, Jayne creates this account via t
 
 ---
 
+## Onboarding accounts (isolated local stack only)
+
+Registered 2026-12 through the native app Register flow on the isolated Aspire stack, for the Onboarding captures. Approved by Captain. Not for other environments. The emails are malformed (a field kept text from an earlier attempt); keep them exactly as written. No password in this file.
+
+| Email | Display name | Registered from |
+|-------|--------------|-----------------|
+| `onboard-next@squad-onboard-next@sentencestudio.test.test.test` | Squad OnboardSquad Onboard | Next iOS head |
+| `squad-onboard-refiso@sentencestudio.test@sentencestudio.test@sentencestudio.testsentencestudio.test.test` | Squad Onboard Onboard | Old-bridge reference copy |
+
+Both stop at Onboarding (not finished; no starter content).
+
+---
+
 ## How to use
 
 When verifying a feature on a fresh environment:

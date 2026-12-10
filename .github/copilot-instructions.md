@@ -3,8 +3,8 @@
 ## Active native replacement instructions
 
 For work under `src/SentenceStudio.Native*/` and the replacement app, read
-`AGENTS.md` in the native checkout first. The MAUI/MauiReactor/DevFlow guidance
-below governs the **temporary reference heads**, not the new native heads.
+`AGENTS.md` at the repo root first ("Native UI"). The MAUI/MauiReactor/DevFlow guidance
+below governs the **MAUI heads**, which still ship, not the new native heads.
 Captain's 2026-10-03 directive is: "All SwiftUI for iOS is our goal. If
 anywhere we absolutely must use UIKit, raise that with me first for approval.
 The same goes for Jetpack Compose on Android. Revise the plan and whatever
@@ -29,26 +29,23 @@ You are working on a project that uses **Squad**, an AI team framework. When pic
 
 ## Required Reading: AGENTS.md
 
-**Before any code work**, read `AGENTS.md` at the repo root. It is the authoritative source for this project's conventions and is NOT auto-loaded into cloud Copilot Coding Agent sessions. It covers (non-exhaustive):
+**Before any code work**, read `AGENTS.md` at the repo root. It is the authoritative source for this project's conventions. Copilot may load it for you; read it either way. It covers (non-exhaustive):
 
-- **Project purpose**: SentenceStudio's primary purpose is dogfooding the .NET MAUI SDK — tooling friction takes priority over app features.
+- **Product direction and scope**: native heads replace the MAUI apps (SwiftUI on iOS and macOS, Jetpack Compose on Android); the MAUI apps still ship and the Blazor WebApp stays. Product behavior comes first: tooling friction preempts it only when it blocks the current work or has happened twice.
 - **Data preservation rules**: NEVER uninstall apps, drop databases, or wipe SecureStorage without explicit per-turn confirmation.
-- **Build & run commands**: `dotnet run -f net11.0-macos` for the desktop dev head (Captain's default — see "Preferred MAUI dev head" below); Mac Catalyst only when iOS-shaped behavior is being tested. MAUI heads target `net11.0-*`, Azure/server/Shared stay on `net10.0`. (Note: `dotnet build -t:Run` is obsolete as of .NET 11 Preview 4 — use `dotnet run`.)
+- **Build & run commands**: name the real project and target framework. Server and shared code is `net10.0`, the MAUI heads target `net11.0-*`, and the WebApp and native heads follow their project files. Native iOS builds and runs through `scripts/ios-build.sh` and `scripts/ios-sim.sh`; the WebApp runs through Aspire. When a MAUI desktop head is needed it is `net11.0-macos`, not Mac Catalyst (see "Preferred MAUI dev head" below). (Note: `dotnet build -t:Run` is obsolete as of .NET 11 Preview 4 — use `dotnet run`.)
 - **EF Core migrations**: dual-provider (PostgreSQL + SQLite). `dotnet ef migrations add` scaffolds only the PostgreSQL copy; the SQLite copy under `Migrations/Sqlite/` is hand-written and **MUST carry `[DbContext]` + `[Migration("<id>")]`** or it is silently skipped on mobile (shipped to devices twice). Never use raw SQL ALTER TABLE. Run `scripts/validate-migration-attributes.sh` (also CI-enforced) + `scripts/validate-mobile-migrations.sh` before shipping. See `.squad/skills/ef-dual-provider-migrations/SKILL.md`.
-- **MauiReactor conventions**: `.HEnd()` / `.VCenter()` / `.Center()` instead of `HorizontalOptions(LayoutOptions.End)`; `ThemeKey(MyTheme.*)` over inline styles; icons in `ApplicationTheme.Icons.cs`, never inline `FontImageSource`.
-- **Shell navigation**: `MauiControls.Shell.Current.GoToAsync(...)`, never `Navigation.PushAsync`.
-- **Validation gate**: every UI/behavior change must be validated by running the app end-to-end via the MAUI DevFlow skills (`maui-devflow-debug` for build/deploy/inspect/fix loops, `maui-devflow-onboard` for first-time setup, `maui-devflow-session-review` for friction reports) or the `e2e-testing` skill — "it builds" is not sufficient.
-- **No emoji in UI / code output / logs** — use Bootstrap icons or plain text.
+- **Validation gate**: every UI/behavior change must be validated by running the app end-to-end (the `e2e-testing` skill): native heads through Ailoha, the WebApp through Aspire with Playwright, the old MAUI heads for reference capture only (`maui-devflow-debug`) — "it builds" is not sufficient.
+- **No emoji in UI / code output / logs** — use Bootstrap icons or plain text. This one is a CI check on source (`scripts/validate-code-rules.py`), listed with the other gates in `docs/quality-gates.md`, where AGENTS.md sends you for what a build or CI enforces.
 
-If anything below conflicts with AGENTS.md, **AGENTS.md wins** — EXCEPT for the macOS-vs-Mac-Catalyst default; the section immediately below overrides AGENTS.md examples on that one point until AGENTS.md is updated.
+If anything below conflicts with AGENTS.md, **AGENTS.md wins**.
 
 ## Preferred MAUI dev head: macOS (AppKit), NOT Mac Catalyst
 
-**Captain has corrected this default 5+ times across distinct sessions** — most recently: *"don't use net11.0-maccatalyst, use net11.0-macos instead. I keep telling you that. Remember it."* Default to the macOS (AppKit) head for all desktop development unless Captain has explicitly asked for Mac Catalyst.
+**Captain has corrected this default 5+ times across distinct sessions** — most recently: *"don't use net11.0-maccatalyst, use net11.0-macos instead. I keep telling you that. Remember it."* Whenever a MAUI desktop head is needed (the MAUI apps still ship; AGENTS.md has a session run them for reference capture only), default to the macOS (AppKit) head unless Captain has explicitly asked for Mac Catalyst.
 
-- **Default desktop dev head**: `dotnet run -f net11.0-macos --project src/SentenceStudio.macOS/SentenceStudio.macOS.csproj`
+- **Default MAUI desktop head**: `dotnet run -f net11.0-macos --project src/SentenceStudio.MacOS/SentenceStudio.MacOS.csproj`
 - **Use Mac Catalyst only when**: the bug is iOS-shaped (touch gestures, SafeAreaEdges, Catalyst-specific entitlements) AND Captain has explicitly named that surface.
-- **AGENTS.md drift**: many examples in `AGENTS.md` still show `net10.0-maccatalyst` / `net11.0-maccatalyst` as the daily-dev surface. **This instruction overrides those examples** until AGENTS.md is updated.
 
 If you find yourself about to run `-f net11.0-maccatalyst` "to verify the fix" without Captain having named that surface — stop and use `-f net11.0-macos` instead.
 
@@ -114,7 +111,7 @@ Example: `squad/42-fix-login-validation`
 
 ## PR Guidelines
 
-**Interactive sessions: do NOT open PRs.** Captain is a solo developer who merges directly to `main`. When he says "merge to main" / "ship it" in a session he is driving, commit and merge straight into `main` — no PR, no `gh pr create`, no `create_pull_request` tool — then push. See AGENTS.md › "Git Workflow: Direct Merge to Main — No PRs". `main` CI runs on `push`, so nothing is lost. Open a PR only if Captain explicitly asks.
+**Interactive sessions: do NOT open PRs.** Captain is a solo developer who merges directly to `main`. When he says "merge to main" / "ship it" in a session he is driving, commit and merge straight into `main` — no PR, no `gh pr create`, no `create_pull_request` tool — then push. See AGENTS.md › "Git", which also asks for a branch, a code review with its findings fixed before the push, and a push only after Captain approves. `main` CI runs on `push`, so nothing is lost. Open a PR only if Captain explicitly asks.
 
 **The guidance below applies ONLY to autonomous cloud Coding Agent work on an assigned GitHub issue**, where a PR is the async delivery + review channel:
 
@@ -128,7 +125,7 @@ When opening a PR:
 
 Any factual claim that ends up in a PR description, GitHub issue body, commit message, changelog entry, or release note **must be verifiable from something you just read or ran**. This includes:
 
-- **Version numbers** — SDK versions, package versions, TFMs. Read `global.json`, the `.csproj` `<TargetFramework>`, or run `dotnet --info`. Do NOT name a version because it "sounds right" or "is probably the current one".
+- **Version numbers** — SDK versions, package versions, TFMs. Read the `.csproj` `<TargetFramework>`, a `global.json` if one exists (none is committed), or run `dotnet --info`. Do NOT name a version because it "sounds right" or "is probably the current one".
 - **File paths and line numbers** — open the file and confirm before citing in a PR body.
 - **Behavior descriptions** — "this fixes X" claims must come from a test run, a logged repro, or a code-read; not a hunch.
 - **CI / workflow names** — confirm `.github/workflows/{name}.yml` exists before referencing it.
@@ -148,11 +145,11 @@ the merge. On non-local state backends, never write mutable state directly.
 
 ## Clarify the surface before investigating
 
-This solution spans Mac Catalyst, iOS, Android, Mac AppKit, the Blazor WebApp, and the ASP.NET Core API. Same C# code, very different runtime context — per-device SQLite vs. shared Postgres, `MauiPreferencesService` vs. singleton `WebPreferencesService`, single-user device vs. multi-tenant server.
+This solution spans the native iOS (SwiftUI) and Android (Compose) heads, the MAUI heads (Mac Catalyst, iOS, Android, Mac AppKit), the Blazor WebApp, and the ASP.NET Core API. Same C# code, very different runtime context — per-device SQLite vs. shared Postgres, `MauiPreferencesService` vs. singleton `WebPreferencesService`, single-user device vs. multi-tenant server.
 
-Before deep investigation of any reported bug, **confirm which surface the user actually hit** (Mac Catalyst Debug? iOS on DX24? Production WebApp? Aspire-local API?). Asking one clarifying question up front is cheaper than reproducing in the wrong environment for 30 turns. If the user already named the surface (e.g. "production"), do not start by reproducing locally on the device head — the failure modes don't overlap.
+Before deep investigation of any reported bug, **confirm which surface the user actually hit** (Mac Catalyst Debug? iOS on Duotopia? Production WebApp? Aspire-local API?). Asking one clarifying question up front is cheaper than reproducing in the wrong environment for 30 turns. If the user already named the surface (e.g. "production"), do not start by reproducing locally on the device head — the failure modes don't overlap.
 
-**Hard surface-lock rule (added after the Brot session, June 2026):** Once Captain names a surface — "production webapp", "iOS sim", "local Aspire", "DX24", "Mac AppKit" — that IS the surface. Do NOT silently switch to a different one because it's faster to instrument or because your tools work better there. Real failure patterns from that session:
+**Hard surface-lock rule (added after the Brot session, June 2026):** Once Captain names a surface — "production webapp", "iOS sim", "local Aspire", "Duotopia", "Mac AppKit" — that IS the surface. Do NOT silently switch to a different one because it's faster to instrument or because your tools work better there. Real failure patterns from that session:
 
 - Captain said *"Again, local env not production"* — agent kept investigating local Aspire because prod log access was harder. **Wrong.** Use prod-targeted diagnostics (query prod Postgres via the connection string, read Azure Container Apps logs, etc.).
 - Captain said *"I'm using the web app which is what I already told you"* — agent built Mac Catalyst to repro. **Wrong.** The webapp uses singleton `WebPreferencesService`; Mac Catalyst uses per-device `MauiPreferencesService` — multi-tenant bugs literally cannot manifest in the wrong head.
@@ -164,18 +161,10 @@ If the user-named surface is genuinely unreachable (e.g., production logs you do
 
 Do not run `dotnet build` against multiple projects in this solution back-to-back in parallel shells. Projects share generated ref assemblies (e.g. `ServiceDefaults.dll`) and concurrent writes trigger `MSB3026` / `MSB3883` file-lock errors that look like real build failures but are pure contention.
 
-Build options, in order of preference:
-1. Build the whole solution once: `dotnet build SentenceStudio.sln` (with the appropriate `-f` per the AGENTS.md TFM matrix when needed).
-2. Sequence per-project builds in a single shell with `&&`, never in parallel.
+How to build:
+1. One project at a time, named with its target framework, as AGENTS.md asks: `dotnet build src/{Project}/{Project}.csproj -f {tfm}`. CI builds per project too; nothing builds the solution file (`src/SentenceStudio.sln`).
+2. For several projects, sequence the builds in a single shell with `&&`, never in parallel.
 3. If you must run parallel `dotnet` invocations, target unrelated solutions only.
-
-## Known-failing test baseline
-
-The test suite has **one intentionally-failing test** documenting a known bug:
-
-- `tests/SentenceStudio.UnitTests/PlanGeneration/DeterministicPlanBuilderResourceSelectionTests.cs::ResourceUsed15DaysAgo_ShouldNotBeTreatedAsNeverUsed` — source comment line 117: `// Assert — THIS WILL LIKELY FAIL`. The deterministic plan builder's 14-day lookback window treats anything older as "never used" (`DaysSinceLastUse = 999`).
-
-**Baseline: 534/535 passing.** A 534-pass / 1-fail result is the expected baseline, not a regression. If you fix the underlying bug, also delete the `THIS WILL LIKELY FAIL` comment so the next agent doesn't get confused.
 
 ## Multi-tenant data scoping rule (NON-NEGOTIABLE)
 
@@ -211,10 +200,6 @@ Rules:
 - Never fall through to an unfiltered query.
 - Applies to read AND write paths: write methods with no active user should refuse, not create orphan rows.
 
-**DataRecoveryService gates (NON-NEGOTIABLE — see RCA `.squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md`):**
-- `DataRecoveryService.RecoverOrphanedDataAsync` must pass three safeguards before any UPDATE/DELETE runs: (1) email mismatch abort — orphan `UserProfile.Email` != new user's email means a different human, not a server-wipe recovery; (2) temporal sanity abort — orphan data older than the new account's `CreatedAt` by >1 day is temporally impossible (and if the new user's profile has not yet synced locally but orphan timestamps exist, this is also an ABORT — defense in depth); (3) first-run gate — per-user preference `_data_recovery_complete_{userId}="true"` makes the service one-shot per account. Email addresses in the abort warning log are masked (`dav***@ortinau.com`). If any safeguard fails, abort and log `[OrphanRecovery] ABORTED` at Warning.
-- Calling `RecoverOrphanedDataAsync` is additionally gated by the `enable_automatic_data_recovery` preference flag (default `false`) in `IdentityAuthService.StoreTokens`. Flip to `true` only after a confirmed server wipe.
-
 This rule applies to every repository, every method, every PR. If you're touching a repository, audit it before declaring the task done.
 
 ## Pre-completion checklist — the `Verified:` line
@@ -223,6 +208,7 @@ The global Copilot instructions already require a `Verified:` line on every task
 
 | Change type | What the `Verified:` line must name |
 |------------|--------------------------------------|
+| Native UI/behavior change (SwiftUI, Compose) | `Verified: built + ran the current binary on {simulator or emulator; for macOS the separate Debug proof app}, reached {screen}, acted through Ailoha, captured the tree or a screenshot, behavior matches expectation.` |
 | MAUI UI/behavior change | `Verified: built + ran on net11.0-macos, navigated to {page}, took screenshot, behavior matches expectation.` |
 | Webapp change | `Verified: built webapp, ran via aspire, opened https://localhost:{port}/{path}, behavior matches expectation.` |
 | API / data / repository change | `Verified: unit tests pass ({n}/{n}), and {specific repro of the code path against a real DB row}.` |

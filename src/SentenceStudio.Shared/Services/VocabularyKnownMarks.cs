@@ -40,7 +40,7 @@ public static class VocabularyKnownMarks
     public static void PracticeAgain(VocabularyProgress progress, DateTime at) =>
         Reopen(progress, VerificationStatus.Reopened, new VocabularyScoreReset(at, FromZero: false));
 
-    /// <summary>Start over: as Practice again, from a score of zero.</summary>
+    /// <summary>Start over: as Practice again, from a score of zero; due at once.</summary>
     public static void StartOver(VocabularyProgress progress, DateTime at) =>
         Reopen(progress, VerificationStatus.StartedOver, new VocabularyScoreReset(at, FromZero: true));
 
@@ -61,7 +61,8 @@ public static class VocabularyKnownMarks
 
     /// <summary>
     /// The numbers of a reset, the same live and in a replay: streaks to zero, the schedule back to
-    /// its start, and the score to zero (Start over) or typing level, due at once (Practice again).
+    /// its start, and the score to zero (Start over) or typing level (Practice again), due at once
+    /// either way. A null date would leave a practised word neither new (it has attempts) nor due.
     /// </summary>
     public static void ApplyReset(VocabularyProgress progress, VocabularyScoreReset reset)
     {
@@ -70,8 +71,17 @@ public static class VocabularyKnownMarks
         progress.ProductionInStreak = 0;
         progress.ReviewInterval = 1;
         progress.EaseFactor = 2.5f;
-        progress.NextReviewDate = reset.FromZero ? null : reset.At;
+        progress.NextReviewDate = DueAtOnce(reset.At);
     }
+
+    /// <summary>
+    /// The review date that makes a word due at once for every reader. Daily Review reads "due" as
+    /// a date at or before the start of the learner's local day (DueCutoffUtc), which is up to a
+    /// day and an hour before the reset in any time zone, so the reset's own instant would leave
+    /// the word out until tomorrow. Two days back is before that start everywhere, across a
+    /// 25-hour day included, and is a pure function of the reset so live and replay agree.
+    /// </summary>
+    public static DateTime DueAtOnce(DateTime resetAt) => resetAt.AddDays(-2);
 
     /// <summary>
     /// After a live answer in Learner-led: a word that was Known before the answer, or is Known by

@@ -540,6 +540,16 @@ public sealed class SourceUiAppearanceTests
     }
 
     [Fact]
+    public void InputAtTextScaleAppliesTheAppTextSizeOneTime()
+    {
+        // 16 pt mobile Input; the app text size 1.25 and Large (17 pt) system text: 20 pt, not 25.
+        Assert.Equal(new SourceTextMetrics(20, 400, 1.5),
+            SourceUiTypography.InputAtTextScale(402, 1.25, 3));
+        // Accessibility5 (53 pt) multiplies the same 20 pt by 53/17.
+        Assert.Equal(20 * 53 / 17.0, SourceUiTypography.InputAtTextScale(402, 1.25, 11).Size, 6);
+    }
+
+    [Fact]
     public void SketchyInheritsNeuchaBodyWeightButKeepsSourceButtonAndHeadingWeights()
     {
         Assert.Equal(new SourceTextMetrics(17, 700, 1.29),

@@ -16,7 +16,7 @@ namespace SentenceStudio.Api.Sync;
 internal static class VocabularyLookupUploadMerge
 {
     public const string Table = "VocabularyLookup";
-    private const string OwnerColumn = "UserProfileId";
+    internal const string OwnerColumn = "UserProfileId";
 
     /// <summary>Which copy wins per row, and rows whose first-lookup time must move earlier.</summary>
     public sealed record Merge(

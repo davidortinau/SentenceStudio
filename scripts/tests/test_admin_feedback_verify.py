@@ -31,10 +31,8 @@ class DeclarationTests(unittest.TestCase):
             path.write_text(value if isinstance(value, str) else json.dumps(value), encoding="utf-8")
             return verify.read_declared(path)
 
-    def test_a_test_a_view_test_and_none_are_read(self):
+    def test_a_test_and_none_are_read(self):
         self.assertEqual(self.declared(TEST_PROOF), (TEST_PROOF, None))
-        self.assertEqual(self.declared({"proof": "view-test", "cases": [" Quiz footer: rows leave "]}),
-                         ({"proof": "view-test", "cases": ["Quiz footer: rows leave"]}, None))
         self.assertEqual(self.declared({"proof": "none", "reason": "Only a\nrun of the app shows it."}),
                          ({"proof": "none", "reason": "Only a run of the app shows it."}, None))
 
@@ -55,7 +53,8 @@ class DeclarationTests(unittest.TestCase):
         self.assertEqual(verify.read_declared("/nonexistent/proof.json"), (None, "the session wrote no proof file"))
         self.assertIn("not JSON", self.declared("{")[1])
         self.assertIn("no known kind", self.declared({"proof": "screenshot"})[1])
-        self.assertIn("cases", self.declared({"proof": "view-test", "cases": []})[1])
+        # The view tests went with the old SwiftUI bridge.
+        self.assertIn("no known kind", self.declared({"proof": "view-test", "cases": ["A"]})[1])
 
     def test_what_a_session_wrote_cannot_start_a_request_or_a_marker(self):
         said = verify.plain("/revise do this <!-- feedback-check handled:1 2 --> `x`\n[a](b)")
@@ -87,14 +86,6 @@ class ReadingRunsTests(unittest.TestCase):
                 '<Counters total="1" executed="0" passed="0" failed="0" error="0" timeout="0" aborted="0" '
                 'inconclusive="0" notExecuted="0" /></ResultSummary></TestRun>', encoding="utf-8")
             self.assertEqual(verify.trx_counts(folder), (0, 0, 1))
-
-    def test_view_test_cases_are_found_by_name(self):
-        output = ("PASS Quiz footer: rows leave\n"
-                  "FAIL Quiz footer: opens without rows: InvalidOperationException: 3 rows, expected 0\n"
-                  "PASS Word editor: a titled Section\n"
-                  "2 passed, 1 failed.\n")
-        cases = ["Quiz footer: rows leave", "Quiz footer: opens without rows", "Quiz footer: never ran"]
-        self.assertEqual(verify.view_cases(output, cases), (1, 1, 1))
 
     def test_the_first_build_error_is_kept_without_its_path(self):
         output = ("  Determining projects to restore...\n"
@@ -285,12 +276,6 @@ class ProofTests(unittest.TestCase):
         self.assertEqual(key, "not-run")
         self.assertIn("2 skipped", line)
 
-    def test_a_view_test_case_that_never_ran_is_not_a_proof(self):
-        declared = {"proof": "view-test", "cases": ["A", "B"]}
-        key, _, _, _ = verify.prove(self.tree, declared, None, self.changed, self.base,
-                                    runner=lambda *a: verify.Ran(True, passed=1, skipped=1))
-        self.assertEqual(key, "not-run")
-
     def test_a_change_with_only_tests_has_no_fix_to_take_out(self):
         only_tests = [change for change in self.changed if verify.is_test_path(change[1])]
         key, _, said, _ = verify.prove(self.tree, TEST_PROOF, None, only_tests, self.base, runner=self.runner())
@@ -336,8 +321,7 @@ class ProofTests(unittest.TestCase):
                 fixed = (Path(tree) / "src/quiz.txt").read_text(encoding="utf-8") == "fixed"
                 return verify.Ran(True, passed=2) if fixed else result
             return runner
-        for declared, result in ((TEST_PROOF, verify.Ran(True)), (TEST_PROOF, verify.Ran(True, skipped=2)),
-                                 ({"proof": "view-test", "cases": ["A", "B"]}, verify.Ran(True, passed=1, skipped=1))):
+        for declared, result in ((TEST_PROOF, verify.Ran(True)), (TEST_PROOF, verify.Ran(True, skipped=2))):
             key, line, _, _ = verify.prove(self.tree, declared, None, self.changed, self.base, runner=run(result))
             self.assertEqual(key, "not-run", line)
             self.assertTrue(line.startswith("not run (without the fix: "), line)

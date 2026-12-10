@@ -17,13 +17,20 @@
     <ApplicationTitle Condition="'$(ApplicationId)' == 'com.simplyprofound.sentencestudio.native.pageui.kaylee'">SS Review</ApplicationTitle>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <UseInterpreter>true</UseInterpreter>
+    <BaseOutputPath>bin/Next/</BaseOutputPath>
     <UseMauiEssentials>true</UseMauiEssentials>
     <!-- The .NET 11 GA iOS pack (MT7199) requires a UIApplicationSceneManifest for the UIKit
-         scene lifecycle. This app starts through the bridge's SwiftUI App
-         (Microsoft.SwiftUI MicrosoftSwiftUIApplication), whose scenes SwiftUI creates without
+         scene lifecycle. This app starts through the Next runtime's SwiftUI App,
+         whose scenes SwiftUI creates without
          an Info.plist manifest, as it already runs on iOS 27. Adding a manifest would change
          iPad multi-window behavior, so the check is skipped instead. -->
     <ValidateSceneManifest>false</ValidateSceneManifest>
+  </PropertyGroup>
+  <!-- NativeAOT publish: dotnet publish -c Release -r ios-arm64 -p:NativeAot=true.
+       PublishAot is set here, not on the command line: a global -p:PublishAot=true also
+       reaches the plain net10.0/net11.0 libraries, which fail restore with NETSDK1203. -->
+  <PropertyGroup Condition="'$(NativeAot)' == 'true'">
+    <PublishAot>true</PublishAot>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(NativeApiBaseUrl)' != ''">
@@ -95,8 +102,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Microsoft.SwiftUI" Version="0.1.0-preview.76" />
-    <PackageReference Include="Microsoft.SwiftUI" />
+    <PackageVersion Include="Microsoft.SwiftUI.Next" Version="0.2.0-next.20261208.46" />
+    <PackageReference Include="Microsoft.SwiftUI.Next" />
     <PackageReference Include="Microsoft.Maui.Essentials" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Http" />
@@ -108,6 +115,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The Next launch surface draws LaunchLogo from bytes (the asset catalog is compiled). -->
+    <BundleResource Include="Resources/Assets.xcassets/LaunchLogo.imageset/LaunchLogo@3x.png"
+                    Link="NextLaunchLogo.png" />
     <BundleResource Include="Resources/Fonts/*.ttf"
                     Link="Fonts/%(Filename)%(Extension)" />
   </ItemGroup>

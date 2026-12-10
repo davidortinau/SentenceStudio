@@ -391,4 +391,25 @@ internal sealed class ScratchAttemptCommitter(
         await command.ExecuteNonQueryAsync(cancellationToken);
         return new NativeQuizCommitReceipt(turnId, progress);
     }
+
+    public async Task<IReadOnlySet<string>> FindAnsweredWordIdsAsync(
+        string userId, string launchContextKey, string sourceSessionId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection =
+            new SqliteConnection($"Data Source={databasePath};Pooling=False");
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT WordId FROM NativeTestTurnReceipt
+            WHERE UserId = $user AND ContextKey = $context
+            """;
+        command.Parameters.AddWithValue("$user", userId);
+        command.Parameters.AddWithValue("$context", launchContextKey);
+        var words = new HashSet<string>(StringComparer.Ordinal);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            words.Add(reader.GetString(0));
+        return words;
+    }
 }

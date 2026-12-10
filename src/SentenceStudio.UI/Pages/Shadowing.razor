@@ -394,18 +394,26 @@ else
     {
         if (_useJsAudio)
         {
-            if (!isAudioPlaying)
+            if (isAudioPlaying)
+            {
+                // Pause keeps the clip loaded, so a seek and the next Play go on from there.
+                try
+                {
+                    await JS.InvokeVoidAsync("audioInterop.pause");
+                }
+                catch (JSDisconnectedException) { }
+                isAudioPlaying = false;
+                StopPlaybackTimer();
+            }
+            else if (_browserAudioAttempted && audioDuration > TimeSpan.Zero)
+            {
+                await ResumeBrowserAudioAsync();
+            }
+            else
             {
                 await GenerateAudioForCurrent();
                 if (isAudioPlaying)
                     StartPlaybackTimer();
-            }
-            else
-            {
-                await JS.InvokeVoidAsync("audioInterop.stop");
-                _browserAudioAttempted = false;
-                isAudioPlaying = false;
-                StopPlaybackTimer();
             }
             return;
         }
@@ -439,6 +447,33 @@ else
         }
     }
 
+    /// <summary>Plays the loaded browser clip from the play head; a clip that ran to its end starts over.</summary>
+    private async Task ResumeBrowserAudioAsync()
+    {
+        audioIssueKey = null;
+        try
+        {
+            if (playbackPosition >= 1.0)
+            {
+                await JS.InvokeVoidAsync("audioInterop.seekTo", _audioLifetime.Token, 0d);
+                playbackPosition = 0;
+            }
+            if (!await JS.InvokeAsync<bool>("audioInterop.startPlayback", _audioLifetime.Token, null, 1000))
+                throw new InvalidOperationException("The browser did not resume audio playback.");
+            isAudioPlaying = true;
+            StartPlaybackTimer();
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException
+            or InvalidOperationException or OperationCanceledException)
+        {
+            Logger.LogError(ex, "Failed to resume shadowing audio");
+            audioIssueKey = AudioFailedKey;
+        }
+    }
+
     private async Task SetPlaybackSpeed(float speed)
     {
         playbackSpeed = speed;
@@ -459,8 +494,7 @@ else
 
     /// <summary>
     /// Waveform seek to a 0..1 fraction of the clip. The native player seeks
-    /// whether playing or paused; browser audio has no pause here (Play
-    /// restarts the clip), so it seeks while playing.
+    /// whether playing or paused; so does a loaded browser clip.
     /// </summary>
     private async Task HandleSeek(double position)
     {
@@ -473,8 +507,7 @@ else
             audioPlayer.Seek(position * duration);
             playbackPosition = position;
         }
-        else if (_useJsAudio && _browserAudioAttempted && isAudioPlaying
-                 && audioDuration > TimeSpan.Zero)
+        else if (_useJsAudio && _browserAudioAttempted && audioDuration > TimeSpan.Zero)
         {
             try
             {
@@ -488,7 +521,7 @@ else
             catch (Exception ex) when (ex is JSException or JSDisconnectedException
                 or OperationCanceledException)
             {
-                // The playhead stays where the browser is; playback continues.
+                // The play head stays where the browser is.
                 Logger.LogWarning(ex, "Shadowing browser seek failed");
             }
         }
@@ -610,7 +643,11 @@ else
         if (_browserAudioAttempted)
         {
             _browserAudioAttempted = false;
-            await JS.InvokeVoidAsync("audioInterop.stop");
+            try
+            {
+                await JS.InvokeVoidAsync("audioInterop.stop");
+            }
+            catch (JSDisconnectedException) { }
         }
     }
 

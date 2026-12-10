@@ -13,9 +13,11 @@ internal static class NativeAudioSession
 {
     public static void UsePlayback(ILogger logger)
     {
+#if IOS
         var error = AVAudioSession.SharedInstance().SetCategory(AVAudioSessionCategory.Playback);
         if (error is not null)
             logger.LogWarning("Could not set the Playback audio category ({Code}): {Description}",
                 error.Code, error.LocalizedDescription);
+#endif
     }
 }

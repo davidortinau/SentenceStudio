@@ -77,11 +77,10 @@ So the rule is:
   by owner, so a null owner matches nobody. That is the intended state, not a
   gap waiting to be closed.
 - **Recover explicitly or not at all.** If a learner reports missing history,
-  recovery is a deliberate, per-case operation with the learner's confirmation —
-  the same standard `DataRecoveryService` is held to after the cross-tenant
-  retag incident, where automatic recovery assigned one person's data to another
-  and had to be gated behind an email-match check, a temporal sanity check, a
-  one-shot flag, and a default-off preference.
+  recovery is a deliberate, per-case operation with the learner's confirmation.
+  That is the lesson of the cross-tenant retag incident, where automatic
+  recovery at sign-in assigned one person's data to another; the service that
+  did it has since been removed.
 
 This is the same trade the null owner columns make in the first place: prefer a
 learner missing data they can ask for over a learner receiving data that was
