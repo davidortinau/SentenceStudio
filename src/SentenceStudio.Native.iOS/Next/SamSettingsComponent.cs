@@ -70,7 +70,9 @@ internal sealed class SamSettingsComponent(NextApplicationController controller)
         Action = action,
     };
 
-    private static HStack Row(string id, params Element[] buttons) => new(id) { Spacing = 8, Children = buttons };
+    // Side by side where every button's own width fits, else stacked: a label never wraps or is cut at
+    // the system's larger text sizes on a phone (the same ViewThatFits rule as the activity rows).
+    private static AppFitStack Row(string id, params Element[] buttons) => new(id) { Spacing = 8, Children = buttons };
 
     private Section Coach(NextStyle style, NativeSamSettingsState settings)
     {
