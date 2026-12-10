@@ -23,18 +23,33 @@ public sealed class SourceUiAppearanceTests
     [InlineData("flatly")]
     [InlineData("seoul-pop")]
     [InlineData("brite")]
-    public void PrimaryText_ReadsOnPageAndCardSurfacesInBothModes(string themeId)
+    [InlineData("slate")]
+    [InlineData("vapor")]
+    public void PrimaryText_ReadsOnCardAndFormRowSurfacesInBothModes(string themeId)
     {
         var appearance = SourceUiAppearance.FromSelection(new AppearanceSelection(themeId, ThemeMode.Dark, 1));
         foreach (var (text, surfaces) in new[]
         {
-            (appearance.PrimaryText.Dark, new[] { appearance.BodyBackground.Dark, appearance.CardSurface.Dark, appearance.SecondarySurface.Dark }),
-            (appearance.PrimaryText.Light, new[] { appearance.BodyBackground.Light, appearance.CardSurface.Light, appearance.SecondarySurface.Light }),
+            (appearance.PrimaryText.Dark, new[] { appearance.CardSurface.Dark, appearance.SecondarySurface.Dark }),
+            (appearance.PrimaryText.Light, new[] { appearance.CardSurface.Light, appearance.SecondarySurface.Light }),
         })
         {
             foreach (var surface in surfaces)
                 Assert.True(Contrast(text, surface) >= 4.5, $"{themeId}: {text} on {surface}");
         }
+    }
+
+    [Theory]
+    [InlineData("slate")]
+    [InlineData("vapor")]
+    public void PrimaryText_KeepsTheDarkPrimaryOnThePaleRowsOfLightSlateAndVapor(string themeId)
+    {
+        // Light Slate and Vapor have a dark page under pale (#F8F9FA) form rows: the body text colour
+        // that reads on the page (#AAAAAA, #32FBE2) is below 2:1 on those rows.
+        var appearance = SourceUiAppearance.FromSelection(new AppearanceSelection(themeId, ThemeMode.Light, 1));
+        Assert.Equal(appearance.Primary.Light, appearance.PrimaryText.Light);
+        Assert.True(Contrast(appearance.Text.Light, appearance.CardSurface.Light) < 4.5, themeId);
+        Assert.True(Contrast(appearance.PrimaryText.Light, appearance.CardSurface.Light) >= 4.5, themeId);
     }
 
     [Fact]

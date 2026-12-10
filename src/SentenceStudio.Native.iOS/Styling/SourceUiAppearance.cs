@@ -49,17 +49,20 @@ internal sealed class SourceUiAppearance
     internal SourceColorPair Primary => new(
         Selection.Theme.Light.Primary.Hex, Selection.Theme.Dark.Primary.Hex);
     /// <summary>
-    /// The colour for text, symbols and tints that sit on the page or a card, as links do in the web
-    /// app: <see cref="Primary"/> when it reads at 4.5:1 on those surfaces, else the body text
-    /// colour. Sketchy's (#333333) and Flatly's (#2C3E50) primary are dark and nearly vanish on
-    /// their dark surfaces. Fills (prominent buttons, swipe actions) keep <see cref="Primary"/>.
+    /// The colour for text, symbols and tints on the card and form-row surfaces, as links do in the
+    /// web app: <see cref="Primary"/> when it reads at 4.5:1 on those, else the body text colour.
+    /// Sketchy's (#333333) and Flatly's (#2C3E50) primary are dark and nearly vanish on their dark
+    /// cards. Only the card and secondary surfaces are checked, not the page: light Slate and Vapor
+    /// keep a dark page under pale cards, and the body text colour that reads on that page
+    /// (#AAAAAA, #32FBE2) is unreadable on the pale rows the controls sit on.
+    /// Fills (prominent buttons, swipe actions) keep <see cref="Primary"/>.
     /// </summary>
     internal SourceColorPair PrimaryText => new(
-        ReadableOnSurfaces(Primary.Light, BodyBackground.Light, Light),
-        ReadableOnSurfaces(Primary.Dark, BodyBackground.Dark, Dark));
+        ReadableOnSurfaces(Primary.Light, Light),
+        ReadableOnSurfaces(Primary.Dark, Dark));
 
-    private static string ReadableOnSurfaces(string primary, string page, SourceCssPalette palette) =>
-        new[] { page, palette.CardSurface, palette.SecondarySurface }
+    private static string ReadableOnSurfaces(string primary, SourceCssPalette palette) =>
+        new[] { palette.CardSurface, palette.SecondarySurface }
             .All(surface => ContrastRatio(primary, surface) >= 4.5) ? primary : palette.Text;
 
     internal static double ContrastRatio(string a, string b)
