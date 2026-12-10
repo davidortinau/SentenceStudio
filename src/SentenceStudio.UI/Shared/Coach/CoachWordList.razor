@@ -8,7 +8,7 @@
 {
     <section class="coach-word-list mt-2" aria-labelledby="@HeadingId">
         <div id="@HeadingId" class="ss-caption1 text-secondary-ss mb-1">
-            @Localize[list.Order == CoachWordListOrder.WeakestFirst ? "Coach_WordList_PlanWeakest" : "Coach_WordList_Plan"]
+            @Localize[CoachWordListHeading.ResourceKey(list)]
         </div>
         <ul class="list-group">
             @foreach (var row in list.Rows)

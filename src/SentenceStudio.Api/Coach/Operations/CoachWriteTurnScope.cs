@@ -82,6 +82,12 @@ public sealed class CoachWriteTurnScope
     public Tools.SamTools.CoachListedWords? ListedWords { get; set; }
 
     /// <summary>
+    /// The last word <c>get_vocabulary_word_detail</c> read this turn. The reply carries it as one
+    /// row that opens the word's page, which is how Sam answers "open that word" (issue 755).
+    /// </summary>
+    public Tools.PlanVocabularyEntry? ReadWord { get; set; }
+
+    /// <summary>
     /// Records the conversation and turn for this request.
     /// </summary>
     /// <remarks>
@@ -115,6 +121,7 @@ public sealed class CoachWriteTurnScope
     {
         ClientScreen = null;
         ListedWords = null;
+        ReadWord = null;
         ConversationId = string.IsNullOrWhiteSpace(conversationId) ? null : conversationId;
 
         if (ConversationId is null)

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Api.Coach.Operations;
 using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Services.Plans;
 
@@ -7,6 +8,8 @@ namespace SentenceStudio.Api.Coach.Tools.SamTools;
 /// <summary>
 /// Reads detail for one vocabulary word the learner owns.
 /// Never exposes mnemonics. Authenticates from <see cref="IUserScopeProvider"/>.
+/// The word is also handed to the turn (<see cref="CoachWriteTurnScope.ReadWord"/>), so the app
+/// shows one row under Sam's reply that opens the word's page.
 /// </summary>
 public sealed class VocabularyWordDetailTool : CoachToolBase
 {
@@ -14,17 +17,20 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
 
     private readonly IVocabularyQueries _vocabulary;
     private readonly IPlanDateContext _dates;
+    private readonly CoachWriteTurnScope _turn;
     private readonly ILogger<VocabularyWordDetailTool> _logger;
 
     public VocabularyWordDetailTool(
         IUserScopeProvider userScope,
         IVocabularyQueries vocabulary,
         IPlanDateContext dates,
+        CoachWriteTurnScope turn,
         ILogger<VocabularyWordDetailTool> logger)
         : base(userScope)
     {
         _vocabulary = vocabulary;
         _dates = dates;
+        _turn = turn;
         _logger = logger;
     }
 
@@ -46,10 +52,18 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
             if (row is null)
                 throw InvalidArgument("The word does not exist or does not belong to this learner.");
 
+            var targetTerm = SanitizeMetadata(row.TargetLanguageTerm, MaxTermLength);
+            var nativeTerm = SanitizeMetadata(row.NativeLanguageTerm, MaxTermLength);
+            var hasProgress = row.TotalAttempts > 0 || row.LastPracticedAt is not null;
+            _turn.ReadWord = new PlanVocabularyEntry(
+                row.WordId, targetTerm, nativeTerm,
+                MasteryPct: hasProgress ? (int)Math.Round(row.MasteryScore * 100) : null,
+                DaysSinceLastPractice: null);
+
             return new VocabularyWordDetail(
                 WordId: row.WordId,
-                TargetTerm: SanitizeMetadata(row.TargetLanguageTerm, MaxTermLength),
-                NativeTerm: SanitizeMetadata(row.NativeLanguageTerm, MaxTermLength),
+                TargetTerm: targetTerm,
+                NativeTerm: nativeTerm,
                 Lemma: row.Lemma is null ? null : SanitizeMetadata(row.Lemma, MaxTermLength),
                 Language: row.Language is null ? null : SanitizeMetadata(row.Language, 40),
                 Tags: SplitTags(row.Tags),

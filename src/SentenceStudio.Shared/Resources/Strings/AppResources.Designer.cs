@@ -4315,6 +4315,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Open this word.
+        /// </summary>
+        internal static string Coach_WordList_Word {
+            get {
+                return ResourceManager.GetString("Coach_WordList_Word", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Apply this change.
         /// </summary>
         internal static string Coach_WriteAccept {

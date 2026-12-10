@@ -2402,9 +2402,9 @@ public sealed class CoachSessionService : ICoachSessionService
         var withMemory = await AttachMemoryCandidateAsync(
             userProfileId, session, request, intent, withVocabularySet, cancellationToken).ConfigureAwait(false);
 
-        var withWords = _writeAuthority.IsWordListRequest(LearnerTextFor(request))
+        var withWords = AttachReadWord(request, _writeAuthority.IsWordListRequest(LearnerTextFor(request))
             ? AttachWordList(withMemory)
-            : withMemory;
+            : withMemory);
 
         var withLaunch = await AttachActivityLaunchAsync(
             userProfileId, request, intent, withWords, cancellationToken).ConfigureAwait(false);
@@ -2571,6 +2571,44 @@ public sealed class CoachSessionService : ICoachSessionService
                         CoachRouteName.Vocabulary,
                         [new CoachRouteParameterDto(CoachRouteParameterKey.VocabularyWordId, word.WordId)])))
                 .ToList()
+        };
+
+        return CoachOperationResult<CoachTurnResponse>.Ok(response.WithWordList(list));
+    }
+
+    /// <summary>
+    /// The word <c>get_vocabulary_word_detail</c> read this turn, as one row under the reply that
+    /// opens the word's page. Sam cannot open a screen itself, so this row is how "take me to that
+    /// word" is answered (issue 755). A list already under the reply takes its place, and a word
+    /// the learner's screen is hiding the answer to gets no row: the row shows both sides.
+    /// </summary>
+    private CoachOperationResult<CoachTurnResponse> AttachReadWord(
+        CoachTurnRequest request, CoachOperationResult<CoachTurnResponse> reduced)
+    {
+        if (_writeTurn?.ReadWord is not { } word
+            || !reduced.IsOk || reduced.Value is not { } response
+            || response.Status != CoachTurnStatus.Completed
+            || response.WordList is not null
+            || Tools.SamTools.PlanVocabularyTool.HiddenOnScreen(request.ClientScreen).Contains(word.WordId))
+        {
+            return reduced;
+        }
+
+        var list = new CoachWordListDto
+        {
+            Kind = CoachWordListKind.RequestedWord,
+            Order = CoachWordListOrder.Unknown,
+            Rows =
+            [
+                new CoachWordListRowDto(
+                    word.WordId,
+                    word.TargetTerm,
+                    word.NativeTerm,
+                    word.MasteryPct,
+                    CoachRouteCatalog.Build(
+                        CoachRouteName.Vocabulary,
+                        [new CoachRouteParameterDto(CoachRouteParameterKey.VocabularyWordId, word.WordId)]))
+            ]
         };
 
         return CoachOperationResult<CoachTurnResponse>.Ok(response.WithWordList(list));

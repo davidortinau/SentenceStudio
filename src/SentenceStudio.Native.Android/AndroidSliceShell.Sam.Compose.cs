@@ -399,8 +399,7 @@ internal sealed partial class AndroidSliceShell
         var column = new Column(Arrangement.SpacedBy(2))
         {
             Modifier.FillMaxWidth().TestTag($"native.sam.words.{index}"),
-            Caption(Localize(list.Order == CoachWordListOrder.WeakestFirst
-                ? "Coach_WordList_PlanWeakest" : "Coach_WordList_Plan"), palette, $"native.sam.words.{index}.heading"),
+            Caption(Localize(CoachWordListHeading.ResourceKey(list)), palette, $"native.sam.words.{index}.heading"),
         };
         for (var i = 0; i < list.Rows.Count; i++)
         {

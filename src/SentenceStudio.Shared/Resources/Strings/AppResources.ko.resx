@@ -7966,6 +7966,10 @@
     <value>오늘의 계획에 있는 단어 (약한 순)</value>
     <comment>Sam: heading over the plan words Sam listed, lowest mastery first</comment>
   </data>
+  <data name="Coach_WordList_Word" xml:space="preserve">
+    <value>이 단어 열기</value>
+    <comment>Sam: heading over the one word Sam read because the learner asked to open it; the row below opens the word's page</comment>
+  </data>
   <data name="Coach_WordList_Mastery" xml:space="preserve">
     <value>숙달도 {0}%</value>
     <comment>Sam: a listed word's mastery. {0} is a whole number from 0 to 100</comment>
