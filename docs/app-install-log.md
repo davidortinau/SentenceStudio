@@ -60,3 +60,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-01 05:17 UTC (11:17 PM CST Nov 30) `ad424958783e31ebb6d1958860d413efa954288a` Merge fix/quiz-done-pop: a page the app closes waits for the running action (Done on the quiz summary) (phone `Duotopia`)
 - 2026-12-02 03:10 UTC (9:10 PM CST Dec 1) `3b819927ef9316901432f4231a0336b489688fc5` Merge pull request #528 from davidortinau/feedback/issue-416 (phone `Duotopia`)
 - 2026-12-03 20:52 UTC (2:52 PM CST Dec 3) `e356e707a8e35457591aa7a3189cfd11878e55de` Use source-generated JSON on NativeAOT sign-in, plan facts, and sync resend paths (#700) (phone `Duotopia`)
+- 2026-12-10 00:54 UTC (6:54 PM CST Dec 9) `a0c83ebdacb33af5c74fef75d468dea437608810` Move the native iOS app to the Microsoft.SwiftUI Next runtime (#762) (phone `Duotopia`)
