@@ -3,9 +3,13 @@ namespace SentenceStudio.Native.Features.Settings;
 /// <summary>Where on the Voice and Quiz page a feedback message is drawn.</summary>
 internal enum SettingsFeedbackPlace
 {
-    /// <summary>The first section, with the voice, prompt language, autoplay and mnemonics.</summary>
+    /// <summary>The top of the first section, above the language and voice pickers.</summary>
     Top,
-    /// <summary>Under the modality switches.</summary>
+    /// <summary>Directly under the prompt language control, before its help line.</summary>
+    Direction,
+    /// <summary>Directly under the autoplay and mnemonics switches.</summary>
+    Toggles,
+    /// <summary>Directly under the modality switches, before their help line.</summary>
     Modalities,
     /// <summary>Under Save Preferences, beside the duration slider and the button.</summary>
     Save,
@@ -27,6 +31,10 @@ internal static class SettingsFeedbackPlacement
             return SettingsFeedbackPlace.Modalities;
         if (before.AutoAdvanceSeconds != after.AutoAdvanceSeconds)
             return SettingsFeedbackPlace.Save;
+        if (before.Direction != after.Direction)
+            return SettingsFeedbackPlace.Direction;
+        if (before.AutoplayAudio != after.AutoplayAudio || before.ShowMnemonics != after.ShowMnemonics)
+            return SettingsFeedbackPlace.Toggles;
         return SettingsFeedbackPlace.Top;
     }
 }

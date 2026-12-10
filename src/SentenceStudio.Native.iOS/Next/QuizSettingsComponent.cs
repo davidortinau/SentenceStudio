@@ -58,7 +58,8 @@ internal sealed class QuizSettingsComponent(
         StyledText Help(string key, string value) =>
             style.Text(key, value, SourceTextRole.Caption1, NextTextTone.Secondary);
         // The message sits in the section of the control that was changed (issue 615): below Save
-        // Preferences it is off screen on a phone.
+        // Preferences it is off screen on a phone. It follows the control's own row, before any
+        // help line: a help line is several screen heights at large text sizes.
         StyledText Feedback() => style.Text("native.settings.quiz.feedback", text(state.FeedbackKey!),
             SourceTextRole.Body2, NextTextTone.Secondary);
         var voice = new List<Element>();
@@ -127,6 +128,8 @@ internal sealed class QuizSettingsComponent(
                     Selection = quiz.Direction,
                     Changed = value => quizChanged(draft => draft with { Direction = value }),
                 },
+                .. state.HasFeedbackAt(SettingsFeedbackPlace.Direction)
+                    ? new Element[] { Feedback() } : [],
                 Help("native.settings.quiz.direction.help", text("Settings_PromptLanguageHelp")),
             ],
         });
@@ -134,6 +137,8 @@ internal sealed class QuizSettingsComponent(
             value => draft => draft with { AutoplayAudio = value }));
         voice.Add(Switch("mnemonics", "Settings_ShowMnemonics", quiz.ShowMnemonics,
             value => draft => draft with { ShowMnemonics = value }));
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
+            voice.Add(Feedback());
 
         var duration = string.Format(CultureInfo.CurrentCulture,
             text("Settings_AutoAdvanceDurationLabel"),
@@ -154,9 +159,9 @@ internal sealed class QuizSettingsComponent(
                         value => draft => draft with { AudioPrompt = value }),
                     Switch("photo", "Settings_PhotoModality", quiz.PhotoPrompt,
                         value => draft => draft with { PhotoPrompt = value }),
-                    Help("native.settings.quiz.modalities.help", text("Settings_ModalitiesHelp")),
                     .. state.HasFeedbackAt(SettingsFeedbackPlace.Modalities)
                         ? new Element[] { Feedback() } : [],
+                    Help("native.settings.quiz.modalities.help", text("Settings_ModalitiesHelp")),
                 ],
             },
             new Section("native.settings.quiz.section.save")

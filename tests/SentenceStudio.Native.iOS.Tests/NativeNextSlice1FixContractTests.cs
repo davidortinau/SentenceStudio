@@ -191,6 +191,12 @@ public sealed class NativeNextSlice1FixContractTests
             "\"native.settings.quiz.section.save\"");
         Assert.Contains("SettingsFeedbackPlace.Modalities", modalities);
         Assert.Contains("SettingsFeedbackPlace.Top", quiz);
+        // The help lines are several screens tall at large text sizes: the message follows the
+        // switches directly, before them (seen off screen on an iPhone simulator).
+        Assert.True(modalities.IndexOf("SettingsFeedbackPlace.Modalities", StringComparison.Ordinal)
+            < modalities.IndexOf("native.settings.quiz.modalities.help", StringComparison.Ordinal));
+        Assert.True(quiz.IndexOf("SettingsFeedbackPlace.Direction", StringComparison.Ordinal)
+            < quiz.IndexOf("native.settings.quiz.direction.help", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -61,6 +61,8 @@ internal sealed partial class AndroidSliceShell
                 ("Mixed", Localize("Settings_Mixed")),
             ], quiz.Direction,
             value => EditQuizSettings(draft => draft with { Direction = value }), enabled));
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Direction))
+            rows.Add(Feedback());
         rows.Add(Caption(Localize("Settings_PromptLanguageHelp"), palette));
         rows.Add(SettingSwitch(Localize("Settings_AutoplayAudio"),
             "native.settings.quiz.autoplay", quiz.AutoplayAudio,
@@ -70,6 +72,8 @@ internal sealed partial class AndroidSliceShell
             "native.settings.quiz.mnemonics", quiz.ShowMnemonics,
             value => EditQuizSettings(draft => draft with { ShowMnemonics = value }),
             enabled, palette));
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
+            rows.Add(Feedback());
         rows.Add(Strong(Localize("Settings_PromptModalitiesLabel"), palette));
         rows.Add(SettingSwitch(Localize("Settings_TextModality"),
             "native.settings.quiz.text", quiz.TextPrompt,
@@ -83,9 +87,9 @@ internal sealed partial class AndroidSliceShell
             "native.settings.quiz.photo", quiz.PhotoPrompt,
             value => EditQuizSettings(draft => draft with { PhotoPrompt = value }),
             enabled, palette));
-        rows.Add(Caption(Localize("Settings_ModalitiesHelp"), palette));
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Modalities))
             rows.Add(Feedback());
+        rows.Add(Caption(Localize("Settings_ModalitiesHelp"), palette));
 
         var duration = DurationTitle(quiz.AutoAdvanceSeconds);
         rows.Add(Body(duration, palette,

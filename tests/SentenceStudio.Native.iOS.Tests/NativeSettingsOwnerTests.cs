@@ -583,7 +583,7 @@ public sealed class NativeSettingsOwnerTests
     }
 
     [Theory]
-    [InlineData("vocab_quiz_autoplay_vocab", "Top")]
+    [InlineData("vocab_quiz_autoplay_vocab", "Toggles")]
     [InlineData("vocab_quiz_use_audio_prompt", "Modalities")]
     [InlineData("vocab_quiz_auto_advance_duration", "Save")]
     public void AFailedStoreIsShownInTheSectionOfTheControlThatChanged(string key, string placeName)
@@ -615,13 +615,13 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(settings.Open(OwnerA));
         fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
         Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
-        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Top));
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
 
         settings.SaveQuiz();
 
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
         Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Save));
-        Assert.False(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Top));
+        Assert.False(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
     }
 
     [Fact]

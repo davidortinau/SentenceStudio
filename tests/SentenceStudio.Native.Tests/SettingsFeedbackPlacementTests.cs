@@ -16,10 +16,14 @@ public sealed class SettingsFeedbackPlacementTests
             SettingsFeedbackPlacement.ForEdit(Draft, Draft with { TextPrompt = false }));
         Assert.Equal(SettingsFeedbackPlace.Save,
             SettingsFeedbackPlacement.ForEdit(Draft, Draft with { AutoAdvanceSeconds = 6 }));
-        Assert.Equal(SettingsFeedbackPlace.Top,
+        Assert.Equal(SettingsFeedbackPlace.Toggles,
             SettingsFeedbackPlacement.ForEdit(Draft, Draft with { AutoplayAudio = false }));
-        Assert.Equal(SettingsFeedbackPlace.Top,
+        Assert.Equal(SettingsFeedbackPlace.Toggles,
+            SettingsFeedbackPlacement.ForEdit(Draft, Draft with { ShowMnemonics = !Draft.ShowMnemonics }));
+        Assert.Equal(SettingsFeedbackPlace.Direction,
             SettingsFeedbackPlacement.ForEdit(Draft, Draft with { Direction = "TargetToNative" }));
+        Assert.Equal(SettingsFeedbackPlace.Top,
+            SettingsFeedbackPlacement.ForEdit(Draft, Draft with { VoiceId = "other" }));
     }
 
     [Fact]
