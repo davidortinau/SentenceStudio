@@ -8,13 +8,13 @@ public sealed class NativeSwiftUIPresentationContractTests
     public void NormalEntry_UsesManagedServicesInsideSwiftUIOwnedAppAndWindowGroup()
     {
         var program = Source("Program.cs");
-        var scene = Source("Next/NextAppComponent.cs");
-        var controller = Source("Next/NextApplicationController.cs");
+        var scene = Source("App/AppRootComponent.cs");
+        var controller = Source("App/AppController.cs");
         var manifest = Source("Info.plist");
 
         Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged)", program);
         Assert.Contains("DispatchQueue.MainQueue.DispatchAsync(controller.Start)", program);
-        Assert.Contains("new NextAppComponent(controller)", program);
+        Assert.Contains("new AppRootComponent(controller)", program);
         Assert.Contains("Style.Root(Content(), _controller.ChangeViewportWidth)", scene);
         Assert.Contains("VStack Content() => new(\"native.app.root\")", scene);
         Assert.Contains("NativeServices.Create()", controller);

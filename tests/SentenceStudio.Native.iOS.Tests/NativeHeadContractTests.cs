@@ -48,8 +48,11 @@ public sealed class NativeHeadContractTests
         Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$", bridge);
         // The old-bridge UI sources are deleted, not excluded from the build.
         var head = HeadPath;
-        Assert.False(Directory.Exists(Path.Combine(head, "App")));
-        Assert.False(Directory.Exists(Path.Combine(head, "Features")));
+        Assert.DoesNotContain(Directory.EnumerateFiles(Path.Combine(head, "App"), "*.cs"),
+            file => Path.GetFileName(file).StartsWith("Application", StringComparison.Ordinal)
+                || Path.GetFileName(file) == "SceneNavigation.cs");
+        foreach (var retired in new[] { "Features", "Next", "LearningResources" })
+            Assert.False(Directory.Exists(Path.Combine(head, retired)), retired);
         foreach (var removed in new[] { "Styling/NativeForm.cs", "Styling/SourceUiStyle.cs",
                      "Styling/SourceUiMessages.cs", "Platform/NativeSystemState.cs" })
             Assert.False(File.Exists(Path.Combine(head, removed)), removed);
