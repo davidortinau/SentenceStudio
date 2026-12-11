@@ -206,7 +206,7 @@ else if (currentItem != null)
                             }
                             else
                             {
-                                <span><i class="bi bi-send me-1"></i>@Localize["VocabQuiz_GradeSentences"]</span>
+                                <span><i class="bi bi-send me-1"></i>@Localize[NoSentenceCouldBeGraded ? "Common_Retry" : "VocabQuiz_GradeSentences"]</span>
                             }
                         </button>
                     </div>
@@ -2234,7 +2234,10 @@ else
             totalTurns += gradedResults.Count(result => !result.GradeUnavailable);
             correctCount += sentenceShortcutSuccessCount;
             CacheService.InvalidateVocabSummary();
-            sentenceShortcutInput = string.Empty;
+            // Issue 649: a submission with nothing graded keeps the learner's text, so Retry sends
+            // it again; Cancel still discards it.
+            if (!NoSentenceCouldBeGraded)
+                sentenceShortcutInput = string.Empty;
 
             if (sentenceShortcutSuccessCount == sentenceShortcutResults.Count)
             {
