@@ -70,7 +70,9 @@ the head now:
   went on repeating a recommendation after commits were pushed, until the next review. What
   `pull_request` costs: GitHub starts no run while a pull request conflicts with its base,
   nor for a commit whose message says `[skip ci]`, and a pull request from a fork gets a
-  token that cannot write (the run says so and ends).
+  token that cannot write (the run says so and ends). A message that only quotes those words
+  counts: the commit that made this change did, and its pull request got no CI until the
+  next commit.
 - **So every open pull request is also looked at every three hours** (`--all`, the same
   workflow on a schedule, with `main`'s own token), which reaches those three kinds. Until
   that look, such a pull request can show a block and a label for a commit that is no longer
