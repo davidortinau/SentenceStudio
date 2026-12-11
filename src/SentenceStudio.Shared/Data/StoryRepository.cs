@@ -23,7 +23,7 @@ public class StoryRepository
         return await db.Stories.Include(s => s.Questions).ToListAsync();
     }
 
-    public async Task<Story> GetStory(int storyID)
+    public async Task<Story?> GetStory(int storyID)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

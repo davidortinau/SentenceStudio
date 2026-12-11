@@ -112,7 +112,7 @@ public class AiService : IAiService
                 },
                 AiChatOptionsFactory.Create(reasoningEffort: reasoningEffort),
                 cancellationToken: cancellationToken);
-            var hasResult = response != null && response.Result != null;
+            var hasResult = response.Result != null;
             _logger.LogDebug("AI response received: {HasResult}", hasResult);
             return response.Result;
         });
