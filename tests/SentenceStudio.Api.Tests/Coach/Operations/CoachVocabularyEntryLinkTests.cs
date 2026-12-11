@@ -121,4 +121,42 @@ public sealed class CoachVocabularyEntryLinkTests : IDisposable
         execution.Summary.Should().Contain("Added");
         Links().Should().Be(1);
     }
+
+    [Fact]
+    public async Task Undoing_an_add_of_a_word_already_in_the_resource_keeps_the_learners_own_link()
+    {
+        Sql($"INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId) VALUES ('m-1', '{ResourceId}', '{WordId}')");
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, Args(), CancellationToken.None);
+
+        var undone = await handler.UndoAsync(Owner, Args(), execution.PriorStateJson!, CancellationToken.None);
+
+        Links().Should().Be(1);
+        undone.Summary.Should().NotContain("Removed");
+        undone.Summary.Should().Contain("already in Food");
+    }
+
+    [Fact]
+    public async Task Undoing_an_add_that_made_the_link_still_removes_it()
+    {
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, Args(), CancellationToken.None);
+        Links().Should().Be(1);
+
+        var undone = await handler.UndoAsync(Owner, Args(), execution.PriorStateJson!, CancellationToken.None);
+
+        Links().Should().Be(0);
+        undone.Summary.Should().Contain("Removed");
+    }
+
+    [Fact]
+    public async Task An_undo_record_from_before_the_link_was_tracked_still_removes_the_link()
+    {
+        Sql($"INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId) VALUES ('m-1', '{ResourceId}', '{WordId}')");
+        var oldRecord = CoachNormalizedJson.Serialize(new { WordId, ResourceId, CreatedWord = false });
+
+        await NewHandler().UndoAsync(Owner, Args(), oldRecord, CancellationToken.None);
+
+        Links().Should().Be(0);
+    }
 }

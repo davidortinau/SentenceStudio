@@ -46,8 +46,13 @@ public sealed record CoachVocabularyRemovalArgs(
 public sealed record CoachVocabularyPriorState(
     string? TargetTerm, string? NativeTerm, string? Tags, string? Mnemonic);
 
-/// <summary>What an addition created, so undo knows whether to delete or merely unlink.</summary>
-public sealed record CoachVocabularyEntryUndoState(string WordId, string ResourceId, bool CreatedWord);
+/// <summary>
+/// What an addition created, so undo knows whether to delete or merely unlink. LinkCreated is
+/// false when the word was already in the resource before Sam acted, so undo leaves that link
+/// alone. A record saved before this field existed reads as true, which is how it always undid.
+/// </summary>
+public sealed record CoachVocabularyEntryUndoState(
+    string WordId, string ResourceId, bool CreatedWord, bool LinkCreated = true);
 
 // ---------------------------------------------------------------------------- add
 
@@ -208,7 +213,7 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
             $"Added \u201c{target}\u201d to {Clean(resource.Title, 60)}",
             new[] { $"Word: {target}", $"Meaning: {native}", $"Resource: {Clean(resource.Title, 120)}" },
             word.Id,
-            Canonical(new CoachVocabularyEntryUndoState(word.Id, resource.Id, created)));
+            Canonical(new CoachVocabularyEntryUndoState(word.Id, resource.Id, created, linked)));
     }
 
     protected override async Task<CoachWriteExecution> UndoAsync(
@@ -222,6 +227,17 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
         var resource = await _ownership
             .FindResourceAsync(userProfileId, prior.ResourceId, cancellationToken)
             .ConfigureAwait(false) ?? throw NotFoundOrNotOwned();
+
+        // The learner already had this word in the resource, so there is nothing of Sam's to undo
+        // and removing the link would take away what they had before.
+        if (!prior.LinkCreated)
+        {
+            return new CoachWriteExecution(
+                $"Nothing was changed: that word was already in {Clean(resource.Title, 60)}",
+                Array.Empty<string>(),
+                prior.WordId,
+                PriorStateJson: null);
+        }
 
         // The link is what this operation created, so failing to remove it means the undo did not
         // happen. Reporting Undone anyway would leave the word attached and the learner told it
