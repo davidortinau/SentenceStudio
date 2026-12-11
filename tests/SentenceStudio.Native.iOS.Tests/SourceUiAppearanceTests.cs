@@ -19,48 +19,16 @@ public sealed class SourceUiAppearanceTests
     }
 
     [Theory]
-    [InlineData("sketchy")]
-    [InlineData("flatly")]
-    [InlineData("seoul-pop")]
-    [InlineData("brite")]
-    [InlineData("slate")]
-    [InlineData("vapor")]
-    public void PrimaryText_ReadsOnCardAndFormRowSurfacesInBothModes(string themeId)
+    [InlineData("sketchy", "#858585")]
+    [InlineData("flatly", "#808B96")]
+    public void PrimaryText_IsTheThemesTextEmphasisNotTheDarkFillPrimary(string themeId, string emphasis)
     {
+        // Sketchy's (#333333) and Flatly's (#2C3E50) primary nearly vanish on their dark surfaces;
+        // their stylesheets' --bs-primary-text-emphasis is the colour for primary text there.
         var appearance = SourceUiAppearance.FromSelection(new AppearanceSelection(themeId, ThemeMode.Dark, 1));
-        foreach (var (text, surfaces) in new[]
-        {
-            (appearance.PrimaryText.Dark, new[] { appearance.CardSurface.Dark, appearance.SecondarySurface.Dark }),
-            (appearance.PrimaryText.Light, new[] { appearance.CardSurface.Light, appearance.SecondarySurface.Light }),
-        })
-        {
-            foreach (var surface in surfaces)
-                Assert.True(Contrast(text, surface) >= 4.5, $"{themeId}: {text} on {surface}");
-        }
-    }
-
-    [Theory]
-    [InlineData("slate")]
-    [InlineData("vapor")]
-    public void PrimaryText_KeepsTheDarkPrimaryOnThePaleRowsOfLightSlateAndVapor(string themeId)
-    {
-        // Light Slate and Vapor have a dark page under pale (#F8F9FA) form rows: the body text colour
-        // that reads on the page (#AAAAAA, #32FBE2) is below 2:1 on those rows.
-        var appearance = SourceUiAppearance.FromSelection(new AppearanceSelection(themeId, ThemeMode.Light, 1));
-        Assert.Equal(appearance.Primary.Light, appearance.PrimaryText.Light);
-        Assert.True(Contrast(appearance.Text.Light, appearance.CardSurface.Light) < 4.5, themeId);
-        Assert.True(Contrast(appearance.PrimaryText.Light, appearance.CardSurface.Light) >= 4.5, themeId);
-    }
-
-    [Fact]
-    public void PrimaryText_FallsBackToBodyTextWhereThePrimaryIsDarkOnADarkSurface()
-    {
-        foreach (var themeId in new[] { "sketchy", "flatly" })
-        {
-            var appearance = SourceUiAppearance.FromSelection(new AppearanceSelection(themeId, ThemeMode.Dark, 1));
-            Assert.True(Contrast(appearance.Primary.Dark, appearance.BodyBackground.Dark) < 4.5, themeId);
-            Assert.Equal(appearance.Text.Dark, appearance.PrimaryText.Dark);
-        }
+        Assert.Equal(emphasis, appearance.PrimaryText.Dark);
+        Assert.NotEqual(appearance.Primary.Dark, appearance.PrimaryText.Dark);
+        Assert.NotEqual(appearance.Text.Dark, appearance.PrimaryText.Dark);
     }
 
     private static double Luminance(string hex)

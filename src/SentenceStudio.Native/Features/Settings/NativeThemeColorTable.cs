@@ -22,7 +22,7 @@ internal sealed record NativeThemeAlertColors(string Fill, string Text, string B
 /// <param name="ElevatedSurface"><c>--ss-surface-elevated</c> (Bootswatch: <c>--bs-secondary-bg</c>).</param>
 /// <param name="OnPrimary"><c>--ss-on-primary</c> (Bootswatch: the compiled <c>.btn-primary</c> colour).</param>
 /// <param name="PrimaryText"><c>--ss-primary-text</c>: the primary used as text, symbols and tints
-/// on cards and form rows (the body colour where the primary does not read there).</param>
+/// (Bootswatch: <c>--bs-primary-text-emphasis</c>; the custom themes: their primary).</param>
 internal sealed record NativeThemeColors(
     string Primary, string Accent, string Secondary, string Body,
     string Text, string SecondaryText, string TertiaryText,
@@ -67,7 +67,7 @@ internal static class NativeThemeColorTable
         return new(brand.Primary.Hex, brand.Accent.Hex, Secondary(theme.Id, dark),
             brand.Surface.Hex, css.Text, css.SecondaryText, css.TertiaryText,
             css.SecondarySurface, css.CardSurface, css.Border, css.ElevatedSurface,
-            css.OnPrimary, PrimaryText(theme.Id, dark), alerts.Success, alerts.Danger, alerts.Info,
+            css.OnPrimary, PrimaryText(theme.Id, dark, brand.Primary.Hex), alerts.Success, alerts.Danger, alerts.Info,
             WarningAlert(theme.Id, dark));
     }
 
@@ -104,33 +104,21 @@ internal static class NativeThemeColorTable
             "The theme colour table has no secondary colour for this theme.")
     };
 
-    // --ss-primary-text (app.css): the primary where it reads at 4.5:1 on the card and secondary
-    // surfaces, else the body colour (dark Sketchy's #333333 nearly vanishes on its cards).
-    // NativeThemeColorTableTests holds that rule; the apps compute no contrast.
-    private static string PrimaryText(string theme, bool dark) => (theme, dark) switch
+    // --ss-primary-text (app.css): the theme's own colour for primary text, never a substitute.
+    // Bootswatch: the stylesheet's --bs-primary-text-emphasis; the custom themes: their primary.
+    private static string PrimaryText(string theme, bool dark, string primary) => (theme, dark) switch
     {
-        ("seoul-pop", false) => "#1E4DFF",
-        ("seoul-pop", true) => "#6B8CFF",
-        ("ocean", false) => "#0F172A",
-        ("ocean", true) => "#F0F9FF",
-        ("forest", false) => "#1C2B1F",
-        ("forest", true) => "#F0FDF4",
-        ("sunset", false) => "#1C1917",
-        ("sunset", true) => "#FFF7ED",
-        ("monochrome", false) => "#374151",
-        ("monochrome", true) => "#D1D5DB",
-        ("flatly", false) => "#2C3E50",
-        ("flatly", true) => "#DEE2E6",
-        ("sketchy", false) => "#333333",
-        ("sketchy", true) => "#DEE2E6",
-        ("slate", false) => "#3A3F44",
-        ("slate", true) => "#DEE2E6",
-        ("vapor", false) => "#6F42C1",
-        ("vapor", true) => "#DEE2E6",
-        ("brite", false) => "#212529",
-        ("brite", true) => "#A2E436",
-        _ => throw new ArgumentOutOfRangeException(nameof(theme), theme,
-            "The theme colour table has no primary-text colour for this theme.")
+        ("flatly", false) => "#121920",
+        ("flatly", true) => "#808B96",
+        ("sketchy", false) => "#141414",
+        ("sketchy", true) => "#858585",
+        ("slate", false) => "#17191B",
+        ("slate", true) => "#898C8F",
+        ("vapor", false) => "#2C1A4D",
+        ("vapor", true) => "#A98EDA",
+        ("brite", false) => "#415B16",
+        ("brite", true) => "#C7EF86",
+        _ => primary
     };
 
     // Order: text, secondary text, tertiary text, secondary bg, card (tertiary bg),

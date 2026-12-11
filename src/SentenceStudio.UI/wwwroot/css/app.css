@@ -26,20 +26,20 @@
     --ss-on-primary: #000;
 }
 
-/* Primary-text color — the primary used as text, symbols and tints on cards and form
-   rows. It is the primary where that reads at 4.5:1 on --bs-tertiary-bg and
-   --bs-secondary-bg, else the body color (NativeThemeColorTableTests checks it).
-   The custom themes set it in their own blocks below; the Bootswatch themes here. */
-[data-ss-theme="flatly"][data-bs-theme="light"] { --ss-primary-text: #2C3E50; }
-[data-ss-theme="flatly"][data-bs-theme="dark"] { --ss-primary-text: #DEE2E6; }
-[data-ss-theme="sketchy"][data-bs-theme="light"] { --ss-primary-text: #333333; }
-[data-ss-theme="sketchy"][data-bs-theme="dark"] { --ss-primary-text: #DEE2E6; }
-[data-ss-theme="slate"][data-bs-theme="light"] { --ss-primary-text: #3A3F44; }
-[data-ss-theme="slate"][data-bs-theme="dark"] { --ss-primary-text: #DEE2E6; }
-[data-ss-theme="vapor"][data-bs-theme="light"] { --ss-primary-text: #6F42C1; }
-[data-ss-theme="vapor"][data-bs-theme="dark"] { --ss-primary-text: #DEE2E6; }
-[data-ss-theme="brite"][data-bs-theme="light"] { --ss-primary-text: #212529; }
-[data-ss-theme="brite"][data-bs-theme="dark"] { --ss-primary-text: #A2E436; }
+/* Primary-text color — the primary used as text, symbols and tints. Each theme's own
+   value: a Bootswatch theme's --bs-primary-text-emphasis from its stylesheet, a custom
+   theme's --bs-primary (NativeThemeColorTableTests checks both). The custom themes set it
+   in their own blocks below; the Bootswatch themes here. */
+[data-ss-theme="flatly"][data-bs-theme="light"] { --ss-primary-text: #121920; }
+[data-ss-theme="flatly"][data-bs-theme="dark"] { --ss-primary-text: #808B96; }
+[data-ss-theme="sketchy"][data-bs-theme="light"] { --ss-primary-text: #141414; }
+[data-ss-theme="sketchy"][data-bs-theme="dark"] { --ss-primary-text: #858585; }
+[data-ss-theme="slate"][data-bs-theme="light"] { --ss-primary-text: #17191B; }
+[data-ss-theme="slate"][data-bs-theme="dark"] { --ss-primary-text: #898C8F; }
+[data-ss-theme="vapor"][data-bs-theme="light"] { --ss-primary-text: #2C1A4D; }
+[data-ss-theme="vapor"][data-bs-theme="dark"] { --ss-primary-text: #A98EDA; }
+[data-ss-theme="brite"][data-bs-theme="light"] { --ss-primary-text: #415B16; }
+[data-ss-theme="brite"][data-bs-theme="dark"] { --ss-primary-text: #C7EF86; }
 
 /* ============================================
    LIGHT THEME BASE (Bootstrap overrides)
@@ -166,7 +166,7 @@
     --bs-border-color-rgb: 186, 230, 253;
     
     --ss-on-primary: #FFFFFF;
-    --ss-primary-text: #0F172A;
+    --ss-primary-text: #0891B2;
     --ss-accent: #14B8A6;
     --ss-on-accent: #FFFFFF;
     --ss-surface-elevated: #FCFEFF;
@@ -199,7 +199,7 @@
     --bs-border-color-rgb: 14, 116, 144;
     
     --ss-on-primary: #082F49;
-    --ss-primary-text: #F0F9FF;
+    --ss-primary-text: #22D3EE;
     --ss-accent: #5EEAD4;
     --ss-on-accent: #0F172A;
     --ss-surface-elevated: #1E3A4A;
@@ -235,7 +235,7 @@
     --bs-border-color-rgb: 187, 247, 208;
     
     --ss-on-primary: #FFFFFF;
-    --ss-primary-text: #1C2B1F;
+    --ss-primary-text: #059669;
     --ss-accent: #FBBF24;
     --ss-on-accent: #1F2937;
     --ss-surface-elevated: #FDFFFE;
@@ -268,7 +268,7 @@
     --bs-border-color-rgb: 21, 128, 61;
     
     --ss-on-primary: #052E16;
-    --ss-primary-text: #F0FDF4;
+    --ss-primary-text: #34D399;
     --ss-accent: #FDE047;
     --ss-on-accent: #1F2937;
     --ss-surface-elevated: #1E3D29;
@@ -304,7 +304,7 @@
     --bs-border-color-rgb: 254, 215, 170;
     
     --ss-on-primary: #FFFFFF;
-    --ss-primary-text: #1C1917;
+    --ss-primary-text: #EA580C;
     --ss-accent: #F472B6;
     --ss-on-accent: #FFFFFF;
     --ss-surface-elevated: #FFFBFA;
@@ -337,7 +337,7 @@
     --bs-border-color-rgb: 194, 65, 12;
     
     --ss-on-primary: #431407;
-    --ss-primary-text: #FFF7ED;
+    --ss-primary-text: #FB923C;
     --ss-accent: #FBA7D8;
     --ss-on-accent: #1F2937;
     --ss-surface-elevated: #52251A;

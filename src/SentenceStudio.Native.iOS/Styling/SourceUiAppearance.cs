@@ -51,7 +51,7 @@ internal sealed class SourceUiAppearance
     /// <summary>
     /// The colour for text, symbols and tints on the card and form-row surfaces: the theme
     /// table's <c>--ss-primary-text</c>. Sketchy's (#333333) and Flatly's (#2C3E50) primary are
-    /// dark and nearly vanish on their dark cards, so the table gives the body text colour there.
+    /// dark and nearly vanish on their dark cards; the table gives their --bs-primary-text-emphasis.
     /// Fills (prominent buttons, swipe actions) keep <see cref="Primary"/>.
     /// </summary>
     internal SourceColorPair PrimaryText => new(LightColors.PrimaryText, DarkColors.PrimaryText);

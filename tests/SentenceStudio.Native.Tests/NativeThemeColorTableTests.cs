@@ -66,21 +66,19 @@ public sealed partial class NativeThemeColorTableTests
     }
 
     /// <summary>
-    /// The 4.5:1 rule <c>--ss-primary-text</c> was chosen by, kept here and not computed in the
-    /// apps: the primary where it reads on the card and form-row surfaces, else the body colour.
-    /// Only those surfaces count, not the page: light Slate and Vapor keep a dark page under
-    /// pale rows, where their body colour (#AAAAAA, #32FBE2) would be unreadable.
+    /// <c>--ss-primary-text</c> is the theme's own value, never the body colour in its place
+    /// (Captain, 2026-12-11): a Bootswatch theme's <c>--bs-primary-text-emphasis</c> from its
+    /// stylesheet, a custom theme's primary. Its contrast is reported separately, not tested here.
     /// </summary>
     [Theory]
     [MemberData(nameof(Themes))]
-    public void PrimaryTextReadsOnCardAndFormRowSurfaces(string themeId, bool dark)
+    public void PrimaryTextIsTheThemesOwnColour(string themeId, bool dark)
     {
         var table = NativeThemeColorTable.For(themeId, dark);
-        bool Reads(string text) => new[] { table.CardSurface, table.SecondarySurface }
-            .All(surface => SrgbColor.Parse(text).ContrastRatio(SrgbColor.Parse(surface)) >= 4.5);
-
-        Assert.Equal(Reads(table.Primary) ? table.Primary : table.Text, table.PrimaryText);
-        Assert.True(Reads(table.PrimaryText), $"{themeId} dark={dark}: {table.PrimaryText}");
+        var expected = Bootswatch.Contains(themeId)
+            ? WebColors(themeId, dark)["--bs-primary-text-emphasis"]
+            : table.Primary;
+        Assert.Equal(expected, table.PrimaryText);
     }
 
     [Fact]
