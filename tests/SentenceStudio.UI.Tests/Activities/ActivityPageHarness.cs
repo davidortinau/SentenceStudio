@@ -243,6 +243,18 @@ internal sealed class ActivityTestRenderer : Renderer
             await DispatchEventAsync(handler, fieldInfo: null, new MouseEventArgs());
         });
 
+    /// <summary>
+    /// Changes the control with <c>id</c> <paramref name="elementId"/> the way the browser reports it:
+    /// the value is a bool for a checkbox and the text for a radio, a select or a range.
+    /// </summary>
+    public Task ChangeElementAsync(int componentId, string elementId, object? value, string eventName = "onchange") =>
+        Dispatcher.InvokeAsync(async () =>
+        {
+            var handler = FindClickHandler(componentId, "id", elementId, eventName)
+                ?? throw new InvalidOperationException($"No element with id '{elementId}' and an {eventName} handler.");
+            await DispatchEventAsync(handler, fieldInfo: null, new ChangeEventArgs { Value = value });
+        });
+
     /// <summary>All text a component and its children rendered.</summary>
     public string RenderedText(int componentId)
     {
@@ -334,7 +346,7 @@ internal sealed class ActivityTestRenderer : Renderer
         }
     }
 
-    private ulong? FindClickHandler(int componentId, string attribute, string value)
+    private ulong? FindClickHandler(int componentId, string attribute, string value, string eventName = "onclick")
     {
         var frames = GetCurrentRenderTreeFrames(componentId);
         for (var i = 0; i < frames.Count; i++)
@@ -342,7 +354,7 @@ internal sealed class ActivityTestRenderer : Renderer
             ref readonly var frame = ref frames.Array[i];
             if (frame.FrameType == RenderTreeFrameType.Component)
             {
-                var nested = FindClickHandler(frame.ComponentId, attribute, value);
+                var nested = FindClickHandler(frame.ComponentId, attribute, value, eventName);
                 if (nested is not null)
                     return nested;
                 continue;
@@ -357,7 +369,7 @@ internal sealed class ActivityTestRenderer : Renderer
                 ref readonly var attr = ref frames.Array[j];
                 if (attr.AttributeName == attribute && Convert.ToString(attr.AttributeValue) == value)
                     matches = true;
-                if (attr.AttributeName == "onclick" && attr.AttributeEventHandlerId != 0)
+                if (attr.AttributeName == eventName && attr.AttributeEventHandlerId != 0)
                     handler = attr.AttributeEventHandlerId;
             }
             if (matches && handler != 0)
