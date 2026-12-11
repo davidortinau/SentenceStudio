@@ -16,8 +16,10 @@ public sealed class NativeSamEvidenceTextTests
 
     private static CoachEvidenceDto Item(
         CoachEvidenceKind kind = CoachEvidenceKind.VocabularyDue,
-        CoachDefinitionCode? definition = CoachDefinitionCode.UndueVocabularySearch) => new()
+        CoachDefinitionCode? definition = CoachDefinitionCode.UndueVocabularySearch,
+        CoachEvidenceValueDto[]? values = null) => new()
     {
+        Values = values ?? [],
         Kind = kind,
         Label = "Vocabulary",
         Summary = "Your words that are not currently due for review.",
@@ -128,5 +130,44 @@ public sealed class NativeSamEvidenceTextTests
         };
 
         Assert.Equal("Rows read", NativeSamEvidenceText.ValueLabel(value, Text(Korean)));
+    }
+
+    // The card both heads draw: a Korean learner's UndueVocabularySearch card, as the API sends it
+    // (English Label and Summary beside the codes), shows Korean words with the numbers kept.
+    [Fact]
+    public void Describe_gives_a_Korean_card_for_an_UndueVocabularySearch_item_and_keeps_the_numbers()
+    {
+        var item = Item(values:
+        [
+            new CoachEvidenceValueDto { Label = "Rows read", Code = CoachEvidenceValueCode.RowsRead, Value = 42, Unit = CoachEvidenceUnit.Count },
+            new CoachEvidenceValueDto { Label = "Rows matched", Code = CoachEvidenceValueCode.RowsMatched, Value = 7, Unit = CoachEvidenceUnit.Count },
+        ]);
+        var text = Text(Korean);
+
+        var card = NativeSamEvidenceText.Describe(item, text, value => value.Value.ToString("0", Korean));
+
+        Assert.Equal(text("Coach_EvidenceKind_VocabularyDue"), card.Heading);
+        Assert.Equal(text("Coach_EvidenceDefinition_UndueVocabularySearch"), card.Summary);
+        Assert.Equal(
+            [$"{text("Coach_EvidenceValue_RowsRead")}: 42", $"{text("Coach_EvidenceValue_RowsMatched")}: 7"],
+            card.ValueLines);
+        foreach (var shown in card.ValueLines.Append(card.Heading).Append(card.Summary))
+        {
+            Assert.Matches("[\\uAC00-\\uD7A3]", shown);
+            Assert.DoesNotContain("Rows ", shown);
+        }
+        Assert.NotEqual(item.Label, card.Heading);
+        Assert.NotEqual(item.Summary, card.Summary);
+    }
+
+    [Fact]
+    public void Describe_in_English_reads_the_English_resources()
+    {
+        var text = Text(English);
+
+        var card = NativeSamEvidenceText.Describe(Item(), text, _ => "1");
+
+        Assert.Equal(text("Coach_EvidenceKind_VocabularyDue"), card.Heading);
+        Assert.Equal(text("Coach_EvidenceDefinition_UndueVocabularySearch"), card.Summary);
     }
 }

@@ -12,6 +12,29 @@ namespace SentenceStudio.Native;
 public static class NativeSamEvidenceText
 {
     /// <summary>
+    /// What an evidence card says, in the learner's language: the heading, the summary (empty when
+    /// there is none to show) and one "label: value" line per value. Both native heads draw the
+    /// card from this, so the words cannot differ between them or fall back to the API's English.
+    /// </summary>
+    public sealed record Card(string Heading, string Summary, IReadOnlyList<string> ValueLines);
+
+    /// <summary>
+    /// The card for one evidence item. <paramref name="formatValue"/> is the head's own number
+    /// format (minutes, percent, count), kept per head because it reads that head's culture.
+    /// </summary>
+    public static Card Describe(CoachEvidenceDto item, Func<string, string> text,
+        Func<CoachEvidenceValueDto, string> formatValue)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(formatValue);
+        return new Card(
+            Heading(item, text),
+            Summary(item, text),
+            [.. item.Values.Select(value => $"{ValueLabel(value, text)}: {formatValue(value)}")]);
+    }
+
+    /// <summary>
     /// The card heading: the localized kind, else the server's prose for a kind this build cannot
     /// name, else nothing. Never another kind's heading.
     /// </summary>
