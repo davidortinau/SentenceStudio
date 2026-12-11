@@ -4261,6 +4261,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Nothing was changed: “{0}” was already in {1}, so it stays there..
+        /// </summary>
+        internal static string Coach_VocabularyEntryUndo_NothingChanged {
+            get {
+                return ResourceManager.GetString("Coach_VocabularyEntryUndo_NothingChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to “{0}” stays in your vocabulary..
         /// </summary>
         internal static string Coach_VocabularyRemoval_Kept {

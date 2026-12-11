@@ -133,7 +133,28 @@ public sealed class CoachVocabularyEntryLinkTests : IDisposable
 
         Links().Should().Be(1);
         undone.Summary.Should().NotContain("Removed");
-        undone.Summary.Should().Contain("already in Food");
+        undone.NothingChanged.Should().BeTrue();
+        undone.Summary.Should().Be("Nothing was changed: \u201c\uC0AC\uACFC\u201d was already in Food, so it stays there.");
+    }
+
+    [Fact]
+    public async Task The_no_change_receipt_is_in_the_learners_display_language()
+    {
+        Sql($"INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId) VALUES ('m-1', '{ResourceId}', '{WordId}')");
+        Sql($"UPDATE UserProfile SET DisplayLanguage = 'Korean' WHERE Id = '{Owner}'");
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, Args(), CancellationToken.None);
+
+        var undone = await handler.UndoAsync(Owner, Args(), execution.PriorStateJson!, CancellationToken.None);
+
+        var korean = System.Globalization.CultureInfo.GetCultureInfo("ko");
+        undone.Summary.Should().Be(string.Format(
+            korean,
+            SentenceStudio.LocalizationManager.Instance.GetString("Coach_VocabularyEntryUndo_NothingChanged", korean),
+            "\uC0AC\uACFC",
+            "Food"));
+        undone.Summary.Should().NotContain("Nothing was changed");
+        Links().Should().Be(1);
     }
 
     [Fact]

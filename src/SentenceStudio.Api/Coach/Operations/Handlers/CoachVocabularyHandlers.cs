@@ -232,11 +232,20 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
         // and removing the link would take away what they had before.
         if (!prior.LinkCreated)
         {
+            var profile = await _ownership.FindProfileAsync(userProfileId, cancellationToken)
+                .ConfigureAwait(false);
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(profile?.DisplayCulture ?? "en");
             return new CoachWriteExecution(
-                $"Nothing was changed: that word was already in {Clean(resource.Title, 60)}",
+                string.Format(
+                    culture,
+                    SentenceStudio.LocalizationManager.Instance.GetString(
+                        "Coach_VocabularyEntryUndo_NothingChanged", culture),
+                    Clean(args.TargetTerm, TermMaxLength),
+                    Clean(resource.Title, 60)),
                 Array.Empty<string>(),
                 prior.WordId,
-                PriorStateJson: null);
+                PriorStateJson: null,
+                NothingChanged: true);
         }
 
         // The link is what this operation created, so failing to remove it means the undo did not
