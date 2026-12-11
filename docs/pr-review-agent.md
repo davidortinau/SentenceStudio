@@ -12,8 +12,9 @@ told is in `docs/admin-feedback-fix.md`, "The review".
 ## What he sees and does
 
 The newest recommendation is the first thing in the pull request's description (since
-2026-12-01; "The recommendation in the description" below). The same recommendation is in
-these places:
+2026-12-01; "The recommendation in the description" below), and since 2026-12-11 it is a
+label in the list of pull requests ("The label" below). The same recommendation is in these
+places:
 
 | Recommendation | Where it shows | What he does |
 | --- | --- | --- |
@@ -49,7 +50,7 @@ the head now:
 | **none for the current commit** | Commits were pushed after the last review. It says what that review said and for which commit, so an old "Merge" is never read as being about new code. |
 | **not reviewed** | The reviewer could not review the head commit; the link goes to the check that says why. |
 | **unconfirmed** | A check with no review that agrees, a review that was edited, or either naming another commit. Not to be acted on. |
-| **not reviewed yet** | The reviewer has never read the pull request. Every open pull request has the block, from the moment it is opened, so the top of a description is never only its author's to fill. |
+| **not reviewed yet** | The reviewer has never read the pull request. Every open pull request has the block, from the moment it is opened (from the next look at them all, for one from a fork or one opened in conflict), so the top of a description is not left only to its author. |
 | no block | Only when the description is at GitHub's size limit and has no room for one. An older block is taken out then; it is never left to speak for a commit it was not written for. |
 
 - **A fixed script writes it, not the model**: `scripts/admin-feedback-recommendation.py`,
@@ -60,10 +61,23 @@ the head now:
   description" after the review and its check are posted (also when that posting failed part
   of the way; the job itself never fails a review, because the tool reports a review's failed
   job as an issue); and in `.github/workflows/pr-recommendation.yml` when a pull request is
-  opened, pushed to or edited. The second is `pull_request_target`, for a token that may edit
-  the description; it checks out only `scripts/` from `main` and runs nothing of the pull
-  request. It works for pull requests into `main` only: GitHub takes such a workflow from the
-  base branch.
+  opened, pushed to or edited, or its labels change. The second checks out only `scripts/`
+  from `main` and runs nothing of the pull request.
+- **The second is a `pull_request` workflow since 2026-12-11.** It was `pull_request_target`,
+  for a token that may edit the description whoever opened the pull request. From 2026-12-02
+  GitHub refuses to start that event in a public repository that has no Actions policy
+  allowing it, and every run from then on ended as a startup failure: for nine days a block
+  went on repeating a recommendation after commits were pushed, until the next review. What
+  `pull_request` costs: GitHub starts no run while a pull request conflicts with its base,
+  nor for a commit whose message says `[skip ci]`, and a pull request from a fork gets a
+  token that cannot write (the run says so and ends).
+- **So every open pull request is also looked at every three hours** (`--all`, the same
+  workflow on a schedule, with `main`'s own token), which reaches those three kinds. Until
+  that look, such a pull request can show a block and a label for a commit that is no longer
+  its head. To look now: Actions, "PR recommendation", Run workflow (a number for one pull
+  request, empty for all), or `gh workflow run pr-recommendation.yml`. The other way to close
+  the gap is an Actions policy that allows `pull_request_target` for this one workflow
+  (repository Settings, Actions, Policies); not done, it is the Captain's setting to change.
 - **The reviewer's one sentence is made plain words** before it goes in: no HTML, no link or
   picture, no heading, no `@name`, and `#12` becomes "no. 12", because "fixes #12" in a
   description closes issue 12 when the pull request merges. The markers count only when each
@@ -73,7 +87,8 @@ the head now:
   request's checks, nor the block as part of the description.
 - **What it cannot promise.** The description is text the sessions' App can edit, which a
   check is not. A block somebody else writes is replaced as soon as GitHub reports the edit
-  (about a minute), but in that minute it is on the page, and nothing stops an author
+  (about a minute; up to three hours on a pull request GitHub starts no run for, see "It
+  runs twice over"), but until then it is on the page, and nothing stops an author
   writing a heading of the same words under the real block: the first block is the
   reviewer's, what is under its rule is the author's. The check `Merge recommendation` and
   the status issue stay the places to trust, and this is where he reads it first. GitHub
@@ -87,6 +102,42 @@ the head now:
   read by a script to the letter.
 - **Try a change to it** with `--dry-run`: `python3 scripts/admin-feedback-recommendation.py
   <number> --dry-run` prints the block it would write and writes nothing.
+
+## The label
+
+The Captain, 2026-12-11: "can the review agent on github label the review outcome on the pr so
+I can see it at a glance from the list of open prs?"
+
+One label on the pull request says what the block's heading says:
+
+| Label | The block's heading | What he does |
+| --- | --- | --- |
+| `review:merge` | Merge | Merge when the other checks are green. |
+| `review:fix-first` | Fix first | Nothing while a fix session still has a round; then `/revise review`. |
+| `review:your-call` | Your call | Open it and answer with `/revise`, or merge as it is. |
+| `review:ask-again` | not reviewed, or unconfirmed | `/review`: the reviewer's read of the head commit failed or does not add up. |
+| no label | not reviewed yet, or none for the current commit | Nothing: the reviewer has not read the head commit. |
+
+- **The same script sets it, in the same run** as the block (`label` in
+  `scripts/admin-feedback-recommendation.py`), from the block's heading, so the list, the
+  description and the status issue cannot disagree. A push takes the label off with the
+  block's recommendation (at the next look at them all, when GitHub starts no run for the
+  push); a label that no longer holds comes off before the new one goes on.
+- **Every label that starts `review:` is the script's.** One that does not belong is taken
+  off, whoever set it. A session's App can set labels, so a label is trusted no more than the
+  description is: the workflow also runs when a pull request's labels change, and puts a
+  wrong one right in about a minute, or at the next look at them all. Nothing reads the
+  label back: the automatic merge and
+  the fix passes go by the check and the review (`review_of`), as before.
+- **A closed or merged pull request keeps the label it had**, so the list of merged pull
+  requests shows what the reviewer last said of each (`is:pr is:merged label:review:fix-first`).
+- **To see one kind**: `is:pr is:open label:review:merge` in the list's search box, or
+  `-label:review:merge -label:review:fix-first -label:review:your-call -label:review:ask-again`
+  for those with no current recommendation.
+- **The pull requests that were open before there were labels** got theirs from one run of
+  the workflow by hand on 2026-12-11.
+- **The four labels** were made once with `gh label create` (green, red, yellow, grey). A
+  label GitHub does not know is made by the first run that sets it, in GitHub's default grey.
 
 ## When it runs
 
@@ -140,7 +191,7 @@ as merged. Changing that text needs no compile; changing the front matter does
 | `/review` by a maintainer (maui, macios, android) | Same, plus the runner's own start. |
 | Review on "opened" (maui-labs) | Not possible for an App's pull request; the runner starts it instead. |
 | Comment-only review, never approve (all four) | Same. |
-| A verdict in the summary: LGTM, needs changes, reject (macios, android); a recommendation and labels (maui) | A verdict in the summary and as a check. A check, not a label: the sessions' App can set labels, it cannot write checks. |
+| A verdict in the summary: LGTM, needs changes, reject (macios, android); a recommendation and labels (maui) | A verdict in the summary and as a check, and since 2026-12-11 a label for the list ("The label"). The check is what is trusted: the sessions' App can set labels, it cannot write checks. |
 | Read whole files, verify the description's claims, read CI (macios, android) | Same, and the gather step hands over the failed tests by name. |
 | `@copilot` at the start of the summary so the authoring agent picks it up (macios, android) | The runner hands a "Fix first" to a fix session by itself, at most twice on one pull request; `/revise review` by the Captain does it on his word. |
 | Three models and a vote (maui-labs); frozen inputs and four passes (maui) | One pinned model, one pass. A second opinion can be added if single reviews prove unreliable. |
@@ -212,7 +263,8 @@ For the Captain, once:
 2. **Merge** the pull request to `main`. A workflow can only be started from `main`.
 3. **Try it**: comment `/review` on an open pull request. A run takes about six minutes.
 
-Nothing else: no label, no branch rule, no repository setting.
+Nothing else: no branch rule, no repository setting. (The four `review:` labels came later,
+2026-12-11, and were made then.)
 
 ## Cost
 
