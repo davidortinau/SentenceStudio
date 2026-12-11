@@ -7521,6 +7521,10 @@
     <value>“{0}”을(를) 내 리소스에서 제거했습니다. 이 단어는 내 어휘에 그대로 남아 있습니다.</value>
     <comment>Sam's remove-word reply when the delete keeps the learner's word: unlinked from their resources only (B85). {0} is the word. Korean draft; needs review.</comment>
   </data>
+  <data name="Coach_VocabularyEntryUndo_NothingChanged" xml:space="preserve">
+    <value>변경된 것이 없습니다. “{0}”은(는) 이미 {1}에 있었으므로 그대로 남아 있습니다.</value>
+    <comment>Sam's receipt when the learner undoes an add of a word that was already in the resource before Sam acted: undo leaves the learner's own link alone. {0} is the word, {1} the resource title. Korean draft; needs review.</comment>
+  </data>
   <data name="Coach_VocabularyRemoval_Kept" xml:space="preserve">
     <value>“{0}”은(는) 내 어휘에 그대로 남아 있습니다.</value>
     <comment>Sam's remove-word reply when the delete keeps the learner's word and none of their resources linked it (B85). {0} is the word. Korean draft; needs review.</comment>

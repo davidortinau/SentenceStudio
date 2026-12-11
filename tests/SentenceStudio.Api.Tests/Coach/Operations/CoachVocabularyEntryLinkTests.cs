@@ -121,4 +121,63 @@ public sealed class CoachVocabularyEntryLinkTests : IDisposable
         execution.Summary.Should().Contain("Added");
         Links().Should().Be(1);
     }
+
+    [Fact]
+    public async Task Undoing_an_add_of_a_word_already_in_the_resource_keeps_the_learners_own_link()
+    {
+        Sql($"INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId) VALUES ('m-1', '{ResourceId}', '{WordId}')");
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, Args(), CancellationToken.None);
+
+        var undone = await handler.UndoAsync(Owner, Args(), execution.PriorStateJson!, CancellationToken.None);
+
+        Links().Should().Be(1);
+        undone.Summary.Should().NotContain("Removed");
+        undone.NothingChanged.Should().BeTrue();
+        undone.Summary.Should().Be("Nothing was changed: \u201c\uC0AC\uACFC\u201d was already in Food, so it stays there.");
+    }
+
+    [Fact]
+    public async Task The_no_change_receipt_is_in_the_learners_display_language()
+    {
+        Sql($"INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId) VALUES ('m-1', '{ResourceId}', '{WordId}')");
+        Sql($"UPDATE UserProfile SET DisplayLanguage = 'Korean' WHERE Id = '{Owner}'");
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, Args(), CancellationToken.None);
+
+        var undone = await handler.UndoAsync(Owner, Args(), execution.PriorStateJson!, CancellationToken.None);
+
+        var korean = System.Globalization.CultureInfo.GetCultureInfo("ko");
+        undone.Summary.Should().Be(string.Format(
+            korean,
+            SentenceStudio.LocalizationManager.Instance.GetString("Coach_VocabularyEntryUndo_NothingChanged", korean),
+            "\uC0AC\uACFC",
+            "Food"));
+        undone.Summary.Should().NotContain("Nothing was changed");
+        Links().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Undoing_an_add_that_made_the_link_still_removes_it()
+    {
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, Args(), CancellationToken.None);
+        Links().Should().Be(1);
+
+        var undone = await handler.UndoAsync(Owner, Args(), execution.PriorStateJson!, CancellationToken.None);
+
+        Links().Should().Be(0);
+        undone.Summary.Should().Contain("Removed");
+    }
+
+    [Fact]
+    public async Task An_undo_record_from_before_the_link_was_tracked_still_removes_the_link()
+    {
+        Sql($"INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId) VALUES ('m-1', '{ResourceId}', '{WordId}')");
+        var oldRecord = CoachNormalizedJson.Serialize(new { WordId, ResourceId, CreatedWord = false });
+
+        await NewHandler().UndoAsync(Owner, Args(), oldRecord, CancellationToken.None);
+
+        Links().Should().Be(0);
+    }
 }

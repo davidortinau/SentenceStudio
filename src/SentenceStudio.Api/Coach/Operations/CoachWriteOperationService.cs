@@ -1278,6 +1278,19 @@ public sealed class CoachWriteOperationService : ICoachWriteProposer
             Version = 1
         };
 
+        if (reversal.NothingChanged)
+        {
+            // The original's receipt says what was done; for an undo that reversed nothing that
+            // is no longer what the learner should read. The reversal row and the audit events
+            // keep the history of what ran.
+            record.ProtectedReceipt = Protect(
+                owner,
+                CoachProtectedContentKind.WriteOperationReceipt,
+                record.Id,
+                CoachNormalizedJson.Serialize(
+                    new CoachWriteNarrative(CoachWriteNarrative.CurrentSchemaVersion, summary, lines)));
+        }
+
         record.Status = CoachWriteOperationStatus.Undone;
         record.UndoneAtUtc = undoneAt;
         record.UndoOperationId = undoId;
