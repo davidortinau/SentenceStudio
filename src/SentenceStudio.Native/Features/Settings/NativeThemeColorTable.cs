@@ -21,11 +21,13 @@ internal sealed record NativeThemeAlertColors(string Fill, string Text, string B
 /// <param name="Border"><c>--bs-border-color</c>.</param>
 /// <param name="ElevatedSurface"><c>--ss-surface-elevated</c> (Bootswatch: <c>--bs-secondary-bg</c>).</param>
 /// <param name="OnPrimary"><c>--ss-on-primary</c> (Bootswatch: the compiled <c>.btn-primary</c> colour).</param>
+/// <param name="PrimaryText"><c>--ss-primary-text</c>: the primary used as text, symbols and tints
+/// on cards and form rows (the body colour where the primary does not read there).</param>
 internal sealed record NativeThemeColors(
     string Primary, string Accent, string Secondary, string Body,
     string Text, string SecondaryText, string TertiaryText,
     string SecondarySurface, string CardSurface, string Border,
-    string ElevatedSurface, string OnPrimary,
+    string ElevatedSurface, string OnPrimary, string PrimaryText,
     NativeThemeAlertColors SuccessAlert, NativeThemeAlertColors DangerAlert,
     NativeThemeAlertColors InfoAlert, NativeThemeAlertColors WarningAlert)
 {
@@ -65,7 +67,7 @@ internal static class NativeThemeColorTable
         return new(brand.Primary.Hex, brand.Accent.Hex, Secondary(theme.Id, dark),
             brand.Surface.Hex, css.Text, css.SecondaryText, css.TertiaryText,
             css.SecondarySurface, css.CardSurface, css.Border, css.ElevatedSurface,
-            css.OnPrimary, alerts.Success, alerts.Danger, alerts.Info,
+            css.OnPrimary, PrimaryText(theme.Id, dark), alerts.Success, alerts.Danger, alerts.Info,
             WarningAlert(theme.Id, dark));
     }
 
@@ -100,6 +102,34 @@ internal static class NativeThemeColorTable
         "brite" => "#FFFFFF",
         _ => throw new ArgumentOutOfRangeException(nameof(theme), theme,
             "The theme colour table has no secondary colour for this theme.")
+    };
+
+    // --ss-primary-text (app.css). Sketchy's, Flatly's, Slate's and Vapor's primary is dark and
+    // nearly vanishes on their dark cards, so dark mode uses the body colour there.
+    private static string PrimaryText(string theme, bool dark) => (theme, dark) switch
+    {
+        ("seoul-pop", false) => "#1E4DFF",
+        ("seoul-pop", true) => "#6B8CFF",
+        ("ocean", false) => "#0F172A",
+        ("ocean", true) => "#F0F9FF",
+        ("forest", false) => "#1C2B1F",
+        ("forest", true) => "#F0FDF4",
+        ("sunset", false) => "#1C1917",
+        ("sunset", true) => "#FFF7ED",
+        ("monochrome", false) => "#374151",
+        ("monochrome", true) => "#D1D5DB",
+        ("flatly", false) => "#2C3E50",
+        ("flatly", true) => "#DEE2E6",
+        ("sketchy", false) => "#333333",
+        ("sketchy", true) => "#DEE2E6",
+        ("slate", false) => "#3A3F44",
+        ("slate", true) => "#DEE2E6",
+        ("vapor", false) => "#6F42C1",
+        ("vapor", true) => "#DEE2E6",
+        ("brite", false) => "#212529",
+        ("brite", true) => "#A2E436",
+        _ => throw new ArgumentOutOfRangeException(nameof(theme), theme,
+            "The theme colour table has no primary-text colour for this theme.")
     };
 
     // Order: text, secondary text, tertiary text, secondary bg, card (tertiary bg),

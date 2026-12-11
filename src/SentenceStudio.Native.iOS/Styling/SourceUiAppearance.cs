@@ -49,37 +49,12 @@ internal sealed class SourceUiAppearance
     internal SourceColorPair Primary => new(
         Selection.Theme.Light.Primary.Hex, Selection.Theme.Dark.Primary.Hex);
     /// <summary>
-    /// The colour for text, symbols and tints on the card and form-row surfaces, as links do in the
-    /// web app: <see cref="Primary"/> when it reads at 4.5:1 on those, else the body text colour.
-    /// Sketchy's (#333333) and Flatly's (#2C3E50) primary are dark and nearly vanish on their dark
-    /// cards. Only the card and secondary surfaces are checked, not the page: light Slate and Vapor
-    /// keep a dark page under pale cards, and the body text colour that reads on that page
-    /// (#AAAAAA, #32FBE2) is unreadable on the pale rows the controls sit on.
+    /// The colour for text, symbols and tints on the card and form-row surfaces: the theme
+    /// table's <c>--ss-primary-text</c>. Sketchy's (#333333) and Flatly's (#2C3E50) primary are
+    /// dark and nearly vanish on their dark cards, so the table gives the body text colour there.
     /// Fills (prominent buttons, swipe actions) keep <see cref="Primary"/>.
     /// </summary>
-    internal SourceColorPair PrimaryText => new(
-        ReadableOnSurfaces(Primary.Light, Light),
-        ReadableOnSurfaces(Primary.Dark, Dark));
-
-    private static string ReadableOnSurfaces(string primary, SourceCssPalette palette) =>
-        new[] { palette.CardSurface, palette.SecondarySurface }
-            .All(surface => ContrastRatio(primary, surface) >= 4.5) ? primary : palette.Text;
-
-    internal static double ContrastRatio(string a, string b)
-    {
-        static double Luminance(string hex)
-        {
-            double Channel(int offset)
-            {
-                var c = Convert.ToInt32(hex.Substring(offset, 2), 16) / 255.0;
-                return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
-            }
-            return 0.2126 * Channel(1) + 0.7152 * Channel(3) + 0.0722 * Channel(5);
-        }
-        var (hi, lo) = (Luminance(a), Luminance(b));
-        if (hi < lo) (hi, lo) = (lo, hi);
-        return (hi + 0.05) / (lo + 0.05);
-    }
+    internal SourceColorPair PrimaryText => new(LightColors.PrimaryText, DarkColors.PrimaryText);
 
     internal SourceColorPair Accent => new(
         Selection.Theme.Light.Accent.Hex, Selection.Theme.Dark.Accent.Hex);

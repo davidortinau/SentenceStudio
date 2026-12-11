@@ -45,6 +45,7 @@ public sealed partial class NativeThemeColorTableTests
         Assert.Equal(web["--bs-border-color"], table.Border);
         Assert.Equal(web["--ss-surface-elevated"], table.ElevatedSurface);
         Assert.Equal(web["--ss-on-primary"], table.OnPrimary);
+        Assert.Equal(web["--ss-primary-text"], table.PrimaryText);
         if (web.TryGetValue("--ss-accent", out var accent))
             Assert.Equal(accent, table.Accent);
 
@@ -62,6 +63,24 @@ public sealed partial class NativeThemeColorTableTests
         var table = NativeThemeColorTable.For(themeId, dark);
         Assert.Equal((palette.Primary.Hex, palette.Accent.Hex, palette.Surface.Hex),
             (table.Primary, table.Accent, table.Body));
+    }
+
+    /// <summary>
+    /// The 4.5:1 rule <c>--ss-primary-text</c> was chosen by, kept here and not computed in the
+    /// apps: the primary where it reads on the card and form-row surfaces, else the body colour.
+    /// Only those surfaces count, not the page: light Slate and Vapor keep a dark page under
+    /// pale rows, where their body colour (#AAAAAA, #32FBE2) would be unreadable.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void PrimaryTextReadsOnCardAndFormRowSurfaces(string themeId, bool dark)
+    {
+        var table = NativeThemeColorTable.For(themeId, dark);
+        bool Reads(string text) => new[] { table.CardSurface, table.SecondarySurface }
+            .All(surface => SrgbColor.Parse(text).ContrastRatio(SrgbColor.Parse(surface)) >= 4.5);
+
+        Assert.Equal(Reads(table.Primary) ? table.Primary : table.Text, table.PrimaryText);
+        Assert.True(Reads(table.PrimaryText), $"{themeId} dark={dark}: {table.PrimaryText}");
     }
 
     [Fact]
@@ -99,6 +118,9 @@ public sealed partial class NativeThemeColorTableTests
             Merge(vars, appCss, ":root", only: "--ss-on-primary");
             Merge(vars, appCss, $"[data-ss-theme=\"{themeId}\"]", only: "--ss-on-primary",
                 required: false);
+            Merge(vars, appCss,
+                $"[data-ss-theme=\"{themeId}\"][data-bs-theme=\"{(dark ? "dark" : "light")}\"]",
+                only: "--ss-primary-text");
             // Bootswatch has no --ss-surface-elevated; native elevated surfaces use
             // --bs-secondary-bg (documented in NativeThemeColorTable).
             vars["--ss-surface-elevated"] = vars["--bs-secondary-bg"];

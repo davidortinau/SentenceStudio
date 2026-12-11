@@ -185,6 +185,10 @@ public sealed class NativeNextSlice1FixContractTests
         Assert.Contains("NextTextTone.Primary => appearance.PrimaryText,", style);
         var settings = Source("Next/SettingsPagesComponents.cs");
         Assert.DoesNotContain("AppColors.Primary.Light, AppColors.Primary.Dark,", settings);
+        // The readable primary is the theme table's --ss-primary-text, not a contrast computed in the app.
+        var appearance = Source("Styling/SourceUiAppearance.cs");
+        Assert.Contains("PrimaryText => new(LightColors.PrimaryText, DarkColors.PrimaryText);", appearance);
+        Assert.DoesNotContain("ContrastRatio", appearance);
     }
 
     [Fact]
