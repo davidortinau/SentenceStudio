@@ -59,6 +59,9 @@
 		<PackageReference Include="CommunityToolkit.Mvvm" />
 		<PackageReference Include="CoreSync.Http.Client" />
 		<PackageReference Include="CoreSync.Sqlite" />
+		<!-- Lifts the MessagePack that CoreSync.Http brings to a build without its known
+		     advisories; see Directory.Packages.props. -->
+		<PackageReference Include="MessagePack" />
 		<PackageReference Include="ElevenLabs-DotNet" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Design">
 			<PrivateAssets>all</PrivateAssets>
