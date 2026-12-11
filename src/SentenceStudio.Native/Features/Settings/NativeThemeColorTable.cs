@@ -104,8 +104,9 @@ internal static class NativeThemeColorTable
             "The theme colour table has no secondary colour for this theme.")
     };
 
-    // --ss-primary-text (app.css). Sketchy's, Flatly's, Slate's and Vapor's primary is dark and
-    // nearly vanishes on their dark cards, so dark mode uses the body colour there.
+    // --ss-primary-text (app.css): the primary where it reads at 4.5:1 on the card and secondary
+    // surfaces, else the body colour (dark Sketchy's #333333 nearly vanishes on its cards).
+    // NativeThemeColorTableTests holds that rule; the apps compute no contrast.
     private static string PrimaryText(string theme, bool dark) => (theme, dark) switch
     {
         ("seoul-pop", false) => "#1E4DFF",
