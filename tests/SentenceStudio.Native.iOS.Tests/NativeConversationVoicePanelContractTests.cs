@@ -22,14 +22,9 @@ public sealed class NativeConversationVoicePanelContractTests
 
     /// <summary>
     /// The only fixed-size uses in the head: the file, the member that holds the call, and why.
-    /// A row offers each item an equal share of its width first, and an item that can wrap takes
-    /// no more, so these broke inside a word or wrapped beside spare room; fixed size is what
-    /// keeps them on one line until the bridge has a layout priority modifier (issue 293), which
-    /// replaces them all. The first four are items of a YouTube row beside a title that
-    /// truncates (issue 277). The last two are one button, Word Association's Next or Finish
-    /// round (issue 463): fixed size only while the system's text size is the default or
-    /// smaller, because above it the label alone can be wider than the bar and a fixed-size
-    /// button cannot wrap (issue 640 is about the sizes above).
+    /// Layout priority (issue 293) replaced the earlier ones (YouTube row items, issue 277;
+    /// Word Association's Next / Finish round, issues 463 and 640), so the list is empty: a use is
+    /// an exception with a reason.
     /// </summary>
     private static readonly (string File, string Member, string Why)[] FixedSizeViews =
     [
