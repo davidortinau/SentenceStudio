@@ -272,8 +272,8 @@ public sealed partial class NativeDashboardPresenter(
 
     /// <summary>
     /// The first half of opening an activity plan card: the launch, or, when it is refused, the
-    /// reloaded plan with the notice. Pair it with <see cref="RecoverFromRefusedActivityAsync"/>
-    /// once the page has opened, because the page's timer can still refuse the card.
+    /// reloaded plan with the notice. Pair it with <see cref="OpenActivityCardPageAsync"/>
+    /// to open the page, because the page's timer can still refuse the card.
     /// </summary>
     public async Task<NativeActivityCardLaunch> LaunchActivityCardAsync(
         NativePlanCard card, NativeActivityLaunchService launcher, CancellationToken cancellationToken = default)
@@ -286,6 +286,25 @@ public sealed partial class NativeDashboardPresenter(
             ? new(launchOwner, null, await ReloadAfterRefusedCardAsync(
                 card, launchOwner, NativeMatchingText.Unavailable, cancellationToken))
             : new(launchOwner, launch, null);
+    }
+
+    /// <summary>
+    /// The second half of opening an activity plan card: opens the head's page through
+    /// <paramref name="openPage"/>, then, when the page's timer refused the card and the page is
+    /// still the current one, releases it and returns the reloaded plan with the notice. Null
+    /// when the card was accepted or the page was replaced while it opened.
+    /// </summary>
+    public async Task<NativeDashboardState?> OpenActivityCardPageAsync(
+        NativePlanCard card, string launchOwner, Func<CancellationToken, Task> openPage,
+        NativeActivityLaunchOutcome outcome, Func<bool> pageIsCurrent, Action releasePage,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(openPage);
+        ArgumentNullException.ThrowIfNull(pageIsCurrent);
+        await openPage(cancellationToken);
+        return pageIsCurrent()
+            ? await RecoverFromRefusedActivityAsync(card, launchOwner, outcome, releasePage, cancellationToken)
+            : null;
     }
 
     /// <summary>

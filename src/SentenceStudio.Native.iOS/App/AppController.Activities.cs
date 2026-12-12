@@ -141,21 +141,29 @@ internal sealed partial class AppController
     {
         try
         {
-            await screen.OpenAsync(launch, _lifetime.Token);
-            // The timer refused a plan card the owner still holds (its row changed after the
-            // launch was made): back to the reloaded plan with the notice, not a blocked page.
             if (card is not null && launchOwner is not null && _dashboard is not null
-                && ReferenceEquals(_activity, screen) && _activityScope is { } scope
-                && await _dashboard.RecoverFromRefusedActivityAsync(
-                    card, launchOwner, scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(),
+                && _activityScope is { } scope)
+            {
+                // A plan card the page's timer refuses (its row changed after the launch was
+                // made) goes back to the reloaded plan with the notice, not a blocked page.
+                var recovered = await _dashboard.OpenActivityCardPageAsync(
+                    card, launchOwner, token => screen.OpenAsync(launch, token),
+                    scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(),
+                    () => ReferenceEquals(_activity, screen),
                     () =>
                     {
                         ReleaseActivity();
                         Publish();
-                    }, _lifetime.Token) is { } recovered)
+                    }, _lifetime.Token);
+                if (recovered is not null)
+                {
+                    Dashboard = recovered;
+                    return;
+                }
+            }
+            else
             {
-                Dashboard = recovered;
-                return;
+                await screen.OpenAsync(launch, _lifetime.Token);
             }
         }
         catch (OperationCanceledException) when (_disposed || _lifetime.IsCancellationRequested)

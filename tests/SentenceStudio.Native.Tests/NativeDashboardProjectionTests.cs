@@ -442,7 +442,7 @@ public sealed class NativeDashboardProjectionTests
     }
 
     [Fact]
-    public async Task RefusedPlanCard_ActivityTimerRefusalIsReportedAndTheDashboardRecovers()
+    public async Task RefusedPlanCard_ActivityPageOpenedFromTheCardRecoversWhenItsTimerRefuses()
     {
         using var fixture = new NativeSliceFixture(productionAdapters: true);
         await fixture.SeedAsync(NativeSliceFixture.UserA);
@@ -460,17 +460,21 @@ public sealed class NativeDashboardProjectionTests
         var launch = Assert.IsType<NativeActivityLaunch>(launched.Launch);
         var released = false;
 
-        // An activity page's scope: a timer that accepts the card is not recovered.
+        // The production open path with an activity page's own scope and its real Writing
+        // presenter and timer: a card the timer accepts opens and is not recovered.
         using (var scope = fixture.Scope())
         {
-            Assert.True(await scope.ServiceProvider.GetRequiredService<NativeActivityTimer>().StartAsync(launch));
-            Assert.Null(await dashboard.RecoverFromRefusedActivityAsync(
-                card, launched.LaunchOwner,
-                scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(), () => released = true));
+            using var writing = ActivatorUtilities.CreateInstance<NativeWritingPresenter>(
+                scope.ServiceProvider, new UnusedWritingAi());
+            Assert.Null(await dashboard.OpenActivityCardPageAsync(
+                card, launched.LaunchOwner, token => writing.OpenAsync(launch, token),
+                scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(),
+                () => true, () => released = true));
             Assert.False(released);
+            Assert.NotEqual(NativePhase.Blocked, writing.State.Phase);
         }
 
-        // The card's plan row changed after the launch was made, so the timer refuses it.
+        // The card's plan row changed after the launch was made, so the page's timer refuses it.
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -480,18 +484,33 @@ public sealed class NativeDashboardProjectionTests
             await db.SaveChangesAsync();
         }
         using var refusing = fixture.Scope();
-        Assert.False(await refusing.ServiceProvider.GetRequiredService<NativeActivityTimer>().StartAsync(launch));
+        using var refused = ActivatorUtilities.CreateInstance<NativeWritingPresenter>(
+            refusing.ServiceProvider, new UnusedWritingAi());
 
-        var state = await dashboard.RecoverFromRefusedActivityAsync(
-            card, launched.LaunchOwner,
-            refusing.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(), () => released = true);
+        var state = await dashboard.OpenActivityCardPageAsync(
+            card, launched.LaunchOwner, token => refused.OpenAsync(launch, token),
+            refusing.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(),
+            () => true, () => released = true);
 
+        Assert.Equal(NativePhase.Blocked, refused.State.Phase);
         Assert.True(released);
         Assert.NotNull(state);
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.Null(state.ErrorKey);
         Assert.Equal(card.Id, state.RefusedCard?.Id);
+        Assert.Equal(card.Id, dashboard.State.RefusedCard?.Id);
         Assert.Equal(2, state.Cards.Length);
+    }
+
+    /// <summary>Opening Writing never grades or translates; a call here is a test fault.</summary>
+    private sealed class UnusedWritingAi : INativeWritingAi
+    {
+        public Task<GradeResponse?> GradeAsync(string owner, string sentence,
+            string targetLanguage, string nativeLanguage, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Writing was graded while opening.");
+
+        public Task<string?> TranslateAsync(string owner, string text, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Writing translated while opening.");
     }
 
     [Fact]
