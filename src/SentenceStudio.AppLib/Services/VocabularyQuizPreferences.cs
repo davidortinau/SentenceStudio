@@ -22,6 +22,7 @@ public class VocabularyQuizPreferences
     private const string KEY_USE_TEXT_PROMPT = "vocab_quiz_use_text_prompt";
     private const string KEY_USE_AUDIO_PROMPT = "vocab_quiz_use_audio_prompt";
     private const string KEY_USE_PHOTO_PROMPT = "vocab_quiz_use_photo_prompt";
+    private const string KEY_HIDE_CHOICES_UNTIL_REVEALED = "vocab_quiz_hide_choices_until_revealed";
 
     // Default values
     private const string DEFAULT_DISPLAY_DIRECTION = "TargetToNative";
@@ -32,6 +33,7 @@ public class VocabularyQuizPreferences
     private const bool DEFAULT_USE_TEXT_PROMPT = true;
     private const bool DEFAULT_USE_AUDIO_PROMPT = true;
     private const bool DEFAULT_USE_PHOTO_PROMPT = false;
+    private const bool DEFAULT_HIDE_CHOICES_UNTIL_REVEALED = false;
 
     private readonly SpeechVoicePreferences _speechVoicePreferences;
 
@@ -176,6 +178,20 @@ public class VocabularyQuizPreferences
     }
 
     /// <summary>
+    /// Gets or sets whether multiple-choice options start hidden, so the learner recalls the
+    /// answer before seeing the choices and shows them when ready (issue 757).
+    /// </summary>
+    public bool HideChoicesUntilRevealed
+    {
+        get => _preferences.Get(KEY_HIDE_CHOICES_UNTIL_REVEALED, DEFAULT_HIDE_CHOICES_UNTIL_REVEALED);
+        set
+        {
+            _preferences.Set(KEY_HIDE_CHOICES_UNTIL_REVEALED, value);
+            _logger.LogInformation("Vocab quiz hide choices until revealed: {Value}", value);
+        }
+    }
+
+    /// <summary>
     /// Determines if sample audio should play based on both preferences.
     /// Sample audio only plays if vocabulary audio is also enabled.
     /// </summary>
@@ -195,6 +211,7 @@ public class VocabularyQuizPreferences
         UseTextPrompt = DEFAULT_USE_TEXT_PROMPT;
         UseAudioPrompt = DEFAULT_USE_AUDIO_PROMPT;
         UsePhotoPrompt = DEFAULT_USE_PHOTO_PROMPT;
+        HideChoicesUntilRevealed = DEFAULT_HIDE_CHOICES_UNTIL_REVEALED;
         _logger.LogInformation("Vocab quiz preferences reset to defaults");
     }
 

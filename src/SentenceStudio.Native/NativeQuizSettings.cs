@@ -43,7 +43,10 @@ public sealed class NativeQuizSettings(
             quiz.UsePhotoPrompt,
             quiz.AutoAdvanceDuration,
             language,
-            voices.GetVoiceForLanguage(language));
+            voices.GetVoiceForLanguage(language))
+        {
+            HideChoicesUntilRevealed = quiz.HideChoicesUntilRevealed
+        };
     }
 
     public async Task<NativeQuizSettingsState?> GetAsync(
@@ -127,6 +130,9 @@ public sealed class NativeQuizSettings(
         quiz.UsePhotoPrompt = requested.UsePhotoPrompt;
         if (!HasOwner(owner, expectedStamp))
             return null;
+        quiz.HideChoicesUntilRevealed = requested.HideChoicesUntilRevealed;
+        if (!HasOwner(owner, expectedStamp))
+            return null;
         voices.SetVoiceForLanguage(requested.VoiceLanguage, requested.VoiceId);
         if (!HasOwner(owner, expectedStamp))
             return null;
@@ -139,6 +145,7 @@ public sealed class NativeQuizSettings(
             && stored.UseTextPrompt == textPrompt
             && stored.UseAudioPrompt == requested.UseAudioPrompt
             && stored.UsePhotoPrompt == requested.UsePhotoPrompt
+            && stored.HideChoicesUntilRevealed == requested.HideChoicesUntilRevealed
             && stored.AutoAdvanceDurationMs == requested.AutoAdvanceDurationMs
             && stored.VoiceId == requested.VoiceId
             ? stored : stored with { ErrorKey = NativeText.SaveFailed };

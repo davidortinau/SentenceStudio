@@ -142,6 +142,27 @@ On a data-safe native Quiz session, use Ailoha's live tree and screenshots:
 Never interrupt or mutate Captain's active canonical Quiz to run this case.
 Use only root-approved isolation or a separately authorized data-safe journey.
 
+### 1.2d Native Quiz hidden answer choices (issue 757)
+
+Setting: Quiz settings, "Hide answer choices until I tap Show answers"
+(`native.settings.quiz.hide-choices`, off by default; preference
+`vocab_quiz_hide_choices_until_revealed`). iOS only so far.
+
+| Direction | Before Show answers | After Show answers | Expected |
+|-----------|---------------------|--------------------|----------|
+| TargetToNative | target prompt (text and/or audio), option tiles empty and hidden from VoiceOver | native options | Learner recalls the meaning of the target word, then recognizes it; a tile tap shows the options and never grades |
+| NativeToTarget, written choices (answer audio off) | native prompt, option tiles empty | target options written | Learner recalls the target form before seeing it; the written target form is on screen once shown and colored in feedback |
+| NativeToTarget, audio choices (answer audio playable) | native prompt, tiles empty, Play refused | letters A-D with Play, as without the setting (AF-Q03) | Learner recalls, then hears the target forms; feedback marks the correct letter, the options stay playable and the target form is not written |
+| NativeToTarget, answer audio failed | native prompt, tiles empty | target options written (text fallback) | As written choices |
+| Mixed | per turn as above | per turn | Each question starts hidden again |
+
+Photo prompt on or off does not change the hidden state: the photo or written prompt shows as
+without the setting, and only the options are hidden.
+
+Steps: turn the setting on, save, start the quiz. `native.quiz.choices.reveal` is on screen and
+the option text is not; tap it (or a tile) and the four options show; pick one and feedback
+appears. Next question: hidden again. Setting off: no Show answers button, options at once.
+
 ### 1.3 Target-language sample-sentence hints
 
 **Learning objective:** On target-language prompt turns, the learner can opt into additional target-language context that supports comprehension without revealing the native-language answer.

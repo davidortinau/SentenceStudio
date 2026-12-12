@@ -3348,6 +3348,14 @@ For example: {0} ...</value>
     <value>Show Mnemonics</value>
     <comment>Switch label</comment>
   </data>
+  <data name="Settings_HideQuizChoices" xml:space="preserve">
+    <value>Hide answer choices until I tap Show answers</value>
+    <comment>Switch label (issue 757)</comment>
+  </data>
+  <data name="NativeVocabQuiz_ShowChoices" xml:space="preserve">
+    <value>Show answers</value>
+    <comment>Button that reveals hidden multiple-choice options (issue 757)</comment>
+  </data>
   <data name="Settings_SavePreferences" xml:space="preserve">
     <value>Save Preferences</value>
     <comment>Button text</comment>

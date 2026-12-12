@@ -257,6 +257,7 @@ public sealed partial class NativeQuizPresenter
                 || State.Overlay != NativeQuizOverlay.None || State.Sentence is not null
                 || _turnId != turnId || !_promptUsesNative
                 || _mode != "MultipleChoice" || !_answerAudioAvailable
+                || State.ChoicesHidden
                 || optionIndex < 0 || optionIndex >= _choices.Length)
                 return RefuseInvalidAction();
 
@@ -469,7 +470,8 @@ public sealed partial class NativeQuizPresenter
         {
             if (_launch is null || !HasOwner(_launch.UserId)
                 || State.Phase != NativePhase.Ready || _pending is not null
-                || State.Overlay != NativeQuizOverlay.None || State.Sentence is not null)
+                || State.Overlay != NativeQuizOverlay.None || State.Sentence is not null
+                || State.ChoicesHidden)
                 return RefuseInvalidAction();
 
             if (string.IsNullOrWhiteSpace(answer))
