@@ -6,9 +6,9 @@ namespace SentenceStudio.Data;
 public partial class UserProfileRepository : SentenceStudio.Application.Learners.ILearnerProfileQueries
 {
     private readonly IServiceProvider _serviceProvider;
-    private ISyncService _syncService;
+    private ISyncService? _syncService;
     private readonly ILogger<UserProfileRepository> _logger;
-    private readonly SentenceStudio.Abstractions.IPreferencesService _preferences;
+    private readonly SentenceStudio.Abstractions.IPreferencesService? _preferences;
     // The system clock unless the host registers another (a test of the refresh interval does).
     private readonly TimeProvider _clock;
 
@@ -164,8 +164,12 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     private static async Task BackfillUserProfileIdsAsync(ApplicationDbContext db)
     {
         bool isSqlite = db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true;
-        // Quote identifiers for PostgreSQL (PascalCase requires quoting); SQLite is case-insensitive
-        string q(string id) => isSqlite ? id : $"\"{id}\"";
+        // Never on the server: there every learner shares the database, and this guesses an owner
+        // (the first profile, or one with the same language), which AGENTS.md forbids. /auth, which
+        // calls it, is open to anyone. A device's own database keeps the legacy single-user
+        // backfill until the Captain decides (issue 704).
+        if (!isSqlite)
+            return;
 
         // Check if UserProfileId column exists before attempting backfill.
         bool hasColumn;
@@ -185,28 +189,28 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
             return; // Column doesn't exist yet — skip backfill
 
         // Assign unowned SkillProfiles by matching Language → UserProfile.TargetLanguage
-        await db.Database.ExecuteSqlRawAsync($@"
-            UPDATE {q("SkillProfile")} SET {q("UserProfileId")} = (
-                SELECT UP.{q("Id")} FROM {q("UserProfile")} UP WHERE UP.{q("TargetLanguage")} = {q("SkillProfile")}.{q("Language")} LIMIT 1
-            ) WHERE {q("UserProfileId")} IS NULL");
+        await db.Database.ExecuteSqlRawAsync(@"
+            UPDATE SkillProfile SET UserProfileId = (
+                SELECT UP.Id FROM UserProfile UP WHERE UP.TargetLanguage = SkillProfile.Language LIMIT 1
+            ) WHERE UserProfileId IS NULL");
 
         // Assign unowned LearningResources by matching Language → UserProfile.TargetLanguage
-        await db.Database.ExecuteSqlRawAsync($@"
-            UPDATE {q("LearningResource")} SET {q("UserProfileId")} = (
-                SELECT UP.{q("Id")} FROM {q("UserProfile")} UP WHERE UP.{q("TargetLanguage")} = {q("LearningResource")}.{q("Language")} LIMIT 1
-            ) WHERE {q("UserProfileId")} IS NULL");
+        await db.Database.ExecuteSqlRawAsync(@"
+            UPDATE LearningResource SET UserProfileId = (
+                SELECT UP.Id FROM UserProfile UP WHERE UP.TargetLanguage = LearningResource.Language LIMIT 1
+            ) WHERE UserProfileId IS NULL");
 
         // Fall back: assign any remaining unowned LearningResources to first profile
-        await db.Database.ExecuteSqlRawAsync($@"
-            UPDATE {q("LearningResource")} SET {q("UserProfileId")} = (
-                SELECT {q("Id")} FROM {q("UserProfile")} ORDER BY {q("Id")} LIMIT 1
-            ) WHERE {q("UserProfileId")} IS NULL");
+        await db.Database.ExecuteSqlRawAsync(@"
+            UPDATE LearningResource SET UserProfileId = (
+                SELECT Id FROM UserProfile ORDER BY Id LIMIT 1
+            ) WHERE UserProfileId IS NULL");
 
         // Assign unowned UserActivities to first profile
-        await db.Database.ExecuteSqlRawAsync($@"
-            UPDATE {q("UserActivity")} SET {q("UserProfileId")} = (
-                SELECT {q("Id")} FROM {q("UserProfile")} ORDER BY {q("Id")} LIMIT 1
-            ) WHERE {q("UserProfileId")} IS NULL");
+        await db.Database.ExecuteSqlRawAsync(@"
+            UPDATE UserActivity SET UserProfileId = (
+                SELECT Id FROM UserProfile ORDER BY Id LIMIT 1
+            ) WHERE UserProfileId IS NULL");
 
         // Backfill VocabularyWord.Language from associated LearningResources
         bool hasLangCol;
@@ -224,14 +228,14 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         }
         if (hasLangCol)
         {
-            await db.Database.ExecuteSqlRawAsync($@"
-                UPDATE {q("VocabularyWord")} SET {q("Language")} = (
-                    SELECT LR.{q("Language")} FROM {q("ResourceVocabularyMapping")} RVM
-                    JOIN {q("LearningResource")} LR ON LR.{q("Id")} = RVM.{q("ResourceId")}
-                    WHERE RVM.{q("VocabularyWordId")} = {q("VocabularyWord")}.{q("Id")}
-                    AND LR.{q("Language")} IS NOT NULL AND LR.{q("Language")} != ''
+            await db.Database.ExecuteSqlRawAsync(@"
+                UPDATE VocabularyWord SET Language = (
+                    SELECT LR.Language FROM ResourceVocabularyMapping RVM
+                    JOIN LearningResource LR ON LR.Id = RVM.ResourceId
+                    WHERE RVM.VocabularyWordId = VocabularyWord.Id
+                    AND LR.Language IS NOT NULL AND LR.Language != ''
                     LIMIT 1
-                ) WHERE {q("Language")} IS NULL OR {q("Language")} = ''");
+                ) WHERE Language IS NULL OR Language = ''");
         }
     }
 
@@ -267,18 +271,26 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
             if (hasColumn)
             {
                 // Column exists — check if migration is already recorded
-                string q(string id) => isSqlite ? id : $"\"{id}\"";
                 var applied = await db.Database.SqlQueryRaw<string>(
-                    $"SELECT {q("MigrationId")} FROM {q("__EFMigrationsHistory")} WHERE {q("MigrationId")} = '{migrationId}'").ToListAsync();
+                    isSqlite
+                        ? "SELECT MigrationId FROM __EFMigrationsHistory WHERE MigrationId = {0}"
+                        : "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {0}",
+                    migrationId).ToListAsync();
                 if (applied.Count == 0)
                 {
                     // Column exists but migration not recorded — mark it as applied
                     await db.Database.ExecuteSqlRawAsync(
-                        $"INSERT INTO {q("__EFMigrationsHistory")} ({q("MigrationId")}, {q("ProductVersion")}) VALUES ('{migrationId}', '10.0.2')");
+                        isSqlite
+                            ? "INSERT INTO __EFMigrationsHistory (MigrationId, ProductVersion) VALUES ({0}, '10.0.2')"
+                            : "INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({0}, '10.0.2')",
+                        migrationId);
                 }
             }
         }
-        catch { /* __EFMigrationsHistory may not exist yet on fresh databases */ }
+        catch (System.Data.Common.DbException)
+        {
+            // __EFMigrationsHistory does not exist yet on a fresh database.
+        }
     }
 
     public async Task<UserProfile> GetOrCreateDefaultAsync()

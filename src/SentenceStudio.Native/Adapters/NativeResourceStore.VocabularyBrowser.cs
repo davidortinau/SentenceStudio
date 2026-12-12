@@ -9,7 +9,7 @@ namespace SentenceStudio.Native.Adapters;
 
 /// <summary>
 /// The Vocabulary list and word editor. Only the owner's own words are shown, opened, saved
-/// or deleted (Captain 2026-11-06: "every word should have an owner and only be visible and
+/// or deleted ("every word should have an owner and only be visible and
 /// used by those owners"): a word recorded to them (<see cref="VocabularyWordOwnership"/>),
 /// whether or not a resource links it. A word another learner owns, or no one owns, stays on
 /// the device and is never shown, even when it sits in the owner's resource.

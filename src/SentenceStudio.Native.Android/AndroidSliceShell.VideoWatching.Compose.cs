@@ -11,7 +11,7 @@ namespace SentenceStudio.Native.Android;
 /// Compose Video Watching (source VideoWatching.razor): title row with
 /// "Open in YouTube" (the system YouTube app or browser through an
 /// ACTION_VIEW intent), the 16:9 player and the collapsible transcript card.
-/// The player is the one approved web view (Captain, 2026-11-01): an
+/// The player is the one approved web view: an
 /// android.webkit.WebView hosted through Compose AndroidView interop that
 /// loads only the privacy-enhanced youtube-nocookie embed for a validated
 /// 11-character id, refuses every other main-frame navigation and pop-up,

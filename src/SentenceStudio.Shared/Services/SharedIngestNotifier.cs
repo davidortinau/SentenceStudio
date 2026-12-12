@@ -65,6 +65,9 @@ public sealed class SharedIngestNotifier
     private void Raise()
     {
         try { Changed?.Invoke(); }
-        catch { /* never let a subscriber crash the drain */ }
+        // code-rules: allow empty-catch (a subscriber's failure is its own and must not stop the drain)
+        catch
+        {
+        }
     }
 }

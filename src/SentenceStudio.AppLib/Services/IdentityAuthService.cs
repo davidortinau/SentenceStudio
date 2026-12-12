@@ -16,7 +16,7 @@ namespace SentenceStudio.Services;
 /// Auth service that authenticates against the API's ASP.NET Identity endpoints
 /// using email/password credentials and JWT tokens.
 /// </summary>
-public sealed class IdentityAuthService : IAuthService
+public sealed partial class IdentityAuthService : IAuthService
 {
     private const string JwtKey = AuthTokenStore.JwtKey;
     private const string RefreshKey = AuthTokenStore.RefreshKey;
@@ -27,7 +27,6 @@ public sealed class IdentityAuthService : IAuthService
     private readonly IPreferencesService _preferences;
     private readonly ILogger<IdentityAuthService> _logger;
     private readonly ISyncService? _syncService;
-    private readonly DataRecoveryService? _dataRecovery;
     private readonly UserProfileRepository? _userProfileRepo;
 
     /// <summary>
@@ -64,7 +63,6 @@ public sealed class IdentityAuthService : IAuthService
         IPreferencesService preferences,
         ILogger<IdentityAuthService> logger,
         ISyncService? syncService = null,
-        DataRecoveryService? dataRecovery = null,
         UserProfileRepository? userProfileRepo = null,
         SentenceStudio.Abstractions.Keychain.LegacyCredentialAdoption? legacyAdoption = null)
     {
@@ -73,7 +71,6 @@ public sealed class IdentityAuthService : IAuthService
         _preferences = preferences;
         _logger = logger;
         _syncService = syncService;
-        _dataRecovery = dataRecovery;
         _userProfileRepo = userProfileRepo;
         _legacyAdoption = legacyAdoption;
         _tokenStore = new AuthTokenStore(secureStorage, preferences, logger);
@@ -233,7 +230,8 @@ public sealed class IdentityAuthService : IAuthService
                 _http.BaseAddress, AuthLogRedaction.MaskEmail(email));
 
             using var response = await _http.PostAsJsonAsync(
-                "/api/auth/login", new { Email = email, Password = password });
+                "/api/auth/login", new LoginRequest(email, password),
+                AuthJsonContext.Default.LoginRequest);
 
             if (response.StatusCode is System.Net.HttpStatusCode.BadRequest
                 or System.Net.HttpStatusCode.Unauthorized
@@ -245,7 +243,8 @@ public sealed class IdentityAuthService : IAuthService
             }
             response.EnsureSuccessStatusCode();
 
-            var authResponse = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
+            var authResponse = await response.Content.ReadFromJsonAsync(
+                AuthJsonContext.Default.AuthResponseDto);
             if (authResponse is null)
                 throw new InvalidOperationException("Login succeeded without an auth response.");
 
@@ -282,12 +281,9 @@ public sealed class IdentityAuthService : IAuthService
             return new(AuthRegistrationOutcome.Rejected);
         try
         {
-            using var response = await _http.PostAsJsonAsync("/api/auth/register", new
-            {
-                Email = email,
-                Password = password,
-                DisplayName = displayName
-            }, cancellationToken);
+            using var response = await _http.PostAsJsonAsync("/api/auth/register",
+                new RegisterRequest(email, password, displayName),
+                AuthJsonContext.Default.RegisterRequest, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -305,8 +301,7 @@ public sealed class IdentityAuthService : IAuthService
             if (root.TryGetProperty("token", out _)
                 || root.TryGetProperty("Token", out _))
             {
-                var issued = root.Deserialize<AuthResponseDto>(
-                    new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                var issued = root.Deserialize(AuthJsonContext.Default.AuthResponseDto);
                 if (issued is null || string.IsNullOrWhiteSpace(issued.Token)
                     || string.IsNullOrWhiteSpace(issued.RefreshToken)
                     || string.IsNullOrWhiteSpace(issued.UserProfileId)
@@ -377,7 +372,8 @@ public sealed class IdentityAuthService : IAuthService
         try
         {
             using var response = await _http.PostAsJsonAsync(
-                "/api/auth/forgot-password", new { Email = email }, cancellationToken);
+                "/api/auth/forgot-password", new ForgotPasswordRequest(email),
+                AuthJsonContext.Default.ForgotPasswordRequest, cancellationToken);
             return response.IsSuccessStatusCode
                 ? new(AuthPasswordRecoveryOutcome.Accepted)
                 : new(AuthPasswordRecoveryOutcome.Rejected);
@@ -471,11 +467,19 @@ public sealed class IdentityAuthService : IAuthService
         _logger.LogInformation("Signed out; stored credentials removed and verified, profile cleared");
     }
 
-    public async Task<bool> DeleteAccountAsync()
+    public async Task<bool> DeleteAccountAsync() => (await DeleteAccountWithOutcomeAsync()).Deleted;
+
+    public async Task<AuthAccountDeletionResult> DeleteAccountWithOutcomeAsync()
     {
         try
         {
-            var response = await _http.DeleteAsync("/api/auth/account");
+            using var request = await CreateAuthorizedRequestAsync(HttpMethod.Delete, "/api/auth/account");
+            if (request is null)
+            {
+                _logger.LogWarning("Account deletion failed: no valid access token");
+                return new(false);
+            }
+            using var response = await _http.SendAsync(request);
             if (response.IsSuccessStatusCode)
             {
                 try
@@ -493,15 +497,39 @@ public sealed class IdentityAuthService : IAuthService
                         "for {Count} key(s). Silent restore is blocked.",
                         ex.AffectedKeys.Count);
                 }
-                return true;
+                return new(true);
             }
             _logger.LogWarning("Account deletion failed: {Status}", response.StatusCode);
-            return false;
+            return new(false, await ReadProblemDetailAsync(response).ConfigureAwait(false));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Account deletion failed");
-            return false;
+            return new(false);
+        }
+    }
+
+    // The API refuses a delete with a ProblemDetails body whose detail tells the learner what
+    // happened to their data; any other body yields no detail.
+    private static async Task<string?> ReadProblemDetailAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(body))
+                return null;
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("detail", out var detail)
+                || detail.ValueKind != JsonValueKind.String)
+                return null;
+            // Only the first line: a development exception page puts a stack trace after it.
+            var text = detail.GetString()!.Split('\n', 2)[0].Trim();
+            return text.Length == 0 ? null : text;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
@@ -509,8 +537,16 @@ public sealed class IdentityAuthService : IAuthService
     {
         try
         {
-            var response = await _http.PostAsJsonAsync("/api/auth/change-password",
-                new { CurrentPassword = currentPassword, NewPassword = newPassword });
+            using var request = await CreateAuthorizedRequestAsync(HttpMethod.Post, "/api/auth/change-password");
+            if (request is null)
+            {
+                _logger.LogWarning("Password change failed: no valid access token");
+                return false;
+            }
+            request.Content = JsonContent.Create(
+                new ChangePasswordRequest(currentPassword, newPassword),
+                AuthJsonContext.Default.ChangePasswordRequest);
+            using var response = await _http.SendAsync(request);
 
             if (response.IsSuccessStatusCode)
             {
@@ -526,6 +562,19 @@ public sealed class IdentityAuthService : IAuthService
             _logger.LogError(ex, "Password change failed");
             return false;
         }
+    }
+
+    // AuthClient has no AuthenticatedHttpMessageHandler (it would depend on this service), so
+    // account endpoints that need the signed-in user attach the bearer token here.
+    private async Task<HttpRequestMessage?> CreateAuthorizedRequestAsync(HttpMethod method, string path)
+    {
+        var token = await GetAccessTokenAsync(Array.Empty<string>()).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(token))
+            return null;
+
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return request;
     }
 
     /// <summary>
@@ -602,7 +651,7 @@ public sealed class IdentityAuthService : IAuthService
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             response = await _http.PostAsJsonAsync("/api/auth/refresh",
-                new { RefreshToken = refreshToken }, cts.Token);
+                new RefreshRequest(refreshToken), AuthJsonContext.Default.RefreshRequest, cts.Token);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
@@ -656,7 +705,8 @@ public sealed class IdentityAuthService : IAuthService
         // Success — reset the consecutive failure counter
         _consecutiveAuthFailures = 0;
 
-        var authResponse = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var authResponse = await response.Content.ReadFromJsonAsync(
+            AuthJsonContext.Default.AuthResponseDto);
         if (authResponse is null)
             return null;
 
@@ -710,24 +760,6 @@ public sealed class IdentityAuthService : IAuthService
         {
             _preferences.Set("active_profile_id", response.UserProfileId);
             _logger.LogInformation("Active profile set to {ProfileId}", response.UserProfileId);
-
-            // Re-tag any orphaned local data (e.g. after server wipe + re-registration)
-            // before sync pushes records to the server.
-            // Gated by enable_automatic_data_recovery (default false) — set to true only when
-            // a known server wipe has occurred. Safeguards inside the service provide a second
-            // line of defence even when the flag is on.
-            if (_dataRecovery != null && _preferences.Get("enable_automatic_data_recovery", false))
-            {
-                try
-                {
-                    var emailForRecovery = ExtractEmailFromJwt(response.Token);
-                    await _dataRecovery.RecoverOrphanedDataAsync(response.UserProfileId!, emailForRecovery);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Orphan data recovery failed — sync will proceed without recovery");
-                }
-            }
 
             // Backfill Name/Email on the local UserProfile from JWT claims
             // so the mobile app shows them even though Identity lives server-side.
@@ -943,22 +975,6 @@ public sealed class IdentityAuthService : IAuthService
         }
     }
 
-    private static string? ExtractEmailFromJwt(string? token)
-    {
-        if (token is null) return null;
-        try
-        {
-            var handler = new JwtSecurityTokenHandler();
-            var jwt = handler.ReadJwtToken(token);
-            return jwt.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value
-                ?? jwt.Claims.FirstOrDefault(c => c.Type == "email")?.Value;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     /// <summary>
     /// Applies the user's saved DisplayLanguage to the process-wide culture after
     /// active_profile_id is set. Called from StoreTokens to ensure fresh login flow
@@ -992,4 +1008,21 @@ public sealed class IdentityAuthService : IAuthService
         DateTime ExpiresAt,
         string? UserName,
         string? UserProfileId);
+
+    private sealed record LoginRequest(string Email, string Password);
+    private sealed record RegisterRequest(string Email, string Password, string DisplayName);
+    private sealed record ForgotPasswordRequest(string Email);
+    private sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+    private sealed record RefreshRequest(string RefreshToken);
+
+    // Source-generated, so NativeAOT heads can sign in: reflection-based JSON fails there.
+    // Web defaults match the camelCase names the anonymous request objects used.
+    [System.Text.Json.Serialization.JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(LoginRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(RegisterRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(ForgotPasswordRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(ChangePasswordRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(RefreshRequest))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(AuthResponseDto))]
+    private sealed partial class AuthJsonContext : System.Text.Json.Serialization.JsonSerializerContext;
 }

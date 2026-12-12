@@ -277,6 +277,163 @@ public sealed class NativeQuizNoWordsLeftProductionTests
         await AssertOriginalCompletedAsync(fixture, planItemId);
     }
 
+    // Issue 532. A quiz suspended after a word had left it (answered out, short of Known) and
+    // resumed keeps only its batch and last round in memory. Fresh words after it must still
+    // leave that word out: it is read from the run's scoring receipts.
+    [Fact]
+    public async Task FreshWords_AfterAResumedQuiz_LeavesOutAWordThatLeftItBeforeItWasSuspended()
+    {
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
+        await fixture.SeedAsync(UserA, wordCount: 12);
+        fixture.Activate(UserA);
+        var launch = fixture.Dashboard.SelectNavigationEntry()!;
+        var quiz = fixture.Quiz;
+        var state = await quiz.OpenAsync(launch);
+        var asked = new HashSet<string>();
+
+        // Answer right until a word has left the quiz: asked, and in neither the batch nor
+        // the last round of the saved run.
+        var left = new List<string>();
+        for (var step = 0; step < 400 && left.Count == 0; step++)
+        {
+            if (state.Phase == NativePhase.Ready)
+            {
+                asked.Add(state.Prompt!.WordId);
+                Assert.Equal(NativePhase.Feedback,
+                    (await quiz.AnswerAsync(await CorrectAnswerAsync(fixture, state))).Phase);
+                state = await quiz.NextAsync();
+            }
+            else
+            {
+                Assert.Equal(NativePhase.Summary, state.Phase);
+                Assert.False(NativeQuizNoWordsLeftTests.NoWordsLeft(state));
+                state = await quiz.ContinueRoundAsync();
+            }
+            var saved = await SavedRunAsync(fixture);
+            left = asked.Except(saved.Snapshot.BatchPool.Select(item => item.WordId))
+                .Except(saved.Snapshot.SessionItemsWordIds).ToList();
+        }
+        Assert.NotEmpty(left);
+        await AssertNotKnownAsync(fixture, [.. left]);
+
+        Assert.Null((await quiz.BackAsync()).ErrorKey);
+        fixture.Restart();
+        fixture.Activate(UserA);
+        var resumedQuiz = fixture.Quiz;
+        Assert.Equal(NativePhase.ResumeChoice, (await resumedQuiz.OpenAsync(launch)).Phase);
+        state = await resumedQuiz.ResumeAsync();
+        Assert.Null(state.ErrorKey);
+        foreach (var wordId in (await SavedRunAsync(fixture)).Snapshot.BatchPool.Select(item => item.WordId))
+            asked.Add(wordId);
+        for (var step = 0; step < 200 && !NativeQuizNoWordsLeftTests.NoWordsLeft(state); step++)
+        {
+            if (state.Phase == NativePhase.Ready)
+            {
+                asked.Add(state.Prompt!.WordId);
+                state = await resumedQuiz.MarkKnownAsync();
+            }
+            else
+                state = await resumedQuiz.ContinueRoundAsync();
+        }
+        Assert.True(NativeQuizNoWordsLeftTests.NoWordsLeft(state));
+
+        var fresh = await StartFreshWordsAsync(resumedQuiz);
+
+        var freshAsked = new List<string>();
+        for (var turn = 0; turn < 20 && fresh.Phase == NativePhase.Ready; turn++)
+        {
+            freshAsked.Add(fresh.Prompt!.WordId);
+            fresh = await resumedQuiz.MarkKnownAsync();
+        }
+        Assert.DoesNotContain(freshAsked, asked.Contains);
+        Assert.Empty(freshAsked);
+        Assert.Equal("VocabQuiz_NoFreshWords", fresh.ErrorKey);
+    }
+
+    // Issue 532, the review of pull request #732. A later run of the same launch context reuses
+    // the first run's session row. Words answered only in the earlier run (short of Known) are
+    // not this run's: fresh words after the later run still asks them.
+    [Fact]
+    public async Task FreshWords_AfterALaterRunOfTheSameRow_StillAsksWordsOnlyAnEarlierRunAnswered()
+    {
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
+        await fixture.SeedAsync(UserA, wordCount: 30);
+        fixture.Activate(UserA);
+        var launch = fixture.Dashboard.SelectNavigationEntry()!;
+        var quiz = fixture.Quiz;
+
+        // Run 1: answer right part-way through a round, short of Known, then leave it suspended.
+        var state = await quiz.OpenAsync(launch);
+        var earlier = new HashSet<string>();
+        for (var turn = 0; turn < 6 && state.Phase == NativePhase.Ready; turn++)
+        {
+            earlier.Add(state.Prompt!.WordId);
+            Assert.Equal(NativePhase.Feedback,
+                (await quiz.AnswerAsync(await CorrectAnswerAsync(fixture, state))).Phase);
+            state = await quiz.NextAsync();
+        }
+        Assert.NotEmpty(earlier);
+        await AssertNotKnownAsync(fixture, [.. earlier]);
+        var runRow = (await SavedRunAsync(fixture, includeRow: true)).Row;
+        Assert.Null((await quiz.BackAsync()).ErrorKey);
+
+        // Run 2: started over on the same row, every word it asks marked Known.
+        fixture.Restart();
+        fixture.Activate(UserA);
+        quiz = fixture.Quiz;
+        Assert.Equal(NativePhase.ResumeChoice, (await quiz.OpenAsync(launch)).Phase);
+        state = await quiz.StartFreshAsync();
+        Assert.Null(state.ErrorKey);
+        Assert.Equal(runRow.Id, (await SavedRunAsync(fixture, includeRow: true)).Row.Id);
+        var current = new HashSet<string>();
+        for (var step = 0; step < 200 && !NativeQuizNoWordsLeftTests.NoWordsLeft(state); step++)
+        {
+            if (state.Phase == NativePhase.Ready)
+            {
+                current.Add(state.Prompt!.WordId);
+                state = await quiz.MarkKnownAsync();
+            }
+            else
+                state = await quiz.ContinueRoundAsync();
+        }
+        Assert.True(NativeQuizNoWordsLeftTests.NoWordsLeft(state));
+        var onlyEarlier = earlier.Except(current).ToList();
+        Assert.NotEmpty(onlyEarlier);
+
+        var fresh = await StartFreshWordsAsync(quiz);
+
+        var freshAsked = new List<string>();
+        for (var turn = 0; turn < 40 && fresh.Phase == NativePhase.Ready; turn++)
+        {
+            freshAsked.Add(fresh.Prompt!.WordId);
+            fresh = await quiz.MarkKnownAsync();
+        }
+        Assert.DoesNotContain(freshAsked, current.Contains);
+        Assert.Contains(freshAsked, onlyEarlier.Contains);
+    }
+
+    private static async Task<(VocabQuizSavedState Snapshot, ActivitySession Row)> SavedRunAsync(
+        NativeSliceFixture fixture, bool includeRow)
+    {
+        using var scope = fixture.Scope();
+        var row = await scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>().ActivitySessions.AsNoTracking()
+            .SingleAsync(row => row.UserId == UserA
+                && row.ActivityType == "VocabularyReview"
+                && row.Status == ActivitySessionStatus.InProgress);
+        return (VocabQuizSavedState.Deserialize(row.StateJson), row);
+    }
+
+    private static async Task<VocabQuizSavedState> SavedRunAsync(NativeSliceFixture fixture)
+    {
+        using var scope = fixture.Scope();
+        return VocabQuizSavedState.Deserialize((await scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>().ActivitySessions.AsNoTracking()
+            .SingleAsync(row => row.UserId == UserA
+                && row.ActivityType == "VocabularyReview"
+                && row.Status == ActivitySessionStatus.InProgress)).StateJson);
+    }
+
     // Finding 2. A quiz outside the plan keeps its time on an ad-hoc row. Fresh words after it
     // has the same launch key, and wrote its own minutes (zero, in its first minute) to the
     // finished quiz's row. Each run has a row of its own, and the earlier minutes stay. The

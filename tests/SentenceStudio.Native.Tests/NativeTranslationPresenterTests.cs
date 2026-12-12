@@ -193,9 +193,9 @@ public sealed class NativeTranslationPresenterTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var word = await db.VocabularyWords.SingleAsync(item => item.Id == wordId);
             Assert.Equal(NativeSliceFixture.UserA, word.UserProfileId);
-            word.TargetLanguageTerm = " 죽다\n";
-            word.NativeLanguageTerm = "  to die\n";
-            await db.SaveChangesAsync();
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): this is a row from before that.
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(db, wordId, " 죽다\n", "  to die\n");
         }
         using var translation = Presenter(fixture, ai);
 

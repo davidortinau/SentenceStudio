@@ -325,6 +325,18 @@ internal sealed class NativeSliceFixture : IDisposable
         db.VocabularyWords.Where(word => wordIds.Contains(word.Id))
             .ExecuteUpdateAsync(set => set.SetProperty(word => word.UserProfileId, (string?)null));
 
+    /// <summary>
+    /// Stores a saved word's two terms exactly as given, white space and all, as a store holds a
+    /// word saved before a save trimmed its terms (issue 357). SaveChanges trims a term it
+    /// writes, so a test saves the word and then sets its terms outside SaveChanges.
+    /// </summary>
+    public static async Task StoreTermsPastTheSaveAsync(
+        ApplicationDbContext db, string wordId, string target, string native) =>
+        Assert.Equal(1, await db.VocabularyWords.Where(word => word.Id == wordId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(word => word.TargetLanguageTerm, target)
+                .SetProperty(word => word.NativeLanguageTerm, native)));
+
     /// <summary>Returns and clears the query-guard findings, for a test that expects one.</summary>
     public IReadOnlyList<string> TakeQueryGuardFindings() => _queryGuardFindings.Drain();
 

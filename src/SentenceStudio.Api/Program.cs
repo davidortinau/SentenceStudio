@@ -282,6 +282,7 @@ builder.Services.AddHsts(options =>
 builder.AddNpgsqlDbContext<ApplicationDbContext>("sentencestudio", configureDbContextOptions: options =>
 {
     options.ConfigureWarnings(w =>
+        // code-rules: allow pending-model-changes (the legacy timestamp switch makes every DateTime column differ from the snapshot; ApplicationModelDriftTests checks every other change; issue 712)
         w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 });
 
@@ -606,8 +607,8 @@ if (!skipDatabaseInitialization)
         assertSession();
 
         // Tables that join sync now get their existing rows touched once, after
-        // tracking exists, so every device of each owner downloads them (Captain
-        // 2026-11-02, docs/sync-all-tables-plan.md). Read before provisioning.
+        // tracking exists, so every device of each owner downloads them
+        // (docs/sync-all-tables-plan.md). Read before provisioning.
         var lateTables = await SyncLateTables.UntrackedAsync(db, startupToken);
         assertSession();
 
@@ -1138,7 +1139,7 @@ static Model ResolveElevenLabsModel(string? configuredModel, Model fallback)
         "V3" or "v3" or "eleven_v3" => new Model("eleven_v3"),
         "FlashV2_5" or "eleven_flash_v2_5" => Model.FlashV2_5,
         "TurboV2_5" or "eleven_turbo_v2_5" => Model.TurboV2_5,
-        "TurboV2" or "eleven_turbo_v2" => Model.TurboV2,
+        "TurboV2" or "eleven_turbo_v2" => Model.EnglishTurboV2,
         "FlashV2" or "eleven_flash_v2" => Model.FlashV2,
         "MultiLingualV2" or "eleven_multilingual_v2" => Model.MultiLingualV2,
         _ => fallback

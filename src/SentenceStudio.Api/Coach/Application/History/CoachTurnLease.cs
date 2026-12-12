@@ -372,10 +372,10 @@ public sealed class CoachTurnLeaseHeartbeat : IAsyncDisposable
             // normally this is already complete and costs nothing.
             await QuiesceAsync().ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // RenewOnceAsync never faults its task: it reports through Surrender instead. This
-            // guard exists so a future change cannot turn a renewal fault into a failed turn.
+            // A renewal fault must not fail a turn that is being disposed.
+            _logger.LogWarning(ex, "Coach turn lease: quiescing failed during disposal.");
         }
 
         _linked.Dispose();

@@ -121,7 +121,7 @@ internal sealed class NativeOwnerSyncProvider(
             await command.ExecuteNonQueryAsync(ct);
         }
 
-        // Only the server decides word owners (Captain 2026-11-06): a word the device creates is
+        // Only the server decides word owners: a word the device creates is
         // recorded to the authenticated learner, its creator; a stored word keeps its stored
         // owner (the placement below applies only the learner's own). A client value never
         // decides it: it could blank a stored owner or name someone else.
@@ -421,7 +421,7 @@ internal sealed class NativeOwnerSyncProvider(
     }
 
     /// <summary>
-    /// The deletes this upload applies (Captain 2026-11-04, decision 2): a device deletes only a
+    /// The deletes this upload applies: a device deletes only a
     /// row the server stores for this owner, looked up by its ID before the delete. A delete of a
     /// row this upload also writes is older history of a row the device has again. A learner
     /// profile is never deleted from a device, a word only when nothing of another learner's
@@ -463,7 +463,8 @@ internal sealed class NativeOwnerSyncProvider(
             // No client deletes an answer on its own: one goes only with its progress row (a word
             // or progress deleted on the device). A device that applied a downloaded delete has
             // also logged the cascade as its own, and an older build uploads it: a duplicate merge
-            // had moved those answers to the kept word, and on 2026-11-13 such deletes removed 527
+            // had moved those answers to the kept word, and such deletes once removed 527
+            // code-rules: allow history-comment (the next line names a document's file)
             // of them (docs/progress-count-repair-2026-11-13.md). The server keeps an answer
             // whose stored progress row this upload does not delete.
             if (table.Key == "VocabularyLearningContext" && owned.Count > 0)
@@ -722,7 +723,7 @@ internal sealed class NativeOwnerSyncProvider(
                     || resources.Contains(Value(item, "LearningResourceId")!)))).ToArray();
     }
 
-    private static Task<Dictionary<string, string?>> StoredReferencesAsync<TEntity>(
+    private static Task<Dictionary<string, string?>> StoredReferencesAsync<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(SyncRowOwners.EntityMembers)] TEntity>(
         ApplicationDbContext db, SyncItem[] items, string column, CancellationToken ct)
         where TEntity : class
     {
@@ -844,7 +845,7 @@ internal sealed class NativeOwnerSyncProvider(
     }
 
     /// <summary>
-    /// The owner's rows that decide what else a device may hold (Captain 2026-11-06: "There is
+    /// The owner's rows that decide what else a device may hold ("There is
     /// no reason for a mobile device to sync any data for another user/owner than the one logged
     /// in."): their resources, the words recorded to them (whether or not a resource links them),
     /// their progress on those words, and their minimal pairs of two such words. Before, a device got the words its owner's resources

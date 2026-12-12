@@ -537,8 +537,12 @@
                 StateHasChanged();
                 // Auto-scroll current sentence into view
                 await Task.Yield(); // let DOM update
-                await JS.InvokeVoidAsync("eval",
-                    "document.querySelector('.sentence--selected')?.scrollIntoView({behavior:'smooth',block:'center'})");
+                try
+                {
+                    await JS.InvokeVoidAsync("eval",
+                        "document.querySelector('.sentence--selected')?.scrollIntoView({behavior:'smooth',block:'center'})");
+                }
+                catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
             });
         }
     }
@@ -575,7 +579,14 @@
         {
             if (_useJsAudio)
             {
-                await JS.InvokeVoidAsync("audioInterop.pause");
+                try
+                {
+                    await JS.InvokeVoidAsync("audioInterop.pause");
+                }
+                catch (JSDisconnectedException)
+                {
+                    return;
+                }
                 await StopJsTimeTracking();
             }
             else
@@ -697,12 +708,24 @@
     private async Task StartJsTimeTracking()
     {
         _dotNetRef ??= DotNetObjectReference.Create(this);
-        await JS.InvokeVoidAsync("audioInterop.startTimeTracking", _audioLifetime.Token, _dotNetRef, 50);
+        try
+        {
+            await JS.InvokeVoidAsync("audioInterop.startTimeTracking", _audioLifetime.Token, _dotNetRef, 50);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
     private async Task StopJsTimeTracking()
     {
-        await JS.InvokeVoidAsync("audioInterop.stopTimeTracking");
+        try
+        {
+            await JS.InvokeVoidAsync("audioInterop.stopTimeTracking");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
     [JSInvokable]
@@ -721,8 +744,12 @@
                 {
                     StateHasChanged();
                     await Task.Yield();
-                    await JS.InvokeVoidAsync("eval",
-                        "document.querySelector('.sentence--selected')?.scrollIntoView({behavior:'smooth',block:'center'})");
+                    try
+                    {
+                        await JS.InvokeVoidAsync("eval",
+                            "document.querySelector('.sentence--selected')?.scrollIntoView({behavior:'smooth',block:'center'})");
+                    }
+                    catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
                 });
                 return;
             }

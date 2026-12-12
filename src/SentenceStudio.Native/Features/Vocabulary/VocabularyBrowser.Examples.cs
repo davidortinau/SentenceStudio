@@ -279,7 +279,7 @@ internal partial class VocabularyBrowser
 
     /// <summary>
     /// Source GenerateAsync: four suggestions for the stored word, in its language (Korean when
-    /// it has none) with English translations. None back, or a failure, says so.
+    /// it has none) with translations in the owner's own language. None back, or a failure, says so.
     /// </summary>
     internal async Task GenerateExamplesAsync()
     {
@@ -296,7 +296,7 @@ internal partial class VocabularyBrowser
         try
         {
             drafts = await OffUiAsync(() => _store.SuggestOwnedExamplesAsync(
-                owner, wordId, targetLanguage, "English", ExampleSuggestionCount,
+                owner, wordId, targetLanguage, ExampleSuggestionCount,
                 _lifetimeToken));
         }
         catch (OperationCanceledException) when (_disposed)

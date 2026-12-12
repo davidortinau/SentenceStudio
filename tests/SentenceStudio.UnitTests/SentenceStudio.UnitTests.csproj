@@ -13,6 +13,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="CsCheck" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -64,6 +65,8 @@
              Link="Startup\StartupGateCrossServiceProof.cs" />
     <Compile Include="..\StartupCrossServiceReadiness\ObservedApiVersionHttpStandIn.cs"
              Link="Startup\ObservedApiVersionHttpStandIn.cs" />
+    <Compile Include="..\StartupCrossServiceReadiness\ManualClock.cs"
+             Link="Startup\ManualClock.cs" />
   </ItemGroup>
 
   <!-- Exclude tests that depend on main SentenceStudio project -->

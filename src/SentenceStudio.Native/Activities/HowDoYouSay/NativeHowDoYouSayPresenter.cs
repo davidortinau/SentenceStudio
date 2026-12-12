@@ -144,7 +144,7 @@ public sealed class NativeHowDoYouSayPresenter(
                 return State;
             _voiceId = voiceId;
             voicePreferences.SetVoiceForLanguage(_language, voiceId);
-            // A message stays until the learner's next action (Captain, 2026-11-02).
+            // A message stays until the learner's next action.
             _notice = null;
             return PublishReady();
         }
@@ -253,8 +253,8 @@ public sealed class NativeHowDoYouSayPresenter(
     /// <summary>
     /// Source PlayHistoryItem: the playing row pauses (stops); any other row plays from its cached
     /// file. An entry synced from another device has no clip here yet, so it is synthesized again
-    /// in the entry's own voice and the entry points at the new clip (Captain 2026-11-02,
-    /// docs/sync-all-tables-plan.md D4).
+    /// in the entry's own voice and the entry points at the new clip
+    /// (docs/sync-all-tables-plan.md D4).
     /// </summary>
     public async Task<NativeHowDoYouSayState> TogglePlayAsync(
         string id, CancellationToken cancellationToken = default)

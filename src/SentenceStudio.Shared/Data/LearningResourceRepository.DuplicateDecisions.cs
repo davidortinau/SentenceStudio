@@ -81,7 +81,7 @@ public partial class LearningResourceRepository
     }
 
     /// <summary>
-    /// Applies the AI's confident calls (Captain 2026-11-14: they apply without asking, with a
+    /// Applies the AI's confident calls (they apply without asking, with a
     /// report and Undo). <paramref name="asked"/> are the groups as the AI saw them; a group whose
     /// copies changed since is not touched. A same-meaning set merges into the copy the learner
     /// chose with Keep This (<paramref name="keepers"/>), else the one they have learned (as

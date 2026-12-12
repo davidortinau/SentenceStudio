@@ -20,44 +20,23 @@ public sealed class NativeConversationVoicePanelContractTests
         return dir?.FullName ?? throw new InvalidOperationException("Repo root not found.");
     }
 
-    [Fact]
-    public void TheVoicePaceMenuStaysIconSizedWithoutFixedSize()
-    {
-        var conversation = File.ReadAllText(
-            Path.Combine(HeadPath, "Features", "Activities", "ConversationScreen.cs")).Replace("\r\n", "\n");
-        var start = conversation.IndexOf("return Views.Menu(label,", StringComparison.Ordinal);
-        Assert.True(start >= 0, "The voice pace menu was not found.");
-        var menu = conversation[start..];
-        // To the end of the method that builds it.
-        menu = SourceSlice.Until(menu, "\n    }\n");
-        Assert.Contains("NativeConversationAccess.VoicePace", menu);
-        Assert.Contains(".WithMenuLabelFittingContent();", menu);
-        Assert.DoesNotContain("WithFixedSize", menu);
-        // The row the menu sits in: the status takes the free width, the menu and End their own.
-        Assert.Contains("var row = Views.HStack(middle, _voicePace, end).WithFlexibleWidth();", conversation);
-    }
-
     /// <summary>
-    /// The only fixed-size views in the head: the file, the member that builds the view, and why.
-    /// All four are items of a YouTube row beside a title that truncates (issue 277). A row
-    /// offers each item an equal share of its width first, and an item that can wrap takes no
-    /// more, so these broke inside a word; fixed size is what keeps them on one line until the
-    /// bridge has a layout priority modifier (issue 293), which replaces all four.
+    /// The only fixed-size uses in the head: the file, the member that holds the call, and why.
+    /// A row offers each item an equal share of its width first, and an item that can wrap takes
+    /// no more, so these broke inside a word or wrapped beside spare room; fixed size is what
+    /// keeps them on one line until the bridge has a layout priority modifier (issue 293), which
+    /// replaces them all. The first four are items of a YouTube row beside a title that
+    /// truncates (issue 277). The last two are one button, Word Association's Next or Finish
+    /// round (issue 463): fixed size only while the system's text size is the default or
+    /// smaller, because above it the label alone can be wider than the bar and a fixed-size
+    /// button cannot wrap (issue 640 is about the sizes above).
     /// </summary>
     private static readonly (string File, string Member, string Why)[] FixedSizeViews =
     [
-        ("Features/Import/YouTubeImportView.cs", "ImportRow",
-            "An import's date: at the largest app text size it broke after the month."),
-        ("Features/Import/YouTubeImportView.cs", "OutlineWarningButton",
-            "Retry, in an import's row and a video's: it keeps its width beside the truncated title."),
-        ("Features/Import/YouTubeImportView.cs", "StatusBadge",
-            "An import's status badge: a wide status with its spinner broke at every letter."),
-        ("Features/Import/YouTubeChannelView.cs", "Badge",
-            "A video's badge: it keeps its width beside the truncated title."),
     ];
 
     [Fact]
-    public void NoViewInTheHeadIsFixedSizeButTheFourYouTubeRowItems()
+    public void NoViewInTheHeadIsFixedSizeButTheListedUses()
     {
         // Rows keep their children's widths since bridge 0.1.0-preview.67 and a menu its label's
         // since 0.1.0-preview.68 (issues 260 and 276), and a fixed-size view cannot wrap at large

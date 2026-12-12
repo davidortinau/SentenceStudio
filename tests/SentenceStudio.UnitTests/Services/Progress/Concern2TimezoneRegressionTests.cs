@@ -591,46 +591,6 @@ public partial class Concern2TimezoneRegressionTests
     }
 
     // ========================================================================
-    // 8. WebAppPlanDateContext test — SKIPPED (infeasible in unit test project)
-    // ========================================================================
-    // Zoe's gap G1: "add an integration-shape test (in-memory SQLite) covering
-    // user with IanaTimeZoneId set -> non-UTC zone resolved, and null -> UTC."
-    //
-    // WHY SKIPPED: WebAppPlanDateContext lives in src/SentenceStudio.WebApp,
-    // which is NOT referenced by SentenceStudio.UnitTests (the project only
-    // references SentenceStudio.Shared). Adding that project reference pulls in
-    // Blazor Server (Microsoft.AspNetCore.Components.Server), SignalR, and
-    // interactive-render-mode dependencies that are incompatible with a plain
-    // net10.0 xUnit test project. The CircuitUserStateAccessor is a Blazor
-    // Server circuit concept with no headless mock included in the SDK.
-    //
-    // A proper test requires either:
-    //   (a) A dedicated integration test project with a Blazor WebApp test host
-    //       (e.g., using Microsoft.AspNetCore.Mvc.Testing), or
-    //   (b) Extracting the timezone-resolution logic into a testable helper in
-    //       SentenceStudio.Shared that WebAppPlanDateContext delegates to.
-    //
-    // The PlanDateContext math (TZ offset, UserLocalDate near midnight) is
-    // already covered by tests 1-2 above. The webapp column-read path needs
-    // an integration test project — that is a separate routing decision.
-    //
-    // This method documents the gap and its rationale so the next agent does
-    // not re-investigate and reach the same conclusion silently.
-    [Fact]
-    public void WebAppPlanDateContext_Integration_Skipped_RequiresBlazorTestHost()
-    {
-        // Document the skip reason. This test always passes; it is a marker
-        // so the coverage gap is visible in the test list.
-        const string reason =
-            "WebAppPlanDateContext is in SentenceStudio.WebApp (not referenced here). " +
-            "Testing it requires a Blazor Server test host or refactoring the TZ-lookup " +
-            "logic into SentenceStudio.Shared. See Concern2TimezoneRegressionTests.cs " +
-            "comment block above this method for the full rationale.";
-
-        reason.Should().NotBeNullOrEmpty(because: "gap is documented, skip is deliberate");
-    }
-
-    // ========================================================================
     // Helpers
     // ========================================================================
 

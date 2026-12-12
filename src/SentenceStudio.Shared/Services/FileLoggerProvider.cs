@@ -20,7 +20,8 @@ public class FileLoggerProvider : ILoggerProvider
         {
             File.WriteAllText(_filePath, $"=== Log started at {DateTime.Now:yyyy-MM-dd HH:mm:ss} ==={Environment.NewLine}");
         }
-        catch { }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     public ILogger CreateLogger(string categoryName)
@@ -72,6 +73,7 @@ public class FileLogger : ILogger
                 File.AppendAllText(_filePath, logLine + Environment.NewLine);
             }
         }
-        catch { }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 }

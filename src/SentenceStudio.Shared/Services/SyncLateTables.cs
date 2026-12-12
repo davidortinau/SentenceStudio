@@ -6,8 +6,8 @@ using SentenceStudio.Data;
 namespace SentenceStudio.Services;
 
 /// <summary>
-/// Tables added to CoreSync after stores already held rows (Captain 2026-11-02,
-/// docs/sync-all-tables-plan.md). CoreSync records a change only after a table's tracking
+/// Tables added to CoreSync after stores already held rows
+/// (docs/sync-all-tables-plan.md). CoreSync records a change only after a table's tracking
 /// triggers exist, and sends a full snapshot only to a store syncing for the first time, so
 /// rows written before a table joined sync would never move. The first time a store sets up
 /// tracking for one of these tables, its existing rows get a no-op update ("touch"), which
@@ -105,12 +105,15 @@ public static class SyncLateTables
         {
             if (!OwnerColumns.TryGetValue(table, out var ownerColumn))
                 throw new InvalidOperationException($"{table} is not a late-joined sync table.");
+            // The table and column come from OwnerColumns, a fixed list; the owner is a parameter.
+#pragma warning disable EF1002
             total += owner is null
                 ? await db.Database.ExecuteSqlRawAsync(
                     $"UPDATE \"{table}\" SET \"Id\" = \"Id\"", cancellationToken)
                 : await db.Database.ExecuteSqlRawAsync(
                     $"UPDATE \"{table}\" SET \"Id\" = \"Id\" WHERE \"{ownerColumn}\" = {{0}}",
                     [owner], cancellationToken);
+#pragma warning restore EF1002
         }
         if (tables.Count > 0)
             logger.LogInformation(

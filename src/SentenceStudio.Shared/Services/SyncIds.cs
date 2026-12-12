@@ -2,7 +2,7 @@ namespace SentenceStudio.Services;
 
 /// <summary>
 /// IDs for synced rows that must be one per real-world thing on every device and the web
-/// (Captain 2026-11-02, docs/sync-all-tables-plan.md). Built from the row's own columns so the
+/// (docs/sync-all-tables-plan.md). Built from the row's own columns so the
 /// same text comes out everywhere, including in the SQL migration that converted existing
 /// rows (keep the formats identical to that migration).
 /// </summary>
@@ -27,7 +27,7 @@ public static class SyncIds
     /// <summary>
     /// A built-in conversation scenario: the same fixed ID on every client, so built-ins never
     /// sync and a synced conversation's scenario reference means the same scenario everywhere
-    /// (phase 3, Captain 2026-11-03). The key is the scenario's English name in lower case with
+    /// (phase 3). The key is the scenario's English name in lower case with
     /// spaces as hyphens ("First Meeting" is "scn:first-meeting"); keep it identical to the
     /// migration that converted existing rows.
     /// </summary>
@@ -71,8 +71,8 @@ public static class SyncIds
     }
 
     /// <summary>
-    /// One lookup per learner, language, direction and normalized text (Captain 2026-11-04,
-    /// decision 4 B). "lk:" and the first 16 bytes, as lower-case hex, of the SHA-256 of the
+    /// One lookup per learner, language, direction and normalized text.
+    /// "lk:" and the first 16 bytes, as lower-case hex, of the SHA-256 of the
     /// UTF-8 text <c>owner U+001F language U+001F direction U+001F text</c>, where language is
     /// trimmed and lower-cased (invariant), direction is "ToNative" or "ToTarget" and text is
     /// <see cref="NormalizeLookupText"/>. Every client (including the Flutter port) must build
@@ -148,7 +148,7 @@ public static class SyncIds
     /// <c>owner U+001F type</c>, where type is the stored <c>SmartResourceType</c> ("DailyReview",
     /// "NewWords", "Struggling", "Phrases", "Sentences"). Every client that creates smart
     /// resources (including the Flutter port) must build it the same way
-    /// (docs/sync-all-tables-plan.md, "Smart resources"). Lists made before 2026-11-16 keep the
+    /// (docs/sync-all-tables-plan.md, "Smart resources"). Lists made before this ID keep the
     /// GUID they were made with.
     /// </summary>
     public static string SmartResource(string userId, string smartResourceType)
@@ -163,9 +163,9 @@ public static class SyncIds
     /// progress, so two that add the same word to the same list before they sync must make the
     /// same row. "sl:" and the first 16 bytes, as lower-case hex, of the SHA-256 of the UTF-8
     /// text <c>list U+001F word</c>, where list is the smart list's ID as stored (an "sr:" ID, or
-    /// the GUID of a list made before 2026-11-16) and word is the word's ID. Every client that
-    /// refills smart lists (including the Flutter port) must build it the same way
-    /// (docs/sync-all-tables-plan.md, "Smart resources"). Links made before 2026-12-02, and the
+    /// the GUID of a list made before smart lists had this ID) and word is the word's ID. Every
+    /// client that refills smart lists (including the Flutter port) must build it the same way
+    /// (docs/sync-all-tables-plan.md, "Smart resources"). Links made before this ID, and the
     /// links of every other list, keep the GUID they were made with.
     /// </summary>
     public static string SmartResourceLink(string resourceId, string vocabularyWordId)

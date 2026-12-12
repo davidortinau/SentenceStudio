@@ -19,6 +19,10 @@ events hold what a learner wrote.
   admin-feedback-usage.py report [USAGE.jsonl] [--last N]
       A table of the recorded sessions and totals by stage. Default file:
       ~/sstudio-feedback-check/usage.jsonl.
+  admin-feedback-usage.py limit REPLY.md
+      Exit 0 and print when the session's usage limit resets (seconds since the epoch, five
+      minutes after the reset it names, or an hour from now when it names none) when the reply's
+      first line says the account hit its usage limit; exit 1 when it does not.
 
 A record never holds a command's arguments, a file path, or any text a session read or wrote:
 only names of tools and of the programs a shell call ran (with the subcommand for the two admin
@@ -31,7 +35,7 @@ import re
 import shlex
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 ADMIN_SCRIPTS = ("admin-api.sh", "admin-feedback-issue.sh")
@@ -321,6 +325,65 @@ def report(path, last):
     return 0
 
 
+# What claude -p replies, instead of working, when the account's usage of a model is spent:
+# "You've hit your Fable limit · resets Dec 4 at 3am (America/Chicago). Switch to another model
+# to continue." (2026-12-03). Eleven issues were marked worked by sessions that never ran.
+# Other wordings ("5-hour limit reached", "Claude usage limit reached") count too; a session's
+# own reply starts "RESULT:" and never does.
+LIMIT = re.compile(r"\bhit your\b.*\blimit\b|\blimit reached\b|\busage limit\b", re.IGNORECASE)
+RESET = re.compile(
+    r"reset(?:s)?\s+(?:on\s+|at\s+)?(?P<tomorrow>tomorrow\s+(?:at\s+)?)?(?:(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?:at\s+)?)?"
+    r"(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<half>am|pm)"
+    r"(?:\s*\((?P<zone>[A-Za-z_]+(?:/[A-Za-z_/+-]+)?)\))?",
+    re.IGNORECASE)
+RESET_IN = re.compile(r"resets\s+in\s+(?:(?P<hours>\d+)\s*h(?:ours?|rs?)?)?\s*(?:(?P<minutes>\d+)\s*m(?:in(?:ute)?s?)?)?",
+                      re.IGNORECASE)
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+
+def limit_reset(line, now=None):
+    """When a usage limit named in a reply's first line resets, as epoch seconds plus five
+    minutes; an hour from now when it names no time it can be read from. None when the line
+    does not say a limit was hit."""
+    if (line or "").lstrip().startswith("RESULT:") or not LIMIT.search(line or ""):
+        return None
+    now = now or datetime.now(timezone.utc)
+    fallback = int(now.timestamp()) + 3600
+    later = RESET_IN.search(line)
+    if later and (later["hours"] or later["minutes"]):
+        wait = int(later["hours"] or 0) * 3600 + int(later["minutes"] or 0) * 60
+        return min(int(now.timestamp()) + wait + 300, int(now.timestamp()) + 7 * 86400)
+    found = RESET.search(line)
+    if not found:
+        return fallback
+    try:
+        zone = ZoneInfo(found["zone"] or os.environ.get("FEEDBACK_TZ", "America/Chicago"))
+    except (KeyError, ValueError):
+        return fallback
+    hour = int(found["hour"]) % 12 + (12 if found["half"].lower() == "pm" else 0)
+    minute = int(found["minute"] or 0)
+    here = now.astimezone(zone)
+    try:
+        if found["month"]:
+            month = MONTHS.index(found["month"][:3].lower()) + 1
+            at = here.replace(month=month, day=int(found["day"]), hour=hour, minute=minute,
+                              second=0, microsecond=0)
+            if at < here - timedelta(minutes=30):
+                at = at.replace(year=at.year + 1)
+        else:
+            at = here.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if found["tomorrow"] or at < here - timedelta(minutes=30):
+                at = (here + timedelta(days=1)).replace(hour=hour, minute=minute, second=0,
+                                                        microsecond=0)
+    except ValueError:  # also a month name that is no month
+        return fallback
+    # A reset that has just passed (the clock, or a limit lifted late): five minutes on.
+    if at <= here:
+        return int(now.timestamp()) + 300
+    # A week is the longest any limit has said; anything later is a misreading.
+    return min(int(at.timestamp()) + 300, int(now.timestamp()) + 7 * 86400)
+
+
 def main(args):
     if not args:
         print(__doc__)
@@ -344,6 +407,17 @@ def main(args):
             with open(reply_path, "w", encoding="utf-8") as out:
                 out.write(usage.reply.rstrip("\n") + "\n")
         return 0 if mode == "transcript" or (usage.result is not None and not record["is_error"]) else 1
+    if mode == "limit":
+        try:
+            with open(args[1], encoding="utf-8") as reply:
+                first = reply.readline()
+        except (IndexError, OSError):
+            return 1
+        reset = limit_reset(first)
+        if reset is None:
+            return 1
+        print(reset)
+        return 0
     if mode == "markdown":
         print(markdown(json.load(open(args[1], encoding="utf-8"))))
         return 0

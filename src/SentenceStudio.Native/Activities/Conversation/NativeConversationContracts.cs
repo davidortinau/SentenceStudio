@@ -87,7 +87,7 @@ public static class NativeConversationText
     public const string VoiceToolNotFound = "NativeConversation_VoiceToolNotFound";
     public const string VoiceUnavailable = "Conversation_VoiceUnavailable";
     public const string VoiceMicDenied = "Conversation_VoiceMicDenied";
-    // Voice pace (Captain, 2026-11-06: "slow the speech rate and increase the delay").
+    // Voice pace ("slow the speech rate and increase the delay").
     public const string VoicePace = "NativeConversation_VoicePace";
     public const string VoiceSpeed = "NativeConversation_VoiceSpeed";
     public const string VoicePause = "NativeConversation_VoicePause";

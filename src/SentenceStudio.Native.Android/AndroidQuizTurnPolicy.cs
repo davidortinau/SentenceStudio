@@ -23,7 +23,7 @@ internal static class AndroidQuizTurnPolicy
         && state.CanPlayAnswerAudio;
 
     /// <summary>
-    /// Captain 2026-11-03 (AF-Q03): a lettered answer can be picked at once.
+    /// AF-Q03: a lettered answer can be picked at once.
     /// The head adds no listen-first gate of its own; it follows the
     /// presenter's <see cref="NativeQuizState.CanSubmit"/>.
     /// </summary>

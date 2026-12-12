@@ -88,6 +88,15 @@ internal static class NativeTelemetry
     {
         if (_export is not { } export)
             return;
+#if MACOS
+        // macOS has no expiring activity; a background activity keeps App Nap off during the flush.
+        // The flush never throws; a fault is still observed so it is reported, not left unobserved.
+        Task.Run(() => NSProcessInfo.ProcessInfo.PerformActivity(NSActivityOptions.Background,
+                "Send the app's warnings and errors", () => export.Flush(LeavingLimit)))
+            .ContinueWith(task => Console.Error.WriteLine(
+                    $"Telemetry flush on leaving the foreground failed: {task.Exception?.GetBaseException()}"),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+#elif IOS
         NSProcessInfo.ProcessInfo.PerformExpiringActivity(
             "Send the app's warnings and errors", expired =>
             {
@@ -96,6 +105,7 @@ internal static class NativeTelemetry
                 if (!expired)
                     export.Flush(LeavingLimit);
             });
+#endif
     }
 
     /// <summary>Waits, no longer than <paramref name="limit"/>, for what is batched to go. Never throws.</summary>

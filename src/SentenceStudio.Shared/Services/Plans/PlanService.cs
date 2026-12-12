@@ -432,7 +432,7 @@ public sealed class PlanService : IPlanService
     /// <summary>
     /// A revision of today's plan. With no new focus words it keeps what today's plan already
     /// has, its words and its primary resource, so "I have 45 minutes" lengthens today's plan
-    /// instead of swapping its content (Captain, 2026-11-17). Every caller that previews or applies
+    /// instead of swapping its content. Every caller that previews or applies
     /// a change (the coach's preview, suggestion and direct paths, and the apply itself) comes
     /// through here, so what is previewed is what is written.
     /// </summary>

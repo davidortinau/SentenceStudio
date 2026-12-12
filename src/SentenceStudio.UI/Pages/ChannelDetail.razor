@@ -302,7 +302,10 @@ else
                 var profile = await ProfileRepo.GetAsync();
                 language = profile?.TargetLanguage ?? "";
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "The profile's language could not be read; the channel form starts blank.");
+            }
         }
 
         isLoading = false;

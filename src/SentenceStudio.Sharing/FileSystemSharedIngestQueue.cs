@@ -55,9 +55,9 @@ public sealed class FileSystemSharedIngestQueue : ISharedIngestQueue
                 if (item is not null)
                     results.Add(item);
             }
-            catch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
-                // skip malformed or concurrently deleted files
+                // Malformed, or deleted by a concurrent drain: skipped.
             }
         }
 

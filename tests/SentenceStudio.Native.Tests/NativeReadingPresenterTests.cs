@@ -378,27 +378,37 @@ public sealed class NativeReadingPresenterTests
                 new VocabularyWord
                 {
                     Id = "shown-by-target", TargetLanguageTerm = "공원에",
-                    NativeLanguageTerm = "  park\n ", Language = "Korean", UserProfileId = owner
+                    NativeLanguageTerm = "park", Language = "Korean", UserProfileId = owner
                 },
                 new VocabularyWord
                 {
-                    Id = "shown-by-meaning", TargetLanguageTerm = " 벗\n",
+                    Id = "shown-by-meaning", TargetLanguageTerm = "벗",
                     NativeLanguageTerm = "친구를", Language = "Korean", UserProfileId = owner
                 },
                 // Another learner's words with the same terms are never the ones shown.
                 new VocabularyWord
                 {
                     Id = "other-by-target", TargetLanguageTerm = "공원에",
-                    NativeLanguageTerm = " theirs\n", Language = "Korean",
+                    NativeLanguageTerm = "theirs", Language = "Korean",
                     UserProfileId = NativeSliceFixture.UserB
                 },
                 new VocabularyWord
                 {
-                    Id = "other-by-meaning", TargetLanguageTerm = " theirs\n",
+                    Id = "other-by-meaning", TargetLanguageTerm = "theirs",
                     NativeLanguageTerm = "친구를", Language = "Korean",
                     UserProfileId = NativeSliceFixture.UserB
                 });
             await db.SaveChangesAsync();
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): these are rows from before that.
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, "shown-by-target", "공원에", "  park\n ");
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, "shown-by-meaning", " 벗\n", "친구를");
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, "other-by-target", "공원에", " theirs\n");
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, "other-by-meaning", " theirs\n", "친구를");
         }
         await SignInAsync(fixture, NativeSliceFixture.EmailA);
         var ai = new ScratchTranslator("from the translator");
@@ -435,9 +445,10 @@ public sealed class NativeReadingPresenterTests
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var word = await db.VocabularyWords.SingleAsync(item => item.Id == ReadingWordId(owner));
-            word.NativeLanguageTerm = " weather\n";
-            await db.SaveChangesAsync();
+            // The white space is written past SaveChanges, which trims a term it writes
+            // (issue 357): this is a row from before that.
+            await NativeSliceFixture.StoreTermsPastTheSaveAsync(
+                db, ReadingWordId(owner), "날씨가", " weather\n");
         }
         await SignInAsync(fixture, NativeSliceFixture.EmailA);
         var ai = new ScratchTranslator("from the translator");

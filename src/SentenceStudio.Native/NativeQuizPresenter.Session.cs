@@ -218,6 +218,7 @@ public sealed partial class NativeQuizPresenter
         _mode = mode;
         _audioHeard = false; // Restored turns must re-engage with audio before answering.
         _heardAnswerChoices.Clear();
+        _choicesRevealed = false;
         StopActiveAudio();
         ResetSentenceHints(VocabQuizSentenceHintTransition.LoadCurrentItem);
         _feedbackStartedAt = null;
@@ -337,7 +338,7 @@ public sealed partial class NativeQuizPresenter
             return BlockMediaTurn();
 
         // A native-language prompt is answered with target-language options: written, or
-        // audio letters that may be picked at once, as in the source (Captain, 2026-11-03).
+        // audio letters that may be picked at once, as in the source.
         // The target form is shown in feedback either way.
         var responseIsTarget = _mode == "Text"
             || _promptUsesNative && _choices.Length > 0;
@@ -414,7 +415,8 @@ public sealed partial class NativeQuizPresenter
                 _heardAnswerChoices.Order().ToImmutableArray(),
             FeedbackStartedAt = graded && !_requiresCorrection
                 ? (_feedbackStartedAt ??= DateTimeOffset.UtcNow) : null,
-            AutoAdvanceDurationMs = quizPreferences.AutoAdvanceDuration
+            AutoAdvanceDurationMs = quizPreferences.AutoAdvanceDuration,
+            ChoicesHidden = ChoicesHiddenFor(graded)
         };
     }
 

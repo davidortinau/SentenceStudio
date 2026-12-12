@@ -56,7 +56,7 @@ public sealed record VocabularyLookupPage(
 }
 
 /// <summary>
-/// The learner's lookup history (Captain 2026-11-04, decision 4 B). Every read and write acts for
+/// The learner's lookup history. Every read and write acts for
 /// the active learner from the trusted scope (<see cref="ActiveOwner"/>) and only when that is the
 /// owner the caller expects; otherwise it is refused and logged, never widened. Shared by the web,
 /// MAUI and native clients.

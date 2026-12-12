@@ -98,7 +98,7 @@ internal sealed partial class AndroidSliceShell
         var bar = (TopAppBar)ScreenHeader(Localize(NativeText.Quiz), palette, back: true);
         var canSentence = AndroidQuizTurnPolicy.CanOpenSentence(state, busy: false);
         var canPhotoText = AndroidQuizTurnPolicy.CanTogglePhotoText(state, busy: false);
-        // docs/known-words-plan.md (Captain 2026-11-14): Mark Known under More for every
+        // docs/known-words-plan.md: Mark Known under More for every
         // question in Learner-led, always enabled.
         var canMarkKnown = state.CanMarkKnown;
         if (!canSentence && !canPhotoText && !canMarkKnown)

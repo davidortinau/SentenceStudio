@@ -33,7 +33,7 @@ public class KoreanLanguageSegmenter : ILanguageSegmenter
     // Standalone patterns (greetings, closings, etc.)
     private readonly HashSet<string> _standalonePatterns = new(StringComparer.OrdinalIgnoreCase)
     {
-        "안녕하세요", "감사합니다", "여러분", "[음악]", "♪", "♫"
+        "안녕하세요", "감사합니다", "여러분", "[음악]", "♪", "♫" // code-rules: allow emoji (music marks in transcripts, matched as data)
     };
     
     // Korean particles and function words (ordered by length for proper stripping)

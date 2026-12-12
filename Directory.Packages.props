@@ -188,6 +188,7 @@
     <PackageVersion Include="coverlet.collector" Version="6.0.2" />
     <PackageVersion Include="AutoFixture" Version="4.18.1" />
     <PackageVersion Include="AutoFixture.Xunit2" Version="4.18.1" />
+    <PackageVersion Include="CsCheck" Version="5.0.1" />
     <PackageVersion Include="FluentAssertions" Version="6.12.0" />
     <PackageVersion Include="Moq" Version="4.20.70" />
     <!-- Parses .github/workflows/*.yml in tests. A workflow security contract that scanned the
@@ -196,6 +197,11 @@
     <PackageVersion Include="YamlDotNet" Version="16.3.0" />
 
     <!-- Code Analysis -->
-    <PackageVersion Include="AsyncFixer" Version="1.6.0" />
+  </ItemGroup>
+  <!-- Analyzers on every project; their rules and severities are in .editorconfig
+       (docs/quality-gates.md). -->
+  <ItemGroup>
+    <GlobalPackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.0.0" />
+    <GlobalPackageReference Include="AsyncFixer" Version="1.6.0" />
   </ItemGroup>
 </Project>

@@ -17,7 +17,7 @@ namespace SentenceStudio.Contracts.LearnerMemory;
 /// Anything that does not fit one of these kinds is not remembered.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryKind>))]
 [WireEnumFallback(nameof(CoachMemoryKind.PersistentStudyGoal), WireEnumFallbackKind.DeliberateNeutral,
     "There is deliberately no Other bucket \u2014 the design rejects a free-form kind \u2014 and the "
     + "ordinal is persisted through the memory store, so a sentinel would reach the server\u2019s memory "
@@ -47,7 +47,7 @@ public enum CoachMemoryKind
 /// The zero value is <see cref="Candidate"/>: an unset value is never used in a prompt.
 /// </summary>
 /// <remarks>Ordinals are persisted. Append only.</remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryStatus>))]
 [WireEnumFallback(nameof(CoachMemoryStatus.Candidate), WireEnumFallbackKind.SafeZero,
     "Candidate is documented as never entering a prompt, so an unreadable status is the least trusted "
     + "state rather than Active.")]
@@ -76,7 +76,7 @@ public enum CoachMemoryStatus
 /// How a fact came to exist. v1 has no inferred or model-proposed provenance.
 /// </summary>
 /// <remarks>Ordinals are persisted. Append only.</remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryProvenance>))]
 [WireEnumFallback(nameof(CoachMemoryProvenance.UserExplicit), WireEnumFallbackKind.SafeZero,
     "UserExplicit is the weaker of the two claims: the learner said it. UserConfirmed additionally "
     + "asserts they approved it through the memory surface, which is exactly the claim a client must "
@@ -94,7 +94,7 @@ public enum CoachMemoryProvenance
 /// What a fact applies to.
 /// </summary>
 /// <remarks>Ordinals are persisted. Append only.</remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryScope>))]
 [WireEnumFallback(nameof(CoachMemoryScope.TargetLanguage), WireEnumFallbackKind.SafeZero,
     "TargetLanguage is the narrower scope, and Global is documented as \u201cmust be chosen explicitly, "
     + "never inferred\u201d. An unreadable scope must therefore never widen to every language.")]
@@ -108,7 +108,7 @@ public enum CoachMemoryScope
 }
 
 /// <summary>How much explanation the learner wants.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryExplanationDepth>))]
 [WireEnumFallback(nameof(CoachMemoryExplanationDepth.Concise), WireEnumFallbackKind.SafeZero,
     "Concise is the minimal reading \u2014 answer, then stop. An unreadable preference should not have "
     + "the client display the learner as having asked for more than they did.")]
@@ -125,7 +125,7 @@ public enum CoachMemoryExplanationDepth
 }
 
 /// <summary>When the learner wants corrections.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryCorrectionTiming>))]
 [WireEnumFallback(nameof(CoachMemoryCorrectionTiming.Immediate), WireEnumFallbackKind.SafeZero,
     "Display-only on the client: this renders the learner\u2019s stored preference on a memory card and "
     + "drives no control. Immediate is the documented zero value and neither member is unsafe.")]
@@ -139,7 +139,7 @@ public enum CoachMemoryCorrectionTiming
 }
 
 /// <summary>Which register examples should use.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryExampleRegister>))]
 [WireEnumFallback(nameof(CoachMemoryExampleRegister.NeutralPolite), WireEnumFallbackKind.SafeZero,
     "NeutralPolite is the neutral register by name and by definition: everyday polite speech is the "
     + "safe default for a preference this build cannot read, where Casual and Formal are both specific "
@@ -164,7 +164,7 @@ public enum CoachMemoryExampleRegister
 /// make retrieval a function of untrusted input; a closed category keeps selection deterministic
 /// and auditable.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryTurnCategory>))]
 [WireEnumFallback(nameof(CoachMemoryTurnCategory.Unspecified), WireEnumFallbackKind.SafeZero,
     "Unspecified is documented as \u201cnothing is known about the turn; only the safest kinds are "
     + "considered\u201d, which is precisely the fail-closed reading.")]

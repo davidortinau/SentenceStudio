@@ -342,7 +342,10 @@
                 _ => lang[..Math.Min(2, lang.Length)].ToLowerInvariant()
             };
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The profile's language could not be read; imports keep their default language.");
+        }
 
         // Load channels and imports
         await Task.WhenAll(LoadChannels(), LoadImports());

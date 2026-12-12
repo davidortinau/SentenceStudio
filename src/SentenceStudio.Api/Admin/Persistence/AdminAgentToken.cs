@@ -62,7 +62,7 @@ public static class AdminAgentTokenLimits
     /// <summary>64 hex characters: a SHA-256 digest.</summary>
     public const int SecretHashLength = 64;
 
-    /// <summary>How long a token lasts (the Captain's default, 2026-11-15).</summary>
+    /// <summary>How long a token lasts.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(30);
 
     /// <summary>A sign-in rewrites <see cref="AdminAgentToken.LastUsedAtUtc"/> at most this often.</summary>

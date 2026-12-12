@@ -106,7 +106,7 @@ public static class MauiProgram
                 nint bgTaskId = 0;
                 bgTaskId = uiApp.BeginBackgroundTask("SharedIngestDrain", () =>
                 {
-                    try { cts.Cancel(); } catch { }
+                    try { cts.Cancel(); } catch (ObjectDisposedException) { } catch (AggregateException) { }
                     if (bgTaskId != 0)
                     {
                         var expiring = bgTaskId;

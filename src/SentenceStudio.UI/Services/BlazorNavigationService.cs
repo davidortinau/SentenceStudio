@@ -8,7 +8,7 @@ namespace SentenceStudio.WebUI.Services;
 /// </summary>
 public class BlazorNavigationService
 {
-    private NavigationManager _navigationManager;
+    private NavigationManager? _navigationManager;
 
     public void Initialize(NavigationManager navigationManager)
     {
@@ -25,5 +25,5 @@ public class BlazorNavigationService
         _navigationManager?.NavigateTo("javascript:history.back()");
     }
 
-    public string CurrentUri => _navigationManager?.Uri;
+    public string? CurrentUri => _navigationManager?.Uri;
 }

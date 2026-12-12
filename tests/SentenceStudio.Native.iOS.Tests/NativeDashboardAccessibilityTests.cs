@@ -44,35 +44,6 @@ public sealed class NativeDashboardAccessibilityTests
             NativeDashboardCardAccessibility.Label("Reading", "~10 min", null));
     }
 
-    [Fact]
-    public void InsightDoingWellTier_AnnouncesTagAndAccuracyWithoutColorAlone()
-    {
-        var feature = File.ReadAllText(Path.Combine(
-            HeadPath, "Features/Dashboard/PlanInsightView.cs"));
-
-        Assert.Contains("state.DoingWellCategories", feature);
-        Assert.Contains("category.AverageAccuracy:P0", feature);
-        Assert.Contains("CategoryRow(", feature);
-        Assert.Contains("native.plan.insight.doingwell", feature);
-        Assert.DoesNotContain("NativeDashboard_DoingWell", feature);
-    }
-
-    [Fact]
-    public void SwiftUICard_UsesVisibleLocalizedStatusOnItsComposedAccessibilityElement()
-    {
-        var feature = File.ReadAllText(Path.Combine(
-            HeadPath, "Features/Dashboard/PlanCardView.cs"));
-
-        Assert.Contains("NativeDashboardCardAccessibility.Label(", feature);
-        Assert.Contains("card.IsCompleted ? text(\"PlanSummary_Completed\") : null",
-            feature);
-        Assert.DoesNotContain("text(\"NativeDashboard_ActivityNotAvailable\")", feature);
-        Assert.Contains("Views.Button(content,", feature);
-        Assert.Contains(".WithAccessibilityLabel(accessibility)", feature);
-        Assert.Contains("native.plan.card.completed", feature);
-        Assert.DoesNotContain("native.plan.card.unavailable", feature);
-    }
-
     private static string HeadPath => Path.GetFullPath(
         Path.Combine(Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS"));
 

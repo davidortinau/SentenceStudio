@@ -485,9 +485,9 @@ public class ContentImportService : IContentImportService
                 using var doc = JsonDocument.Parse(content);
                 return ("JSON", null);
             }
-            catch
+            catch (JsonException)
             {
-                // Not valid JSON, continue to delimiter detection
+                // Not JSON: delimiter detection follows.
             }
         }
 
@@ -534,30 +534,7 @@ public class ContentImportService : IContentImportService
     }
 
     private int CountDelimiterOccurrences(string line, char delimiter)
-    {
-        if (delimiter == ',')
-        {
-            // Simple CSV quote handling: don't count commas inside quotes
-            int count = 0;
-            bool inQuotes = false;
-            foreach (char c in line)
-            {
-                if (c == '"')
-                {
-                    inQuotes = !inQuotes;
-                }
-                else if (c == ',' && !inQuotes)
-                {
-                    count++;
-                }
-            }
-            return count;
-        }
-        else
-        {
-            return line.Count(c => c == delimiter);
-        }
-    }
+        => DelimitedLine.CountDelimiters(line, delimiter);
 
     private bool IsConsistent(List<int> counts)
     {
@@ -629,41 +606,7 @@ public class ContentImportService : IContentImportService
     }
 
     private string[] SplitLine(string line, char delimiter)
-    {
-        if (delimiter == ',')
-        {
-            // Simple CSV quote handling
-            var parts = new List<string>();
-            var currentPart = new System.Text.StringBuilder();
-            bool inQuotes = false;
-
-            for (int i = 0; i < line.Length; i++)
-            {
-                char c = line[i];
-
-                if (c == '"')
-                {
-                    inQuotes = !inQuotes;
-                }
-                else if (c == ',' && !inQuotes)
-                {
-                    parts.Add(currentPart.ToString().Trim('"'));
-                    currentPart.Clear();
-                }
-                else
-                {
-                    currentPart.Append(c);
-                }
-            }
-
-            parts.Add(currentPart.ToString().Trim('"'));
-            return parts.ToArray();
-        }
-        else
-        {
-            return line.Split(delimiter);
-        }
-    }
+        => DelimitedLine.Split(line, delimiter).Select(DelimitedLine.Unquote).ToArray();
 
     private List<ImportRow> ParseJsonContent(string content, bool hasHeaderRow)
     {
@@ -1958,7 +1901,7 @@ public class ContentImportService : IContentImportService
 
                     // Each kept row's source sentence becomes an example on its word (the learner's,
                     // linked to the target resource), unless the word already has that sentence
-                    // (Captain, 2026-11-06: "If the vocab was part of a sentence then retaining that
+                    // ("If the vocab was part of a sentence then retaining that
                     // as an example sentence on the vocab entry should occur."). Only a real
                     // target-language sentence from the pasted text is kept: an example is a quiz
                     // hint, and a line such as "사과 - apple" would show the answer
@@ -2468,9 +2411,10 @@ public class ContentClassificationResult
 }
 
 /// <summary>
-/// Internal AI response DTO for content classification prompt.
+/// AI response DTO for content classification prompt. Public so AppLib's source-generated
+/// AI response context can list it.
 /// </summary>
-internal class ContentClassificationAiResponse
+public class ContentClassificationAiResponse
 {
     [Description("Classified type: vocabulary, phrases, or transcript")]
     public string? Type { get; set; }

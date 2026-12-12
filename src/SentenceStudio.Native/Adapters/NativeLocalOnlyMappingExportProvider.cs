@@ -87,7 +87,7 @@ internal sealed class NativeLocalOnlyMappingExportProvider(
         // contexts still insert under it.
         // A progress row the device does NOT hold also arrives as an update when the server
         // changed it after creating it (for example the owner's progress on a word this device
-        // was not sent before, Captain 2026-11-06): CoreSync's update touches no row and reports
+        // was not sent before): CoreSync's update touches no row and reports
         // a conflict. Skipping it would lose the row and fail its contexts' foreign key, so it
         // takes the caller's resolution (ForceWrite inserts it, as on MAUI).
         var heldLocally = await LocalProgressIdsAsync(changeSet, cancellationToken);

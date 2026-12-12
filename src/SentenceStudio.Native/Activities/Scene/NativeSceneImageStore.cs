@@ -19,11 +19,11 @@ namespace SentenceStudio.Native;
 /// <para>
 /// URL images (the source's only add path) are fetched without credentials
 /// through <see cref="NativeRemotePhotoLoader"/> (HTTPS only, bounded). Photos
-/// chosen in the system picker (Captain, 2026-11-01) are stored as files under
+/// chosen in the system picker are stored as files under
 /// <c>{AppData}/SceneImages/{owner}/</c> and referenced by a relative
 /// <c>native-scene-image:</c> URL, so they survive the app container moving
 /// and resolve only inside the owner's own folder. URL images sync to the
-/// owner's other clients; a photo row stays on this device (Captain 2026-11-03),
+/// owner's other clients; a photo row stays on this device,
 /// because the API has no image storage and another client could not show it
 /// (<see cref="SceneImage.IsDevicePhoto"/>).
 /// </para>

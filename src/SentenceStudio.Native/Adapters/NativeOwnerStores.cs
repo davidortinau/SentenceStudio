@@ -140,7 +140,7 @@ public sealed class NativeOwnerStores
     }
 
     /// <summary>
-    /// Quiz runs saved by a native build from before they synced (2026-11-03) carry no
+    /// Quiz runs saved by a native build from before they synced carry no
     /// <c>savedBy</c>, but only this device could have saved them. Mark the owner's runs as this
     /// install's, so this device still finishes its own graded answer and other devices treat it
     /// as this install's (docs/activity-session-format.md). Web/MAUI saves record no plan row and
@@ -166,7 +166,7 @@ public sealed class NativeOwnerStores
     /// <summary>
     /// Scene images, custom scenarios and example sentences had no owner before phase 3 of
     /// docs/sync-all-tables-plan.md. Every row in a per-learner database was written while that
-    /// learner was signed in, so it is theirs (Captain 2026-11-03); it gets the owner here and
+    /// learner was signed in, so it is theirs; it gets the owner here and
     /// then syncs. The pre-account device database is never passed here: its rows stay unowned
     /// and local (D3). Built-in scenarios belong to nobody. Runs at activation, before any sync;
     /// the server never sends a row without an owner, so later runs find nothing.

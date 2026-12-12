@@ -40,6 +40,9 @@ GENERATED_DIRECTORIES = frozenset({
 ROOT_INPUTS = frozenset({
     "Directory.Packages.props", "Directory.Build.props", "Directory.Build.targets",
     "NuGet.config", "NuGet.Config", "global.json", ".editorconfig", ".globalconfig",
+    # The banned-API lists Directory.Build.props adds to every build (docs/quality-gates.md).
+    "BannedSymbols.txt", "BannedSymbols.Native.txt", "BannedSymbols.NativeiOS.txt",
+    "BannedSymbols.NativeAndroid.txt",
 })
 SOURCE_GENERATED_FILES = frozenset({
     Path("src/SentenceStudio.Shared/Resources/Strings/AppResources.Designer.cs"),

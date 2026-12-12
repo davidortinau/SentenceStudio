@@ -164,7 +164,7 @@ else
                 : new List<string> { filterLanguage };
 
             resources = await ResourceRepo.GetAllResourcesLightweightAsync(filterType, filterLanguages);
-            Logger.LogInformation("✅ LoadResources: {Count} resources", resources.Count);
+            Logger.LogInformation("LoadResources: {Count} resources", resources.Count);
         }
         catch (Exception ex)
         {

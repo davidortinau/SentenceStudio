@@ -103,7 +103,9 @@ public class MigrationSanityCheckService
                 var errorMessage = $"Mobile schema sanity check FAILED — {missingItems.Count} missing items after migration: " +
                                  string.Join(", ", missingItems);
                 
-                _logger.LogCritical(errorMessage);
+                _logger.LogCritical(
+                    "Mobile schema sanity check FAILED — {MissingCount} missing items after migration: {MissingItems}",
+                    missingItems.Count, string.Join(", ", missingItems));
 
 #if DEBUG
                 // In Debug builds: fail fast so devs see the issue immediately

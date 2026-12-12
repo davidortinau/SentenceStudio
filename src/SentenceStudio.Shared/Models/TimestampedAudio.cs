@@ -22,7 +22,7 @@ public class TimestampedAudio
 public class TimestampedAudioResult
 {
     public ReadOnlyMemory<byte> AudioData { get; set; }
-    public TimestampedTranscriptCharacter[] Characters { get; set; }
+    public TimestampedTranscriptCharacter[] Characters { get; set; } = Array.Empty<TimestampedTranscriptCharacter>();
     public TimeSpan Duration { get; set; }
     public string CacheFilePath { get; set; } = string.Empty;
 }

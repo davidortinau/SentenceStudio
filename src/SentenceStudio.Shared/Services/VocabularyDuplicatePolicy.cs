@@ -171,8 +171,8 @@ public static partial class VocabularyDuplicatePolicy
             : text("Vocabulary_DuplicatesNoHistory");
 
     /// <summary>
-    /// A group of three or more copies lets the learner choose which ones merge (Captain
-    /// 2026-11-14: "merge some matching duplicates but not all"); two copies merge or not.
+    /// A group of three or more copies lets the learner choose which ones merge
+    /// ("merge some matching duplicates but not all"); two copies merge or not.
     /// </summary>
     public static bool OffersChoice(int copyCount) => copyCount > 2;
 
@@ -200,7 +200,7 @@ public static partial class VocabularyDuplicatePolicy
     }
 
     /// <summary>
-    /// No language: blank or "Unknown" (Captain 2026-11-14: a merge kept "Unknown" beside a
+    /// No language: blank or "Unknown" (a merge kept "Unknown" beside a
     /// Korean copy). It never differs from another copy, and a merge fills it.
     /// </summary>
     public static bool IsUnknownLanguage(string? language) =>

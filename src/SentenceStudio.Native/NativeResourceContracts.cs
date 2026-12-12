@@ -171,7 +171,7 @@ public sealed record NativeResourceListState(
     public bool HasActiveFilters => MediaType is not null || Language is not null;
 }
 
-/// <summary>Captain 2026-11-10: the Resources list sorts as Vocabulary does, by Added or Updated.</summary>
+/// <summary>The Resources list sorts as Vocabulary does, by Added or Updated.</summary>
 public static class NativeResourceSort
 {
     public const string Added = "added";
@@ -179,7 +179,7 @@ public static class NativeResourceSort
 }
 
 /// <summary>
-/// The phone filter sheet's choices until Apply (Captain 2026-11-10, as the Vocabulary sheet):
+/// The phone filter sheet's choices until Apply (as the Vocabulary sheet):
 /// type, language and sort. Cancel drops them.
 /// </summary>
 public sealed record NativeResourceFilterDraft(
@@ -295,11 +295,12 @@ public interface INativeResourceStore
         throw new NotSupportedException("Example sentences are not available from this store.");
 
     /// <summary>
-    /// Source GenerateAsync: AI suggestions for the owner's word (its stored terms), not saved.
+    /// Source GenerateAsync: AI suggestions for the owner's word (its stored terms), not saved,
+    /// with translations in the native language of the owner's profile (English when it has none).
     /// Empty when the AI returned none; throws when it could not be asked.
     /// </summary>
     Task<IReadOnlyList<NativeExampleSentenceDraft>> SuggestOwnedExamplesAsync(
-        string owner, string wordId, string targetLanguage, string nativeLanguage, int count,
+        string owner, string wordId, string targetLanguage, int count,
         CancellationToken cancellationToken) =>
         throw new NotSupportedException("Example suggestions are not available from this store.");
 

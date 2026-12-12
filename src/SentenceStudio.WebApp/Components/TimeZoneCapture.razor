@@ -11,7 +11,9 @@
 *@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.JSInterop
+@using Microsoft.Extensions.Logging
 @inject IJSRuntime JS
+@inject ILogger<TimeZoneCapture> Logger
 @inject AuthenticationStateProvider AuthStateProvider
 @inject SentenceStudio.WebApp.Platform.TimeZoneCaptureService TimeZoneCaptureService
 
@@ -49,9 +51,14 @@
         {
             // Circuit disconnected before JS completed — safe to ignore
         }
-        catch (Exception)
+        catch (Exception ex) when (SentenceStudio.WebUI.JsInteropFailure.IsExpected(ex))
         {
             // Non-critical: timezone capture failing should never crash the app
+        }
+        catch (Exception ex)
+        {
+            // Saving it is not worth the page: the next visit tries again.
+            Logger.LogWarning(ex, "Saving the browser time zone failed");
         }
     }
 }

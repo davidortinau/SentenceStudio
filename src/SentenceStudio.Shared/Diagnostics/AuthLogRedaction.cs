@@ -11,8 +11,8 @@ namespace SentenceStudio.Shared.Diagnostics;
 /// Auth and account code writes a line on every registration, sign-in, failed sign-in, password
 /// change and deletion. Put an address in those lines and the ordinary application log becomes a
 /// roster of who uses the product and when — personal data at rest, retained wherever logs are
-/// retained and readable by anyone who can read a log. Found by the verification gate on
-/// 2026-08-19: an Aspire structured-log search for a test account's address returned it in full,
+/// retained and readable by anyone who can read a log. Found by the verification gate:
+/// an Aspire structured-log search for a test account's address returned it in full,
 /// in both the rendered message and an <c>Email</c> attribute.
 /// </para>
 /// <para>
@@ -22,10 +22,9 @@ namespace SentenceStudio.Shared.Diagnostics;
 /// fix, where four call sites were masked and the rest were not.
 /// </para>
 /// <para>
-/// Shape matches the convention <c>DataRecoveryService</c> already established
-/// (<c>dav***@ortinau.com</c>): a short prefix, then the domain. Keeping the domain leaves a
-/// wrong-tenant or wrong-environment mistake diagnosable; dropping the local part is what stops
-/// the line identifying a person.
+/// The shape is a short prefix, then the domain (<c>dav***@ortinau.com</c>). Keeping the domain
+/// leaves a wrong-tenant or wrong-environment mistake diagnosable; dropping the local part is what
+/// stops the line identifying a person.
 /// </para>
 /// </remarks>
 public static partial class AuthLogRedaction

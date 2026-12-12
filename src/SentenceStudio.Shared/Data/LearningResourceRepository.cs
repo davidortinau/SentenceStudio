@@ -9,7 +9,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<LearningResourceRepository> _logger;
-    private ISyncService _syncService;
+    private ISyncService? _syncService;
     private readonly IFileSystemService _fileSystem;
     private readonly SentenceStudio.Abstractions.IPreferencesService? _preferences;
 
@@ -607,7 +607,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ SaveResourceAsync error");
+            _logger.LogError(ex, "SaveResourceAsync error");
             // UXDivers popup removed - error already logged above
             return string.Empty;
         }
@@ -689,7 +689,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     /// transaction it does not own. Without it every server-side delete threw
     /// <c>InvalidOperationException</c> at <c>BeginTransactionAsync</c> and was swallowed into the
     /// <c>-1</c> below, so the resource silently survived on PostgreSQL while the same code passed
-    /// on SQLite, which has no retrying strategy. Found by browser E2E on 2026-08-19: Sam's
+    /// on SQLite, which has no retrying strategy. Found by browser E2E: Sam's
     /// protected resource removal reported <c>execution_failed</c> and the row was still there.
     /// </para>
     /// <para>
@@ -766,10 +766,10 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                     }
 
                     // The resource's links cascade with it; its words, and the learner's progress
-                    // and history on them, stay. Under the owner-only rule (Captain 2026-11-06) a
+                    // and history on them, stay. Under the owner-only rule a
                     // word stays in its owner's vocabulary when its last resource goes, so its
                     // history stays with it. The orphan sweep that deleted that progress here
-                    // (Brot incident, 2026-06-12) is retired (review of bf701c42, finding 3): the
+                    // (the Brot incident) is retired (review of bf701c42, finding 3): the
                     // reachability filter on the due reads (GetDueVocabularyAsync,
                     // GetDueVocabCountAsync) is what keeps such a word out of the plan.
                     db.LearningResources.Remove(ownedResource);
@@ -790,7 +790,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ DeleteResourceAsync error for resource {ResourceId}", resourceId);
+            _logger.LogError(ex, "DeleteResourceAsync error for resource {ResourceId}", resourceId);
             return -1;
         }
     }
@@ -1064,7 +1064,9 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // False is how this method reports a failure. Not every caller checks it, so the
+            // log is the only place the cause is sure to be kept.
+            _logger.LogError(ex, "Adding vocabulary word {WordId} to resource {ResourceId} failed.", vocabularyWordId, resourceId);
             return false;
         }
     }
@@ -1112,7 +1114,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // As in AddVocabularyToResourceAsync: false reaches the caller, the cause is logged.
+            _logger.LogError(ex, "Removing vocabulary word {WordId} from resource {ResourceId} failed.", vocabularyWordId, resourceId);
             return false;
         }
     }
@@ -1923,7 +1926,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
         catch (Exception ex)
         {
-            // UXDivers popup removed - error already logged above
+            // As in AddVocabularyToResourceAsync: false reaches the caller, the cause is logged.
+            _logger.LogError(ex, "Removing {Count} words from resource {ResourceId} failed.", vocabularyWordIds?.Count ?? 0, resourceId);
             return false;
         }
     }

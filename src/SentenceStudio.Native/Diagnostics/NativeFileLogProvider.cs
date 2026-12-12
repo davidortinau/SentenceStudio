@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace SentenceStudio.Native.Diagnostics;
 
 /// <summary>
-/// The app's own log, kept in a file on the device (Captain, 2026-11-30: an error on his phone
+/// The app's own log, kept in a file on the device (an error on his phone
 /// could not be named afterwards, because a phone discards what an app writes to its console).
 /// </summary>
 /// <remarks>

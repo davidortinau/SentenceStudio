@@ -379,6 +379,33 @@ public sealed class NumberDrillSyncTests
         Assert.Equal(expected, LatestCopyUploadMerge.UploadIsNewer(Parse(upload), Parse(stored)));
     }
 
+    /// <summary>
+    /// Issue 709: the touch of stored winners is raw SQL with the table and owner column in its
+    /// text, so it runs only for the three merged tables and refuses any other name.
+    /// </summary>
+    [Fact]
+    public async Task TouchStoredWinners_RunsForTheMergedTablesOnly()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = await CreateAsync(connection);
+        static LatestCopyUploadMerge.Plan Stored(string table, string ownerColumn) =>
+            new(table, ownerColumn, new HashSet<string>(), new HashSet<string> { Owner });
+
+        foreach (var (table, ownerColumn) in new[]
+        {
+            ("NumberMasteryProgress", "UserProfileId"),
+            ("ActivitySession", "UserId"),
+            ("VocabularyLookup", "UserProfileId"),
+        })
+            await LatestCopyUploadMerge.TouchStoredWinnersAsync(db, Stored(table, ownerColumn), Owner, default);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            LatestCopyUploadMerge.TouchStoredWinnersAsync(db, Stored("UserProfile", "Id"), Owner, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            LatestCopyUploadMerge.TouchStoredWinnersAsync(db, Stored("ActivitySession", "Id"), Owner, default));
+    }
+
     private static async Task<ApplicationDbContext> CreateAsync(SqliteConnection connection)
     {
         var db = new ApplicationDbContext(

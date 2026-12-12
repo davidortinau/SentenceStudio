@@ -74,7 +74,7 @@ public sealed partial class NativeDashboardPresenter(
     /// <summary>
     /// Reads the Vocabulary counts again and nothing else (no plan, no sync): the learner comes
     /// back to Study after changing word statuses, deleting or adding words elsewhere in the
-    /// app (Captain 2026-11-14: "the counts on the dashboard aren't updating"). While a full
+    /// app ("the counts on the dashboard aren't updating"). While a full
     /// load is running it does nothing, since that load reads the counts itself.
     /// </summary>
     public async Task<NativeDashboardState> RefreshVocabularyAsync(CancellationToken cancellationToken = default)
@@ -461,7 +461,7 @@ public sealed partial class NativeDashboardPresenter(
                 throw new UnauthorizedAccessException(
                     "Plan owner changed before completed-session reconciliation.");
 
-            // A run saved under the native key used before 2026-11-03 (due=false) is left as it
+            // A run saved under the older native key (due=false) is left as it
             // is; NativeQuizPresenter.OpenAsync can still resume it on its own day.
             var context = AssignedQuizContextKey(card);
             var unfinished = await sessions.GetResumableAsync(

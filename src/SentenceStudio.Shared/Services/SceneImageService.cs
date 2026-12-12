@@ -12,7 +12,7 @@ namespace SentenceStudio.Services;
 public class SceneImageService
 {
     private readonly IServiceProvider _serviceProvider;
-    private ISyncService _syncService;
+    private ISyncService? _syncService;
     private readonly ILogger<SceneImageService> _logger;
 
     public SceneImageService(IServiceProvider serviceProvider, ILogger<SceneImageService> logger)

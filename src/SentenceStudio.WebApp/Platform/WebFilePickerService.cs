@@ -21,8 +21,17 @@ public sealed class WebFilePickerService : IFilePickerService
             ? string.Join(",", request.FileTypes)
             : null;
 
-        var result = await _js.InvokeAsync<FilePickerJsResult?>(
-            "filePickerInterop.pickFile", cancellationToken, acceptTypes);
+        FilePickerJsResult? result;
+        try
+        {
+            result = await _js.InvokeAsync<FilePickerJsResult?>(
+                "filePickerInterop.pickFile", cancellationToken, acceptTypes);
+        }
+        catch (JSDisconnectedException ex)
+        {
+            // The page that asked is gone, so the pick is abandoned, not answered with no file.
+            throw new OperationCanceledException("The browser disconnected before a file was picked.", ex, cancellationToken);
+        }
 
         if (result is null || result.Content is null)
             return null;

@@ -131,9 +131,9 @@ public sealed class PostgresCoachCleanupLease : ICoachCleanupLease
                 {
                     await _transaction.RollbackAsync(CancellationToken.None);
                 }
-                catch (Exception)
+                catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException)
                 {
-                    // The transaction is already dead; disposal below is all that is left to do.
+                    // The transaction is already gone; disposal below still runs.
                 }
             }
 

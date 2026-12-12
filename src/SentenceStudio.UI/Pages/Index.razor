@@ -758,7 +758,14 @@ else
     {
         if (firstRender)
         {
-            jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+            try
+            {
+                jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
             dotNetRef = DotNetObjectReference.Create(this);
 
             if (!isTodaysPlanMode)
@@ -766,7 +773,7 @@ else
         }
     }
 
-    private async void SetMode(bool todaysPlan)
+    private async Task SetMode(bool todaysPlan)
     {
         if (isTodaysPlanMode == todaysPlan) return;
         isTodaysPlanMode = todaysPlan;
@@ -1370,14 +1377,20 @@ else
         if (jsModule is null)
             return;
 
-        await jsModule.InvokeVoidAsync(
-            "setTomSelectValues",
-            "resourceSelect",
-            selectedResourceIds.ToArray());
-        await jsModule.InvokeVoidAsync(
-            "setTomSelectValues",
-            "skillSelect",
-            string.IsNullOrEmpty(selectedSkillId) ? Array.Empty<string>() : [selectedSkillId]);
+        try
+        {
+            await jsModule.InvokeVoidAsync(
+                "setTomSelectValues",
+                "resourceSelect",
+                selectedResourceIds.ToArray());
+            await jsModule.InvokeVoidAsync(
+                "setTomSelectValues",
+                "skillSelect",
+                string.IsNullOrEmpty(selectedSkillId) ? Array.Empty<string>() : [selectedSkillId]);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
     private void RefuseChooseOwnNavigation(int rejectedCount)
@@ -1479,7 +1492,7 @@ else
                 await jsModule.InvokeVoidAsync("destroyTomSelect", "skillSelect");
                 await jsModule.DisposeAsync();
             }
-            catch { }
+            catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
         }
         dotNetRef?.Dispose();
     }

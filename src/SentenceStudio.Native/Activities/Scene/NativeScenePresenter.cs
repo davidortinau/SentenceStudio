@@ -243,7 +243,7 @@ public sealed class NativeScenePresenter(
             if (!Active())
                 return Refuse();
             _expanded = _expanded == index ? -1 : index;
-            // A message stays until the learner's next action (Captain, 2026-11-02).
+            // A message stays until the learner's next action.
             _notices = [];
             return PublishPage();
         }

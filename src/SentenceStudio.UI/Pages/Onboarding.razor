@@ -1,6 +1,15 @@
 @page "/onboarding"
 @attribute [Authorize]
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
+@inject UserProfileRepository ProfileRepo
+@inject LearningResourceRepository ResourceRepo
+@inject SkillProfileRepository SkillRepo
+@inject NameGenerationService NameGen
+@inject AiService AiService
+@inject IAppState AppState
+@inject NavigationManager NavManager
+@inject ToastService Toast
+@inject ILogger<Onboarding> Logger
 @implements IDisposable
 
 <PageHeader Title='@Localize["Onboarding_Welcome"]' />
@@ -208,15 +217,6 @@
 </div>
 
 @code {
-    [Inject] private UserProfileRepository ProfileRepo { get; set; }
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; }
-    [Inject] private SkillProfileRepository SkillRepo { get; set; }
-    [Inject] private NameGenerationService NameGen { get; set; }
-    [Inject] private AiService AiService { get; set; }
-    [Inject] private IAppState AppState { get; set; }
-    [Inject] private NavigationManager NavManager { get; set; }
-    [Inject] private ToastService Toast { get; set; }
-    [Inject] private ILogger<Onboarding> Logger { get; set; }
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private IAuthService Auth { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthStateProvider { get; set; } = default!;

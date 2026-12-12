@@ -38,7 +38,7 @@ public class VocabularyEncodingRepository
         var results = await _filterByTagCompiled(_context, tag).ToListAsync();
 
         stopwatch.Stop();
-        _logger.LogDebug("🏷️ Filtered {Count} words by tag '{Tag}' in {Ms}ms",
+        _logger.LogDebug("Filtered {Count} words by tag '{Tag}' in {Ms}ms",
             results.Count, tag, stopwatch.ElapsedMilliseconds);
 
         return results;
@@ -84,7 +84,7 @@ public class VocabularyEncodingRepository
             word.EncodingStrength = sentenceCounts.GetValueOrDefault(word.Id, 0);
         }
 
-        _logger.LogDebug("📊 Loaded {Count} words with encoding data", words.Count);
+        _logger.LogDebug("Loaded {Count} words with encoding data", words.Count);
 
         return words;
     }
@@ -103,7 +103,7 @@ public class VocabularyEncodingRepository
             .ToListAsync();
 
         stopwatch.Stop();
-        _logger.LogDebug("🔍 Found {Count} words for lemma '{Lemma}' in {Ms}ms",
+        _logger.LogDebug("Found {Count} words for lemma '{Lemma}' in {Ms}ms",
             results.Count, lemma, stopwatch.ElapsedMilliseconds);
 
         return results;
@@ -122,7 +122,7 @@ public class VocabularyEncodingRepository
             .OrderBy(l => l)
             .ToListAsync();
 
-        _logger.LogDebug("📖 Found {Count} unique lemmas", lemmas.Count);
+        _logger.LogDebug("Found {Count} unique lemmas", lemmas.Count);
 
         return lemmas;
     }
@@ -144,7 +144,7 @@ public class VocabularyEncodingRepository
             .ToListAsync();
 
         stopwatch.Stop();
-        _logger.LogDebug("📖 Found {Count} lemmas matching '{Partial}' in {Ms}ms",
+        _logger.LogDebug("Found {Count} lemmas matching '{Partial}' in {Ms}ms",
             lemmas.Count, partialValue, stopwatch.ElapsedMilliseconds);
 
         return lemmas;
@@ -167,7 +167,7 @@ public class VocabularyEncodingRepository
             .OrderBy(tag => tag)
             .ToList();
 
-        _logger.LogDebug("🏷️ Found {Count} unique tags", allTags.Count);
+        _logger.LogDebug("Found {Count} unique tags", allTags.Count);
 
         return allTags;
     }
@@ -183,7 +183,7 @@ public class VocabularyEncodingRepository
 
         if (resourceIdList.Count == 0)
         {
-            _logger.LogDebug("📁 No resource IDs provided, returning empty list");
+            _logger.LogDebug("No resource IDs provided, returning empty list");
             return new List<VocabularyWord>();
         }
 
@@ -196,7 +196,7 @@ public class VocabularyEncodingRepository
             .ToListAsync();
 
         stopwatch.Stop();
-        _logger.LogDebug("📁 Filtered {Count} words by {ResourceCount} resources in {Ms}ms",
+        _logger.LogDebug("Filtered {Count} words by {ResourceCount} resources in {Ms}ms",
             results.Count, resourceIdList.Count, stopwatch.ElapsedMilliseconds);
 
         return results;
@@ -213,7 +213,7 @@ public class VocabularyEncodingRepository
 
         if (names.Count == 0)
         {
-            _logger.LogDebug("📁 No resource names provided, returning empty list");
+            _logger.LogDebug("No resource names provided, returning empty list");
             return new List<VocabularyWord>();
         }
 
@@ -225,7 +225,7 @@ public class VocabularyEncodingRepository
 
         if (matchingResourceIds.Count == 0)
         {
-            _logger.LogDebug("📁 No resources found matching names: {Names}", string.Join(", ", names));
+            _logger.LogDebug("No resources found matching names: {Names}", string.Join(", ", names));
             return new List<VocabularyWord>();
         }
 
@@ -233,7 +233,7 @@ public class VocabularyEncodingRepository
         var results = await FilterByResourcesAsync(matchingResourceIds);
 
         stopwatch.Stop();
-        _logger.LogDebug("📁 Filtered {Count} words by resource names '{Names}' in {Ms}ms",
+        _logger.LogDebug("Filtered {Count} words by resource names '{Names}' in {Ms}ms",
             results.Count, string.Join(", ", names), stopwatch.ElapsedMilliseconds);
 
         return results;
@@ -260,7 +260,7 @@ public class VocabularyEncodingRepository
 
         await _context.SaveChangesAsync();
 
-        _logger.LogInformation("✅ Saved vocabulary word {Id} with encoding metadata", word.Id);
+        _logger.LogInformation("Saved vocabulary word {Id} with encoding metadata", word.Id);
 
         return word;
     }

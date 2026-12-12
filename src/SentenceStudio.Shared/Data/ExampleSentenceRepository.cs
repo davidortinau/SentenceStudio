@@ -314,7 +314,7 @@ public class ExampleSentenceRepository
         _context.ExampleSentences.Add(sentence);
         await _context.SaveChangesAsync();
 
-        _logger.LogInformation("✅ Created example sentence {Id} for word {WordId}",
+        _logger.LogInformation("Created example sentence {Id} for word {WordId}",
             sentence.Id, sentence.VocabularyWordId);
 
         return sentence;
@@ -546,7 +546,7 @@ public class ExampleSentenceRepository
         _context.ExampleSentences.Update(sentence);
         await _context.SaveChangesAsync();
 
-        _logger.LogInformation("✅ Updated example sentence {Id}", sentence.Id);
+        _logger.LogInformation("Updated example sentence {Id}", sentence.Id);
 
         return sentence;
     }
@@ -562,7 +562,7 @@ public class ExampleSentenceRepository
             _context.ExampleSentences.Remove(sentence);
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("🗑️ Deleted example sentence {Id}", id);
+            _logger.LogInformation("Deleted example sentence {Id}", id);
         }
     }
 
@@ -584,7 +584,7 @@ public class ExampleSentenceRepository
 
         await _context.SaveChangesAsync();
 
-        _logger.LogInformation("⭐ Set example sentence {Id} IsCore = {IsCore}", id, isCore);
+        _logger.LogInformation("Set example sentence {Id} IsCore = {IsCore}", id, isCore);
 
         return sentence;
     }

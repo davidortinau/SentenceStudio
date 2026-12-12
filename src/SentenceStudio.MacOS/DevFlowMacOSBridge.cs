@@ -102,7 +102,7 @@ internal static class DevFlowMacOSBridge
                 File.AppendAllText(TraceFile, $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
             }
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Diagnostics must never take the app down.
         }
@@ -121,7 +121,7 @@ internal static class DevFlowMacOSBridge
             var service = services?.GetService<DevFlowAgentService>();
             if (service is null)
             {
-                Trace("❌ DevFlowAgentService not resolvable — AddMauiDevFlowAgent did not run. "
+                Trace("DevFlowAgentService not resolvable — AddMauiDevFlowAgent did not run. "
                       + "Check for an exception earlier in MacOSMauiProgram.CreateMauiApp().");
                 return;
             }
@@ -137,11 +137,11 @@ internal static class DevFlowMacOSBridge
                 if (app is not null && !service.IsAppBound)
                 {
                     service.BindApp(app);
-                    Trace($"🔗 Agent already listening on port {service.Port}; bound Application.");
+                    Trace($"Agent already listening on port {service.Port}; bound Application.");
                 }
                 else
                 {
-                    Trace($"✅ Agent already listening on port {service.Port}; bridge is a no-op.");
+                    Trace($"Agent already listening on port {service.Port}; bridge is a no-op.");
                 }
 
                 return;
@@ -152,23 +152,23 @@ internal static class DevFlowMacOSBridge
                 // Synchronous on purpose — see the class remarks. Dispatching here is what
                 // upstream does, and it is what loses the agent when the main thread later blocks.
                 service.Start(app, dispatcher);
-                Trace($"✅ DevFlow agent started synchronously on port {service.Port} "
+                Trace($"DevFlow agent started synchronously on port {service.Port} "
                       + $"(IsRunning={service.IsRunning}, IsAppBound={service.IsAppBound}).");
             }
             else if (dispatcher is not null)
             {
                 service.StartServerOnly(dispatcher);
-                Trace($"⚠️ Application.Current was null; started HTTP server only on port {service.Port} "
+                Trace($"Application.Current was null; started HTTP server only on port {service.Port} "
                       + $"(IsRunning={service.IsRunning}).");
             }
             else
             {
-                Trace("❌ Neither Application.Current nor a dispatcher available; agent not started.");
+                Trace("Neither Application.Current nor a dispatcher available; agent not started.");
             }
         }
         catch (Exception ex)
         {
-            Trace($"❌ StartAgentIfNeeded threw: {ex}");
+            Trace($"StartAgentIfNeeded threw: {ex}");
         }
     }
 }

@@ -109,7 +109,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         Localize.CultureChanged += OnCultureChanged;
-        Logger.LogInformation("🎯 VideoWatching initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
+        Logger.LogInformation("VideoWatching initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
         activityTimerLease = ActivityTimer.StartSession("VideoWatching", PlanItemId, ResourceIdParam, null);
         fromPlan = FromPlanParam;
         targetMinutes = TargetMinutesParam ?? 20;

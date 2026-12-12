@@ -193,7 +193,7 @@ public sealed partial class NativeResourcePresenter
         if (string.IsNullOrWhiteSpace(text))
             return new(0, 0, NativeResourceMutationResult.Invalid,
                 "NativeResources_SaveInvalid");
-        var words = VocabularyWord.ParseVocabularyWords(text, delimiter)
+        var words = VocabularyWord.ParseVocabularyWords(text, delimiter, out var unreadableLines)
             .Select(word => new NativeResourceVocabularyRow(
                 word.Id, word.TargetLanguageTerm?.Trim() ?? string.Empty,
                 word.NativeLanguageTerm?.Trim() ?? string.Empty,
@@ -202,7 +202,7 @@ public sealed partial class NativeResourcePresenter
                 word.Tags))
             .ToArray();
         if (words.Length == 0)
-            return new(0, 0, NativeResourceMutationResult.Invalid,
+            return new(0, unreadableLines, NativeResourceMutationResult.Invalid,
                 "NativeResources_SaveInvalid");
         NativeResourceImportResult? import = null;
         var result = await MutateVocabularyAsync(async (owner, resource, ct) =>
@@ -213,7 +213,7 @@ public sealed partial class NativeResourcePresenter
         }, cancellationToken, requireLanguage: false,
             wroteRows: () => import?.Added > 0);
         var outcome = import is { } completed && result == NativeResourceMutationResult.Success
-            ? completed
+            ? completed with { Skipped = completed.Skipped + unreadableLines }
             : new NativeResourceImportResult(0, 0, result, _detail.ErrorKey);
         if (result == NativeResourceMutationResult.Success)
             _detail = _detail with { LastImport = outcome };
@@ -372,8 +372,8 @@ public sealed partial class NativeResourcePresenter
             : draft.StagedVocabulary;
         var rows = existing.ToBuilder();
         var added = 0;
-        var skipped = 0;
-        foreach (var word in VocabularyWord.ParseVocabularyWords(text, delimiter))
+        var parsed = VocabularyWord.ParseVocabularyWords(text, delimiter, out var skipped);
+        foreach (var word in parsed)
         {
             var target = word.TargetLanguageTerm?.Trim();
             var native = word.NativeLanguageTerm?.Trim() ?? string.Empty;

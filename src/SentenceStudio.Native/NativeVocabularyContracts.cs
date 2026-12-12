@@ -132,7 +132,7 @@ public sealed record NativeVocabularyDetail(
 /// <summary>
 /// Why the word cannot be deleted, by the rules the server applies to a synced word delete,
 /// or <see cref="None"/>. The word itself is always the owner's: only a word recorded to them
-/// is shown (Captain 2026-11-06), and its recorded owner may always edit it.
+/// is shown, and its recorded owner may always edit it.
 /// </summary>
 public enum NativeVocabularyDeleteBlock
 {

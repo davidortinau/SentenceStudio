@@ -91,6 +91,10 @@ main {
 }
 
     #blazor-error-ui .dismiss {
+        background: none;
+        border: 0;
+        color: inherit;
+        padding: 0;
         cursor: pointer;
         position: absolute;
         right: 0.75rem;

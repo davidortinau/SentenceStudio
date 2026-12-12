@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Contracts.Startup;
+using SentenceStudio.Tests.Startup;
 using SentenceStudio.WebApp.Tests.Infrastructure;
 using SentenceStudio.WebApp.Startup;
 
@@ -158,7 +159,7 @@ public sealed class ApiMigrationReadinessGateTests
         failure.Message.Should().Contain("API migration owner")
             .And.Contain("API connection unavailable");
         schemaQueries.Should().Be(0);
-        handler.Requests.Should().BeGreaterThan(1);
+        handler.Requests.Should().Be(PollsIn200Milliseconds);
     }
 
     [Fact]
@@ -182,7 +183,7 @@ public sealed class ApiMigrationReadinessGateTests
                 TimeSpan.FromMilliseconds(10)));
 
         failure.Message.Should().Contain("1 application migration(s) still pending");
-        schemaQueries.Should().BeGreaterThan(1);
+        schemaQueries.Should().Be(PollsIn200Milliseconds);
     }
 
     [Fact]
@@ -207,7 +208,7 @@ public sealed class ApiMigrationReadinessGateTests
 
         failure.Message.Should().Contain("startup contract is not compatible");
         schemaQueries.Should().Be(0);
-        handler.Requests.Should().BeGreaterThan(1);
+        handler.Requests.Should().Be(PollsIn400Milliseconds);
     }
 
     [Theory]
@@ -236,6 +237,7 @@ public sealed class ApiMigrationReadinessGateTests
 
         failure.Message.Should().Contain(expectedObservation);
         schemaQueries.Should().Be(0);
+        handler.Requests.Should().Be(PollsIn400Milliseconds);
     }
 
     [Fact]
@@ -344,7 +346,7 @@ public sealed class ApiMigrationReadinessGateTests
 
         failure.Message.Should().Contain("database identity unavailable (MissingSchemaMarker)");
         schemaQueries.Should().Be(0);
-        handler.Requests.Should().BeGreaterThan(1);
+        handler.Requests.Should().Be(PollsIn200Milliseconds);
     }
 
     [Fact]
@@ -353,9 +355,10 @@ public sealed class ApiMigrationReadinessGateTests
         using var handler = new StubHandler(_ => ReadyResponse());
         using var client = Client(handler);
         var backendFailures = 0;
+        var clock = new ManualClock();
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            ApiMigrationReadinessGate.WaitAsync(
+            clock.RunAsync(ApiMigrationReadinessGate.WaitAsync(
                 client,
                 _ =>
                 {
@@ -363,14 +366,42 @@ public sealed class ApiMigrationReadinessGateTests
                     return Task.FromException<PostgresDatabaseReadiness>(
                         new PostgresDatabaseIdentityException(PostgresDatabaseIdentityFailure.BackendChanged));
                 },
-                ExpectedMigrationId, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(10)));
+                ExpectedMigrationId, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(10),
+                timeProvider: clock)));
 
-        // The deadline may interrupt a final retry after HTTP succeeds but before the local check.
         failure.Message.Should().StartWith(
             "WebApp cannot start: API migration owner and application schema did not become ready")
-            .And.Contain("last observation:");
+            .And.Contain("last observation: PostgreSQL database identity unavailable (BackendChanged)");
         failure.InnerException.Should().BeAssignableTo<OperationCanceledException>();
-        backendFailures.Should().BeGreaterThan(0);
+        backendFailures.Should().Be(PollsIn200Milliseconds);
+        // Every local read follows an API answer, and on the test's clock the deadline can only
+        // fall while the gate waits between polls, never between an answer and its local read.
+        handler.Requests.Should().Be(backendFailures);
+    }
+
+    [Fact]
+    public async Task The_hosts_own_deadline_is_three_minutes_of_polls_two_seconds_apart()
+    {
+        using var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        using var client = Client(handler);
+        var clock = new ManualClock();
+        var localQueries = 0;
+
+        // No timeout and no retry interval: the values Program.cs runs with.
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            clock.RunAsync(ApiMigrationReadinessGate.WaitAsync(
+                client,
+                _ =>
+                {
+                    localQueries++;
+                    return Task.FromResult(new PostgresDatabaseReadiness(MatchingDatabaseIdentity, 0));
+                },
+                ExpectedMigrationId, timeProvider: clock)));
+
+        failure.Message.Should().Contain("within 180 seconds")
+            .And.Contain("last observation: API returned HTTP 503");
+        handler.Requests.Should().Be(90);
+        localQueries.Should().Be(0);
     }
 
     [Fact]
@@ -496,6 +527,15 @@ public sealed class ApiMigrationReadinessGateTests
         server.Requests.Should().ContainSingle(request => request.Path == "/api/version/info");
     }
 
+    // The gate polls at once and then every 10 ms: at 0, 10, ... 190 ms under a 200 ms
+    // deadline, which ends the wait that follows the last of them, and up to 390 ms under 400.
+    private const int PollsIn200Milliseconds = 20;
+    private const int PollsIn400Milliseconds = 40;
+
+    /// <summary>
+    /// Runs the wait to its end on a clock of its own, which moves only while the gate waits
+    /// between polls. No test here depends on how fast the machine reaches the next poll.
+    /// </summary>
     private static Task WaitForReadinessAsync(
         HttpClient api,
         Func<CancellationToken, Task<int>> getPendingMigrationCount,
@@ -503,12 +543,15 @@ public sealed class ApiMigrationReadinessGateTests
         string expectedMigrationId,
         TimeSpan? timeout = null,
         TimeSpan? retryInterval = null,
-        CancellationToken cancellationToken = default) =>
-        ApiMigrationReadinessGate.WaitAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var clock = new ManualClock();
+        return clock.RunAsync(ApiMigrationReadinessGate.WaitAsync(
             api,
             async ct => new PostgresDatabaseReadiness(
                 await getLocalDatabaseIdentity(ct), await getPendingMigrationCount(ct)),
-            expectedMigrationId, timeout, retryInterval, cancellationToken);
+            expectedMigrationId, timeout, retryInterval, cancellationToken, clock));
+    }
 
     private static HttpClient Client(HttpMessageHandler handler) =>
         new(handler) { BaseAddress = new Uri("https://api.example.invalid/") };

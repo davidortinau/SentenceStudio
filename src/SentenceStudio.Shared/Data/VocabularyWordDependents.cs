@@ -102,8 +102,8 @@ public static class VocabularyWordDependents
     /// the same change does not remove first: an answer, pair or session whose ID is listed in
     /// <paramref name="deleted"/> under "MinimalPairAttempt", "MinimalPair" or
     /// "MinimalPairSession". An answer references its prompt and chosen words with ON DELETE
-    /// RESTRICT, the only restricting references among synced tables (PostgreSQL catalog,
-    /// 2026-11-04; B2), so deleting such a word fails on every provider. The answer may be
+    /// RESTRICT, the only restricting references among synced tables (PostgreSQL catalog;
+    /// B2), so deleting such a word fails on every provider. The answer may be
     /// another learner's or the owner's own.
     /// </summary>
     public static async Task<HashSet<string>> AnswersStillUseAsync(

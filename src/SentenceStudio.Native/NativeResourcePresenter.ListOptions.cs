@@ -1,7 +1,7 @@
 namespace SentenceStudio.Native;
 
 /// <summary>
-/// The Resources list's sort, filter column and phone filter sheet (Captain 2026-11-10: the
+/// The Resources list's sort, filter column and phone filter sheet (the
 /// Resources page follows the Vocabulary list's layout and filter and sort options). Smart
 /// resources stay first, as the source orders them; the rest follow the chosen sort.
 /// </summary>

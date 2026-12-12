@@ -13,7 +13,7 @@ internal sealed class VocabularyFilterState
     /// <summary>
     /// The filters shown as tokens in the system search field (chosen from the filter menu, or restored),
     /// and the field's own text. The committed query is the chips' tokens, then the text
-    /// (Captain 2026-11-12: filters as chips, not text). A whole-query search (the wide page's
+    /// (filters as chips, not text). A whole-query search (the wide page's
     /// field, Android, the phone sheet) commits exactly what was typed, and its filters become
     /// the field's tokens beside the rest of the text.
     /// </summary>

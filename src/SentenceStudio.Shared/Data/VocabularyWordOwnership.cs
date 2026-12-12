@@ -4,7 +4,7 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Data;
 
 /// <summary>
-/// Whose a <see cref="VocabularyWord"/> is (Captain 2026-11-06): "every word should have an owner
+/// Whose a <see cref="VocabularyWord"/> is: "every word should have an owner
 /// and only be visible and used by those owners." A word is a learner's only when it is recorded
 /// to them (<see cref="VocabularyWord.UserProfileId"/>). Every client (web, MAUI, native), the
 /// API's owner-checked sync and the Coach read, reuse, edit, merge and delete words by that rule
@@ -139,7 +139,7 @@ public static class VocabularyWordOwnership
     /// <summary>
     /// Stamps the given ownerless words (or all ownerless words when <paramref name="wordIds"/>
     /// is null) that have exactly one owner. Only the one-time startup backfill runs it: saves and
-    /// sync uploads never infer an owner (Captain 2026-11-06).
+    /// sync uploads never infer an owner.
     /// </summary>
     private static async Task<Result> StampAsync(
         ApplicationDbContext db, IReadOnlyCollection<string>? wordIds,

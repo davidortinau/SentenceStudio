@@ -178,7 +178,7 @@
         {
             await JS.InvokeVoidAsync("eval", "bootstrap.Offcanvas.getInstance(document.getElementById('mobileNav'))?.hide()");
         }
-        catch { /* ignore on desktop where offcanvas doesn't exist */ }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex)) { }
     }
 
     public void Dispose()

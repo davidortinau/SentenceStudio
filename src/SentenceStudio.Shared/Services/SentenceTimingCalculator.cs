@@ -17,7 +17,7 @@ public class SentenceTimingCalculator
     private static int _splitCallCount = 0;
     private static readonly Stopwatch _perfWatch = new Stopwatch();
 
-    // 🚀 PERFORMANCE: Cache split sentences to avoid repeated parsing
+    // PERFORMANCE: Cache split sentences to avoid repeated parsing
     private string _cachedTranscript = null;
     private List<string> _cachedSentences = null;
 
@@ -39,13 +39,13 @@ public class SentenceTimingCalculator
         _splitCallCount++;
         if (_splitCallCount % 10 == 0)
         {
-            _logger.LogWarning("⚠️ PERFORMANCE: SplitIntoSentences called {Count} times", _splitCallCount);
+            _logger.LogWarning("PERFORMANCE: SplitIntoSentences called {Count} times", _splitCallCount);
         }
 
         _cachedTranscript = fullTranscript;
         _cachedSentences = SplitIntoSentences(fullTranscript);
 
-        _logger.LogInformation("📚 Cached {Count} sentences from transcript", _cachedSentences.Count);
+        _logger.LogInformation("Cached {Count} sentences from transcript", _cachedSentences.Count);
 
         return _cachedSentences;
     }
@@ -63,14 +63,14 @@ public class SentenceTimingCalculator
 
         if (characters == null || characters.Length == 0 || string.IsNullOrEmpty(fullTranscript))
         {
-            _logger.LogWarning("⚠️ GetCurrentSentenceIndex: Invalid inputs");
+            _logger.LogWarning("GetCurrentSentenceIndex: Invalid inputs");
             return -1;
         }
 
         var currentCharIndex = GetCharacterIndexAtTime(currentTimeSeconds, characters);
         if (currentCharIndex == -1)
         {
-            _logger.LogDebug("🔍 No character found for time {Time:F2}s", currentTimeSeconds);
+            _logger.LogDebug("No character found for time {Time:F2}s", currentTimeSeconds);
             return -1;
         }
 
@@ -79,14 +79,14 @@ public class SentenceTimingCalculator
         _perfWatch.Stop();
         if (_perfWatch.ElapsedMilliseconds > 10)
         {
-            _logger.LogWarning("⚠️ SLOW GetCurrentSentenceIndex took {Ms}ms for time {Time:F2}s",
+            _logger.LogWarning("SLOW GetCurrentSentenceIndex took {Ms}ms for time {Time:F2}s",
                 _perfWatch.ElapsedMilliseconds, currentTimeSeconds);
         }
 
         var sentences = GetSentences(fullTranscript);
         if (sentenceIndex < 0 || sentenceIndex >= sentences.Count)
         {
-            _logger.LogWarning("⚠️ Invalid sentence index {Index} for char {Char} (time {Time:F2}s), sentences.Count={Count}",
+            _logger.LogWarning("Invalid sentence index {Index} for char {Char} (time {Time:F2}s), sentences.Count={Count}",
                 sentenceIndex, currentCharIndex, currentTimeSeconds, sentences.Count);
             return -1;
         }
@@ -174,7 +174,7 @@ public class SentenceTimingCalculator
 
     /// <summary>
     /// Finds the exact character position where a sentence starts in the full transcript
-    /// 🎯 CRITICAL: Skips PARAGRAPH_BREAK markers - they don't exist in the transcript
+    /// CRITICAL: Skips PARAGRAPH_BREAK markers - they don't exist in the transcript
     /// </summary>
     private int FindSentenceStartPosition(int sentenceIndex, List<string> sentences, string fullTranscript)
     {
@@ -185,7 +185,7 @@ public class SentenceTimingCalculator
         {
             var sentenceText = sentences[i].Trim();
 
-            // 🏴‍☠️ Skip PARAGRAPH_BREAK markers
+            // Skip PARAGRAPH_BREAK markers
             if (sentenceText == "PARAGRAPH_BREAK")
                 continue;
 
@@ -243,7 +243,7 @@ public class SentenceTimingCalculator
         {
             var sentenceText = sentences[sentenceIndex];
 
-            // 🏴‍☠️ Skip PARAGRAPH_BREAK markers - they don't exist in the actual transcript
+            // Skip PARAGRAPH_BREAK markers - they don't exist in the actual transcript
             if (sentenceText == "PARAGRAPH_BREAK")
                 continue;
 
@@ -270,11 +270,11 @@ public class SentenceTimingCalculator
 
     /// <summary>
     /// Splits text into sentences WITH paragraph break markers to match ReadingPage
-    /// 🎯 CRITICAL: Must match ReadingPage.SplitIntoSentences exactly for correct index mapping
+    /// CRITICAL: Must match ReadingPage.SplitIntoSentences exactly for correct index mapping
     /// </summary>
     /// <summary>
     /// Split transcript into sentences.
-    /// 🏴‍☠️ Does NOT include PARAGRAPH_BREAK markers - those are for rendering only!
+    /// Does NOT include PARAGRAPH_BREAK markers - those are for rendering only!
     /// Returns only actual sentences that can be looked up in the transcript.
     /// </summary>
     public static List<string> SplitIntoSentences(string text)
@@ -317,7 +317,7 @@ public class SentenceTimingCalculator
         string fullTranscript)
     {
         // Return empty list to encourage migration to new approach
-        _logger.LogWarning("🏴‍☠️ WARNING: Using deprecated CalculateSentenceTimings. Use GetCurrentSentenceIndex instead!");
+        _logger.LogWarning("WARNING: Using deprecated CalculateSentenceTimings. Use GetCurrentSentenceIndex instead!");
         return new List<SentenceTimingInfo>();
     }
 

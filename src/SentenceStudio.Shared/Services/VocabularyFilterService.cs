@@ -37,12 +37,12 @@ public class VocabularyFilterService
                 .OrderBy(w => w.TargetLanguageTerm ?? string.Empty)
                 .ToListAsync(cancellationToken);
 
-            _logger.LogDebug("🏷️ Filtered {Count} words by tag: {Tag}", words.Count, tag);
+            _logger.LogDebug("Filtered {Count} words by tag: {Tag}", words.Count, tag);
             return words;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Failed to filter vocabulary by tag: {Tag}", tag);
+            _logger.LogError(ex, "Failed to filter vocabulary by tag: {Tag}", tag);
             throw;
         }
     }

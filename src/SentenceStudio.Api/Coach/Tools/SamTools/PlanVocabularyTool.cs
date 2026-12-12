@@ -13,7 +13,7 @@ namespace SentenceStudio.Api.Coach.Tools.SamTools;
 /// <remarks>
 /// <para>
 /// The learner asked to see these words, so unlike the browse in <c>list_user_vocabularies</c> the
-/// due words are named (Captain, 2026-11-17: Sam lists plan and review words when asked). The one
+/// due words are named (Sam lists plan and review words when asked). The one
 /// exception is a word whose answer is hidden on the learner's screen right now, in the middle of a
 /// quiz: it is left out entirely and only counted.
 /// </para>

@@ -195,7 +195,7 @@ public class DeterministicPlanBuilder
 
         if (primaryResource == null)
         {
-            _logger.LogWarning("⚠️ No suitable resource found");
+            _logger.LogWarning("No suitable resource found");
             // Fallback: vocab review only if available
             if (vocabReview != null)
             {
@@ -266,7 +266,7 @@ public class DeterministicPlanBuilder
             return null;
         }
 
-        _logger.LogInformation("✅ Generated plan: {ActivityCount} activities, {TotalMinutes}min total",
+        _logger.LogInformation("Generated plan: {ActivityCount} activities, {TotalMinutes}min total",
             activities.Count, totalMinutes);
 
         // Build narrative for the plan
@@ -305,13 +305,13 @@ public class DeterministicPlanBuilder
 
             if (unseenWords.Count == 0)
             {
-                _logger.LogDebug("⏭️ Skipping vocab review - only {Count} words due (need {Minimum}+), and no unseen mapped words available",
+                _logger.LogDebug("Skipping vocab review - only {Count} words due (need {Minimum}+), and no unseen mapped words available",
                     dueWords.Count, MinimumDueVocabularyWords);
                 return null;
             }
 
             useBootstrap = true;
-            _logger.LogInformation("📚 Bootstrapping vocab review: {DueCount} due + {UnseenCount} unseen mapped words",
+            _logger.LogInformation("Bootstrapping vocab review: {DueCount} due + {UnseenCount} unseen mapped words",
                 dueWords.Count, unseenWords.Count);
         }
 
@@ -360,7 +360,7 @@ public class DeterministicPlanBuilder
         else
         {
             // No strong resource match - review from general pool
-            _logger.LogInformation("📚 General vocab review: {ReviewCount}/{Total} words",
+            _logger.LogInformation("General vocab review: {ReviewCount}/{Total} words",
                 reviewCount, selectedWords.Count);
         }
 
@@ -467,7 +467,7 @@ public class DeterministicPlanBuilder
 
         if (!candidates.Any())
         {
-            _logger.LogWarning("❌ No valid resources available");
+            _logger.LogWarning("No valid resources available");
             return null;
         }
 
@@ -536,7 +536,7 @@ public class DeterministicPlanBuilder
 
         if (selected == null)
         {
-            _logger.LogWarning("⚠️ All resources disqualified (likely used yesterday)");
+            _logger.LogWarning("All resources disqualified (likely used yesterday)");
             return null;
         }
 
@@ -639,7 +639,7 @@ public class DeterministicPlanBuilder
             };
         }
 
-        _logger.LogWarning("⚠️ No skills available");
+        _logger.LogWarning("No skills available");
         return null;
     }
 
@@ -702,7 +702,7 @@ public class DeterministicPlanBuilder
                 // The skill used to be copied from the practice history of the review's resource
                 // without that check, so a skill archived or deleted since came back on every
                 // day's card, the quiz refused it every day, and regenerating returned the same
-                // card (issue 529; the refusal was read from the phone's log, 2026-11-30).
+                // card (issue 529; the refusal was read from the phone's log).
                 SkillId = null,
                 EstimatedMinutes = vocabMinutes,
                 Priority = priority++,
@@ -792,7 +792,7 @@ public class DeterministicPlanBuilder
             }
         }
 
-        // STEP 5: A session longer than the four steps can fill (Captain, 2026-11-17: "I have 45
+        // STEP 5: A session longer than the four steps can fill ("I have 45
         // minutes today", and a 45-minute default). Sessions up to that length come out exactly as
         // before. Above it every block but the review grows to a longer block, then one more
         // production activity of a different kind joins (a second Writing would repeat the same
@@ -1292,12 +1292,12 @@ public class VocabularyReviewBlock
 public class SelectedResource
 {
     public string Id { get; set; } = string.Empty;
-    public string Title { get; set; }
-    public string MediaType { get; set; }
-    public string Language { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string MediaType { get; set; } = string.Empty;
+    public string Language { get; set; } = string.Empty;
     public int VocabularyCount { get; set; }
     public int? DaysSinceLastUse { get; set; }
-    public string SelectionReason { get; set; }
+    public string SelectionReason { get; set; } = string.Empty;
     public bool HasAudio { get; set; }
     public bool HasTranscript { get; set; }
     public string? YouTubeUrl { get; set; }
@@ -1309,8 +1309,8 @@ public class SelectedResource
 public class SkillInfo
 {
     public string Id { get; set; } = string.Empty;
-    public string Title { get; set; }
-    public string Description { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -1324,7 +1324,7 @@ public class PlanSkeleton
     public VocabularyReviewBlock? VocabularyReview { get; set; }
     public List<string> FocusVocabularyIds { get; set; } = new();
     public int TotalMinutes { get; set; }
-    public string ResourceSelectionReason { get; set; }
+    public string ResourceSelectionReason { get; set; } = string.Empty;
     public PlanNarrative? Narrative { get; set; }
 }
 
@@ -1333,12 +1333,12 @@ public class PlanSkeleton
 /// </summary>
 public class PlannedActivity
 {
-    public string ActivityType { get; set; }
+    public string ActivityType { get; set; } = string.Empty;
     public string? ResourceId { get; set; }
     public string? SkillId { get; set; }
     public int EstimatedMinutes { get; set; }
     public int Priority { get; set; }
-    public string Rationale { get; set; }
+    public string Rationale { get; set; } = string.Empty;
     public List<string> FocusVocabularyIds { get; set; } = new();
 }
 
@@ -1347,7 +1347,7 @@ public class PlannedActivity
 /// </summary>
 internal class ResourceCandidate
 {
-    public LearningResource Resource { get; set; }
+    public required LearningResource Resource { get; init; }
     public DateTime? LastUsed { get; set; }
     public int? DaysSinceLastUse { get; set; }
     public int VocabCount { get; set; }
