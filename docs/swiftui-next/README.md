@@ -1,5 +1,9 @@
 # SwiftUI Next complete move
 
+> This is the record of the move, with the names of that time. The `Next/` folder, the
+> `Next*` and `Source*` types and the `bin/Next/` output were renamed afterwards;
+> `docs/ios-ui-structure.md` gives the current layout and maps the old names.
+
 > Evidence images are not kept in the repository. Image paths in this file
 > (for example `parity/...png`) are relative to
 > `docs/swiftui-next/` in the session evidence archive
