@@ -243,7 +243,12 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(why("fix first (1 to fix)", passing=[9]), "")
         self.assertEqual(why("your call (1 to decide)", draft=True), "")
         self.assertIn("leaves it to you (your call (2 to decide))", why("your call (2 to decide)"))
-        self.assertIn("the 2 passes a review may start by itself are used up", why("fix first (1 to fix)"))
+        with mock.patch.object(status.pr, "fix_rounds", return_value=2):
+            self.assertIn("the 2 passes a review may start by itself are used up", why("fix first (1 to fix)"))
+        with mock.patch.object(status.pr, "fix_rounds", return_value=1):
+            self.assertIn("the pass a review may start by itself is used up", why("fix first (1 to fix)"))
+        with mock.patch.object(status.pr, "fix_rounds", return_value=0):
+            self.assertIn("its findings start no pass by themselves", why("fix first (1 to fix)"))
         self.assertIn("conflicts with `main`", why("merge", mergeable="CONFLICTING"))
         red = ["CHECKS: pull request #9 at 965e0043: 12 passed, 2 failed, 1 skipped",
                "- failed: Test (Api.Tests) (passes on main) https://example.invalid/1",
@@ -397,8 +402,8 @@ class NextStepTests(unittest.TestCase):
         return {"pr": number, "issue": 550, "head": "8987536f00", "draft": False, "mergeable": "MERGEABLE", "labels": [], **more}
 
     def step(self, item, words="fix first (1 to fix)", lines=("CHECKS: pull request #774 at 8987536f: 16 passed, 0 failed",),
-             why="", running=None, place=None):
-        return status.next_step(item, words, list(lines), why, running, place)
+             why="", running=None, place=None, unread=False):
+        return status.next_step(item, words, list(lines), why, running, place, unread)
 
     def test_a_running_session_says_lem_is_working_and_on_what(self):
         (self.dir / "state" / "session-in-flight").write_text("follow-up 1 774 7654493644 /tree\n", encoding="utf-8")
@@ -427,10 +432,16 @@ class NextStepTests(unittest.TestCase):
     def test_what_comes_by_itself_is_waiting(self):
         self.assertEqual(self.step(self.item(), words="")[0], "waiting")
         self.assertIn("waiting for the reviewer", self.step(self.item(), words="")[1])
-        self.assertIn("could not be read", self.step(self.item(), words=None)[1])
         running = ("CHECKS: pull request #774 at 8987536f: still running (10 passed, 0 failed, 6 not finished)",)
         self.assertIn("waiting for the checks", self.step(self.item(), words="merge", lines=running)[1])
         self.assertIn("the check's own merge", self.step(self.item(), words="merge")[1])
+
+    def test_a_pull_request_whose_review_could_not_be_read_is_left_as_it_is(self):
+        self.assertIsNone(self.step(self.item(), unread=True))
+        self.assertIsNone(self.step(self.item(), words=None, why="the reviewer still says Fix first", unread=True))
+        # Still said when it is known: a pass waits for it.
+        found = {"pr": 774, "issue": 550, "ids": ["1"]}
+        self.assertEqual(self.step(self.item(), words=None, place=(1, found), unread=True)[0], "queued")
 
     def test_ordinals(self):
         self.assertEqual([status.ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111)],
@@ -484,7 +495,10 @@ class NextStepTests(unittest.TestCase):
         self.assertEqual(sent["write"], [(774, status.next_block(steps[774][1]) + "\n\n## Problem")])
         self.assertEqual(sent["add"], [(774, "next:lem-queued")])
         self.assertEqual(sent["gh"][0][:3], ("label", "create", "next:lem-queued"))
-        # The same again, with the label now on it: GitHub is asked nothing.
+        # The next look reads the write back once, in case the reviewer's workflow wrote over it.
+        _, sent = self.put([self.item(labels=["next:lem-queued"])], steps, body=sent["write"][0][1])
+        self.assertEqual((sent["read"], sent["write"]), (1, []))
+        # From then on, with the label on it, GitHub is asked nothing.
         _, sent = self.put([self.item(labels=["next:lem-queued", "review:fix-first"])], steps)
         self.assertEqual((sent["read"], sent["write"], sent["add"], sent["remove"], sent["gh"]), (0, [], [], [], []))
         # A new head (a session pushed and may have rewritten the description) is read again.
@@ -495,6 +509,23 @@ class NextStepTests(unittest.TestCase):
         _, sent = self.put([self.item(head="99999999", labels=["next:lem-queued"])], working)
         self.assertEqual((sent["remove"], sent["add"]), ([(774, "next:lem-queued")], [(774, "next:lem-working")]))
         self.assertEqual(len(sent["write"]), 1)
+
+    def test_a_line_the_reviewers_workflow_wrote_over_is_put_back_on_the_next_look(self):
+        steps = {774: ("working", "**Next: Lem is working on it**.")}
+        _, sent = self.put([self.item(labels=["next:lem-working"])], steps)
+        self.assertEqual(len(sent["write"]), 1)
+        stale = status.next_block("**Next: queued for Lem**, first in line: your `/revise`.") + "\n\n## Problem"
+        _, sent = self.put([self.item(labels=["next:lem-working"])], steps, body=stale)
+        self.assertEqual(len(sent["write"]), 1)
+        self.assertIn("working on it", sent["write"][0][1])
+
+    def test_a_description_too_long_for_github_is_left_and_not_tried_every_minute(self):
+        steps = {774: ("you", "**Next: you.** A.")}
+        long = "x" * status.recommendation.BODY_LENGTH
+        _, sent = self.put([self.item(labels=["next:you"])], steps, body=long)
+        self.assertEqual((sent["read"], sent["write"]), (1, []))
+        _, sent = self.put([self.item(labels=["next:you"])], steps, body=long)
+        self.assertEqual(sent["read"], 0)
 
     def test_a_description_that_already_says_it_is_not_written(self):
         steps = {774: ("you", "**Next: you.** A.")}
@@ -556,6 +587,24 @@ class NextStepTests(unittest.TestCase):
         # The issue from the app is second in line.
         self.assertIn("3rd in line: a pass on the reviewer's findings, the 1st of the 2", steps[312][1])
         self.assertEqual(steps[400], ("you", "**Next: you.** The reviewer leaves it to you (your call (1 to decide))."))
+
+    def test_gather_leaves_a_pull_request_whose_review_pending_could_not_read(self):
+        def pending(handled, every=False):
+            status.pr.UNREAD.clear()
+            status.pr.UNREAD.add(312)
+            return []
+        self.addCleanup(status.pr.UNREAD.clear)
+        with mock.patch.object(status.pr, "own_pull_requests", return_value=[self.item(312)]), \
+             mock.patch.object(status.pr, "pending", side_effect=pending), \
+             mock.patch.object(status.pr, "waiting_issues", return_value=[]), \
+             mock.patch.object(status.pr, "gh_lines", return_value=[]), \
+             mock.patch.object(status.pr, "checks", return_value=(["CHECKS: pull request at 8987536f: 1 passed, 0 failed"], None)), \
+             mock.patch.object(status, "review_words", return_value="fix first (1 to fix)"), \
+             mock.patch.object(status, "checked", return_value=""), \
+             mock.patch.object(status, "next_note", return_value=""), \
+             mock.patch.object(status, "in_flight_number", return_value=None):
+            _, _, _, needs = status.gather([], set())
+        self.assertEqual((status.LOOKED["steps"][312], needs), (None, []))
 
 
 if __name__ == "__main__":

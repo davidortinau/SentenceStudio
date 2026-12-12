@@ -20,7 +20,7 @@ wrote or a run's summary.
   admin-feedback-status.py today
       The number of fix sessions (first passes and follow-ups) that started today. The day it
       counts is the UTC day, which is what the cap is kept by.
-  admin-feedback-status.py next
+  admin-feedback-status.py next [--windows FILE] [--handled FILE]
       Prints the next step of each of the check's open pull requests, as the rewrite would put
       it in their descriptions and labels, and changes nothing.
 
@@ -328,6 +328,9 @@ def needs_him(item, words, lines, passing, running):
         return f"the reviewer leaves it to you ({words})"
     if words.startswith("fix first"):
         rounds = pr.fix_rounds()
+        if rounds <= 0:
+            return ("the reviewer says Fix first, and its findings start no pass by themselves: "
+                    "`/revise review` for a pass on them, or merge or close it")
         used = "the pass a review may start by itself is" if rounds == 1 else f"the {rounds} passes a review may start by itself are"
         return f"the reviewer still says Fix first and {used} used up: `/revise review` for one more, or merge or close it"
     if not words.startswith("merge") or "still running" in lines[0] or "not known" in lines[0]:
@@ -480,10 +483,12 @@ def gather(windows, handled):
         prs.append(f"- #{item['pr']} for #{item['issue']}: {review_note(head_in(lines[0]), item['pr'], words)}"
                    f"{lines[0].removeprefix('CHECKS: ')}"
                    f"{checked(item['pr'], head_in(lines[0]))}{next_note(item['pr'])}")
-        why = needs_him(item, words, lines, passing, running)
+        # Whether a pass waits for it is not known while its review cannot be read.
+        unread = words is None or item["pr"] in pr.UNREAD
+        why = "" if unread else needs_him(item, words, lines, passing, running)
         if why:
             needs.append(f"- #{item['pr']} (issue #{item['issue']}): {why}")
-        steps[item["pr"]] = next_step(item, words, lines, why, running, places.get(item["pr"]))
+        steps[item["pr"]] = next_step(item, words, lines, why, running, places.get(item["pr"]), unread)
     with_pr = {item["issue"] for item in own}
     attempted = pr.gh_lines(
         "issue", "list", "--repo", pr.REPO, "--state", "open", "--limit", "200",
@@ -516,9 +521,11 @@ def what_pass(found=None, answering=""):
     return "your `/revise`"
 
 
-def next_step(item, words, lines, why, running, place):
+def next_step(item, words, lines, why, running, place, unread=False):
     """What happens to a pull request next, as (key, sentence): key is one of NEXT_LABELS.
-    why is needs_him's line; place is (where in line, the pending item) when a pass waits for it."""
+    why is needs_him's line; place is (where in line, the pending item) when a pass waits for it.
+    None when it is not known now (unread: its review could not be read), so what the pull
+    request says is left as it is rather than flipped for a minute and back."""
     if item["pr"] == running:
         try:
             since = clock((OUT / "state" / "session-in-flight").stat().st_mtime)
@@ -530,14 +537,13 @@ def next_step(item, words, lines, why, running, place):
         where, found = place
         line = "first in line" if where == 1 else f"{ordinal(where)} in line"
         return ("queued", f"**Next: queued for Lem**, {line}: {what_pass(found)}. Nothing is needed from you.")
+    if unread:
+        return None
     if why:
         return ("you", f"**Next: you.** {why[0].upper()}{why[1:]}.")
     if item.get("draft"):
         return ("you", "**Next: you.** It is a draft, so the check starts no pass on it by itself and does not merge it: "
                        "mark it ready for review, `/revise` it, or close it.")
-    if words is None:
-        return ("waiting", "**Next: waiting.** The reviewer's recommendation could not be read just now; "
-                           "the check reads it again on its next look.")
     if not words:
         return ("waiting", "**Next: waiting for the reviewer** to read the newest commit. It reads a fix session's "
                            "pull request by itself when the session ends; `/review` asks for it.")
@@ -591,20 +597,24 @@ def put_next_steps(steps, own, path=None):
         kept = {}
     failed = []
     for item in own:
-        if item["pr"] not in steps:
+        if not steps.get(item["pr"]):
             continue
         key, sentence = steps[item["pr"]]
         record = kept.get(str(item["pr"])) or {}
         try:
             next_label(item, key)
-            if (record.get("text") == sentence and record.get("head") == item.get("head")
+            # A write is read back on the next look: the reviewer's workflow can write the
+            # description from a read it made before this write, and put the old line back.
+            if (record.get("text") == sentence and record.get("head") == item.get("head") and record.get("seen")
                     and time.time() - float(record.get("at") or 0) < NEXT_RECHECK):
                 continue
             body = recommendation.read(item["pr"]).get("body") or ""
             changed = splice_next(body, next_block(sentence))
-            if changed != body:
+            # GitHub refuses a longer description; such a pull request is left without the line.
+            seen = changed == body or len(changed) > recommendation.BODY_LENGTH
+            if not seen:
                 recommendation.write(item["pr"], changed)
-            kept[str(item["pr"])] = {"text": sentence, "head": item.get("head"), "at": time.time()}
+            kept[str(item["pr"])] = {"text": sentence, "head": item.get("head"), "at": time.time(), "seen": seen}
         except (pr.GitHubError, subprocess.TimeoutExpired, KeyError, IndexError, TypeError, ValueError) as error:
             failed.append(f"#{item['pr']}: {str(error)[:120]}")
     open_now = {str(item["pr"]) for item in own}
@@ -773,9 +783,10 @@ def main(args):
             print(sessions_today(usage()))
             return 0
         if mode == "next":
-            gather(pr.session_windows(None), pr.ids_in(pr.option(args, "--handled")))
-            for number, (key, sentence) in sorted(LOOKED["steps"].items()):
-                print(f"#{number} {NEXT_LABELS[key][0]}: {sentence}")
+            gather(pr.session_windows(pr.option(args, "--windows") or str(OUT / "state" / "fix-session-windows")),
+                   pr.ids_in(pr.option(args, "--handled") or str(OUT / "state" / "handled-requests")))
+            for number, step in sorted(LOOKED["steps"].items()):
+                print(f"#{number} {NEXT_LABELS[step[0]][0]}: {step[1]}" if step else f"#{number}: not known now, left as it is")
             return 0
         if mode == "update":
             cap = pr.option(args, "--cap") or "36"
