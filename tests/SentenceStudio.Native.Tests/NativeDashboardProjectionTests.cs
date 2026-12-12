@@ -368,6 +368,33 @@ public sealed class NativeDashboardProjectionTests
     }
 
     [Fact]
+    public async Task Regenerate_SaysWhetherThePlanIsTheSameOrChanged()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.Activate(NativeSliceFixture.UserA);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1));
+        var loaded = await fixture.Dashboard.GenerateAsync();
+        Assert.Null(loaded.PlanNotice);
+
+        var same = await fixture.Dashboard.RegenerateAsync();
+        Assert.Equal(loaded.Cards.Select(card => card.Id), same.Cards.Select(card => card.Id));
+        Assert.Equal(NativeMessage.Info(NativeText.PlanRegeneratedSame), same.PlanNotice);
+
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1),
+            (nameof(PlanActivityType.Reading),
+                fixture.ResourceId(NativeSliceFixture.UserA), null, 8, 2));
+        var changed = await fixture.Dashboard.RegenerateAsync();
+        Assert.Equal(2, changed.Cards.Length);
+        Assert.Equal(NativeMessage.Success(NativeText.PlanRegeneratedChanged), changed.PlanNotice);
+
+        // Leaving the notice alone on a later read of the state keeps it the same showing.
+        Assert.Null((await fixture.Dashboard.RefreshAsync()).PlanNotice);
+    }
+
+    [Fact]
     public async Task PlanCardsAndProgress_UseOwnedResourceDataAndPersistedMinutes()
     {
         using var fixture = new NativeSliceFixture();
