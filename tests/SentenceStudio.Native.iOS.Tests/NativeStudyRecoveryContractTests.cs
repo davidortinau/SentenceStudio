@@ -39,6 +39,20 @@ public sealed class NativeStudyRecoveryContractTests
             Source("App/AppController.cs"));
     }
 
+    [Fact]
+    public void GoBackOnAnActivityPage_TappedWhileAnActionIsBusy_IsKeptNotDropped()
+    {
+        // Run returns without doing anything while another action is busy; the page opens inside
+        // the card tap's Run, so a Go Back tapped before it ended did nothing.
+        var activities = Source("App/AppController.Activities.cs");
+        var exit = SourceSlice.Between(activities, "internal void ExitActivity()",
+            "private async Task ExitActivityAsync()");
+        Assert.Contains("IsBusy && IsActivityOpen", exit);
+        Assert.Contains("LeaveActivity();", exit);
+        // The pending pop runs when the busy action ends.
+        Assert.Contains("LeaveActivityIfPending();", Source("App/AppController.cs"));
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(
