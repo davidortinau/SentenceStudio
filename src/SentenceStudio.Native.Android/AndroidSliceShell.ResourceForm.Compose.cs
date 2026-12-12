@@ -135,7 +135,7 @@ internal sealed partial class AndroidSliceShell
                     Localize("ResourceAdd_TranslationLabel"), state.Translation,
                     "native.resources.form.translation", readOnly, false,
                     Localize("ResourceAdd_TranslationPlaceholder"), palette, lines: 5)));
-        // Captain 2026-11-12: a smart resource hides media, transcript and translation.
+        // A smart resource hides media, transcript and translation.
         if (!creating && !state.IsSmartResource)
         {
             Add("transcript", () => Card(palette, "native.resources.form.transcript.card",
@@ -151,7 +151,7 @@ internal sealed partial class AndroidSliceShell
         }
 
         AddResourceVocabularyRows(fields, resources, state, creating, busy, palette, quickFocus);
-        // Captain 2026-11-10: the app bar's Save is the form's only Save (no Save Resource
+        // The app bar's Save is the form's only Save (no Save Resource
         // under the add form).
         if (state.HasDraft && (state.Phase is NativeResourceDetailPhase.Conflict
                 or NativeResourceDetailPhase.NotFound or NativeResourceDetailPhase.ReadOnly

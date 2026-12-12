@@ -51,7 +51,7 @@ public sealed partial class NativeQuizPresenter(
     private readonly NativeSliceRegistration.NativeQuizClock _clock = new(timerLogger);
     private NativeQuizLaunch? _launch;
     private string? _contextKey;
-    // Set while an unfinished run saved under the pre-2026-11-03 native plan-card key is
+    // Set while an unfinished run saved under the older native plan-card key is
     // offered; Start over leaves it and begins a run under the shared key.
     private (NativeQuizLaunch Launch, string Key)? _sharedLaunch;
     private string? _planItemRowId;
@@ -335,7 +335,7 @@ public sealed partial class NativeQuizPresenter(
             if (_resumable is null && !direct && launch.DueOnly && !launch.IsRepractice
                 && route.Resources.Count == 0)
             {
-                // Before 2026-11-03 native launched a plan card with DueOnly=false, so an
+                // Native once launched a plan card with DueOnly=false, so an
                 // unfinished run of today's card may be saved under that key. It is resumed as
                 // it was saved (never rewritten); a new run uses the shared key.
                 var legacy = launch with { DueOnly = false };

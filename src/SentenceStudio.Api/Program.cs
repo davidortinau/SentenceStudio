@@ -607,8 +607,8 @@ if (!skipDatabaseInitialization)
         assertSession();
 
         // Tables that join sync now get their existing rows touched once, after
-        // tracking exists, so every device of each owner downloads them (Captain
-        // 2026-11-02, docs/sync-all-tables-plan.md). Read before provisioning.
+        // tracking exists, so every device of each owner downloads them
+        // (docs/sync-all-tables-plan.md). Read before provisioning.
         var lateTables = await SyncLateTables.UntrackedAsync(db, startupToken);
         assertSession();
 

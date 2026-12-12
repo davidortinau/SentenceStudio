@@ -218,7 +218,7 @@ public class VocabularyClassificationBackfillService
 
             // Pre-build lemma dictionary ONCE per user to avoid N+1 queries.
             // The learner's practised words, and only those recorded to them (the owner-only
-            // rule, Captain 2026-11-06): legacy progress on another learner's word, or on one
+            // rule): legacy progress on another learner's word, or on one
             // recorded to no one, never makes it a part of this learner's phrase, and never
             // gives that word's phrase parts (review of bf701c42, finding 5).
             var userProgress = await db.VocabularyProgresses

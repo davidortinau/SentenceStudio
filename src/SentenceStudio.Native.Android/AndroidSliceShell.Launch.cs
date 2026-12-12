@@ -24,7 +24,7 @@ internal sealed partial class AndroidSliceShell
     /// <summary>
     /// The logo's size as the system splash draws launch_icon.xml (its 108 dp item scaled into
     /// the splash icon area): measured 404 px against 232 px for a 108 dp image at 3.0 density
-    /// on API 36 (emulator, 2026-11-07), so the logo does not jump when the splash hands over.
+    /// on API 36 (seen on the emulator), so the logo does not jump when the splash hands over.
     /// </summary>
     private const int LaunchLogoDp = 188;
 

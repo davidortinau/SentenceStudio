@@ -235,7 +235,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>
     /// Scenario: a header menu (theater masks; the current scenario has a check) instead of the
-    /// source picker above the chat (departure 46, Captain 2026-11-06).
+    /// source picker above the chat (departure 46).
     /// </summary>
     private ComposableNode ConversationScenarioMenu(NativeConversationState state, AndroidVisualPalette palette)
     {

@@ -49,7 +49,7 @@ internal sealed partial class AndroidSliceShell
             }, !Busy.Value));
 
         // While the finger is down the slider and label show the dragged size; the app
-        // scale changes once, on release (Captain 2026-11-04, decision A). Applying it per
+        // scale changes once, on release. Applying it per
         // step, as the source's @oninput does, changes the density, and Compose then resets
         // the slider's pointer input, ending the drag after one step.
         // A slider disabled mid-drag (a save made Settings busy) loses the drag without a

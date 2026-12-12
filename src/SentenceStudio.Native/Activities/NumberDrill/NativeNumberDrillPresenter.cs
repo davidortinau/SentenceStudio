@@ -16,7 +16,7 @@ namespace SentenceStudio.Native;
 /// Every submit writes one NumberAttempt and updates NumberMasteryProgress
 /// (SM-2) through the shared service; no VocabularyProgress or UserActivity,
 /// plan minutes through the activity timer. "I was correct" also re-grades the
-/// stored attempt and its mastery row (Captain, 2026-11-02; departure 26).
+/// stored attempt and its mastery row (departure 26).
 /// Unlike the source, every read and
 /// write is bound to the launch owner and refused when that owner is absent
 /// or no longer active, and a learner whose target language is not Korean
@@ -381,7 +381,7 @@ public sealed class NativeNumberDrillPresenter(
     /// <summary>
     /// "I was correct": re-grades the item's stored attempt as correct and
     /// corrects its long-term mastery (SM-2) through the shared service
-    /// (Captain, 2026-11-02; the source only flipped the on-screen grade).
+    /// (the source only flipped the on-screen grade).
     /// On success it flips the on-screen grade, the local correct count and
     /// the summary patterns, logs the grader miss, then auto-advances after
     /// 1500 ms. When the correction cannot be stored it says so, keeps the

@@ -8,7 +8,7 @@ public enum ActivitySessionStatus
 }
 
 /// <summary>
-/// Resume state of an activity run, synced across every client (Captain 2026-11-03, phase 2b of
+/// Resume state of an activity run, synced across every client (phase 2b of
 /// docs/sync-all-tables-plan.md). A run's row ID is <see cref="SentenceStudio.Services.SyncIds.ActivitySession"/>
 /// and its <see cref="StateJson"/> follows docs/activity-session-format.md. Rows of a
 /// device-only type (<see cref="ActivitySessionTypes.IsDeviceOnly"/>) never leave their device.

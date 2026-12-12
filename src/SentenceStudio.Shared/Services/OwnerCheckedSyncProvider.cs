@@ -6,7 +6,7 @@ namespace SentenceStudio.Services;
 
 /// <summary>
 /// The local CoreSync store of a client with one database for every account (the MAUI heads),
-/// prepared for owner-checked sync (Captain 2026-11-04, decision 1). Uploads leave out the rows
+/// prepared for owner-checked sync. Uploads leave out the rows
 /// <see cref="SyncUploadRules"/> keeps on the device (device-only rows, and rows that are another
 /// learner's, which an installed MAUI app downloaded before owner checks); the server leaves out
 /// the rest it cannot place, and applies deletes only of the learner's own rows. Nothing is

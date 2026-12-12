@@ -152,7 +152,7 @@ internal sealed partial class AndroidSliceShell
             or SkillFormPhase.Saving or SkillFormPhase.Deleting;
         var header = ScreenHeader(Localize(state.Creating ? "SkillAdd_Title" : "SkillEdit_Title"),
             palette, back: true, backAutomationId: "native.skills.form.back");
-        // Captain 2026-11-10 (as iOS): one Save, a plain text action at every width; the
+        // As on iOS: one Save, a plain text action at every width; the
         // overflow menu keeps Delete; no Save or Cancel under the form (Back leaves).
         if (editable && header is TopAppBar bar)
         {

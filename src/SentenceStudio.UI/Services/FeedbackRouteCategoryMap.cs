@@ -70,7 +70,7 @@ public static class FeedbackRouteCategoryMap
     /// </summary>
     /// <remarks>
     /// Only the first segment is ever examined. Everything after it is where identifiers live —
-    /// <c>/resources/edit/4821</c>, <c>/diary/2026-08-21</c> — and reading it would be the first
+    /// <c>/resources/edit/4821</c>, <c>/diary/{date}</c> — and reading it would be the first
     /// step towards putting it somewhere.
     /// </remarks>
     private static string FirstSegment(string? relativePath)
