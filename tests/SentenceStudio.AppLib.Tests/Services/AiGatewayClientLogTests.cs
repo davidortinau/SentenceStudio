@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using OpenTelemetry.Logs;
 using SentenceStudio.Contracts.Ai;
 using SentenceStudio.Services.Api;
+using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.AppLib.Tests.Services;
 
@@ -18,10 +19,8 @@ namespace SentenceStudio.AppLib.Tests.Services;
 /// </summary>
 public sealed class AiGatewayClientLogTests : IDisposable
 {
-    private sealed record Grade(int Score);
-
     /// <summary>A reply whose value cannot be read, with the learner's text in the value.</summary>
-    private const string ValueReply = "{\"score\": \"The learner wrote 사과를 먹었어요 to learner@example.com\"}";
+    private const string ValueReply = "{\"accuracy_score\": \"The learner wrote 사과를 먹었어요 to learner@example.com\"}";
 
     /// <summary>A reply that is not JSON at all, with the learner's text in a property name.</summary>
     private const string NameReply = "{\"private practice sentence\": invalid}";
@@ -40,13 +39,13 @@ public sealed class AiGatewayClientLogTests : IDisposable
         var log = new Lines();
         var client = new AiGatewayClient(new Replies(ValueReply), log);
 
-        var grade = await client.SendPromptAsync<Grade>("Grade this sentence.");
+        var grade = await client.SendPromptAsync<GradeResponse>("Grade this sentence.");
 
         Assert.Null(grade);
         var line = Assert.Single(log.Written);
         Assert.Equal(LogLevel.Error, line.Level);
         Assert.Contains("Failed to deserialize AI gateway response", line.Message);
-        Assert.Contains(typeof(Grade).FullName!, line.Message);
+        Assert.Contains(typeof(GradeResponse).FullName!, line.Message);
         // Neither in the text nor in a placeholder's value, which an exporter sends too.
         Assert.DoesNotContain("사과", line.Message);
         Assert.DoesNotContain("learner@example.com", line.Message);
@@ -67,7 +66,7 @@ public sealed class AiGatewayClientLogTests : IDisposable
         var payload = await Sent(async loggers =>
         {
             var client = new AiGatewayClient(new Replies(reply), loggers.CreateLogger<AiGatewayClient>());
-            Assert.Null(await client.SendPromptAsync<Grade>("Grade this sentence."));
+            Assert.Null(await client.SendPromptAsync<GradeResponse>("Grade this sentence."));
         });
 
         Assert.Contains("Failed to deserialize AI gateway response", payload);
@@ -88,7 +87,7 @@ public sealed class AiGatewayClientLogTests : IDisposable
         {
             try
             {
-                System.Text.Json.JsonSerializer.Deserialize<Grade>(NameReply);
+                System.Text.Json.JsonSerializer.Deserialize<GradeResponse>(NameReply);
             }
             catch (System.Text.Json.JsonException ex)
             {
