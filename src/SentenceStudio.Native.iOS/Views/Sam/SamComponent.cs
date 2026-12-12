@@ -413,8 +413,7 @@ internal sealed class SamComponent(AppController controller) : Component
     // Source CoachWordList: the words Sam listed, each row opening the word's editor.
     private Surface WordList(AppStyle style, CoachWordListDto list, int index)
     {
-        var heading = Text(list.Order == CoachWordListOrder.WeakestFirst
-            ? "Coach_WordList_PlanWeakest" : "Coach_WordList_Plan");
+        var heading = Text(CoachWordListHeading.ResourceKey(list));
         var rows = new List<Element>
         {
             style.Text($"native.sam.words.{index}.heading", heading, TextRole.Caption1, AppTextTone.Secondary),

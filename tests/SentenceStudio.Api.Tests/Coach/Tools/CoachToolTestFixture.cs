@@ -240,7 +240,7 @@ internal sealed class CoachToolTestFixture : IDisposable
         new(Scope, Vocabulary, Dates, NullLogger<SentenceStudio.Api.Coach.Tools.SamTools.VocabularyExampleSentencesTool>.Instance);
 
     public SentenceStudio.Api.Coach.Tools.SamTools.VocabularyWordDetailTool VocabularyWordDetailTool =>
-        new(Scope, Vocabulary, Dates, NullLogger<SentenceStudio.Api.Coach.Tools.SamTools.VocabularyWordDetailTool>.Instance);
+        new(Scope, Vocabulary, Dates, Turn, NullLogger<SentenceStudio.Api.Coach.Tools.SamTools.VocabularyWordDetailTool>.Instance);
 
     public SentenceStudio.Api.Coach.Tools.SamTools.SkillListTool SkillListTool =>
         new(Scope, Skills, Dates, NullLogger<SentenceStudio.Api.Coach.Tools.SamTools.SkillListTool>.Instance);

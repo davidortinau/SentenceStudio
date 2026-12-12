@@ -48,6 +48,26 @@ public class CoachWordListRenderTests
         Assert.DoesNotContain("bi-chevron-right", html);
     }
 
+    [Theory]
+    [InlineData("en", "Open this word")]
+    [InlineData("ko", "이 단어 열기")]
+    public async Task The_word_the_learner_asked_to_open_is_not_headed_as_a_plan_list(string culture, string heading)
+    {
+        // Issue 755: the one row that opens a word Sam read is not a list of today's plan.
+        var list = new CoachWordListDto
+        {
+            Kind = CoachWordListKind.RequestedWord,
+            Order = CoachWordListOrder.Unknown,
+            Rows = [Row(WordId, "포도", "grape", 8, opens: true)]
+        };
+
+        var html = await RenderAsync(list, culture);
+
+        Assert.Contains(heading, html);
+        Assert.DoesNotContain("Today's Plan", html);
+        Assert.DoesNotContain("오늘의 계획", html);
+    }
+
     [Fact]
     public async Task An_empty_list_renders_nothing()
     {

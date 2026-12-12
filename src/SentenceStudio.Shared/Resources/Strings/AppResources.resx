@@ -8386,6 +8386,10 @@ For example: {0} ...</value>
     <value>Words in Today's Plan, weakest first</value>
     <comment>Sam: heading over the plan words Sam listed, lowest mastery first</comment>
   </data>
+  <data name="Coach_WordList_Word" xml:space="preserve">
+    <value>Open this word</value>
+    <comment>Sam: heading over the one word Sam read because the learner asked to open it; the row below opens the word's page</comment>
+  </data>
   <data name="Coach_WordList_Mastery" xml:space="preserve">
     <value>{0}% mastery</value>
     <comment>Sam: a listed word's mastery. {0} is a whole number from 0 to 100</comment>
