@@ -18,15 +18,20 @@ internal sealed partial class AndroidSliceShell
         SettingsState state, QuizSettingsDraft quiz, AndroidVisualPalette palette)
     {
         var enabled = !Busy.Value;
-        var rows = new List<ComposableNode>
-        {
+        // The message sits beside the control that was changed (issue 615): at the page's end it
+        // is off screen on a phone.
+        ComposableNode Feedback() => Body(Localize(state.FeedbackKey!), palette, secondary: true,
+            modifier: Modifier.TestTag("native.settings.quiz.feedback"));
+        var rows = new List<ComposableNode>();
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Top))
+            rows.Add(Feedback());
+        rows.Add(
             // No heading: the page's title bar names it.
             MoreDropdown("settings.voice-language", "native.settings.quiz.voice-language",
                 Localize("Settings_LanguageLabel"),
                 NativeQuizSettings.Languages.Select(language =>
                     (language, Localize(LanguageNameKey(language)))).ToArray(),
-                quiz.VoiceLanguage, SelectSettingsVoiceLanguage, enabled, palette),
-        };
+                quiz.VoiceLanguage, SelectSettingsVoiceLanguage, enabled, palette));
         if (state.VoiceLoading)
             rows.Add(Body(Localize("Common_Loading"), palette, secondary: true,
                 modifier: Modifier.TestTag("native.settings.quiz.voices.loading")));
@@ -56,6 +61,8 @@ internal sealed partial class AndroidSliceShell
                 ("Mixed", Localize("Settings_Mixed")),
             ], quiz.Direction,
             value => EditQuizSettings(draft => draft with { Direction = value }), enabled));
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Direction))
+            rows.Add(Feedback());
         rows.Add(Caption(Localize("Settings_PromptLanguageHelp"), palette));
         rows.Add(SettingSwitch(Localize("Settings_AutoplayAudio"),
             "native.settings.quiz.autoplay", quiz.AutoplayAudio,
@@ -65,6 +72,8 @@ internal sealed partial class AndroidSliceShell
             "native.settings.quiz.mnemonics", quiz.ShowMnemonics,
             value => EditQuizSettings(draft => draft with { ShowMnemonics = value }),
             enabled, palette));
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
+            rows.Add(Feedback());
         rows.Add(Strong(Localize("Settings_PromptModalitiesLabel"), palette));
         rows.Add(SettingSwitch(Localize("Settings_TextModality"),
             "native.settings.quiz.text", quiz.TextPrompt,
@@ -78,6 +87,8 @@ internal sealed partial class AndroidSliceShell
             "native.settings.quiz.photo", quiz.PhotoPrompt,
             value => EditQuizSettings(draft => draft with { PhotoPrompt = value }),
             enabled, palette));
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Modalities))
+            rows.Add(Feedback());
         rows.Add(Caption(Localize("Settings_ModalitiesHelp"), palette));
 
         var duration = DurationTitle(quiz.AutoAdvanceSeconds);
@@ -102,6 +113,8 @@ internal sealed partial class AndroidSliceShell
         });
         rows.Add(Action(Localize("Settings_SavePreferences"), "native.settings.quiz.save",
             SaveQuizSettings, enabled && !state.VoiceLoading));
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Save))
+            rows.Add(Feedback());
         return Card(palette, "native.settings.quiz", rows.ToArray());
     }
 

@@ -582,6 +582,66 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
     }
 
+    [Theory]
+    [InlineData("vocab_quiz_autoplay_vocab", "Toggles")]
+    [InlineData("vocab_quiz_use_audio_prompt", "Modalities")]
+    [InlineData("vocab_quiz_auto_advance_duration", "Save")]
+    public void AFailedStoreIsShownInTheSectionOfTheControlThatChanged(string key, string placeName)
+    {
+        // Issue 615: the page is long, so the failure belongs beside the control the learner is on.
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        fixture.Preferences.DropKey = key;
+
+        Assert.True(settings.Edit(draft => key switch
+        {
+            "vocab_quiz_autoplay_vocab" => draft with { AutoplayAudio = !draft.AutoplayAudio },
+            "vocab_quiz_use_audio_prompt" => draft with { AudioPrompt = !draft.AudioPrompt },
+            _ => draft with { AutoAdvanceSeconds = draft.AutoAdvanceSeconds == 4 ? 6 : 4 },
+        }));
+
+        var place = Enum.Parse<SettingsFeedbackPlace>(placeName);
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        foreach (var each in Enum.GetValues<SettingsFeedbackPlace>())
+            Assert.Equal(each == place, settings.State.HasFeedbackAt(each));
+    }
+
+    [Fact]
+    public void AFailedSavePreferencesIsShownBesideTheSaveButtonNotAtThePagesTop()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
+        Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
+
+        settings.SaveQuiz();
+
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Save));
+        Assert.False(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
+    }
+
+    [Fact]
+    public void TheRestoredTextPromptAndTheSavedNoticeAreShownWhereTheLearnerActed()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        Assert.True(settings.Edit(draft => draft with {
+            TextPrompt = false, AudioPrompt = false, PhotoPrompt = false
+        }));
+        Assert.Equal("Settings_ModalityRequired", settings.State.FeedbackKey);
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Modalities));
+
+        settings.SaveQuiz();
+
+        Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Save));
+    }
+
     [Fact]
     public void ExistingAllOffSafeguardSavesTextInsteadOfAValuelessPrompt()
     {

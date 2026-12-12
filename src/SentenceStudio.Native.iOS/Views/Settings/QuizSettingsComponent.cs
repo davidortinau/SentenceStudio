@@ -57,8 +57,16 @@ internal sealed class QuizSettingsComponent(
         // Source: the help and error lines are themed Caption1 text in the secondary tone.
         StyledText Help(string key, string value) =>
             style.Text(key, value, TextRole.Caption1, AppTextTone.Secondary);
-        var voice = new List<Element>
-        {
+        // The message sits in the section of the control that was changed (issue 615): below Save
+        // Preferences it is off screen on a phone. It follows the control's own row, before any
+        // help line: a help line is several screen heights at large text sizes.
+        StyledText Feedback() => style.Text("native.settings.quiz.feedback", text(state.FeedbackKey!),
+            TextRole.Body2, AppTextTone.Secondary);
+        var voice = new List<Element>();
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Top))
+            voice.Add(Feedback());
+        voice.AddRange(
+        [
             new Picker("native.settings.quiz.voice-language")
             {
                 SystemFont = true,
@@ -70,7 +78,7 @@ internal sealed class QuizSettingsComponent(
                 Selection = quiz.VoiceLanguage,
                 Changed = selectVoiceLanguage,
             },
-        };
+        ]);
         if (state.VoiceLoading)
             voice.Add(new Progress("native.settings.quiz.voices.loading")
             {
@@ -120,6 +128,8 @@ internal sealed class QuizSettingsComponent(
                     Selection = quiz.Direction,
                     Changed = value => quizChanged(draft => draft with { Direction = value }),
                 },
+                .. state.HasFeedbackAt(SettingsFeedbackPlace.Direction)
+                    ? new Element[] { Feedback() } : [],
                 Help("native.settings.quiz.direction.help", text("Settings_PromptLanguageHelp")),
             ],
         });
@@ -127,6 +137,8 @@ internal sealed class QuizSettingsComponent(
             value => draft => draft with { AutoplayAudio = value }));
         voice.Add(Switch("mnemonics", "Settings_ShowMnemonics", quiz.ShowMnemonics,
             value => draft => draft with { ShowMnemonics = value }));
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
+            voice.Add(Feedback());
 
         var duration = string.Format(CultureInfo.CurrentCulture,
             text("Settings_AutoAdvanceDurationLabel"),
@@ -147,6 +159,8 @@ internal sealed class QuizSettingsComponent(
                         value => draft => draft with { AudioPrompt = value }),
                     Switch("photo", "Settings_PhotoModality", quiz.PhotoPrompt,
                         value => draft => draft with { PhotoPrompt = value }),
+                    .. state.HasFeedbackAt(SettingsFeedbackPlace.Modalities)
+                        ? new Element[] { Feedback() } : [],
                     Help("native.settings.quiz.modalities.help", text("Settings_ModalitiesHelp")),
                 ],
             },
@@ -182,15 +196,11 @@ internal sealed class QuizSettingsComponent(
                     ProfileComponent.FormButton("native.settings.quiz.save", text("Settings_SavePreferences"),
                         "checkmark.circle", string.Empty, AppColors.Primary.Light, AppColors.Primary.Dark,
                         !state.VoiceLoading, saveQuiz),
+                    .. state.HasFeedbackAt(SettingsFeedbackPlace.Save)
+                        ? new Element[] { Feedback() } : [],
                 ],
             },
         };
-        if (state.FeedbackKey is { } feedback)
-            sections.Add(new Section("native.settings.quiz.section.feedback")
-            {
-                Children = [style.Text("native.settings.quiz.feedback", text(feedback), TextRole.Body2,
-                    AppTextTone.Secondary)]
-            });
         return sections.ToArray();
     }
 
