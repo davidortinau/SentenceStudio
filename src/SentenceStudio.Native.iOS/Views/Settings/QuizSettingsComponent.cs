@@ -180,7 +180,7 @@ internal sealed class QuizSettingsComponent(
                     },
                     // Source NativeForm.Action (NativeForm.cs:126-128): Primary tint and foreground.
                     ProfileComponent.FormButton("native.settings.quiz.save", text("Settings_SavePreferences"),
-                        "checkmark.circle", string.Empty, AppColors.Primary.Light, AppColors.Primary.Dark,
+                        "checkmark.circle", string.Empty, AppColors.PrimaryText.Light, AppColors.PrimaryText.Dark,
                         !state.VoiceLoading, saveQuiz),
                 ],
             },

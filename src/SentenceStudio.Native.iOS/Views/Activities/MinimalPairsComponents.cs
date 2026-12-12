@@ -270,7 +270,8 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
         var label = list.Mode == NativeMinimalPairsMode.Mixed
             ? MinimalPairsParts.Format(NativeMinimalPairsText.StartSessionCount, list.Pairs.Length)
             : Text(NativeMinimalPairsText.StartSession);
-        var primary = controller.Appearance.Primary;
+        // Text and glyph colour: the readable primary, not the fill primary (dark on dark Sketchy and Flatly).
+        var primary = controller.Appearance.PrimaryText;
         // Source: a plain Button(Label) with the primary foregroundColor, so SwiftUI dims it (not
         // grey) while disabled; in Focus the note sits under it in the same row (VStack spacing 2).
         Element start = new Button(NativeMinimalPairsAccess.StartSession)
@@ -348,6 +349,7 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
                 lineLimit: 1));
         var highlighted = list.IsHighlighted(pair.Id);
         var primary = appearance.Primary;
+        var primaryText = appearance.PrimaryText;
         var label = string.IsNullOrEmpty(pair.ContrastLabel)
             ? $"{pair.WordA} {vs} {pair.WordB}" : $"{pair.WordA} {vs} {pair.WordB}. {pair.ContrastLabel}";
         var pairId = pair.Id;
@@ -361,15 +363,15 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
             {
                 Children =
                 [
-                    new AppSymbol(id + ".icon") { Name = "waveform", ColorLight = primary.Light, ColorDark = primary.Dark, ImageScale = AppStyle.SourceImageScale },
+                    new AppSymbol(id + ".icon") { Name = "waveform", ColorLight = primaryText.Light, ColorDark = primaryText.Dark, ImageScale = AppStyle.SourceImageScale },
                     new VStack(id + ".terms") { Alignment = HorizontalAlignment.Leading, Spacing = 4, Children = [.. lines] },
                     new Spacer(id + ".spacer"),
                     // Source WithHidden: the checkmark keeps its place when the pair is not chosen.
                     new AppSymbol(id + ".check")
                     {
                         Name = "checkmark",
-                        ColorLight = primary.Light,
-                        ColorDark = primary.Dark,
+                        ColorLight = primaryText.Light,
+                        ColorDark = primaryText.Dark,
                         ImageScale = AppStyle.SourceImageScale,
                         Opacity = highlighted ? 1 : 0,
                         AccessibilityHidden = !highlighted,
@@ -530,7 +532,7 @@ internal sealed class MinimalPairsCreateComponent(AppController controller) : Co
         {
             var id = NativeMinimalPairsAccess.WordOption(slot, word.Id);
             var selected = word.Id == selectedId;
-            var primary = controller.Appearance.Primary;
+            var primary = controller.Appearance.PrimaryText;
             var line = new List<Element>
             {
                 new Surface(id + ".text.frame")
