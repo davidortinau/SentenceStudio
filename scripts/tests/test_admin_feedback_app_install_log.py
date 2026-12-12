@@ -21,7 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 LOG = "docs/app-install-log.md"
 SUBJECT = "fix(quiz): the footer keeps its rows"
-APP = "src/SentenceStudio.Native.iOS/bin/Next/Release/net11.0-ios/ios-arm64/SentenceStudio.Native.iOS.app"
+APP = "src/SentenceStudio.Native.iOS/bin/Release/net11.0-ios/ios-arm64/SentenceStudio.Native.iOS.app"
 DEVICES = {"Duotopia": "00008160-001A2D2A0C60000A", "DX24": "CF4F94E3-A1C9-5617-A089-9ABB0110A09F"}
 
 # Answers each devicectl call the script makes from files under $STUB, so a test changes what

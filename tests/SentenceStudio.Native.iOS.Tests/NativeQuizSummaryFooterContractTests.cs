@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace SentenceStudio.Native.iOS.Tests;
 
-// Issue 701: the quiz summary's footer (Next/QuizComponent.cs, Summary).
+// Issue 701: the quiz summary's footer (Views/Activities/QuizComponent.cs, Summary).
 public sealed class NativeQuizSummaryFooterContractTests
 {
     // At the ordinary text sizes Continue quiz and Done share one row on any screen. The width
@@ -19,7 +19,7 @@ public sealed class NativeQuizSummaryFooterContractTests
         var decision = SourceSlice.Between(summary, "var sideBySide =", "Element row = sideBySide");
         Assert.Contains("style.DynamicType < AccessibilityDynamicType", decision);
         Assert.Contains("Axis = \"horizontal\"", summary);
-        Assert.Contains("Spacing = SourceUiLayout.ItemGap", summary);
+        Assert.Contains("Spacing = LayoutMetrics.ItemGap", summary);
     }
 
     // No strip between the divider and the buttons: the footer stacks them with no spacing
@@ -28,16 +28,16 @@ public sealed class NativeQuizSummaryFooterContractTests
     public void QuizSummary_Footer_HasNoGapBetweenDividerAndButtons()
     {
         var footer = SourceSlice.Between(Summary(), "return new VStack(\"native.quiz.summary.footer\")",
-            "NextStyle.CenteredRow(\"native.quiz.summary.actions.frame\"");
+            "AppStyle.CenteredRow(\"native.quiz.summary.actions.frame\"");
         Assert.Contains("Spacing = 0", footer);
         Assert.Contains("new Divider(\"native.quiz.summary.footer.divider\")", footer);
-        Assert.Contains("NextActivityParts.DockedBar(\"native.quiz.summary.bar\"", footer);
-        var bar = SourceSlice.Between(Source("Next/NextActivityParts.cs"),
+        Assert.Contains("ActivityParts.DockedBar(\"native.quiz.summary.bar\"", footer);
+        var bar = SourceSlice.Between(Source("Views/Activities/ActivityParts.cs"),
             "internal static Surface DockedBar(", "/// <summary>Source MessageBanners");
         Assert.Contains("FillLight = (fill ?? AppColors.Page).Light", bar);
     }
 
-    private static string Summary() => SourceSlice.Between(Source("Next/QuizComponent.cs"),
+    private static string Summary() => SourceSlice.Between(Source("Views/Activities/QuizComponent.cs"),
         "private Element? Summary(List<Element> items, NativeQuizState state)", "private Surface Statistic(");
 
     private static string Source(string relative) => File.ReadAllText(Path.Combine(Path.GetFullPath(
