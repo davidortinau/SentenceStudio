@@ -33,7 +33,7 @@ else
   xcrun simctl bootstatus "$UDID" -b >/dev/null
 fi
 
-APP="$ROOT/src/SentenceStudio.Native.iOS/bin/Next/Debug/net11.0-ios/iossimulator-arm64/SentenceStudio.Native.iOS.app"
+APP="$ROOT/src/SentenceStudio.Native.iOS/bin/Debug/net11.0-ios/iossimulator-arm64/SentenceStudio.Native.iOS.app"
 if [ $BUILD = 1 ]; then
   OUT=$("$ROOT/scripts/ios-build.sh" sim ${PASS[@]+"${PASS[@]}"}) || { echo "$OUT"; exit 1; }
   echo "$OUT"

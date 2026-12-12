@@ -40,7 +40,7 @@ public sealed class NativeQuizFeedbackContractTests
     {
         // Issue 619: with the save's Retry under the card, the grade button keeps its
         // ordinary text so the screen does not hold two buttons named Retry.
-        var source = ReadHead("Next/QuizComponent.cs");
+        var source = ReadHead("Views/Activities/QuizComponent.cs");
         var start = source.IndexOf("\"native.quiz.sentence.grade\"", StringComparison.Ordinal);
         Assert.True(start >= 0);
         var button = source[start..(start + 260)];
