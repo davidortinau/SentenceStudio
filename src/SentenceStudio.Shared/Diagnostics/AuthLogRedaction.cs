@@ -11,8 +11,8 @@ namespace SentenceStudio.Shared.Diagnostics;
 /// Auth and account code writes a line on every registration, sign-in, failed sign-in, password
 /// change and deletion. Put an address in those lines and the ordinary application log becomes a
 /// roster of who uses the product and when — personal data at rest, retained wherever logs are
-/// retained and readable by anyone who can read a log. Found by the verification gate on
-/// 2026-08-19: an Aspire structured-log search for a test account's address returned it in full,
+/// retained and readable by anyone who can read a log. Found by the verification gate:
+/// an Aspire structured-log search for a test account's address returned it in full,
 /// in both the rendered message and an <c>Email</c> attribute.
 /// </para>
 /// <para>

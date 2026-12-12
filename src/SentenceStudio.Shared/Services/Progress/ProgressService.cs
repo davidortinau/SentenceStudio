@@ -239,7 +239,7 @@ public class ProgressService : IProgressService
         // (e.g. Blazor circuit reconnect + a parallel mobile sync) both call the LLM and both
         // write DailyPlanCompletion rows with different content-hashed PlanItemIds. The first
         // pass's rows then leak stale NarrativeJson into the dashboard via
-        // ReconstructPlanFromDatabase. See Brot incident, 2026-06-12. Keyed on userId only
+        // ReconstructPlanFromDatabase. See the Brot incident. Keyed on userId only
         // (not user×date) to keep the gate dictionary bounded by user count rather than
         // unbounded growth over time. Inside the gate we always check the cache for today.
         var profile = await _userProfileRepo.GetAsync();
@@ -1228,7 +1228,7 @@ public class ProgressService : IProgressService
 
     /// <summary>
     /// How many of <paramref name="wordIds"/> an activity of <paramref name="userId"/> may use:
-    /// their own words (the one ownership rule, Captain 2026-11-06), every one of them when the
+    /// their own words (the one ownership rule), every one of them when the
     /// activity names no resource (a word with no resource is still theirs), or those the named
     /// resource of theirs links.
     /// </summary>
@@ -1821,7 +1821,7 @@ public class ProgressService : IProgressService
                 // fields (narrative/rationale/labels/priority) so the dashboard preview never
                 // diverges from the activities. PRESERVE user-progress fields
                 // (MinutesSpent/IsCompleted/CompletedAt) so we don't destroy work.
-                // See Brot incident, 2026-06-12 — INSERT-only behaviour kept a stale narrative
+                // See the Brot incident — INSERT-only behaviour kept a stale narrative
                 // from an earlier pass alive after the canonical pass replaced it.
                 existing.ActivityType = item.ActivityType.ToString();
                 existing.ResourceId = item.ResourceId;
@@ -1910,7 +1910,7 @@ public class ProgressService : IProgressService
         // the same narrative. This UpdatedAt-DESC ordering is belt-and-suspenders: if a row
         // survives orphan cleanup (e.g. it has user-progress on it), its narrative will be
         // the most recently refreshed, never the stale one from a previous pass.
-        // See Brot incident, 2026-06-12.
+        // See the Brot incident.
         var freshest = completions
             .OrderByDescending(c => c.UpdatedAt)
             .ThenByDescending(c => c.CreatedAt)
