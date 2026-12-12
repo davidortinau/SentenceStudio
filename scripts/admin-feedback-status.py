@@ -596,6 +596,17 @@ def put_next_steps(steps, own, path=None):
     except (OSError, ValueError):
         kept = {}
     failed = []
+    open_now = {str(item["pr"]) for item in own}
+    kept = {number: record for number, record in kept.items() if number in open_now}
+
+    def save():
+        # After each pull request: a rewrite can be stopped part way (the run stops its keeper),
+        # and the first one has every description to write.
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix(".part")
+        part.write_text(json.dumps(kept, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        part.replace(path)
+
     for item in own:
         if not steps.get(item["pr"]):
             continue
@@ -615,12 +626,10 @@ def put_next_steps(steps, own, path=None):
             if not seen:
                 recommendation.write(item["pr"], changed)
             kept[str(item["pr"])] = {"text": sentence, "head": item.get("head"), "at": time.time(), "seen": seen}
+            save()
         except (pr.GitHubError, subprocess.TimeoutExpired, KeyError, IndexError, TypeError, ValueError) as error:
             failed.append(f"#{item['pr']}: {str(error)[:120]}")
-    open_now = {str(item["pr"]) for item in own}
-    kept = {number: record for number, record in kept.items() if number in open_now}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(kept, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    save()
     return "; ".join(failed)
 
 

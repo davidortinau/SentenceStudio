@@ -543,6 +543,19 @@ class NextStepTests(unittest.TestCase):
         self.assertEqual(sent["read"], 1)
         self.assertEqual(sorted(json.loads(kept.read_text(encoding="utf-8"))), ["774"])
 
+    def test_what_was_written_is_kept_as_it_goes_so_a_stopped_rewrite_does_not_start_over(self):
+        steps = {774: ("you", "**Next: you.** A."), 775: ("you", "**Next: you.** B.")}
+        def write(number, body):
+            if number == 775:
+                raise SystemExit(143)  # the run stops its keeper part way
+        with mock.patch.object(status.recommendation, "read", return_value={"body": ""}), \
+             mock.patch.object(status.recommendation, "write", side_effect=write):
+            with self.assertRaises(SystemExit):
+                status.put_next_steps(steps, [self.item(labels=["next:you"]), self.item(775, labels=["next:you"])])
+        kept = json.loads((self.dir / "state" / "next-steps.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(kept), ["774"])
+        self.assertFalse((self.dir / "state" / "next-steps.part").exists())
+
     def test_one_pull_request_that_fails_does_not_stop_the_others(self):
         steps = {774: ("you", "**Next: you.** A."), 775: ("you", "**Next: you.** B.")}
         def read(number):
