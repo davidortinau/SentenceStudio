@@ -77,7 +77,8 @@ internal static class SettingsOwnerAccess
 internal sealed record SettingsState(
     bool IsOpen, bool OwnerBlocked, QuizSettingsDraft? Quiz,
     bool VoiceLoading, string? VoiceErrorKey, string? FeedbackKey,
-    SettingsFeedbackPlace FeedbackPlace = SettingsFeedbackPlace.Save)
+    SettingsFeedbackPlace FeedbackPlace = SettingsFeedbackPlace.Save,
+    NativeMessage? Notice = null)
 {
     /// <summary>Whether the page draws its feedback message in that section.</summary>
     internal bool HasFeedbackAt(SettingsFeedbackPlace place) =>
@@ -98,6 +99,9 @@ internal sealed class SettingsCoordinator : IDisposable
     private string? _feedbackKey;
     // The section of the control that started the store, so its message is drawn beside it.
     private SettingsFeedbackPlace _feedbackPlace = SettingsFeedbackPlace.Save;
+    // A store that did not do what the learner asked is also said over the page's top: the row
+    // beside the control can be below the screen's edge at large text sizes (issue 615).
+    private NativeMessage? _notice;
     private string? _voiceErrorKey;
     private bool _voiceLoading;
     // The last store of the draft did not take: the page shows what the store does not hold.
@@ -140,7 +144,7 @@ internal sealed class SettingsCoordinator : IDisposable
             {
                 revoked = RevokeIfStaleLocked();
                 state = new(_open, _blocked, _draft, _voiceLoading,
-                    _voiceErrorKey, _feedbackKey, _feedbackPlace);
+                    _voiceErrorKey, _feedbackKey, _feedbackPlace, _notice);
             }
             if (revoked)
                 Changed?.Invoke();
@@ -489,6 +493,7 @@ internal sealed class SettingsCoordinator : IDisposable
                 VoiceId = original.VoiceId,
                 VoiceOptions = original.VoiceOptions
             };
+            _notice = textRestored ? NativeMessage.Warning("Settings_ModalityRequired") : null;
             if (!confirm && !textRestored)
                 return false;
             _feedbackKey = textRestored
@@ -496,12 +501,28 @@ internal sealed class SettingsCoordinator : IDisposable
                 : "Settings_PreferencesSaved";
         }
         else
+        {
             _feedbackKey = saved?.ErrorKey == NativeText.QuizUnavailable
                 ? NativeText.SaveFailed
                 : saved?.ErrorKey ?? NativeText.SaveFailed;
+            _notice = NativeMessage.Error(_feedbackKey);
+        }
         _feedbackPlace = place;
         ++_viewVersion;
         return true;
+    }
+
+    /// <summary>The notice over the page's top was closed or timed out.</summary>
+    internal void DismissNotice(long id)
+    {
+        lock (_gate)
+        {
+            if (_notice?.Id != id)
+                return;
+            _notice = null;
+            ++_viewVersion;
+        }
+        Changed?.Invoke();
     }
 
     internal void Close()
@@ -519,6 +540,7 @@ internal sealed class SettingsCoordinator : IDisposable
         _stamp = default;
         _draft = null;
         _feedbackKey = null;
+        _notice = null;
         _unsaved = false;
         _voiceErrorKey = null;
         _voiceLoading = false;
@@ -571,6 +593,7 @@ internal sealed class SettingsCoordinator : IDisposable
         _stamp = default;
         _draft = null;
         _feedbackKey = null;
+        _notice = null;
         _unsaved = false;
         _voiceErrorKey = null;
         _voiceLoading = false;

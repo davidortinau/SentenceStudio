@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
 using SentenceStudio.Native;
+using SentenceStudio.Native.Features.Settings;
 
 namespace SentenceStudio.Native.Android;
 
@@ -53,6 +54,25 @@ internal sealed partial class AndroidSliceShell
     /// <summary>A More screen with its toast host (Import Content's success messages).</summary>
     private ComposableNode WithMoreToast(IComposer composer, ComposableNode screen) =>
         WithToast(composer, screen, MoreToasts, ImportToastCandidate());
+
+    private NativeToastScheduler? _settingsToasts;
+
+    /// <summary>
+    /// Voice &amp; Quiz says a store that did not take over the top as well as beside the control,
+    /// whose row can be below the screen's edge at large text sizes (issue 615). The Snackbar
+    /// draws no kind and the scheduler times only toast kinds, so it is offered as one, same id.
+    /// </summary>
+    private ComposableNode WithSettingsToast(IComposer composer, ComposableNode screen)
+    {
+        if (_settingsToasts is null)
+        {
+            _settingsToasts = new NativeToastScheduler();
+            _settingsToasts.Changed += () => Publish(() => { });
+        }
+        var notice = _settingsPage == NativeSettingsPage.VoiceQuiz ? _settings?.State.Notice : null;
+        return WithToast(composer, screen, _settingsToasts,
+            notice is null ? null : NativeMessage.Info(notice.Key!) with { Id = notice.Id });
+    }
 
     /// <summary>The screen with a toast host layered over the top edge, clear of input bars.</summary>
     private ComposableNode WithToast(IComposer composer, ComposableNode screen,

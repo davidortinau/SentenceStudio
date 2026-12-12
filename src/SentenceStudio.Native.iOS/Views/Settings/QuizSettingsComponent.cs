@@ -12,19 +12,23 @@ internal sealed class QuizSettingsComponent(
     Func<string, string> text,
     Action<string> selectVoiceLanguage,
     Action<Func<QuizSettingsDraft, QuizSettingsDraft>> quizChanged,
-    Action saveQuiz) : Component
+    Action saveQuiz,
+    Action<long> dismissNotice) : Component
 {
     protected override Element Body()
     {
         var state = readState();
         // Source SettingsView.Form (NativeForm.Page): the page container is native.settings.screen
         // around the native.settings.form list.
-        return new Surface("native.settings.screen")
+        var page = new Surface("native.settings.screen")
         {
             FlexibleWidth = true,
             FlexibleHeight = true,
             Children = [Form(state)],
         };
+        // A store that did not take is also said over the top, where it is on screen whichever
+        // row was changed; the toast also posts it to VoiceOver (issue 615).
+        return readStyle().MessageToast("native.settings.quiz.toast", state.Notice, dismissNotice, page);
     }
 
     private Form Form(SettingsState state) => new("native.settings.form")

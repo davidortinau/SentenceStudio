@@ -222,6 +222,16 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Fact]
+    public void SettingsFailure_IsAlsoAToastOverTheVoiceQuizPage()
+    {
+        // Issue 615: the row beside a control at the screen's bottom edge is off screen at large
+        // text sizes; the toast over the top is on screen and is announced to VoiceOver.
+        var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
+        Assert.Contains("MessageToast(\"native.settings.quiz.toast\", state.Notice", quiz);
+        Assert.Contains("controller.DismissSettingsNotice", Source("App/AppRootComponent.cs"));
+    }
+
+    [Fact]
     public void SettingsRows_StayEnabled_AndOpenOnlyWhenLibraryNavigationIsNotBlocked()
     {
         var app = Source("App/AppRootComponent.cs");
