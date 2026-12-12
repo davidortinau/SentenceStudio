@@ -377,7 +377,7 @@ internal sealed class SettingsCoordinator : IDisposable
 
     /// <summary>
     /// Saves the device appearance for the current owner through the head's own
-    /// appearance writer (iOS SourceUiAppearance, Android DevicePreferencesThemeStore);
+    /// appearance writer (iOS ThemeAppearance, Android DevicePreferencesThemeStore);
     /// both write the same <see cref="DevicePreferencesThemeStore.AppearanceKey"/> token.
     /// </summary>
     internal TAppearance? SaveAppearance<TAppearance>(
