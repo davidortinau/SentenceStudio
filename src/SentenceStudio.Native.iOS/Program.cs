@@ -1,6 +1,5 @@
 using CoreFoundation;
 using Microsoft.SwiftUI.Next;
-using SentenceStudio.Native.iOS.Next;
 using SentenceStudio.Native.iOS.Platform;
 
 namespace SentenceStudio.Native.iOS;
@@ -9,8 +8,8 @@ public static class Program
 {
     public static void Main(string[] args)
     {
-        using var controller = new NextApplicationController();
-        using var scene = new NextAppComponent(controller);
+        using var controller = new AppController();
+        using var scene = new AppRootComponent(controller);
 #if AILOHA_DEBUG
         AilohaDebug.Start();
 #endif

@@ -21,7 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 LOG = "docs/app-install-log.md"
 SUBJECT = "fix(quiz): the footer keeps its rows"
-APP = "src/SentenceStudio.Native.iOS/bin/Next/Release/net11.0-ios/ios-arm64/SentenceStudio.Native.iOS.app"
+APP = "src/SentenceStudio.Native.iOS/bin/Release/net11.0-ios/ios-arm64/SentenceStudio.Native.iOS.app"
 DEVICES = {"Duotopia": "00008160-001A2D2A0C60000A", "DX24": "CF4F94E3-A1C9-5617-A089-9ABB0110A09F"}
 
 # Answers each devicectl call the script makes from files under $STUB, so a test changes what
@@ -236,6 +236,17 @@ class AppInstallLogTests(unittest.TestCase):
             "`%s` %s (phone `Duotopia`; commit not checked)" % (head, SUBJECT)), self.added())
         self.assertIn("note: this script did not build the app it installed", done.stdout)
         self.assertIn("correct the line and take those words out before committing it", done.stdout)
+
+    def test_an_app_left_from_the_old_runtime_is_refused_and_not_installed(self):
+        # The output folder was the old runtime's before the app moved; a build from then has
+        # the same bundle ID, so the bundle ID alone would let --no-build install it.
+        run(["bash", "scripts/ios-build.sh", "device"], self.tree, self.env)
+        (self.tree / APP / "Frameworks" / "MicrosoftSwiftUIShim.framework").mkdir(parents=True)
+        done = self.phone("Duotopia", "--yes", "--no-build")
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("was built on the old SwiftUI runtime", done.stdout)
+        self.assertEqual(self.installs_asked(), [])
+        self.assertEqual(self.added(), [])
 
     def test_an_app_built_again_another_way_is_not_given_the_earlier_build_s_commit(self):
         self.phone("Duotopia")

@@ -40,7 +40,7 @@ while [ $# -gt 0 ]; do
 done
 
 OBJ=$HEAD_DIR/obj/$CFG/net11.0-ios/$RID
-APP=$HEAD_DIR/bin/Next/$CFG/net11.0-ios/$RID/SentenceStudio.Native.iOS.app
+APP=$HEAD_DIR/bin/$CFG/net11.0-ios/$RID/SentenceStudio.Native.iOS.app
 ASIDE="${TMPDIR:-/tmp}/sstudio-stale-ios-outputs/$(date +%Y%m%d-%H%M%S)-$CFG-$RID"
 LOG="${TMPDIR:-/tmp}/sstudio-ios-build-$CFG-$RID.log"
 
@@ -50,6 +50,12 @@ for stale in "$OBJ/R2R" "$OBJ/Microsoft.SwiftUI.Next.resources.zip"; do
     mv "$stale" "$ASIDE/"
   fi
 done
+# An app built here before the app changed runtimes (this folder then went unused) would be
+# built into, and scripts/ios-phone.sh --no-build would install it. It goes aside whole.
+if [ -e "$APP/Frameworks/MicrosoftSwiftUIShim.framework" ]; then
+  mkdir -p "$ASIDE"
+  mv "$APP" "$ASIDE/"
+fi
 [ -d "$ASIDE" ] && echo "moved stale outputs to $ASIDE"
 
 MARK=$(mktemp "${TMPDIR:-/tmp}/sstudio-ios-build-start.XXXXXX")
@@ -91,7 +97,7 @@ for dll in "$APP"/SentenceStudio*.dll; do
   # The project's own output for the iOS target when it has one (a multi-targeted project's
   # other targets build at other times), else its only target's.
   proj=src/${name%.dll}/bin/$CFG
-  [ "$name" != SentenceStudio.Native.iOS.dll ] || proj=$HEAD_DIR/bin/Next/$CFG
+  [ "$name" != SentenceStudio.Native.iOS.dll ] || proj=$HEAD_DIR/bin/$CFG
   src=$(ls -t "$proj"/net11.0-ios*/"$name" "$proj"/net11.0-ios*/*/"$name" 2>/dev/null | head -1 || true)
   [ -n "$src" ] || src=$(ls -t "$proj"/*/"$name" 2>/dev/null | head -1 || true)
   # No output found for it (a project folder not named after its assembly): the old rule,
