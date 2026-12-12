@@ -206,21 +206,37 @@ fail() {
   finish
 }
 
-# One run at a time. A lock older than the longest a run may take is a run that died. A pass
-# that finds another run holding it is idle, so the loop does not spin while that run goes on.
+# One run at a time. The run that holds the lock writes its process id inside it, so a run
+# that died (the Mac restarted mid-run, or the run was killed) does not keep the lock: the next
+# run sees that the process is gone and takes it. A lock older than the longest a run may take
+# is given up whoever holds it. A pass that finds another run holding it is idle, so the loop
+# does not spin while that run goes on.
 LOCK="$OUT/.lock"
 BUSY=0; [ "$MODE" = --pass ] && BUSY=10
+lock_is_dead() {
+  local holder said
+  [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ] && return 0
+  holder="$(cat "$LOCK/holder" 2>/dev/null)"
+  # No process id yet: a run on its way in.
+  case "$holder" in ""|*[!0-9]*) return 1 ;; esac
+  # After a restart another process can have the id: only a run of this script holds the lock.
+  [ "$holder" = "$$" ] && return 0
+  said="$(ps -ww -p "$holder" -o command= 2>/dev/null)"
+  case "$said" in *admin-feedback-check.sh*) return 1 ;; esac
+  return 0
+}
 if ! mkdir "$LOCK" 2>/dev/null; then
-  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ]; then
-    rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || { rm -f "$RUN"; exit "$BUSY"; }
+  if lock_is_dead; then
+    rm -f "$LOCK/holder"; rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || { rm -f "$RUN"; exit "$BUSY"; }
   else
     case "$MODE" in --home-*) echo "Another run of the check holds the lock. Try again when it has ended." >&2; rm -f "$RUN"; exit 1 ;; esac
     rm -f "$RUN"; exit "$BUSY"
   fi
 fi
+echo "$$" > "$LOCK/holder"
 STATUS_KEEPER=""
 # The keeper of the status issue (see keep_status) ends with the run, however the run ends.
-trap 'declare -F stop_keeping_status >/dev/null && stop_keeping_status; rmdir "$LOCK" 2>/dev/null' EXIT
+trap 'declare -F stop_keeping_status >/dev/null && stop_keeping_status; [ "$(cat "$LOCK/holder" 2>/dev/null)" = "$$" ] && rm -f "$LOCK/holder" && rmdir "$LOCK" 2>/dev/null' EXIT
 
 # A session window that a run from before 2026-11-24 left open (it died mid-session) is closed
 # now: left open, every issue the Captain files from then on would count as inside it.

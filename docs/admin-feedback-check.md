@@ -427,7 +427,9 @@ anything starts. `FEEDBACK_FUZZ=off` turns it off.
 
 ### What needs him
 
-The status issue opens with "Needs you": the open pull requests that wait for him, each with
+The status issue opens with "Now" (the session that is running, or that the check is idle;
+Captain, 2026-12-12: he opens the issue to see whether it is working, and the list under it
+had grown to forty lines). "Needs you" follows: the open pull requests that wait for him, each with
 why (the reviewer leaves a decision to him; still "Fix first" after the passes a review may
 start; checks red beside a Merge; conflicts with `main`; ready, and not merged by the check
 because of the reason the merge's last look kept), and the issues a session worked and left
@@ -586,6 +588,12 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     about a minute, or as soon as the session before it ends.
   - The loop stops after two failed passes in a row and then waits an hour
     (`state/loop-paused-until`; delete it to start again sooner), and after 40 passes.
+  - One run at a time: a run holds `.lock` in the check's folder and writes its process id
+    in it. A run that died does not keep the lock: the next pass sees that the process is gone
+    and takes it. On 2026-12-12 Lilliput restarted during a pass, and the lock it left stopped
+    every pass for three hours with the status issue still saying "Idle"; until then a lock
+    was given up only when older than the longest a run may take, four and a half hours. That
+    still holds, for a run that hangs.
   - A session whose reply says the account's usage limit was reached ("You've hit your ...
     limit · resets ...") and that made no tool call did no work. The issue is not labelled
     `feedback-attempted`, a `/revise` or review request goes back to waiting, and the model

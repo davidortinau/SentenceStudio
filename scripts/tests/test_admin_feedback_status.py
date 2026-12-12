@@ -204,17 +204,25 @@ class StatusTests(unittest.TestCase):
         self.assertTrue(note.startswith("At its usage limit: claude-opus-5-5 until "), note)
         self.assertNotIn("sonnet", note)
 
-    # ---- what needs him (2026-12-02)
+    # ---- what he reads first: whether it is working, then what needs him
 
-    def test_what_needs_him_comes_first_and_says_nothing_when_nothing_does(self):
+    def test_now_comes_first_then_what_needs_him_which_says_nothing_when_nothing_does(self):
         body = status.render("", None, [], [], [], [], 0, 12)
-        self.assertIn("## Needs you\n\nNothing.\n\n## Now", body)
-        body = status.render("", None, [], ["- #9 for #8: ..."], ["- #7 Slider: the session ended stuck, with no pull request (2026-12-01)"],
-                             [], 0, 12, needs=["- #9 (issue #8): the reviewer leaves it to you (your call (2 to decide))"])
-        self.assertLess(body.index("## Needs you"), body.index("## Now"))
-        self.assertIn("- #9 (issue #8): the reviewer leaves it to you", body.split("## Now")[0])
-        self.assertIn("- #7 Slider: the session ended stuck", body.split("## Now")[0])
-        self.assertNotIn("Nothing.", body.split("## Now")[0])
+        self.assertIn("\n\n## Now\n\nIdle: ", body)
+        self.assertIn("\n\n## Needs you\n\nNothing.\n\n## Queue", body)
+        self.assertLess(body.index("## Now"), body.index("## Needs you"))
+        working = "Working on issue #7 since 2026-12-12 11:40 AM CST."
+        body = status.render("", working, [], ["- #9 for #8: ..."], ["- #7 Slider: the session ended stuck, with no pull request (2026-12-01)"],
+                             [], 0, 12, needs=["- #9 (issue #8): the reviewer leaves it to you (your call (2 to decide))"],
+                             release=["Production runs abc."])
+        self.assertEqual(body.splitlines()[2:5], ["## Now", "", working])
+        self.assertLess(body.index("## Now"), body.index("## Needs you"))
+        needs = body.split("## Needs you")[1].split("\n## ")[0]
+        self.assertIn("- #9 (issue #8): the reviewer leaves it to you", needs)
+        self.assertIn("- #7 Slider: the session ended stuck", needs)
+        self.assertNotIn("Nothing.", needs)
+        self.assertIn("(2026-12-01)\n\n## Release\n\nProduction runs abc.\n\n## Queue", body)
+        self.assertNotIn("\n\n\n", body)
 
     def test_a_long_queue_is_counted_not_listed(self):
         queue = [f"- #{n} (follow-up)" for n in range(100, 100 + status.QUEUE_SHOWN + 30)]

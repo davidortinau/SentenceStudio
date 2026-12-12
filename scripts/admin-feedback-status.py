@@ -2,9 +2,10 @@
 """The feedback check's status issue on GitHub, and how many fix sessions ran today.
 
 scripts/admin-feedback-check.sh keeps one pinned issue (labelled STATUS_LABEL) whose body says
-what the check is doing: first what needs the Captain (2026-12-02: the pull requests that wait
-for his merge or his decision, each with why the check did not merge it itself, and the issues
-a session worked and left open), then the session running now, what production and his phone
+what the check is doing: first the session running now, or that it is idle (he opens the issue
+to see whether it is working, and the list under it can be long), then what needs the Captain
+(the pull requests that wait for his merge or his decision, each with why the check did not
+merge it itself, and the issues a session worked and left open), what production and his phone
 run, the queue, every open pull request (with its checks and what the runner itself found of
 the proof and the diff), and the last passes. It is rewritten only when what it says changes.
 The repository is public, so the body holds numbers, results and times, never what a learner
@@ -208,16 +209,16 @@ def render(note, running, queue, prs, waiting_on_you, recent, today, cap, every=
     lines = [f"_Kept by the feedback check on Lilliput (docs/admin-feedback-check.md). Last changed {local()}._", ""]
     if note:
         lines += [f"**{note}**", ""]
-    lines += ["## Needs you", ""]
-    if needs:
-        lines += ["Pull requests the check did not merge itself, each with why:", "", *needs, ""]
-    if waiting_on_you:
-        lines += ["Issues a session worked and left open. Close one, or say on it what is left and remove the "
-                  "label `feedback-attempted` to have it worked again:", "", *waiting_on_you, ""]
-    if not needs and not waiting_on_you:
-        lines += ["Nothing.", ""]
     lines += ["## Now", "", running or f"Idle: it looks for work {every} and runs passes back to back while there is some.",
               "", f"Fix sessions today: {today} of {cap}. The count starts again at {clock(cap_day_ends())}."]
+    lines += ["", "## Needs you"]
+    if needs:
+        lines += ["", "Pull requests the check did not merge itself, each with why:", "", *needs]
+    if waiting_on_you:
+        lines += ["", "Issues a session worked and left open. Close one, or say on it what is left and remove the "
+                  "label `feedback-attempted` to have it worked again:", "", *waiting_on_you]
+    if not needs and not waiting_on_you:
+        lines += ["", "Nothing."]
     if release:
         lines += ["", "## Release", "", *release]
     lines += ["", "## Queue", ""]
