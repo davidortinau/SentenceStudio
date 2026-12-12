@@ -12,7 +12,7 @@ public sealed class NativeSamEvidenceCardContractTests
     public void Evidence_draws_the_card_from_the_localized_description()
     {
         var path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS/Next/SamComponent.cs"));
+            "../../src/SentenceStudio.Native.iOS/Views/Sam/SamComponent.cs"));
         var card = SourceSlice.FromTo(File.ReadAllText(path),
             "private static Surface Evidence(", "private static string FormatValue(");
 
