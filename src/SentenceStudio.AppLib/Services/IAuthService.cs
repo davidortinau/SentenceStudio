@@ -17,6 +17,8 @@ public interface IAuthService
         Task.FromResult(new AuthPasswordRecoveryResult(AuthPasswordRecoveryOutcome.Unavailable));
     Task SignOutAsync();
     Task<bool> DeleteAccountAsync();
+    async Task<AuthAccountDeletionResult> DeleteAccountWithOutcomeAsync() =>
+        new(await DeleteAccountAsync());
     Task<bool> ChangePasswordAsync(string currentPassword, string newPassword);
     Task<string?> GetAccessTokenAsync(string[] scopes);
     bool IsSignedIn { get; }

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
+using System.Runtime.CompilerServices;
 using ElevenLabs;
 using SentenceStudio.Contracts.Speech;
 
@@ -65,19 +65,17 @@ public static class TimestampedSpeech
     }
 
     /// <summary>
-    /// Builds ElevenLabs characters from text and second timings. Their setters are JSON-only, so
-    /// they are created through the SDK's own wire names.
+    /// Builds ElevenLabs characters from text and second timings. Their setters are private, so
+    /// they are created through the SDK's internal constructor (trim- and AOT-safe, unlike the
+    /// reflection-based JSON round trip this replaces).
     /// </summary>
     public static TimestampedTranscriptCharacter[] ToCharacters(
         IEnumerable<(string Character, double Start, double End)> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var json = JsonSerializer.Serialize(items.Select(item => new Dictionary<string, object>
-        {
-            ["character"] = item.Character,
-            ["character_start_times_seconds"] = item.Start,
-            ["character_end_times_seconds"] = item.End
-        }));
-        return JsonSerializer.Deserialize<TimestampedTranscriptCharacter[]>(json) ?? [];
+        return items.Select(item => NewCharacter(item.Character, item.Start, item.End)).ToArray();
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
+    private static extern TimestampedTranscriptCharacter NewCharacter(string character, double startTime, double endTime);
 }

@@ -34,7 +34,7 @@ public static class VocabularyLookupActivity
 
 /// <summary>
 /// A word or phrase the learner looked up in Writing or Reading, with its translation
-/// (Captain 2026-11-04, decision 4 B: a dedicated lookup table). One row per learner, language,
+/// (a dedicated lookup table). One row per learner, language,
 /// direction and normalized text: its ID comes from those (<see cref="Services.SyncIds.VocabularyLookup"/>),
 /// so a repeat lookup updates the row, and two offline devices make the same row. It syncs to
 /// the owner's devices; when two copies meet, the one looked up most recently wins and the

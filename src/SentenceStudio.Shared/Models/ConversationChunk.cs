@@ -59,7 +59,7 @@ public partial class ConversationChunk : ObservableObject
                 return new List<GrammarCorrectionDto>();
             try
             {
-                return JsonSerializer.Deserialize<List<GrammarCorrectionDto>>(GrammarCorrectionsJson) ?? new();
+                return JsonSerializer.Deserialize(GrammarCorrectionsJson, SentenceStudio.Services.SharedJsonContext.Default.ListGrammarCorrectionDto) ?? new();
             }
             catch
             {
@@ -69,7 +69,7 @@ public partial class ConversationChunk : ObservableObject
         set
         {
             GrammarCorrectionsJson = value?.Any() == true
-                ? JsonSerializer.Serialize(value)
+                ? JsonSerializer.Serialize(value, SentenceStudio.Services.SharedJsonContext.Default.ListGrammarCorrectionDto)
                 : null;
         }
     }

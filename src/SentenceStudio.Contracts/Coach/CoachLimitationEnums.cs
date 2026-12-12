@@ -30,7 +30,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// the server never ships a URL, never ships a query string, and cannot ship one by accident.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachRouteName>))]
 [WireEnumFallback(nameof(CoachRouteName.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client renders no destination at all. A client "
     + "that guessed a route from an unrecognised member would navigate the learner somewhere the "
@@ -76,7 +76,7 @@ public enum CoachRouteName
 /// gentlest available action is not a disclosure.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachRouteSideEffect>))]
 [WireEnumFallback(nameof(CoachRouteSideEffect.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client renders a neutral 'consequences not "
     + "stated' note rather than silence. Defaulting to None would be the dangerous direction: an "
@@ -115,7 +115,7 @@ public enum CoachRouteSideEffect
 /// something the destination never reads. Every member here names a server-owned identifier or a
 /// closed code, never learner text and never a search phrase.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachRouteParameterKey>))]
 [WireEnumFallback(nameof(CoachRouteParameterKey.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client drops the parameter rather than passing "
     + "a key it cannot interpret. Dropping a parameter degrades a deep link to a screen link, "
@@ -153,7 +153,7 @@ public enum CoachRouteParameterKey
 /// the first is a false promise, and answering the first with the second is a false refusal.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachLimitationCode>))]
 [WireEnumFallback(nameof(CoachLimitationCode.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client renders the limitation's own text with "
     + "no code-specific framing. Guessing a code would put a reason in the learner's mouth that "

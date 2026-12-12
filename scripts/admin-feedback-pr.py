@@ -498,11 +498,17 @@ def review_to_fix(pr, head, reviews, requests, done, rounds, started):
     return taken if FIX_FIRST.fullmatch(review_of(head, pr)) else None
 
 
+# The pull requests whose review the last pending() could not read: whether a pass waits for
+# them is not known until a later look.
+UNREAD = set()
+
+
 def pending(locally_handled, every=False, rounds=None, kinds=("request", "review")):
     """The pull requests with work waiting: first those he has asked to be changed, then those
     the reviewer says need fixing first. One of them unless every."""
     rounds = fix_rounds() if rounds is None else rounds
     asked, found = [], []
+    UNREAD.clear()
     for pr in own_pull_requests():
         requests, answered, reviews = requests_on(pr["pr"])
         done = answered | locally_handled
@@ -516,16 +522,18 @@ def pending(locally_handled, every=False, rounds=None, kinds=("request", "review
             continue
         # A draft is one he parked, or one a pass is working on.
         if "review" in kinds and not pr.get("draft") and (every or not found):
+            started = started_by_review(pr["pr"], answered, locally_handled)
             try:
-                taken = review_to_fix(pr["pr"], pr.get("head") or "", reviews, requests, done, rounds,
-                                      started_by_review(pr["pr"], answered, locally_handled))
+                taken = review_to_fix(pr["pr"], pr.get("head") or "", reviews, requests, done, rounds, started)
             except GitHubError:
                 # A check or a review's history that could not be read now is read on a later
                 # look. It must not stand in the way of his requests and the issues. The status
                 # issue says "Review: could not be read" for as long as it lasts.
                 taken = None
+                UNREAD.add(pr["pr"])
             if taken:
-                found.append({**pr, "ids": [taken]})
+                # Which of the passes the reviewer's findings may start this one would be.
+                found.append({**pr, "ids": [taken], "round": len(started) + 1, "rounds": rounds})
     return asked + found if every else (asked + found)[:1]
 
 

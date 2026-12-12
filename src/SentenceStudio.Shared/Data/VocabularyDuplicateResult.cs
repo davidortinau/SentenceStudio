@@ -94,8 +94,8 @@ public sealed record VocabularyDuplicateGroup(
         : Risk is not null ? null : OrderWordsByMergePreference(Words).FirstOrDefault();
 
     /// <summary>
-    /// Which copy a merge prefers to keep: the one the learner has learned (Captain 2026-11-14,
-    /// 빠르다: "to be fast" with mastery 1.0 lost to a newer "fast" with 0.17), then the better
+    /// Which copy a merge prefers to keep: the one the learner has learned
+    /// (빠르다: "to be fast" with mastery 1.0 lost to a newer "fast" with 0.17), then the better
     /// encoded, then the one with memory aids, then the most recently edited. The history and
     /// aids move to the keeper anyway; this decides whose meaning and ID stay.
     /// </summary>

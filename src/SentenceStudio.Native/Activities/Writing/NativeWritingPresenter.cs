@@ -258,8 +258,8 @@ public sealed class NativeWritingPresenter(
     /// first (target then native term), else the AI Translate prompt. The
     /// source also saved the AI result as a new resource-less VocabularyWord;
     /// native does not (owner-scoped CoreSync refuses such a word). Instead a
-    /// successful translation joins the lookup history (Captain 2026-11-04,
-    /// decision 4 B), after it is shown and outside the gate.
+    /// successful translation joins the lookup history,
+    /// after it is shown and outside the gate.
     /// </summary>
     public async Task<NativeWritingState> TranslateAsync(
         CancellationToken cancellationToken = default)

@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test the quality-gate scripts
         run: |
-          for pattern in test_validate_code_rules.py test_warning_ratchet.py test_validate_pr_evidence.py; do
+          for pattern in test_validate_code_rules.py test_warning_ratchet.py test_validate_pr_evidence.py test_checkout_currency_hint.py; do
             python3 -m unittest discover -s scripts/tests -p "$pattern"
           done
           bash scripts/pr-evidence.test.sh

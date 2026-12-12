@@ -15,7 +15,7 @@ public enum VocabularyKnownSource
 }
 
 /// <summary>
-/// The one rule for "Known" (docs/known-words-plan.md, Captain 2026-11-14), the same on every
+/// The one rule for "Known" (docs/known-words-plan.md), the same on every
 /// client and in every query. A word is Known when, in Learner-led, it carries a Known mark, or,
 /// in either mode, its practice score meets the score rule. The mark, the score and the mode are
 /// separate: no mark changes the score, and the mode is only read here, so switching it writes
