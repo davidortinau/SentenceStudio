@@ -11,9 +11,9 @@ public sealed class NativeQuizKeyboardContractTests
     {
         var source = File.ReadAllText(Path.GetFullPath(Path.Combine(
             Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS/Next/QuizComponent.cs")));
+            "../../src/SentenceStudio.Native.iOS/Views/Activities/QuizComponent.cs")));
         var answer = SourceSlice.Between(source, "private void TextAnswer(", "var submit = QuizPrimary(");
-        var field = SourceSlice.From(answer, "NextActivityParts.Field(NativeAccess.QuizAnswer");
+        var field = SourceSlice.From(answer, "ActivityParts.Field(NativeAccess.QuizAnswer");
         var enabledArgument = SourceSlice.Between(field, "controller.SubmitQuizText,", "focused:");
 
         Assert.Contains("state.Phase == NativePhase.Ready && state.CanSubmit", enabledArgument);
@@ -25,7 +25,7 @@ public sealed class NativeQuizKeyboardContractTests
     {
         var source = File.ReadAllText(Path.GetFullPath(Path.Combine(
             Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS/Next/QuizComponent.cs")));
+            "../../src/SentenceStudio.Native.iOS/Views/Activities/QuizComponent.cs")));
         var answer = SourceSlice.From(source, "private void TextAnswer(");
         var submit = SourceSlice.Between(answer, "var submit = QuizPrimary(", "var row = ");
         Assert.Contains("!busy &&", submit);
