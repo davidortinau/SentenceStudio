@@ -393,6 +393,14 @@ public sealed record NativeQuizState(
 {
     public ImmutableArray<NativeQuizSentenceHint> SentenceHints { get; init; } = [];
     /// <summary>
+    /// The "Use in a sentence" grade button reads Retry (it grades again) when no sentence
+    /// could be graded, except while the card shows the failed save's own Retry: two buttons
+    /// must not share the name and do different things (issue 619).
+    /// </summary>
+    public bool SentenceGradeButtonIsRetry =>
+        !SentenceResults.IsDefaultOrEmpty && SentenceResults.All(result => result.GradeUnavailable)
+        && !(Phase == NativePhase.Error && ErrorKey == NativeText.SaveFailed);
+    /// <summary>
     /// The quiz opened with nothing to ask because every word in the chosen scope is Known
     /// (issue 235). The summary says so (<see cref="NativeText.QuizAllKnown"/>, the source's
     /// toast) in place of four zero statistics.
