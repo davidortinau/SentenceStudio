@@ -702,7 +702,7 @@ public class DeterministicPlanBuilder
                 // The skill used to be copied from the practice history of the review's resource
                 // without that check, so a skill archived or deleted since came back on every
                 // day's card, the quiz refused it every day, and regenerating returned the same
-                // card (issue 529; the refusal was read from the phone's log, 2026-11-30).
+                // card (issue 529; the refusal was read from the phone's log).
                 SkillId = null,
                 EstimatedMinutes = vocabMinutes,
                 Priority = priority++,

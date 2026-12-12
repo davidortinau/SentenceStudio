@@ -218,6 +218,7 @@ public sealed partial class NativeQuizPresenter
         _mode = mode;
         _audioHeard = false; // Restored turns must re-engage with audio before answering.
         _heardAnswerChoices.Clear();
+        _choicesRevealed = false;
         StopActiveAudio();
         ResetSentenceHints(VocabQuizSentenceHintTransition.LoadCurrentItem);
         _feedbackStartedAt = null;
@@ -414,7 +415,8 @@ public sealed partial class NativeQuizPresenter
                 _heardAnswerChoices.Order().ToImmutableArray(),
             FeedbackStartedAt = graded && !_requiresCorrection
                 ? (_feedbackStartedAt ??= DateTimeOffset.UtcNow) : null,
-            AutoAdvanceDurationMs = quizPreferences.AutoAdvanceDuration
+            AutoAdvanceDurationMs = quizPreferences.AutoAdvanceDuration,
+            ChoicesHidden = ChoicesHiddenFor(graded)
         };
     }
 

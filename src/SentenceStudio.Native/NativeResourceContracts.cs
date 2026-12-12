@@ -171,7 +171,7 @@ public sealed record NativeResourceListState(
     public bool HasActiveFilters => MediaType is not null || Language is not null;
 }
 
-/// <summary>Captain 2026-11-10: the Resources list sorts as Vocabulary does, by Added or Updated.</summary>
+/// <summary>The Resources list sorts as Vocabulary does, by Added or Updated.</summary>
 public static class NativeResourceSort
 {
     public const string Added = "added";
@@ -179,7 +179,7 @@ public static class NativeResourceSort
 }
 
 /// <summary>
-/// The phone filter sheet's choices until Apply (Captain 2026-11-10, as the Vocabulary sheet):
+/// The phone filter sheet's choices until Apply (as the Vocabulary sheet):
 /// type, language and sort. Cancel drops them.
 /// </summary>
 public sealed record NativeResourceFilterDraft(

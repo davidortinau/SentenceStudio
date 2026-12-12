@@ -17,7 +17,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// Contracts cannot reference the API assembly. A census test holds the two vocabularies equal.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachDisputeSignal>))]
 [WireEnumFallback(nameof(CoachDisputeSignal.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client renders the generic dispute notice, which "
     + "is true regardless of which kind of correction was made. Guessing a specific one would tell "
@@ -41,7 +41,7 @@ public enum CoachDisputeSignal
 }
 
 /// <summary>How a dispute ended, or that it has not.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachDisputeStatus>))]
 [WireEnumFallback(nameof(CoachDisputeStatus.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client renders nothing at all. Guessing Open "
     + "would show a learner an unresolved dispute the server never reported, and guessing a "

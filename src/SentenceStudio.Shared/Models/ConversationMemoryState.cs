@@ -20,7 +20,7 @@ public class ConversationMemoryState
 
     /// <summary>
     /// Owner of the conversation this memory belongs to. Set from the conversation, so sync
-    /// can scope the row directly (Captain 2026-11-02, docs/sync-all-tables-plan.md).
+    /// can scope the row directly (docs/sync-all-tables-plan.md).
     /// </summary>
     public string UserProfileId { get; set; } = string.Empty;
 

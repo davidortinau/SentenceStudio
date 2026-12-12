@@ -10,7 +10,7 @@ using SentenceStudio.Services.Api;
 namespace SentenceStudio.Native;
 
 /// <summary>
-/// One Sam experience for the native heads (decision 2026-09-26: Sam is one
+/// One Sam experience for the native heads (Sam is one
 /// system with Coach internals). Platform-neutral: it holds no UI types, so the
 /// iOS SwiftUI head renders it now and the Android Compose head can bind the
 /// same state later.

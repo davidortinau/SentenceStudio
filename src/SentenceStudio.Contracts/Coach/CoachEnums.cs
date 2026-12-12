@@ -7,7 +7,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// Tells the client if the learner can open the coach.
 /// The zero value is Disabled. An unset value never opens the coach.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachAvailabilityState>))]
 [WireEnumFallback(nameof(CoachAvailabilityState.Disabled), WireEnumFallbackKind.SafeZero,
     "An availability state this build cannot name must not open an entry point. Disabled is already "
     + "the documented unset value, so an unreadable state and a missing one behave identically.")]
@@ -33,7 +33,7 @@ public enum CoachAvailabilityState
 /// The state of one coach session.
 /// The zero value is Expired. An unset value never accepts a new turn.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachSessionStatus>))]
 [WireEnumFallback(nameof(CoachSessionStatus.Expired), WireEnumFallbackKind.SafeZero,
     "An unreadable session state must not accept a turn. Expired is the documented unset value and "
     + "the client already refuses to submit against it.")]
@@ -65,7 +65,7 @@ public enum CoachSessionStatus
 /// The result of one coach turn.
 /// The zero value is Failed. An unset value never shows a success state.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachTurnStatus>))]
 [WireEnumFallback(nameof(CoachTurnStatus.Failed), WireEnumFallbackKind.SafeZero,
     "An unreadable turn status must never render as success. Failed is the documented unset value.")]
 public enum CoachTurnStatus
@@ -87,7 +87,7 @@ public enum CoachTurnStatus
 /// The reason the coach stopped work on a turn.
 /// The zero value is Failed. An unset value never shows a success state.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachStopReason>))]
 [WireEnumFallback(nameof(CoachStopReason.Failed), WireEnumFallbackKind.SafeZero,
     "An unreadable stop reason must not claim the turn finished as planned. Failed is the documented "
     + "unset value. Note this collapse is client-side only: the stored ordinal is untouched, so "
@@ -137,7 +137,7 @@ public enum CoachStopReason
 /// <summary>
 /// What the learner sent in one turn.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachTurnInputKind>))]
 [WireEnumFallback(nameof(CoachTurnInputKind.Text), WireEnumFallbackKind.DeliberateNeutral,
     "Request-side only: the client authors this and the server never sends it back, so a fallback is "
     + "reached only by a client parsing its own echo. Text is the least-privileged member \u2014 it "
@@ -157,7 +157,7 @@ public enum CoachTurnInputKind
 /// <summary>
 /// Who wrote a coach message.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMessageRole>))]
 [WireEnumFallback(nameof(CoachMessageRole.Coach), WireEnumFallbackKind.DeliberateNeutral,
     "A message whose author this build cannot name came from the server, so attributing it to the "
     + "learner would put words in their mouth and place their own transcript on the wrong side of the "
@@ -175,7 +175,7 @@ public enum CoachMessageRole
 /// <summary>
 /// The display role of a coach message.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMessageKind>))]
 [WireEnumFallback(nameof(CoachMessageKind.Unrecognized), WireEnumFallbackKind.AppendedSentinel,
     "The one enum where the client must be able to TELL a value is unknown: an unreadable message kind "
     + "renders an unavailable placeholder with no controls, and every other member would have it render "
@@ -228,7 +228,7 @@ public enum CoachMessageKind
 /// One study constraint field. Use these names in receipts and telemetry.
 /// The set is closed. The coach cannot add a new constraint field.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachConstraintField>))]
 [WireEnumFallback(nameof(CoachConstraintField.AvailableMinutes), WireEnumFallbackKind.DeliberateNeutral,
     "No member is neutral, and appending a sentinel here would reach into the server\u2019s telemetry tag "
     + "map and deterministic receipt copy \u2014 a blast radius this foundation change does not need. Safe "
@@ -273,7 +273,7 @@ public enum CoachConstraintField
 /// The skill to emphasize. Emphasis changes weight only.
 /// Emphasis cannot remove all due review work.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachSkillEmphasis>))]
 [WireEnumFallback(nameof(CoachSkillEmphasis.Listening), WireEnumFallbackKind.DeliberateNeutral,
     "No member is neutral. Safe to collapse because emphasis is advisory display state on the client: it "
     + "changes no plan, triggers no write, and every plan item the learner sees is titled from the "
@@ -293,7 +293,7 @@ public enum CoachSkillEmphasis
 /// A low level can shorten the session or change the mode.
 /// A low level cannot lower the difficulty floor.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachEnergyLevel>))]
 [WireEnumFallback(nameof(CoachEnergyLevel.Normal), WireEnumFallbackKind.DeliberateNeutral,
     "Normal is the no-op reading: Low can shorten a session or change its mode, so an unreadable level "
     + "must land on the member that changes nothing rather than on the one that does.")]
@@ -306,7 +306,7 @@ public enum CoachEnergyLevel
 /// <summary>
 /// How one plan item changed in a difference view.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachPlanItemChangeKind>))]
 [WireEnumFallback(nameof(CoachPlanItemChangeKind.Unchanged), WireEnumFallbackKind.SafeZero,
     "Unchanged renders no change marker at all, which is the honest answer for a change this build "
     + "cannot name. Every other member puts a specific claim \u2014 New, Removed, Adjusted \u2014 next to "
@@ -335,7 +335,7 @@ public enum CoachPlanItemChangeKind
 /// <summary>
 /// What caused a plan revision.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachRevisionSource>))]
 [WireEnumFallback(nameof(CoachRevisionSource.DirectRequest), WireEnumFallbackKind.DeliberateNeutral,
     "No member is neutral and the ordinal is persisted, so a sentinel would have to be appended through "
     + "the revision store. Safe to collapse because the client uses this only to caption a history row "
@@ -357,7 +357,7 @@ public enum CoachRevisionSource
 /// <summary>
 /// The kind of read-only evidence behind a coach statement.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachEvidenceKind>))]
 [WireEnumFallback(nameof(CoachEvidenceKind.Unrecognized), WireEnumFallbackKind.AppendedSentinel,
     "The old rationale said the learner reads server-localized Label and Summary and never this enum, "
     + "so collapsing onto PracticeBalance was harmless. That was never true \u2014 Label was server "
@@ -398,7 +398,7 @@ public enum CoachEvidenceKind
 /// <summary>
 /// The unit for one evidence value.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachEvidenceUnit>))]
 [WireEnumFallback(nameof(CoachEvidenceUnit.Count), WireEnumFallbackKind.NeutralMember,
     "Count is the unitless member: it asserts a quantity without asserting what of. Minutes \u2014 the "
     + "zero value \u2014 would print \u201c5 minutes\u201d next to a number that might be attempts or "
@@ -420,7 +420,7 @@ public enum CoachEvidenceUnit
 /// The activity type of a coach plan item.
 /// The names stay the same as the server plan activity names.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachPlanActivityType>))]
 [WireEnumFallback(nameof(CoachPlanActivityType.VocabularyReview), WireEnumFallbackKind.DeliberateNeutral,
     "No member is neutral, and a sentinel cannot be appended without breaking the parity contract that "
     + "these names match Today\u2019s Plan activity names exactly. Safe to collapse because a coach plan "

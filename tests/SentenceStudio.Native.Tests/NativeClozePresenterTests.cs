@@ -287,6 +287,33 @@ public sealed class NativeClozePresenterTests
     }
 
     [Fact]
+    public async Task TypedAnswer_IsInTheStateTheFieldIsDrawnFrom_WithoutAPublishOnEachKey()
+    {
+        // Issue 769: the iOS page draws the field from State.TypedAnswer, so a redraw after
+        // typing (the focus change) must not hand the field the empty answer it opened with.
+        using var fixture = new NativeSliceFixture(resourceAiEnabled: true);
+        var owner = NativeSliceFixture.UserA;
+        fixture.ResourceAi.ClozeResponder = _ => Reply(owner, 8);
+        await fixture.SeedAsync(owner, wordCount: 10);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var cloze = fixture.Provider.GetRequiredService<NativeClozePresenter>();
+        await cloze.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        var published = 0;
+        cloze.StateChanged += _ => published++;
+
+        cloze.SetTypedAnswer("먹");
+        Assert.Equal("먹", cloze.State.TypedAnswer);
+        cloze.SetTypedAnswer("먹어");
+
+        Assert.Equal("먹어", cloze.State.TypedAnswer);
+        Assert.Equal(NativePhase.Ready, cloze.State.Phase);
+        // No publish per key: a redraw on each key would replace a Hangul composition.
+        Assert.Equal(0, published);
+        // Switching mode keeps the typed text.
+        Assert.Equal("먹어", (await cloze.ToggleModeAsync()).TypedAnswer);
+    }
+
+    [Fact]
     public async Task ManualNavigationDuringTheAdvanceDelaySupersedesTheAutoAdvance()
     {
         using var fixture = new NativeSliceFixture(resourceAiEnabled: true);

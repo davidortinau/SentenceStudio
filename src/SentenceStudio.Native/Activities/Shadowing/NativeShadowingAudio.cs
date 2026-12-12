@@ -62,7 +62,7 @@ public interface INativeShadowingSpeech
     /// <summary>
     /// The same, for a specific stored voice (a history entry's own voice). A synced history
     /// entry whose clip is not on this device is synthesized again and the entry points at the
-    /// new clip (Captain 2026-11-02, docs/sync-all-tables-plan.md D4).
+    /// new clip (docs/sync-all-tables-plan.md D4).
     /// </summary>
     Task<NativeSpeechClip> GetForVoiceAsync(
         string owner, string text, string language, string? voiceId,

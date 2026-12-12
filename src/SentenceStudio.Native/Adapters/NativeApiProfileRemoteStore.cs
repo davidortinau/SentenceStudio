@@ -50,8 +50,8 @@ public sealed class NativeApiProfileRemoteStore(
             // Known race: the OpenAI/ElevenLabs keys are read here and written back
             // by the PUT below; a key changed on another client between the two
             // calls would be overwritten. The API has no partial update.
-            var existing = await current.Content.ReadFromJsonAsync<RemoteProfile>(
-                cancellationToken);
+            var existing = await current.Content.ReadFromJsonAsync(
+                NativeJson.Info<RemoteProfile>(NativeJson.Web), cancellationToken);
             if (existing is null || !string.Equals(existing.Id, owner, StringComparison.Ordinal))
             {
                 logger.LogWarning("Onboarding profile read did not echo the signed-in owner.");
@@ -60,19 +60,18 @@ public sealed class NativeApiProfileRemoteStore(
 
             using var write = new HttpRequestMessage(HttpMethod.Put, path)
             {
-                Content = JsonContent.Create(new
-                {
-                    DisplayName = draft.Name.Trim(),
-                    Email = string.IsNullOrWhiteSpace(existing.Email)
+                Content = JsonContent.Create(new OnboardingProfileWrite(
+                    DisplayName: draft.Name.Trim(),
+                    Email: string.IsNullOrWhiteSpace(existing.Email)
                         ? auth.UserName : existing.Email,
-                    draft.NativeLanguage,
-                    draft.TargetLanguage,
-                    DisplayLanguage = "English",
-                    TargetCefrLevel = draft.TargetCefrLevel,
-                    draft.PreferredSessionMinutes,
-                    existing.OpenAiApiKey,
-                    existing.ElevenLabsApiKey
-                })
+                    NativeLanguage: draft.NativeLanguage,
+                    TargetLanguage: draft.TargetLanguage,
+                    DisplayLanguage: "English",
+                    TargetCefrLevel: draft.TargetCefrLevel,
+                    PreferredSessionMinutes: draft.PreferredSessionMinutes,
+                    OpenAiApiKey: existing.OpenAiApiKey,
+                    ElevenLabsApiKey: existing.ElevenLabsApiKey),
+                    NativeJson.Info<OnboardingProfileWrite>(NativeJson.Web))
             };
             write.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var saved = await client.SendAsync(write, cancellationToken);
@@ -126,7 +125,8 @@ public sealed class NativeApiProfileRemoteStore(
         {
             using var write = new HttpRequestMessage(HttpMethod.Put, "/api/v1/profile/me/learning-mode")
             {
-                Content = JsonContent.Create(new { LearningMode = mode.ToString() })
+                Content = JsonContent.Create(new LearningModeWrite(mode.ToString()),
+                    NativeJson.Info<LearningModeWrite>(NativeJson.Web))
             };
             write.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var response = await client.SendAsync(write, cancellationToken);
@@ -174,15 +174,14 @@ public sealed class NativeApiProfileRemoteStore(
         {
             using var write = new HttpRequestMessage(HttpMethod.Put, "/api/v1/profile/me")
             {
-                Content = JsonContent.Create(new
-                {
-                    DisplayName = fields.Name,
-                    fields.NativeLanguage,
-                    fields.TargetLanguage,
-                    fields.DisplayLanguage,
-                    fields.PreferredSessionMinutes,
-                    TargetCefrLevel = fields.TargetCefrLevel
-                })
+                Content = JsonContent.Create(new ProfileWrite(
+                    DisplayName: fields.Name,
+                    NativeLanguage: fields.NativeLanguage,
+                    TargetLanguage: fields.TargetLanguage,
+                    DisplayLanguage: fields.DisplayLanguage,
+                    PreferredSessionMinutes: fields.PreferredSessionMinutes,
+                    TargetCefrLevel: fields.TargetCefrLevel),
+                    NativeJson.Info<ProfileWrite>(NativeJson.Web))
             };
             write.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var response = await client.SendAsync(write, cancellationToken);
@@ -194,7 +193,7 @@ public sealed class NativeApiProfileRemoteStore(
                     ? NativeProfileRemoteOutcome.TransportFailure
                     : NativeProfileRemoteOutcome.Rejected);
             }
-            var saved = await response.Content.ReadFromJsonAsync<SavedProfile>(cancellationToken);
+            var saved = await response.Content.ReadFromJsonAsync(NativeJson.Info<SavedProfile>(NativeJson.Web), cancellationToken);
             if (saved is null || !string.Equals(saved.Id, owner, StringComparison.Ordinal)
                 || string.IsNullOrWhiteSpace(saved.DisplayName)
                 || string.IsNullOrWhiteSpace(saved.NativeLanguage)
@@ -230,10 +229,23 @@ public sealed class NativeApiProfileRemoteStore(
         }
     }
 
-    private sealed record RemoteProfile(
+    // The request bodies keep the property names and order of the anonymous types they
+    // replaced, so the JSON sent is the same (Web defaults: camelCase, nulls written).
+    internal sealed record OnboardingProfileWrite(
+        string DisplayName, string? Email, string NativeLanguage, string TargetLanguage,
+        string DisplayLanguage, string TargetCefrLevel, int PreferredSessionMinutes,
+        string? OpenAiApiKey, string? ElevenLabsApiKey);
+
+    internal sealed record LearningModeWrite(string LearningMode);
+
+    internal sealed record ProfileWrite(
+        string DisplayName, string NativeLanguage, string TargetLanguage,
+        string DisplayLanguage, int PreferredSessionMinutes, string TargetCefrLevel);
+
+    internal sealed record RemoteProfile(
         string Id, string? Email, string? OpenAiApiKey, string? ElevenLabsApiKey);
 
-    private sealed record SavedProfile(
+    internal sealed record SavedProfile(
         string Id, string? DisplayName, string? Email, string? NativeLanguage,
         string? TargetLanguage, string? DisplayLanguage, string? TargetCefrLevel,
         int PreferredSessionMinutes);
