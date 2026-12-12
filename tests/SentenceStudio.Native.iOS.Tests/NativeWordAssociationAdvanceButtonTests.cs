@@ -20,7 +20,7 @@ public sealed class NativeWordAssociationAdvanceButtonTests
 
     private static string InputBarSource()
     {
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "SentenceStudio.Native.iOS", "Next",
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "SentenceStudio.Native.iOS", "Views", "Activities",
             "WordAssociationComponent.cs"));
         var start = source.IndexOf("private Surface InputBar(", StringComparison.Ordinal);
         var end = source.IndexOf("private void AddClue()", start, StringComparison.Ordinal);
