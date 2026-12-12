@@ -56,11 +56,17 @@ public sealed record CoachWritePreview(
 /// Canonical JSON the same handler can consume to reverse the write, or null when the operation
 /// is not reversible.
 /// </param>
+/// <param name="NothingChanged">
+/// Set by an undo that found nothing of the operation's to reverse. The ledger then also says so
+/// on the operation that was undone, so its card and a later reload do not keep describing a
+/// change that, for the learner, never happened.
+/// </param>
 public sealed record CoachWriteExecution(
     string Summary,
     IReadOnlyList<string> Lines,
     string? EntityId,
-    string? PriorStateJson);
+    string? PriorStateJson,
+    bool NothingChanged = false);
 
 /// <summary>
 /// A proposal as it is handed back to the caller.
