@@ -722,6 +722,9 @@ internal sealed class QuizComponent(AppController controller) : Component
         var correcting = state.RequiresCorrection;
         var busy = controller.IsBusy;
         var answer = controller.QuizAnswer;
+        // The field stays enabled through a busy action (Submit being graded, the prompt playing):
+        // a disabled field gives up the keyboard, and a wrong answer's correction would raise it
+        // again. Only Submit dims; the controller refuses a second action while one runs.
         var displayed = state.Phase == NativePhase.Feedback && !correcting
             ? controller.QuizCorrectionCompleted ? answer : state.SelectedAnswer ?? answer : answer;
         items.Add(Centered(NativeAccess.QuizAnswer + ".frame", Style.InputBox(NativeAccess.QuizAnswer + ".box",
@@ -729,7 +732,7 @@ internal sealed class QuizComponent(AppController controller) : Component
                 Text(correcting ? NativeText.CorrectionRequired : NativeText.AnswerRequired),
                 displayed, controller.ChangeQuizAnswer,
                 correcting ? controller.SubmitQuizCorrection : controller.SubmitQuizText,
-                !busy && (correcting || state.Phase == NativePhase.Ready && state.CanSubmit),
+                correcting || state.Phase == NativePhase.Ready && state.CanSubmit,
                 focused: false, focusChanged: _ => { })), 500));
         if (state.Phase != NativePhase.Ready && !correcting)
             return;
