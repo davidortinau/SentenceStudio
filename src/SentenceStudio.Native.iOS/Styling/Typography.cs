@@ -8,6 +8,7 @@ internal enum TextRole
     Badge,
     BadgeSmall,
     Display,
+    QuizPrompt,
     LargeTitle,
     Title1,
     Title2,
@@ -53,6 +54,11 @@ internal static class Typography
             TextRole.BadgeSmall => new(12, 700, 1),
             TextRole.Display => viewportWidth < 767.98
                 ? new(24, 700, 1.17)
+                : new((mobile ? 42 : 60) * scale, 700, 1.17),
+            // Display on a wide viewport. On a phone, Display's unscaled 24 pt falls below a scaled
+            // Title3 answer; the quiz prompt stays 1.5 times the answer at every font scale.
+            TextRole.QuizPrompt => viewportWidth < 767.98
+                ? new(30 * scale, 700, 1.17)
                 : new((mobile ? 42 : 60) * scale, 700, 1.17),
             TextRole.LargeTitle =>
                 new((mobile ? 28 : 34) * scale, 700, 1.21),

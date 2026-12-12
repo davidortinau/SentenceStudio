@@ -404,7 +404,7 @@ internal sealed class QuizComponent(AppController controller) : Component
                 ? "VocabQuiz_ListenLookAnswer"
                 : prompt.ShowPhoto ? "VocabQuiz_LookAndAnswer" : "VocabQuiz_ListenAndAnswer");
         items.Add(Centered(NativeAccess.QuizQuestion + ".frame",
-            style.Text(NativeAccess.QuizQuestion, promptText, TextRole.Display, AppTextTone.Primary),
+            style.Text(NativeAccess.QuizQuestion, promptText, TextRole.QuizPrompt, AppTextTone.Primary),
             500));
         var open = state.Phase is NativePhase.Ready or NativePhase.Feedback;
         var actions = new List<Element>();
