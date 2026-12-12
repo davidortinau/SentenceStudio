@@ -449,7 +449,7 @@ About: version string (informational version), "What's New" button -> `ReleaseNo
 
 ### 11.2 Preference keys discovered (IPreferencesService unless noted)
 
-`active_profile_id`, `app_is_authenticated`, `is_onboarded`, `SidebarCollapsed`, `resources-view-mode`, `DashboardMode`, `SelectedResourceIds{profile}`, `SelectedSkillProfileId{profile}`, `last_seen_version`, `dismissed_update_version`, `remember_me` and `remember_email` (write-only), `AppAppearance` (+ legacy), `vocab_quiz_*` (8 keys), `speech_voice_{Language}`, `global_speech_voice_id`, `global_voice_migration_complete`, `per_language_voice_migration_complete`, `ReadingActivity_*` (activity), `enable_automatic_data_recovery` (see AGENTS.md; keep disabled), `AppLanguage` (read only by HelpKit, `Shared/HelpKitIntegration.cs:52`; no writer found). WebView `localStorage`: `vocab-view-mode`, `vocab-sort`.
+`active_profile_id`, `app_is_authenticated`, `is_onboarded`, `SidebarCollapsed`, `resources-view-mode`, `DashboardMode`, `SelectedResourceIds{profile}`, `SelectedSkillProfileId{profile}`, `last_seen_version`, `dismissed_update_version`, `remember_me` and `remember_email` (write-only), `AppAppearance` (+ legacy), `vocab_quiz_*` (8 keys), `speech_voice_{Language}`, `global_speech_voice_id`, `global_voice_migration_complete`, `per_language_voice_migration_complete`, `ReadingActivity_*` (activity), `AppLanguage` (read only by HelpKit, `Shared/HelpKitIntegration.cs:52`; no writer found). WebView `localStorage`: `vocab-view-mode`, `vocab-sort`.
 
 ### 11.3 Localization switch
 

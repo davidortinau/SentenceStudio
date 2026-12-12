@@ -20,8 +20,7 @@ public sealed class NativeQuizSentenceAttemptCommitter(
 {
     internal const string ReceiptActivityType = ActivitySessionTypes.NativeSentenceReceipt;
     private const string QuizActivityType = ActivitySessionTypes.VocabularyReview;
-    private static readonly JsonSerializerOptions JsonOptions =
-        new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = NativeJson.Web;
 
     public async Task<NativeQuizSentenceCommitReceipt?> FindAsync(
         string userId, string launchContextKey, string turnId,
@@ -48,8 +47,8 @@ public sealed class NativeQuizSentenceAttemptCommitter(
     {
         RequireRequest(userId, launchContextKey, turnId, submissionId, cancellationToken);
         ArgumentNullException.ThrowIfNull(results);
-        var frozen = JsonSerializer.Deserialize<VocabQuizSentenceGrade[]>(
-            JsonSerializer.Serialize(results, JsonOptions), JsonOptions)
+        var frozen = NativeJson.Deserialize<VocabQuizSentenceGrade[]>(
+            NativeJson.Serialize(results, JsonOptions), JsonOptions)
             ?? throw new InvalidOperationException("Sentence results could not be captured.");
 
         await using var scope = scopes.CreateAsyncScope();
@@ -133,7 +132,7 @@ public sealed class NativeQuizSentenceAttemptCommitter(
             UserId = userId,
             ActivityType = ReceiptActivityType,
             LaunchContextKey = ReceiptKey(launchContextKey, turnId, submissionId),
-            StateJson = JsonSerializer.Serialize(new SentenceReceiptJournal(
+            StateJson = NativeJson.Serialize(new SentenceReceiptJournal(
                 userId, launchContextKey, turnId, submissionId,
                 source.Id, source.StateJson, word.Id, frozen, progress?.Id,
                 contextIds), JsonOptions),
@@ -302,7 +301,7 @@ public sealed class NativeQuizSentenceAttemptCommitter(
         if (row.Status != ActivitySessionStatus.InProgress)
             throw new InvalidOperationException(
                 "Sentence receipt lost its permanent uniqueness reservation.");
-        var journal = JsonSerializer.Deserialize<SentenceReceiptJournal>(
+        var journal = NativeJson.Deserialize<SentenceReceiptJournal>(
             row.StateJson, JsonOptions)
             ?? throw new InvalidOperationException("Sentence receipt is empty.");
         if (journal.Version != 1 || journal.UserId != userId
@@ -376,13 +375,13 @@ public sealed class NativeQuizSentenceAttemptCommitter(
 
     private static string ReceiptKey(
         string contextKey, string turnId, string submissionId) =>
-        JsonSerializer.Serialize(new[] { contextKey, turnId, submissionId }, JsonOptions);
+        NativeJson.Serialize(new[] { contextKey, turnId, submissionId }, JsonOptions);
 
     private static bool SameResults(
         IReadOnlyList<VocabQuizSentenceGrade> left,
         IReadOnlyList<VocabQuizSentenceGrade> right) =>
-        JsonSerializer.Serialize(left, JsonOptions) ==
-        JsonSerializer.Serialize(right, JsonOptions);
+        NativeJson.Serialize(left, JsonOptions) ==
+        NativeJson.Serialize(right, JsonOptions);
 
     private static void RequireSqlite(ApplicationDbContext db)
     {
@@ -391,7 +390,7 @@ public sealed class NativeQuizSentenceAttemptCommitter(
                 "Sentence receipts require the existing SQLite writer serialization.");
     }
 
-    private sealed record SentenceReceiptJournal(
+    internal sealed record SentenceReceiptJournal(
         string UserId, string ContextKey, string TurnId,
         string SubmissionId, string SourceSessionId, string SourceStateJson,
         string WordId, VocabQuizSentenceGrade[] Results, string? ProgressId,

@@ -98,8 +98,12 @@ public sealed class NativeClozePresenter(
     /// <summary>Typing does not publish; the value is kept for Go and cleared when the sentence changes.</summary>
     public void SetTypedAnswer(string? value)
     {
-        if (!_graded)
-            _typed = value ?? string.Empty;
+        if (_graded)
+            return;
+        _typed = value ?? string.Empty;
+        // State carries the text without a publish, so a page redrawn from State keeps it.
+        if (_state.Phase == NativePhase.Ready)
+            _state = _state with { TypedAnswer = _typed };
     }
 
     /// <summary>Go: grade the typed answer (Type mode) or the selected option (Choices mode).</summary>

@@ -110,7 +110,7 @@ public sealed partial class NativeResourceStore
         });
 
     public async Task<IReadOnlyList<NativeExampleSentenceDraft>> SuggestOwnedExamplesAsync(
-        string owner, string wordId, string targetLanguage, string nativeLanguage, int count,
+        string owner, string wordId, string targetLanguage, int count,
         CancellationToken cancellationToken)
     {
         if (!IsActiveOwner(owner))
@@ -123,6 +123,7 @@ public sealed partial class NativeResourceStore
         var gateway = scope.ServiceProvider.GetService<IOwnerBoundNativeAiGateway>()
             ?? throw new InvalidOperationException(
                 "Native example suggestions require an owner-bound AI gateway.");
+        var nativeLanguage = await OwnerNativeLanguageAsync(db, owner, cancellationToken);
         // The source's prompt, sent as the owner through the gateway (no key on the device).
         var prompt = VocabularyExampleGenerationService.BuildPrompt(
             word, nativeLanguage, targetLanguage, count, SpeechRegister.Unspecified);

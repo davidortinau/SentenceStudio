@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts;
+using SentenceStudio.Contracts.Auth;
 using SentenceStudio.Data;
 using SentenceStudio.Native;
 using SentenceStudio.Services;
@@ -619,6 +620,115 @@ public sealed class NativeAuthReadinessBootstrapTests
     }
 
     [Fact]
+    public async Task DeleteAccount_ServerAccepts_ClearsOwnerAndCredentialsAndRoutesSignIn()
+    {
+        using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
+        using var serviceScope = fixture.Scope();
+        var (presenter, auth) = AccountPresenter(fixture, serviceScope.ServiceProvider);
+        Assert.Equal(NativePhase.Ready,
+            (await presenter.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        var deletes = 0;
+        auth.DeleteAccount = () => { deletes++; return Task.FromResult(true); };
+
+        var result = await presenter.DeleteAccountAsync();
+
+        Assert.True(result.Deleted);
+        Assert.Equal(1, deletes);
+        Assert.Equal(new NativeAuthState(NativePhase.Ready, NativeDestination.SignIn), result.AuthState);
+        Assert.False(fixture.UserScope.TryGetUserProfileId(out _));
+        Assert.Null(await fixture.SecureStorage.GetAsync(AuthTokenStore.JwtKey));
+        Assert.Equal(string.Empty,
+            fixture.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, ""));
+    }
+
+    [Fact]
+    public async Task DeleteAccount_ServerRefuses_KeepsTheSignedInOwner()
+    {
+        using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
+        using var serviceScope = fixture.Scope();
+        var (presenter, auth) = AccountPresenter(fixture, serviceScope.ServiceProvider);
+        var signedIn = await presenter.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
+        auth.DeleteAccount = () => Task.FromResult(false);
+
+        var result = await presenter.DeleteAccountAsync();
+
+        Assert.False(result.Deleted);
+        Assert.Equal(signedIn, result.AuthState);
+        Assert.True(fixture.UserScope.TryGetUserProfileId(out var owner));
+        Assert.Equal(NativeSliceFixture.UserA, owner);
+        Assert.NotNull(await fixture.SecureStorage.GetAsync(AuthTokenStore.JwtKey));
+        Assert.Null(result.FailureDetailKey);
+    }
+
+    [Theory]
+    [InlineData(AccountDeletionProblem.PartlyRemoved, "Profile_DeletionPartlyRemoved")]
+    [InlineData(AccountDeletionProblem.NothingRemoved, "Profile_DeletionNothingRemoved")]
+    [InlineData("Some reason this client does not know.", null)]
+    public async Task DeleteAccount_ServerRefusesWithDetail_ReturnsTheLocalizedReasonKey(
+        string detail, string? expectedKey)
+    {
+        using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
+        using var serviceScope = fixture.Scope();
+        var (presenter, auth) = AccountPresenter(fixture, serviceScope.ServiceProvider);
+        var signedIn = await presenter.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
+        auth.DeleteAccountOutcome = () => Task.FromResult(new AuthAccountDeletionResult(false, detail));
+
+        var result = await presenter.DeleteAccountAsync();
+
+        Assert.False(result.Deleted);
+        Assert.Equal(signedIn, result.AuthState);
+        Assert.Equal(expectedKey, result.FailureDetailKey);
+        Assert.True(fixture.UserScope.TryGetUserProfileId(out _));
+    }
+
+    [Fact]
+    public async Task ChangePassword_SendsOnlyForTheSignedInOwnerWithAValidPassword()
+    {
+        using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
+        using var serviceScope = fixture.Scope();
+        var (presenter, auth) = AccountPresenter(fixture, serviceScope.ServiceProvider);
+        var sent = new List<(string Current, string New)>();
+        auth.ChangePassword = (current, replacement) =>
+        {
+            sent.Add((current, replacement));
+            return Task.FromResult(replacement == "Changed-Pass1!");
+        };
+
+        Assert.False(await presenter.ChangePasswordAsync("fixture-password", "Changed-Pass1!"));
+        Assert.Empty(sent);
+
+        await presenter.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
+        Assert.False(await presenter.ChangePasswordAsync("fixture-password", "weak"));
+        Assert.False(await presenter.ChangePasswordAsync(string.Empty, "Changed-Pass1!"));
+        Assert.Empty(sent);
+
+        Assert.True(await presenter.ChangePasswordAsync("fixture-password", "Changed-Pass1!"));
+        Assert.False(await presenter.ChangePasswordAsync("wrong-current", "Refused-Pass1!"));
+        Assert.Equal([("fixture-password", "Changed-Pass1!"), ("wrong-current", "Refused-Pass1!")], sent);
+        Assert.Equal(NativeSliceFixture.UserA, presenter.State.UserId);
+    }
+
+    private static (NativeAuthPresenter Presenter, ExpiringAuth Auth) AccountPresenter(
+        NativeSliceFixture fixture, IServiceProvider services)
+    {
+        var auth = new ExpiringAuth(services.GetRequiredService<IAuthService>());
+        return (new NativeAuthPresenter(
+            auth, fixture.Preferences,
+            services.GetRequiredService<UserProfileRepository>(),
+            fixture.UserScope,
+            services.GetRequiredService<IPostLoginRouter>(),
+            services.GetRequiredService<INativeSyncReadiness>(),
+            services.GetRequiredService<NativePendingWrites>(),
+            services.GetRequiredService<NativeResourcePresenter>(),
+            services.GetRequiredService<SkillProfileRepository>(),
+            services.GetRequiredService<ILogger<NativeAuthPresenter>>()), auth);
+    }
+
+    [Fact]
     public async Task CancellationDuringAwaitedSync_RevokesScopeAndAllowsStoredTokenRestart()
     {
         using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
@@ -756,10 +866,17 @@ public sealed class NativeAuthReadinessBootstrapTests
             string email, string password, string displayName) =>
             inner.RegisterAsync(email, password, displayName);
         public Task SignOutAsync() => inner.SignOutAsync();
-        public Task<bool> DeleteAccountAsync() => inner.DeleteAccountAsync();
+        public Func<Task<bool>>? DeleteAccount { get; set; }
+        public Func<string, string, Task<bool>>? ChangePassword { get; set; }
+        public Task<bool> DeleteAccountAsync() =>
+            DeleteAccount?.Invoke() ?? inner.DeleteAccountAsync();
+        public Func<Task<AuthAccountDeletionResult>>? DeleteAccountOutcome { get; set; }
+        public async Task<AuthAccountDeletionResult> DeleteAccountWithOutcomeAsync() =>
+            DeleteAccountOutcome is { } outcome ? await outcome() : new(await DeleteAccountAsync());
         public Task<bool> ChangePasswordAsync(
             string currentPassword, string newPassword) =>
-            inner.ChangePasswordAsync(currentPassword, newPassword);
+            ChangePassword?.Invoke(currentPassword, newPassword)
+            ?? inner.ChangePasswordAsync(currentPassword, newPassword);
         public Task<string?> GetAccessTokenAsync(string[] scopes)
         {
             AccessTokenRequested?.Invoke();

@@ -22,7 +22,7 @@ public partial class SceneImage : ObservableObject
     /// <summary>
     /// The URL prefix of a photo stored as a file on the device that took it. Such a row never
     /// leaves that device: the server has no image storage, so no other client could show it
-    /// (Captain 2026-11-03, phase 3).
+    /// (phase 3).
     /// </summary>
     public const string DevicePhotoScheme = "native-scene-image:";
 

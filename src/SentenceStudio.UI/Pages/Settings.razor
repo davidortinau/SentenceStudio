@@ -328,15 +328,22 @@
         if (!firstRender)
             return;
 
-        jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+        try
+        {
+            jsModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
 
-        // Inside a Blazor circuit the appearance cookie is only reachable through the browser, so
-        // the state may still be the default at this point. Seed it before painting.
-        await ThemeService.EnsureLoadedAsync();
-        fontScale = ThemeService.FontScale;
+            // Inside a Blazor circuit the appearance cookie is only reachable through the browser, so
+            // the state may still be the default at this point. Seed it before painting.
+            await ThemeService.EnsureLoadedAsync();
+            fontScale = ThemeService.FontScale;
 
-        await jsModule.InvokeVoidAsync("setFontScale", fontScale);
-        await jsModule.InvokeVoidAsync("applyTheme", ThemeService.CurrentTheme, ThemeService.CurrentMode);
+            await jsModule.InvokeVoidAsync("setFontScale", fontScale);
+            await jsModule.InvokeVoidAsync("applyTheme", ThemeService.CurrentTheme, ThemeService.CurrentMode);
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
         StateHasChanged();
     }
 
@@ -396,14 +403,28 @@
         fontScale = scale;
         await ThemeService.SetFontScaleAsync(scale);
         if (jsModule != null)
-            await jsModule.InvokeVoidAsync("setFontScale", fontScale);
+        {
+            try
+            {
+                await jsModule.InvokeVoidAsync("setFontScale", fontScale);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
     }
 
     private async Task ApplyThemeToDOM()
     {
         if (jsModule != null)
         {
-            await jsModule.InvokeVoidAsync("applyTheme", ThemeService.CurrentTheme, ThemeService.CurrentMode);
+            try
+            {
+                await jsModule.InvokeVoidAsync("applyTheme", ThemeService.CurrentTheme, ThemeService.CurrentMode);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
         }
     }
 

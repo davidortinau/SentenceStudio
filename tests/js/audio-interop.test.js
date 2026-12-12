@@ -122,6 +122,26 @@ describe('browser audio startup and completion', () => {
     });
 });
 
+describe('browser audio pause', () => {
+    it('keeps the clip and its position through a pause, so the next play goes on from there', async () => {
+        const { interop, players } = createAudioInterop(audio => {
+            audio.paused = false;
+            return Promise.resolve();
+        });
+        await interop.loadFromBase64('SUQz', 'audio/mpeg');
+        await interop.startPlayback(null, 1000);
+
+        interop.pause();
+        interop.seekTo(0.0005);
+
+        assert.equal(players[0].paused, true);
+        assert.equal(players[0].currentTime, 0.0005);
+        assert.equal(await interop.startPlayback(null, 1000), true);
+        assert.equal(players.length, 1);
+        assert.equal(players[0].currentTime, 0.0005);
+    });
+});
+
 describe('browser audio playback rate', () => {
     it('applies a slower rate to the loaded clip and keeps it for playback', async () => {
         const { interop, players } = createAudioInterop(audio => {

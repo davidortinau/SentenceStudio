@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The reviewer's newest recommendation, at the top of a pull request's description.
+"""The reviewer's newest recommendation, at the top of a pull request's description and as a
+label on it.
 
 The Captain, 2026-12-01: "Right now I have to scroll and find the comment with the most current
 recommendation, which is a pain. Instead, I would like that recommendation to be put on the
@@ -11,20 +12,29 @@ It is a fixed script; no model writes the description. It runs on GitHub with Gi
 own token:
   - in the reviewer's workflow, once the review and its check are posted (the job
     "recommendation" in pr-review.md);
-  - when commits are pushed to a pull request, or its description is edited
-    (.github/workflows/pr-recommendation.yml): a recommendation for an older commit is never
+  - when commits are pushed to a pull request, or its description or labels are changed
+    (.github/workflows/pr-recommendation.yml): a recommendation for an older commit is not
     left standing as the current one, and a block that somebody else wrote or removed is put
-    right.
+    right;
+  - for every open pull request every few hours (the same workflow, `--all`): GitHub starts
+    no run of the kind above while a pull request conflicts with its base or its newest
+    commit says "[skip ci]", and gives one from a fork a token that cannot write.
 
 What it says is what the runner says on the status issue (review_of in admin-feedback-pr.py):
 a recommendation is repeated plainly only when the check names the head commit and the
 reviewer's own unedited review of that commit says the same. Anything else is said to be
-unconfirmed. Every open pull request has the block, so the first thing in a description is
-never somebody else's text. The description is still text that a fix session's App can edit,
+unconfirmed. Every open pull request has the block (by the next sweep at the latest), so the
+first thing in a description is not left to somebody else's text. The description is still text that a fix session's App can edit,
 so the check `Merge recommendation` stays the thing to trust; this block is where he reads it
 first.
 
-Usage: admin-feedback-recommendation.py <pull request number> [--head <commit>] [--dry-run]
+The Captain, 2026-12-11: "can the review agent on github label the review outcome on the pr so I
+can see it at a glance from the list of open prs?" The same run sets one label from the block's
+heading (label_for), so the list, the description and the status issue cannot disagree. A label
+is no more to be trusted than the description: a session's App can set one too, and this puts
+it right when GitHub reports the change.
+
+Usage: admin-feedback-recommendation.py (<pull request number> [--head <commit>] | --all) [--dry-run]
 """
 
 import importlib.util
@@ -35,6 +45,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("admin_feedback_pr", HERE / "admin-feedback-pr.py")
@@ -62,6 +73,14 @@ BY_ITSELF = "The reviewer reads a fix session's pull request by itself when the 
 # GitHub can go on showing the commit before a push as the head for a moment.
 HEAD_LOOKS = 5
 HEAD_WAIT = 3
+# One label says what the block's heading says, for the list of pull requests. Every label
+# that starts this way is this script's: one that does not belong is taken off, whoever set it.
+LABEL_PREFIX = "review:"
+LABELS = {"merge": "review:merge", "fix first": "review:fix-first", "your call": "review:your-call"}
+# The reviewer's read of the head commit failed or does not add up: `/review` asks again.
+ASK_AGAIN = "review:ask-again"
+ASK_AGAIN_FOR = ("not reviewed", "unconfirmed")
+NOT_WRITTEN = "not written: "
 
 
 def when(text):
@@ -182,24 +201,57 @@ def splice(body, block):
     return block + newline + newline + rest if rest else block
 
 
+def heading_of(block):
+    """What a block says in its heading: "Merge", "Fix first (2 to fix)", "unconfirmed"."""
+    lines = (block or "").splitlines()
+    return lines[1][len(HEADING):].strip() if len(lines) > 1 and lines[1].startswith(HEADING) else ""
+
+
+def label_for(heading):
+    """The label for a block's heading, or None: a pull request the reviewer has not read, or
+    has not read since the last push, carries no label."""
+    found = PLAIN.match(heading.lower())
+    if found:
+        return LABELS[found.group(1)]
+    return ASK_AGAIN if heading in ASK_AGAIN_FOR else None
+
+
 def read(number):
-    return pr.gh_lines("api", f"repos/{pr.REPO}/pulls/{number}", "--jq", "{state, head: .head.sha, body}")[0]
+    return pr.gh_lines("api", f"repos/{pr.REPO}/pulls/{number}", "--jq",
+                       "{state, head: .head.sha, body, labels: [.labels[].name]}")[0]
 
 
-def write(number, body):
+def send(method, path, payload=None):
     try:
-        done = subprocess.run(["gh", "api", "-X", "PATCH", f"repos/{pr.REPO}/pulls/{number}", "--input", "-",
-                               "--jq", ".number"],
-                              input=json.dumps({"body": body}), capture_output=True, text=True, timeout=pr.GH_SECONDS)
+        done = subprocess.run(["gh", "api", "-X", method, f"repos/{pr.REPO}/{path}",
+                               *(["--input", "-"] if payload is not None else []), "--silent"],
+                              input=json.dumps(payload) if payload is not None else None,
+                              capture_output=True, text=True, timeout=pr.GH_SECONDS)
     except subprocess.TimeoutExpired:
         raise pr.GitHubError(f"gh did not answer in {pr.GH_SECONDS} s")
     if done.returncode != 0:
         raise pr.GitHubError((done.stderr or done.stdout).strip()[:300] or f"gh ended with code {done.returncode}")
 
 
-def bring_up_to_date(number, dry_run=False, expect=None, sleep=time.sleep):
-    """Puts the block right on one pull request. Returns what it did, in a few words.
-    expect: the head the event that started this run named, when there was one."""
+def write(number, body):
+    send("PATCH", f"pulls/{number}", {"body": body})
+
+
+def add_label(number, name):
+    send("POST", f"issues/{number}/labels", {"labels": [name]})
+
+
+def remove_label(number, name):
+    try:
+        send("DELETE", f"issues/{number}/labels/{quote(name, safe='')}")
+    except pr.GitHubError as error:
+        if "(HTTP 404)" not in str(error):  # already off: somebody took it off in the meantime
+            raise
+
+
+def settled(number, expect=None, sleep=time.sleep):
+    """The pull request as it was read last and the block for its head, or the words for why
+    there is nothing to do. expect: the head the event that started this run named."""
     waited = 0
     for _ in range(HEAD_LOOKS + 3):
         seen = read(number)
@@ -217,9 +269,12 @@ def bring_up_to_date(number, dry_run=False, expect=None, sleep=time.sleep):
         # step: an edit that lands between this read and the write below is lost.
         now = read(number)
         if now.get("head") == seen["head"]:
-            break
-    else:
-        return "the head kept moving, left for the next run"
+            return now, block
+    return "the head kept moving, left for the next run"
+
+
+def describe(number, now, block, dry_run=False):
+    """Puts the block right in the description. Returns what it did, in a few words."""
     body = now.get("body") or ""
     new = splice(body, block)
     no_room = len(new) > BODY_LENGTH
@@ -229,17 +284,93 @@ def bring_up_to_date(number, dry_run=False, expect=None, sleep=time.sleep):
         new, block = splice(body, None), ""
     if new == body:
         return "no room for a block, left without one" if no_room else "already right"
-    heading = ("no block, the description has no room for one" if no_room
-               else block.splitlines()[1][len(HEADING):].strip())
+    heading = "no block, the description has no room for one" if no_room else heading_of(block)
     if dry_run:
         return f"would write: {heading}\n{block}".rstrip()
     write(number, new)
     return f"written: {heading}"
 
 
+def label(number, now, block, dry_run=False):
+    """Leaves the pull request with the one label its block's heading calls for, or with none.
+    A label that no longer holds comes off before the one that does goes on. Returns what it
+    did, in a few words."""
+    wanted = label_for(heading_of(block))
+    there = [name for name in now.get("labels") or [] if name.lower().startswith(LABEL_PREFIX)]
+    # GitHub takes "Review:Merge" and "review:merge" for one label.
+    off = [name for name in there if name.lower() != wanted]
+    on = [wanted] if wanted and len(off) == len(there) else []
+    if not off and not on:
+        return "already right"
+    did = ", ".join([f"{name} off" for name in off] + [f"{name} on" for name in on])
+    if dry_run:
+        return f"would set: {did}"
+    for name in off:
+        remove_label(number, name)
+    for name in on:
+        add_label(number, name)
+    return f"set: {did}"
+
+
+def bring_up_to_date(number, dry_run=False, expect=None, sleep=time.sleep):
+    """Puts the block and the label right on one pull request. Returns what it did to each, in
+    a few words. One that GitHub refused does not stop the other: its words say "not written".
+    expect: the head the event that started this run named, when there was one."""
+    found = settled(number, expect, sleep)
+    if isinstance(found, str):
+        return found, found
+    now, block = found
+    did = []
+    for step in (describe, label):
+        try:
+            did.append(step(number, now, block, dry_run))
+        except pr.GitHubError as error:
+            did.append(f"{NOT_WRITTEN}{error}")
+    return tuple(did)
+
+
+def one(number, dry_run=False, expect=None):
+    """Brings one pull request up to date and says what was done. Returns 1 when GitHub refused
+    any of it."""
+    try:
+        described, labelled = bring_up_to_date(number, dry_run, expect)
+    except pr.GitHubError as error:
+        print(f"RECOMMENDATION: pull request #{number}: {NOT_WRITTEN}{error}", file=sys.stderr)
+        return 1
+    failed = 0
+    for what, did in (("RECOMMENDATION", described), ("LABEL", labelled)):
+        refused = did.startswith(NOT_WRITTEN)
+        print(f"{what}: pull request #{number}: {did}", file=sys.stderr if refused else sys.stdout)
+        failed = failed or int(refused)
+    return failed
+
+
+def open_pull_requests():
+    return pr.gh_lines("api", f"repos/{pr.REPO}/pulls?state=open&per_page=100", "--paginate", "--jq", ".[].number")
+
+
+def sweep(dry_run=False):
+    """Every open pull request, one after the other. One that GitHub refused does not stop the
+    rest."""
+    try:
+        numbers = open_pull_requests()
+    except pr.GitHubError as error:
+        print(f"RECOMMENDATION: the open pull requests could not be listed: {error}", file=sys.stderr)
+        return 1
+    failed = 0
+    for number in numbers:
+        # What review_of remembers of one commit's checks is not the next pull request's.
+        pr.SEEN_REVIEWS.clear()
+        failed = one(int(number), dry_run) or failed
+    print(f"RECOMMENDATION: {len(numbers)} open pull requests looked at")
+    return failed
+
+
 def main(args):
     dry_run = "--dry-run" in args
     args = [arg for arg in args if arg != "--dry-run"]
+    if args == ["--all"]:
+        return sweep(dry_run)
     expect = None
     if "--head" in args:
         at = args.index("--head")
@@ -250,12 +381,7 @@ def main(args):
     if len(args) != 1 or not re.fullmatch(r"[0-9]{1,7}", args[0]):
         print(__doc__.strip().splitlines()[-1], file=sys.stderr)
         return 2
-    try:
-        print(f"RECOMMENDATION: pull request #{args[0]}: {bring_up_to_date(int(args[0]), dry_run, expect)}")
-    except pr.GitHubError as error:
-        print(f"RECOMMENDATION: pull request #{args[0]}: not written: {error}", file=sys.stderr)
-        return 1
-    return 0
+    return one(int(args[0]), dry_run, expect)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ namespace SentenceStudio.Contracts.Coach.Intent;
 /// The application, not the model, decides if a write occurs.
 /// The zero value is NoChange. An unset value never changes the plan.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachIntentKind>))]
 public enum CoachIntentKind
 {
     /// <summary>Nothing to change and nothing to answer, or a topical vocabulary review request.</summary>
@@ -57,7 +57,7 @@ public enum CoachIntentKind
 /// How clear the learner answer to a suggestion is.
 /// The zero value is NotApplicable. An unset value never changes the plan.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachAcceptanceState>))]
 public enum CoachAcceptanceState
 {
     /// <summary>The turn does not answer a suggestion.</summary>

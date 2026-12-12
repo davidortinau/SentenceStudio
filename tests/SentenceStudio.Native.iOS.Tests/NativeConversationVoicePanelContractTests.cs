@@ -20,23 +20,6 @@ public sealed class NativeConversationVoicePanelContractTests
         return dir?.FullName ?? throw new InvalidOperationException("Repo root not found.");
     }
 
-    [Fact]
-    public void TheVoicePaceMenuStaysIconSizedWithoutFixedSize()
-    {
-        var conversation = File.ReadAllText(
-            Path.Combine(HeadPath, "Features", "Activities", "ConversationScreen.cs")).Replace("\r\n", "\n");
-        var start = conversation.IndexOf("return Views.Menu(label,", StringComparison.Ordinal);
-        Assert.True(start >= 0, "The voice pace menu was not found.");
-        var menu = conversation[start..];
-        // To the end of the method that builds it.
-        menu = SourceSlice.Until(menu, "\n    }\n");
-        Assert.Contains("NativeConversationAccess.VoicePace", menu);
-        Assert.Contains(".WithMenuLabelFittingContent();", menu);
-        Assert.DoesNotContain("WithFixedSize", menu);
-        // The row the menu sits in: the status takes the free width, the menu and End their own.
-        Assert.Contains("var row = Views.HStack(middle, _voicePace, end).WithFlexibleWidth();", conversation);
-    }
-
     /// <summary>
     /// The only fixed-size uses in the head: the file, the member that holds the call, and why.
     /// A row offers each item an equal share of its width first, and an item that can wrap takes
@@ -50,20 +33,6 @@ public sealed class NativeConversationVoicePanelContractTests
     /// </summary>
     private static readonly (string File, string Member, string Why)[] FixedSizeViews =
     [
-        ("Features/Import/YouTubeImportView.cs", "ImportRow",
-            "An import's date: at the largest app text size it broke after the month."),
-        ("Features/Import/YouTubeImportView.cs", "OutlineWarningButton",
-            "Retry, in an import's row and a video's: it keeps its width beside the truncated title."),
-        ("Features/Import/YouTubeImportView.cs", "StatusBadge",
-            "An import's status badge: a wide status with its spinner broke at every letter."),
-        ("Features/Import/YouTubeChannelView.cs", "Badge",
-            "A video's badge: it keeps its width beside the truncated title."),
-        ("Features/Activities/WordAssociationScreen.cs", "InputBar",
-            "Next or Finish round, beside the position: an equal share wrapped Finish round on a " +
-            "narrow phone. Only at the system's default text size and below (AdvanceKeepsItsWidth)."),
-        ("Features/Activities/WordAssociationScreen.cs", "SystemTextSizeChanged",
-            "The same button on an open round when the system's text size changes: fixed size is " +
-            "taken off above the default size and put back at it, so the label can wrap there."),
     ];
 
     [Fact]

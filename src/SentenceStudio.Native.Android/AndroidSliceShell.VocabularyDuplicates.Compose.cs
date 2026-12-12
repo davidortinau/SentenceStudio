@@ -15,7 +15,7 @@ internal sealed partial class AndroidSliceShell
     private const string VocabularyWordMenu = "vocabulary.edit.more";
 
     /// <summary>
-    /// Captain 2026-11-10 (as iOS): one Save, a plain text action at every width, then the
+    /// As on iOS: one Save, a plain text action at every width, then the
     /// overflow menu with Find Duplicates and Delete (no second Save, none under the cards).
     /// </summary>
     private ComposableNode VocabularyWordActions(VocabularyBrowser vocabulary,
@@ -381,7 +381,7 @@ internal sealed partial class AndroidSliceShell
                         .Semantics(semantics => semantics.ContentDescription(spoken)),
                 });
             row.Add(new Box { Modifier.Weight(1f), VocabularyDuplicateCopy(panel, group, word, keeper, palette) });
-            // Captain 2026-11-14: "go directly to a vocabulary word so that I can modify the
+            // "go directly to a vocabulary word so that I can modify the
             // entry". The editor opens over this page; Back or Save returns to it.
             var editLabel = Localize("Vocabulary_DuplicatesEdit");
             var edit = new TextButton(() => RunMoreOnUi(() => vocabulary.OpenWordAsync(wordId)),
@@ -393,7 +393,7 @@ internal sealed partial class AndroidSliceShell
             };
             edit.Add(new Text(editLabel) { Color = palette.Primary });
             var actions = new Column(Arrangement.SpacedBy(2)) { edit };
-            // Keep This (Captain 2026-11-14, 빠르다): any other copy no one else uses can be the keeper.
+            // Keep This (빠르다): any other copy no one else uses can be the keeper.
             if (wordId != keeper && !word.UsedByOthers)
             {
                 var keepLabel = Localize("Vocabulary_DuplicatesKeepThis");

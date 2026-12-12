@@ -35,7 +35,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// have to be the term itself, which is the thing being refused.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachHintKind>))]
 [WireEnumFallback(nameof(CoachHintKind.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client renders the rung as an unavailable hint "
     + "rather than guessing how much help it gives. Guessing high would show a learner more "
@@ -302,7 +302,7 @@ public sealed class CoachLimitationDto
 /// one. Every member names something the learner can undo — that is the bar for appearing here at
 /// all, and it is what makes offering an alternative a smaller act than the refusal it follows.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachAlternativeCode>))]
 [WireEnumFallback(nameof(CoachAlternativeCode.Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value and the client drops the alternative rather than "
     + "rendering a suggestion it cannot name. Showing an unlabelled option next to a refusal would "

@@ -76,10 +76,17 @@
             return;
         }
 
-        module = await JS.InvokeAsync<IJSObjectReference>(
-            "import", "./_content/SentenceStudio.UI/js/app.js");
-        selfRef = DotNetObjectReference.Create(this);
-        viewportWidth = await module.InvokeAsync<int>("observeViewport", selfRef);
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/SentenceStudio.UI/js/app.js");
+            selfRef = DotNetObjectReference.Create(this);
+            viewportWidth = await module.InvokeAsync<int>("observeViewport", selfRef);
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
 
         // Now that a circuit exists, adopt whatever the URL asks for.
         await SyncFromUriAsync();

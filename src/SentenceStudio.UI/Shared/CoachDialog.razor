@@ -57,8 +57,15 @@
     {
         if (firstRender)
         {
-            module = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "./_content/SentenceStudio.UI/js/app.js");
+            try
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>(
+                    "import", "./_content/SentenceStudio.UI/js/app.js");
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
             selfRef = DotNetObjectReference.Create(this);
         }
 
@@ -69,13 +76,19 @@
 
         wasVisible = IsVisible;
 
-        if (IsVisible)
+        try
         {
-            await module.InvokeVoidAsync("openCoachModal", Id, selfRef);
+            if (IsVisible)
+            {
+                await module.InvokeVoidAsync("openCoachModal", Id, selfRef);
+            }
+            else
+            {
+                await module.InvokeVoidAsync("closeCoachModal", Id);
+            }
         }
-        else
+        catch (JSDisconnectedException)
         {
-            await module.InvokeVoidAsync("closeCoachModal", Id);
         }
     }
 

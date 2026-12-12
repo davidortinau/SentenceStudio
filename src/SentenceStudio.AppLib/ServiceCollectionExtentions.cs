@@ -57,8 +57,8 @@ public static class ServiceCollectionExtentions
     }
 
     /// <summary>
-    /// Owner-checked sync for a head with one database for every account (the MAUI heads,
-    /// Captain 2026-11-04, decision 1). Call after <see cref="AddSyncServices"/>. Every sync
+    /// Owner-checked sync for a head with one database for every account (the MAUI
+    /// heads). Call after <see cref="AddSyncServices"/>. Every sync
     /// request carries the signed-in learner's verified owner header (none is sent without
     /// one); uploads keep device-only rows and other learners' rows on the device
     /// (<see cref="OwnerCheckedSyncProvider"/>); newly synced tables queue and re-request the

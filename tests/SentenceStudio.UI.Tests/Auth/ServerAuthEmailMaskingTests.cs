@@ -83,10 +83,9 @@ public class ServerAuthEmailMaskingTests
     }
 
     [Fact]
-    public void It_matches_the_convention_the_data_recovery_path_already_uses()
+    public void It_keeps_three_characters_then_the_domain()
     {
-        // Same shape as DataRecoveryService.MaskEmail — three characters, then the domain — so an
-        // operator reading either log does not have to learn two conventions.
+        // One shape in every log, so an operator does not have to learn two conventions.
         ServerAuthLogRedaction.MaskEmail("davidortinau@ortinau.com").Should().Be("dav***@ortinau.com");
     }
 }
