@@ -2,6 +2,7 @@ using CoreFoundation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Services;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.iOS.App;
@@ -173,23 +174,35 @@ internal sealed partial class AppController
         if (card.Activity != PlanActivityType.VocabularyReview)
         {
             if (ActivityPages.Supports(card.Activity))
-                Run(() => OpenActivityCardAsync(cardId));
+            {
+                Run(() => OpenActivityCardAsync(card));
+            }
             return;
         }
         Run(async () =>
         {
-            var launch = await _dashboard.SelectAssignedQuizAsync(cardId, _lifetime.Token);
-            if (launch is null)
+            var result = await _dashboard.OpenQuizCardAsync(card, OpenQuizPageAsync, () =>
             {
-                Dashboard = Dashboard with {
-                    Phase = NativePhase.Error, ErrorKey = NativeText.QuizUnavailable };
-                return;
-            }
-            await StartQuizAsync(launch);
+                CloseQuiz();
+                Publish();
+            }, _lifetime.Token);
+            if (result.Recovered is { } recovered)
+                Dashboard = recovered;
+            else if (result.Opened is { } opened)
+                SetQuiz(opened);
         });
     }
 
-    private async Task StartQuizAsync(NativeQuizLaunch launch)
+    private async Task StartQuizAsync(NativeQuizLaunch launch) => SetQuiz(await OpenQuizPageAsync(launch));
+
+    /// <summary>Opens the quiz page and returns its first state; the caller decides whether to show it.</summary>
+    private async Task<NativeQuizState> OpenQuizPageAsync(NativeQuizLaunch launch)
+    {
+        PrepareQuizPage(launch);
+        return await _quiz!.OpenAsync(launch, _lifetime.Token);
+    }
+
+    private void PrepareQuizPage(NativeQuizLaunch launch)
     {
         CancelQuizTimers();
         _quiz?.Dispose();
@@ -199,7 +212,6 @@ internal sealed partial class AppController
         Quiz = new(NativePhase.Loading, NativeDestination.VocabularyQuiz);
         _logger?.LogInformation("NEXT_QUIZ opening.");
         Publish();
-        SetQuiz(await _quiz.OpenAsync(launch, _lifetime.Token));
     }
 
     internal void ChangeQuizAnswer(string value)

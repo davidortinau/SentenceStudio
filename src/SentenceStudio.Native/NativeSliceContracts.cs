@@ -63,6 +63,7 @@ public static class NativeText
     public const string QuizFreshWords = "VocabQuiz_FreshWords";
     public const string QuizNoFreshWords = "VocabQuiz_NoFreshWords";
     public const string QuizUnavailable = "VocabQuiz_LaunchUnavailable";
+    public const string CardRefused = "NativeDashboard_CardRefused";
     public const string Resume = "VocabQuiz_Resume";
     public const string StartFresh = "VocabQuiz_StartFresh";
     public const string ResumeUnavailable = "VocabQuiz_ResumeUnavailable";
@@ -227,6 +228,13 @@ public sealed record NativeChooseOwnState(
     bool ShowAllActivities = false,
     string? ErrorKey = null);
 
+/// <summary>What opening a quiz plan card came to: the opened page's state, or, when the card was refused, the reloaded plan.</summary>
+public sealed record NativePlanCardOpen<T>(T? Opened, NativeDashboardState? Recovered) where T : class;
+
+/// <summary>An activity plan card's launch and the owner it was made for, or the reloaded plan when it was refused.</summary>
+public sealed record NativeActivityCardLaunch(
+    string LaunchOwner, NativeActivityLaunch? Launch, NativeDashboardState? Recovered);
+
 public sealed record NativeDashboardState(
     NativePhase Phase,
     DateOnly? PlanDate = null,
@@ -260,6 +268,11 @@ public sealed record NativeDashboardState(
     /// <summary>The owner's current profile name, read on every load (source WelcomeMessage).</summary>
     public string? ProfileName { get; init; }
     public NativeChooseOwnState? ChooseOwn { get; init; }
+    /// <summary>
+    /// The plan card that could not be opened, set on a reloaded, ready plan so the screen says
+    /// so above the cards instead of replacing them with an error.
+    /// </summary>
+    public NativePlanCard? RefusedCard { get; init; }
 
     public ImmutableArray<TagInsightDto> StrugglingCategories =>
         Narrative?.VocabInsight?.StrugglingCategories

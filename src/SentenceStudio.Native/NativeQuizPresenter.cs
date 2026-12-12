@@ -214,15 +214,15 @@ public sealed partial class NativeQuizPresenter(
                 || launch.PlanItemId is null
                 || launch.PlanItemId.Length > 0
                     && string.IsNullOrWhiteSpace(launch.PlanItemId))
-                return RefuseLaunch();
+                return RefuseLaunch("the active owner changed, or the launch names no plan item");
 
             var direct = launch.PlanItemId.Length == 0;
             if (direct && launch.IsRepractice)
-                return RefuseLaunch();
+                return RefuseLaunch("a quiz outside the plan cannot be a repractice");
             using (var lease = plans.ForOwner(launch.UserId))
             {
                 if (lease.LocalDate != launch.PlanDate)
-                    return RefuseLaunch();
+                    return RefuseLaunch("the launch is for another day than today");
                 if (!direct)
                 {
                     var plan = await lease.Service.GetTodayAsync(cancellationToken);
@@ -242,7 +242,11 @@ public sealed partial class NativeQuizPresenter(
                             resourceIds.SingleOrDefault(), StringComparison.Ordinal)
                         || !string.Equals(card.SkillId, launch.SkillId,
                             StringComparison.Ordinal))
-                        return RefuseLaunch();
+                        return RefuseLaunch(plan is null || plan.GeneratedForDate != launch.PlanDate
+                            ? "today's plan is not the one the card was launched from"
+                            : card is null
+                                ? "the card is no longer in today's plan"
+                                : "the card's words, resource, skill or completion changed since it was launched");
 
                     _planItemRowId = await lease.Database.DailyPlanCompletions.AsNoTracking()
                         .Where(row => row.UserProfileId == launch.UserId
@@ -252,7 +256,7 @@ public sealed partial class NativeQuizPresenter(
                         .Select(row => row.Id)
                         .SingleOrDefaultAsync(cancellationToken);
                     if (string.IsNullOrWhiteSpace(_planItemRowId))
-                        return RefuseLaunch();
+                        return RefuseLaunch("the card's plan row is missing or archived");
                 }
             }
 
@@ -269,15 +273,20 @@ public sealed partial class NativeQuizPresenter(
                             != launch.FocusVocabularyIds.Length
                     || route.Resources.Count != (launch.ResourceIds.IsDefault
                         ? 0 : launch.ResourceIds.Length)))
-                return RefuseLaunch();
+                return RefuseLaunch(!route.IsValid
+                    ? "the launch's skill or resource was rejected (archived or not the owner's)"
+                    : !HasOwner(launch.UserId)
+                        ? "the active owner changed while the route was checked"
+                        : "the launch repeats or lacks a resource or focus word");
 
             _profile = await profiles.GetByIdAsync(launch.UserId, cancellationToken);
             if (_profile is null || !HasOwner(launch.UserId))
-                return RefuseLaunch();
+                return RefuseLaunch(_profile is null
+                    ? "the owner has no profile" : "the active owner changed while the profile loaded");
 
             _reachableWords = await resources.GetAllVocabularyWordsWithResourcesAsync(launch.UserId);
             if (!HasOwner(launch.UserId))
-                return RefuseLaunch();
+                return RefuseLaunch("the active owner changed while the words loaded");
 
             var focus = FocusVocabularySelection.NormalizeFocusVocabularyIds(
                 launch.FocusVocabularyIds.IsDefault ? [] : launch.FocusVocabularyIds);
@@ -300,7 +309,7 @@ public sealed partial class NativeQuizPresenter(
                 // recorded, is left out and the others are asked (issue 529: one such word
                 // refused the whole card, and the next day's card held it again).
                 if (direct)
-                    return RefuseLaunch();
+                    return RefuseLaunch("a focus word of the launch cannot be asked");
                 logger.LogWarning(
                     "Native quiz left out {Count} plan focus word(s) that can no longer be asked.",
                     focus.Count - selected.Count);
@@ -319,7 +328,9 @@ public sealed partial class NativeQuizPresenter(
                     selected.Select(word => word.Id).ToArray(),
                     cancellationToken);
                 if (verified is null || !HasOwner(launch.UserId))
-                    return RefuseLaunch();
+                    return RefuseLaunch(verified is null
+                        ? "the plan item did not validate against the owner's plan"
+                        : "the active owner changed while the plan item validated");
             }
 
             _launch = launch;
@@ -783,9 +794,10 @@ public sealed partial class NativeQuizPresenter(
         _stateOwner = null;
     }
 
-    private NativeQuizState RefuseLaunch()
+    private NativeQuizState RefuseLaunch(
+        string reason = "a missing, stale, or mismatched owner/plan context")
     {
-        logger.LogWarning("Native quiz refused a missing, stale, or mismatched owner/plan context.");
+        logger.LogWarning("Native quiz refused the launch: {Reason}.", reason);
         _clock.Discard();
         media.StopPlayback();
         _launch = null;
