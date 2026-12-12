@@ -216,8 +216,7 @@ else if (currentItem != null)
             @if (sentenceShortcutResults.Any())
             {
                 <div class="alert @(sentenceShortcutSuccessCount > 0 ? "alert-success" : "alert-warning") py-2">
-                    <strong>@sentenceShortcutSuccessCount of @sentenceShortcutResults.Count</strong> sentence(s) counted toward mastery for
-                    <strong>@currentItem.Word.TargetLanguageTerm</strong>.
+                    @Localize.Get("NativeVocabQuiz_SentenceResults", sentenceShortcutSuccessCount, sentenceShortcutResults.Count, currentItem.Word.TargetLanguageTerm)
                 </div>
 
                 @foreach (var result in sentenceShortcutResults)
@@ -235,7 +234,7 @@ else if (currentItem != null)
                                         <span class="badge @(result.UsageCorrect ? "bg-success" : "bg-warning text-dark")">
                                             @(result.UsageCorrect ? Localize["VocabQuiz_CountsTowardMastery"] : Localize["VocabQuiz_NeedsAnotherTry"])
                                         </span>
-                                        <span class="ss-caption1 text-secondary-ss">@((int)result.Accuracy)% accuracy • @((int)result.Fluency)% fluency</span>
+                                        <span class="ss-caption1 text-secondary-ss">@Localize["Common_Accuracy"]: @((int)result.Accuracy)% · @Localize["Writing_Fluency"]: @((int)result.Fluency)%</span>
                                     }
                                 </div>
                                 <p class="ss-body1 mb-1">@result.Sentence</p>
