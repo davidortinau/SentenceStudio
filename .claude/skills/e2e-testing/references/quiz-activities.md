@@ -152,7 +152,7 @@ Setting: Quiz settings, "Hide answer choices until I tap Show answers"
 |-----------|---------------------|--------------------|----------|
 | TargetToNative | target prompt (text and/or audio), option tiles empty and hidden from VoiceOver | native options | Learner recalls the meaning of the target word, then recognizes it; a tile tap shows the options and never grades |
 | NativeToTarget, written choices (answer audio off) | native prompt, option tiles empty | target options written | Learner recalls the target form before seeing it; the written target form is on screen once shown and colored in feedback |
-| NativeToTarget, audio choices (answer audio playable) | native prompt, tiles empty, Play refused | letters A-D with Play, as without the setting (AF-Q03) | Learner recalls, then hears the target forms; feedback marks the correct letter, the options stay playable and the target form is not written |
+| NativeToTarget, audio choices (answer audio playable) | native prompt, tiles empty, Play refused | letters A-D with Play, as without the setting (AF-Q03) | Learner recalls, then hears the target forms; feedback writes the target answer above the letters (`native.quiz.correct-answer`), marks the correct letter and keeps the options playable |
 | NativeToTarget, answer audio failed | native prompt, tiles empty | target options written (text fallback) | As written choices |
 | Mixed | per turn as above | per turn | Each question starts hidden again |
 

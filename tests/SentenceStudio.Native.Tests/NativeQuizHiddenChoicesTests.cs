@@ -88,11 +88,11 @@ public sealed class NativeQuizHiddenChoicesTests
     }
 
     [Fact]
-    public async Task AudioChoices_HiddenRefusePlayback_ShownPlayTarget_FeedbackKeepsPlay()
+    public async Task AudioChoices_HiddenRefusePlayback_ShownPlayTarget_FeedbackWritesTargetAndKeepsPlay()
     {
         // Native prompt with playable answer audio: once shown, the tiles are letters with Play,
-        // as before this setting (AF-Q03); after the grade the correct letter is marked and every
-        // option can still be played.
+        // as before this setting (AF-Q03); after the grade the target answer is written, the
+        // correct letter is marked and every option can still be played.
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         fixture.QuizPreferences.DisplayDirection = "NativeToTarget";
@@ -127,6 +127,10 @@ public sealed class NativeQuizHiddenChoicesTests
         Assert.Equal(NativePhase.Feedback, feedback.Phase);
         Assert.False(feedback.ChoicesHidden);
         Assert.True(feedback.CanPlayAnswerAudio);
+        Assert.False(string.IsNullOrWhiteSpace(feedback.CorrectAnswerAfterGrading));
+        Assert.Contains(shown.Choices, choice => choice.Text == feedback.CorrectAnswerAfterGrading);
+        Assert.Equal(feedback.AnswerWasCorrect == true,
+            shown.Choices[0].Text == feedback.CorrectAnswerAfterGrading);
         var replayed = await quiz.PlayAnswerChoiceAsync(0, feedback.TurnId!);
         Assert.Equal(NativePhase.Feedback, replayed.Phase);
         Assert.Equal(shown.Choices[0].Text, fixture.Media.Played[^1].Text);
