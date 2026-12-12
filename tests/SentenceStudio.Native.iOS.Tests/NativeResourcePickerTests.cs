@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using SentenceStudio.Common;
-using SentenceStudio.Native.iOS.Features.LearningResources;
+using SentenceStudio.Native.iOS.Views.Library;
 
 namespace SentenceStudio.Native.iOS.Tests;
 
