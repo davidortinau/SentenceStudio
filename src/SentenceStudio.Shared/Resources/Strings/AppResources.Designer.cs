@@ -4279,6 +4279,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Opening it shows the answer.
+        /// </summary>
+        internal static string Coach_WordList_AnswerHidden {
+            get {
+                return ResourceManager.GetString("Coach_WordList_AnswerHidden", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0}% mastery.
         /// </summary>
         internal static string Coach_WordList_Mastery {

@@ -426,10 +426,14 @@ internal sealed class SamComponent(AppController controller) : Component
                 ? Format("Coach_WordList_Mastery", percent)
                 : Text("Coach_WordList_NotPractised");
             var wordId = row.WordId;
+            // The server leaves the meaning out of a word whose answer the learner's screen is
+            // hiding (and the word too when the prompt is audio or a photo); the tap shows it.
+            var target = string.IsNullOrEmpty(row.TargetTerm) ? Text("Coach_WordList_Word") : row.TargetTerm;
+            var native = string.IsNullOrEmpty(row.NativeTerm) ? Text("Coach_WordList_AnswerHidden") : row.NativeTerm;
             rows.Add(new ActionButton(rowId)
             {
                 Style = "plain",
-                AccessibilityText = $"{row.TargetTerm}, {row.NativeTerm}, {mastery}",
+                AccessibilityText = $"{target}, {native}, {mastery}",
                 MinHeight = LayoutMetrics.MinimumTouchHeight,
                 FlexibleWidth = true,
                 Action = () => controller.SamAct(sam => sam.OpenListedWord(wordId)),
@@ -451,8 +455,8 @@ internal sealed class SamComponent(AppController controller) : Component
                                 FrameAlignment = "leading",
                                 Children =
                                 [
-                                    style.Text(rowId + ".target", row.TargetTerm, TextRole.Body2Strong, lineLimit: 1),
-                                    style.Text(rowId + ".native", row.NativeTerm, TextRole.Caption1,
+                                    style.Text(rowId + ".target", target, TextRole.Body2Strong, lineLimit: 1),
+                                    style.Text(rowId + ".native", native, TextRole.Caption1,
                                         AppTextTone.Secondary, lineLimit: 1),
                                 ],
                             },

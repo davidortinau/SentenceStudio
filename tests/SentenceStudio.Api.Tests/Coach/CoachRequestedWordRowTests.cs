@@ -100,7 +100,8 @@ public class CoachRequestedWordRowTests
         detail.OpenRow.Should().Contain("shows one row");
     }
 
-    private static CoachClientScreenContext Screen(string screenId, string? hiddenWordId = null, string platform = "ios") => new()
+    private static CoachClientScreenContext Screen(
+        string screenId, string? hiddenWordId = null, string platform = "ios", string? label = "사과") => new()
     {
         ScreenId = screenId,
         Platform = platform,
@@ -109,13 +110,13 @@ public class CoachRequestedWordRowTests
             ? []
             : [new CoachClientScreenItem
             {
-                Kind = CoachClientScreenItemKinds.VocabularyWord, Id = hiddenWordId, Label = "사과", Focus = true
+                Kind = CoachClientScreenItemKinds.VocabularyWord, Id = hiddenWordId, Label = label, Focus = true
             }]
     };
 
     [Theory]
-    [InlineData("ios", "native.vocabulary-quiz", true, "once they have answered")]
     [InlineData("android", "native.vocabulary-quiz", true, "once they have answered")]
+    [InlineData("web", "quiz", true, "once they have answered")]
     [InlineData("android", "native.vocabulary-quiz", false, "when they have finished")]
     [InlineData("android", "native.activity", false, "when they have finished")]
     public async Task A_screen_that_rules_the_row_out_leaves_no_row_and_tells_Sam_where_to_send_the_learner(
@@ -153,6 +154,41 @@ public class CoachRequestedWordRowTests
         fixture.Turn.ReadWord.Should().NotBeNull();
         fixture.Turn.ReadWord!.WordId.Should().Be(word.Id);
         detail.OpenRow.Should().Contain("shows one row");
+    }
+
+    [Theory]
+    [InlineData("사과")]
+    [InlineData(null)]
+    public async Task On_iOS_a_word_whose_answer_the_quiz_hides_gets_a_row_that_leaves_the_answer_out(string? shownOnScreen)
+    {
+        // Review of pull request 764: the learner asked to open the word their unanswered iOS quiz
+        // is on. The Study tab keeps the quiz while the Library tab opens the word, so the row is
+        // offered; it carries only what the screen already shows (nothing for an audio or photo
+        // prompt) and no meaning, and the learner's tap is the confirmation.
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA);
+        var word = fixture.SeedWord("사과", "apple");
+        fixture.SeedProgress(CoachToolTestFixture.UserA, word.Id, masteryScore: 0.42f, totalAttempts: 10, correctAttempts: 7);
+        fixture.Turn.ClientScreen = Screen("native.vocabulary-quiz", word.Id, label: shownOnScreen);
+
+        var detail = await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
+
+        detail.OpenRow.Should().Contain("shows one row").And.Contain("leaves the answer out")
+            .And.Contain("Do not say the answer");
+        var read = fixture.Turn.ReadWord;
+        read.Should().BeEquivalentTo(new PlanVocabularyEntry(word.Id, shownOnScreen ?? "", "", 42, null));
+
+        // Through the completed turn: the row under the reply opens the word and shows no answer.
+        var writeTurn = new CoachWriteTurnScope();
+        var response = await TurnAsync(writeTurn, "open the vocabulary entry for this word",
+            () => writeTurn.ReadWord = read);
+        var row = response.WordList!.Rows.Should().ContainSingle().Subject;
+        row.NativeTerm.Should().BeEmpty("the quiz is still asking for it");
+        row.TargetTerm.Should().Be(shownOnScreen ?? "");
+        row.TargetTerm.Should().NotBe(shownOnScreen is null ? "사과" : "apple");
+        row.Destination.Should().BeEquivalentTo(CoachRouteCatalog.Build(
+            CoachRouteName.Vocabulary,
+            [new CoachRouteParameterDto(CoachRouteParameterKey.VocabularyWordId, word.Id)]));
     }
 
     [Fact]

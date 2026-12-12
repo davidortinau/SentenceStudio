@@ -269,7 +269,8 @@ public static class CoachInstructions
           word"), call get_vocabulary_word_detail for it (list_user_vocabularies first when you
           do not have its identifier). The result's openRow says whether the app shows one row under
           your reply that opens the word's page: when it does, say in one sentence that the row
-          below opens it; when it does not, follow what it says and never mention a row. You
+          below opens it, keeping to anything else openRow says; when it does not, follow what it
+          says and never mention a row. You
           cannot open a screen yourself: never say you opened, took them to or navigated to
           anything.
         - Never repeat their diary, their saved conversations, or anything about their account.

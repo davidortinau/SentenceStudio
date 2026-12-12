@@ -39,23 +39,56 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
 
     /// <summary>
     /// Why the app will not put a row that opens this word under the reply, or null when it will.
-    /// The row shows both sides of the word, so it is not offered while the learner's screen keeps
-    /// this word's answer hidden. On Android a running quiz or activity is the whole screen and
-    /// leaving it would lose the learner's place, so its row would open nothing; on iOS the quiz or
-    /// activity stays on the Study tab while the Library tab opens the word (issue 755). Sam is
-    /// told, so it never promises a row that is not there.
+    /// On iOS the quiz or activity stays on the Study tab while the Library tab opens the word, so
+    /// the row loses nothing there, even while the screen hides this word's answer: that row leaves
+    /// the answer out (<see cref="AnswerHidden"/>) and the learner's tap is the confirmation
+    /// (issue 755). Elsewhere a running quiz or activity is the whole screen and leaving it would
+    /// lose the learner's place, and a row would show both sides of a hidden word, so there is
+    /// none. Sam is told, so it never promises a row that is not there.
     /// </summary>
     internal static string? WhyNoRow(CoachClientScreenContext? screen, string wordId)
     {
-        if (PlanVocabularyTool.HiddenOnScreen(screen).Contains(wordId))
+        if (IsIos(screen))
+            return null;
+        if (AnswerHidden(screen, wordId))
             return "No row is shown: the learner's screen is keeping this word's answer hidden. Do not mention a row. "
                 + "Say the word can be opened from the Library once they have answered.";
-        if (screen?.ScreenId is NativeQuizScreenId or NativeActivityScreenId
-            && !string.Equals(screen.Platform, "ios", StringComparison.OrdinalIgnoreCase))
+        if (screen?.ScreenId is NativeQuizScreenId or NativeActivityScreenId)
             return "No row is shown: a quiz or activity is running and leaving it would lose their place. Do not mention a row. "
                 + "Say the word can be opened from the Library when they have finished.";
         return null;
     }
+
+    /// <summary>Whether the learner's screen is keeping this word's answer hidden right now.</summary>
+    internal static bool AnswerHidden(CoachClientScreenContext? screen, string wordId) =>
+        PlanVocabularyTool.HiddenOnScreen(screen).Contains(wordId);
+
+    private static bool IsIos(CoachClientScreenContext? screen) =>
+        string.Equals(screen?.Platform, "ios", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The row for a word whose answer the screen hides: only what the screen already shows for it
+    /// (which side that is depends on the prompt, so neither term is taken from the word), and no
+    /// meaning. The app says that opening it shows the answer.
+    /// </summary>
+    private static PlanVocabularyEntry HiddenAnswerRow(CoachClientScreenContext? screen, string wordId, int? masteryPct)
+    {
+        var shown = screen?.Items?
+            .FirstOrDefault(item => item is not null
+                && item.Kind == CoachClientScreenItemKinds.VocabularyWord
+                && string.Equals(item.Id?.Trim(), wordId, StringComparison.Ordinal))?.Label;
+        return new PlanVocabularyEntry(
+            wordId,
+            string.IsNullOrWhiteSpace(shown) ? string.Empty : SanitizeMetadata(shown, MaxTermLength),
+            NativeTerm: string.Empty,
+            masteryPct,
+            DaysSinceLastPractice: null);
+    }
+
+    private const string HiddenAnswerRowNote =
+        "The app shows one row under your reply that opens this word's page. The learner's screen is keeping this word's "
+        + "answer hidden, so the row leaves the answer out and tells them that opening it shows the answer, and their quiz "
+        + "or activity waits where it is. Do not say the answer or the meaning unless they ask for it.";
 
     private const string NativeQuizScreenId = "native.vocabulary-quiz";
     private const string NativeActivityScreenId = "native.activity";
@@ -79,13 +112,15 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
             var targetTerm = SanitizeMetadata(row.TargetLanguageTerm, MaxTermLength);
             var nativeTerm = SanitizeMetadata(row.NativeLanguageTerm, MaxTermLength);
             var hasProgress = row.TotalAttempts > 0 || row.LastPracticedAt is not null;
-            var withheld = WhyNoRow(_turn.ClientScreen, row.WordId);
+            var screen = _turn.ClientScreen;
+            var withheld = WhyNoRow(screen, row.WordId);
+            var answerHidden = withheld is null && AnswerHidden(screen, row.WordId);
+            int? masteryPct = hasProgress ? (int)Math.Round(row.MasteryScore * 100) : null;
             // The last word read decides the row, so a word read earlier in the turn that did get
             // one does not stay under a reply about a word that does not.
-            _turn.ReadWord = withheld is not null ? null : new PlanVocabularyEntry(
-                row.WordId, targetTerm, nativeTerm,
-                MasteryPct: hasProgress ? (int)Math.Round(row.MasteryScore * 100) : null,
-                DaysSinceLastPractice: null);
+            _turn.ReadWord = withheld is not null ? null
+                : answerHidden ? HiddenAnswerRow(screen, row.WordId, masteryPct)
+                : new PlanVocabularyEntry(row.WordId, targetTerm, nativeTerm, masteryPct, DaysSinceLastPractice: null);
 
             return new VocabularyWordDetail(
                 WordId: row.WordId,
@@ -101,7 +136,8 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
                 TotalAttempts: row.TotalAttempts,
                 CorrectAttempts: row.CorrectAttempts,
                 IsLearnerAdded: row.IsUserDeclared,
-                OpenRow: withheld ?? "The app shows one row under your reply that opens this word's page.",
+                OpenRow: withheld ?? (answerHidden ? HiddenAnswerRowNote
+                    : "The app shows one row under your reply that opens this word's page."),
                 Scope: new CoachResultScope
                 {
                     Coverage = CoachScopeCoverage.SingleItem,
