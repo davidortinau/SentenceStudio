@@ -204,17 +204,25 @@ class StatusTests(unittest.TestCase):
         self.assertTrue(note.startswith("At its usage limit: claude-opus-5-5 until "), note)
         self.assertNotIn("sonnet", note)
 
-    # ---- what needs him (2026-12-02)
+    # ---- what he reads first: whether it is working, then what needs him
 
-    def test_what_needs_him_comes_first_and_says_nothing_when_nothing_does(self):
+    def test_now_comes_first_then_what_needs_him_which_says_nothing_when_nothing_does(self):
         body = status.render("", None, [], [], [], [], 0, 12)
-        self.assertIn("## Needs you\n\nNothing.\n\n## Now", body)
-        body = status.render("", None, [], ["- #9 for #8: ..."], ["- #7 Slider: the session ended stuck, with no pull request (2026-12-01)"],
-                             [], 0, 12, needs=["- #9 (issue #8): the reviewer leaves it to you (your call (2 to decide))"])
-        self.assertLess(body.index("## Needs you"), body.index("## Now"))
-        self.assertIn("- #9 (issue #8): the reviewer leaves it to you", body.split("## Now")[0])
-        self.assertIn("- #7 Slider: the session ended stuck", body.split("## Now")[0])
-        self.assertNotIn("Nothing.", body.split("## Now")[0])
+        self.assertIn("\n\n## Now\n\nIdle: ", body)
+        self.assertIn("\n\n## Needs you\n\nNothing.\n\n## Queue", body)
+        self.assertLess(body.index("## Now"), body.index("## Needs you"))
+        working = "Working on issue #7 since 2026-12-12 11:40 AM CST."
+        body = status.render("", working, [], ["- #9 for #8: ..."], ["- #7 Slider: the session ended stuck, with no pull request (2026-12-01)"],
+                             [], 0, 12, needs=["- #9 (issue #8): the reviewer leaves it to you (your call (2 to decide))"],
+                             release=["Production runs abc."])
+        self.assertEqual(body.splitlines()[2:5], ["## Now", "", working])
+        self.assertLess(body.index("## Now"), body.index("## Needs you"))
+        needs = body.split("## Needs you")[1].split("\n## ")[0]
+        self.assertIn("- #9 (issue #8): the reviewer leaves it to you", needs)
+        self.assertIn("- #7 Slider: the session ended stuck", needs)
+        self.assertNotIn("Nothing.", needs)
+        self.assertIn("(2026-12-01)\n\n## Release\n\nProduction runs abc.\n\n## Queue", body)
+        self.assertNotIn("\n\n\n", body)
 
     def test_a_long_queue_is_counted_not_listed(self):
         queue = [f"- #{n} (follow-up)" for n in range(100, 100 + status.QUEUE_SHOWN + 30)]
@@ -235,7 +243,12 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(why("fix first (1 to fix)", passing=[9]), "")
         self.assertEqual(why("your call (1 to decide)", draft=True), "")
         self.assertIn("leaves it to you (your call (2 to decide))", why("your call (2 to decide)"))
-        self.assertIn("passes a review may start are used up", why("fix first (1 to fix)"))
+        with mock.patch.object(status.pr, "fix_rounds", return_value=2):
+            self.assertIn("the 2 passes a review may start by itself are used up", why("fix first (1 to fix)"))
+        with mock.patch.object(status.pr, "fix_rounds", return_value=1):
+            self.assertIn("the pass a review may start by itself is used up", why("fix first (1 to fix)"))
+        with mock.patch.object(status.pr, "fix_rounds", return_value=0):
+            self.assertIn("its findings start no pass by themselves", why("fix first (1 to fix)"))
         self.assertIn("conflicts with `main`", why("merge", mergeable="CONFLICTING"))
         red = ["CHECKS: pull request #9 at 965e0043: 12 passed, 2 failed, 1 skipped",
                "- failed: Test (Api.Tests) (passes on main) https://example.invalid/1",
@@ -369,6 +382,242 @@ class ReviewNoteTests(unittest.TestCase):
     def test_github_not_answering_is_said(self):
         with mock.patch.object(status.pr, "review_of", side_effect=status.pr.GitHubError("HTTP 502")):
             self.assertEqual(status.review_note("16ce7bba", 280), "**Review: could not be read.** ")
+
+
+class NextStepTests(unittest.TestCase):
+    """What happens next to each pull request, in its description and as a label (Captain,
+    2026-12-12: is a Fix first pull request queued for a pass, or waiting for him?)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        (self.dir / "state").mkdir()
+        for name, value in (("OUT", self.dir), ("ZONE", "America/Chicago")):
+            patch = mock.patch.object(status, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def item(self, number=774, **more):
+        return {"pr": number, "issue": 550, "head": "8987536f00", "draft": False, "mergeable": "MERGEABLE", "labels": [], **more}
+
+    def step(self, item, words="fix first (1 to fix)", lines=("CHECKS: pull request #774 at 8987536f: 16 passed, 0 failed",),
+             why="", running=None, place=None, unread=False):
+        return status.next_step(item, words, list(lines), why, running, place, unread)
+
+    def test_a_running_session_says_lem_is_working_and_on_what(self):
+        (self.dir / "state" / "session-in-flight").write_text("follow-up 1 774 7654493644 /tree\n", encoding="utf-8")
+        key, said = self.step(self.item(), running=774)
+        self.assertEqual(key, "working")
+        self.assertIn("**Next: Lem is working on it**, on your `/revise`, since ", said)
+        (self.dir / "state" / "session-in-flight").write_text("follow-up 1 774 v6311081361 /tree\n", encoding="utf-8")
+        self.assertIn("on a pass on the reviewer's findings", self.step(self.item(), running=774)[1])
+
+    def test_a_queued_pass_says_where_in_line_and_which_of_the_reviews_passes_it_is(self):
+        found = {"pr": 774, "issue": 550, "ids": ["v6311081361"], "round": 2, "rounds": 2}
+        self.assertEqual(self.step(self.item(), place=(3, found)),
+                         ("queued", "**Next: queued for Lem**, 3rd in line: a pass on the reviewer's findings, the 2nd of "
+                                    "the 2 the review may start by itself. Nothing is needed from you."))
+        asked = {"pr": 774, "issue": 550, "ids": ["7654493644"]}
+        self.assertEqual(self.step(self.item(), place=(1, asked))[1],
+                         "**Next: queued for Lem**, first in line: your `/revise`. Nothing is needed from you.")
+
+    def test_what_needs_him_says_why_and_a_parked_draft_needs_him_too(self):
+        why = "the reviewer still says Fix first and the 2 passes a review may start by itself are used up"
+        self.assertEqual(self.step(self.item(), why=why), ("you", f"**Next: you.** The{why[3:]}."))
+        key, said = self.step(self.item(draft=True), words="merge")
+        self.assertEqual(key, "you")
+        self.assertIn("It is a draft", said)
+
+    def test_what_comes_by_itself_is_waiting(self):
+        self.assertEqual(self.step(self.item(), words="")[0], "waiting")
+        self.assertIn("waiting for the reviewer", self.step(self.item(), words="")[1])
+        running = ("CHECKS: pull request #774 at 8987536f: still running (10 passed, 0 failed, 6 not finished)",)
+        self.assertIn("waiting for the checks", self.step(self.item(), words="merge", lines=running)[1])
+        self.assertIn("the check's own merge", self.step(self.item(), words="merge")[1])
+
+    def test_a_pull_request_whose_review_could_not_be_read_is_left_as_it_is(self):
+        self.assertIsNone(self.step(self.item(), unread=True))
+        self.assertIsNone(self.step(self.item(), words=None, why="the reviewer still says Fix first", unread=True))
+        # Still said when it is known: a pass waits for it.
+        found = {"pr": 774, "issue": 550, "ids": ["1"]}
+        self.assertEqual(self.step(self.item(), words=None, place=(1, found), unread=True)[0], "queued")
+
+    def test_ordinals(self):
+        self.assertEqual([status.ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111)],
+                         ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st", "111th"])
+
+    # ---- the block in the description
+
+    REVIEW = ("<!-- merge-recommendation:v1 -->\n### Merge recommendation: Fix first (1 to fix)\n\nWhy.\n\n---\n"
+              "<!-- /merge-recommendation -->")
+
+    def test_the_block_goes_right_under_the_reviewers_and_replaces_its_old_self(self):
+        body = self.REVIEW + "\n\n## Problem\nIt broke."
+        once = status.splice_next(body, status.next_block("**Next: you.** A."))
+        self.assertEqual(once, self.REVIEW + "\n\n<!-- next-step:v1 -->\n**Next: you.** A.\n<!-- /next-step -->\n\n## Problem\nIt broke.")
+        twice = status.splice_next(once, status.next_block("**Next: waiting.** B."))
+        self.assertEqual(twice.count("<!-- next-step:v1 -->"), 1)
+        self.assertNotIn("A.", twice)
+        self.assertTrue(twice.startswith(self.REVIEW))
+        self.assertTrue(twice.endswith("## Problem\nIt broke."))
+        self.assertEqual(status.splice_next(twice, status.next_block("**Next: waiting.** B.")), twice)
+
+    def test_with_no_review_the_block_goes_first_and_the_reviewers_block_goes_above_it_later(self):
+        body = status.splice_next("## Problem\r\nIt broke.", status.next_block("**Next: waiting.** C."))
+        self.assertTrue(body.startswith("<!-- next-step:v1 -->\r\n**Next: waiting.** C.\r\n<!-- /next-step -->\r\n\r\n## Problem"))
+        # What the reviewer's script does with the description when its review comes.
+        with_review = status.recommendation.splice(body, self.REVIEW)
+        self.assertLess(with_review.index("merge-recommendation:v1"), with_review.index("next-step:v1"))
+        self.assertLess(with_review.index("next-step:v1"), with_review.index("## Problem"))
+        self.assertEqual(status.splice_next("", status.next_block("x")), status.next_block("x"))
+
+    # ---- writing it
+
+    def put(self, own, steps, body="## Problem"):
+        sent = {"read": 0, "write": [], "add": [], "remove": [], "gh": []}
+        def read(number):
+            sent["read"] += 1
+            return {"body": body}
+        with mock.patch.object(status.recommendation, "read", side_effect=read), \
+             mock.patch.object(status.recommendation, "write", side_effect=lambda n, b: sent["write"].append((n, b))), \
+             mock.patch.object(status.recommendation, "add_label", side_effect=lambda n, l: sent["add"].append((n, l))), \
+             mock.patch.object(status.recommendation, "remove_label", side_effect=lambda n, l: sent["remove"].append((n, l))), \
+             mock.patch.object(status, "gh", side_effect=lambda *a: sent["gh"].append(a) or ""):
+            failed = status.put_next_steps(steps, own)
+        return failed, sent
+
+    def test_a_step_is_written_once_and_again_only_when_it_or_the_head_changes(self):
+        steps = {774: ("queued", "**Next: queued for Lem**, first in line: your `/revise`.")}
+        failed, sent = self.put([self.item()], steps)
+        self.assertEqual(failed, "")
+        self.assertEqual(sent["read"], 1)
+        self.assertEqual(sent["write"], [(774, status.next_block(steps[774][1]) + "\n\n## Problem")])
+        self.assertEqual(sent["add"], [(774, "next:lem-queued")])
+        self.assertEqual(sent["gh"][0][:3], ("label", "create", "next:lem-queued"))
+        # The next look reads the write back once, in case the reviewer's workflow wrote over it.
+        _, sent = self.put([self.item(labels=["next:lem-queued"])], steps, body=sent["write"][0][1])
+        self.assertEqual((sent["read"], sent["write"]), (1, []))
+        # From then on, with the label on it, GitHub is asked nothing.
+        _, sent = self.put([self.item(labels=["next:lem-queued", "review:fix-first"])], steps)
+        self.assertEqual((sent["read"], sent["write"], sent["add"], sent["remove"], sent["gh"]), (0, [], [], [], []))
+        # A new head (a session pushed and may have rewritten the description) is read again.
+        _, sent = self.put([self.item(head="99999999", labels=["next:lem-queued"])], steps)
+        self.assertEqual(sent["read"], 1)
+        # A new step changes the label and the description.
+        working = {774: ("working", "**Next: Lem is working on it**.")}
+        _, sent = self.put([self.item(head="99999999", labels=["next:lem-queued"])], working)
+        self.assertEqual((sent["remove"], sent["add"]), ([(774, "next:lem-queued")], [(774, "next:lem-working")]))
+        self.assertEqual(len(sent["write"]), 1)
+
+    def test_a_line_the_reviewers_workflow_wrote_over_is_put_back_on_the_next_look(self):
+        steps = {774: ("working", "**Next: Lem is working on it**.")}
+        _, sent = self.put([self.item(labels=["next:lem-working"])], steps)
+        self.assertEqual(len(sent["write"]), 1)
+        stale = status.next_block("**Next: queued for Lem**, first in line: your `/revise`.") + "\n\n## Problem"
+        _, sent = self.put([self.item(labels=["next:lem-working"])], steps, body=stale)
+        self.assertEqual(len(sent["write"]), 1)
+        self.assertIn("working on it", sent["write"][0][1])
+
+    def test_a_description_too_long_for_github_is_left_and_not_tried_every_minute(self):
+        steps = {774: ("you", "**Next: you.** A.")}
+        long = "x" * status.recommendation.BODY_LENGTH
+        _, sent = self.put([self.item(labels=["next:you"])], steps, body=long)
+        self.assertEqual((sent["read"], sent["write"]), (1, []))
+        _, sent = self.put([self.item(labels=["next:you"])], steps, body=long)
+        self.assertEqual(sent["read"], 0)
+
+    def test_a_description_that_already_says_it_is_not_written(self):
+        steps = {774: ("you", "**Next: you.** A.")}
+        _, sent = self.put([self.item(labels=["next:you"])], steps, body=status.next_block("**Next: you.** A.") + "\n\n## Problem")
+        self.assertEqual((sent["read"], sent["write"]), (1, []))
+
+    def test_it_is_read_again_after_an_hour_and_closed_pull_requests_are_forgotten(self):
+        steps = {774: ("you", "**Next: you.** A."), 775: ("you", "**Next: you.** B.")}
+        self.put([self.item(labels=["next:you"]), self.item(775, labels=["next:you"])], steps)
+        kept = self.dir / "state" / "next-steps.json"
+        record = json.loads(kept.read_text(encoding="utf-8"))
+        record["774"]["at"] -= status.NEXT_RECHECK + 1
+        kept.write_text(json.dumps(record), encoding="utf-8")
+        _, sent = self.put([self.item(labels=["next:you"])], {774: steps[774]})
+        self.assertEqual(sent["read"], 1)
+        self.assertEqual(sorted(json.loads(kept.read_text(encoding="utf-8"))), ["774"])
+
+    def test_what_was_written_is_kept_as_it_goes_so_a_stopped_rewrite_does_not_start_over(self):
+        steps = {774: ("you", "**Next: you.** A."), 775: ("you", "**Next: you.** B.")}
+        def write(number, body):
+            if number == 775:
+                raise SystemExit(143)  # the run stops its keeper part way
+        with mock.patch.object(status.recommendation, "read", return_value={"body": ""}), \
+             mock.patch.object(status.recommendation, "write", side_effect=write):
+            with self.assertRaises(SystemExit):
+                status.put_next_steps(steps, [self.item(labels=["next:you"]), self.item(775, labels=["next:you"])])
+        kept = json.loads((self.dir / "state" / "next-steps.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(kept), ["774"])
+        self.assertFalse((self.dir / "state" / "next-steps.part").exists())
+
+    def test_one_pull_request_that_fails_does_not_stop_the_others(self):
+        steps = {774: ("you", "**Next: you.** A."), 775: ("you", "**Next: you.** B.")}
+        def read(number):
+            if number == 774:
+                raise status.pr.GitHubError("HTTP 502")
+            return {"body": ""}
+        with mock.patch.object(status.recommendation, "read", side_effect=read), \
+             mock.patch.object(status.recommendation, "write") as wrote:
+            failed = status.put_next_steps(steps, [self.item(labels=["next:you"]), self.item(775, labels=["next:you"])])
+        self.assertEqual(failed, "#774: HTTP 502")
+        wrote.assert_called_once()
+        self.assertEqual(wrote.call_args.args[0], 775)
+
+    def test_the_status_issue_is_written_even_when_a_step_could_not_be(self):
+        def gather(windows, handled):
+            status.LOOKED.update(steps={774: ("you", "x")}, own=[self.item()])
+            return [], [], [], []
+        with mock.patch.object(status, "gather", gather), \
+             mock.patch.object(status, "put_next_steps", return_value="#774: HTTP 502"), \
+             mock.patch.object(status, "status_issue", return_value=242), \
+             mock.patch.object(status, "release_note", return_value=[]), \
+             mock.patch.object(status.subprocess, "run", return_value=mock.Mock(returncode=0)) as ran:
+            with self.assertRaisesRegex(status.pr.GitHubError, "next step could not be written on #774"):
+                status.write(36, [], set(), "")
+        self.assertEqual(ran.call_args.args[0][:3], ["gh", "issue", "edit"])
+
+    def test_gather_gives_each_pull_request_its_step_and_place_in_line(self):
+        own = [self.item(297), self.item(312), self.item(400)]
+        waiting = [{"pr": 297, "issue": 290, "ids": ["41"]}, {"pr": 312, "issue": 306, "ids": ["v900"], "round": 1, "rounds": 2}]
+        with mock.patch.object(status.pr, "own_pull_requests", return_value=own), \
+             mock.patch.object(status.pr, "pending", return_value=waiting), \
+             mock.patch.object(status.pr, "waiting_issues", return_value=[(321, "app")]), \
+             mock.patch.object(status.pr, "gh_lines", return_value=[]), \
+             mock.patch.object(status.pr, "checks", return_value=(["CHECKS: pull request at 8987536f: 1 passed, 0 failed"], None)), \
+             mock.patch.object(status, "review_words", return_value="your call (1 to decide)"), \
+             mock.patch.object(status, "checked", return_value=""), \
+             mock.patch.object(status, "next_note", return_value=""), \
+             mock.patch.object(status, "in_flight_number", return_value=None):
+            status.gather([], set())
+        steps = status.LOOKED["steps"]
+        self.assertEqual(steps[297], ("queued", "**Next: queued for Lem**, first in line: your `/revise`. Nothing is needed from you."))
+        # The issue from the app is second in line.
+        self.assertIn("3rd in line: a pass on the reviewer's findings, the 1st of the 2", steps[312][1])
+        self.assertEqual(steps[400], ("you", "**Next: you.** The reviewer leaves it to you (your call (1 to decide))."))
+
+    def test_gather_leaves_a_pull_request_whose_review_pending_could_not_read(self):
+        def pending(handled, every=False):
+            status.pr.UNREAD.clear()
+            status.pr.UNREAD.add(312)
+            return []
+        self.addCleanup(status.pr.UNREAD.clear)
+        with mock.patch.object(status.pr, "own_pull_requests", return_value=[self.item(312)]), \
+             mock.patch.object(status.pr, "pending", side_effect=pending), \
+             mock.patch.object(status.pr, "waiting_issues", return_value=[]), \
+             mock.patch.object(status.pr, "gh_lines", return_value=[]), \
+             mock.patch.object(status.pr, "checks", return_value=(["CHECKS: pull request at 8987536f: 1 passed, 0 failed"], None)), \
+             mock.patch.object(status, "review_words", return_value="fix first (1 to fix)"), \
+             mock.patch.object(status, "checked", return_value=""), \
+             mock.patch.object(status, "next_note", return_value=""), \
+             mock.patch.object(status, "in_flight_number", return_value=None):
+            _, _, _, needs = status.gather([], set())
+        self.assertEqual((status.LOOKED["steps"][312], needs), (None, []))
 
 
 if __name__ == "__main__":

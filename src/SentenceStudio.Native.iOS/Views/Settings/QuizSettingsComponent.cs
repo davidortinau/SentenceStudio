@@ -70,8 +70,8 @@ internal sealed class QuizSettingsComponent(
             new Picker("native.settings.quiz.voice-language")
             {
                 SystemFont = true,
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
                 Title = text("Settings_LanguageLabel"),
                 Options = NativeQuizSettings.Languages.Select(language =>
                     new PickerOption { Value = language, Title = LanguageName(language) }).ToArray(),
@@ -90,8 +90,8 @@ internal sealed class QuizSettingsComponent(
             voice.Add(new Picker("native.settings.quiz.voice")
             {
                 SystemFont = true,
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
                 Title = text("Settings_VoiceLabel"),
                 Options = (quiz.VoiceOptions.IsDefaultOrEmpty
                         ? ImmutableArray.Create(new NativeQuizVoiceOption(
@@ -137,8 +137,8 @@ internal sealed class QuizSettingsComponent(
             value => draft => draft with { AutoplayAudio = value }));
         voice.Add(Switch("mnemonics", "Settings_ShowMnemonics", quiz.ShowMnemonics,
             value => draft => draft with { ShowMnemonics = value }));
-        if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
-            voice.Add(Feedback());
+        voice.Add(Switch("hide-choices", "Settings_HideQuizChoices", quiz.HideChoices,
+            value => draft => draft with { HideChoices = value }));
 
         var duration = string.Format(CultureInfo.CurrentCulture,
             text("Settings_AutoAdvanceDurationLabel"),

@@ -11,7 +11,7 @@ using ComposeScrollState = AndroidX.Compose.ScrollState;
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// The Settings tab as a Material list-detail layout (Captain 2026-11-15, iOS Settings split
+/// The Settings tab as a Material list-detail layout (iOS Settings split
 /// view): from the medium window width (600 dp, an unfolded foldable, a tablet) the list of
 /// pages sits beside the chosen page, and Profile opens first. On a phone the list is the page;
 /// a row opens its page over it and Back closes it. Pages: Profile, Appearance, Voice and Quiz,

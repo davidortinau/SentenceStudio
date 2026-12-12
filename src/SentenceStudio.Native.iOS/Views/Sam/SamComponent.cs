@@ -1179,7 +1179,7 @@ internal sealed class SamComponent(AppController controller) : Component
                             AccessibilityText = Text("Coach_Send"),
                             Action = () => controller.SamDo((sam, token) => sam.SendAsync(token)),
                             Children = [AppStyle.Glyph("native.sam.send.icon", "arrow.up.circle.fill",
-                                state.CanSend ? AppColors.Primary : AppColors.Tertiary, 30)],
+                                state.CanSend ? AppColors.PrimaryText : AppColors.Tertiary, 30)],
                         },
                     ],
                 },

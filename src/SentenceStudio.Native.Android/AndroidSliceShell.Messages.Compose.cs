@@ -6,7 +6,7 @@ using SentenceStudio.Native;
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// Activity messages (Captain, 2026-11-02, "split by kind"): errors and warnings
+/// Activity messages ("split by kind"): errors and warnings
 /// are inline banners that stay until the learner's next action; success and
 /// info are a Material 3 Snackbar over the activity that the shared
 /// <see cref="NativeToastScheduler"/> removes after about 3 s (source toasts).

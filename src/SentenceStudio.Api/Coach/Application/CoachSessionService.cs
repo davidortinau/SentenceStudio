@@ -2996,7 +2996,7 @@ public sealed class CoachSessionService : ICoachSessionService
     /// not ask for it, and there is room to ask them which they want.
     /// </summary>
     /// <remarks>
-    /// Context, not a filter (Captain, 2026-11-24, issue 258). Due words are not part of it: only
+    /// Context, not a filter (issue 258). Due words are not part of it: only
     /// the hidden side of the words on a screen that is challenging the learner. It is false, and
     /// the reply is shown, when:
     /// <list type="bullet">

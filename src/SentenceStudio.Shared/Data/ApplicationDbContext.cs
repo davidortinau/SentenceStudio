@@ -214,7 +214,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<ExampleSentence>().ToTable("ExampleSentence").HasKey(e => e.Id);
         modelBuilder.Entity<ExampleSentence>().Property(e => e.Id).ValueGeneratedNever();
         modelBuilder.Entity<ExampleSentence>().HasIndex(e => e.UserProfileId);
-        // Text IDs so these rows sync (Captain 2026-11-02, docs/sync-all-tables-plan.md).
+        // Text IDs so these rows sync (docs/sync-all-tables-plan.md).
         modelBuilder.Entity<MinimalPair>().ToTable("MinimalPair").HasKey(e => e.Id);
         modelBuilder.Entity<MinimalPair>().Property(e => e.Id).ValueGeneratedNever();
         modelBuilder.Entity<MinimalPairSession>().ToTable("MinimalPairSession").HasKey(e => e.Id);
