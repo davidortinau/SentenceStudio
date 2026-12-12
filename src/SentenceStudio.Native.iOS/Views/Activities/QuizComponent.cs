@@ -998,7 +998,10 @@ internal sealed class QuizComponent(AppController controller) : Component
                 controller.StartFreshWords, enabled: !controller.IsBusy));
         actions.Add(style.Button("native.quiz.done", Text(NativeText.Done), controller.FinishQuiz,
             AppButtonRole.Secondary, enabled: !controller.IsBusy));
-        var sideBySide = NativeAdaptiveLayout.EffectiveWidth(style.ViewportWidth, style.TextScale) >= 568;
+        // Issue 701 (Captain): side by side. Only the accessibility text sizes ask the width, so
+        // neither label wraps on a phone there (issue 467).
+        var sideBySide = style.DynamicType < AccessibilityDynamicType
+            || NativeAdaptiveLayout.EffectiveWidth(style.ViewportWidth, style.TextScale) >= 568;
         Element row = sideBySide
             ? new Surface("native.quiz.summary.actions")
             {
