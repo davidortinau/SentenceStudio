@@ -28,23 +28,23 @@
              Link="NativeLocalizedText.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeProfileAuthService.cs"
              Link="NativeProfileAuthService.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/LearningResources/LearningResourceViewState.cs"
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Views/Library/LearningResourceViewState.cs"
              Link="LearningResourceViewState.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/LearningResources/LearningResourceInputSelection.cs"
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Views/Library/LearningResourceInputSelection.cs"
              Link="LearningResourceInputSelection.cs" />
     <!-- VocabularyFilterState, SkillsCoordinator, ProfileCoordinator, ActivityLogReader,
          ActivityLogCoordinator, QuizSettingsDraft and SettingsCoordinator now live in
          src/SentenceStudio.Native/Features and arrive through the project reference. -->
-    <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/SourceUiLayout.cs"
-             Link="SourceUiLayout.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/Next/NextSplitLayout.cs"
-             Link="NextSplitLayout.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/Next/NextNoticeRules.cs"
-             Link="NextNoticeRules.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/SourceUiAppearance.cs"
-             Link="SourceUiAppearance.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/SourceUiTypography.cs"
-             Link="SourceUiTypography.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/LayoutMetrics.cs"
+             Link="LayoutMetrics.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/App/SplitLayout.cs"
+             Link="SplitLayout.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/App/NoticeRules.cs"
+             Link="NoticeRules.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/ThemeAppearance.cs"
+             Link="ThemeAppearance.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/Typography.cs"
+             Link="Typography.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeDashboardCardAccessibility.cs"
              Link="NativeDashboardCardAccessibility.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativePreviewFixture.cs"

@@ -17,7 +17,6 @@
     <ApplicationTitle Condition="'$(ApplicationId)' == 'com.simplyprofound.sentencestudio.native.pageui.kaylee'">SS Review</ApplicationTitle>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <UseInterpreter>true</UseInterpreter>
-    <BaseOutputPath>bin/Next/</BaseOutputPath>
     <UseMauiEssentials>true</UseMauiEssentials>
     <!-- The .NET 11 GA iOS pack (MT7199) requires a UIApplicationSceneManifest for the UIKit
          scene lifecycle. This app starts through the Next runtime's SwiftUI App,
@@ -117,7 +116,7 @@
   <ItemGroup>
     <!-- The Next launch surface draws LaunchLogo from bytes (the asset catalog is compiled). -->
     <BundleResource Include="Resources/Assets.xcassets/LaunchLogo.imageset/LaunchLogo@3x.png"
-                    Link="NextLaunchLogo.png" />
+                    Link="AppLaunchLogo.png" />
     <BundleResource Include="Resources/Fonts/*.ttf"
                     Link="Fonts/%(Filename)%(Extension)" />
   </ItemGroup>

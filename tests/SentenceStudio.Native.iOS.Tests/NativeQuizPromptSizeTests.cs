@@ -18,25 +18,25 @@ public sealed class NativeQuizPromptSizeTests
     [InlineData(1376)]
     public void QuizPrompt_IsAtLeastHalfAgainAsLargeAsAnOption_AtEveryFontScale(double width)
     {
-        var source = Source("Next/QuizComponent.cs");
+        var source = Source("Views/Activities/QuizComponent.cs");
         var prompt = Role(source,
-            @"style\.Text\(NativeAccess\.QuizQuestion, promptText, SourceTextRole\.(\w+)");
+            @"style\.Text\(NativeAccess\.QuizQuestion, promptText, TextRole\.(\w+)");
         var option = Role(source,
-            @"style\.Text\(id \+ ""\.text"", answer\.Trim\(\), SourceTextRole\.(\w+)");
+            @"style\.Text\(id \+ ""\.text"", answer\.Trim\(\), TextRole\.(\w+)");
         foreach (var scale in new[] { 0.85, 1, 1.1, 1.2, 1.3, 1.5 })
         {
-            var promptSize = SourceUiTypography.For(prompt, width, scale).Size;
-            var optionSize = SourceUiTypography.For(option, width, scale).Size;
+            var promptSize = Typography.For(prompt, width, scale).Size;
+            var optionSize = Typography.For(option, width, scale).Size;
             Assert.True(promptSize >= optionSize * 1.5,
                 $"At width {width} and font scale {scale} the prompt is {promptSize} pt and an option {optionSize} pt.");
         }
     }
 
-    private static SourceTextRole Role(string source, string pattern)
+    private static TextRole Role(string source, string pattern)
     {
         var match = Regex.Match(source, pattern);
         Assert.True(match.Success, $"QuizComponent no longer matches {pattern}.");
-        return Enum.Parse<SourceTextRole>(match.Groups[1].Value);
+        return Enum.Parse<TextRole>(match.Groups[1].Value);
     }
 
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
