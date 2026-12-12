@@ -216,7 +216,7 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
                         Children =
                         [
                             AppStyle.Glyph(wordId + ".choose.mark", included ? "checkmark.circle.fill" : "circle",
-                                included ? AppColors.Primary : AppColors.Secondary, size: 22),
+                                included ? AppColors.PrimaryText : AppColors.Secondary, size: 22),
                             copy,
                         ],
                     }],
@@ -316,10 +316,10 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
         Title = title,
         Symbol = symbol,
         Style = "bordered",
-        TintLight = AppColors.Primary.Light,
-        TintDark = AppColors.Primary.Dark,
-        ForegroundLight = AppColors.Primary.Light,
-        ForegroundDark = AppColors.Primary.Dark,
+        TintLight = AppColors.PrimaryText.Light,
+        TintDark = AppColors.PrimaryText.Dark,
+        ForegroundLight = AppColors.PrimaryText.Light,
+        ForegroundDark = AppColors.PrimaryText.Dark,
         IsEnabled = enabled,
         AccessibilityText = accessibilityText,
         Action = action,

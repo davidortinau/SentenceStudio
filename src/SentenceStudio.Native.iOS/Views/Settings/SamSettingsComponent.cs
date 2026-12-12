@@ -62,10 +62,10 @@ internal sealed class SamSettingsComponent(AppController controller) : Component
     {
         Title = title,
         Style = "bordered",
-        TintLight = AppColors.Primary.Light,
-        TintDark = AppColors.Primary.Dark,
-        ForegroundLight = AppColors.Primary.Light,
-        ForegroundDark = AppColors.Primary.Dark,
+        TintLight = AppColors.PrimaryText.Light,
+        TintDark = AppColors.PrimaryText.Dark,
+        ForegroundLight = AppColors.PrimaryText.Light,
+        ForegroundDark = AppColors.PrimaryText.Dark,
         IsEnabled = enabled,
         Action = action,
     };

@@ -47,8 +47,8 @@ internal sealed class ActivityLogComponent(AppController controller) : Component
                         {
                             Title = Text("Common_Refresh"),
                             Symbol = "arrow.clockwise",
-                            TintLight = AppColors.Primary.Light,
-                            TintDark = AppColors.Primary.Dark,
+                            TintLight = AppColors.PrimaryText.Light,
+                            TintDark = AppColors.PrimaryText.Dark,
                             IsEnabled = state.Phase is not (ActivityLogPhase.Loading or ActivityLogPhase.Blocked),
                             Action = controller.RefreshActivityLog,
                         },

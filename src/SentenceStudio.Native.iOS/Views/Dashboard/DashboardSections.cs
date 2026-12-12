@@ -308,7 +308,7 @@ internal static class DashboardSections
                     Children =
                     [
                         AppStyle.Glyph(id + ".symbol", card.IsCompleted ? "checkmark.circle.fill"
-                            : ActivitySymbol(card.Activity), card.IsCompleted ? AppColors.Success : AppColors.Primary,
+                            : ActivitySymbol(card.Activity), card.IsCompleted ? AppColors.Success : AppColors.PrimaryText,
                             size: 22),
                         new Surface(id + ".lines")
                         {

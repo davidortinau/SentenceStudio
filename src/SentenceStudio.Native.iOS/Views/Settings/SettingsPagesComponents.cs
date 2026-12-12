@@ -229,7 +229,7 @@ internal sealed class ProfileComponent(AppController controller) : Component
                 Title = string.Empty, AccessibilityText = text("Profile_ChangePassword"),
             }
             : FormButton("native.profile.password.change", text("Profile_ChangePassword"), "lock",
-                string.Empty, AppColors.Primary.Light, AppColors.Primary.Dark,
+                string.Empty, AppColors.PrimaryText.Light, AppColors.PrimaryText.Dark,
                 controller.CanChangePassword && !controller.IsBusy, controller.ChangeProfilePassword));
         sections.Add(new Section("native.profile.password")
         {
@@ -302,8 +302,8 @@ internal sealed class ProfileComponent(AppController controller) : Component
         string selected, Action<string> changed) => new(id)
     {
         SystemFont = true,
-        TintLight = AppColors.Primary.Light,
-        TintDark = AppColors.Primary.Dark,
+        TintLight = AppColors.PrimaryText.Light,
+        TintDark = AppColors.PrimaryText.Dark,
         Title = title,
         Style = "menu",
         IsEnabled = enabled,
@@ -483,7 +483,7 @@ internal sealed class AboutComponent(AppController controller) : Component
         {
             // Source NativeForm.Action (NativeForm.cs:126-128): Primary tint and foreground; off while notes load.
             ProfileComponent.FormButton("native.settings.about.whats-new", text("Settings_WhatsNew"), "megaphone",
-                string.Empty, AppColors.Primary.Light, AppColors.Primary.Dark, !controller.IsReleaseNotesLoading,
+                string.Empty, AppColors.PrimaryText.Light, AppColors.PrimaryText.Dark, !controller.IsReleaseNotesLoading,
                 controller.OpenWhatsNew),
         };
         if (controller.IsReleaseNotesLoading)

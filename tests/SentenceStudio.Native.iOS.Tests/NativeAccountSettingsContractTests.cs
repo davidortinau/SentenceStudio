@@ -163,12 +163,33 @@ public sealed class NativeAccountSettingsContractTests
         var signIn = SourceSlice.From(Source("Views/Account/SignInComponent.cs"), "new Toggle(NativeAccess.RememberMe)");
         Assert.Contains("TintLight = AppColors.Primary.Light,", SourceSlice.Between(signIn, "{", "Changed ="));
         var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
+        // A menu's value is text on the surface, so it takes the readable primary; a switch's tint is a fill.
         foreach (var start in new[] { "new Picker(\"native.settings.quiz.voice-language\")",
-            "new Picker(\"native.settings.quiz.voice\")", "private Toggle Switch(" })
-            Assert.Contains("TintLight = AppColors.Primary.Light,", SourceSlice.Between(SourceSlice.From(quiz, start), "{", "Changed ="));
+            "new Picker(\"native.settings.quiz.voice\")" })
+            Assert.Contains("TintLight = AppColors.PrimaryText.Light,", SourceSlice.Between(SourceSlice.From(quiz, start), "{", "Changed ="));
+        Assert.Contains("TintLight = AppColors.Primary.Light,",
+            SourceSlice.Between(SourceSlice.From(quiz, "private Toggle Switch("), "{", "Changed ="));
         // Source QuizSettingsView.cs:58-68: the segmented direction picker has no tint.
         var direction = SourceSlice.From(quiz, "new Picker(\"native.settings.quiz.direction\")");
         Assert.DoesNotContain("TintLight", SourceSlice.Between(direction, "{", "Changed ="));
+    }
+
+    [Fact]
+    public void DarkThemeText_UsesTheReadablePrimaryNotTheFillPrimary()
+    {
+        // Sketchy and Flatly have a dark primary: the root tint (selected sidebar row, tab label,
+        // picker values) and the Primary text tone must not use it as text on a dark surface.
+        var style = Source("Styling/AppStyle.cs");
+        Assert.Contains(".Tint(AppColors.PrimaryText.ToColor())", style);
+        Assert.DoesNotContain(".Tint(AppColors.Primary.ToColor())", style);
+        Assert.Contains("AppTextTone.Primary => AppColors.PrimaryText,", style);
+        Assert.Contains("AppTextTone.Primary => appearance.PrimaryText,", style);
+        var settings = Source("Views/Settings/SettingsPagesComponents.cs");
+        Assert.DoesNotContain("AppColors.Primary.Light, AppColors.Primary.Dark,", settings);
+        // The readable primary is the theme table's --ss-primary-text, not a contrast computed in the app.
+        var appearance = Source("Styling/ThemeAppearance.cs");
+        Assert.Contains("PrimaryText => new(LightColors.PrimaryText, DarkColors.PrimaryText);", appearance);
+        Assert.DoesNotContain("ContrastRatio", appearance);
     }
 
     [Fact]

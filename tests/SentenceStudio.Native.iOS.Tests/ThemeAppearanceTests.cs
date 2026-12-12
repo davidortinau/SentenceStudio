@@ -18,6 +18,19 @@ public sealed class ThemeAppearanceTests
         Assert.True(Contrast(appearance.Danger.Light, "#FFFFFF") < 4.5);
     }
 
+    [Theory]
+    [InlineData("sketchy", "#858585")]
+    [InlineData("flatly", "#808B96")]
+    public void PrimaryText_IsTheThemesTextEmphasisNotTheDarkFillPrimary(string themeId, string emphasis)
+    {
+        // Sketchy's (#333333) and Flatly's (#2C3E50) primary nearly vanish on their dark surfaces;
+        // their stylesheets' --bs-primary-text-emphasis is the colour for primary text there.
+        var appearance = ThemeAppearance.FromSelection(new AppearanceSelection(themeId, ThemeMode.Dark, 1));
+        Assert.Equal(emphasis, appearance.PrimaryText.Dark);
+        Assert.NotEqual(appearance.Primary.Dark, appearance.PrimaryText.Dark);
+        Assert.NotEqual(appearance.Text.Dark, appearance.PrimaryText.Dark);
+    }
+
     private static double Luminance(string hex)
     {
         double Channel(int offset)

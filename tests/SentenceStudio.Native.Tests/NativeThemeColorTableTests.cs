@@ -45,6 +45,7 @@ public sealed partial class NativeThemeColorTableTests
         Assert.Equal(web["--bs-border-color"], table.Border);
         Assert.Equal(web["--ss-surface-elevated"], table.ElevatedSurface);
         Assert.Equal(web["--ss-on-primary"], table.OnPrimary);
+        Assert.Equal(web["--ss-primary-text"], table.PrimaryText);
         if (web.TryGetValue("--ss-accent", out var accent))
             Assert.Equal(accent, table.Accent);
 
@@ -62,6 +63,22 @@ public sealed partial class NativeThemeColorTableTests
         var table = NativeThemeColorTable.For(themeId, dark);
         Assert.Equal((palette.Primary.Hex, palette.Accent.Hex, palette.Surface.Hex),
             (table.Primary, table.Accent, table.Body));
+    }
+
+    /// <summary>
+    /// <c>--ss-primary-text</c> is the theme's own value, never the body colour in its place
+    /// (Captain, 2026-12-11): a Bootswatch theme's <c>--bs-primary-text-emphasis</c> from its
+    /// stylesheet, a custom theme's primary. Its contrast is reported separately, not tested here.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void PrimaryTextIsTheThemesOwnColour(string themeId, bool dark)
+    {
+        var table = NativeThemeColorTable.For(themeId, dark);
+        var expected = Bootswatch.Contains(themeId)
+            ? WebColors(themeId, dark)["--bs-primary-text-emphasis"]
+            : table.Primary;
+        Assert.Equal(expected, table.PrimaryText);
     }
 
     [Fact]
@@ -99,6 +116,9 @@ public sealed partial class NativeThemeColorTableTests
             Merge(vars, appCss, ":root", only: "--ss-on-primary");
             Merge(vars, appCss, $"[data-ss-theme=\"{themeId}\"]", only: "--ss-on-primary",
                 required: false);
+            Merge(vars, appCss,
+                $"[data-ss-theme=\"{themeId}\"][data-bs-theme=\"{(dark ? "dark" : "light")}\"]",
+                only: "--ss-primary-text");
             // Bootswatch has no --ss-surface-elevated; native elevated surfaces use
             // --bs-secondary-bg (documented in NativeThemeColorTable).
             vars["--ss-surface-elevated"] = vars["--bs-secondary-bg"];

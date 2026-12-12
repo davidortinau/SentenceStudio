@@ -21,11 +21,13 @@ internal sealed record NativeThemeAlertColors(string Fill, string Text, string B
 /// <param name="Border"><c>--bs-border-color</c>.</param>
 /// <param name="ElevatedSurface"><c>--ss-surface-elevated</c> (Bootswatch: <c>--bs-secondary-bg</c>).</param>
 /// <param name="OnPrimary"><c>--ss-on-primary</c> (Bootswatch: the compiled <c>.btn-primary</c> colour).</param>
+/// <param name="PrimaryText"><c>--ss-primary-text</c>: the primary used as text, symbols and tints
+/// (Bootswatch: <c>--bs-primary-text-emphasis</c>; the custom themes: their primary).</param>
 internal sealed record NativeThemeColors(
     string Primary, string Accent, string Secondary, string Body,
     string Text, string SecondaryText, string TertiaryText,
     string SecondarySurface, string CardSurface, string Border,
-    string ElevatedSurface, string OnPrimary,
+    string ElevatedSurface, string OnPrimary, string PrimaryText,
     NativeThemeAlertColors SuccessAlert, NativeThemeAlertColors DangerAlert,
     NativeThemeAlertColors InfoAlert, NativeThemeAlertColors WarningAlert)
 {
@@ -65,7 +67,7 @@ internal static class NativeThemeColorTable
         return new(brand.Primary.Hex, brand.Accent.Hex, Secondary(theme.Id, dark),
             brand.Surface.Hex, css.Text, css.SecondaryText, css.TertiaryText,
             css.SecondarySurface, css.CardSurface, css.Border, css.ElevatedSurface,
-            css.OnPrimary, alerts.Success, alerts.Danger, alerts.Info,
+            css.OnPrimary, PrimaryText(theme.Id, dark, brand.Primary.Hex), alerts.Success, alerts.Danger, alerts.Info,
             WarningAlert(theme.Id, dark));
     }
 
@@ -100,6 +102,23 @@ internal static class NativeThemeColorTable
         "brite" => "#FFFFFF",
         _ => throw new ArgumentOutOfRangeException(nameof(theme), theme,
             "The theme colour table has no secondary colour for this theme.")
+    };
+
+    // --ss-primary-text (app.css): the theme's own colour for primary text, never a substitute.
+    // Bootswatch: the stylesheet's --bs-primary-text-emphasis; the custom themes: their primary.
+    private static string PrimaryText(string theme, bool dark, string primary) => (theme, dark) switch
+    {
+        ("flatly", false) => "#121920",
+        ("flatly", true) => "#808B96",
+        ("sketchy", false) => "#141414",
+        ("sketchy", true) => "#858585",
+        ("slate", false) => "#17191B",
+        ("slate", true) => "#898C8F",
+        ("vapor", false) => "#2C1A4D",
+        ("vapor", true) => "#A98EDA",
+        ("brite", false) => "#415B16",
+        ("brite", true) => "#C7EF86",
+        _ => primary
     };
 
     // Order: text, secondary text, tertiary text, secondary bg, card (tertiary bg),

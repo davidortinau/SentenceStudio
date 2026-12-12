@@ -18,6 +18,7 @@ internal static class AppColors
     internal static ColorPair Track { get; private set; }
     internal static ColorPair Border { get; private set; }
     internal static ColorPair Primary { get; private set; }
+    internal static ColorPair PrimaryText { get; private set; }
     internal static ColorPair Accent { get; private set; }
     internal static ColorPair OnPrimary { get; private set; }
     internal static ColorPair Success { get; private set; }
@@ -37,6 +38,7 @@ internal static class AppColors
         Track = appearance.ProgressTrack;
         Border = appearance.Border;
         Primary = appearance.Primary;
+        PrimaryText = appearance.PrimaryText;
         Accent = appearance.Accent;
         OnPrimary = appearance.OnPrimary;
         Success = appearance.Success;

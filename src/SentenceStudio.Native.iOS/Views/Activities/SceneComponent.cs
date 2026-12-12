@@ -472,7 +472,7 @@ internal sealed class SceneComponent : Component, IActivityPage
                     [
                         style.Text($"{id}.toggle.text", toggle, TextRole.Caption1, AppTextTone.Secondary),
                         AppStyle.Glyph($"{id}.toggle.symbol", expanded ? "chevron.up" : "chevron.down",
-                            AppColors.Primary, imageScale: AppStyle.SourceImageScale),
+                            AppColors.PrimaryText, imageScale: AppStyle.SourceImageScale),
                     ],
                 },
             ],
