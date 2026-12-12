@@ -132,8 +132,8 @@ public class ResourcePrefixedUnreadKeyTests
         }
 
         // One per definition the API can name, required by CoachEvidenceLocalizationTests in
-        // tests/SentenceStudio.UI.Tests. CoachEvidenceLocalizer.Summary writes most of them out;
-        // it has no case yet for LatestPracticeSummary, ClientReportedScreen and PlanVocabulary.
+        // tests/SentenceStudio.UI.Tests. CoachEvidenceLocalizer.Summary writes them out, except
+        // ClientReportedScreen: no evidence card carries it to the web.
         foreach (var definition in Enum.GetNames<CoachDefinitionCode>())
         {
             yield return $"Coach_EvidenceDefinition_{definition}";

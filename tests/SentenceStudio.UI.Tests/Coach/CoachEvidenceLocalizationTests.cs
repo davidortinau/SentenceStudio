@@ -187,6 +187,20 @@ public class CoachEvidenceLocalizationTests
         localizer.Summary(item).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(CoachDefinitionCode.LatestPracticeSummary, "가장 최근 연습 세션과 마지막으로 공부한 시점입니다.")]
+    [InlineData(CoachDefinitionCode.PlanVocabulary, "오늘의 학습 계획에 있는 단어입니다.")]
+    public void The_latest_practice_and_plan_vocabulary_definitions_show_their_korean_summary(
+        CoachDefinitionCode definition, string korean)
+    {
+        var localizer = Localizer("ko");
+        var item = Clone(FullyCodedItem(), definitionCode: definition);
+
+        localizer.HasSummary(item).Should().BeTrue();
+        localizer.Summary(item).Should().Be(korean);
+        localizer.Summary(item).Should().Be(Localized($"Coach_EvidenceDefinition_{definition}", "ko"));
+    }
+
     [Fact]
     public void A_null_definition_code_keeps_the_server_prose_because_it_is_the_only_description()
     {
