@@ -39,6 +39,8 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   workflows, destinations, validation, text keys and service interfaces, no platform UI types.
   Reuse the domain, sync, grading, progress, localization and AI logic; never copy business rules
   per platform.
+- The iOS head's folders, where a new file goes and how things are named:
+  `docs/ios-ui-structure.md`.
 - Ailoha only in Debug app heads. Compose: Material 3, stable test tags, Debug and Release/R8
   verified. iPhone and iPad layouts adapt; macOS behaves like a desktop app.
 - Every control has a role, an accessible name, state and a stable automation ID. Not color alone.

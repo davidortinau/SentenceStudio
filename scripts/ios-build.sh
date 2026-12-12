@@ -50,6 +50,12 @@ for stale in "$OBJ/R2R" "$OBJ/Microsoft.SwiftUI.Next.resources.zip"; do
     mv "$stale" "$ASIDE/"
   fi
 done
+# An app built here before the app changed runtimes (this folder then went unused) would be
+# built into, and scripts/ios-phone.sh --no-build would install it. It goes aside whole.
+if [ -e "$APP/Frameworks/MicrosoftSwiftUIShim.framework" ]; then
+  mkdir -p "$ASIDE"
+  mv "$APP" "$ASIDE/"
+fi
 [ -d "$ASIDE" ] && echo "moved stale outputs to $ASIDE"
 
 MARK=$(mktemp "${TMPDIR:-/tmp}/sstudio-ios-build-start.XXXXXX")
