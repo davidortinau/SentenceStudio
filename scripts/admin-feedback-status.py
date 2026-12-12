@@ -20,6 +20,17 @@ wrote or a run's summary.
   admin-feedback-status.py today
       The number of fix sessions (first passes and follow-ups) that started today. The day it
       counts is the UTC day, which is what the cap is kept by.
+  admin-feedback-status.py next
+      Prints the next step of each of the check's open pull requests, as the rewrite would put
+      it in their descriptions and labels, and changes nothing.
+
+Each rewrite also says on every open pull request of the check what happens to it next
+(Captain, 2026-12-12: "I'm finding it difficult to know the status of an issue that has a
+recommendation of fix first. Is it queued for one of the 2 iterations allowed by our rules? Is
+it pending my intervention?"): a line in the description, under the reviewer's block, and one
+`next:` label: Lem is working on it, it is queued for Lem (and where in line, and for what), it
+waits for him (and why), or it waits for something that comes by itself (the reviewer, the
+checks, the check's own merge). What it says is what the status issue says, from the same look.
 
 Every time the body shows is the Captain's own: his zone (FEEDBACK_TZ, America/Chicago by
 default), a 12-hour clock and the zone's short name, as in "2026-11-29 7:41 PM CST". He reads
@@ -56,6 +67,7 @@ def sibling(name):
 
 
 pr = sibling("admin-feedback-pr")
+recommendation = sibling("admin-feedback-recommendation")
 verify = sibling("admin-feedback-verify")
 later = sibling("admin-feedback-next")
 merging = sibling("admin-feedback-merge")
@@ -73,6 +85,22 @@ FIX_STAGES = ("fix", "fix follow-up")
 PASSES_SHOWN = 10
 # How many of the queue's lines the issue shows; the rest are counted.
 QUEUE_SHOWN = 15
+# The next step on each pull request: one block in its description, right under the reviewer's
+# (admin-feedback-recommendation.py), and one label. Every label that starts with NEXT_PREFIX is
+# this script's.
+NEXT_OPEN = "<!-- next-step:v1 -->"
+NEXT_CLOSE = "<!-- /next-step -->"
+NEXT_BLOCK = re.compile(r"^[ \t]*<!-- next-step:v[0-9]+ -->[ \t]*\r?\n"
+                        r".*?^[ \t]*<!-- /next-step -->[ \t]*(?:\r?\n)*", re.DOTALL | re.MULTILINE)
+NEXT_PREFIX = "next:"
+NEXT_LABELS = {
+    "working": ("next:lem-working", "1d76db", "Lem is working on it now"),
+    "queued": ("next:lem-queued", "c5def5", "Queued for a pass by Lem"),
+    "you": ("next:you", "d93f0b", "Waits for the Captain"),
+    "waiting": ("next:waiting", "ededed", "Waits for the reviewer, the checks or the check's own merge"),
+}
+# A description is read again at least this often, in case something else rewrote it.
+NEXT_RECHECK = 3600
 
 
 def now():
@@ -168,6 +196,16 @@ def in_flight_number(path=None):
         return int(parts[2])
     except (OSError, ValueError, IndexError):
         return None
+
+
+def in_flight_id(path=None):
+    """What the running session answers: a request's id, or v<number> for the reviewer's review."""
+    path = path or OUT / "state" / "session-in-flight"
+    try:
+        parts = path.read_text(encoding="utf-8").split()
+        return parts[3] if len(parts) >= 4 else ""
+    except OSError:
+        return ""
 
 
 def in_flight(path=None):
@@ -289,8 +327,9 @@ def needs_him(item, words, lines, passing, running):
     if words.startswith("your call"):
         return f"the reviewer leaves it to you ({words})"
     if words.startswith("fix first"):
-        return ("the reviewer still says Fix first and the passes a review may start are used up: "
-                "`/revise review` for one more, or merge or close it")
+        rounds = pr.fix_rounds()
+        used = "the pass a review may start by itself is" if rounds == 1 else f"the {rounds} passes a review may start by itself are"
+        return f"the reviewer still says Fix first and {used} used up: `/revise review` for one more, or merge or close it"
     if not words.startswith("merge") or "still running" in lines[0] or "not known" in lines[0]:
         return ""
     # A check line is "- failed: <name>[ [how]] (<how main does>) <address>"; a name can hold brackets.
@@ -420,18 +459,20 @@ def next_note(number):
 
 def gather(windows, handled):
     own = pr.own_pull_requests()
-    queue = []
     running = in_flight_number()
     # In the order the work is taken: what he asked for, what he or a learner filed, what the
     # reviewer says needs fixing first, what a session left for later.
     waiting = [found for found in pr.pending(handled, every=True) if found["pr"] != running]
     issues = [(number, source) for number, source in pr.waiting_issues(windows) if number != running]
     by_review = [found for found in waiting if found["ids"][0].startswith("v")]
-    queue += [f"- `/revise` on #{found['pr']} (issue #{found['issue']})" for found in waiting if found not in by_review]
-    queue += [f"- #{number} ({source})" for number, source in issues if source != "follow-up"]
-    queue += [f"- the reviewer's findings on #{found['pr']} (issue #{found['issue']})" for found in by_review]
-    queue += [f"- #{number} ({source})" for number, source in issues if source == "follow-up"]
-    prs, needs = [], []
+    order = [(f"- `/revise` on #{found['pr']} (issue #{found['issue']})", found) for found in waiting if found not in by_review]
+    order += [(f"- #{number} ({source})", None) for number, source in issues if source != "follow-up"]
+    order += [(f"- the reviewer's findings on #{found['pr']} (issue #{found['issue']})", found) for found in by_review]
+    order += [(f"- #{number} ({source})", None) for number, source in issues if source == "follow-up"]
+    queue = [line for line, _ in order]
+    # Where each pull request a pass waits for stands in that line, and for what.
+    places = {found["pr"]: (place, found) for place, (_, found) in enumerate(order, 1) if found}
+    prs, needs, steps = [], [], {}
     passing = {found["pr"] for found in waiting}
     for item in own:
         lines, _ = pr.checks(item["pr"], 0)
@@ -442,6 +483,7 @@ def gather(windows, handled):
         why = needs_him(item, words, lines, passing, running)
         if why:
             needs.append(f"- #{item['pr']} (issue #{item['issue']}): {why}")
+        steps[item["pr"]] = next_step(item, words, lines, why, running, places.get(item["pr"]))
     with_pr = {item["issue"] for item in own}
     attempted = pr.gh_lines(
         "issue", "list", "--repo", pr.REPO, "--state", "open", "--limit", "200",
@@ -450,7 +492,126 @@ def gather(windows, handled):
     waiting_on_you = [left_open(issue, results) for issue in attempted
                       if issue["number"] not in with_pr and issue["number"] != running
                       and STATUS_LABEL not in {label.get("name") for label in issue.get("labels") or []}]
+    LOOKED.update(steps=steps, own=own)
     return queue, prs, waiting_on_you, needs
+
+
+# What the last gather found of each pull request's next step, for write() and `next`.
+LOOKED = {"steps": {}, "own": []}
+
+
+def ordinal(number):
+    if 10 <= number % 100 <= 20:
+        return f"{number}th"
+    return f"{number}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th')}"
+
+
+def what_pass(found=None, answering=""):
+    """What a pass on a pull request is for: his request, or the reviewer's findings."""
+    if (found and found["ids"][0].startswith("v")) or (not found and answering.startswith("v")):
+        if found and found.get("round") and found.get("rounds"):
+            return (f"a pass on the reviewer's findings, the {ordinal(found['round'])} of the "
+                    f"{found['rounds']} the review may start by itself")
+        return "a pass on the reviewer's findings"
+    return "your `/revise`"
+
+
+def next_step(item, words, lines, why, running, place):
+    """What happens to a pull request next, as (key, sentence): key is one of NEXT_LABELS.
+    why is needs_him's line; place is (where in line, the pending item) when a pass waits for it."""
+    if item["pr"] == running:
+        try:
+            since = clock((OUT / "state" / "session-in-flight").stat().st_mtime)
+        except OSError:
+            since = ""
+        return ("working", f"**Next: Lem is working on it**, on {what_pass(answering=in_flight_id())}"
+                           f"{f', since {since}' if since else ''}. It aims to finish within 15 minutes and is stopped at 30.")
+    if place:
+        where, found = place
+        line = "first in line" if where == 1 else f"{ordinal(where)} in line"
+        return ("queued", f"**Next: queued for Lem**, {line}: {what_pass(found)}. Nothing is needed from you.")
+    if why:
+        return ("you", f"**Next: you.** {why[0].upper()}{why[1:]}.")
+    if item.get("draft"):
+        return ("you", "**Next: you.** It is a draft, so the check starts no pass on it by itself and does not merge it: "
+                       "mark it ready for review, `/revise` it, or close it.")
+    if words is None:
+        return ("waiting", "**Next: waiting.** The reviewer's recommendation could not be read just now; "
+                           "the check reads it again on its next look.")
+    if not words:
+        return ("waiting", "**Next: waiting for the reviewer** to read the newest commit. It reads a fix session's "
+                           "pull request by itself when the session ends; `/review` asks for it.")
+    if "still running" in lines[0] or "not known" in lines[0]:
+        return ("waiting", "**Next: waiting for the checks** to finish.")
+    if words == "merge":
+        return ("waiting", "**Next: the check's own merge.** The reviewer says Merge and the checks passed: "
+                           "the check merges it on its next look, or says here why it did not.")
+    return ("waiting", "**Next: waiting.** Nothing is asked of you or of Lem yet.")
+
+
+def next_block(sentence):
+    return f"{NEXT_OPEN}\n{sentence}\n{NEXT_CLOSE}"
+
+
+def splice_next(body, block):
+    """The description with the next-step block right under the reviewer's block (or first, when
+    there is none), and no other next-step block. The rest is kept as it was."""
+    rest = NEXT_BLOCK.sub("", body or "").lstrip("\r\n")
+    newline = "\r\n" if "\r\n" in rest else "\n"
+    block = block.replace("\n", newline)
+    found = recommendation.BLOCK.match(rest)
+    top, tail = (rest[:found.end()].rstrip("\r\n"), rest[found.end():]) if found else ("", rest)
+    tail = tail.lstrip("\r\n")
+    parts = [part for part in (top, block, tail) if part]
+    return (newline + newline).join(parts)
+
+
+def next_label(item, key):
+    """Leaves the pull request with the one next: label key calls for. Asks GitHub nothing when
+    the labels are already right: the list of pull requests carries them."""
+    name, colour, about = NEXT_LABELS[key]
+    there = [label for label in item.get("labels") or [] if label.lower().startswith(NEXT_PREFIX)]
+    for label in there:
+        if label != name:
+            recommendation.remove_label(item["pr"], label)
+    if name not in there:
+        gh("label", "create", name, "--repo", pr.REPO, "--force", "--color", colour, "--description", about)
+        recommendation.add_label(item["pr"], name)
+
+
+def put_next_steps(steps, own, path=None):
+    """Writes each pull request's next step into its description and label. The description is
+    read and written only when the step or the head changed, or an hour has passed
+    (state/next-steps.json keeps what was written). Returns what failed, or nothing."""
+    path = path or OUT / "state" / "next-steps.json"
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8"))
+        kept = kept if isinstance(kept, dict) else {}
+    except (OSError, ValueError):
+        kept = {}
+    failed = []
+    for item in own:
+        if item["pr"] not in steps:
+            continue
+        key, sentence = steps[item["pr"]]
+        record = kept.get(str(item["pr"])) or {}
+        try:
+            next_label(item, key)
+            if (record.get("text") == sentence and record.get("head") == item.get("head")
+                    and time.time() - float(record.get("at") or 0) < NEXT_RECHECK):
+                continue
+            body = recommendation.read(item["pr"]).get("body") or ""
+            changed = splice_next(body, next_block(sentence))
+            if changed != body:
+                recommendation.write(item["pr"], changed)
+            kept[str(item["pr"])] = {"text": sentence, "head": item.get("head"), "at": time.time()}
+        except (pr.GitHubError, subprocess.TimeoutExpired, KeyError, IndexError, TypeError, ValueError) as error:
+            failed.append(f"#{item['pr']}: {str(error)[:120]}")
+    open_now = {str(item["pr"]) for item in own}
+    kept = {number: record for number, record in kept.items() if number in open_now}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(kept, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return "; ".join(failed)
 
 
 def gh(*args):
@@ -572,6 +733,7 @@ def write(cap, windows, handled, note, show=False):
     capped = (f"The daily cap of {cap} fix sessions is reached; work waiting starts after {clock(cap_day_ends())}."
               if today >= cap else "")
     note = " ".join(part for part in (paused_note(), capped, limits_note(), note) if part)
+    LOOKED.update(steps={}, own=[])
     queue, prs, waiting_on_you, *more = gather(windows, handled)
     # No session runs while a release runs, and the check is not idle.
     running = in_flight() or releasing()
@@ -581,19 +743,24 @@ def write(cap, windows, handled, note, show=False):
     if show:
         print(body, end="")
         return
+    # Each pull request's own line and label, from the same look; a failure there is reported
+    # after the status issue is written, not instead of it.
+    steps_failed = put_next_steps(LOOKED["steps"], LOOKED["own"]) if LOOKED["own"] else ""
     kept = OUT / "state" / "status-fingerprint"
     # At least once an hour it is written anyway, which opens a new one if it was closed.
     try:
-        if kept.read_text(encoding="utf-8").strip() == fingerprint(body) and time.time() - kept.stat().st_mtime < 3600:
-            return
+        unchanged = kept.read_text(encoding="utf-8").strip() == fingerprint(body) and time.time() - kept.stat().st_mtime < 3600
     except OSError:
-        pass
-    number = status_issue()
-    done = subprocess.run(["gh", "issue", "edit", str(number), "--repo", pr.REPO, "--body-file", "-"],
-                          input=body, capture_output=True, text=True, timeout=pr.GH_SECONDS)
-    if done.returncode != 0:
-        raise pr.GitHubError((done.stderr or done.stdout).strip()[:300])
-    kept.write_text(fingerprint(body) + "\n", encoding="utf-8")
+        unchanged = False
+    if not unchanged:
+        number = status_issue()
+        done = subprocess.run(["gh", "issue", "edit", str(number), "--repo", pr.REPO, "--body-file", "-"],
+                              input=body, capture_output=True, text=True, timeout=pr.GH_SECONDS)
+        if done.returncode != 0:
+            raise pr.GitHubError((done.stderr or done.stdout).strip()[:300])
+        kept.write_text(fingerprint(body) + "\n", encoding="utf-8")
+    if steps_failed:
+        raise pr.GitHubError(f"the next step could not be written on {steps_failed}")
 
 
 def main(args):
@@ -604,6 +771,11 @@ def main(args):
     try:
         if mode == "today":
             print(sessions_today(usage()))
+            return 0
+        if mode == "next":
+            gather(pr.session_windows(None), pr.ids_in(pr.option(args, "--handled")))
+            for number, (key, sentence) in sorted(LOOKED["steps"].items()):
+                print(f"#{number} {NEXT_LABELS[key][0]}: {sentence}")
             return 0
         if mode == "update":
             cap = pr.option(args, "--cap") or "36"

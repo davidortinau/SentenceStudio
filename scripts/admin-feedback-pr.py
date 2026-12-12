@@ -516,16 +516,17 @@ def pending(locally_handled, every=False, rounds=None, kinds=("request", "review
             continue
         # A draft is one he parked, or one a pass is working on.
         if "review" in kinds and not pr.get("draft") and (every or not found):
+            started = started_by_review(pr["pr"], answered, locally_handled)
             try:
-                taken = review_to_fix(pr["pr"], pr.get("head") or "", reviews, requests, done, rounds,
-                                      started_by_review(pr["pr"], answered, locally_handled))
+                taken = review_to_fix(pr["pr"], pr.get("head") or "", reviews, requests, done, rounds, started)
             except GitHubError:
                 # A check or a review's history that could not be read now is read on a later
                 # look. It must not stand in the way of his requests and the issues. The status
                 # issue says "Review: could not be read" for as long as it lasts.
                 taken = None
             if taken:
-                found.append({**pr, "ids": [taken]})
+                # Which of the passes the reviewer's findings may start this one would be.
+                found.append({**pr, "ids": [taken], "round": len(started) + 1, "rounds": rounds})
     return asked + found if every else (asked + found)[:1]
 
 

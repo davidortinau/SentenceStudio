@@ -439,6 +439,32 @@ stayed open; a session that ended diagnosed, stuck or failed). An issue labelled
 request that worked it is merged (`settle-follow-ups`); one he reopens stays open. The queue below it shows its first 15 lines
 and counts the rest; a run's summary names the first ten issues waiting.
 
+### The next step on a pull request
+
+Each open pull request of the check says what happens to it next (Captain, 2026-12-12: "I'm
+finding it difficult to know the status of an issue that has a recommendation of fix first. Is
+it queued for one of the 2 iterations allowed by our rules? Is it pending my intervention?").
+The same rewrite that writes the status issue puts one line in the description, right under
+the reviewer's block (between `<!-- next-step:v1 -->` and `<!-- /next-step -->`), and one label:
+
+| Label | The line says |
+|---|---|
+| `next:lem-working` | Lem is working on it, on his `/revise` or on the reviewer's findings, since when |
+| `next:lem-queued` | queued for Lem, where in line, and for what: his `/revise`, or a pass on the reviewer's findings and which of the passes a review may start by itself |
+| `next:you` | it waits for him, and why: the same reasons as "Needs you", or a draft the check leaves alone |
+| `next:waiting` | it waits for something that comes by itself: the reviewer's read of the newest commit, the checks, or the check's own merge |
+
+Labels are compared with what the list of pull requests already says, so an unchanged one
+costs no call. A description is read and written only when its step or its head changed, or
+an hour after it was last read (`state/next-steps.json`), so a session that rewrote it is put
+right. A pull request that failed is named in `state/status.err` and does not stop the others
+or the status issue. A `next:` label or a description change also starts a `PR recommendation`
+run, which finds its block and label right and does nothing: that workflow has no condition
+on purpose (a skipped run could take the place of a waiting one that would have put the block
+right). Like
+the reviewer's block and label, this is a convenience written with his login, not a guard: a
+session's App can edit a description or a label.
+
 ## The review
 
 A review agent on GitHub reads each pull request and recommends what to do with it:
