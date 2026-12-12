@@ -55,7 +55,7 @@ tree_state() {
   fi
 }
 
-APP="$ROOT/src/SentenceStudio.Native.iOS/bin/Next/Release/net11.0-ios/ios-arm64/SentenceStudio.Native.iOS.app"
+APP="$ROOT/src/SentenceStudio.Native.iOS/bin/Release/net11.0-ios/ios-arm64/SentenceStudio.Native.iOS.app"
 MARK=$(git -C "$ROOT" rev-parse --path-format=absolute --git-path "$BUILT" 2>/dev/null) || MARK=
 if [ $BUILD = 1 ]; then
   # The commit is read before the build and kept only when the build passed: a build that
