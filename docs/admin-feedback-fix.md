@@ -339,8 +339,11 @@ required for a decision that is the Captain's).
   fixed script on GitHub writes it and replaces it after each review, each push and each edit
   of the description (`scripts/admin-feedback-recommendation.py`). It is not part of your
   description: do not write it, copy it, correct it or answer it. When you update the
-  description, leave the block where it is or leave it out; either way it is put right within
-  a minute. Text you put between those markers is thrown away.
+  description, leave the block where it is or leave it out; either way it is put right, as a
+  rule within a minute. Text you put between those markers is thrown away.
+- The same script sets one label on the pull request that says the same (`review:merge`,
+  `review:fix-first`, `review:your-call`, `review:ask-again`). Every label that starts
+  `review:` is the script's: do not set, change or remove one. One you set is taken off.
 - `Merge recommendation` is not a CI check: leave it out when you report the checks.
 
 ## How far to go

@@ -125,4 +125,15 @@ public sealed class VocabularyWordQuotedTermTests
     {
         Assert.Empty(VocabularyWord.ParseVocabularyWords(line));
     }
+
+    /// <summary>Issue 608: the parser says how many non-blank lines it left out; blank ones are not counted.</summary>
+    [Fact]
+    public void LinesThatAreNotTwoTerms_AreCounted_BlankLinesAreNot()
+    {
+        var words = VocabularyWord.ParseVocabularyWords(
+            "먹다,to eat,to have\r\n\r\n   \n물,water\n먹다\n", "comma", out var unreadable);
+
+        Assert.Single(words);
+        Assert.Equal(2, unreadable);
+    }
 }

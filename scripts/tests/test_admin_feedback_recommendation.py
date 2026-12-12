@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The reviewer's recommendation at the top of a pull request's description
+"""The reviewer's recommendation at the top of a pull request's description and as its label
 (scripts/admin-feedback-recommendation.py), with a stand-in for gh that answers from tables, so
 the runner's own rule for trusting a recommendation (review_of, borne_out) is the one that runs.
 
@@ -42,6 +42,8 @@ class FakeGitHub:
         self.edited = set()   # review ids GitHub says were edited
         self.written = []
         self.reads = 0
+        self.labels = []      # the pull request's labels, as GitHub would list them
+        self.labelled = []    # each change of a label, in the order it was made
 
     def check(self, commit, conclusion, title, check_id=900, app="github-actions"):
         self.checks.setdefault(commit, []).append(
@@ -56,7 +58,7 @@ class FakeGitHub:
         path = args[1] if args[0] == "api" else ""
         if re.fullmatch(r"repos/[^/]+/[^/]+/pulls/7", path):
             self.reads += 1
-            return [{"state": self.state, "head": self.head, "body": self.body}]
+            return [{"state": self.state, "head": self.head, "body": self.body, "labels": list(self.labels)}]
         found = re.fullmatch(r"repos/[^/]+/[^/]+/commits/([0-9a-f]+)/check-runs\?.*", path)
         if found:
             return list(self.checks.get(found.group(1), []))
@@ -70,19 +72,43 @@ class FakeGitHub:
         self.written.append(body)
         self.body = body
 
+    def add_label(self, number, name):
+        self.labelled.append(f"+{name}")
+        self.labels.append(name)
 
-class RecommendationTests(unittest.TestCase):
+    def remove_label(self, number, name):
+        self.labelled.append(f"-{name}")
+        self.labels.remove(name)
+
+
+class OnePullRequest:
+    """A pull request to run the script on, and what a run did to it."""
+
     def setUp(self):
         pr.SEEN_REVIEWS.clear()
         self.github = FakeGitHub()
-        for target, stand_in in ((pr, "gh_lines"), (script, "write")):
+        self._patches = []
+        for target, stand_in in ((pr, "gh_lines"), (script, "write"), (script, "add_label"),
+                                 (script, "remove_label")):
             patch = mock.patch.object(target, stand_in, getattr(self.github, stand_in))
             patch.start()
-            self.addCleanup(patch.stop)
+            self._patches.append(patch)
+        self.addCleanup(mock.patch.stopall)
 
-    def run_it(self, **more):
+    def run_both(self, **more):
         pr.SEEN_REVIEWS.clear()
         return script.bring_up_to_date(7, **more)
+
+    def run_it(self, **more):
+        """What a run did to the description."""
+        return self.run_both(**more)[0]
+
+    def run_label(self, **more):
+        """What a run did to the label."""
+        return self.run_both(**more)[1]
+
+
+class RecommendationTests(OnePullRequest, unittest.TestCase):
 
     def test_a_merge_the_review_bears_out_is_the_first_thing_in_the_description(self):
         self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
@@ -380,9 +406,11 @@ class RecommendationTests(unittest.TestCase):
         self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
         self.github.review(41, "Merge")
         pr.SEEN_REVIEWS.clear()
-        shown = script.bring_up_to_date(7, dry_run=True)
+        shown, label = script.bring_up_to_date(7, dry_run=True)
         self.assertTrue(shown.startswith("would write: Merge\n" + script.OPEN), shown)
+        self.assertEqual(label, "would set: review:merge on")
         self.assertEqual(self.github.written, [])
+        self.assertEqual(self.github.labelled, [])
 
     def test_a_github_failure_is_said_and_nothing_is_written(self):
         def down(*args):
@@ -404,7 +432,245 @@ class RecommendationTests(unittest.TestCase):
         self.github.review(41, "Merge")
         with mock.patch("sys.stdout") as out:
             self.assertEqual(script.main(["7", "--head", HEAD]), 0)
-        self.assertIn("written: Merge", "".join(call.args[0] for call in out.write.call_args_list))
+        said = "".join(call.args[0] for call in out.write.call_args_list)
+        self.assertIn("RECOMMENDATION: pull request #7: written: Merge", said)
+        self.assertIn("LABEL: pull request #7: set: review:merge on", said)
+
+
+class LabelTests(OnePullRequest, unittest.TestCase):
+    """The one `review:` label, for the list of pull requests. It says what the block's heading
+    says, by the same rule."""
+
+    def test_each_recommendation_has_its_label(self):
+        for conclusion, title, verdict, label in (
+                ("success", "Merge (at 16ce7bba)", "Merge", "review:merge"),
+                ("failure", "Fix first: 2 to fix (at 16ce7bba)", "Fix first", "review:fix-first"),
+                ("action_required", "Your call: 1 to decide (at 16ce7bba)", "Your call", "review:your-call")):
+            with self.subTest(verdict):
+                self.github.__init__()
+                self.github.check(HEAD, conclusion, title)
+                self.github.review(41, verdict)
+                self.assertEqual(self.run_label(), f"set: {label} on")
+                self.assertEqual(self.github.labels, [label])
+
+    def test_a_second_run_changes_nothing(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+        self.run_both()
+        self.assertEqual(self.run_both(), ("already right", "already right"))
+        self.assertEqual(self.github.labelled, ["+review:merge"])
+
+    def test_a_pull_request_nobody_has_read_has_no_label(self):
+        self.assertEqual(self.run_both(), ("written: not reviewed yet", "already right"))
+        self.assertEqual(self.github.labelled, [])
+
+    def test_commits_pushed_after_a_merge_take_the_label_off(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+        self.run_both()
+        self.github.head = "9f8e7d6c" + "2" * 32
+        self.assertEqual(self.run_both(), ("written: none for the current commit", "set: review:merge off"))
+        self.assertEqual(self.github.labels, [])
+
+    def test_a_new_recommendation_takes_the_old_label_off_first(self):
+        self.github.check(HEAD, "failure", "Fix first: 1 to fix (at 16ce7bba)")
+        self.github.review(41, "Fix first")
+        self.run_both()
+        newer = "9f8e7d6c" + "2" * 32
+        self.github.head = newer
+        self.github.check(newer, "success", "Merge (at 9f8e7d6c)", check_id=901)
+        self.github.review(55, "Merge", commit=newer, at="2026-12-01T06:30:00Z")
+        self.assertEqual(self.run_label(), "set: review:fix-first off, review:merge on")
+        self.assertEqual(self.github.labelled, ["+review:fix-first", "-review:fix-first", "+review:merge"])
+
+    def test_a_read_that_failed_or_does_not_add_up_asks_again(self):
+        self.github.check(HEAD, "neutral", "Not reviewed")
+        self.assertEqual(self.run_both(), ("written: not reviewed", "set: review:ask-again on"))
+        self.github.__init__()
+        # A check that says Merge and no review that agrees.
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.assertEqual(self.run_both(), ("written: unconfirmed", "set: review:ask-again on"))
+        self.assertEqual(self.github.labels, ["review:ask-again"])
+
+    def test_a_merge_label_somebody_else_set_is_taken_off(self):
+        # A session's App can set labels. Nothing bears this one out.
+        self.github.labels = ["type:bug", "review:merge", "Review:Approved"]
+        self.assertEqual(self.run_label(), "set: review:merge off, Review:Approved off")
+        self.assertEqual(self.github.labels, ["type:bug"])
+
+    def test_a_label_that_was_taken_off_is_put_back_and_others_are_left_alone(self):
+        self.github.check(HEAD, "action_required", "Your call: 1 to decide (at 16ce7bba)")
+        self.github.review(42, "Your call")
+        self.github.labels = ["feedback-check", "reviewed-by-hand"]
+        self.assertEqual(self.run_label(), "set: review:your-call on")
+        self.assertEqual(self.github.labels, ["feedback-check", "reviewed-by-hand", "review:your-call"])
+
+    def test_the_same_label_in_other_letters_is_the_same_label(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+        self.github.labels = ["Review:Merge"]
+        self.assertEqual(self.run_label(), "already right")
+        self.assertEqual(self.github.labelled, [])
+
+    def test_a_description_with_no_room_still_gets_its_label(self):
+        self.github.body = "x" * script.BODY_LENGTH
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+        self.assertEqual(self.run_both(), ("no room for a block, left without one", "set: review:merge on"))
+
+    def test_a_closed_pull_request_keeps_the_label_it_had(self):
+        self.github.state = "closed"
+        self.github.labels = ["review:fix-first"]
+        self.assertEqual(self.run_label(), "not open, left as it is")
+        self.assertEqual(self.github.labelled, [])
+
+    def test_a_refused_description_does_not_stop_the_label_and_the_run_fails(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+
+        def refused(number, body):
+            raise pr.GitHubError("HTTP 403")
+
+        with mock.patch.object(script, "write", refused):
+            self.assertEqual(self.run_both(), ("not written: HTTP 403", "set: review:merge on"))
+            self.github.labels = []
+            pr.SEEN_REVIEWS.clear()
+            with mock.patch("sys.stderr") as err, mock.patch("sys.stdout") as out:
+                self.assertEqual(script.main(["7"]), 1)
+        self.assertIn("RECOMMENDATION: pull request #7: not written: HTTP 403",
+                      "".join(call.args[0] for call in err.write.call_args_list))
+        self.assertIn("LABEL: pull request #7: set: review:merge on",
+                      "".join(call.args[0] for call in out.write.call_args_list))
+
+    def test_a_refused_label_does_not_stop_the_description_and_the_run_fails(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+
+        def refused(number, name):
+            raise pr.GitHubError("HTTP 403")
+
+        with mock.patch.object(script, "add_label", refused):
+            self.assertEqual(self.run_both(), ("written: Merge", "not written: HTTP 403"))
+            pr.SEEN_REVIEWS.clear()
+            with mock.patch("sys.stderr"), mock.patch("sys.stdout"):
+                self.assertEqual(script.main(["7"]), 1)
+
+    def test_a_label_goes_to_github_as_data_and_one_already_off_is_no_failure(self):
+        # The real add_label and remove_label, with gh itself stood in for.
+        for patch in self._patches:
+            patch.stop()
+        calls = []
+
+        def gh(command, input=None, **more):
+            calls.append((command, input))
+            code, err = self.answer
+            return subprocess.CompletedProcess(command, code, "", err)
+
+        with mock.patch.object(subprocess, "run", gh):
+            self.answer = (0, "")
+            script.add_label(7, "review:merge")
+            script.remove_label(7, "review:fix-first")
+            self.answer = (1, "gh: Label does not exist (HTTP 404)")
+            script.remove_label(7, "review:merge")
+            self.answer = (1, "gh: Resource not accessible by integration (HTTP 403), request 404A")
+            with self.assertRaises(pr.GitHubError):
+                script.remove_label(7, "review:merge")
+            with self.assertRaises(pr.GitHubError):
+                script.add_label(7, "review:merge")
+        repo = pr.REPO
+        self.assertEqual(calls[0], (["gh", "api", "-X", "POST", f"repos/{repo}/issues/7/labels", "--input", "-",
+                                     "--silent"], '{"labels": ["review:merge"]}'))
+        self.assertEqual(calls[1], (["gh", "api", "-X", "DELETE", f"repos/{repo}/issues/7/labels/review%3Afix-first",
+                                     "--silent"], None))
+
+    def test_a_removal_github_refused_does_not_put_the_new_label_beside_the_old(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+        self.github.labels = ["review:fix-first"]
+
+        def refused(number, name):
+            raise pr.GitHubError("HTTP 403")
+
+        with mock.patch.object(script, "remove_label", refused):
+            self.assertEqual(self.run_label(), "not written: HTTP 403")
+        self.assertEqual(self.github.labels, ["review:fix-first"])
+
+    def test_every_heading_the_script_writes_has_a_decided_label(self):
+        # A heading added to block_for without a decision here would silently carry no label.
+        source = (SCRIPTS / "admin-feedback-recommendation.py").read_text(encoding="utf-8")
+        headings = set(re.findall(r'framed\(\s*"([^"]+)"', source))
+        self.assertEqual(headings, {"not reviewed", "unconfirmed", "not reviewed yet", "none for the current commit"})
+        self.assertEqual({h: script.label_for(h) for h in sorted(headings)},
+                         {"none for the current commit": None, "not reviewed": "review:ask-again",
+                          "not reviewed yet": None, "unconfirmed": "review:ask-again"})
+        self.assertEqual([script.label_for(h) for h in ("Merge", "Fix first", "Fix first (12 to fix)", "Your call (1 to decide)")],
+                         ["review:merge", "review:fix-first", "review:fix-first", "review:your-call"])
+        self.assertTrue(all(name.startswith(script.LABEL_PREFIX) for name in [*script.LABELS.values(), script.ASK_AGAIN]))
+
+
+class SweepTests(OnePullRequest, unittest.TestCase):
+    """Every open pull request in one run (`--all`): what reaches the ones GitHub starts no run
+    for, and what labelled those that were open before there were labels."""
+
+    def sweep(self, numbers, dry_run=False):
+        with mock.patch.object(script, "open_pull_requests", lambda: numbers), \
+                mock.patch("sys.stdout") as out, mock.patch("sys.stderr") as err:
+            code = script.main(["--all"] + (["--dry-run"] if dry_run else []))
+        return code, *("".join(call.args[0] for call in said.write.call_args_list) for said in (out, err))
+
+    def test_each_open_pull_request_is_brought_up_to_date(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+        code, out, err = self.sweep([7])
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("RECOMMENDATION: pull request #7: written: Merge", out)
+        self.assertIn("LABEL: pull request #7: set: review:merge on", out)
+        self.assertIn("RECOMMENDATION: 1 open pull requests looked at", out)
+        self.assertEqual(self.github.labels, ["review:merge"])
+
+    def test_one_that_github_refused_does_not_stop_the_rest_and_the_run_fails(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+        real = self.github.gh_lines
+
+        def no_eight(*args):
+            if "/pulls/8" in args[1]:
+                raise pr.GitHubError("HTTP 502")
+            return real(*args)
+
+        with mock.patch.object(pr, "gh_lines", no_eight):
+            code, out, err = self.sweep([8, 7])
+        self.assertEqual(code, 1)
+        self.assertIn("pull request #8: not written: HTTP 502", err)
+        self.assertIn("LABEL: pull request #7: set: review:merge on", out)
+
+    def test_what_was_read_of_one_pull_requests_checks_is_not_the_next_ones(self):
+        cleared = []
+        with mock.patch.object(script, "one", lambda number, dry_run=False: cleared.append(dict(pr.SEEN_REVIEWS)) or 0):
+            pr.SEEN_REVIEWS[HEAD] = ["left over"]
+            self.sweep([7, 8])
+        self.assertEqual(cleared, [{}, {}])
+
+    def test_a_list_that_could_not_be_read_fails_the_run(self):
+        def down():
+            raise pr.GitHubError("HTTP 502")
+
+        with mock.patch.object(script, "open_pull_requests", down), mock.patch("sys.stderr") as err:
+            self.assertEqual(script.main(["--all"]), 1)
+        self.assertIn("could not be listed: HTTP 502", "".join(call.args[0] for call in err.write.call_args_list))
+
+    def test_a_dry_run_of_them_all_writes_nothing(self):
+        self.github.check(HEAD, "success", "Merge (at 16ce7bba)")
+        self.github.review(41, "Merge")
+        code, out, _ = self.sweep([7], dry_run=True)
+        self.assertEqual(code, 0)
+        self.assertIn("LABEL: pull request #7: would set: review:merge on", out)
+        self.assertEqual((self.github.written, self.github.labelled), ([], []))
+
+    def test_all_takes_nothing_beside_it(self):
+        for bad in (["--all", "7"], ["--all", "--head", HEAD], ["7", "--all"]):
+            with mock.patch("sys.stderr"):
+                self.assertEqual(script.main(bad), 2, bad)
 
 
 class SpliceTests(unittest.TestCase):
@@ -513,9 +779,12 @@ class WiringTests(unittest.TestCase):
             # And the script's own pattern takes out the same.
             self.assertEqual(script.splice(body, None), left, body)
 
-    def test_a_push_or_an_edit_of_the_description_runs_it_from_main(self):
-        self.assertIn("pull_request_target:", self.on_push)
-        self.assertIn("types: [opened, synchronize, edited, reopened]", self.on_push)
+    def test_a_push_an_edit_or_a_change_of_labels_runs_it_from_main(self):
+        # Not pull_request_target: GitHub refuses to start one in a public repository that has
+        # no policy allowing it (every run from 2026-12-02 was a startup failure).
+        self.assertIn("\non:\n  pull_request:\n", self.on_push)
+        self.assertNotRegex(self.on_push, r"\n\s+pull_request_target:")
+        self.assertIn("types: [opened, synchronize, edited, reopened, labeled, unlabeled]", self.on_push)
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", self.on_push)
         self.assertIn("persist-credentials: false", self.on_push)
         self.assertIn("python3 scripts/admin-feedback-recommendation.py \"$PR_NUMBER\" --head \"$HEAD_SHA\"", self.on_push)
@@ -526,6 +795,24 @@ class WiringTests(unittest.TestCase):
         self.assertIn("pull-requests: write", self.on_push)
         self.assertNotIn("contents: write", self.on_push)
         self.assertNotIn("secrets.", self.on_push)
+
+    def test_a_fork_whose_token_cannot_write_ends_the_run_without_failing_it(self):
+        self.assertIn("FROM_HERE: ${{ github.event.pull_request.head.repo.full_name == github.repository }}",
+                      self.on_push)
+        said = self.on_push[self.on_push.index('if [ "$FROM_HERE" != "true" ]; then'):]
+        self.assertLess(said.index("exit 0"), said.index("python3 scripts/admin-feedback-recommendation.py"))
+
+    def test_every_open_pull_request_is_looked_at_on_a_clock_and_by_hand(self):
+        # GitHub starts no pull_request run for one that conflicts or whose commit says
+        # "[skip ci]", and a fork's run cannot write.
+        self.assertRegex(self.on_push, r'\n  schedule:\n    - cron: "\d+ \*/3 \* \* \*"\n')
+        self.assertIn("\n  workflow_dispatch:\n", self.on_push)
+        self.assertIn("python3 scripts/admin-feedback-recommendation.py --all\n", self.on_push)
+        self.assertIn("ASKED_FOR: ${{ inputs.pr_number }}", self.on_push)
+        self.assertIn('python3 scripts/admin-feedback-recommendation.py "$ASKED_FOR"\n', self.on_push)
+        # A run that is not a pull request's never reaches the fork's early end.
+        self.assertLess(self.on_push.index('if [ "$EVENT" != "pull_request" ]; then'),
+                        self.on_push.index('if [ "$FROM_HERE" != "true" ]; then'))
 
     def test_no_run_that_does_nothing_can_take_the_place_of_one_that_would(self):
         # A waiting run in a concurrency group is replaced by a newer one, whatever its jobs'
@@ -539,7 +826,13 @@ class WiringTests(unittest.TestCase):
         # the workflow.
         self.assertIn(pr.DESCRIPTION_WORKFLOW, pr.NOT_CI)
         self.assertTrue((REPO_ROOT / pr.DESCRIPTION_WORKFLOW).is_file())
-        self.assertIn("pull_request_target:", (REPO_ROOT / pr.DESCRIPTION_WORKFLOW).read_text(encoding="utf-8"))
+        self.assertIn("\n  pull_request:\n", (REPO_ROOT / pr.DESCRIPTION_WORKFLOW).read_text(encoding="utf-8"))
+
+    def test_the_labels_are_the_ones_the_documents_name(self):
+        told = (REPO_ROOT / "docs/pr-review-agent.md").read_text(encoding="utf-8")
+        for name in [*script.LABELS.values(), script.ASK_AGAIN]:
+            self.assertIn(f"`{name}`", told)
+        self.assertIn("`review:`", (REPO_ROOT / "docs/admin-feedback-fix.md").read_text(encoding="utf-8"))
 
     def test_the_markers_are_the_ones_a_session_is_told_about(self):
         told = (REPO_ROOT / "docs/admin-feedback-fix.md").read_text(encoding="utf-8")

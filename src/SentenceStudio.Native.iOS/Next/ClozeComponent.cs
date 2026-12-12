@@ -175,8 +175,13 @@ internal sealed class ClozeComponent : Component, INextActivity
         {
             // Source OnSubmit(SubmitAsync): Return checks the answer.
             var field = NextActivityParts.Field(NativeClozeAccess.Answer, Text(NativeClozeText.TypeMissingWord),
-                state.TypedAnswer, _presenter.SetTypedAnswer, Submit, !state.IsGraded, _inputFocused,
-                ChangeFocus);
+                state.TypedAnswer, value =>
+                {
+                    // Store only, no publish (keeps a Hangul composition); the page's state takes the
+                    // text too, or the next redraw (a focus change) puts the old answer back.
+                    _presenter.SetTypedAnswer(value);
+                    _state = _presenter.State;
+                }, Submit, !state.IsGraded, _inputFocused, ChangeFocus);
             actions.Add(style.InputBox("native.cloze.answer.box", field));
         }
         actions.Add(style.Button(NativeClozeAccess.ModeToggle,
