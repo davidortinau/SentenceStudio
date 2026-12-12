@@ -100,4 +100,17 @@ public sealed class AndroidQuizSentenceCancelContractTests
         Assert.Contains("== AndroidQuizRetry.Sentence)", sentence);
         Assert.Contains("\"native.quiz.sentence.retry\"", sentence);
     }
+
+    [Fact]
+    public void UngradedSentence_AfterAFailedSaveOnlyTheSavesRetryReadsRetry()
+    {
+        // Issue 619: the grade button reads Retry when no sentence was graded, and a failed
+        // save of the way back adds its own Retry; two buttons with one name do different
+        // things. The label follows the shared state, which keeps the ordinary text then.
+        var sentence = Head("AndroidSliceShell.QuizSentence.Compose.cs");
+        var label = Between(sentence, "var gradeLabel = ", "var grade = Action(");
+        Assert.Contains("state.SentenceGradeButtonIsRetry ? NativeText.Retry", label);
+        Assert.DoesNotContain("allUnavailable ? NativeText.Retry", label);
+        Assert.Contains("\"VocabQuiz_GradeSentences\"", label);
+    }
 }
