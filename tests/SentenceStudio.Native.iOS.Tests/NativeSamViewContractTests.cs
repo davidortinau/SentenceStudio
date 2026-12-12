@@ -106,6 +106,15 @@ public sealed class NativeSamViewContractTests
         Assert.DoesNotContain("DangerButtonFill", settings);
     }
 
+    [Fact]
+    public void SamSettingsButtonRows_StackWhenTheButtonsDoNotFitOneLine()
+    {
+        var settings = Source("Views/Settings/SamSettingsComponent.cs");
+        var row = SourceSlice.Between(settings, "private static AppFitStack Row(", "private Section Coach(");
+        Assert.Contains("new(id) { Spacing = 8, Children = buttons }", row);
+        Assert.DoesNotContain("HStack", SourceSlice.Between(settings, "private static ActionButton Bordered(", "private Section Coach("));
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(
