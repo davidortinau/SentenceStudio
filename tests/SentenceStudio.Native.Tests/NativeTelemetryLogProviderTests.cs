@@ -288,19 +288,19 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
     public void AMessageMayLeave_OnlyFromAListedTypeTheFrameworkThrew()
     {
         // Whole, as an exception: nothing to send as text.
-        Assert.Null(NativeTelemetryScrub.ExceptionAsText(ThrownByTheFramework()));
+        Assert.Null(TelemetryScrub.ExceptionAsText(ThrownByTheFramework()));
         // The app threw it.
         Assert.StartsWith("System.InvalidOperationException: [withheld]",
-            NativeTelemetryScrub.ExceptionAsText(Thrown("The app's own words.")));
+            TelemetryScrub.ExceptionAsText(Thrown("The app's own words.")));
         // Never thrown.
         Assert.Equal("System.InvalidOperationException: [withheld]",
-            NativeTelemetryScrub.ExceptionAsText(new InvalidOperationException("Made, not thrown.")));
+            TelemetryScrub.ExceptionAsText(new InvalidOperationException("Made, not thrown.")));
         // The framework threw it, and its type quotes the value it failed on.
         Assert.StartsWith("System.FormatException: [withheld]",
-            NativeTelemetryScrub.ExceptionAsText(Caught(() => int.Parse("not a number"))));
+            TelemetryScrub.ExceptionAsText(Caught(() => int.Parse("not a number"))));
         // A type of the app's own, whatever it says.
         Assert.Contains("AppOwnException: [withheld]",
-            NativeTelemetryScrub.ExceptionAsText(Caught(() => throw new AppOwnException("A title."))));
+            TelemetryScrub.ExceptionAsText(Caught(() => throw new AppOwnException("A title."))));
     }
 
     private sealed class AppOwnException(string message) : Exception(message);
@@ -343,7 +343,7 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
     {
         var twice = Thrown("The app's own words.");
 
-        var text = NativeTelemetryScrub.ExceptionAsText(new AggregateException(twice, twice))!;
+        var text = TelemetryScrub.ExceptionAsText(new AggregateException(twice, twice))!;
 
         Assert.Equal(2, text.Split("System.InvalidOperationException: ").Length - 1);
         Assert.Equal(1, text.Split(nameof(Thrown)).Length - 1);

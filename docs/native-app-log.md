@@ -63,7 +63,7 @@ Insights resource the API, the web app, the workers and the MAUI apps use.
   without the row. Information lines, scopes and user ids are never sent.
 - **Exceptions.** An exception's type and stack always go. Its **message** goes only when
   the app cannot have written it and it cannot quote data (issue 629): the type is one of
-  `NativeTelemetryScrub.SafeMessageTypes` (the runtime's, EF Core's and the SQLite
+  `TelemetryScrub.SafeMessageTypes` (the runtime's, EF Core's and the SQLite
   provider's own, without the ones that quote a value: a missing or duplicate key, text that
   would not parse, a path, JSON) **and** the stack shows that `System.` or `Microsoft.` code
   threw it. A message the app's own code built, any other library's, or one of an exception

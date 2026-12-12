@@ -89,7 +89,8 @@ public sealed class ScrubbedAzureMonitorLogsTests : IDisposable
         Assert.Contains("Sync: Skip conflict [withheld]", payload);
         Assert.Contains("Profile [withheld] of [withheld] was read after 2 tries: [withheld]", payload);
         Assert.Contains("A background task failed and nothing observed it.", payload);
-        Assert.Contains("No profile for [email] ([id]).", payload);
+        // The app made this exception, so under issue 629's rule its message is withheld.
+        Assert.Contains("System.InvalidOperationException: [withheld]", payload);
         Assert.DoesNotContain("example.com", payload);
         Assert.DoesNotContain("example.org", payload);
         Assert.DoesNotContain(Profile, payload);
