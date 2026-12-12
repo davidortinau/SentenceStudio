@@ -328,7 +328,9 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
                 () => Fire(_presenter.GradeAsync), enabled: state.CanGrade,
                 symbol: "checkmark.circle", customAvailability: true, iconSpacing: 4));
         // Issue 463 / 640: the row offers Next / Finish round what is left before the position
-        // beside it, at every text size; it wraps only when even that is too little.
+        // beside it, at every text size; it wraps only when even that is too little. The position
+        // keeps its own width, or at Accessibility5 on an iPhone the priority stacks "5 / 5" one
+        // character per line (seen on an iPhone 17e simulator).
         var advance = state.IsLastWord
             ? style.Button(NativeWordAssociationAccess.Finish, Text(NativeWordAssociationText.FinishRound),
                 () => Fire(_presenter.FinishAsync), enabled: state.CanAdvance, customAvailability: true,
@@ -355,6 +357,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
                 new Surface(NativeWordAssociationAccess.Position + ".frame")
                 {
                     FlexibleWidth = true,
+                    FixedWidth = true,
                     FrameAlignment = "center",
                     Children =
                     [

@@ -38,6 +38,19 @@ public sealed class NativeWordAssociationAdvanceButtonTests
     }
 
     [Fact]
+    public void Position_KeepsItsOwnWidthBesideThePriorityButton()
+    {
+        var bar = InputBarSource();
+        var start = bar.IndexOf("new Surface(NativeWordAssociationAccess.Position + \".frame\")", StringComparison.Ordinal);
+        Assert.True(start >= 0, "The position frame is not in InputBar.");
+        var frame = bar[start..bar.IndexOf("Children =", start, StringComparison.Ordinal)];
+
+        // Without it, Finish round's priority squeezed "5 / 5" to one character per line at
+        // Accessibility5 on an iPhone 17e simulator.
+        Assert.Contains("FixedWidth = true", frame);
+    }
+
+    [Fact]
     public void AdvanceButton_IsNotFixedWidthAtAnyTextSize()
     {
         var bar = InputBarSource();
