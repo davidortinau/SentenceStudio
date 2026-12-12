@@ -395,6 +395,24 @@ public sealed class NativeDashboardProjectionTests
     }
 
     [Fact]
+    public async Task Regenerate_SaysChangedWhenOnlyThePlannedMinutesChange()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.Activate(NativeSliceFixture.UserA);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1));
+        var loaded = await fixture.Dashboard.GenerateAsync();
+
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 9, 1));
+        var changed = await fixture.Dashboard.RegenerateAsync();
+        Assert.Equal(loaded.Cards.Select(card => card.Id), changed.Cards.Select(card => card.Id));
+        Assert.Equal(9, Assert.Single(changed.Cards).EstimatedMinutes);
+        Assert.Equal(NativeMessage.Success(NativeText.PlanRegeneratedChanged), changed.PlanNotice);
+    }
+
+    [Fact]
     public async Task PlanCardsAndProgress_UseOwnedResourceDataAndPersistedMinutes()
     {
         using var fixture = new NativeSliceFixture();

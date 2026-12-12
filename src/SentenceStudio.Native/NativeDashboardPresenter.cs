@@ -610,7 +610,8 @@ public sealed partial class NativeDashboardPresenter(
 
     /// <summary>
     /// True when the replacement offers the same cards as the plan it replaced: the same ids
-    /// in the same order, with the same activity, resource, skill and focus words.
+    /// in the same order, with the same activity, resource, skill, planned minutes and focus
+    /// words. Time spent and completion are progress, not the plan, so they are not compared.
     /// </summary>
     internal static bool PlanUnchanged(TodaysPlanDto? before, TodaysPlanDto after) =>
         before is not null && before.Items.Count == after.Items.Count
@@ -619,6 +620,7 @@ public sealed partial class NativeDashboardPresenter(
             && pair.First.ActivityType == pair.Second.ActivityType
             && pair.First.ResourceId == pair.Second.ResourceId
             && pair.First.SkillId == pair.Second.SkillId
+            && pair.First.EstimatedMinutes == pair.Second.EstimatedMinutes
             && pair.First.FocusVocabularyIds.SequenceEqual(pair.Second.FocusVocabularyIds));
 
     private static ImmutableArray<NativePlanCard> MapCards(
