@@ -51,7 +51,7 @@ public sealed class NativeSettingsOwnerTests
         var selection = AppearanceSelection.Default.WithMode(ThemeMode.Light);
         Assert.Equal(selection, settings.SaveAppearance(selection)?.Selection);
         Assert.Equal(selection.ToToken(), fixture.Preferences.Get(
-            SourceUiAppearance.PreferenceKey, ""));
+            ThemeAppearance.PreferenceKey, ""));
         Assert.True(settings.Edit(draft => draft with {
             AutoplayAudio = false, AutoAdvanceSeconds = 4.5
         }));
@@ -66,11 +66,11 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(reopened.Open(OwnerA));
         Assert.False(reopened.State.Quiz!.AutoplayAudio);
         Assert.Equal(4.5, reopened.State.Quiz.AutoAdvanceSeconds);
-        Assert.Equal(selection, SourceUiAppearance.Load(
+        Assert.Equal(selection, ThemeAppearance.Load(
             fixture.Preferences, preview.AppearanceToken,
             preferStoredPreviewAppearance: true).Selection);
         Assert.Equal(preview.AppearanceToken,
-            SourceUiAppearance.Load(
+            ThemeAppearance.Load(
                 fixture.Preferences, preview.AppearanceToken).Selection.ToToken());
         Assert.Equal(beforeRows, fixture.SqliteChanges());
         Assert.Equal(new[] { "Owned A", "Owned B" }, fixture.ProfileNames());
@@ -323,7 +323,7 @@ public sealed class NativeSettingsOwnerTests
         Assert.Equal(appearance,
             settings.SaveAppearance(appearance)?.Selection);
         Assert.Equal(appearance.ToToken(), fixture.Preferences.Get(
-            SourceUiAppearance.PreferenceKey, ""));
+            ThemeAppearance.PreferenceKey, ""));
         var beforeWrites = fixture.Preferences.WriteCount;
 
         settings.SaveQuiz();
@@ -570,7 +570,7 @@ public sealed class NativeSettingsOwnerTests
         using var fixture = new SettingsSqlite();
         using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
         Assert.True(settings.Open(OwnerA));
-        fixture.Preferences.DropKey = SourceUiAppearance.PreferenceKey;
+        fixture.Preferences.DropKey = ThemeAppearance.PreferenceKey;
         Assert.Null(settings.SaveAppearance(
             AppearanceSelection.Default.WithMode(ThemeMode.Light)));
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
@@ -767,10 +767,10 @@ public sealed class NativeSettingsOwnerTests
     }
 }
 
-file static class NextAppearanceSave
+file static class AppearanceSave
 {
-    // Same call as NextApplicationController.Appearance.cs.
-    internal static SentenceStudio.Native.iOS.Styling.SourceUiAppearance? SaveAppearance(
+    // Same call as AppController.Appearance.cs.
+    internal static SentenceStudio.Native.iOS.Styling.ThemeAppearance? SaveAppearance(
         this SettingsCoordinator settings, AppearanceSelection selection) =>
-        settings.SaveAppearance(selection, SentenceStudio.Native.iOS.Styling.SourceUiAppearance.Save);
+        settings.SaveAppearance(selection, SentenceStudio.Native.iOS.Styling.ThemeAppearance.Save);
 }
