@@ -17,7 +17,7 @@ public sealed class NativeStudyRecoveryContractTests
     {
         Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged);",
             Source("Program.cs"));
-        var shell = Source("Next/NextApplicationController.Shell.cs");
+        var shell = Source("App/AppController.Shell.cs");
         var phase = SourceSlice.Between(shell, "internal void OnScenePhaseChanged(",
             "private void ReloadStudyIfDue()");
         // Only a real trip to the background counts, and the background sync wakes with it.
@@ -34,9 +34,9 @@ public sealed class NativeStudyRecoveryContractTests
         Assert.Equal(2, Regex.Matches(reload, @"RefreshDashboard\(\);").Count);
         // Every action's end asks again, so the load in flight at the return is followed up.
         Assert.Contains("ReloadStudyIfDue();", SourceSlice.From(
-            Source("Next/NextApplicationController.cs"), "IsBusy = false;")[..300]);
+            Source("App/AppController.cs"), "IsBusy = false;")[..300]);
         Assert.Contains("StartSyncMonitor(_services.Provider);",
-            Source("Next/NextApplicationController.cs"));
+            Source("App/AppController.cs"));
     }
 
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
