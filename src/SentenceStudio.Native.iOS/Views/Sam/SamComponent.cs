@@ -795,17 +795,17 @@ internal sealed class SamComponent(AppController controller) : Component
         {
             var evidence = entry.Evidence[e];
             var key = $"{id}.{e}";
-            rows.Add(style.Text(key + ".label", evidence.Label, TextRole.Body2Strong));
+            var card = NativeSamEvidenceText.Describe(evidence, Text, FormatValue);
+            rows.Add(style.Text(key + ".label", card.Heading, TextRole.Body2Strong));
             rows.Add(style.Text(key + ".window", Format("Coach_EvidenceWindow",
                     evidence.WindowStartDate.ToString(dateFormat, CultureInfo.CurrentCulture),
                     evidence.WindowEndDate.ToString(dateFormat, CultureInfo.CurrentCulture)),
                 TextRole.Caption1, AppTextTone.Secondary));
-            if (evidence.Summary.Length > 0)
-                rows.Add(style.Text(key + ".summary", evidence.Summary, TextRole.Body2));
+            if (card.Summary.Length > 0)
+                rows.Add(style.Text(key + ".summary", card.Summary, TextRole.Body2));
             var v = 0;
-            foreach (var value in evidence.Values)
-                rows.Add(style.Text($"{key}.value.{v++}", $"{value.Label}: {FormatValue(value)}",
-                    TextRole.Body2, AppTextTone.Secondary));
+            foreach (var line in card.ValueLines)
+                rows.Add(style.Text($"{key}.value.{v++}", line, TextRole.Body2, AppTextTone.Secondary));
             if (evidence.WithheldCount is > 0)
                 rows.Add(style.Text(key + ".withheld", Format("Coach_EvidenceWithheld", evidence.WithheldCount),
                     TextRole.Caption1, AppTextTone.Secondary));
