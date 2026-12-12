@@ -11245,6 +11245,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Show answers.
+        /// </summary>
+        internal static string NativeVocabQuiz_ShowChoices {
+            get {
+                return ResourceManager.GetString("NativeVocabQuiz_ShowChoices", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Show image.
         /// </summary>
         internal static string NativeVocabQuiz_ShowImage {
@@ -14994,6 +15003,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Settings_HarvestSentencesSuccess {
             get {
                 return ResourceManager.GetString("Settings_HarvestSentencesSuccess", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hide answer choices until I tap Show answers.
+        /// </summary>
+        internal static string Settings_HideQuizChoices {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoices", resourceCulture);
             }
         }
 

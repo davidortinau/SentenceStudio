@@ -420,7 +420,7 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("Alignment = \"center\"", label);
         Assert.Contains(".MultilineTextAlignment(TextAlignment.Center)", label);
         Assert.DoesNotContain("circle.fill", label);
-        Assert.Contains("OperatingSystem.IsMacOS() ? MacChoiceLabel(id, answer, graded) : new HStack(", source);
+        Assert.Contains("OperatingSystem.IsMacOS() ? MacChoiceLabel(id, answer, graded, hidden) : new HStack(", source);
         var toolbar = SourceSlice.Between(source, "private Toolbar WithToolbar(", "private Element FullPhoto(");
         Assert.Contains("OperatingSystem.IsMacOS()", toolbar);
         Assert.Contains("state.Phase == NativePhase.Feedback || state.RequiresCorrection || state.Sentence is not null", toolbar);
