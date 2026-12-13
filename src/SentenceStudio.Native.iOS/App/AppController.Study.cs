@@ -16,6 +16,8 @@ internal sealed partial class AppController
     private CancellationTokenSource? _autoAdvance;
     private CancellationTokenSource? _autoPlay;
     private string? _autoPlayTurnId;
+    private CancellationTokenSource? _choicesReveal;
+    private string? _choicesRevealTurnId;
     private string? _photoShownTurn;
     private bool _leavePending;
 
@@ -290,6 +292,54 @@ internal sealed partial class AppController
         if (Quiz is not { ChoicesHidden: true })
             return;
         SetQuizOverlay(presenter => presenter.RevealChoices());
+    }
+
+    // Issue 789: a hidden question with a reveal delay shows its options by itself. One timer per
+    // turn; the learner showing them first, the next turn or leaving the quiz cancels it.
+    private void ScheduleChoicesReveal(NativeQuizState state)
+    {
+        if (!state.ChoicesHidden || state.ChoicesRevealDelayMs <= 0
+            || state.TurnId is not { } turn)
+        {
+            if (!state.ChoicesHidden)
+                CancelChoicesReveal();
+            return;
+        }
+        if (_choicesRevealTurnId == turn)
+            return;
+        CancelChoicesReveal();
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _choicesReveal = cancellation;
+        _choicesRevealTurnId = turn;
+        RunChoicesRevealAsync(turn, state.ChoicesRevealDelayMs, cancellation).Observe(error =>
+            _logger?.LogError(error, "NEXT_QUIZ timed choices reveal failed."));
+    }
+
+    private async Task RunChoicesRevealAsync(
+        string turn, int delayMs, CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await Task.Delay(delayMs, cancellation.Token);
+            DispatchQueue.MainQueue.DispatchAsync(() =>
+            {
+                if (_disposed || cancellation.IsCancellationRequested || _quiz is not { } quiz
+                    || Quiz is not { ChoicesHidden: true } current || current.TurnId != turn)
+                    return;
+                SetQuiz(quiz.RevealChoices(turn));
+                Publish();
+            });
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void CancelChoicesReveal()
+    {
+        _choicesReveal?.Cancel();
+        _choicesReveal = null;
+        _choicesRevealTurnId = null;
     }
 
         internal void ToggleQuizSentenceHints()
@@ -574,6 +624,7 @@ internal sealed partial class AppController
     private void SetQuiz(NativeQuizState state)
     {
         Quiz = state;
+        ScheduleChoicesReveal(state);
         if (state.AutoPlayPending && state.TurnId is { } turn && _autoPlayTurnId != turn)
             // After the render that shows the prompt, as the old head waited for onAppear.
             DispatchQueue.MainQueue.DispatchAsync(() => StartAutoPlay(turn));
@@ -670,6 +721,7 @@ internal sealed partial class AppController
     private void CancelQuizTimers()
     {
         CancelAutoAdvance();
+        CancelChoicesReveal();
         _autoPlay?.Cancel();
         _autoPlay = null;
         _autoPlayTurnId = null;

@@ -3325,6 +3325,18 @@
     <value>답 보기를 누를 때까지 선택지 숨기기</value>
     <comment>Switch label (issue 757)</comment>
   </data>
+  <data name="Settings_HideQuizChoicesDelayLabel" xml:space="preserve">
+    <value>자동으로 답 보기까지 기다리는 시간</value>
+    <comment>Picker label (issue 789)</comment>
+  </data>
+  <data name="Settings_HideQuizChoicesDelayTapOnly" xml:space="preserve">
+    <value>누를 때만</value>
+    <comment>Segment: choices appear only when the learner taps Show answers (issue 789)</comment>
+  </data>
+  <data name="Settings_HideQuizChoicesDelaySeconds" xml:space="preserve">
+    <value>{0}초</value>
+    <comment>Segment: seconds before the choices appear (issue 789)</comment>
+  </data>
   <data name="NativeVocabQuiz_ShowChoices" xml:space="preserve">
     <value>답 보기</value>
     <comment>Button that reveals hidden multiple-choice options (issue 757)</comment>

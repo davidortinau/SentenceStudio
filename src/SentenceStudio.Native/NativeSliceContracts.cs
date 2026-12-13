@@ -298,6 +298,8 @@ public sealed record NativeQuizSettingsState(
     public string? ErrorKey { get; init; }
     /// <summary>Multiple-choice options start hidden until the learner shows them (issue 757).</summary>
     public bool HideChoicesUntilRevealed { get; init; }
+    /// <summary>Milliseconds before hidden options show themselves; 0 is tap only (issue 789).</summary>
+    public int HideChoicesRevealDelayMs { get; init; }
 }
 
 public sealed record NativeQuizVoiceOption(string Id, string Name);
@@ -429,6 +431,11 @@ public sealed record NativeQuizState(
     /// offers Show answers (<see cref="NativeQuizPresenter.RevealChoices"/>); a pick is refused.
     /// </summary>
     public bool ChoicesHidden { get; init; }
+    /// <summary>
+    /// Issue 789: while <see cref="ChoicesHidden"/>, the head shows the options by itself after
+    /// this many milliseconds by calling <c>RevealChoices</c> with this TurnId. 0 is tap only.
+    /// </summary>
+    public int ChoicesRevealDelayMs { get; init; }
     public bool CanPlayAnswerAudio { get; init; }
     /// <summary>
     /// This turn's prompt autoplays (AutoPlayVocabAudio) once the head has it on screen: the

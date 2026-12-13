@@ -34,7 +34,8 @@ internal static class SettingsFeedbackPlacement
         if (before.Direction != after.Direction)
             return SettingsFeedbackPlace.Direction;
         if (before.AutoplayAudio != after.AutoplayAudio || before.ShowMnemonics != after.ShowMnemonics
-            || before.HideChoices != after.HideChoices)
+            || before.HideChoices != after.HideChoices
+            || before.HideChoicesRevealDelayMs != after.HideChoicesRevealDelayMs)
             return SettingsFeedbackPlace.Toggles;
         return SettingsFeedbackPlace.Top;
     }

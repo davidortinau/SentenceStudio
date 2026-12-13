@@ -15016,6 +15016,33 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Show answers by themselves after.
+        /// </summary>
+        internal static string Settings_HideQuizChoicesDelayLabel {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoicesDelayLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} s.
+        /// </summary>
+        internal static string Settings_HideQuizChoicesDelaySeconds {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoicesDelaySeconds", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap only.
+        /// </summary>
+        internal static string Settings_HideQuizChoicesDelayTapOnly {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoicesDelayTapOnly", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Language.
         /// </summary>
         internal static string Settings_LanguageLabel {
