@@ -441,6 +441,73 @@ public sealed class NativeDashboardProjectionTests
         Assert.NotEqual(NativePhase.Blocked, Assert.IsType<NativeQuizState>(result.Opened).Phase);
     }
 
+    // A valid card whose quiz has no word to ask is not a refusal: the quiz page stays open on
+    // its own empty message, with no notice and no reload of the plan.
+    [Fact]
+    public async Task RefusedPlanCard_AValidEmptyQuizStaysOpenOnItsEmptyMessage()
+    {
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 0);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1),
+            (nameof(PlanActivityType.Writing),
+                fixture.ResourceId(NativeSliceFixture.UserA), null, 10, 2));
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        var dashboard = fixture.Dashboard;
+        var plan = await dashboard.GenerateAsync();
+        var card = plan.Cards[0];
+        Assert.Equal(PlanActivityType.VocabularyReview, card.Activity);
+        var closed = false;
+
+        var result = await dashboard.OpenQuizCardAsync(
+            card, launch => fixture.Quiz.OpenAsync(launch), () => closed = true);
+
+        Assert.False(closed);
+        Assert.Null(result.Recovered);
+        var opened = Assert.IsType<NativeQuizState>(result.Opened);
+        Assert.Equal(NativePhase.Empty, opened.Phase);
+        Assert.Equal(NativeText.QuizEmpty, opened.ErrorKey);
+        Assert.Null(dashboard.State.RefusedCard);
+        Assert.Equal(plan.Cards.Length, dashboard.State.Cards.Length);
+    }
+
+    // The active profile changes while the card opens: the quiz presenter refuses it for the
+    // new owner, and the dashboard shows the profile error, never the previous owner's cards.
+    [Fact]
+    public async Task RefusedPlanCard_OpenedWhileTheOwnerChangesKeepsTheActiveProfileErrorWithoutCards()
+    {
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        await fixture.SeedAsync(NativeSliceFixture.UserB);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.VocabularyReview), null, null, 6, 1),
+            (nameof(PlanActivityType.Writing),
+                fixture.ResourceId(NativeSliceFixture.UserA), null, 10, 2));
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        var dashboard = fixture.Dashboard;
+        var card = (await dashboard.GenerateAsync()).Cards[0];
+        var closed = false;
+        NativeQuizState? quizState = null;
+
+        var result = await dashboard.OpenQuizCardAsync(card, async launch =>
+        {
+            fixture.Activate(NativeSliceFixture.UserB);
+            return quizState = await fixture.Quiz.OpenAsync(launch);
+        }, () => closed = true);
+
+        Assert.Equal(NativePhase.Blocked, quizState?.Phase);
+        Assert.True(closed);
+        Assert.Null(result.Opened);
+        var state = Assert.IsType<NativeDashboardState>(result.Recovered);
+        Assert.Equal(NativePhase.Error, state.Phase);
+        Assert.Equal(NativeText.QuizUnavailable, state.ErrorKey);
+        Assert.True(state.Cards.IsDefaultOrEmpty);
+        Assert.Null(state.RefusedCard);
+        Assert.True(dashboard.State.Cards.IsDefaultOrEmpty);
+    }
+
     [Fact]
     public async Task RefusedPlanCard_ActivityPageOpenedFromTheCardRecoversWhenItsTimerRefuses()
     {
