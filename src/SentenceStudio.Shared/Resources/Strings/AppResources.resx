@@ -917,6 +917,14 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Regenerate Plan</value>
     <comment>Dashboard: regenerate plan menu item</comment>
   </data>
+  <data name="Dashboard_PlanRegeneratedSame" xml:space="preserve">
+    <value>Your plan is the same: it is built from the words due today, and it changes as you practice.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan came out the same</comment>
+  </data>
+  <data name="Dashboard_PlanRegeneratedChanged" xml:space="preserve">
+    <value>Your plan changed.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan changed</comment>
+  </data>
   <data name="Dashboard_NewUserTitle" xml:space="preserve">
     <value>Start Your Language Journey</value>
     <comment>Dashboard: new user hero title</comment>
