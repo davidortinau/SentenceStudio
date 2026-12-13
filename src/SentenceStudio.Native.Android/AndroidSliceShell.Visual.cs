@@ -77,10 +77,13 @@ internal sealed partial class AndroidSliceShell
     }
 
     private static ComposableNode Action(string label, string automationId,
-        Action command, bool enabled, bool primary = true)
+        Action command, bool enabled, bool primary = true, bool fillWidth = true)
     {
-        var modifier = Modifier.FillMaxWidth()
-            .HeightIn(min: AndroidVisualTheme.ControlHeight)
+        // fillWidth: false keeps the button at its label's width, for a FlowRow that puts
+        // buttons side by side when they fit and one under another when they do not.
+        var modifier = (fillWidth
+                ? Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
+                : Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight))
             .TestTag(automationId)
             .Semantics(semantics => semantics.ContentDescription(label));
         if (!primary)
