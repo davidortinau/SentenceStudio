@@ -70,8 +70,10 @@ internal sealed partial class AndroidSliceShell
             _settingsToasts.Changed += () => Publish(() => { });
         }
         var notice = _settingsPage == NativeSettingsPage.VoiceQuiz ? _settings?.State.Notice : null;
-        return WithToast(composer, screen, _settingsToasts,
-            notice is null ? null : NativeMessage.Info(notice.Key!) with { Id = notice.Id });
+        // Follow, not Offer: a successful retry, leaving the page or losing the owner ends the
+        // notice, and its toast must go with it rather than stay over the result.
+        _settingsToasts.Follow(notice is null ? null : NativeMessage.Info(notice.Key!) with { Id = notice.Id });
+        return WithToast(composer, screen, _settingsToasts, null);
     }
 
     /// <summary>The screen with a toast host layered over the top edge, clear of input bars.</summary>

@@ -20,6 +20,8 @@ public sealed class SettingsFeedbackPlacementTests
             SettingsFeedbackPlacement.ForEdit(Draft, Draft with { AutoplayAudio = false }));
         Assert.Equal(SettingsFeedbackPlace.Toggles,
             SettingsFeedbackPlacement.ForEdit(Draft, Draft with { ShowMnemonics = !Draft.ShowMnemonics }));
+        Assert.Equal(SettingsFeedbackPlace.Toggles,
+            SettingsFeedbackPlacement.ForEdit(Draft, Draft with { HideChoices = !Draft.HideChoices }));
         Assert.Equal(SettingsFeedbackPlace.Direction,
             SettingsFeedbackPlacement.ForEdit(Draft, Draft with { Direction = "TargetToNative" }));
         Assert.Equal(SettingsFeedbackPlace.Top,

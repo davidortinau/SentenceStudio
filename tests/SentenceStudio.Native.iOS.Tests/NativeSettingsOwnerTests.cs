@@ -584,6 +584,7 @@ public sealed class NativeSettingsOwnerTests
 
     [Theory]
     [InlineData("vocab_quiz_autoplay_vocab", "Toggles")]
+    [InlineData("vocab_quiz_hide_choices_until_revealed", "Toggles")]
     [InlineData("vocab_quiz_use_audio_prompt", "Modalities")]
     [InlineData("vocab_quiz_auto_advance_duration", "Save")]
     public void AFailedStoreIsShownInTheSectionOfTheControlThatChanged(string key, string placeName)
@@ -597,6 +598,7 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(settings.Edit(draft => key switch
         {
             "vocab_quiz_autoplay_vocab" => draft with { AutoplayAudio = !draft.AutoplayAudio },
+            "vocab_quiz_hide_choices_until_revealed" => draft with { HideChoices = !draft.HideChoices },
             "vocab_quiz_use_audio_prompt" => draft with { AudioPrompt = !draft.AudioPrompt },
             _ => draft with { AutoAdvanceSeconds = draft.AutoAdvanceSeconds == 4 ? 6 : 4 },
         }));
@@ -676,6 +678,24 @@ public sealed class NativeSettingsOwnerTests
         settings.SaveQuiz();
         Assert.Null(settings.State.Notice);
         Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
+    }
+
+    [Fact]
+    public void ASwitchFailure_StaysBesideTheSwitches_AfterItsToastIsClosed()
+    {
+        // Issue 615 review: the toast goes after a few seconds; the switch still shows a value the
+        // store does not hold, so the row beside the switches must still say why.
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        fixture.Preferences.DropKey = "vocab_quiz_hide_choices_until_revealed";
+        Assert.True(settings.Edit(draft => draft with { HideChoices = !draft.HideChoices }));
+
+        settings.DismissNotice(settings.State.Notice!.Id);
+
+        Assert.Null(settings.State.Notice);
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
     }
 
     [Fact]

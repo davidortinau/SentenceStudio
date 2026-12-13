@@ -143,6 +143,9 @@ internal sealed class QuizSettingsComponent(
             value => draft => draft with { ShowMnemonics = value }));
         voice.Add(Switch("hide-choices", "Settings_HideQuizChoices", quiz.HideChoices,
             value => draft => draft with { HideChoices = value }));
+        // The switches' own message stays after the toast over the top has gone.
+        if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
+            voice.Add(Feedback());
 
         var duration = string.Format(CultureInfo.CurrentCulture,
             text("Settings_AutoAdvanceDurationLabel"),

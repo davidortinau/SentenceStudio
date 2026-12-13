@@ -7,7 +7,7 @@ internal enum SettingsFeedbackPlace
     Top,
     /// <summary>Directly under the prompt language control, before its help line.</summary>
     Direction,
-    /// <summary>Directly under the autoplay and mnemonics switches.</summary>
+    /// <summary>Directly under the autoplay, mnemonics and hide-choices switches.</summary>
     Toggles,
     /// <summary>Directly under the modality switches, before their help line.</summary>
     Modalities,
@@ -33,7 +33,8 @@ internal static class SettingsFeedbackPlacement
             return SettingsFeedbackPlace.Save;
         if (before.Direction != after.Direction)
             return SettingsFeedbackPlace.Direction;
-        if (before.AutoplayAudio != after.AutoplayAudio || before.ShowMnemonics != after.ShowMnemonics)
+        if (before.AutoplayAudio != after.AutoplayAudio || before.ShowMnemonics != after.ShowMnemonics
+            || before.HideChoices != after.HideChoices)
             return SettingsFeedbackPlace.Toggles;
         return SettingsFeedbackPlace.Top;
     }

@@ -153,6 +153,38 @@ public sealed class NativeMessageTests
         Assert.Equal(TimeSpan.FromSeconds(3), NativeToastScheduler.DefaultDuration);
     }
 
+    [Fact]
+    public void Follow_ClearsTheToastAtOnceWhenItsSourceEnds_WhileOfferKeepsIt()
+    {
+        // Issue 615 review: Android's Voice & Quiz toast follows the settings notice, so a
+        // successful retry or leaving the page must not leave "Could not save" on screen.
+        var clock = new ManualClock();
+        using var toasts = new NativeToastScheduler(clock);
+        var failed = NativeMessage.Info("SaveFailed");
+
+        Assert.True(toasts.Follow(failed));
+        Assert.Same(failed, toasts.Current);
+        Assert.False(toasts.Follow(failed with { }));
+        Assert.Same(failed, toasts.Current);
+        // The notice ended (a retry worked, the page closed): the toast goes before its 3 s.
+        Assert.True(toasts.Follow(null));
+        Assert.Null(toasts.Current);
+        Assert.Equal(0, clock.ActiveTimers);
+        Assert.False(toasts.Follow(null));
+
+        // A retry that fails again is a new notice, shown again.
+        var again = NativeMessage.Info("SaveFailed");
+        Assert.True(toasts.Follow(again));
+        Assert.Same(again, toasts.Current);
+
+        // The activity hosts keep Offer: null leaves the current toast for its full duration.
+        using var activity = new NativeToastScheduler(clock);
+        var graded = NativeMessage.Success("Graded");
+        activity.Offer(graded);
+        Assert.False(activity.Offer(null));
+        Assert.Same(graded, activity.Current);
+    }
+
     /// <summary>A TimeProvider whose one-shot timers fire only when the test advances time.</summary>
     private sealed class ManualClock : TimeProvider
     {
