@@ -26,7 +26,7 @@ namespace SentenceStudio.Contracts.Coach;
 /// established, and it exists because a server string in a notice bypasses localisation entirely.
 /// </para>
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachRepairDisclosure>))]
 [WireEnumFallback(nameof(CoachRepairDisclosure.Unknown), WireEnumFallbackKind.SafeZero,
     "An unrecognised disclosure renders as a neutral note rather than as a claim about the answer. "
     + "Guessing which of the two real states a newer server meant would be worse than saying "

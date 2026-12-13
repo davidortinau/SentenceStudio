@@ -204,7 +204,7 @@ Release/R8 builds; iOS app builds with the shared `NativeProfileSummaryText`.
 Not verified: Sam's "not available" and "checking" dialogs (Sam is offered on the local API), the
 new-learner Add a Resource path, Sign out, light theme, text scale, Korean UI. iOS tests have two
 failures that predate this work (`NativeHeadContractTests` expects bridge preview.43, the app pins
-preview.44; `NativeSourceStylingContractTests` counts 6 `WithButtonBorderWidth(` calls, expects 5).
+preview.44; `NativeStylingContractTests` counts 6 `WithButtonBorderWidth(` calls, expects 5).
 
 ## Progress (2026-11-07, session 2, continued): the remaining handoff checks
 

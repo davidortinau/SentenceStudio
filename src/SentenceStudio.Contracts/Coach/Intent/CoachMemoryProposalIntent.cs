@@ -67,7 +67,7 @@ public sealed class CoachMemoryProposalIntent
 /// only change when someone deliberately changes it here, never as a side effect of a storage
 /// change. Unmapped members are refused rather than guessed.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachProposedMemoryKind>))]
 public enum CoachProposedMemoryKind
 {
     PersistentStudyGoal = 0,
@@ -77,7 +77,7 @@ public enum CoachProposedMemoryKind
 }
 
 /// <summary>How widely a proposed preference applies.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachProposedMemoryScope>))]
 public enum CoachProposedMemoryScope
 {
     TargetLanguage = 0,
@@ -85,7 +85,7 @@ public enum CoachProposedMemoryScope
 }
 
 /// <summary>How much explanation a learner asked for.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachProposedExplanationDepth>))]
 public enum CoachProposedExplanationDepth
 {
     Concise = 0,
@@ -94,7 +94,7 @@ public enum CoachProposedExplanationDepth
 }
 
 /// <summary>When a learner asked to be corrected.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachProposedCorrectionTiming>))]
 public enum CoachProposedCorrectionTiming
 {
     Immediate = 0,
@@ -102,7 +102,7 @@ public enum CoachProposedCorrectionTiming
 }
 
 /// <summary>Which register a learner asked for.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachProposedRegister>))]
 public enum CoachProposedRegister
 {
     NeutralPolite = 0,

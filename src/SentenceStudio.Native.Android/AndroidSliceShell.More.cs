@@ -50,6 +50,13 @@ internal sealed partial class AndroidSliceShell
         _ => RenderDashboard(palette),
     };
 
+    /// <summary>
+    /// A quiz, its summary or an activity fills the screen. A word Sam listed opens its Vocabulary
+    /// page above it, and the run's state stays as it was until Back closes the page (issue 755).
+    /// </summary>
+    private bool IsRunOpen => Destination is NativeDestination.VocabularyQuiz
+        or NativeDestination.QuizSummary or NativeDestination.Activity;
+
     /// <summary>The verified owner for a More screen; null fails closed.</summary>
     private string? MoreOwner()
     {
@@ -76,7 +83,8 @@ internal sealed partial class AndroidSliceShell
     /// <param name="openWordId">Vocabulary only: the word whose editor opens once the list is read (a word Sam listed).</param>
     private void OpenMoreScreen(MoreScreen screen, bool create = false, string? openWordId = null) => Publish(() =>
     {
-        if (Destination is not (NativeDestination.Dashboard or NativeDestination.TodaysPlan)
+        if (!(Destination is NativeDestination.Dashboard or NativeDestination.TodaysPlan
+                || screen == MoreScreen.Vocabulary && openWordId is not null && IsRunOpen)
             || Busy.Value || IsMoreScreenOpen || _scope is null)
             return;
         _moreMenu = null;

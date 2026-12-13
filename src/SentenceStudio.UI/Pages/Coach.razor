@@ -206,12 +206,21 @@
             return;
         }
 
-        module = await JS.InvokeAsync<IJSObjectReference>(
-            "import", "./_content/SentenceStudio.UI/js/app.js");
+        int width;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/SentenceStudio.UI/js/app.js");
 
-        // A deep link to /coach opened on a wide viewport redirects once to the overlay.
-        // Once inside a session, resizing never navigates — only this first-render check does.
-        var width = await module.InvokeAsync<int>("getViewportWidth");
+            // A deep link to /coach opened on a wide viewport redirects once to the overlay.
+            // Once inside a session, resizing never navigates — only this first-render check does.
+            width = await module.InvokeAsync<int>("getViewportWidth");
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+
         if (CoachStateMachine.ChoosePresentation(width) == CoachPresentation.Overlay)
         {
             redirected = true;

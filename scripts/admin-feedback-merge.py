@@ -119,11 +119,20 @@ def enabled():
     return os.environ.get("FEEDBACK_AUTO_MERGE", "on").strip().lower() != "off"
 
 
+# While the SwiftUI bridge is being rewritten (state/swiftui-freeze), nothing
+# that renders or tests iOS views through the bridge is merged with nobody asked. Kept in step
+# with SWIFTUI_PATHS in scripts/admin-feedback-check.sh (a test compares them).
+SWIFTUI_FREEZE = OUT / "state" / "swiftui-freeze"
+SWIFTUI_PATHS = ("src/SentenceStudio.Native.iOS/", "tests/SentenceStudio.Native.iOS.Tests/")
+
+
 def allowed(files):
     """Why the files a pull request changes keep it for him, or nothing. files: as GitHub
     lists them (filename, status, deletions). See the module's text."""
     if not files:
         return "GitHub lists no changed file"
+    if SWIFTUI_FREEZE.exists() and any(str(f.get("filename") or "").startswith(SWIFTUI_PATHS) for f in files):
+        return "it changes iOS views or their tests while the SwiftUI bridge is being rewritten"
     if len(files) > MOST_FILES:
         return f"it changes {len(files)} files"
     for file in files:

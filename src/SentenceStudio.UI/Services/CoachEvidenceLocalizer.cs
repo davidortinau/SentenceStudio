@@ -93,6 +93,10 @@ public sealed class CoachEvidenceLocalizer
             CoachDefinitionCode.PlanDaySummary => "Coach_EvidenceDefinition_PlanDaySummary",
             CoachDefinitionCode.PracticeWindowBalance => "Coach_EvidenceDefinition_PracticeWindowBalance",
             CoachDefinitionCode.DeterministicPlanPreview => "Coach_EvidenceDefinition_DeterministicPlanPreview",
+            CoachDefinitionCode.LatestPracticeSummary => "Coach_EvidenceDefinition_LatestPracticeSummary",
+            CoachDefinitionCode.PlanVocabulary => "Coach_EvidenceDefinition_PlanVocabulary",
+            // ClientReportedScreen has a string but no case: CoachTurnEvidenceProjection gives it no
+            // evidence kind, so no card carries it to the web.
             _ => null
         };
 

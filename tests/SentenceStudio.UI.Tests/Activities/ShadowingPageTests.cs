@@ -92,6 +92,46 @@ public sealed class ShadowingPageTests
         harness.Get<double>("playbackPosition").Should().BeInRange(0.5, 0.55);
     }
 
+    [Fact]
+    public async Task WaveformTap_InTheBrowser_MovesThePlayHeadOfAPausedClip_AndPlayGoesOnFromThere()
+    {
+        await using var harness = await OpenAsync(browser: true);
+        await harness.DispatchAsync("TogglePlayback");
+        await harness.DispatchAsync("TogglePlayback");
+        harness.Get<bool>("isAudioPlaying").Should().BeFalse("the second touch of Play pauses");
+        harness.Js.Calls.Clear();
+
+        await harness.DispatchAsync("HandleSeek", 0.5d);
+
+        harness.Js.Calls.Should().ContainSingle(call => call.Identifier == "audioInterop.seekTo")
+            .Which.Args.Should().Equal(0.5d * ActivityPageHarness.RecordingJsRuntime.Duration);
+        harness.Get<double>("playbackPosition").Should().Be(0.5);
+
+        await harness.DispatchAsync("TogglePlayback");
+
+        harness.Js.Calls.Select(call => call.Identifier).Should()
+            .NotContain("audioInterop.loadFromBase64", "Play goes on with the loaded clip, from the play head")
+            .And.Contain("audioInterop.startPlayback");
+        harness.Get<bool>("isAudioPlaying").Should().BeTrue();
+        harness.Get<double>("playbackPosition").Should().BeInRange(0.5, 0.55);
+    }
+
+    [Fact]
+    public async Task PlayingAClipThatRanToItsEnd_InTheBrowser_StartsItOver()
+    {
+        await using var harness = await OpenAsync(browser: true);
+        await harness.DispatchAsync("TogglePlayback");
+        await harness.DispatchAsync("TogglePlayback");
+        await harness.DispatchAsync("HandleSeek", 1d);
+        harness.Js.Calls.Clear();
+
+        await harness.DispatchAsync("TogglePlayback");
+
+        harness.Js.Calls.Should().Contain(call => call.Identifier == "audioInterop.seekTo" && (double)call.Args[0]! == 0d);
+        harness.Js.Calls.Select(call => call.Identifier).Should().Contain("audioInterop.startPlayback");
+        harness.Get<bool>("isAudioPlaying").Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(true, "NativeShadowing_AudioFailed")]
     [InlineData(false, "OfflineAudioUnavailable")]

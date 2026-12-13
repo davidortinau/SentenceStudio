@@ -281,10 +281,6 @@
     <value>URL:</value>
     <comment/>
   </data>
-  <data name="Details" xml:space="preserve">
-    <value>상세 정보 ></value>
-    <comment/>
-  </data>
   <data name="LearningResources" xml:space="preserve">
     <value>학습 자료</value>
     <comment/>
@@ -721,6 +717,14 @@
     <value>삭제 실패: {0}</value>
     <comment>Profile: Account deletion failure toast</comment>
   </data>
+  <data name="Profile_DeletionNothingRemoved" xml:space="preserve">
+    <value>일부 데이터를 지울 수 없어 계정을 삭제하지 못했습니다. 아무것도 삭제되지 않았습니다. 다시 시도해 주세요.</value>
+    <comment>Profile: Account deletion failure reason when nothing was erased</comment>
+  </data>
+  <data name="Profile_DeletionPartlyRemoved" xml:space="preserve">
+    <value>일부 데이터를 지울 수 없어 계정을 삭제하지 못했습니다. 데이터의 일부는 이미 삭제되었으며 복원할 수 없습니다. 나머지를 삭제하려면 다시 시도해 주세요.</value>
+    <comment>Profile: Account deletion failure reason when part of the data was already erased</comment>
+  </data>
   <data name="NativeProfile_OwnerUnavailable" xml:space="preserve">
     <value>프로필을 보려면 확인된 계정으로 로그인하세요.</value>
     <comment>Native Profile: no current verified owner</comment>
@@ -888,6 +892,14 @@
   <data name="Dashboard_RegeneratePlan" xml:space="preserve">
     <value>계획 다시 생성</value>
     <comment>Dashboard: regenerate plan menu item</comment>
+  </data>
+  <data name="Dashboard_PlanRegeneratedSame" xml:space="preserve">
+    <value>계획이 그대로입니다. 오늘 복습할 단어로 만들어지며, 연습하면 달라집니다.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan came out the same</comment>
+  </data>
+  <data name="Dashboard_PlanRegeneratedChanged" xml:space="preserve">
+    <value>계획이 바뀌었습니다.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan changed</comment>
   </data>
   <data name="Dashboard_NewUserTitle" xml:space="preserve">
     <value>언어 학습 여정을 시작하세요</value>
@@ -3017,6 +3029,22 @@
     <value>알고 있음</value>
     <comment>Status badge</comment>
   </data>
+  <data name="Vocabulary_StatusTooltipKnown" xml:space="preserve">
+    <value>연습을 통해 익히고 확인된 단어</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipKnownByMark" xml:space="preserve">
+    <value>직접 아는 단어로 표시함</value>
+    <comment>Status badge tooltip for a word the learner marked Known</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipLearning" xml:space="preserve">
+    <value>현재 학습 중</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipUnknown" xml:space="preserve">
+    <value>아직 학습하지 않음</value>
+    <comment>Status badge tooltip</comment>
+  </data>
   <data name="Vocabulary_GridView" xml:space="preserve">
     <value>그리드 보기</value>
     <comment>View toggle title</comment>
@@ -3300,6 +3328,14 @@
   <data name="Settings_ShowMnemonics" xml:space="preserve">
     <value>연상 표시</value>
     <comment>Switch label</comment>
+  </data>
+  <data name="Settings_HideQuizChoices" xml:space="preserve">
+    <value>답 보기를 누를 때까지 선택지 숨기기</value>
+    <comment>Switch label (issue 757)</comment>
+  </data>
+  <data name="NativeVocabQuiz_ShowChoices" xml:space="preserve">
+    <value>답 보기</value>
+    <comment>Button that reveals hidden multiple-choice options (issue 757)</comment>
   </data>
   <data name="Settings_SavePreferences" xml:space="preserve">
     <value>환경설정 저장</value>
@@ -6630,21 +6666,6 @@
   <data name="NativeCommon_SomethingWentWrong" xml:space="preserve">
     <value>이 화면에서 문제가 발생했습니다. 다시 시도를 눌러 다시 불러오세요. 자세한 내용은 알림에 보관됩니다.</value>
   </data>
-  <data name="NativeNotice_StudyProblemTitle" xml:space="preserve">
-    <value>학습 화면에서 문제가 발생했습니다</value>
-  </data>
-  <data name="NativeNotice_ProblemBody" xml:space="preserve">
-    <value>앱이 예상하지 못한 오류입니다: {0}. 다시 시도하면 대부분 해결됩니다. 이 정보는 어디로도 전송되지 않았습니다.</value>
-  </data>
-  <data name="NativeNotice_ProblemTitle" xml:space="preserve">
-    <value>문제가 발생했습니다</value>
-  </data>
-  <data name="NativeCommon_ActionFailed" xml:space="preserve">
-    <value>작업을 완료하지 못했습니다. 다시 시도해 주세요. 자세한 내용은 알림에 보관됩니다.</value>
-  </data>
-  <data name="NativeCommon_ActionInterrupted" xml:space="preserve">
-    <value>작업이 끝나기 전에 연결이 끊겼습니다. 다시 시도해 주세요.</value>
-  </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>바로 연습을 시작할 수 있도록 학습 언어의 자주 쓰는 어휘로 시작용 학습 자료를 만듭니다.</value>
   </data>
@@ -7516,6 +7537,10 @@
     <value>“{0}”을(를) 내 리소스에서 제거했습니다. 이 단어는 내 어휘에 그대로 남아 있습니다.</value>
     <comment>Sam's remove-word reply when the delete keeps the learner's word: unlinked from their resources only (B85). {0} is the word. Korean draft; needs review.</comment>
   </data>
+  <data name="Coach_VocabularyEntryUndo_NothingChanged" xml:space="preserve">
+    <value>변경된 것이 없습니다. “{0}”은(는) 이미 {1}에 있었으므로 그대로 남아 있습니다.</value>
+    <comment>Sam's receipt when the learner undoes an add of a word that was already in the resource before Sam acted: undo leaves the learner's own link alone. {0} is the word, {1} the resource title. Korean draft; needs review.</comment>
+  </data>
   <data name="Coach_VocabularyRemoval_Kept" xml:space="preserve">
     <value>“{0}”은(는) 내 어휘에 그대로 남아 있습니다.</value>
     <comment>Sam's remove-word reply when the delete keeps the learner's word and none of their resources linked it (B85). {0} is the word. Korean draft; needs review.</comment>
@@ -7625,6 +7650,10 @@
   <data name="VocabWordEdit_NoResourcesSelected" xml:space="preserve">
     <value>이 단어는 아직 어떤 리소스에도 없습니다.</value>
     <comment>Vocabulary word editor: shown when the word belongs to no resource</comment>
+  </data>
+  <data name="VocabWordEdit_LinksNotUpdated" xml:space="preserve">
+    <value>단어는 저장되었지만 리소스 또는 구성 요소를 업데이트하지 못했습니다. 다시 저장하여 재시도하세요.</value>
+    <comment>Vocabulary word editor: error when a resource or part link failed to save; the word itself is saved</comment>
   </data>
   <data name="RefSentences_SaveFailed" xml:space="preserve">
     <value>문장을 저장하지 못했습니다. 다시 시도해 주세요.</value>
@@ -7956,6 +7985,14 @@
   <data name="Coach_WordList_PlanWeakest" xml:space="preserve">
     <value>오늘의 계획에 있는 단어 (약한 순)</value>
     <comment>Sam: heading over the plan words Sam listed, lowest mastery first</comment>
+  </data>
+  <data name="Coach_WordList_Word" xml:space="preserve">
+    <value>이 단어 열기</value>
+    <comment>Sam: heading over the one word Sam read because the learner asked to open it; the row below opens the word's page</comment>
+  </data>
+  <data name="Coach_WordList_AnswerHidden" xml:space="preserve">
+    <value>열면 정답이 보여요</value>
+    <comment>Sam: under a word row whose meaning is left out because the learner's quiz or activity is hiding the answer; tapping the row opens the word's page, which shows it</comment>
   </data>
   <data name="Coach_WordList_Mastery" xml:space="preserve">
     <value>숙달도 {0}%</value>

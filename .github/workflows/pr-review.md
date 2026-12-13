@@ -330,6 +330,28 @@ Use `git show`, `git grep <head-sha>`, `git log` and `git diff` to read more. No
 9. **Apply the project's rules**, below.
 10. **Try to refute each finding before you keep it.** Find the concrete input or state that goes wrong. If you cannot name one, it is a note at most.
 
+## Running the app
+
+`AGENTS.md` asks for a change to what a screen shows to be seen running. The fix sessions can do
+that here (`docs/admin-feedback-fix.md`, "Running the app"): the web app in a browser
+(Playwright), the native iOS app on a simulator, the native Android app on an emulator or on a
+Pixel 8 (Android 17); the Pixel 5 and S24 cannot run the native Android app. All of it against
+an isolated stack with a test account, sample data, and a stand-in AI whose replies are
+fixed, so Sam's rows, buttons and errors can be seen but what Sam says cannot be judged; no
+voice.
+
+- **Ask for the run once, whole.** When a change needs a run that the description's "App
+  run:" line does not report, that is one `Must fix` finding, and it names every case to see:
+  the client, the screen, the state or input, and what the learner should see. Name them all
+  in the first review in which you ask; a session can only finish a list it was given.
+- **On a later review,** go through those cases one by one, as with any finding. Ask for a
+  new case only when the new commits changed something that case did not cover. A case
+  reported run, with what was seen and a screenshot where it shows something, is done: do not
+  ask for it again in another size, language or device unless the issue is about that.
+- **What a session cannot do here** (what Sam actually says, voice, a phone other than the
+  Pixel 8 for the native Android app, production data) is never a `Must fix`. Say it under
+  "Decision for the Captain" as a check he can make, with the case to look at.
+
 ## The project's rules to hold the change to
 
 `AGENTS.md` in the workspace is the authority; read it. These are the parts a pull request most often touches.

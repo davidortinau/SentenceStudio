@@ -149,10 +149,16 @@
 
         if (!firstRender) return;
 
-        _module = await JS.InvokeAsync<IJSObjectReference>(
-            "import", "./_content/SentenceStudio.UI/js/sam-overlay.js");
-        _selfRef = DotNetObjectReference.Create(this);
-        _viewportWidth = await _module.InvokeAsync<int>("initSamOverlay", _selfRef);
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/SentenceStudio.UI/js/sam-overlay.js");
+            _selfRef = DotNetObjectReference.Create(this);
+            _viewportWidth = await _module.InvokeAsync<int>("initSamOverlay", _selfRef);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
     [JSInvokable]

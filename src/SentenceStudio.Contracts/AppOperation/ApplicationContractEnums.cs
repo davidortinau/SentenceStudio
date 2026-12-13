@@ -10,7 +10,7 @@ internal static class ApplicationWireSafety
         + "decision, retry, continuation, observation, or client-action claim from an unreadable value.";
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationCapabilitySurface>))]
 [WireEnumFallback(nameof(ApplicationCapabilitySurface.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationCapabilitySurface
 {
@@ -21,7 +21,7 @@ public enum ApplicationCapabilitySurface
     Internal = 4
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationExecutionAuthority>))]
 [WireEnumFallback(nameof(ApplicationExecutionAuthority.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationExecutionAuthority
 {
@@ -32,7 +32,7 @@ public enum ApplicationExecutionAuthority
     Client = 4
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationEffectClass>))]
 [WireEnumFallback(nameof(ApplicationEffectClass.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationEffectClass
 {
@@ -44,7 +44,7 @@ public enum ApplicationEffectClass
     Composite = 5
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationSensitivity>))]
 [WireEnumFallback(nameof(ApplicationSensitivity.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationSensitivity
 {
@@ -57,7 +57,7 @@ public enum ApplicationSensitivity
     Prohibited = 6
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationModelExposureState>))]
 [WireEnumFallback(nameof(ApplicationModelExposureState.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationModelExposureState
 {
@@ -68,7 +68,7 @@ public enum ApplicationModelExposureState
     Blocked = 4
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationConfirmationPolicy>))]
 [WireEnumFallback(nameof(ApplicationConfirmationPolicy.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationConfirmationPolicy
 {
@@ -79,7 +79,7 @@ public enum ApplicationConfirmationPolicy
     ProtectedConfirmation = 4
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationIdempotencyPolicy>))]
 [WireEnumFallback(nameof(ApplicationIdempotencyPolicy.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationIdempotencyPolicy
 {
@@ -89,7 +89,7 @@ public enum ApplicationIdempotencyPolicy
     RequiredByKey = 3
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationSynchronizationPolicy>))]
 [WireEnumFallback(nameof(ApplicationSynchronizationPolicy.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationSynchronizationPolicy
 {
@@ -100,7 +100,7 @@ public enum ApplicationSynchronizationPolicy
     NotApplicable = 4
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationContinuationPolicy>))]
 [WireEnumFallback(nameof(ApplicationContinuationPolicy.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationContinuationPolicy
 {
@@ -110,7 +110,7 @@ public enum ApplicationContinuationPolicy
     OneAutomaticResume = 3
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationRequestKind>))]
 [WireEnumFallback(nameof(ApplicationRequestKind.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationRequestKind
 {
@@ -119,7 +119,7 @@ public enum ApplicationRequestKind
     Command = 2
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationOperationStatus>))]
 [WireEnumFallback(nameof(ApplicationOperationStatus.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationOperationStatus
 {
@@ -135,7 +135,7 @@ public enum ApplicationOperationStatus
     Reversed = 9
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationOperationDecision>))]
 [WireEnumFallback(nameof(ApplicationOperationDecision.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationOperationDecision
 {
@@ -148,7 +148,7 @@ public enum ApplicationOperationDecision
     Continue = 6
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ClientActionKind>))]
 [WireEnumFallback(nameof(ClientActionKind.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ClientActionKind
 {
@@ -159,7 +159,7 @@ public enum ClientActionKind
     ReloadLearnerContext = 4
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationActivityKind>))]
 [WireEnumFallback(nameof(ApplicationActivityKind.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationActivityKind
 {
@@ -182,7 +182,7 @@ public enum ApplicationActivityKind
     Flashcard = 16
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationLimitationReason>))]
 [WireEnumFallback(nameof(ApplicationLimitationReason.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationLimitationReason
 {
@@ -203,7 +203,7 @@ public enum ApplicationLimitationReason
     ExternalOutcomeUncertain = 14
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationRetryClassification>))]
 [WireEnumFallback(nameof(ApplicationRetryClassification.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationRetryClassification
 {
@@ -214,7 +214,7 @@ public enum ApplicationRetryClassification
     RetryWithFreshRequest = 4
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationContinuationWorkflow>))]
 [WireEnumFallback(nameof(ApplicationContinuationWorkflow.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationContinuationWorkflow
 {
@@ -223,7 +223,7 @@ public enum ApplicationContinuationWorkflow
     PostReceiptResume = 2
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationContinuationState>))]
 [WireEnumFallback(nameof(ApplicationContinuationState.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationContinuationState
 {
@@ -235,7 +235,7 @@ public enum ApplicationContinuationState
     Cancelled = 5
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachObservationState>))]
 [WireEnumFallback(nameof(CoachObservationState.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum CoachObservationState
 {
@@ -247,7 +247,7 @@ public enum CoachObservationState
     Unavailable = 5
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationDomainViewKind>))]
 [WireEnumFallback(nameof(ApplicationDomainViewKind.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationDomainViewKind
 {
@@ -261,7 +261,7 @@ public enum ApplicationDomainViewKind
     ActivityHistory = 7
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationLearnerContextKind>))]
 [WireEnumFallback(nameof(ApplicationLearnerContextKind.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationLearnerContextKind
 {
@@ -272,7 +272,7 @@ public enum ApplicationLearnerContextKind
     Complete = 4
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<ApplicationReversalAvailability>))]
 [WireEnumFallback(nameof(ApplicationReversalAvailability.Unknown), WireEnumFallbackKind.SafeZero, ApplicationWireSafety.UnknownRationale)]
 public enum ApplicationReversalAvailability
 {

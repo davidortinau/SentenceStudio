@@ -6,6 +6,7 @@ using System.ClientModel.Primitives;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Services.Api;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Services.Realtime;
@@ -269,7 +270,7 @@ public sealed class ConversationVoiceSession : IConversationVoiceSession
                 ToolMode = ChatToolMode.None,
                 MaxOutputTokens = ReadAloudMaxOutputTokens,
                 // The OpenAI adapter sends each value as raw JSON, so the string goes JSON-quoted.
-                AdditionalProperties = new() { [PurposeKey] = JsonSerializer.Serialize(ReadAloudPurpose) },
+                AdditionalProperties = new() { [PurposeKey] = JsonSerializer.Serialize(ReadAloudPurpose, ApiJsonContext.Default.String) },
             };
         await _session.SendAsync(first, token).ConfigureAwait(false);
     }

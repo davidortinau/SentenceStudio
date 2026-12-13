@@ -55,7 +55,6 @@ SESSION_PATH = os.environ.get("FEEDBACK_SESSION_PATH") or \
 # The start of every command that touches the worktree. Empty: it runs as this user. With --as
 # it is sudo to the session's user with an environment made from nothing (become).
 AS = []
-VIEW_TESTS = "tests/SentenceStudio.Native.SwiftUIViews.Tests/SentenceStudio.Native.SwiftUIViews.Tests.csproj"
 # Hidden from git in a fix worktree (the package mirror's copy), so it is never moved.
 LOCAL_ONLY = ("src/NuGet.config",)
 
@@ -177,13 +176,7 @@ def read_declared(path):
         if not isinstance(chosen, str) or not FILTER.match(chosen) or chosen.startswith("-"):
             return None, "the proof's filter is missing or has characters a test filter does not need"
         return {"proof": "test", "project": project, "filter": chosen}, None
-    if kind == "view-test":
-        cases = found.get("cases")
-        if not isinstance(cases, list) or not cases or len(cases) > 20 \
-                or not all(isinstance(case, str) and case.strip() for case in cases):
-            return None, "the proof's cases must be a list of one to twenty view test names"
-        return {"proof": "view-test", "cases": [case.strip() for case in cases]}, None
-    return None, 'the proof file names no known kind of proof ("test", "view-test" or "none")'
+    return None, 'the proof file names no known kind of proof ("test" or "none")'
 
 
 # ---------------------------------------------------------------- running a test
@@ -341,45 +334,7 @@ def run_dotnet_test(tree, declared, restore_config, limit):
     return Ran(True, *counts, seconds=seconds)
 
 
-def view_cases(output, cases):
-    """(passed, failed, not seen) among the named cases in the view test program's output."""
-    passed, failed = set(), set()
-    for line in (output or "").splitlines():
-        if line.startswith("PASS "):
-            passed.add(line[5:].strip())
-        elif line.startswith("FAIL "):
-            # "FAIL <name>: <exception>: <message>"; a name can hold a colon itself.
-            rest = line[5:]
-            failed.update(case for case in cases if rest == case or rest.startswith(case + ": "))
-    wanted = set(cases)
-    return len(wanted & passed), len(wanted & failed), len(wanted - passed - failed)
-
-
-def run_view_test(tree, declared, restore_config, limit):
-    began = time.time()
-    # A macOS program, built as its project file says: without the server builds' property.
-    code, output = run(["dotnet", "build", VIEW_TESTS, *build_properties(restore_config, mobile_targets_off=False)],
-                       tree, limit)
-    if code is None:
-        return Ran(False, timed_out=True, seconds=int(time.time() - began))
-    if code != 0:
-        return Ran(False, error=first_error(output, tree) or f"the build ended with code {code}", seconds=int(time.time() - began))
-    programs = find_files(Path(tree) / Path(VIEW_TESTS).parent / "bin" / "Debug",
-                          "-path", "*.app/Contents/MacOS/SentenceStudio.Native.SwiftUIViews.Tests")
-    if not programs:
-        return Ran(False, error="the view test program was not where the build puts it", seconds=int(time.time() - began))
-    # One limit for the build and the program together.
-    code, output = run([str(programs[-1])], tree, max(limit - (time.time() - began), 1))
-    seconds = int(time.time() - began)
-    if code is None:
-        return Ran(False, timed_out=True, seconds=seconds)
-    passed, failed, unseen = view_cases(output, declared["cases"])
-    return Ran(True, passed, failed, unseen, seconds=seconds)
-
-
 def run_declared(tree, declared, restore_config, limit):
-    if declared["proof"] == "view-test":
-        return run_view_test(tree, declared, restore_config, limit)
     return run_dotnet_test(tree, declared, restore_config, limit)
 
 
@@ -421,9 +376,6 @@ def put_back(tree, fix):
 
 
 def named(declared):
-    if declared["proof"] == "view-test":
-        cases = declared["cases"]
-        return f"the view test{'s' if len(cases) > 1 else ''} " + ", ".join(f'"{plain(case, 120)}"' for case in cases)
     return f"`{declared['filter']}` in `{Path(declared['project']).parent}`"
 
 
@@ -439,7 +391,7 @@ def prove(tree, declared, why, changed, base, restore_config=None, limit=LIMIT, 
             f"The session named no test. Its reason: {declared['reason']}",
             "Nothing but the session's own word says this change works."], 0
     what = named(declared)
-    if declared["proof"] == "test" and not is_file(Path(tree) / declared["project"]):
+    if not is_file(Path(tree) / declared["project"]):
         return "not-run", "not run (the named project is not in the worktree)", [
             f"The session named {what}, and that project is not in its worktree."], 0
     if not clean(tree):
@@ -458,7 +410,7 @@ def prove(tree, declared, why, changed, base, restore_config=None, limit=LIMIT, 
     if with_fix.failed:
         return "failing", f"FAILING (with the change: {with_fix.said()})", [
             f"The session named {what}. **With the change it does not pass: {with_fix.said()}.**"], spent
-    if not with_fix.passed or (declared["proof"] == "view-test" and with_fix.skipped):
+    if not with_fix.passed:
         said = with_fix.said() if with_fix.skipped else "no test matched the filter"
         return "not-run", f"not run (with the change: {said})", [
             f"The session named {what}. With the change: {said}. A test that needs a database is skipped here: "
@@ -497,7 +449,7 @@ def prove(tree, declared, why, changed, base, restore_config=None, limit=LIMIT, 
         return "verified", f"verified (without the fix: {without.said()}; with it: {with_fix.said()})", [
             f"The session named {what}.",
             f"Without the fix (its tests kept, everything else as on main): {without.said()}. With it: {with_fix.said()}."] + left, spent
-    if not without.passed or (declared["proof"] == "view-test" and without.skipped):
+    if not without.passed:
         # Nothing failed because nothing, or not everything, ran: that is not a pass.
         said = without.said() if without.passed or without.skipped else "no test ran"
         return "not-run", f"not run (without the fix: {said})", [

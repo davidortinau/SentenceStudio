@@ -526,22 +526,6 @@ Required behavior: absent user ID means no data and no write.
 The Development-only Sam operator surface is owner-scoped. Rollup, list,
 detail, review, evidence, notices, and export must not cross owners.
 
-## DataRecoveryService
-
-Do not invoke automatic orphan recovery or enable
-`enable_automatic_data_recovery` without reading:
-
-`.squad/decisions/inbox/captain-rca-datarecoveryservice-cross-tenant-corruption.md`
-
-All safeguards must pass:
-
-- email match;
-- temporal sanity;
-- first-run per-user gate;
-- masked sensitive logging.
-
-Recovery remains disabled by default.
-
 ## EF Core and Dual-Provider Migrations
 
 SentenceStudio uses:

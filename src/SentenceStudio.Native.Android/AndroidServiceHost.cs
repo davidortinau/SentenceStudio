@@ -37,10 +37,21 @@ internal sealed class AndroidServiceHost : IDisposable
 #if DEBUG
     public static AndroidServiceHost CreatePreview(AndroidContext context)
     {
-        if (context.PackageName != "com.simplyprofound.sentencestudio.compose.debug")
-            throw new InvalidOperationException("Preview is limited to the isolated Debug package.");
+        if (!IsIsolatedDebugPackage(context.PackageName))
+            throw new InvalidOperationException("Preview is limited to the isolated Debug packages.");
         return CreateCore(context, preview: true);
     }
+
+    // The developer's Debug app, and the copy a fix session builds for the shared phones
+    // (scripts/session-android.sh), which must not replace the developer's.
+    internal static bool IsIsolatedDebugPackage(string? packageName) =>
+        packageName is "com.simplyprofound.sentencestudio.compose.debug"
+            || IsSessionPackage(packageName);
+
+    internal static bool IsSessionPackage(string? packageName) =>
+        packageName == "com.simplyprofound.sentencestudio.compose.session";
+
+    internal const int SessionAilohaPort = 9234;
 #endif
 
     private static AndroidServiceHost CreateCore(AndroidContext context, bool preview)
@@ -236,9 +247,9 @@ internal sealed class AndroidServiceHost : IDisposable
                 "Native API URL must be an absolute root URL without credentials or query.");
 #if DEBUG
         if (uri.Scheme is not ("http" or "https")
-            || uri.Scheme == "http" && uri.Host != "10.0.2.2")
+            || uri.Scheme == "http" && !AndroidDebugHttp.IsAllowedHost(uri.Host))
             throw new InvalidOperationException(
-                "Debug HTTP must target the Android emulator's isolated host alias.");
+                "Debug HTTP must target the emulator's host alias or the phone's loopback (adb reverse).");
 #else
         if (uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("Native Release requires an HTTPS API URL.");

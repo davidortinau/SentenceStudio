@@ -11,9 +11,9 @@ public sealed class SpeechApiClient(HttpClient httpClient) : ISpeechApiClient
 
     public async Task<SynthesizeResponse> SynthesizeAsync(SynthesizeRequest request, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.PostAsJsonAsync("/api/v1/speech/synthesize", request, cancellationToken);
+        var response = await _httpClient.PostAsJsonAsync("/api/v1/speech/synthesize", request, ApiJsonContext.Default.SynthesizeRequest, cancellationToken);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<SynthesizeResponse>(cancellationToken: cancellationToken)
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.SynthesizeResponse, cancellationToken)
             ?? new SynthesizeResponse();
     }
 }
@@ -27,12 +27,12 @@ public sealed class SpeechVoicesApiClient(HttpClient httpClient) : ISpeechVoices
         using var response = await _httpClient.GetAsync(
             "/api/v1/speech/voices?language=" + Uri.EscapeDataString(language), cancellationToken);
         response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<VoiceListBody>(cancellationToken: cancellationToken)
+        var body = await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.VoiceListBody, cancellationToken)
             ?? throw new InvalidOperationException("The voices endpoint returned no body.");
         return body.Voices ?? throw new InvalidOperationException("The voices endpoint returned no voice list.");
     }
 
-    private sealed record VoiceListBody(IReadOnlyList<SpeechApiVoice>? Voices);
+    internal sealed record VoiceListBody(IReadOnlyList<SpeechApiVoice>? Voices);
 }
 
 public sealed class TimestampedSpeechApiClient(HttpClient httpClient) : ITimestampedSpeechApiClient
@@ -43,9 +43,9 @@ public sealed class TimestampedSpeechApiClient(HttpClient httpClient) : ITimesta
         SynthesizeTimestampedRequest request, CancellationToken cancellationToken = default)
     {
         using var response = await _httpClient.PostAsJsonAsync(
-            "/api/v1/speech/synthesize-timestamped", request, cancellationToken);
+            "/api/v1/speech/synthesize-timestamped", request, ApiJsonContext.Default.SynthesizeTimestampedRequest, cancellationToken);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<SynthesizeTimestampedResponse>(cancellationToken: cancellationToken)
+        return await response.Content.ReadFromJsonAsync(ApiJsonContext.Default.SynthesizeTimestampedResponse, cancellationToken)
             ?? throw new InvalidOperationException("The timestamped speech endpoint returned no body.");
     }
 }

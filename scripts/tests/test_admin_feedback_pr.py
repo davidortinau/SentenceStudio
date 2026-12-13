@@ -307,6 +307,7 @@ class WaitingIssueTests(GitHubTestCase):
             issue(249, labels=["type:epic"]),
             issue(250, labels=["go:needs-research"]),
             issue(251, labels=["feedback-check", "type:spike"]),
+            issue(252, labels=["feedback-check", "hold:swiftui-rewrite"]),
         ]
 
         self.assertEqual(pr_script.waiting_issues(), [])

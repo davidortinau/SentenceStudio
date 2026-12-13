@@ -1,5 +1,6 @@
 #nullable enable
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Contracts.Ai;
 
@@ -9,7 +10,8 @@ public sealed class AiGatewayClient(IAiApiClient aiApiClient, ILogger<AiGatewayC
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        PropertyNameCaseInsensitive = true
+        PropertyNameCaseInsensitive = true,
+        TypeInfoResolver = AiResponseJson.Resolver
     };
 
     private readonly IAiApiClient _aiApiClient = aiApiClient;
@@ -71,12 +73,17 @@ public sealed class AiGatewayClient(IAiApiClient aiApiClient, ILogger<AiGatewayC
 
         try
         {
-            return JsonSerializer.Deserialize<T>(json, JsonOptions);
+            return JsonSerializer.Deserialize(json, (JsonTypeInfo<T>)JsonOptions.GetTypeInfo(typeof(T)));
         }
         catch (JsonException ex)
         {
-            _logger.LogError(ex, "Failed to deserialize AI gateway response to {ResponseType}. Response: {Response}",
-                typeof(T).FullName, json.Length > 200 ? json[..200] + "..." : json);
+            // The reply is the learner's content (their sentence, graded), and this line is
+            // exported to Application Insights (issue 631). The exception is not logged: its
+            // message and Path carry the reply's property names. Only the reply's size and where
+            // reading stopped are, which say nothing of what it held.
+            _logger.LogError(
+                "Failed to deserialize AI gateway response to {ResponseType}. Response length: {ResponseLength}. {ErrorType} at line {ErrorLine}, byte {ErrorBytePosition}",
+                typeof(T).FullName, json.Length, ex.GetType().Name, ex.LineNumber, ex.BytePositionInLine);
             return default;
         }
     }

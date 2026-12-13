@@ -10,6 +10,7 @@ using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using SentenceStudio.Telemetry;
 
 namespace Microsoft.Extensions.Hosting;
 
@@ -133,8 +134,11 @@ public static class Extensions
         var azureMonitorConnectionString = builder.Configuration["AzureMonitor:ConnectionString"];
         if (!string.IsNullOrWhiteSpace(azureMonitorConnectionString))
         {
+            // The app runs on the learner's device: no line that leaves it may carry a row of
+            // their data, an email address or a profile id (issue 631). The scrub rewrites
+            // each line before the exporter reads it, and turns scopes off.
             builder.Logging.AddOpenTelemetry(o =>
-                o.AddAzureMonitorLogExporter(options => options.ConnectionString = azureMonitorConnectionString));
+                o.AddScrubbedAzureMonitorLogExporter(options => options.ConnectionString = azureMonitorConnectionString));
 
             builder.Services.AddOpenTelemetry()
                 .WithMetrics(metrics =>

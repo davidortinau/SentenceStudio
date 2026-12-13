@@ -22,6 +22,8 @@ public sealed class NativeProfileAuthService(
     public Task<string?> GetAccessTokenAsync(string[] scopes) => identity.GetAccessTokenAsync(scopes);
     public Task SignOutAsync() => identity.SignOutAsync();
     public Task<bool> DeleteAccountAsync() => identity.DeleteAccountAsync();
+    public Task<AuthAccountDeletionResult> DeleteAccountWithOutcomeAsync() =>
+        identity.DeleteAccountWithOutcomeAsync();
     public Task<bool> ChangePasswordAsync(string currentPassword, string newPassword) =>
         identity.ChangePasswordAsync(currentPassword, newPassword);
 

@@ -25,11 +25,7 @@ public sealed partial class NativeResourceStore
             ?? throw new InvalidOperationException(
                 "Native translation checks require an owner-bound AI gateway.");
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var profile = await db.UserProfiles.AsNoTracking().Where(user => user.Id == owner)
-            .Select(user => new { user.NativeLanguage })
-            .SingleOrDefaultAsync(cancellationToken);
-        var nativeLanguage = string.IsNullOrWhiteSpace(profile?.NativeLanguage)
-            ? "English" : profile.NativeLanguage.Trim();
+        var nativeLanguage = await OwnerNativeLanguageAsync(db, owner, cancellationToken);
         var prompt = VocabularyTranslationCheck.BuildPrompt(
             targetTerm, nativeTerm, targetLanguage, nativeLanguage);
         var reply = await gateway.SendPromptAsync<TranslationCheckDto>(
@@ -38,5 +34,16 @@ public sealed partial class NativeResourceStore
         if (!IsActiveOwner(owner))
             throw new UnauthorizedAccessException("Translation check owner changed during the check.");
         return VocabularyTranslationCheck.ToResult(reply, nativeTerm);
+    }
+
+    /// <summary>The learner's own language: the one in the owner's profile, English when it has none.</summary>
+    private static async Task<string> OwnerNativeLanguageAsync(
+        ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+    {
+        var profile = await db.UserProfiles.AsNoTracking().Where(user => user.Id == owner)
+            .Select(user => new { user.NativeLanguage })
+            .SingleOrDefaultAsync(cancellationToken);
+        return string.IsNullOrWhiteSpace(profile?.NativeLanguage)
+            ? "English" : profile.NativeLanguage.Trim();
     }
 }

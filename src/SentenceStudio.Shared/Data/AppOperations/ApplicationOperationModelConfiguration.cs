@@ -40,6 +40,8 @@ internal static class ApplicationOperationModelConfiguration
         }
     }
 
+    // Composite indexes use property names: an anonymous-type lambda builds an expression
+    // tree that the trimmer flags (IL2026) for NativeAOT.
     private static void ConfigureOperation(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<ApplicationOperationRecord>();
@@ -129,45 +131,35 @@ internal static class ApplicationOperationModelConfiguration
         entity.Property(operation => operation.LeaseId)
             .HasMaxLength(ApplicationOperationLimits.MaximumReferenceIdLength);
 
-        entity.HasIndex(operation => new
-        {
-            operation.UserProfileId,
-            operation.Status,
-            operation.ExpiresAtUtc
-        });
-        entity.HasIndex(operation => new
-        {
-            operation.UserProfileId,
-            operation.PurgeAfterUtc
-        });
-        entity.HasIndex(operation => new
-        {
-            operation.UserProfileId,
-            operation.Authority,
-            operation.CapabilityCode,
-            operation.CapabilityVersion,
-            operation.IdempotencyDigest
-        })
+        entity.HasIndex(
+            nameof(ApplicationOperationRecord.UserProfileId),
+            nameof(ApplicationOperationRecord.Status),
+            nameof(ApplicationOperationRecord.ExpiresAtUtc));
+        entity.HasIndex(
+            nameof(ApplicationOperationRecord.UserProfileId),
+            nameof(ApplicationOperationRecord.PurgeAfterUtc));
+        entity.HasIndex(
+            nameof(ApplicationOperationRecord.UserProfileId),
+            nameof(ApplicationOperationRecord.Authority),
+            nameof(ApplicationOperationRecord.CapabilityCode),
+            nameof(ApplicationOperationRecord.CapabilityVersion),
+            nameof(ApplicationOperationRecord.IdempotencyDigest))
             .IsUnique()
             .HasFilter("\"IdempotencyDigest\" IS NOT NULL");
-        entity.HasIndex(operation => new
-        {
-            operation.UserProfileId,
-            operation.Authority,
-            operation.IdempotencyDigest
-        })
+        entity.HasIndex(
+            nameof(ApplicationOperationRecord.UserProfileId),
+            nameof(ApplicationOperationRecord.Authority),
+            nameof(ApplicationOperationRecord.IdempotencyDigest))
             .IsUnique()
             .HasFilter("\"IdempotencyDigest\" IS NOT NULL");
         entity.HasIndex(operation => operation.ParentOperationId)
             .IsUnique()
             .HasFilter("\"ParentOperationId\" IS NOT NULL");
-        entity.HasIndex(operation => new { operation.Status, operation.LeaseExpiresAtUtc });
-        entity.HasIndex(operation => new
-        {
-            operation.UserProfileId,
-            operation.Authority,
-            operation.DecisionReferenceDigest
-        })
+        entity.HasIndex(nameof(ApplicationOperationRecord.Status), nameof(ApplicationOperationRecord.LeaseExpiresAtUtc));
+        entity.HasIndex(
+            nameof(ApplicationOperationRecord.UserProfileId),
+            nameof(ApplicationOperationRecord.Authority),
+            nameof(ApplicationOperationRecord.DecisionReferenceDigest))
             .HasFilter("\"DecisionReferenceDigest\" IS NOT NULL");
 
         entity.HasOne(operation => operation.ParentOperation)
@@ -217,13 +209,11 @@ internal static class ApplicationOperationModelConfiguration
         entity.Property(payload => payload.Ciphertext)
             .HasMaxLength(ApplicationOperationLimits.MaximumProtectedCiphertextBytes);
 
-        entity.HasIndex(payload => new
-        {
-            payload.SubjectKind,
-            payload.SubjectId,
-            payload.ContentKind
-        }).IsUnique();
-        entity.HasIndex(payload => new { payload.UserProfileId, payload.PurgeAfterUtc });
+        entity.HasIndex(
+            nameof(ApplicationProtectedPayloadRecord.SubjectKind),
+            nameof(ApplicationProtectedPayloadRecord.SubjectId),
+            nameof(ApplicationProtectedPayloadRecord.ContentKind)).IsUnique();
+        entity.HasIndex(nameof(ApplicationProtectedPayloadRecord.UserProfileId), nameof(ApplicationProtectedPayloadRecord.PurgeAfterUtc));
         entity.HasOne(payload => payload.Operation)
             .WithMany(operation => operation.ProtectedPayloads)
             .HasForeignKey(payload => payload.OperationId)
@@ -259,19 +249,15 @@ internal static class ApplicationOperationModelConfiguration
         entity.Property(confirmation => confirmation.DecisionReferenceDigest)
             .HasMaxLength(ApplicationOperationLimits.Sha256DigestBytes);
 
-        entity.HasIndex(confirmation => new
-        {
-            confirmation.OperationId,
-            confirmation.ConfirmationDigest
-        }).IsUnique();
+        entity.HasIndex(
+            nameof(ApplicationOperationConfirmationRecord.OperationId),
+            nameof(ApplicationOperationConfirmationRecord.ConfirmationDigest)).IsUnique();
         entity.HasIndex(confirmation => confirmation.OperationId)
             .IsUnique()
             .HasFilter("\"ConsumedAtUtc\" IS NULL AND \"RevokedAtUtc\" IS NULL");
-        entity.HasIndex(confirmation => new
-        {
-            confirmation.UserProfileId,
-            confirmation.ExpiresAtUtc
-        });
+        entity.HasIndex(
+            nameof(ApplicationOperationConfirmationRecord.UserProfileId),
+            nameof(ApplicationOperationConfirmationRecord.ExpiresAtUtc));
         entity.HasOne(confirmation => confirmation.Operation)
             .WithMany(operation => operation.Confirmations)
             .HasForeignKey(confirmation => confirmation.OperationId)
@@ -309,7 +295,7 @@ internal static class ApplicationOperationModelConfiguration
             .HasMaxLength(ApplicationOperationLimits.MaximumOperationIdLength);
 
         entity.HasIndex(receipt => receipt.OperationId).IsUnique();
-        entity.HasIndex(receipt => new { receipt.UserProfileId, receipt.CommittedAtUtc });
+        entity.HasIndex(nameof(ApplicationOperationReceiptRecord.UserProfileId), nameof(ApplicationOperationReceiptRecord.CommittedAtUtc));
         entity.HasIndex(receipt => receipt.ReversalOperationId)
             .IsUnique()
             .HasFilter("\"ReversalOperationId\" IS NOT NULL");
@@ -366,18 +352,14 @@ internal static class ApplicationOperationModelConfiguration
         entity.Property(continuation => continuation.ApplicationVersion)
             .IsConcurrencyToken();
 
-        entity.HasIndex(continuation => new
-        {
-            continuation.UserProfileId,
-            continuation.InteractionScopeDigest
-        })
+        entity.HasIndex(
+            nameof(ApplicationOperationContinuationRecord.UserProfileId),
+            nameof(ApplicationOperationContinuationRecord.InteractionScopeDigest))
             .IsUnique()
             .HasFilter("\"State\" IN ('AwaitingDecision','ReadyToResume')");
-        entity.HasIndex(continuation => new
-        {
-            continuation.UserProfileId,
-            continuation.ExpiresAtUtc
-        });
+        entity.HasIndex(
+            nameof(ApplicationOperationContinuationRecord.UserProfileId),
+            nameof(ApplicationOperationContinuationRecord.ExpiresAtUtc));
         entity.HasOne(continuation => continuation.Operation)
             .WithMany(operation => operation.Continuations)
             .HasForeignKey(continuation => continuation.OperationId)
@@ -428,16 +410,12 @@ internal static class ApplicationOperationModelConfiguration
             .HasConversion<string>()
             .HasMaxLength(ApplicationOperationLimits.MaximumFailureCodeLength);
 
-        entity.HasIndex(operationEvent => new
-        {
-            operationEvent.OperationId,
-            operationEvent.Sequence
-        }).IsUnique();
-        entity.HasIndex(operationEvent => new
-        {
-            operationEvent.UserProfileId,
-            operationEvent.OccurredAtUtc
-        });
+        entity.HasIndex(
+            nameof(ApplicationOperationEventRecord.OperationId),
+            nameof(ApplicationOperationEventRecord.Sequence)).IsUnique();
+        entity.HasIndex(
+            nameof(ApplicationOperationEventRecord.UserProfileId),
+            nameof(ApplicationOperationEventRecord.OccurredAtUtc));
         entity.HasOne(operationEvent => operationEvent.Operation)
             .WithMany(operation => operation.Events)
             .HasForeignKey(operationEvent => operationEvent.OperationId)

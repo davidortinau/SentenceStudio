@@ -35,6 +35,8 @@
              Link="AndroidQuizPhotoTransform.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidQuizMediaPolicy.cs"
              Link="AndroidQuizMediaPolicy.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidDebugHttp.cs"
+             Link="AndroidDebugHttp.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidRegistrationPolicy.cs"
              Link="AndroidRegistrationPolicy.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidResourcesCoordinator.cs"

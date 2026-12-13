@@ -257,6 +257,7 @@ public sealed partial class NativeQuizPresenter
                 || State.Overlay != NativeQuizOverlay.None || State.Sentence is not null
                 || _turnId != turnId || !_promptUsesNative
                 || _mode != "MultipleChoice" || !_answerAudioAvailable
+                || State.ChoicesHidden
                 || optionIndex < 0 || optionIndex >= _choices.Length)
                 return RefuseInvalidAction();
 
@@ -469,7 +470,8 @@ public sealed partial class NativeQuizPresenter
         {
             if (_launch is null || !HasOwner(_launch.UserId)
                 || State.Phase != NativePhase.Ready || _pending is not null
-                || State.Overlay != NativeQuizOverlay.None || State.Sentence is not null)
+                || State.Overlay != NativeQuizOverlay.None || State.Sentence is not null
+                || State.ChoicesHidden)
                 return RefuseInvalidAction();
 
             if (string.IsNullOrWhiteSpace(answer))
@@ -962,7 +964,7 @@ public sealed partial class NativeQuizPresenter
     }
 
     /// <summary>
-    /// The toolbar's Mark Known (docs/known-words-plan.md, Captain 2026-11-14: Vocab Quiz only,
+    /// The toolbar's Mark Known (docs/known-words-plan.md: Vocab Quiz only,
     /// always enabled, Learner-led only). The word is marked through the one owner-scoped save
     /// every client uses, an answer already given is still saved, and the word leaves the session
     /// for the next question. A refused or failed mark leaves the question as it was.
@@ -1292,6 +1294,12 @@ public sealed partial class NativeQuizPresenter
                     HasPendingSync: _pendingSync));
             if (State is { Phase: NativePhase.Blocked, Prompt: null,
                     ErrorKey: NativeText.QuizUnavailable })
+                return SetState(new(NativePhase.Ready, NativeDestination.TodaysPlan,
+                    Elapsed: _clock.Stop(), HasPendingSync: _pendingSync));
+            // A quiz that asked nothing (no fresh words, no word to ask) has no batch, round or
+            // activity row to snapshot, so Back only leaves it.
+            if (State is { Phase: NativePhase.Empty, Prompt: null,
+                    Destination: NativeDestination.VocabularyQuiz })
                 return SetState(new(NativePhase.Ready, NativeDestination.TodaysPlan,
                     Elapsed: _clock.Stop(), HasPendingSync: _pendingSync));
             if (_needsResumeAfterCommitFailure)

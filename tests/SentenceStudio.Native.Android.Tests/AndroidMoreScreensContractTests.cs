@@ -264,6 +264,19 @@ public sealed class AndroidMoreScreensContractTests
         Assert.Contains("new CircularProgressIndicator", check);
     }
 
+    [Fact]
+    public void VoiceQuizToast_GoesWhenItsNoticeEnds()
+    {
+        // Issue 615 review: a successful retry, Back or another settings page ends the notice;
+        // Offer(null) would leave "Could not save" over them until the timer, Follow clears it.
+        var messages = Source("AndroidSliceShell.Messages.Compose.cs");
+        var host = Between(messages, "private ComposableNode WithSettingsToast",
+            "private ComposableNode WithToast(");
+        Assert.Contains("_settingsToasts.Follow(", host);
+        Assert.Contains("_settingsPage == NativeSettingsPage.VoiceQuiz", host);
+        Assert.Contains("WithToast(composer, screen, _settingsToasts, null)", host);
+    }
+
     private static string Between(string text, string start, string end)
     {
         var from = text.IndexOf(start, StringComparison.Ordinal);

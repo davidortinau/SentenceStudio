@@ -28,3 +28,9 @@ public enum AuthPasswordRecoveryOutcome
 }
 
 public sealed record AuthPasswordRecoveryResult(AuthPasswordRecoveryOutcome Outcome);
+
+/// <summary>
+/// The account deletion outcome. <see cref="Detail"/> is the server's problem detail when it
+/// refused the request (for example that part of the data was already removed), else null.
+/// </summary>
+public sealed record AuthAccountDeletionResult(bool Deleted, string? Detail = null);

@@ -37,7 +37,7 @@ public sealed record CoachWordListRowDto(
     CoachDestinationDto? Destination);
 
 /// <summary>Which words a list holds.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWordListKind>))]
 [WireEnumFallback(nameof(Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value; the client shows the rows under a neutral heading.")]
 public enum CoachWordListKind
@@ -45,11 +45,28 @@ public enum CoachWordListKind
     Unknown = 0,
 
     /// <summary>The words today's plan works on.</summary>
-    PlanVocabulary = 1
+    PlanVocabulary = 1,
+
+    /// <summary>
+    /// The one word Sam read because the learner named it ("open 차다", "take me to that word"):
+    /// its row is how the learner gets to the word's page, since Sam cannot open a screen.
+    /// </summary>
+    RequestedWord = 2
+}
+
+/// <summary>The heading every client shows above a <see cref="CoachWordListDto"/>.</summary>
+public static class CoachWordListHeading
+{
+    /// <summary>The localized resource key of the list's heading.</summary>
+    public static string ResourceKey(CoachWordListDto list) => list.Kind switch
+    {
+        CoachWordListKind.RequestedWord => "Coach_WordList_Word",
+        _ => list.Order == CoachWordListOrder.WeakestFirst ? "Coach_WordList_PlanWeakest" : "Coach_WordList_Plan"
+    };
 }
 
 /// <summary>The order of a word list's rows.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachWordListOrder>))]
 [WireEnumFallback(nameof(Unknown), WireEnumFallbackKind.SafeZero,
     "Unknown is the documented unset value; the client shows the rows as sent without naming an order.")]
 public enum CoachWordListOrder

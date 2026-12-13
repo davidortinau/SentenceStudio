@@ -534,30 +534,7 @@ public class ContentImportService : IContentImportService
     }
 
     private int CountDelimiterOccurrences(string line, char delimiter)
-    {
-        if (delimiter == ',')
-        {
-            // Simple CSV quote handling: don't count commas inside quotes
-            int count = 0;
-            bool inQuotes = false;
-            foreach (char c in line)
-            {
-                if (c == '"')
-                {
-                    inQuotes = !inQuotes;
-                }
-                else if (c == ',' && !inQuotes)
-                {
-                    count++;
-                }
-            }
-            return count;
-        }
-        else
-        {
-            return line.Count(c => c == delimiter);
-        }
-    }
+        => DelimitedLine.CountDelimiters(line, delimiter);
 
     private bool IsConsistent(List<int> counts)
     {
@@ -629,41 +606,7 @@ public class ContentImportService : IContentImportService
     }
 
     private string[] SplitLine(string line, char delimiter)
-    {
-        if (delimiter == ',')
-        {
-            // Simple CSV quote handling
-            var parts = new List<string>();
-            var currentPart = new System.Text.StringBuilder();
-            bool inQuotes = false;
-
-            for (int i = 0; i < line.Length; i++)
-            {
-                char c = line[i];
-
-                if (c == '"')
-                {
-                    inQuotes = !inQuotes;
-                }
-                else if (c == ',' && !inQuotes)
-                {
-                    parts.Add(currentPart.ToString().Trim('"'));
-                    currentPart.Clear();
-                }
-                else
-                {
-                    currentPart.Append(c);
-                }
-            }
-
-            parts.Add(currentPart.ToString().Trim('"'));
-            return parts.ToArray();
-        }
-        else
-        {
-            return line.Split(delimiter);
-        }
-    }
+        => DelimitedLine.Split(line, delimiter).Select(DelimitedLine.Unquote).ToArray();
 
     private List<ImportRow> ParseJsonContent(string content, bool hasHeaderRow)
     {
@@ -2468,9 +2411,10 @@ public class ContentClassificationResult
 }
 
 /// <summary>
-/// Internal AI response DTO for content classification prompt.
+/// AI response DTO for content classification prompt. Public so AppLib's source-generated
+/// AI response context can list it.
 /// </summary>
-internal class ContentClassificationAiResponse
+public class ContentClassificationAiResponse
 {
     [Description("Classified type: vocabulary, phrases, or transcript")]
     public string? Type { get; set; }
