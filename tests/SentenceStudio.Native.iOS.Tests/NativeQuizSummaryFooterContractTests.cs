@@ -37,6 +37,21 @@ public sealed class NativeQuizSummaryFooterContractTests
         Assert.Contains("FillLight = (fill ?? AppColors.Page).Light", bar);
     }
 
+    // Issue 788: at accessibility text sizes the one-line row left the meaning a letter of
+    // width. The word and arrow keep a line, the meaning wraps by word beneath them; the
+    // ordinary sizes keep the single row.
+    [Fact]
+    public void QuizSummary_ResultRow_AtAccessibilityTextSizes_StacksTheMeaningUnderTheWord()
+    {
+        var rows = SourceSlice.Between(Summary(), "var results = state.Results", "items.Add(style.Card(NativeAccess.QuizSummary,");
+        var decision = SourceSlice.Between(rows, "Children = style.DynamicType", ": [statusSymbol");
+        Assert.Contains("style.DynamicType >= AccessibilityDynamicType", decision);
+        Assert.Contains("Children = [word, arrow]", decision);
+        Assert.Contains("meaning]", decision);
+        Assert.Contains("FlexibleWidth = true", decision);
+        Assert.Contains(": [statusSymbol, word, arrow, meaning]", rows);
+    }
+
     private static string Summary() => SourceSlice.Between(Source("Views/Activities/QuizComponent.cs"),
         "private Element? Summary(List<Element> items, NativeQuizState state)", "private Surface Statistic(");
 
