@@ -151,6 +151,27 @@ public sealed class NativeToastScheduler : IDisposable
         }
     }
 
+    /// <summary>
+    /// Shows the toast for as long as its source holds it: like <see cref="Offer"/>, but when the
+    /// source no longer holds the current toast (null or another message), it is cleared at once
+    /// instead of staying for its full duration. For a host whose source notice can end early.
+    /// </summary>
+    public bool Follow(NativeMessage? message)
+    {
+        var cleared = false;
+        lock (_gate)
+        {
+            if (Current is { } current && current.Id != message?.Id)
+            {
+                Current = null;
+                _timer?.Dispose();
+                _timer = null;
+                cleared = true;
+            }
+        }
+        return Offer(message) || cleared;
+    }
+
     /// <summary>The learner closed the toast. Returns true when one was showing.</summary>
     public bool Dismiss()
     {

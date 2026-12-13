@@ -203,6 +203,40 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Fact]
+    public void SettingsFeedback_IsDrawnInTheSectionOfTheChangedControl_NotAfterSavePreferences()
+    {
+        // Issue 615: a setting is stored as it is changed, so its message ("a prompt type is
+        // needed", "not saved") must be on screen beside the switch, not the page's last section.
+        var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
+        Assert.DoesNotContain("native.settings.quiz.section.feedback", quiz);
+        var modalities = SourceSlice.Between(quiz, "\"native.settings.quiz.section.modalities\"",
+            "\"native.settings.quiz.section.save\"");
+        Assert.Contains("SettingsFeedbackPlace.Modalities", modalities);
+        Assert.Contains("SettingsFeedbackPlace.Top", quiz);
+        // The help lines are several screens tall at large text sizes: the message follows the
+        // switches directly, before them (seen off screen on an iPhone simulator).
+        Assert.True(modalities.IndexOf("SettingsFeedbackPlace.Modalities", StringComparison.Ordinal)
+            < modalities.IndexOf("native.settings.quiz.modalities.help", StringComparison.Ordinal));
+        Assert.True(quiz.IndexOf("SettingsFeedbackPlace.Direction", StringComparison.Ordinal)
+            < quiz.IndexOf("native.settings.quiz.direction.help", StringComparison.Ordinal));
+        // The switches' failure stays on the page after the toast has gone (review of 309439db):
+        // drawn after the last of them, Hide Choices, before the modalities section.
+        var toggles = SourceSlice.Between(quiz, "Switch(\"hide-choices\"",
+            "\"native.settings.quiz.section.modalities\"");
+        Assert.Contains("state.HasFeedbackAt(SettingsFeedbackPlace.Toggles)", toggles);
+    }
+
+    [Fact]
+    public void SettingsFailure_IsAlsoAToastOverTheVoiceQuizPage()
+    {
+        // Issue 615: the row beside a control at the screen's bottom edge is off screen at large
+        // text sizes; the toast over the top is on screen and is announced to VoiceOver.
+        var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
+        Assert.Contains("MessageToast(\"native.settings.quiz.toast\", state.Notice", quiz);
+        Assert.Contains("controller.DismissSettingsNotice", Source("App/AppRootComponent.cs"));
+    }
+
+    [Fact]
     public void SettingsRows_StayEnabled_AndOpenOnlyWhenLibraryNavigationIsNotBlocked()
     {
         var app = Source("App/AppRootComponent.cs");

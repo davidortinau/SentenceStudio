@@ -110,7 +110,7 @@ internal sealed partial class AndroidSliceShell
             NativeDestination.Dashboard or NativeDestination.TodaysPlan => _tab switch
             {
                 ShellTab.Library => RenderLibrary(palette),
-                ShellTab.Settings => RenderSettings(palette),
+                ShellTab.Settings => WithSettingsToast(composer, RenderSettings(palette)),
                 _ => RenderDashboard(palette),
             },
             NativeDestination.Resources => RenderResources(palette),

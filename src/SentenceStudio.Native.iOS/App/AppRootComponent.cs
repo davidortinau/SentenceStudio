@@ -60,7 +60,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         _learningMode = new LearningModeComponent(controller);
         _about = new AboutComponent(controller);
         _quiz = new QuizSettingsComponent(() => controller.Style, () => controller.Settings, AppController.Text,
-            controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
+            controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz,
+            controller.DismissSettingsNotice);
         _appearance = new AppearanceComponent(() => controller.Style, () => controller.Settings,
             AppController.Text, controller.SelectTheme, controller.SelectMode,
             controller.SetFontScale);
