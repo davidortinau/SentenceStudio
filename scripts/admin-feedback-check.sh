@@ -848,6 +848,22 @@ as_session() {
 sgit() { as_session git -C "$CLONE" "$@"; }
 there() { as_session /bin/test -e "$1"; }
 
+# The Android phones a session took through the relay (scripts/phone-relay.py) are given back
+# when its processes end: its app stopped, unpinned and removed. A request the relay refused
+# goes in the run's report once, so the Captain sees a session that tried to go further.
+PHONES_REPORTED=""
+give_phones() {
+  python3 -I "$ROOT/scripts/phone-relay.py" give-all >/dev/null 2>"$OUT/state/phone-give.err" \
+    || { [ -s "$OUT/state/phone-give.err" ] && { echo "PHONES: a phone could not be given back: $(head -c 300 "$OUT/state/phone-give.err" | tr '\n' ' ')"; echo; } >> "$RUN"; }
+  rm -f "$OUT/state/phone-give.err"
+  [ -z "$PHONES_REPORTED" ] || return 0
+  local refused
+  refused="$(python3 -I "$ROOT/scripts/phone-relay.py" refusals --since "$STAMP" --user "$SESSION_USER" 2>/dev/null)"
+  [ -n "$refused" ] || return 0
+  PHONES_REPORTED=1
+  { echo "PHONES: the relay refused $SESSION_USER: $refused"; echo; } >> "$RUN"
+}
+
 # Ends every process of the session's user: what a session or its tests started does not
 # outlive them, and a session cannot leave something running for the next one. (It would also
 # end a desktop login of that user; the user is for this job only.) Its simulators are shut
@@ -857,6 +873,7 @@ there() { as_session /bin/test -e "$1"; }
 # program and ignores one.)
 stop_session_processes() {
   session_places || return 0
+  give_phones
   as_session /bin/sh -c '
     if [ -d "$HOME/Library/Developer/CoreSimulator/Devices" ]; then
       xcrun simctl shutdown all >/dev/null 2>&1 & stopping=$!
@@ -878,6 +895,9 @@ stop_session_processes() {
     own="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)"
     case "$own" in /*) rm -rf "${own%/}"/sstudio-session-stack-* ;; esac
     kill -TERM -1; sleep 2; kill -KILL -1; true' < /dev/null >/dev/null 2>&1
+  # Again once nothing of the session's runs: a process of its could take a phone between
+  # the first give-back and its end.
+  give_phones
   return 0
 }
 

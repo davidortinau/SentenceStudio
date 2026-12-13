@@ -280,6 +280,23 @@ if (builder.ExecutionContext.IsRunMode)
     }
 }
 
+// The session stack's switches (scripts/session-stack.sh sets both): a stand-in for the AI, which
+// needs an Azure sign-in that stack does not have, and the sample-data endpoint its `seed` calls.
+// A local run only, and the hosts refuse both outside Development; publishing never carries them.
+var useStandInAi = builder.ExecutionContext.IsRunMode
+    && string.Equals(builder.Configuration["AI:StandIn"]?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+var enableDevSampleData = builder.ExecutionContext.IsRunMode
+    && string.Equals(builder.Configuration["DevSampleData:Enabled"]?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+if (useStandInAi)
+{
+    api = api.WithEnvironment("AI__StandIn", "true");
+    webapp = webapp.WithEnvironment("AI__StandIn", "true");
+}
+if (enableDevSampleData)
+{
+    api = api.WithEnvironment("DevSampleData__Enabled", "true");
+}
+
 builder.AddProject<SentenceStudio_Marketing>("marketing")
     .WithExternalHttpEndpoints();
 
@@ -295,6 +312,11 @@ var workers = builder.AddProject<SentenceStudio_Workers>("workers")
 if (!string.IsNullOrWhiteSpace(localAppDataRoot))
 {
     workers = workers.WithEnvironment(appDataRootEnvironmentName, localAppDataRoot);
+}
+
+if (useStandInAi)
+{
+    workers = workers.WithEnvironment("AI__StandIn", "true");
 }
 
 // Part-of-speech backfill, forwarded to the workers host only — never to the API, which has no

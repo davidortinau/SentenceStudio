@@ -451,7 +451,12 @@ builder.Services.AddApplicationQueries();
 // Server → Foundry uses keyless Entra auth (DefaultAzureCredential): `az login` locally,
 // managed identity in Azure. No OpenAI API key required for chat.
 var aiEndpoint = builder.Configuration["AI:OpenAI:Endpoint"];
-if (!string.IsNullOrWhiteSpace(aiEndpoint))
+if (AiClientRegistration.UseStandIn(builder.Configuration, builder.Environment.EnvironmentName))
+{
+    // A session stack with no Azure sign-in (scripts/session-stack.sh); Development only.
+    builder.Services.AddStandInChatClients();
+}
+else if (!string.IsNullOrWhiteSpace(aiEndpoint))
 {
     // Resilient HttpClient for OpenAI — server defaults (AddServiceDefaults) provide
     // Polly retry/circuit-breaker via ConfigureHttpClientDefaults.
@@ -861,6 +866,10 @@ app.MapCoachResponseReports();
 // for a path that does not exist. The feedback inbox under /api/admin/reports replaces the
 // Development-only Sam operator routes that used to be mapped here.
 app.MapAdminEndpoints();
+
+// The session stack's sample data (scripts/session-stack.sh seed). Mapped only in Development
+// with DevSampleData:Enabled, which only that script sets.
+SentenceStudio.Api.Dev.DevSampleDataEndpoints.MapDevSampleDataEndpoints(app);
 
 // YouTube channel monitoring endpoints
 app.MapChannelEndpoints();

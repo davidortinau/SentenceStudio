@@ -941,16 +941,27 @@ internal sealed class QuizComponent(AppController controller) : Component
             summary.Add(style.Text("native.quiz.summary.all-known", Text(NativeText.QuizAllKnown),
                 TextRole.Body1));
         else
-            summary.Add(new HStack("native.quiz.summary.stats")
-            {
-                Children =
-                [
-                    Statistic("correct", state.CorrectCount, NativeText.QuizCorrect, true),
-                    Statistic("total", state.TotalTurns, "VocabQuiz_Total", false),
-                    Statistic("mastered", state.WordsMastered, "VocabQuiz_Mastered", true),
-                    Statistic("rounds", state.RoundsCompleted, "VocabQuiz_Rounds", false),
-                ],
-            });
+        {
+            Element[] stats =
+            [
+                Statistic("correct", state.CorrectCount, NativeText.QuizCorrect, true),
+                Statistic("total", state.TotalTurns, "VocabQuiz_Total", false),
+                Statistic("mastered", state.WordsMastered, "VocabQuiz_Mastered", true),
+                Statistic("rounds", state.RoundsCompleted, "VocabQuiz_Rounds", false),
+            ];
+            // Four columns in one row leave each label a quarter of the width; at the
+            // accessibility text sizes that breaks "Correct" mid-word (issue 801), so each
+            // stat takes the full width in a column of its own.
+            summary.Add(style.DynamicType >= AccessibilityDynamicType
+                ? new Surface("native.quiz.summary.stats")
+                {
+                    Spacing = LayoutMetrics.ItemGap,
+                    FlexibleWidth = true,
+                    Alignment = "center",
+                    Children = stats,
+                }
+                : new HStack("native.quiz.summary.stats") { Children = stats });
+        }
         if (state.NoWordsLeft)
             summary.Add(style.Text("native.quiz.summary.no-words-left", Text(NativeText.QuizNoWordsLeft),
                 TextRole.Body1));

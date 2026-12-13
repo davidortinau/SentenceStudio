@@ -52,6 +52,20 @@ public sealed class NativeQuizSummaryFooterContractTests
         Assert.Contains(": [statusSymbol, word, arrow, meaning]", rows);
     }
 
+    // Issue 801: four stat columns in one row left each label a quarter of the width, and at
+    // accessibility text sizes "Correct" broke mid-word. Each stat takes its own line there; the
+    // ordinary sizes keep the row.
+    [Fact]
+    public void QuizSummary_Stats_AtAccessibilityTextSizes_StackSoEachLabelKeepsItsWidth()
+    {
+        var stats = SourceSlice.Between(Summary(), "Element[] stats", "if (state.NoWordsLeft)");
+        var decision = SourceSlice.Between(stats, "summary.Add(style.DynamicType", ": new HStack(\"native.quiz.summary.stats\")");
+        Assert.Contains("style.DynamicType >= AccessibilityDynamicType", decision);
+        Assert.Contains("new Surface(\"native.quiz.summary.stats\")", decision);
+        Assert.Contains("Children = stats", decision);
+        Assert.Contains(": new HStack(\"native.quiz.summary.stats\") { Children = stats }", stats);
+    }
+
     private static string Summary() => SourceSlice.Between(Source("Views/Activities/QuizComponent.cs"),
         "private Element? Summary(List<Element> items, NativeQuizState state)", "private Surface Statistic(");
 

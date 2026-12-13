@@ -88,6 +88,45 @@ public static class AiClientRegistration
     }
 
     /// <summary>
+    /// The setting that swaps every chat client for <see cref="StandInChatClient"/>. Only
+    /// scripts/session-stack.sh sets it, through the AppHost, which forwards it in a local run only.
+    /// </summary>
+    public const string StandInSettingKey = "AI:StandIn";
+
+    /// <summary>
+    /// True when <see cref="StandInSettingKey"/> is "true" on a Development host. Throws when it is
+    /// on anywhere else, so a stand-in can never answer a learner on a deployed host.
+    /// </summary>
+    public static bool UseStandIn(IConfiguration configuration, string environmentName)
+    {
+        if (!string.Equals(configuration[StandInSettingKey]?.Trim(), "true", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (!string.Equals(environmentName, "Development", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"{StandInSettingKey} is on in the {environmentName} environment. The stand-in AI is for a " +
+                "Development session stack only; remove the setting.");
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Registers <see cref="StandInChatClient"/> under the same default and tier keys
+    /// <see cref="AddTieredChatClients(IServiceCollection, IConfiguration, Func{IServiceProvider, OpenAIClient})"/>
+    /// uses, so every caller resolves it unchanged.
+    /// </summary>
+    public static IServiceCollection AddStandInChatClients(this IServiceCollection services)
+    {
+        var standIn = new StandInChatClient();
+        services.AddSingleton<IChatClient>(standIn);
+        services.AddKeyedSingleton<IChatClient>(AiTier.Fast.ToKey(), standIn);
+        services.AddKeyedSingleton<IChatClient>(AiTier.Reasoning.ToKey(), standIn);
+        return services;
+    }
+
+    /// <summary>
     /// Key-based convenience overload (OpenAI-compatible endpoint). Used by the MAUI host, whose
     /// direct AI calls run against the OpenAI-compatible <c>/openai/v1</c> surface with an API key.
     /// </summary>
