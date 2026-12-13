@@ -280,7 +280,7 @@ internal sealed partial class AndroidSliceShell
                 .Semantics(semantics =>
                 {
                     semantics.ContentDescription(accessibleName);
-                    semantics.Selected(selected && !hidden);
+                    semantics.Selected(selected);
                 }),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             Colors = composer.ButtonColors(
@@ -289,9 +289,15 @@ internal sealed partial class AndroidSliceShell
                 disabledContainerColor: color,
                 disabledContentColor: palette.Text),
         };
-        button.Add(hidden
-            ? new Text(label) { Modifier = Modifier.Alpha(0f).ClearAndSetSemantics(string.Empty) }
-            : new Text(label));
+        if (hidden)
+        {
+            button.Add(new Text(label)
+            {
+                Modifier = Modifier.Alpha(0f).ClearAndSetSemantics(string.Empty)
+            });
+            return button;
+        }
+        button.Add(new Text(label));
         return button;
     }
 }
