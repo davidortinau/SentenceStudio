@@ -95,8 +95,9 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - `scripts/prod-db-access.sh status|open|close|backup` and `scripts/prod-deploy.sh
   check|deploy|after`: production database access with the backup, and the deploy
   (`docs/deploy-runbook.md` is authoritative).
-- `scripts/session-stack.sh`, `scripts/session-sim.sh`, `scripts/pr-evidence.sh`: an isolated
-  stack, a simulator on it, and screenshots for a pull request.
+- `scripts/session-stack.sh`, `scripts/session-sim.sh`, `scripts/session-android.sh`,
+  `scripts/pr-evidence.sh`: an isolated stack, a simulator, an emulator or a dev phone on it,
+  and screenshots for a pull request.
 
 ## Git
 
@@ -124,9 +125,12 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   through stable IDs and confirm the state changed. WebApp: through Aspire with isolated database
   and storage, driven with Playwright (in the Copilot App, its Canvas browser first). Old MAUI
   heads: reference capture only (`maui-devflow-debug`).
-- **Devices** (Duotopia, the Pixel 5, the Captain's Mac) are production: never uninstall, clear, reset or
+- **Devices** (Duotopia, the Captain's Mac) are production: never uninstall, clear, reset or
   replace their apps without his permission in that turn. The macOS proof uses a separate Debug
-  bundle ID and sandbox.
+  bundle ID and sandbox. The Android phones at Lilliput (Pixel 8, Pixel 5, S24) are dev phones;
+  the Pixel 5 also carries production testing, so the same holds for the production app on it.
+  Fix sessions reach them only through `scripts/session-android.sh` (a relay; Captain,
+  2026-12-13), with an app ID of their own.
 - **A build is not verification.** UI changes: run the current binary, reach the feature, act
   through Ailoha, capture the tree or a screenshot, check logs and persistence, and cover the
   applicable error, cancel, offline, restart, theme, text-scale, locale and accessibility states.

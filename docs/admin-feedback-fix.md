@@ -483,19 +483,25 @@ exactly as it will be filed, and files nothing before he merges.
 
 ## Running the app
 
-You can run the app when a fix needs it: a web stack of your own and the native iOS app on a
-simulator of your own, driven by control id. It costs three to six minutes, so decide first.
-The Captain's rule: run it when it is worth that, otherwise trust the build and the tests.
+You can run the app: a web stack of your own, and on it the web app in a browser, the native
+iOS app on a simulator of your own, and the native Android app on an emulator of your own or
+on one of the Captain's dev phones, each driven by control id. A run costs three to six
+minutes.
 
-- **Run it** when the change is to what a screen shows or how a flow behaves and no test you
-  can write would show the fault or the fix: a layout, a control that does nothing, a screen
-  that does not open, a state that does not survive leaving and coming back.
-- **Do not run it** when a test shows the fault and the fix, when the change is not in the
-  native iOS app or its API, or when the screen needs what this stack does not have (below).
-- Either way, say so in the pull request in one line: "App run: yes, <what you saw>" or "App
-  run: no, <why not>". The Captain wants to see how often a run was needed and what it caught.
+- **Run it, on the first pass,** when the change is to what a screen shows or how a flow
+  behaves, on a client you can run: the web app, iOS or Android. A test that shows the fault
+  and the fix is still wanted; it does not replace the run. (Captain, 2026-12-13: of the pull
+  requests still at "Fix first" after both review passes, 28 of 30 were waiting for a run of
+  the app, and each pass that skipped it cost a review and a pass more than the run.)
+- **Run it in every client the change touches.** A change to the shared Razor UI is seen in
+  the browser; a change under `src/SentenceStudio.Native.iOS/` on the simulator; under
+  `src/SentenceStudio.Native.Android/` on the emulator.
+- **Do not run it** when no screen changes (a service, the API, a script), or when the case
+  needs what this stack does not have (below): say which.
+- Either way, say so in the pull request in one line: "App run: yes, <where, what you saw>" or
+  "App run: no, <why not>". The reviewer reads that line against the cases it asks for.
 
-How:
+### The stack, and iOS
 
 1. `scripts/session-stack.sh up` starts the API, the web app and the workers with their own
    database on your Docker, and prints `API=` and `WEBAPP=`. It waits for your Docker if it
@@ -546,13 +552,77 @@ How:
    database, not part of the stack. (The runner ends whatever is left, but a stack left up
    slows your own tests.)
 
-What this stack does not have, so do not spend time on it: **Sam and every other AI feature**
-(no Azure sign-in: the Sam tab shows as unavailable, and the starter resource on the first
-screen fails), **voice**,
-filing feedback to GitHub, and **any data**: `e2e@test.local` starts empty, so a screen that
-needs vocabulary or history needs you to add some through the app or the API first. System
-sheets and alerts (the keyboard, "Save Password?") are outside Ailoha; `signin` already works
-around the one it meets.
+### In the browser (the web app)
+
+With the stack up (`scripts/session-stack.sh up` prints `WEBAPP=`), drive the web app with
+Playwright from Node. It is already on this Mac: set
+`NODE_PATH=/Users/Shared/sstudio-tools/node/node_modules` and
+`PLAYWRIGHT_BROWSERS_PATH=/Users/Shared/sstudio-tools/ms-playwright`, then a script of a few
+lines:
+
+```js
+const { chromium } = require('playwright-core');
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.goto(process.env.WEBAPP + '/');          // the address the stack printed
+  // sign in as e2e@test.local (docs/local-dev-test-accounts.md), act by role, label or id
+  await page.screenshot({ path: 'after.png', fullPage: true });
+  await browser.close();
+})();
+```
+
+Run it with `node <file>`. Act through roles, labels and ids (`getByRole`, `getByLabel`,
+`locator('#id')`), read what the page shows after each step, and put the screenshots that
+show your change under "## Evidence" with `scripts/pr-evidence.sh`. Do not `npm install`
+another Playwright: the shared one matches the browser beside it.
+
+### On Android
+
+The native Android app is built and run with `scripts/session-android.sh`, never with `-t:Run`
+or an `adb` of your own to a phone. Use the emulator first; take a phone only when the case
+needs real hardware (the camera, real touch or keyboard behaviour, performance) or a review
+asks for a device by name.
+
+1. `scripts/session-stack.sh up`, as above.
+2. `scripts/session-android.sh build emulator` (or `build phone`): the Debug app under its own
+   id, `com.simplyprofound.sentencestudio.compose.session`, against your stack. About a
+   minute the first time.
+3. Emulator: `scripts/session-android.sh emulator up` (half a minute; it starts with its data
+   wiped), then `emulator start`, which installs, starts and prints `AILOHA_AGENT_PORT=`.
+   `emulator screenshot <file>`, `emulator down` at the end. `adb` with the printed
+   `ANDROID_SERIAL` works on your emulator for anything else it needs.
+4. A phone: `scripts/session-android.sh phone list`, `phone take pixel8`, `phone start` (it
+   installs your app, pins it on screen, carries your stack's port to the phone and prints
+   `AILOHA_AGENT_PORT=`), then `phone tap <x> <y>`, `phone swipe ...`, `phone text "..."`
+   (ASCII; Korean through `ailoha ... ui fill`), `phone key BACK`, `phone screenshot <file>`,
+   `phone logs`, and `phone give` when you are done. Coordinates are the screenshot's pixels.
+   Only the Pixel 8 runs the native app (it needs Android 16); the Pixel 5 and the S24 are
+   older.
+5. Drive it as on iOS: `AILOHA_AGENT_PORT=<port> ailoha -p android ui tree --no-json`, `ui tap`,
+   `ui fill`. Compose test tags are the control ids.
+
+The phones are the Captain's and are reached only through a relay he runs: it takes the
+requests above, for your app only and only while it is pinned in front, and refuses anything
+else. A phone he is using is held: `take` says so, and a phone he takes back mid-session ends
+your lease. Do not look for another way to a phone. Every request the relay refuses is in the
+run's report.
+
+**Data:** `e2e@test.local` starts empty. `scripts/session-stack.sh seed` gives it a skill, a
+resource of ten Korean words and a little quiz history, so Today's Plan, the quizzes and the
+vocabulary screens have something to show (a second `seed` adds nothing). Anything more, add
+through the app or the API.
+
+**AI:** the stack has a stand-in instead of a model. Sam is available and answers, and every
+AI request gets a fixed reply that says "Stand-in reply"; a typed request gets that text in
+each field and empty lists. So you can see the rows, buttons, errors and empty states around
+AI replies; you cannot judge what Sam says, Sam never proposes a change or starts an
+activity, and AI-made content (a starter resource's words) arrives empty. Say so in the pull
+request when the case depends on it.
+
+What this stack does not have, so do not spend time on it: **voice**, filing feedback to
+GitHub, and real AI answers. System sheets and alerts (the keyboard, "Save Password?") are
+outside Ailoha; `signin` already works around the one it meets.
 
 ## The SwiftUI runtime
 
@@ -597,7 +667,9 @@ Do everything short of these, write up the rest, and say in your result what is 
   `docker exec ss-session-pg pg_isready -U postgres` says whether it and its database are. It
   sees your home and nothing else of this Mac. It and everything in it are stopped when your
   session ends.
-- **The app runs only on your own stack and your own simulator** ("Running the app" above).
+- **The app runs only on your own stack**, on your own simulator or emulator, or on a phone
+  through `scripts/session-android.sh phone` ("Running the app" above). There is no adb to
+  the phones for you: the port of the Captain's adb server is closed to your user.
   Never build or run it against `localhost:5081`, which is the Captain's stack; `scripts/ios-sim.sh`
   and `scripts/ios-build.sh sim` use that address unless told another, so give them `--api`,
   or use `scripts/session-sim.sh`, which refuses it.
@@ -610,7 +682,8 @@ Do everything short of these, write up the rest, and say in your result what is 
 - No push to `main` or `native-platform-heads`, no force push, no history rewriting, no merge.
 - Do not comment on, close or edit any issue but the one you were given, and do not touch other
   repositories.
-- Build with `-p:IncludeMobileTargets=false`. Name the project and target framework.
+- Build with `-p:IncludeMobileTargets=false`, except the Android app through
+  `scripts/session-android.sh build`. Name the project and target framework.
 - The API tests that need PostgreSQL read `COACH_PG_TEST_CONNECTION` and
   `APP_OPERATION_PG_TEST_CONNECTION`. Both are already in your environment and point at a
   throwaway PostgreSQL 16 in your own Docker (the container `ss-session-pg`), so those tests
