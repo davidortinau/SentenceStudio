@@ -344,7 +344,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         bool customAvailability = false, double? horizontalPadding = null, bool selected = false,
         TextRole textRole = TextRole.Button, double? verticalPadding = null,
         double minHeight = LayoutMetrics.MinimumTouchHeight, bool fixedWidth = false, int lineLimit = 0,
-        string imageScale = "", double? iconSpacing = null)
+        string imageScale = "", double? iconSpacing = null, double layoutPriority = 0)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = Typography.For(textRole, viewportWidth, 1,
@@ -404,6 +404,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
             Action = action,
             FlexibleWidth = fullWidth,
             FixedWidth = fixedWidth,
+            LayoutPriority = layoutPriority,
             LineLimit = lineLimit,
             FrameAlignment = "center",
             MinHeight = minHeight,
