@@ -241,7 +241,7 @@ internal sealed partial class AndroidSliceShell
     private static ComposableNode ChoiceAction(IComposer composer,
         AndroidVisualPalette palette, NativeQuizChoice choice, int index,
         NativeQuizState state, Action<string> answer, bool enabled,
-        string? letter = null)
+        string? letter = null, bool hidden = false)
     {
         var graded = state.Phase == NativePhase.Feedback;
         var correct = graded && string.Equals(choice.Text,
@@ -265,6 +265,11 @@ internal sealed partial class AndroidSliceShell
         var accessibleName = (letter is null ? shown
             : string.Format(CultureInfo.CurrentCulture,
                 Localize("NativeVocabQuiz_ChooseChoice"), letter)) + caption;
+        // Issue 757: a hidden option keeps its tile (the layout does not jump) with the text
+        // drawn at alpha 0 and cleared from TalkBack; the tile is named Show answers and a tap
+        // shows the options. The Compose binding has no blur modifier.
+        if (hidden)
+            accessibleName = Localize("NativeVocabQuiz_ShowChoices");
         var button = new ComposeButton(() => answer(choice.Text), enabled: enabled)
         {
             Modifier = Modifier.FillMaxWidth()
@@ -275,7 +280,7 @@ internal sealed partial class AndroidSliceShell
                 .Semantics(semantics =>
                 {
                     semantics.ContentDescription(accessibleName);
-                    semantics.Selected(selected);
+                    semantics.Selected(selected && !hidden);
                 }),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             Colors = composer.ButtonColors(
@@ -284,7 +289,9 @@ internal sealed partial class AndroidSliceShell
                 disabledContainerColor: color,
                 disabledContentColor: palette.Text),
         };
-        button.Add(new Text(label));
+        button.Add(hidden
+            ? new Text(label) { Modifier = Modifier.Alpha(0f).ClearAndSetSemantics(string.Empty) }
+            : new Text(label));
         return button;
     }
 }

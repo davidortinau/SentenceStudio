@@ -72,6 +72,10 @@ internal sealed partial class AndroidSliceShell
             "native.settings.quiz.mnemonics", quiz.ShowMnemonics,
             value => EditQuizSettings(draft => draft with { ShowMnemonics = value }),
             enabled, palette));
+        rows.Add(SettingSwitch(Localize("Settings_HideQuizChoices"),
+            "native.settings.quiz.hide-choices", quiz.HideChoices,
+            value => EditQuizSettings(draft => draft with { HideChoices = value }),
+            enabled, palette));
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
             rows.Add(Feedback());
         rows.Add(Strong(Localize("Settings_PromptModalitiesLabel"), palette));

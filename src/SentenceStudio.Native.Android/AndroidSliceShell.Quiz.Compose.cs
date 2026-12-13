@@ -323,9 +323,24 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.FillMaxWidth().TestTag("native.quiz.choices"),
         };
+        // Issue 757: with Hide answer choices on, the options wait behind Show answers. The tiles
+        // stay, laid out as plain options (the lettered play buttons are refused until shown).
+        var hidden = state.ChoicesHidden && state.Phase == NativePhase.Ready;
+        if (hidden)
+        {
+            options.Add(Action(Localize("NativeVocabQuiz_ShowChoices"),
+                "native.quiz.choices.reveal", RevealQuizChoices, !Busy.Value));
+            canChoose = !Busy.Value;
+        }
         for (var index = 0; index < choices.Length; index++)
         {
             var choice = choices[index];
+            if (hidden)
+            {
+                options.Add(ChoiceAction(composer, palette, choice, index, state,
+                    _ => RevealQuizChoices(), canChoose, hidden: true));
+                continue;
+            }
             if (!audio)
             {
                 options.Add(ChoiceAction(composer, palette, choice, index, state,
