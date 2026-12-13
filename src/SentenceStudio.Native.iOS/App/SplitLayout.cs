@@ -48,6 +48,15 @@ internal static class SplitLayout
     internal static bool ResourceFormHidesTabBar(bool creating, bool smartResource, bool fromStudy) =>
         creating || !smartResource || fromStudy;
 
+    /// <summary>
+    /// Where a Library place page's system search field goes. A compact width keeps it in the
+    /// bottom bar (source BrowserPage.SingleColumn, as in Notes). Beside the sidebar the page is
+    /// the split view's content column, whose bottom edge the floating tab bar covers, so the
+    /// field could not be seen or tapped (issue 787): there the system places it at the top of
+    /// the column.
+    /// </summary>
+    internal static string SearchPlacement(bool regular) => regular ? "automatic" : "bottomBar";
+
     /// <summary>The detail column's root level: 0 when the first page starts in the detail column.</summary>
     internal static int DetailRootIndex(bool startsInDetail) => startsInDetail ? 0 : 1;
 
