@@ -965,27 +965,33 @@ internal sealed class QuizComponent(AppController controller) : Component
                     ? result.ReadyToRotateOut ? "VocabQuiz_Mastered" : NativeText.QuizCorrect
                     : NativeText.QuizIncorrect;
             var ink = positive ? appearance.Success : appearance.Danger;
-            // Released: a plain HStack (default spacing) padded 4 top and bottom.
+            var statusSymbol = new AppSymbol($"{id}.status")
+            {
+                Name = result.MarkedKnown ? "checkmark.seal"
+                    : result.WasCorrect
+                        ? result.ReadyToRotateOut ? "checkmark.circle.fill" : "checkmark.circle"
+                        : "xmark.circle",
+                ColorLight = ink.Light,
+                ColorDark = ink.Dark,
+                ImageScale = AppStyle.SourceImageScale,
+                AccessibilityText = Text(status),
+            };
+            var word = style.Text($"{id}.word", result.TargetLanguageTerm.Trim(), TextRole.Body1Bold,
+                AppTextTone.Primary);
+            var arrow = style.Text($"{id}.arrow", "→", TextRole.Body1, AppTextTone.Secondary);
+            var meaning = style.Text($"{id}.meaning", result.NativeLanguageTerm.Trim(), TextRole.Body1);
+            // Released: a plain HStack (default spacing) padded 4 top and bottom. At the
+            // accessibility text sizes one line leaves the meaning a letter of width (issue 788),
+            // so the word and arrow keep a line and the meaning wraps by word beneath them.
             summary.Add(new HStack(id)
             {
-                Children =
-                [
-                    new AppSymbol($"{id}.status")
+                Children = style.DynamicType >= AccessibilityDynamicType
+                    ? [statusSymbol, new Surface($"{id}.text")
                     {
-                        Name = result.MarkedKnown ? "checkmark.seal"
-                            : result.WasCorrect
-                                ? result.ReadyToRotateOut ? "checkmark.circle.fill" : "checkmark.circle"
-                                : "xmark.circle",
-                        ColorLight = ink.Light,
-                        ColorDark = ink.Dark,
-                        ImageScale = AppStyle.SourceImageScale,
-                        AccessibilityText = Text(status),
-                    },
-                    style.Text($"{id}.word", result.TargetLanguageTerm.Trim(), TextRole.Body1Bold,
-                        AppTextTone.Primary),
-                    style.Text($"{id}.arrow", "→", TextRole.Body1, AppTextTone.Secondary),
-                    style.Text($"{id}.meaning", result.NativeLanguageTerm.Trim(), TextRole.Body1),
-                ],
+                        FlexibleWidth = true,
+                        Children = [new HStack($"{id}.heading") { Children = [word, arrow] }, meaning],
+                    }]
+                    : [statusSymbol, word, arrow, meaning],
             }.Padding(new EdgeInsets(4, 0, 4, 0)));
         }
         // Measured in the released app: the rows start at the card's leading inset.
