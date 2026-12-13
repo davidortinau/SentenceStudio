@@ -48,7 +48,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         var root = child
             .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
             .ForegroundStyle(AppColors.Text.ToColor())
-            .Tint(AppColors.Primary.ToColor())
+            .Tint(AppColors.PrimaryText.ToColor())
             .Background(AppColors.Page.ToColor())
             .OnGeometryChange(size => widthChanged(size.Width));
         // Source SourceUiStyle.TextScale: plain text and system controls take the theme face at
@@ -344,7 +344,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         bool customAvailability = false, double? horizontalPadding = null, bool selected = false,
         TextRole textRole = TextRole.Button, double? verticalPadding = null,
         double minHeight = LayoutMetrics.MinimumTouchHeight, bool fixedWidth = false, int lineLimit = 0,
-        string imageScale = "", double? iconSpacing = null)
+        string imageScale = "", double? iconSpacing = null, double layoutPriority = 0)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = Typography.For(textRole, viewportWidth, 1,
@@ -404,6 +404,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
             Action = action,
             FlexibleWidth = fullWidth,
             FixedWidth = fixedWidth,
+            LayoutPriority = layoutPriority,
             LineLimit = lineLimit,
             FrameAlignment = "center",
             MinHeight = minHeight,
@@ -566,8 +567,8 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         double size = 0, string imageScale = "") => new(key)
     {
         Name = name,
-        ColorLight = (role ?? AppColors.Primary).Light,
-        ColorDark = (role ?? AppColors.Primary).Dark,
+        ColorLight = (role ?? AppColors.PrimaryText).Light,
+        ColorDark = (role ?? AppColors.PrimaryText).Dark,
         Size = size,
         ImageScale = imageScale,
     };
@@ -600,7 +601,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     {
         AppTextTone.Secondary => AppColors.Secondary,
         AppTextTone.Tertiary => AppColors.Tertiary,
-        AppTextTone.Primary => AppColors.Primary,
+        AppTextTone.Primary => AppColors.PrimaryText,
         AppTextTone.OnPrimary => AppColors.OnPrimary,
         AppTextTone.Success => AppColors.Success,
         AppTextTone.Danger => AppColors.Danger,
@@ -612,7 +613,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     {
         AppTextTone.Secondary => appearance.SecondaryText,
         AppTextTone.Tertiary => appearance.TertiaryText,
-        AppTextTone.Primary => appearance.Primary,
+        AppTextTone.Primary => appearance.PrimaryText,
         AppTextTone.OnPrimary => appearance.OnPrimary,
         AppTextTone.Success => appearance.Success,
         AppTextTone.Danger => appearance.Danger,

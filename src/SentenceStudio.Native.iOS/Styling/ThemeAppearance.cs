@@ -48,6 +48,14 @@ internal sealed class ThemeAppearance
         Selection.Theme.Light.Surface.Hex, Selection.Theme.Dark.Surface.Hex);
     internal ColorPair Primary => new(
         Selection.Theme.Light.Primary.Hex, Selection.Theme.Dark.Primary.Hex);
+    /// <summary>
+    /// The colour for text, symbols and tints on the card and form-row surfaces: the theme
+    /// table's <c>--ss-primary-text</c>. Sketchy's (#333333) and Flatly's (#2C3E50) primary are
+    /// dark and nearly vanish on their dark cards; the table gives their --bs-primary-text-emphasis.
+    /// Fills (prominent buttons, swipe actions) keep <see cref="Primary"/>.
+    /// </summary>
+    internal ColorPair PrimaryText => new(LightColors.PrimaryText, DarkColors.PrimaryText);
+
     internal ColorPair Accent => new(
         Selection.Theme.Light.Accent.Hex, Selection.Theme.Dark.Accent.Hex);
     internal ColorPair Text => Pair(p => p.Text);

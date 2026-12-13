@@ -22,7 +22,7 @@ public static class SyncUploadRules
     /// <item>phase 3 rows with no owner (saved before these tables had one, D3), photos stored on
     /// this device and built-in scenarios.</item>
     /// </list>
-    /// Deletes leave the device (Captain 2026-11-04, decision 2): the server applies a delete of
+    /// Deletes leave the device: the server applies a delete of
     /// the learner's own row and sends it to their other devices, and leaves out any other delete
     /// without refusing the upload. A delete carries only the row's ID, so only a receipt's delete
     /// is recognised as device-only.
@@ -54,7 +54,7 @@ public static class SyncUploadRules
     /// upload that contains one, so a client keeps them local. A device database holds such
     /// rows only from before owner checks (an installed MAUI app downloaded every learner's rows)
     /// or from a second account signed in on the same install.
-    /// A word recorded to no one is no one's (the one ownership rule, Captain 2026-11-06), so
+    /// A word recorded to no one is no one's (the one ownership rule), so
     /// the server refuses any change to its stored copy; a device still holds one back when
     /// another learner's resource or progress on this device uses it. That decides nothing about
     /// whose the word is: it only keeps a word another learner may be about to sync from

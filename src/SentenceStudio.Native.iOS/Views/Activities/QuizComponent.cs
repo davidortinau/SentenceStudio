@@ -527,6 +527,15 @@ internal sealed class QuizComponent(AppController controller) : Component
     private void Choices(List<Element> items, NativeQuizState state, bool audioChoices, bool choicesShowResult)
     {
         var busy = controller.IsBusy;
+        // Issue 757: hidden options keep their tiles (the layout does not jump) with the text
+        // unseen and unread; Show answers, or a tap on a tile, shows them. The runtime has no
+        // blur modifier, so the text is hidden outright.
+        var hidden = state.ChoicesHidden && state.Phase == NativePhase.Ready;
+        if (hidden)
+            items.Add(AppStyle.CenteredRow("native.quiz.choices.reveal.frame", QuizPrimary(
+                "native.quiz.choices.reveal", Text("NativeVocabQuiz_ShowChoices"), "eye",
+                leadingSymbol: true, controller.RevealQuizChoices, !busy)));
+        var rows = hidden ? new List<Element>() : items;
         for (var index = 0; index < state.Choices.Length; index++)
         {
             var optionIndex = index;
@@ -542,13 +551,13 @@ internal sealed class QuizComponent(AppController controller) : Component
                     + (correct ? $", {Text(NativeText.QuizCorrect)}" : wrong ? $", {Text(NativeText.QuizIncorrect)}" : string.Empty)
                 : string.Empty;
             var tile = Choice(id, audioChoices ? letter : choice.Text, correct, wrong,
-                state.Phase == NativePhase.Ready && state.CanSubmit && !busy,
-                () => controller.SelectQuizChoice(choice.Text), label,
+                hidden ? !busy : state.Phase == NativePhase.Ready && state.CanSubmit && !busy,
+                hidden ? controller.RevealQuizChoices : () => controller.SelectQuizChoice(choice.Text), label,
                 index == 0 && state.Phase == NativePhase.Feedback && choicesShowResult
-                    ? FeedbackStatus(state) : string.Empty);
-            if (!audioChoices)
+                    ? FeedbackStatus(state) : string.Empty, hidden);
+            if (!audioChoices || hidden)
             {
-                items.Add(tile);
+                rows.Add(tile);
                 continue;
             }
             items.Add(new Surface($"{id}.option")
@@ -573,6 +582,8 @@ internal sealed class QuizComponent(AppController controller) : Component
                 ],
             });
         }
+        if (hidden)
+            items.Add(new Group("native.quiz.choices.hidden") { AccessibilityHidden = true, Children = rows.ToArray() });
     }
 
     // Released QuizQuestionView.QuizChoice: a bordered tile at the theme radius with a Title3
@@ -581,7 +592,7 @@ internal sealed class QuizComponent(AppController controller) : Component
     private const double MarkDiameter = 20;
 
     private ActionButton Choice(string id, string answer, bool correct, bool wrong, bool enabled, Action select,
-        string label, string announcement)
+        string label, string announcement, bool hidden = false)
     {
         var style = Style;
         var appearance = style.Appearance;
@@ -610,7 +621,7 @@ internal sealed class QuizComponent(AppController controller) : Component
             BorderDark = border.Dark,
             BorderWidth = 1,
             DisabledOpacity = 1,
-            Children = [OperatingSystem.IsMacOS() ? MacChoiceLabel(id, answer, graded) : new HStack(id + ".label")
+            Children = [OperatingSystem.IsMacOS() ? MacChoiceLabel(id, answer, graded, hidden) : new HStack(id + ".label")
             {
                 Spacing = LayoutMetrics.ItemGap,
                 Children =
@@ -622,6 +633,7 @@ internal sealed class QuizComponent(AppController controller) : Component
                         FlexibleWidth = true,
                         FrameAlignment = "leading",
                         Alignment = "leading",
+                        Opacity = hidden ? 0 : 1,
                         Children =
                         [
                             style.Text(id + ".text", answer.Trim(), TextRole.Title3,
@@ -645,9 +657,10 @@ internal sealed class QuizComponent(AppController controller) : Component
 
     // Released macOS VocabQuiz.razor:425-445: a .btn row with the answer centered and no result
     // mark; the Success or Danger fill alone carries the grade.
-    private Element MacChoiceLabel(string id, string answer, bool graded) =>
+    private Element MacChoiceLabel(string id, string answer, bool graded, bool hidden) =>
         new Surface(id + ".title")
         {
+            Opacity = hidden ? 0 : 1,
             FlexibleWidth = true,
             FrameAlignment = "center",
             Alignment = "center",
@@ -722,6 +735,9 @@ internal sealed class QuizComponent(AppController controller) : Component
         var correcting = state.RequiresCorrection;
         var busy = controller.IsBusy;
         var answer = controller.QuizAnswer;
+        // The field stays enabled through a busy action (Submit being graded, the prompt playing):
+        // a disabled field gives up the keyboard, and a wrong answer's correction would raise it
+        // again. Only Submit dims; the controller refuses a second action while one runs.
         var displayed = state.Phase == NativePhase.Feedback && !correcting
             ? controller.QuizCorrectionCompleted ? answer : state.SelectedAnswer ?? answer : answer;
         items.Add(Centered(NativeAccess.QuizAnswer + ".frame", Style.InputBox(NativeAccess.QuizAnswer + ".box",
@@ -729,7 +745,7 @@ internal sealed class QuizComponent(AppController controller) : Component
                 Text(correcting ? NativeText.CorrectionRequired : NativeText.AnswerRequired),
                 displayed, controller.ChangeQuizAnswer,
                 correcting ? controller.SubmitQuizCorrection : controller.SubmitQuizText,
-                !busy && (correcting || state.Phase == NativePhase.Ready && state.CanSubmit),
+                correcting || state.Phase == NativePhase.Ready && state.CanSubmit,
                 focused: false, focusChanged: _ => { })), 500));
         if (state.Phase != NativePhase.Ready && !correcting)
             return;
@@ -811,7 +827,6 @@ internal sealed class QuizComponent(AppController controller) : Component
         var sentence = state.Sentence!;
         var results = state.SentenceResults;
         var graded = !results.IsDefaultOrEmpty && !results.All(result => result.GradeUnavailable);
-        var allUnavailable = !results.IsDefaultOrEmpty && results.All(result => result.GradeUnavailable);
         var submitting = state.IsSentenceSubmitting || controller.IsBusy;
         var headerButton = graded
             ? style.Button("native.quiz.sentence.continue", Text("VocabQuiz_ContinueQuiz"),
@@ -865,7 +880,7 @@ internal sealed class QuizComponent(AppController controller) : Component
             style.Text("native.quiz.sentence.separate", Text("VocabQuiz_SeparateMultiple"),
                 TextRole.Caption1, AppTextTone.Secondary),
             style.Button("native.quiz.sentence.grade",
-                Text(submitting ? "Common_Loading" : allUnavailable ? NativeText.Retry : "VocabQuiz_GradeSentences"),
+                Text(submitting ? "Common_Loading" : state.SentenceGradeButtonIsRetry ? NativeText.Retry : "VocabQuiz_GradeSentences"),
                 controller.SubmitSentence,
                 enabled: !submitting && !string.IsNullOrWhiteSpace(controller.SentenceInput)),
         };
@@ -950,27 +965,33 @@ internal sealed class QuizComponent(AppController controller) : Component
                     ? result.ReadyToRotateOut ? "VocabQuiz_Mastered" : NativeText.QuizCorrect
                     : NativeText.QuizIncorrect;
             var ink = positive ? appearance.Success : appearance.Danger;
-            // Released: a plain HStack (default spacing) padded 4 top and bottom.
+            var statusSymbol = new AppSymbol($"{id}.status")
+            {
+                Name = result.MarkedKnown ? "checkmark.seal"
+                    : result.WasCorrect
+                        ? result.ReadyToRotateOut ? "checkmark.circle.fill" : "checkmark.circle"
+                        : "xmark.circle",
+                ColorLight = ink.Light,
+                ColorDark = ink.Dark,
+                ImageScale = AppStyle.SourceImageScale,
+                AccessibilityText = Text(status),
+            };
+            var word = style.Text($"{id}.word", result.TargetLanguageTerm.Trim(), TextRole.Body1Bold,
+                AppTextTone.Primary);
+            var arrow = style.Text($"{id}.arrow", "→", TextRole.Body1, AppTextTone.Secondary);
+            var meaning = style.Text($"{id}.meaning", result.NativeLanguageTerm.Trim(), TextRole.Body1);
+            // Released: a plain HStack (default spacing) padded 4 top and bottom. At the
+            // accessibility text sizes one line leaves the meaning a letter of width (issue 788),
+            // so the word and arrow keep a line and the meaning wraps by word beneath them.
             summary.Add(new HStack(id)
             {
-                Children =
-                [
-                    new AppSymbol($"{id}.status")
+                Children = style.DynamicType >= AccessibilityDynamicType
+                    ? [statusSymbol, new Surface($"{id}.text")
                     {
-                        Name = result.MarkedKnown ? "checkmark.seal"
-                            : result.WasCorrect
-                                ? result.ReadyToRotateOut ? "checkmark.circle.fill" : "checkmark.circle"
-                                : "xmark.circle",
-                        ColorLight = ink.Light,
-                        ColorDark = ink.Dark,
-                        ImageScale = AppStyle.SourceImageScale,
-                        AccessibilityText = Text(status),
-                    },
-                    style.Text($"{id}.word", result.TargetLanguageTerm.Trim(), TextRole.Body1Bold,
-                        AppTextTone.Primary),
-                    style.Text($"{id}.arrow", "→", TextRole.Body1, AppTextTone.Secondary),
-                    style.Text($"{id}.meaning", result.NativeLanguageTerm.Trim(), TextRole.Body1),
-                ],
+                        FlexibleWidth = true,
+                        Children = [new HStack($"{id}.heading") { Children = [word, arrow] }, meaning],
+                    }]
+                    : [statusSymbol, word, arrow, meaning],
             }.Padding(new EdgeInsets(4, 0, 4, 0)));
         }
         // Measured in the released app: the rows start at the card's leading inset.
@@ -998,7 +1019,10 @@ internal sealed class QuizComponent(AppController controller) : Component
                 controller.StartFreshWords, enabled: !controller.IsBusy));
         actions.Add(style.Button("native.quiz.done", Text(NativeText.Done), controller.FinishQuiz,
             AppButtonRole.Secondary, enabled: !controller.IsBusy));
-        var sideBySide = NativeAdaptiveLayout.EffectiveWidth(style.ViewportWidth, style.TextScale) >= 568;
+        // Issue 701 (Captain): side by side. Only the accessibility text sizes ask the width, so
+        // neither label wraps on a phone there (issue 467).
+        var sideBySide = style.DynamicType < AccessibilityDynamicType
+            || NativeAdaptiveLayout.EffectiveWidth(style.ViewportWidth, style.TextScale) >= 568;
         Element row = sideBySide
             ? new Surface("native.quiz.summary.actions")
             {

@@ -5,6 +5,7 @@ using Azure.Core.Pipeline;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Native.Diagnostics;
+using SentenceStudio.Telemetry;
 
 namespace SentenceStudio.Native.Tests;
 
@@ -287,19 +288,19 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
     public void AMessageMayLeave_OnlyFromAListedTypeTheFrameworkThrew()
     {
         // Whole, as an exception: nothing to send as text.
-        Assert.Null(NativeTelemetryScrub.ExceptionAsText(ThrownByTheFramework()));
+        Assert.Null(TelemetryScrub.ExceptionAsText(ThrownByTheFramework()));
         // The app threw it.
         Assert.StartsWith("System.InvalidOperationException: [withheld]",
-            NativeTelemetryScrub.ExceptionAsText(Thrown("The app's own words.")));
+            TelemetryScrub.ExceptionAsText(Thrown("The app's own words.")));
         // Never thrown.
         Assert.Equal("System.InvalidOperationException: [withheld]",
-            NativeTelemetryScrub.ExceptionAsText(new InvalidOperationException("Made, not thrown.")));
+            TelemetryScrub.ExceptionAsText(new InvalidOperationException("Made, not thrown.")));
         // The framework threw it, and its type quotes the value it failed on.
         Assert.StartsWith("System.FormatException: [withheld]",
-            NativeTelemetryScrub.ExceptionAsText(Caught(() => int.Parse("not a number"))));
+            TelemetryScrub.ExceptionAsText(Caught(() => int.Parse("not a number"))));
         // A type of the app's own, whatever it says.
         Assert.Contains("AppOwnException: [withheld]",
-            NativeTelemetryScrub.ExceptionAsText(Caught(() => throw new AppOwnException("A title."))));
+            TelemetryScrub.ExceptionAsText(Caught(() => throw new AppOwnException("A title."))));
     }
 
     private sealed class AppOwnException(string message) : Exception(message);
@@ -342,7 +343,7 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
     {
         var twice = Thrown("The app's own words.");
 
-        var text = NativeTelemetryScrub.ExceptionAsText(new AggregateException(twice, twice))!;
+        var text = TelemetryScrub.ExceptionAsText(new AggregateException(twice, twice))!;
 
         Assert.Equal(2, text.Split("System.InvalidOperationException: ").Length - 1);
         Assert.Equal(1, text.Split(nameof(Thrown)).Length - 1);
@@ -437,21 +438,21 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
     [Theory]
     [InlineData("Count", 3, "3")]
     [InlineData("Destination", "Dashboard", "Dashboard")]
-    [InlineData("Term", "사과", NativeTelemetryScrub.Withheld)]
-    [InlineData("Email", "a@b.co", NativeTelemetryScrub.Withheld)]
+    [InlineData("Term", "사과", TelemetryScrub.Withheld)]
+    [InlineData("Email", "a@b.co", TelemetryScrub.Withheld)]
     [InlineData("Status", "sent to a@b.co", "sent to [email]")]
     public void AValueGoesOutOnlyWhenItCannotBeLearnerContent(string name, object value, string expected) =>
-        Assert.Equal(expected, NativeTelemetryScrub.Value(name, value));
+        Assert.Equal(expected, TelemetryScrub.Value(name, value));
 
     [Fact]
     public void ALineWithNoTemplate_GoesOutWithoutItsText()
     {
-        var (message, values) = NativeTelemetryScrub.Line("free text with a row in it");
-        Assert.Equal(NativeTelemetryScrub.NoTemplate, message);
+        var (message, values) = TelemetryScrub.Line("free text with a row in it");
+        Assert.Equal(TelemetryScrub.NoTemplate, message);
         Assert.Empty(values);
     }
 
-    private sealed class Recorder : HttpMessageHandler
+    internal sealed class Recorder : HttpMessageHandler
     {
         private readonly List<string> _bodies = [];
 

@@ -689,7 +689,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     /// transaction it does not own. Without it every server-side delete threw
     /// <c>InvalidOperationException</c> at <c>BeginTransactionAsync</c> and was swallowed into the
     /// <c>-1</c> below, so the resource silently survived on PostgreSQL while the same code passed
-    /// on SQLite, which has no retrying strategy. Found by browser E2E on 2026-08-19: Sam's
+    /// on SQLite, which has no retrying strategy. Found by browser E2E: Sam's
     /// protected resource removal reported <c>execution_failed</c> and the row was still there.
     /// </para>
     /// <para>
@@ -769,7 +769,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                     // and history on them, stay. Under the owner-only rule a
                     // word stays in its owner's vocabulary when its last resource goes, so its
                     // history stays with it. The orphan sweep that deleted that progress here
-                    // (Brot incident, 2026-06-12) is retired (review of bf701c42, finding 3): the
+                    // (the Brot incident) is retired (review of bf701c42, finding 3): the
                     // reachability filter on the due reads (GetDueVocabularyAsync,
                     // GetDueVocabCountAsync) is what keeps such a word out of the plan.
                     db.LearningResources.Remove(ownedResource);

@@ -35,7 +35,7 @@ public sealed class AndroidAppearanceModeTests
         Assert.Contains("if (HandleMoreBack())", shell);
         Assert.Contains("IsMoreScreenOpen\n            || HandlesTabRootBack\n            || AndroidRoutePolicy.HandlesBack(Destination)", shell);
         Assert.Contains("when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette))", compose);
-        Assert.Contains("ShellTab.Settings => RenderSettings(palette)", compose);
+        Assert.Contains("ShellTab.Settings => WithSettingsToast(composer, RenderSettings(palette))", compose);
         Assert.DoesNotContain("Android.Widget", settings);
     }
 

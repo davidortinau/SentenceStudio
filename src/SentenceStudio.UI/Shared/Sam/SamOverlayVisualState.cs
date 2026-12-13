@@ -54,7 +54,7 @@ public enum SamOverlayEscapeAction
 /// change's confirmation step — an alert dialog that has taken focus — cancels on Escape. Both
 /// handlers are live at the same moment, and before this the outer one won: a learner reading the
 /// confirmation and pressing Escape lost the whole panel, along with the only visible way back to
-/// the step they were in. Found in browser E2E on 2026-08-19.
+/// the step they were in. Found in browser E2E.
 /// </para>
 /// <para>
 /// Innermost first is the ordinary rule for nested dismissables, so the confirmation step gets the
@@ -67,7 +67,7 @@ public enum SamOverlayEscapeAction
 /// close everything. One Escape per thing that was opened, in the order it was opened.
 /// </para>
 /// <para>
-/// An inline report panel is the third inner claim, added on 2026-08-21. It is not a dialog and
+/// An inline report panel is the third inner claim. It is not a dialog and
 /// does not take focus, so a press can reach this resolver while the panel is open — the host
 /// stands down and asks the panel to close, which keeps the press spending exactly one layer.
 /// </para>

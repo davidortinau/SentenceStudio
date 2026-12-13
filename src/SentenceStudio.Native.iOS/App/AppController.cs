@@ -247,6 +247,8 @@ internal sealed partial class AppController : IDisposable
 
     internal void SaveQuiz() => _settings?.SaveQuiz();
 
+    internal void DismissSettingsNotice(long id) => _settings?.DismissNotice(id);
+
     private void OnAuthChanged(NativeAuthState state)
     {
         Auth = state;
