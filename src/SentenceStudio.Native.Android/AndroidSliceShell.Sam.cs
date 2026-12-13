@@ -562,12 +562,13 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>
     /// A word row in one of Sam's lists: Sam closes and the Vocabulary page opens on that word's
-    /// editor, as on iOS. Not over a quiz, an activity or another open page.
+    /// editor, as on iOS. Over a running quiz or activity the page opens above it and Back returns
+    /// to the same question (issue 755). Not over another open page.
     /// </summary>
     private void OnSamWordRequested(string owner, string wordId)
     {
-        if (Destination is not (NativeDestination.Dashboard or NativeDestination.TodaysPlan)
-            || IsMoreScreenOpen || IsResourceFormOpen || Busy.Value || !HasDashboardOwner(owner))
+        if (!(Destination is NativeDestination.Dashboard or NativeDestination.TodaysPlan || IsRunOpen)
+            || _photoDialog is not null || IsMoreScreenOpen || IsResourceFormOpen || Busy.Value || !HasDashboardOwner(owner))
         {
             _sam?.ReportWordOpenBlockedByScreen();
             return;

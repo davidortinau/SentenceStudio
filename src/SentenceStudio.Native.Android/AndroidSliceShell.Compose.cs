@@ -107,6 +107,9 @@ internal sealed partial class AndroidSliceShell
         {
             NativeDestination.Dashboard or NativeDestination.TodaysPlan
                 when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette)),
+            // A word Sam listed, opened above a running quiz or activity (IsRunOpen).
+            NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary or NativeDestination.Activity
+                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette)),
             NativeDestination.Dashboard or NativeDestination.TodaysPlan => _tab switch
             {
                 ShellTab.Library => RenderLibrary(palette),

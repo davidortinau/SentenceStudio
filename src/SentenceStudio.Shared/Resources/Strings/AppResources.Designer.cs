@@ -4288,6 +4288,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Opening it shows the answer.
+        /// </summary>
+        internal static string Coach_WordList_AnswerHidden {
+            get {
+                return ResourceManager.GetString("Coach_WordList_AnswerHidden", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0}% mastery.
         /// </summary>
         internal static string Coach_WordList_Mastery {
@@ -4320,6 +4329,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Coach_WordList_PlanWeakest {
             get {
                 return ResourceManager.GetString("Coach_WordList_PlanWeakest", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open this word.
+        /// </summary>
+        internal static string Coach_WordList_Word {
+            get {
+                return ResourceManager.GetString("Coach_WordList_Word", resourceCulture);
             }
         }
 
