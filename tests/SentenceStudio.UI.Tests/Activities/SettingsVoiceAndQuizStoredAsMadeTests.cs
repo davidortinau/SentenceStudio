@@ -131,17 +131,22 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
     }
 
     // The WebApp's real preference store over a scratch file; wires the two preference classes on it.
-    private static Action<IServiceCollection> NewWebPreferences(string storagePath) => services =>
+    // The settings are stored per signed-in learner, so the test's flow signs one in on the circuit tier.
+    private static Action<IServiceCollection> NewWebPreferences(string storagePath)
     {
-        services.AddLogging();
-        services.AddSingleton<IPreferencesService>(sp => new WebPreferencesService(
-            storagePath,
-            new HttpContextAccessor(),
-            new CircuitUserStateAccessor(),
-            sp.GetRequiredService<ILogger<WebPreferencesService>>()));
-        services.AddSingleton<SpeechVoicePreferences>();
-        services.AddSingleton<VocabularyQuizPreferences>();
-    };
+        var circuit = new CircuitUserStateAccessor { Current = new CircuitUserState("identity-test", "learner-test") };
+        return services =>
+        {
+            services.AddLogging();
+            services.AddSingleton<IPreferencesService>(sp => new WebPreferencesService(
+                storagePath,
+                new HttpContextAccessor(),
+                circuit,
+                sp.GetRequiredService<ILogger<WebPreferencesService>>()));
+            services.AddSingleton<SpeechVoicePreferences>();
+            services.AddSingleton<VocabularyQuizPreferences>();
+        };
+    }
 
     private static Task<ActivityPageFixture> CreateAsync(Action<IServiceCollection>? more = null) =>
         ActivityPageFixture.CreateAsync(services =>
