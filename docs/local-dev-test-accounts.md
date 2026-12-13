@@ -28,6 +28,33 @@ Keep fixture emails clearly local, such as `name@test.local`. Do not add real-lo
 
 These passwords are not secrets; they are development-only fixtures. Never reuse them for production, demos backed by production data, or any external service. If a fixture password needs to change, update the seeder, this doc, and Copilot instructions in the same commit.
 
+## Sample data and the stand-in AI on a session stack
+
+`scripts/session-stack.sh up` starts an isolated stack with no Azure sign-in, so its AI is a
+stand-in, and `e2e@test.local` starts empty. After `up`:
+
+```sh
+scripts/session-stack.sh seed
+```
+
+gives `e2e@test.local` one skill ("Ordering at a café"), one vocabulary-list resource ("At the
+café", a four-line dialogue and ten Korean words with English), and six quiz answers on the first
+six words (two wrong), so Today's Plan, the vocabulary and progress screens, and quizzes have
+content. It goes through `POST /api/v1/dev/sample-data`
+(`src/SentenceStudio.Api/Dev/DevSampleDataEndpoints.cs`), which writes through the repositories
+as the signed-in learner. The route exists only in Development with `DevSampleData:Enabled`, serves
+only the fixture accounts above, and adds nothing on a second run. The script refuses any API
+address but the one `up` started for that worktree.
+
+The stand-in AI (`AI:StandIn`, `src/SentenceStudio.Shared/Services/StandInChatClient.cs`) replaces
+the chat clients of the API, web app and workers. Every plain answer is the fixed text "Stand-in
+reply: …"; a structured answer is the requested type filled from its JSON schema (strings "Stand-in
+reply", the first value of each enum, null where allowed, empty lists). So Sam answers and the
+screens around an answer can be checked; the content means nothing. It never calls a tool, so Sam
+proposes no writes. Voice (ElevenLabs) and realtime stay unavailable. The setting is off by default,
+forwarded by the AppHost only in a local run, and a host that is not Development refuses to start
+with it.
+
 ## Testing against an established database instead
 
 Seeded fixtures start empty of real learning history. When you need a worktree to have vocabulary,
