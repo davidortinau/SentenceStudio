@@ -30,6 +30,9 @@ namespace SentenceStudio.WebApp.Platform;
 /// * <c>active_profile_id</c> and <c>is_onboarded</c> writes are no-ops — the
 ///   claim on the auth cookie is the source of truth; <c>is_onboarded</c> has no
 ///   readers anywhere in the codebase.
+/// * Learner settings in <see cref="PerLearnerKeys"/> are stored under the active
+///   profile id; with no active profile a read gives the default and a write is
+///   refused and logged.
 /// * Other keys continue to use the in-memory dict / persistent JSON file
 ///   (these are app-wide, not per-user).
 /// </summary>
@@ -41,6 +44,13 @@ public sealed class WebPreferencesService : IPreferencesService
     private const string ActiveProfileIdKey = "active_profile_id";
     private const string IsOnboardedKey = "is_onboarded";
     private const string ResolvedUserProfileIdItem = "__resolved_user_profile_id";
+
+    // Learner settings the shared web pages read. One server serves every learner, so each
+    // learner's value is kept apart (issue 791).
+    private static readonly HashSet<string> PerLearnerKeys = new(StringComparer.Ordinal)
+    {
+        "vocab_quiz_hide_choices_until_revealed",
+    };
 
     private readonly string _storagePath;
     private readonly object _syncRoot = new();
@@ -87,6 +97,16 @@ public sealed class WebPreferencesService : IPreferencesService
             return defaultValue;
         }
 
+        if (PerLearnerKeys.Contains(key))
+        {
+            var owner = ResolveActiveUserProfileId();
+            if (string.IsNullOrEmpty(owner))
+            {
+                return defaultValue;
+            }
+            key = LearnerKey(key, owner);
+        }
+
         lock (_syncRoot)
         {
             if (!_values.TryGetValue(key, out var serialized))
@@ -113,6 +133,19 @@ public sealed class WebPreferencesService : IPreferencesService
             return;
         }
 
+        if (PerLearnerKeys.Contains(key))
+        {
+            var owner = ResolveActiveUserProfileId();
+            if (string.IsNullOrEmpty(owner))
+            {
+                _logger.LogWarning(
+                    "WebPreferencesService.Set('{Key}') refused: no active learner to save it for.",
+                    key);
+                return;
+            }
+            key = LearnerKey(key, owner);
+        }
+
         lock (_syncRoot)
         {
             _values[key] = JsonSerializer.Serialize(value);
@@ -132,6 +165,19 @@ public sealed class WebPreferencesService : IPreferencesService
             return;
         }
 
+        if (PerLearnerKeys.Contains(key))
+        {
+            var owner = ResolveActiveUserProfileId();
+            if (string.IsNullOrEmpty(owner))
+            {
+                _logger.LogWarning(
+                    "WebPreferencesService.Remove('{Key}') refused: no active learner to remove it for.",
+                    key);
+                return;
+            }
+            key = LearnerKey(key, owner);
+        }
+
         lock (_syncRoot)
         {
             if (_values.Remove(key))
@@ -149,6 +195,8 @@ public sealed class WebPreferencesService : IPreferencesService
             Persist();
         }
     }
+
+    private static string LearnerKey(string key, string owner) => $"{key}@{owner}";
 
     private void Persist()
     {
