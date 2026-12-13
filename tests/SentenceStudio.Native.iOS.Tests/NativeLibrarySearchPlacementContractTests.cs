@@ -1,10 +1,11 @@
 namespace SentenceStudio.Native.iOS.Tests;
 
 /// <summary>
-/// The Library place pages (Vocabulary, Resources, Skills) are the split view's content column on
-/// an iPad, and the floating tab bar covers that column's bottom edge. A search field placed in
-/// the bottom bar there could not be seen or tapped, so no search could be typed (issue 787).
-/// Each page asks <c>SplitLayout.SearchPlacement</c> with the current width instead.
+/// The Library place pages (Vocabulary, Resources, Skills) keep their system search field in the
+/// bottom bar at every width (source BrowserPage.SingleColumn). Beside the iPad sidebar the
+/// system's automatic placement is the navigation-bar drawer at the top of the list, which
+/// scrolls away with the rows, so the field was out of reach once the learner scrolled
+/// (issue 798, after issue 787 moved it there).
 /// </summary>
 public sealed class NativeLibrarySearchPlacementContractTests
 {
@@ -22,23 +23,12 @@ public sealed class NativeLibrarySearchPlacementContractTests
     [InlineData("Views/Library/VocabularyListComponent.cs", 1)]
     [InlineData("Views/Library/ResourcesListComponent.cs", 2)]
     [InlineData("Views/Library/SkillsComponents.cs", 1)]
-    public void ALibraryPlacePageKeepsItsSearchClearOfTheTabBarBesideTheSidebar(string file, int searches)
+    public void ALibraryPlacePageKeepsItsSearchInTheBottomBarAtEveryWidth(string file, int searches)
     {
         var source = File.ReadAllText(Path.Combine(HeadPath, file));
 
-        Assert.DoesNotContain("SearchPlacement = \"bottomBar\"", source);
-        Assert.Equal(searches, CountOf(source,
-            "SearchPlacement = SplitLayout.SearchPlacement(controller.IsRegularWidth)"));
-    }
-
-    [Fact]
-    public void OnlyACompactWidthPutsTheSearchInTheBottomBar()
-    {
-        var source = File.ReadAllText(Path.Combine(HeadPath, "App/SplitLayout.cs"));
-
-        Assert.Contains(
-            "internal static string SearchPlacement(bool regular) => regular ? \"automatic\" : \"bottomBar\";",
-            source);
+        Assert.Equal(searches, CountOf(source, "SearchPlacement ="));
+        Assert.Equal(searches, CountOf(source, "SearchPlacement = \"bottomBar\","));
     }
 
     private static int CountOf(string source, string value)
