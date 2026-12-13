@@ -38,12 +38,24 @@ public sealed class WordEditTranslationCheck
 
     /// <summary>
     /// Asks whether <paramref name="nativeTerm"/> translates <paramref name="targetTerm"/>. No
-    /// usable reply, or a failure, ends as <see cref="WordEditTranslationCheckOutcome.Failed"/>.
+    /// usable reply, or a failure anywhere (the learner's language lookup included), ends as
+    /// <see cref="WordEditTranslationCheckOutcome.Failed"/>, and the check can be run again.
+    /// </summary>
+    public Task CheckAsync(
+        string targetTerm, string nativeTerm, string? wordLanguage, string? learnerLanguage,
+        Func<Exception, Task>? onFailure = null) =>
+        CheckAsync(targetTerm, nativeTerm, wordLanguage, () => Task.FromResult(learnerLanguage), onFailure);
+
+    /// <summary>
+    /// As above, looking up the learner's language inside the check. <see cref="Checking"/> is
+    /// set before the first await, so a page that renders when its handler first yields shows
+    /// the check as busy for the lookup and the AI request alike.
     /// </summary>
     public async Task CheckAsync(
-        string targetTerm, string nativeTerm, string? wordLanguage, string? learnerLanguage,
+        string targetTerm, string nativeTerm, string? wordLanguage, Func<Task<string?>> learnerLanguage,
         Func<Exception, Task>? onFailure = null)
     {
+        ArgumentNullException.ThrowIfNull(learnerLanguage);
         if (Checking || !CanCheck(targetTerm, nativeTerm))
             return;
         var target = targetTerm.Trim();
@@ -54,9 +66,10 @@ public sealed class WordEditTranslationCheck
         VocabularyTranslationCheckResult? result = null;
         try
         {
+            var learner = await learnerLanguage();
             var prompt = VocabularyTranslationCheck.BuildPrompt(
                 target, native, language,
-                string.IsNullOrWhiteSpace(learnerLanguage) ? "English" : learnerLanguage.Trim());
+                string.IsNullOrWhiteSpace(learner) ? "English" : learner.Trim());
             result = VocabularyTranslationCheck.ToResult(await _sendPrompt(prompt), native);
         }
         catch (Exception ex)

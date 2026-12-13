@@ -1151,8 +1151,10 @@ else
     {
         if (!IsExistingWord || isSaving)
             return;
-        var learnerLanguage = (await ProfileRepo.GetAsync())?.NativeLanguage;
-        await translationCheck.CheckAsync(targetLanguageTerm, nativeLanguageTerm, wordLanguage, learnerLanguage,
+        // The profile lookup runs inside the check, so the button is busy while it runs and a
+        // lookup failure ends as a failed check rather than an unhandled event.
+        await translationCheck.CheckAsync(targetLanguageTerm, nativeLanguageTerm, wordLanguage,
+            async () => (await ProfileRepo.GetAsync())?.NativeLanguage,
             ex =>
             {
                 Logger.LogError(ex, "Translation check failed");

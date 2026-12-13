@@ -48,7 +48,7 @@ public class WordEditTranslationCheckTests
     public async Task UseSuggestion_GivesTheTextForTheField_AndOnlyForTheCheckedEntry()
     {
         var check = Scripted(new TranslationCheckDto { IsAccurate = false, SuggestedTranslation = "to eat" });
-        await check.CheckAsync("먹다", "to drink", null, null);
+        await check.CheckAsync("먹다", "to drink", null, (string?)null);
 
         // The target term was edited since: the suggestion is not put on the other word.
         check.TryUseSuggestion("마시다", "Korean").Should().BeNull();
@@ -92,6 +92,66 @@ public class WordEditTranslationCheckTests
         await check.CheckAsync("먹다", "  ", "Korean", "English");
         prompts.Should().BeEmpty();
         check.Outcome.Should().Be(WordEditTranslationCheckOutcome.None);
+    }
+
+    [Fact]
+    public async Task WhileTheProfileAndTheAiArePending_TheCheckIsBusy_ThenShowsTheResult()
+    {
+        var profile = new TaskCompletionSource<string?>();
+        var reply = new TaskCompletionSource<TranslationCheckDto?>();
+        var prompts = new List<string>();
+        var check = new WordEditTranslationCheck(prompt => { prompts.Add(prompt); return reply.Task; });
+
+        var running = check.CheckAsync("먹다", "to drink", "Korean", () => profile.Task);
+
+        // Blazor renders when the handler first yields: by then the button must read as busy.
+        running.IsCompleted.Should().BeFalse();
+        check.Checking.Should().BeTrue();
+        prompts.Should().BeEmpty();
+
+        profile.SetResult("English");
+        await Task.Yield();
+        check.Checking.Should().BeTrue();
+        prompts.Should().ContainSingle();
+
+        reply.SetResult(new TranslationCheckDto { IsAccurate = false, SuggestedTranslation = "to eat" });
+        await running;
+        check.Checking.Should().BeFalse();
+        check.Message(T).Should().Be("\"to drink\" may not be the right translation of \"먹다\". Suggested: \"to eat\".");
+    }
+
+    [Fact]
+    public async Task AFailingProfileLookup_IsAFailedCheck_AsksNothing_AndCanBeRetried()
+    {
+        var prompts = new List<string>();
+        var check = Scripted(new TranslationCheckDto { IsAccurate = true }, prompts);
+        Exception? seen = null;
+
+        await check.CheckAsync("먹다", "to eat", "Korean",
+            () => Task.FromException<string?>(new TimeoutException("database timeout")),
+            ex => { seen = ex; return Task.CompletedTask; });
+
+        seen.Should().BeOfType<TimeoutException>();
+        prompts.Should().BeEmpty();
+        check.Checking.Should().BeFalse();
+        check.Message(T).Should().Be(T("VocabWordEdit_CheckTranslationFailed"));
+
+        await check.CheckAsync("먹다", "to eat", "Korean", () => Task.FromResult<string?>("English"));
+        prompts.Should().ContainSingle();
+        check.Outcome.Should().Be(WordEditTranslationCheckOutcome.Accurate);
+    }
+
+    [Fact]
+    public void ThePage_LooksUpTheProfileInsideTheCheck()
+    {
+        var page = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SentenceStudio.UI", "Pages", "VocabularyWordEdit.razor"));
+        var handler = page[page.IndexOf("private async Task CheckTranslation()", StringComparison.Ordinal)..];
+        handler = handler[..handler.IndexOf("private void UseSuggestedTranslation", StringComparison.Ordinal)];
+        // Nothing is awaited before the check starts, so the busy state renders at the first yield
+        // and a failed lookup reaches the check's own failure handling.
+        var beforeCheck = handler[..handler.IndexOf("await translationCheck.CheckAsync", StringComparison.Ordinal)];
+        beforeCheck.Should().NotContain("await ");
+        handler.Should().Contain("ProfileRepo.GetAsync()");
     }
 
     [Fact]
