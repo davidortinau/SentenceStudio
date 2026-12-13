@@ -574,15 +574,16 @@ internal sealed partial class AndroidSliceShell
         var dateFormat = Localize("Coach_EvidenceDateFormat");
         foreach (var evidence in entry.Evidence)
         {
-            rows.Add(Strong(evidence.Label, palette));
+            var card = NativeSamEvidenceText.Describe(evidence, Localize,
+                value => AndroidSamProjection.EvidenceValue(value, Localize));
+            rows.Add(Strong(card.Heading, palette));
             rows.Add(Caption(string.Format(CultureInfo.CurrentCulture, Localize("Coach_EvidenceWindow"),
                 evidence.WindowStartDate.ToString(dateFormat, CultureInfo.CurrentCulture),
                 evidence.WindowEndDate.ToString(dateFormat, CultureInfo.CurrentCulture)), palette));
-            if (evidence.Summary.Length > 0)
-                rows.Add(Body(evidence.Summary, palette));
-            foreach (var value in evidence.Values)
-                rows.Add(Body($"{value.Label}: {AndroidSamProjection.EvidenceValue(value, Localize)}",
-                    palette, secondary: true));
+            if (card.Summary.Length > 0)
+                rows.Add(Body(card.Summary, palette));
+            foreach (var line in card.ValueLines)
+                rows.Add(Body(line, palette, secondary: true));
             if (evidence.WithheldCount is > 0)
                 rows.Add(Caption(string.Format(CultureInfo.CurrentCulture,
                     Localize("Coach_EvidenceWithheld"), evidence.WithheldCount), palette));
