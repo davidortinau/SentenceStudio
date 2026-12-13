@@ -115,10 +115,7 @@ public class CoachRequestedWordRowTests
     };
 
     [Theory]
-    [InlineData("android", "native.vocabulary-quiz", true, "once they have answered")]
     [InlineData("web", "quiz", true, "once they have answered")]
-    [InlineData("android", "native.vocabulary-quiz", false, "when they have finished")]
-    [InlineData("android", "native.activity", false, "when they have finished")]
     public async Task A_screen_that_rules_the_row_out_leaves_no_row_and_tells_Sam_where_to_send_the_learner(
         string platform, string screenId, bool answerHidden, string say)
     {
@@ -137,17 +134,21 @@ public class CoachRequestedWordRowTests
     }
 
     [Theory]
-    [InlineData("native.vocabulary-quiz")]
-    [InlineData("native.activity")]
-    public async Task On_iOS_a_word_asked_for_during_a_quiz_or_activity_still_gets_its_row(string screenId)
+    [InlineData("ios", "native.vocabulary-quiz")]
+    [InlineData("ios", "native.activity")]
+    [InlineData("android", "native.vocabulary-quiz")]
+    [InlineData("android", "native.activity")]
+    public async Task On_iOS_and_Android_a_word_asked_for_during_a_quiz_or_activity_still_gets_its_row(
+        string platform, string screenId)
     {
         // Review of pull request 764: the iOS Study tab keeps its quiz or activity while the
-        // Library tab opens the word, so the row has somewhere to go that loses nothing.
+        // Library tab opens the word, and Android opens the word's page above the quiz or activity
+        // (AndroidSliceShell.OnSamWordRequested), so the row has somewhere to go that loses nothing.
         using var fixture = new CoachToolTestFixture();
         fixture.SeedProfile(CoachToolTestFixture.UserA);
         var word = fixture.SeedWord("사과", "apple");
         fixture.SeedProgress(CoachToolTestFixture.UserA, word.Id, masteryScore: 0.42f, totalAttempts: 10, correctAttempts: 7);
-        fixture.Turn.ClientScreen = Screen(screenId);
+        fixture.Turn.ClientScreen = Screen(screenId, platform: platform);
 
         var detail = await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
 
@@ -157,9 +158,12 @@ public class CoachRequestedWordRowTests
     }
 
     [Theory]
-    [InlineData("사과")]
-    [InlineData(null)]
-    public async Task On_iOS_a_word_whose_answer_the_quiz_hides_gets_a_row_that_leaves_the_answer_out(string? shownOnScreen)
+    [InlineData("ios", "사과")]
+    [InlineData("ios", null)]
+    [InlineData("android", "사과")]
+    [InlineData("android", null)]
+    public async Task On_iOS_and_Android_a_word_whose_answer_the_quiz_hides_gets_a_row_that_leaves_the_answer_out(
+        string platform, string? shownOnScreen)
     {
         // Review of pull request 764: the learner asked to open the word their unanswered iOS quiz
         // is on. The Study tab keeps the quiz while the Library tab opens the word, so the row is
@@ -169,7 +173,7 @@ public class CoachRequestedWordRowTests
         fixture.SeedProfile(CoachToolTestFixture.UserA);
         var word = fixture.SeedWord("사과", "apple");
         fixture.SeedProgress(CoachToolTestFixture.UserA, word.Id, masteryScore: 0.42f, totalAttempts: 10, correctAttempts: 7);
-        fixture.Turn.ClientScreen = Screen("native.vocabulary-quiz", word.Id, label: shownOnScreen);
+        fixture.Turn.ClientScreen = Screen("native.vocabulary-quiz", word.Id, platform, shownOnScreen);
 
         var detail = await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
 

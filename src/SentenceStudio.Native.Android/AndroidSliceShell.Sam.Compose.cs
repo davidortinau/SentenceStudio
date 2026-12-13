@@ -407,7 +407,10 @@ internal sealed partial class AndroidSliceShell
             var mastery = row.MasteryPercent is { } percent
                 ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Localize("Coach_WordList_Mastery"), percent)
                 : Localize("Coach_WordList_NotPractised");
-            var accessible = $"{row.TargetTerm}, {row.NativeTerm}, {mastery}";
+            // A row for a word whose answer the screen hides comes without it (VocabularyWordDetailTool).
+            var target = string.IsNullOrEmpty(row.TargetTerm) ? Localize("Coach_WordList_Word") : row.TargetTerm;
+            var native = string.IsNullOrEmpty(row.NativeTerm) ? Localize("Coach_WordList_AnswerHidden") : row.NativeTerm;
+            var accessible = $"{target}, {native}, {mastery}";
             var wordId = row.WordId;
             column.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
             {
@@ -424,8 +427,8 @@ internal sealed partial class AndroidSliceShell
                 new Column(Arrangement.SpacedBy(2))
                 {
                     Modifier.Weight(1f),
-                    Strong(row.TargetTerm, palette),
-                    Body(row.NativeTerm, palette, secondary: true),
+                    Strong(target, palette),
+                    Body(native, palette, secondary: true),
                 },
                 Caption(mastery, palette),
             });

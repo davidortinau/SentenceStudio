@@ -39,16 +39,17 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
 
     /// <summary>
     /// Why the app will not put a row that opens this word under the reply, or null when it will.
-    /// On iOS the quiz or activity stays on the Study tab while the Library tab opens the word, so
-    /// the row loses nothing there, even while the screen hides this word's answer: that row leaves
+    /// On iOS the quiz or activity stays on the Study tab while the Library tab opens the word, and
+    /// on Android the word's page opens above the quiz or activity and Back returns to it, so the
+    /// row loses nothing there, even while the screen hides this word's answer: that row leaves
     /// the answer out (<see cref="AnswerHidden"/>) and the learner's tap is the confirmation
-    /// (issue 755). Elsewhere a running quiz or activity is the whole screen and leaving it would
+    /// (issue 755). On the web a running quiz or activity is the whole page and leaving it would
     /// lose the learner's place, and a row would show both sides of a hidden word, so there is
     /// none. Sam is told, so it never promises a row that is not there.
     /// </summary>
     internal static string? WhyNoRow(CoachClientScreenContext? screen, string wordId)
     {
-        if (IsIos(screen))
+        if (KeepsRunUnderRow(screen))
             return null;
         if (AnswerHidden(screen, wordId))
             return "No row is shown: the learner's screen is keeping this word's answer hidden. Do not mention a row. "
@@ -63,8 +64,9 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
     internal static bool AnswerHidden(CoachClientScreenContext? screen, string wordId) =>
         PlanVocabularyTool.HiddenOnScreen(screen).Contains(wordId);
 
-    private static bool IsIos(CoachClientScreenContext? screen) =>
-        string.Equals(screen?.Platform, "ios", StringComparison.OrdinalIgnoreCase);
+    private static bool KeepsRunUnderRow(CoachClientScreenContext? screen) =>
+        string.Equals(screen?.Platform, "ios", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(screen?.Platform, "android", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The row for a word whose answer the screen hides: only what the screen already shows for it
