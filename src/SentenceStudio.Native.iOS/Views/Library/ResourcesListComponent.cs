@@ -45,8 +45,8 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
             // Source BrowserPage.PageSearch: no search while the owner is unknown.
             SearchEnabled = state.Phase != NativeResourceListPhase.Blocked,
             // Source BrowserPage.SingleColumn: a plain native List, its search in the bottom
-            // bar (at the top beside the sidebar) with the toolbar kept usable while searching.
-            SearchPlacement = SplitLayout.SearchPlacement(controller.IsRegularWidth),
+            // bar with the toolbar kept usable while searching.
+            SearchPlacement = "bottomBar",
             SearchKeepsToolbar = true,
             SearchText = state.SearchText,
             SearchPrompt = text("Resources_SearchPlaceholder"),
@@ -67,7 +67,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
             Spacing = LayoutMetrics.PageGap,
             ScrollDismissesKeyboard = "interactively",
             SearchEnabled = state.Phase != NativeResourceListPhase.Blocked,
-            SearchPlacement = SplitLayout.SearchPlacement(controller.IsRegularWidth),
+            SearchPlacement = "bottomBar",
             SearchKeepsToolbar = true,
             SearchText = state.SearchText,
             SearchPrompt = text("Resources_SearchPlaceholder"),
