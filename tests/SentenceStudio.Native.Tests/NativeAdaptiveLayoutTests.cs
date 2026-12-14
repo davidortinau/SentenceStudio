@@ -48,4 +48,27 @@ public sealed class NativeAdaptiveLayoutTests
         Assert.Equal(4, NativeAdaptiveLayout.ActivityColumns(1032, textScale));
         Assert.Equal(1032, NativeAdaptiveLayout.EffectiveWidth(1032, textScale));
     }
+
+    // Issue 810: the quiz column is 500 pt on a phone and 640 pt from 768 effective points.
+    [Theory]
+    [InlineData(402, 1.0, 500)]
+    [InlineData(767, 1.0, 500)]
+    [InlineData(768, 1.0, 640)]
+    [InlineData(834, 1.0, 640)]
+    [InlineData(834, 1.5, 500)]
+    public void QuizColumnWidth_IsWiderOnlyAtRegularWidth(double width, double scale, double expected) =>
+        Assert.Equal(expected, NativeAdaptiveLayout.QuizColumnWidth(width, scale));
+
+    [Fact]
+    public void QuizOptionsAsGrid_NeedsFourShortTextOptionsAtRegularWidth()
+    {
+        string[] four = ["cat", "dog", "bird", "fish"];
+        Assert.True(NativeAdaptiveLayout.QuizOptionsAsGrid(834, 1, four, audio: false));
+        Assert.False(NativeAdaptiveLayout.QuizOptionsAsGrid(402, 1, four, audio: false));
+        Assert.False(NativeAdaptiveLayout.QuizOptionsAsGrid(834, 1, four, audio: true));
+        Assert.False(NativeAdaptiveLayout.QuizOptionsAsGrid(834, 1, [.. four[..3]], audio: false));
+        Assert.False(NativeAdaptiveLayout.QuizOptionsAsGrid(834, 1, [.. four, "fox"], audio: false));
+        Assert.True(NativeAdaptiveLayout.QuizOptionsAsGrid(834, 1, ["cat", "dog", "bird", new string('a', 24)], audio: false));
+        Assert.False(NativeAdaptiveLayout.QuizOptionsAsGrid(834, 1, ["cat", "dog", "bird", new string('a', 25)], audio: false));
+    }
 }
