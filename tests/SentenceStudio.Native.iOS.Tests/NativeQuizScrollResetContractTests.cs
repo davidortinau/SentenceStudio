@@ -16,7 +16,9 @@ public sealed class NativeQuizScrollResetContractTests
 
         Assert.Contains("ScrollTarget = anchorBottom ? string.Empty : \"native.quiz.scroll.content\"", scroll);
         Assert.Contains("\"top\"", scroll);
-        Assert.Contains("ScrollRequest = state.CurrentTurn", scroll);
+        Assert.Contains("ScrollRequest = state.QuestionScrollRequest", scroll);
+        // The round position stays the same when a word is removed, so it cannot be the request.
+        Assert.DoesNotContain("CurrentTurn", scroll);
     }
 
     private static string CurrentFile([CallerFilePath] string path = "") => path;
