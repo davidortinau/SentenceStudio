@@ -176,6 +176,14 @@ internal sealed partial class AndroidSliceShell
         ApplyQuizState(_quiz.ToggleSentenceHints());
     }
 
+    /// <summary>Issue 757: Show answers, or a tap on a hidden option, shows the options.</summary>
+    public void RevealQuizChoices()
+    {
+        if (_quiz is null || Busy.Value || !Quiz.ChoicesHidden)
+            return;
+        ApplyQuizState(_quiz.RevealChoices());
+    }
+
     public void ToggleQuizPhotoVisible()
     {
         if (Busy.Value || !AndroidQuizPhotoPolicy.ShowsToggle(Quiz))
