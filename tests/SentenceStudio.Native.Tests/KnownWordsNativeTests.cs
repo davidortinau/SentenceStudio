@@ -398,6 +398,32 @@ public sealed class KnownWordsNativeTests
         Assert.True(after.HasPendingSync);
     }
 
+    // Issue 811: the head scrolls the quiz to the top when this value changes. A word marked
+    // Known leaves the round position as it was, so the position cannot be what the head watches.
+    [Fact]
+    public async Task Quiz_ScrollRequest_ChangesForEveryNewQuestion_AndNotWhileTheSameOneIsGraded()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(UserA);
+        var planItemId = await fixture.GenerateQuizPlanAsync(UserA);
+        var launch = (await fixture.Dashboard.SelectAssignedQuizAsync(planItemId))!;
+        fixture.Activate(UserA);
+        var quiz = fixture.Quiz;
+        var ready = await quiz.OpenAsync(launch);
+
+        var removed = await quiz.MarkKnownAsync();
+        Assert.Equal(NativePhase.Ready, removed.Phase);
+        Assert.Equal(ready.CurrentTurn, removed.CurrentTurn);
+        Assert.NotEqual(ready.QuestionScrollRequest, removed.QuestionScrollRequest);
+
+        var feedback = await quiz.AnswerAsync(removed.Choices[0].Text);
+        Assert.Equal(NativePhase.Feedback, feedback.Phase);
+        Assert.Equal(removed.QuestionScrollRequest, feedback.QuestionScrollRequest);
+
+        var next = await quiz.NextAsync();
+        Assert.NotEqual(feedback.QuestionScrollRequest, next.QuestionScrollRequest);
+    }
+
     // Issue 245: the summary called a word marked Known incorrect.
     [Fact]
     public async Task Quiz_Summary_ShowsAMarkedWordAsKnown_NotAsIncorrect()

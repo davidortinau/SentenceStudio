@@ -93,7 +93,11 @@ internal sealed class QuizComponent(AppController controller) : Component
             TitleDisplayMode = "inline",
             TabBarHidden = true,
             ScrollDismissesKeyboard = "interactively",
-            ScrollAnchor = anchorBottom ? "bottom" : string.Empty,
+            // A new question (not a round position: a removed word keeps it) scrolls back to the
+            // top; otherwise it opens at the previous answer list's position (issue 811).
+            ScrollTarget = anchorBottom ? string.Empty : "native.quiz.scroll.content",
+            ScrollAnchor = anchorBottom ? "bottom" : "top",
+            ScrollRequest = state.QuestionScrollRequest,
             Padding = 0,
             BackgroundLight = AppColors.Page.Light,
             BackgroundDark = AppColors.Page.Dark,

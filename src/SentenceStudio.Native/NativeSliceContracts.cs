@@ -402,6 +402,13 @@ public sealed record NativeQuizState(
 {
     public ImmutableArray<NativeQuizSentenceHint> SentenceHints { get; init; } = [];
     /// <summary>
+    /// Changes whenever the learner reaches a different question (or the summary) and stays the
+    /// same while the same question moves from asking to feedback. The head uses it to scroll the
+    /// page back to the top for a new question (issue 811). <see cref="CurrentTurn"/> cannot: a
+    /// word that rotates out leaves it unchanged, and so does continuing a one-word round.
+    /// </summary>
+    public int QuestionScrollRequest => TurnId is null ? 0 : StringComparer.Ordinal.GetHashCode(TurnId);
+    /// <summary>
     /// The "Use in a sentence" grade button reads Retry (it grades again) when no sentence
     /// could be graded, except while the card shows the failed save's own Retry: two buttons
     /// must not share the name and do different things (issue 619).
