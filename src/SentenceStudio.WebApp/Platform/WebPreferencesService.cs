@@ -30,8 +30,8 @@ namespace SentenceStudio.WebApp.Platform;
 /// * <c>active_profile_id</c> and <c>is_onboarded</c> writes are no-ops — the
 ///   claim on the auth cookie is the source of truth; <c>is_onboarded</c> has no
 ///   readers anywhere in the codebase.
-/// * Learner settings (<see cref="IsLearnerSetting"/>: the vocabulary quiz and speech
-///   voice keys) are stored under the owner's profile id in the same JSON file. With no
+/// * Learner settings (<see cref="IsLearnerSetting"/>: the vocabulary quiz, speech voice,
+///   dashboard mode, diary editor and reading activity keys) are stored under the owner's profile id in the same JSON file. With no
 ///   owner they read the default and write nothing.
 /// * Other keys continue to use the in-memory dict / persistent JSON file
 ///   (these are app-wide, not per-user).
@@ -170,11 +170,16 @@ public sealed class WebPreferencesService : IPreferencesService
         }
     }
 
-    // Learner settings the quizzes and Sam's voice read; each learner has their own.
+    // Learner settings the quizzes, Sam's voice, the dashboard, the diary editor and the reading
+    // activity read; each learner has their own. Every page that reads them requires sign-in.
     private static bool IsLearnerSetting(string key) =>
         key.StartsWith("vocab_quiz_", StringComparison.Ordinal)
         || key.StartsWith("speech_voice_", StringComparison.Ordinal)
-        || key == "global_speech_voice_id";
+        || key.StartsWith("ReadingActivity_", StringComparison.Ordinal)
+        || key == "global_speech_voice_id"
+        || key == "DashboardMode"
+        || key == "diary_editor_font_size"
+        || key == "diary_prompt_collapsed";
 
     /// <summary>
     /// Maps a key to the dictionary key it is stored under: the key itself for app-wide
