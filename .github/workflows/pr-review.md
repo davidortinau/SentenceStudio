@@ -373,7 +373,7 @@ voice.
 - **Native UI.** No MAUI UI stack in native code; system controls, not hand-built look-alikes; every control has a role, an accessible name and a stable automation ID; colour is never the only signal; no emoji in UI, logs or text.
 - **Localization.** New user-facing text is in the resources, in English and Korean both.
 - **Sam (the coach).** Guards against prompt injection stay. A learner's direct request is answered. Sam does what the learner asked when the app permits it, not point to a screen.
-- **Privacy.** No token, key, connection string, email address or profile id (not even part of one) in code, tests, logs or the pull request's text.
+- **Privacy.** No token, key, connection string, email address or profile id (not even part of one) in code, tests, logs or the pull request's text. The local development accounts at `@test.local` (`e2e@test.local`, `testsailor@test.local` and the others in `docs/local-dev-test-accounts.md`) are made-up fixtures, not anyone's address: naming one is not a finding. Any other address is.
 - **Tests.** A bug fix has a test that fails without it. A changed or deleted existing test needs a reason you can verify in the diff: a test weakened to make it pass is a `Must fix` finding. Tests go through the real adapter or serializer where one exists, not only a fake.
 
 Do not comment on formatting or style, and do not report what the compiler or CI would catch.
