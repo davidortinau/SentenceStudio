@@ -154,8 +154,8 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
         rows.Add(new Toggle(Prefix + ".active")
         {
             SystemFont = true,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.SwitchTrack.Light,
+            TintDark = AppColors.SwitchTrack.Dark,
             Title = text("ChannelDetail_MonitorChannel"),
             IsOn = state.IsActive,
             IsEnabled = editable,
@@ -290,8 +290,8 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
             new Toggle(id + ".select")
             {
                 SystemFont = true,
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
+                TintLight = AppColors.SwitchTrack.Light,
+                TintDark = AppColors.SwitchTrack.Dark,
                 Title = video.Title,
                 LabelsHidden = true,
                 FixedWidth = true,

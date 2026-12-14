@@ -387,8 +387,8 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
                 new Toggle($"{id}.select")
                 {
                     SystemFont = true,
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.SwitchTrack.Light,
+                    TintDark = AppColors.SwitchTrack.Dark,
                     Title = $"#{number}",
                     AccessibilityText = Format(text("Import_SelectRow"), number),
                     IsOn = row.Selected,
@@ -810,8 +810,8 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
     private static Toggle Switch(string label, bool isOn, Action<bool> changed, string id, bool enabled) => new(id)
     {
         SystemFont = true,
-        TintLight = AppColors.Primary.Light,
-        TintDark = AppColors.Primary.Dark,
+        TintLight = AppColors.SwitchTrack.Light,
+        TintDark = AppColors.SwitchTrack.Dark,
         Title = label,
         IsOn = isOn,
         IsEnabled = enabled,

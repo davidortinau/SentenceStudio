@@ -19,6 +19,8 @@ internal static class AppColors
     internal static ColorPair Border { get; private set; }
     internal static ColorPair Primary { get; private set; }
     internal static ColorPair PrimaryText { get; private set; }
+    /// <summary>A switch's on-track: the fill primary in light mode, the readable primary in dark, where Sketchy's and Flatly's fill primary is nearly the card colour.</summary>
+    internal static ColorPair SwitchTrack { get; private set; }
     internal static ColorPair Accent { get; private set; }
     internal static ColorPair OnPrimary { get; private set; }
     internal static ColorPair Success { get; private set; }
@@ -39,6 +41,7 @@ internal static class AppColors
         Border = appearance.Border;
         Primary = appearance.Primary;
         PrimaryText = appearance.PrimaryText;
+        SwitchTrack = new(appearance.Primary.Light, appearance.PrimaryText.Dark);
         Accent = appearance.Accent;
         OnPrimary = appearance.OnPrimary;
         Success = appearance.Success;

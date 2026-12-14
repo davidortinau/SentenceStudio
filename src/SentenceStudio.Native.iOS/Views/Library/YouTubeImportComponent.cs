@@ -242,8 +242,8 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
         var monitor = new Toggle(id + ".active")
         {
             SystemFont = true,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.SwitchTrack.Light,
+            TintDark = AppColors.SwitchTrack.Dark,
             Title = text(channel.IsActive ? "Import_PauseMonitoring" : "Import_ResumeMonitoring"),
             LabelsHidden = true,
             IsOn = channel.IsActive,
