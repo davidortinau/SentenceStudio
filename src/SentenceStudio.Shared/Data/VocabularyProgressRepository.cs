@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Data;
@@ -315,7 +316,9 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
             })
             .ToListAsync();
 
-        var now = DateTime.UtcNow;
+        // Due means due by the last instant of the learner's local day, as the plan and Daily Review
+        // count it, so the Review tile and Daily Review agree for a word due later today.
+        var now = scope.ServiceProvider.GetRequiredService<IPlanDateContext>().DueCutoffUtc();
         // The one Known rule with the learner's mode (docs/known-words-plan.md). A Known word is
         // in no other tile, practised or not; Familiar is no longer a status (always 0).
         var mode = await db.GetLearningModeAsync(userId);

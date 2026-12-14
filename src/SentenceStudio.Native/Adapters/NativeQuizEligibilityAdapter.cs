@@ -9,7 +9,8 @@ namespace SentenceStudio.Native.Adapters;
 public sealed class NativeQuizEligibilityAdapter(
     IUserScopeProvider scope,
     IPreferencesService preferences,
-    LearningResourceRepository resources) : INativeQuizEligibility
+    LearningResourceRepository resources,
+    IPlanDateContext dates) : INativeQuizEligibility
 {
     public async Task<NativeQuizEligibilityResult> SelectAsync(
         string userId, bool dueOnly, IReadOnlyList<VocabularyQuizItem> candidates,
@@ -25,7 +26,7 @@ public sealed class NativeQuizEligibilityAdapter(
             scope, preferences, resources, cancellationToken);
 
         var selected = VocabQuizSourcePolicy.SelectNonFocusBatch(
-            userId, dueOnly, candidates, DateTime.UtcNow);
+            userId, dueOnly, candidates, dates.DueCutoffUtc());
         NativeQuizOwnerGuard.RequireActiveOwner(userId, scope, preferences, cancellationToken);
         return new NativeQuizEligibilityResult(selected.Batch, selected.AllMastered);
     }

@@ -18,7 +18,7 @@ public static class VocabQuizSourcePolicy
 
     public static VocabQuizBatchSelection SelectNonFocusBatch(
         string userId, bool dueOnly, IReadOnlyList<VocabularyQuizItem> candidates,
-        DateTime utcNow)
+        DateTime dueCutoffUtc)
     {
         if (string.IsNullOrWhiteSpace(userId))
             throw new UnauthorizedAccessException("Quiz selection requires an active owner.");
@@ -44,11 +44,11 @@ public static class VocabQuizSourcePolicy
 
         if (dueOnly)
         {
-            // NextReviewDate is a UTC instant (VocabularyProgress.IsDueForReview).
+            // NextReviewDate is a UTC instant; due means due by the end of the learner's local day (DueCutoffUtc), as the review tile counts it.
             eligible = eligible.Where(item =>
                 (item.Progress?.TotalAttempts ?? 0) == 0
                 || item.Progress?.NextReviewDate is { } nextReview
-                    && nextReview <= utcNow);
+                    && nextReview <= dueCutoffUtc);
         }
 
         return new VocabQuizBatchSelection(

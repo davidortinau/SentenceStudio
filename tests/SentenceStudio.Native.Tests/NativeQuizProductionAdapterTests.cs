@@ -199,7 +199,8 @@ public sealed class NativeQuizProductionAdapterTests
     private static NativeQuizEligibilityAdapter NewEligibility(IServiceProvider provider) => new(
         provider.GetRequiredService<IUserScopeProvider>(),
         provider.GetRequiredService<IPreferencesService>(),
-        provider.GetRequiredService<LearningResourceRepository>());
+        provider.GetRequiredService<LearningResourceRepository>(),
+        new PlanDateContext(TimeZoneInfo.Local));
 
     private static NativeQuizGraderAdapter NewGrader(IServiceProvider provider) => new(
         provider.GetRequiredService<IUserScopeProvider>(),
