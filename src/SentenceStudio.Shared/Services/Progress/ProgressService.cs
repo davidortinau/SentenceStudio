@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Services;
 using SentenceStudio.Data;
 using SentenceStudio.Services.PlanGeneration;
 using SentenceStudio.Services.Plans;
@@ -383,7 +384,16 @@ public class ProgressService : IProgressService
         _logger.LogDebug("Generating fallback plan (vocab review only)");
 
         var planItems = new List<DailyPlanItem>();
-        var vocabDueCount = await GetVocabDueCountAsync(today, ct);
+        // The card counts the words due by the end of the local day, so it names them: a launch
+        // with no focus words filters by the current instant and would refuse the later-today ones.
+        var dueWords = await _progressRepo.GetDueVocabularyAsync(DueCutoffFor(today));
+        var vocabDueCount = dueWords.Count;
+        var focusIds = dueWords
+            .OrderBy(p => p.NextReviewDate)
+            .Select(p => p.VocabularyWordId)
+            .Distinct(StringComparer.Ordinal)
+            .Take(VocabQuizSourcePolicy.BatchSize)
+            .ToList();
 
         if (vocabDueCount >= 5)
         {
@@ -408,7 +418,8 @@ public class ProgressService : IProgressService
                 SkillId: null,
                 SkillName: null,
                 VocabDueCount: vocabDueCount,
-                DifficultyLevel: null
+                DifficultyLevel: null,
+                FocusVocabularyIds: focusIds
             ));
         }
 
@@ -428,7 +439,8 @@ public class ProgressService : IProgressService
             // in InitializePlanCompletionRecordsAsync can preserve a previously-
             // saved LLM rationale via the `?? planRow.RationaleFacts` coalesce.
             // A non-null fallback string would silently overwrite real rationale.
-            Rationale: null
+            Rationale: null,
+            FocusVocabularyIds: planItems.Count > 0 ? focusIds : null
         );
 
         plan = await EnrichPlanWithCompletionDataAsync(plan, ct);
@@ -1016,16 +1028,17 @@ public class ProgressService : IProgressService
         }
     }
 
-    private Task<int> GetVocabDueCountAsync(DateTime todayKey, CancellationToken ct)
+    private Task<int> GetVocabDueCountAsync(DateTime todayKey, CancellationToken ct) =>
+        _progressRepo.GetDueVocabCountAsync(DueCutoffFor(todayKey));
+
+    // todayKey is the plan's calendar-day key (local date labeled UTC). NextReviewDate is a
+    // UTC instant, so a word is due by the last instant of that local day, as the plan counts it.
+    private DateTime DueCutoffFor(DateTime todayKey)
     {
-        // todayKey is the plan's calendar-day key (local date labeled UTC). NextReviewDate is a
-        // UTC instant, so count words due by the instant that opens that local day.
         var dateContext = _serviceProvider.GetService(typeof(IPlanDateContext)) as IPlanDateContext;
-        var cutoff = dateContext is null
-            ? DateTime.SpecifyKind(todayKey.Date, DateTimeKind.Utc)
-            : DateTime.SpecifyKind(
-                dateContext.ToUtcMidnight(DateOnly.FromDateTime(todayKey)), DateTimeKind.Utc);
-        return _progressRepo.GetDueVocabCountAsync(cutoff);
+        return dateContext is null
+            ? DateTime.SpecifyKind(todayKey.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc)
+            : dateContext.DueCutoffUtc(DateOnly.FromDateTime(todayKey));
     }
 
     public Task<string> StartAdHocSessionAsync(
@@ -1368,7 +1381,9 @@ public class ProgressService : IProgressService
 
         // NextReviewDate is a UTC instant on every store (VocabularyProgressService
         // writes DateTime.UtcNow; VocabularyProgress.IsDueForReview reads UtcNow).
-        var now = DateTime.UtcNow;
+        // A word the plan holds because it is due by the end of the local day stays in it.
+        var now = (_serviceProvider.GetService(typeof(IPlanDateContext)) as IPlanDateContext)?.DueCutoffUtc()
+            ?? DateTime.UtcNow;
         var freshIds = new List<string>(allFocusIds.Count);
         var mode = await _progressRepo.GetLearningModeAsync();
 
