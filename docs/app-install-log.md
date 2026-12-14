@@ -62,3 +62,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-03 20:52 UTC (2:52 PM CST Dec 3) `e356e707a8e35457591aa7a3189cfd11878e55de` Use source-generated JSON on NativeAOT sign-in, plan facts, and sync resend paths (#700) (phone `Duotopia`)
 - 2026-12-10 00:54 UTC (6:54 PM CST Dec 9) `a0c83ebdacb33af5c74fef75d468dea437608810` Move the native iOS app to the Microsoft.SwiftUI Next runtime (#762) (phone `Duotopia`)
 - 2026-12-13 04:57 UTC (10:57 PM CST Dec 12) `d44821c1a4e3c952a415ff09b0b9887394e5ff6f` Vocabulary search: a status suggestion is found by the word the learner sees (#740) (phone `Duotopia`)
+- 2026-12-14 21:19 UTC (3:19 PM CST Dec 14) `ce93b8c1fcdcda6a2c99b768eb99a7950ac42b9c` Dashboard Quick Start: starter words and resource save together, so a failed save leaves no words behind (#831) (phone `Duotopia`)
