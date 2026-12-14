@@ -5863,6 +5863,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to There is no starter pack for {0} yet. Choose “Add a Resource” to create your own..
+        /// </summary>
+        internal static string Dashboard_StarterUnavailable {
+            get {
+                return ResourceManager.GetString("Dashboard_StarterUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Struggling with:.
         /// </summary>
         internal static string Dashboard_StrugglingWith {
