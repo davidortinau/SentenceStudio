@@ -371,6 +371,12 @@ internal sealed partial class AndroidSliceShell
                     viewport.Add(Card(palette, "native.plan.rationale",
                         rationale.ToArray()));
                 }
+                // A refused card says so above the cards, which stay on screen.
+                if (state.RefusedCard is { } refused)
+                    viewport.Add(StatusAlert(
+                        string.Format(CultureInfo.CurrentCulture, Localize(NativeText.CardRefused),
+                            refused.TitleKey is { } refusedKey ? Localize(refusedKey) : refused.Title),
+                        palette, automationId: "native.dashboard.card-refused"));
                 foreach (var card in cards)
                     viewport.Add(RenderPlanCard(card, palette));
             }

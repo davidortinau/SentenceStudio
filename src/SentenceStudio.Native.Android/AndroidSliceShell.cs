@@ -333,6 +333,19 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     {
         if (_dashboard is null || _scope is null)
             throw new InvalidOperationException("The assigned plan is not available.");
+        // A card on screen that is refused (the plan changed, the skill is gone) reloads the plan
+        // and stays on it with the notice, as on iOS; only a card the screen no longer lists
+        // keeps the plain unavailable error.
+        if (!Dashboard.Cards.IsDefaultOrEmpty
+            && Dashboard.Cards.FirstOrDefault(item => item.Id == planItemId) is { } card)
+        {
+            var result = await _dashboard.OpenQuizCardAsync(
+                card, opening => OpenQuizPageAsync(opening, cancellationToken), CloseRefusedQuiz,
+                cancellationToken);
+            if (result.Opened is { } opened)
+                await ApplyQuizStateAsync(opened, cancellationToken);
+            return;
+        }
         var launch = await _dashboard.SelectAssignedQuizAsync(planItemId, cancellationToken);
         if (launch is null)
         {
@@ -340,6 +353,15 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             return;
         }
         await StartQuizAsync(launch, cancellationToken);
+    });
+
+    /// <summary>The quiz page opened as unavailable for a plan card: back to the plan screen.</summary>
+    private void CloseRefusedQuiz() => Publish(() =>
+    {
+        Quiz = new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
+        _displayedQuizTurnId = null;
+        ResetQuizHeadState();
+        Destination = NativeDestination.Dashboard;
     });
 
     public void OpenChooseOwnQuiz() => Execute(async cancellationToken =>
@@ -363,7 +385,12 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         await StartQuizAsync(launch, cancellationToken);
     });
 
-    private async Task StartQuizAsync(NativeQuizLaunch launch, CancellationToken cancellationToken)
+    private async Task StartQuizAsync(NativeQuizLaunch launch, CancellationToken cancellationToken) =>
+        await ApplyQuizStateAsync(await OpenQuizPageAsync(launch, cancellationToken), cancellationToken);
+
+    /// <summary>Opens the quiz page and returns its first state; the caller decides whether to show it.</summary>
+    private async Task<NativeQuizState> OpenQuizPageAsync(
+        NativeQuizLaunch launch, CancellationToken cancellationToken)
     {
         if (_scope is null)
             throw new InvalidOperationException("The quiz services are not available.");
@@ -382,7 +409,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             Quiz = new(NativePhase.Loading, NativeDestination.VocabularyQuiz);
             Destination = NativeDestination.VocabularyQuiz;
         });
-        await ApplyQuizStateAsync(await _quiz.OpenAsync(launch, cancellationToken), cancellationToken);
+        return await _quiz.OpenAsync(launch, cancellationToken);
     }
 
     public void ResumeQuiz() => Execute(async cancellationToken =>

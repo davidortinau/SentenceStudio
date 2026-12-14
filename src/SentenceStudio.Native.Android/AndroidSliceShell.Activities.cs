@@ -32,15 +32,15 @@ internal sealed partial class AndroidSliceShell
             {
                 if (_scope is null)
                     return;
-                var launch = await _scope.ServiceProvider
-                    .GetRequiredService<NativeActivityLaunchService>()
-                    .FromPlanCardAsync(planItemId, cancellationToken);
-                if (launch is null)
-                {
-                    ShowError(Localize(NativeMatchingText.Unavailable));
-                    return;
-                }
-                await StartActivityAsync(launch, cancellationToken);
+                // A refused card reloads the plan and stays on it with the notice, as on iOS.
+                if (_dashboard is null)
+                    throw new InvalidOperationException("The assigned plan is not available.");
+                var result = await _dashboard.LaunchActivityCardAsync(
+                    card, _scope.ServiceProvider.GetRequiredService<NativeActivityLaunchService>(),
+                    cancellationToken);
+                if (result.Launch is { } launch)
+                    await StartActivityAsync(launch, cancellationToken,
+                        planCard: card, launchOwner: result.LaunchOwner);
             });
     }
 
@@ -69,9 +69,12 @@ internal sealed partial class AndroidSliceShell
     private IServiceProvider? ActivityServices => _activityScope?.ServiceProvider;
 
     /// <param name="openMinimalPairsCreate">Library quick add: Minimal Pairs opens its create page.</param>
+    /// <param name="planCard">The plan card the launch came from; its timer can still refuse it.</param>
+    /// <param name="launchOwner">The owner that started the launch, for the refused-card reload.</param>
     private Task StartActivityAsync(
         NativeActivityLaunch launch, CancellationToken cancellationToken,
-        bool openMinimalPairsCreate = false)
+        bool openMinimalPairsCreate = false, NativePlanCard? planCard = null,
+        string? launchOwner = null)
     {
         ReleaseActivity();
         // Set after the release, which clears it.
@@ -90,15 +93,30 @@ internal sealed partial class AndroidSliceShell
         });
         // The presenter opens outside Execute's Busy gate, so Back (in-page and
         // system) stays enabled and stops the activity at once while it loads.
-        _ = OpenActivityOutsideBusyAsync(launch, scope);
+        _ = OpenActivityOutsideBusyAsync(launch, scope, planCard, launchOwner);
         return Task.CompletedTask;
     }
 
-    private async Task OpenActivityOutsideBusyAsync(NativeActivityLaunch launch, IServiceScope scope)
+    private async Task OpenActivityOutsideBusyAsync(
+        NativeActivityLaunch launch, IServiceScope scope, NativePlanCard? planCard,
+        string? launchOwner)
     {
         try
         {
-            await OpenActivityPresenterAsync(launch, _lifetime.Token);
+            if (planCard is not null && launchOwner is not null && _dashboard is not null)
+                // A plan card the page's timer refuses (its row changed after the launch was
+                // made) goes back to the reloaded plan with the notice, not a blocked page.
+                await _dashboard.OpenActivityCardPageAsync(
+                    planCard, launchOwner, token => OpenActivityPresenterAsync(launch, token),
+                    scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(),
+                    () => ReferenceEquals(_activityScope, scope),
+                    () =>
+                    {
+                        ReleaseActivity();
+                        Publish(() => Destination = NativeDestination.Dashboard);
+                    }, _lifetime.Token);
+            else
+                await OpenActivityPresenterAsync(launch, _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
