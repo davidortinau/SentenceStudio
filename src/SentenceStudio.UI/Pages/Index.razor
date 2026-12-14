@@ -56,12 +56,14 @@ else
         }
 
         <div class="row g-3 w-100 mb-4">
+            @if (ShowQuickStartCard)
+            {
             <div class="col-12 col-md-6">
                 <div class="card card-ss p-4 h-100 text-center">
                     <i class="bi bi-rocket-takeoff fs-2 mb-2" style="color: var(--bs-primary);"></i>
                     <h2 class="ss-title3 mb-2">@Localize["Dashboard_QuickStart"]</h2>
                     <p class="text-secondary-ss small mb-3">
-                        @Localize["Dashboard_QuickStartDescription"]
+                        @Localize[QuickStartDescriptionKey]
                     </p>
                     <button class="btn btn-ss-primary mt-auto" @onclick="CreateStarterResourceAsync" disabled="@isCreatingStarter">
                         @if (isCreatingStarter)
@@ -77,7 +79,8 @@ else
                     </button>
                 </div>
             </div>
-            <div class="col-12 col-md-6">
+            }
+            <div class="col-12 @(ShowQuickStartCard ? "col-md-6" : "col-md-8 mx-auto")">
                 <div class="card card-ss p-4 h-100 text-center">
                     <i class="bi bi-pencil-square fs-2 mb-2" style="color: var(--bs-primary);"></i>
                     <h2 class="ss-title3 mb-2">@Localize["Dashboard_CreateYourOwn"]</h2>
@@ -615,6 +618,7 @@ else
     private bool isNewUser;
     private bool isCreatingStarter;
     private string? starterError;
+    private string? welcomeTargetLanguage;
     private string? planError;
 
     private List<LearningResource>? allResources;
@@ -809,6 +813,8 @@ else
             // learner who had only talked to Sam look like one who had started, and the Welcome
             // screen with Create Starter Resource never came back.
             isNewUser = resources.Count(resource => !resource.IsSmartResource) == 0 && vocab.Count == 0;
+            if (isNewUser)
+                welcomeTargetLanguage = (AppState?.CurrentUserProfile ?? await ProfileRepo.GetAsync())?.TargetLanguage;
         }
         catch (Exception ex)
         {
@@ -816,6 +822,17 @@ else
             isNewUser = false;
         }
     }
+
+    // Only a language with a vetted starter set is offered Quick Start; a learner with no language
+    // yet is sent to onboarding by the button, so the card stays for them.
+    private bool ShowQuickStartCard =>
+        string.IsNullOrWhiteSpace(welcomeTargetLanguage) || DashboardStarterPack.ForLanguage(welcomeTargetLanguage) is not null;
+
+    // The Korean text names the Korean pack the button creates; any other case gets the neutral text.
+    private string QuickStartDescriptionKey =>
+        DashboardStarterPack.ForLanguage(welcomeTargetLanguage) is not null
+            ? "Dashboard_QuickStartDescription"
+            : "NativeDashboard_QuickStartDescription";
 
     private async Task CreateStarterResourceAsync()
     {

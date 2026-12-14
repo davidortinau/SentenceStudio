@@ -45,6 +45,47 @@ public sealed class DashboardStarterCreationTests
         (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty("trying again still writes nothing");
     }
 
+    [Theory]
+    [InlineData("Spanish")]
+    [InlineData("French")]
+    public async Task Welcome_ForALanguageWithoutAVettedSet_DoesNotOfferQuickStartInKorean(string language)
+    {
+        await using var fixture = await CreateFixtureAsync(language);
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        var text = fixture.Renderer.RenderedText(id);
+
+        text.Should().NotContain("Korean", "the learner studies " + language);
+        text.Should().NotContain(Text["Dashboard_QuickStart"], "a card whose button creates nothing is not offered");
+        text.Should().NotContain(Text["Dashboard_CreateStarterResource"]);
+        text.Should().Contain(Text["Dashboard_CreateYourOwn"], "adding their own resource stays on offer");
+    }
+
+    [Fact]
+    public async Task Welcome_ForKorean_KeepsTheQuickStartCardAndItsKoreanText()
+    {
+        await using var fixture = await CreateFixtureAsync("Korean");
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        var text = fixture.Renderer.RenderedText(id);
+
+        text.Should().Contain(Text["Dashboard_QuickStart"]);
+        text.Should().Contain(Text["Dashboard_QuickStartDescription"]);
+        text.Should().Contain(Text["Dashboard_CreateStarterResource"]);
+    }
+
+    [Fact]
+    public async Task Welcome_WithoutATargetLanguage_KeepsQuickStartWithTheNeutralText()
+    {
+        await using var fixture = await CreateFixtureAsync("");
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        var text = fixture.Renderer.RenderedText(id);
+
+        text.Should().Contain(Text["NativeDashboard_QuickStartDescription"]);
+        text.Should().NotContain("Korean");
+    }
+
     [Fact]
     public async Task CreateStarter_ForKorean_SavesAndLinksTheOriginalTwentyWords()
     {
