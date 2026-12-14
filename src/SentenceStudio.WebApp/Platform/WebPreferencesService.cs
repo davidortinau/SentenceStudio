@@ -102,6 +102,9 @@ public sealed class WebPreferencesService : IPreferencesService
             var owner = ResolveActiveUserProfileId();
             if (string.IsNullOrEmpty(owner))
             {
+                _logger.LogWarning(
+                    "WebPreferencesService.Get('{Key}') has no active learner to read it for; using the default.",
+                    key);
                 return defaultValue;
             }
             key = LearnerKey(key, owner);

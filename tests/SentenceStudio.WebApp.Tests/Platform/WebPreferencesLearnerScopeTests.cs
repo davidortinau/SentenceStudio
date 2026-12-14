@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Contracts;
 using SentenceStudio.Services;
@@ -53,7 +54,8 @@ public sealed class WebPreferencesLearnerScopeTests : IDisposable
     [Fact]
     public void HideChoices_WithNoLearner_IsNotSaved_AndReadsAsOff()
     {
-        var prefs = Quiz(Adapter());
+        var log = new RecordingLogger();
+        var prefs = Quiz(new WebPreferencesService(_path, _http, _circuit, log));
 
         SignIn(LearnerA);
         prefs.HideChoicesUntilRevealed = true;
@@ -61,6 +63,9 @@ public sealed class WebPreferencesLearnerScopeTests : IDisposable
         SignOut();
         prefs.HideChoicesUntilRevealed = true;
         Assert.False(prefs.HideChoicesUntilRevealed);
+        Assert.Contains(log.Warnings, w => w.StartsWith("WebPreferencesService.Set(", StringComparison.Ordinal));
+        Assert.Contains(log.Warnings, w => w.StartsWith("WebPreferencesService.Get(", StringComparison.Ordinal));
+        Assert.DoesNotContain(log.Warnings, w => w.Contains(LearnerA, StringComparison.Ordinal));
 
         SignIn(LearnerB);
         Assert.False(prefs.HideChoicesUntilRevealed);
@@ -113,5 +118,23 @@ public sealed class WebPreferencesLearnerScopeTests : IDisposable
         _circuit.Current = null;
         if (Directory.Exists(_directory))
             Directory.Delete(_directory, recursive: true);
+    }
+
+    private sealed class RecordingLogger : ILogger<WebPreferencesService>
+    {
+        public List<string> Warnings { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+            {
+                Warnings.Add(formatter(state, exception));
+            }
+        }
     }
 }
