@@ -32,6 +32,20 @@ public sealed class NativeQuizPromptSizeTests
         }
     }
 
+    // Issue 810: the prompt, options, feedback and answer field take the width-aware column,
+    // not a fixed 500 pt, so an iPad is not left with a phone-width column.
+    [Fact]
+    public void QuizQuestionColumn_UsesTheAdaptiveWidthNotAFixed500()
+    {
+        var source = Source("Views/Activities/QuizComponent.cs");
+        var start = source.IndexOf("private void Question(", StringComparison.Ordinal);
+        var end = source.IndexOf("private ActionButton Override(", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var column = source[start..end];
+        Assert.DoesNotMatch(@"MaxWidth = 500\b|\b500\)\);|, 500\)\)", column);
+        Assert.Contains("NativeAdaptiveLayout.QuizColumnWidth(", source);
+    }
+
     private static TextRole Role(string source, string pattern)
     {
         var match = Regex.Match(source, pattern);

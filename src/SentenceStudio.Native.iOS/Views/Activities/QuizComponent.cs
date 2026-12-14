@@ -345,6 +345,9 @@ internal sealed class QuizComponent(AppController controller) : Component
             padding: LayoutMetrics.LargeCardInset, maxWidth: 520);
     }
 
+    // Issue 810: 500 pt on a phone, 640 pt from 768 effective points (iPad).
+    private double QuizColumn => NativeAdaptiveLayout.QuizColumnWidth(Style.ViewportWidth, Style.TextScale);
+
     private static Surface Centered(string key, Element child, double maxWidth) => new(key)
     {
         Alignment = "center",
@@ -405,7 +408,7 @@ internal sealed class QuizComponent(AppController controller) : Component
                 : prompt.ShowPhoto ? "VocabQuiz_LookAndAnswer" : "VocabQuiz_ListenAndAnswer");
         items.Add(Centered(NativeAccess.QuizQuestion + ".frame",
             style.Text(NativeAccess.QuizQuestion, promptText, TextRole.QuizPrompt, AppTextTone.Primary),
-            500));
+            QuizColumn));
         var open = state.Phase is NativePhase.Ready or NativePhase.Feedback;
         var actions = new List<Element>();
         if (prompt.CanPlayPromptAudio)
@@ -503,14 +506,14 @@ internal sealed class QuizComponent(AppController controller) : Component
         if (state.Phase == NativePhase.Feedback && (!rowsReplaceFeedback || audioChoices) && !bannerGivesAnswer
             && state.CorrectAnswerAfterGrading is { Length: > 0 } correctAnswer)
             items.Add(Centered("native.quiz.correct-answer.frame", style.Text("native.quiz.correct-answer",
-                correctAnswer.Trim(), TextRole.Title2), 500));
+                correctAnswer.Trim(), TextRole.Title2), QuizColumn));
         if (state.Phase == NativePhase.Feedback && !rowsReplaceFeedback)
         {
             var kind = state.AnswerWasCorrect == true ? NativeMessageKind.Success : NativeMessageKind.Error;
             items.Add(Centered(NativeAccess.QuizFeedback + ".frame", style.AlertPanel(NativeAccess.QuizFeedback,
                 [style.Text(NativeAccess.QuizFeedback + ".text", FeedbackStatus(state), TextRole.DefaultBody,
                     color: style.AlertColors(kind).Text)], kind, compact: true,
-                centered: OperatingSystem.IsMacOS()), 500));
+                centered: OperatingSystem.IsMacOS()), QuizColumn));
         }
 
         if (state.Mode == "MultipleChoice" && !state.Choices.IsDefaultOrEmpty)
@@ -536,6 +539,10 @@ internal sealed class QuizComponent(AppController controller) : Component
                 "native.quiz.choices.reveal", Text("NativeVocabQuiz_ShowChoices"), "eye",
                 leadingSymbol: true, controller.RevealQuizChoices, !busy)));
         var rows = hidden ? new List<Element>() : items;
+        // Issue 810: four short text options at iPad width sit in a 2x2 grid; ids keep their order.
+        var grid = NativeAdaptiveLayout.QuizOptionsAsGrid(Style.ViewportWidth, Style.TextScale,
+            [.. state.Choices.Select(choice => choice.Text)], audioChoices);
+        var gridTiles = new List<Element>();
         for (var index = 0; index < state.Choices.Length; index++)
         {
             var optionIndex = index;
@@ -555,6 +562,11 @@ internal sealed class QuizComponent(AppController controller) : Component
                 hidden ? controller.RevealQuizChoices : () => controller.SelectQuizChoice(choice.Text), label,
                 index == 0 && state.Phase == NativePhase.Feedback && choicesShowResult
                     ? FeedbackStatus(state) : string.Empty, hidden);
+            if (grid)
+            {
+                gridTiles.Add(tile);
+                continue;
+            }
             if (!audioChoices || hidden)
             {
                 rows.Add(tile);
@@ -565,7 +577,7 @@ internal sealed class QuizComponent(AppController controller) : Component
                 Axis = "horizontal",
                 Spacing = LayoutMetrics.ItemGap,
                 FlexibleWidth = true,
-                MaxWidth = 500,
+                MaxWidth = QuizColumn,
                 FrameAlignment = "center",
                 Children =
                 [
@@ -582,6 +594,16 @@ internal sealed class QuizComponent(AppController controller) : Component
                 ],
             });
         }
+        for (var row = 0; row * 2 < gridTiles.Count; row++)
+            rows.Add(new Surface($"native.quiz.choices.grid.{row}")
+            {
+                Axis = "horizontal",
+                Spacing = LayoutMetrics.ItemGap,
+                FlexibleWidth = true,
+                MaxWidth = QuizColumn,
+                FrameAlignment = "center",
+                Children = [gridTiles[row * 2], gridTiles[row * 2 + 1]],
+            });
         if (hidden)
             items.Add(new Group("native.quiz.choices.hidden") { AccessibilityHidden = true, Children = rows.ToArray() });
     }
@@ -607,7 +629,7 @@ internal sealed class QuizComponent(AppController controller) : Component
             AccessibilityText = label,
             Announcement = announcement,
             FlexibleWidth = true,
-            MaxWidth = 500,
+            MaxWidth = QuizColumn,
             FrameAlignment = "center",
             MinHeight = LayoutMetrics.MinimumTouchHeight,
             PaddingTop = 16,
@@ -746,7 +768,7 @@ internal sealed class QuizComponent(AppController controller) : Component
                 displayed, controller.ChangeQuizAnswer,
                 correcting ? controller.SubmitQuizCorrection : controller.SubmitQuizText,
                 correcting || state.Phase == NativePhase.Ready && state.CanSubmit,
-                focused: false, focusChanged: _ => { })), 500));
+                focused: false, focusChanged: _ => { })), QuizColumn));
         if (state.Phase != NativePhase.Ready && !correcting)
             return;
         var submit = QuizPrimary(correcting ? "native.quiz.correction" : "native.quiz.submit",
