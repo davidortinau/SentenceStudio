@@ -4288,6 +4288,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Opening it shows the answer.
+        /// </summary>
+        internal static string Coach_WordList_AnswerHidden {
+            get {
+                return ResourceManager.GetString("Coach_WordList_AnswerHidden", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0}% mastery.
         /// </summary>
         internal static string Coach_WordList_Mastery {
@@ -4320,6 +4329,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Coach_WordList_PlanWeakest {
             get {
                 return ResourceManager.GetString("Coach_WordList_PlanWeakest", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open this word.
+        /// </summary>
+        internal static string Coach_WordList_Word {
+            get {
+                return ResourceManager.GetString("Coach_WordList_Word", resourceCulture);
             }
         }
 
@@ -5706,6 +5724,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Dashboard_NoVocabData {
             get {
                 return ResourceManager.GetString("Dashboard_NoVocabData", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your plan changed..
+        /// </summary>
+        internal static string Dashboard_PlanRegeneratedChanged {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanRegeneratedChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your plan is the same: it is built from the words due today, and it changes as you practice..
+        /// </summary>
+        internal static string Dashboard_PlanRegeneratedSame {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanRegeneratedSame", resourceCulture);
             }
         }
 

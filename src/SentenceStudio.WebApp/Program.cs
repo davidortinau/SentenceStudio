@@ -236,7 +236,12 @@ builder.Services.AddResilientOpenAIHttpClient();
 builder.Configuration["Settings:OpenAIKey"] = openAiApiKey;
 
 var aiEndpoint = builder.Configuration["AI:OpenAI:Endpoint"];
-if (!string.IsNullOrWhiteSpace(aiEndpoint))
+if (AiClientRegistration.UseStandIn(builder.Configuration, builder.Environment.EnvironmentName))
+{
+    // A session stack with no Azure sign-in (scripts/session-stack.sh); Development only.
+    builder.Services.AddStandInChatClients();
+}
+else if (!string.IsNullOrWhiteSpace(aiEndpoint))
 {
     // Default (fast) + keyed fast/reasoning chat clients via AzureOpenAIClient + Entra.
     var azureEndpoint = AiClientRegistration.AzureResourceEndpoint(builder.Configuration);

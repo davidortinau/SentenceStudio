@@ -295,6 +295,9 @@
         // then returns to the login form so the user can sign in with another account.
         CacheService.InvalidateAll();
 
+        // Evicted before the sign-out removes the active profile id the app state finds it by.
+        AppState.CurrentUserProfile = null;
+
         if (AuthStateProvider is IClientAuthStateNotifier nativeAuth)
         {
             await nativeAuth.LogOutAsync();
@@ -302,7 +305,6 @@
 
         Preferences.Set("app_is_authenticated", false);
         Preferences.Remove("active_profile_id");
-        AppState.CurrentUserProfile = null;
 
         var baseUri = NavManager.BaseUri;
         var isWeb = BlazorHostKind.IsWebHost(baseUri);

@@ -1298,6 +1298,35 @@ public sealed class NativeSamPresenterTests
     }
 
     [Fact]
+    public async Task FailedMemoryEditSaveKeepsTheTypedTextAndASavedOneClosesIt()
+    {
+        using var fixture = new NativeSliceFixture();
+        fixture.Activate(NativeSliceFixture.UserA);
+        var api = WriteEnabled();
+        api.ActiveMemories.Add(Memory("a-1", "Detailed explanations") with
+            { Status = Contracts.LearnerMemory.CoachMemoryStatus.Active });
+        var sam = Create(fixture, api);
+        await sam.LoadMemoryAsync();
+
+        sam.BeginMemoryEdit("a-1");
+        sam.SetMemoryEditText("Pass TOPIK II by June");
+        fixture.SetConnectivity(false);
+        await sam.SaveMemoryEditAsync();
+
+        Assert.Equal("a-1", sam.State.SafeMemory.EditingId);
+        Assert.Equal("Pass TOPIK II by June", sam.State.SafeMemory.EditText);
+        Assert.Equal("Coach_MemoryOffline", sam.State.SafeMemory.NoticeKey);
+        Assert.False(sam.State.SafeMemory.Busy);
+
+        fixture.SetConnectivity(true);
+        await sam.SaveMemoryEditAsync();
+
+        Assert.Null(sam.State.SafeMemory.EditingId);
+        Assert.Equal(string.Empty, sam.State.SafeMemory.EditText);
+        Assert.Equal("Coach_MemorySaved", sam.State.SafeMemory.NoticeKey);
+    }
+
+    [Fact]
     public async Task MemoryPanelHidesWhenUnavailableAndForgetAllRefreshes()
     {
         using var fixture = new NativeSliceFixture();
@@ -1777,6 +1806,17 @@ public sealed class NativeSamPresenterTests
                     if (fact is not null)
                         ActiveMemories.Add(fact with { Status = Contracts.LearnerMemory.CoachMemoryStatus.Active });
                     return Task.FromResult(fact);
+                }
+                case nameof(ICoachApiClient.EditMemoryAsync):
+                {
+                    Calls.Add((name, args));
+                    var factId = (string)args[0]!;
+                    var request = (Contracts.LearnerMemory.CoachMemoryEditRequest)args[1]!;
+                    var index = ActiveMemories.FindIndex(item => item.Id == factId);
+                    if (index < 0)
+                        return Task.FromResult<Contracts.LearnerMemory.CoachMemoryFactDto?>(null);
+                    ActiveMemories[index] = ActiveMemories[index] with { Value = request.Value };
+                    return Task.FromResult<Contracts.LearnerMemory.CoachMemoryFactDto?>(ActiveMemories[index]);
                 }
                 case nameof(ICoachApiClient.RejectMemoryAsync):
                     Calls.Add((name, args));

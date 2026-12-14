@@ -70,8 +70,8 @@ internal sealed class SkillsListComponent(AppController controller) : Component
             // Source BrowserPage.PageSearch: the system search field, one outline in every state.
             SearchEnabled = true,
             // Source BrowserPage.SingleColumn: a plain native List, its search in the bottom
-            // bar (at the top beside the sidebar) with the toolbar kept usable while searching.
-            SearchPlacement = SplitLayout.SearchPlacement(controller.IsRegularWidth),
+            // bar with the toolbar kept usable while searching.
+            SearchPlacement = "bottomBar",
             SearchKeepsToolbar = true,
             SearchText = state.Search,
             SearchPrompt = text("Common_Search"),

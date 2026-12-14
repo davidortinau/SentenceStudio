@@ -37,6 +37,35 @@ public sealed class NativeQuizSummaryFooterContractTests
         Assert.Contains("FillLight = (fill ?? AppColors.Page).Light", bar);
     }
 
+    // Issue 788: at accessibility text sizes the one-line row left the meaning a letter of
+    // width. The word and arrow keep a line, the meaning wraps by word beneath them; the
+    // ordinary sizes keep the single row.
+    [Fact]
+    public void QuizSummary_ResultRow_AtAccessibilityTextSizes_StacksTheMeaningUnderTheWord()
+    {
+        var rows = SourceSlice.Between(Summary(), "var results = state.Results", "items.Add(style.Card(NativeAccess.QuizSummary,");
+        var decision = SourceSlice.Between(rows, "Children = style.DynamicType", ": [statusSymbol");
+        Assert.Contains("style.DynamicType >= AccessibilityDynamicType", decision);
+        Assert.Contains("Children = [word, arrow]", decision);
+        Assert.Contains("meaning]", decision);
+        Assert.Contains("FlexibleWidth = true", decision);
+        Assert.Contains(": [statusSymbol, word, arrow, meaning]", rows);
+    }
+
+    // Issue 801: four stat columns in one row left each label a quarter of the width, and at
+    // accessibility text sizes "Correct" broke mid-word. Each stat takes its own line there; the
+    // ordinary sizes keep the row.
+    [Fact]
+    public void QuizSummary_Stats_AtAccessibilityTextSizes_StackSoEachLabelKeepsItsWidth()
+    {
+        var stats = SourceSlice.Between(Summary(), "Element[] stats", "if (state.NoWordsLeft)");
+        var decision = SourceSlice.Between(stats, "summary.Add(style.DynamicType", ": new HStack(\"native.quiz.summary.stats\")");
+        Assert.Contains("style.DynamicType >= AccessibilityDynamicType", decision);
+        Assert.Contains("new Surface(\"native.quiz.summary.stats\")", decision);
+        Assert.Contains("Children = stats", decision);
+        Assert.Contains(": new HStack(\"native.quiz.summary.stats\") { Children = stats }", stats);
+    }
+
     private static string Summary() => SourceSlice.Between(Source("Views/Activities/QuizComponent.cs"),
         "private Element? Summary(List<Element> items, NativeQuizState state)", "private Surface Statistic(");
 

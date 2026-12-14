@@ -592,8 +592,12 @@ public sealed class AndroidPackagingTests
             var exception = Assert.Single(rules.Descendants("domain-config"));
             Assert.Equal("true",
                 (string?)exception.Attribute("cleartextTrafficPermitted"));
-            Assert.Equal("10.0.2.2",
-                Assert.Single(exception.Elements("domain")).Value);
+            Assert.Equal(["10.0.2.2", "127.0.0.1", "localhost"],
+                exception.Elements("domain").Select(domain => domain.Value));
+            Assert.All(exception.Elements("domain"), domain =>
+                Assert.True(AndroidDebugHttp.IsAllowedHost(domain.Value)));
+            Assert.All(exception.Elements("domain"), domain =>
+                Assert.Null(domain.Attribute("includeSubdomains")));
             var project = XDocument.Load(Path.Combine(
                 HeadRoot, "SentenceStudio.Native.Android.csproj"));
             Assert.Contains(project.Descendants("AndroidResource"), resource =>

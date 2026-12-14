@@ -389,6 +389,52 @@ unattended end to end. The script's tests run it against stand-ins for Azure, th
 GitHub. If a step fails the reply says which, and each step is the script the runbook names,
 so it can be finished by hand.
 
+### The tools a session runs the app with
+
+The Captain, 2026-12-13: of the pull requests still at "Fix first" after both review passes,
+28 of 30 waited for a run of the app that the session could not make (no browser, no Android,
+no AI, no data on the test account). So a session now has:
+
+- **A browser:** Playwright (`playwright-core` in `/Users/Shared/sstudio-tools/node`) and its
+  headless Chromium (`/Users/Shared/sstudio-tools/ms-playwright`), both read-only to it.
+- **Android:** an SDK in `/Users/Shared/sstudio-tools/android-sdk` (an APFS clone of his),
+  the Ailoha Android files beside it, the JDK of this Mac, and an emulator of its own
+  (`SessionPhone`, in its `~/Library/Android/avd`, which the clean start keeps; it boots with
+  its data wiped). Its adb server is its own: port 5137, no USB, no looking for emulators by
+  port. `scripts/session-android.sh` does all of it. The folder is refreshed by hand: copy
+  again with `cp -cR` after an SDK or Playwright update, then `chmod -R go+rX,go-w`.
+- **The dev phones** (Pixel 8, Pixel 5, S24), through `scripts/phone-relay.py`, which runs as
+  his user (launchd agent `com.sentencestudio.phone-relay`, from the runner's checkout; it
+  starts again when that file changes). It takes, per phone, one session's lease and only:
+  install and start an APK of the session's own package
+  (`com.simplyprofound.sentencestudio.compose.session`), pin it, tap, swipe, type ASCII,
+  a few keys, a screenshot, the app's own log, the app's own Ailoha port (9234) forwarded,
+  and reversed to the phone only a port a process of the session user listens on (its
+  stack; never 5037 or 5081). Everything on the screen only while that app is pinned in
+  front and has the focus, checked again after each action: if another app came up, the
+  lease ends. The session builds the app, so the app is not trusted; what stays open is
+  what it shows on its own screen between two checks and what the keyboard shows. The
+  phones' serials are in `~/sstudio-feedback-check/phones.json` (`{"pixel8": "<serial>", ...}`),
+  not in the repository.
+  A phone given back (by the session, the runner as the session ends, or after 40 idle
+  minutes) has the app stopped, unpinned and removed; that is checked, and a give-back that
+  did not finish is tried again and said in the run's report. Every request is in
+  `~/sstudio-feedback-check/phone-relay.log`, and the requests a session had refused go in
+  the run's report as `PHONES:`.
+- **The fence:** an adb client can do anything to any phone the server holds, and his adb
+  server listens on port 5037 for every local user. `sudo scripts/lem-adb-fence.sh install`
+  puts a packet-filter rule (an anchor under `com.apple/`, so `/etc/pf.conf` is unchanged)
+  that refuses the session user's connections to that port, at every start of the Mac;
+  `scripts/lem-adb-fence.sh check` says whether it holds.
+- **His own use of a phone:** `scripts/phone-relay.py hold <phone> [minutes]` keeps sessions off
+  it (and ends a session's lease at its next request); `free <phone>` gives it back.
+  `status` says who has which.
+
+Not covered: Korean typed on a phone (the relay types ASCII; Ailoha's `ui fill` is the way,
+and on Android it has reported failure where it worked), the MAUI Android app on the phones
+(only the native app's session package is installed), and the native app on the Pixel 5 and
+S24 (API 34 and 35; it needs 36).
+
 ### While the SwiftUI bridge is rewritten
 
 The Captain has a separate job rewriting the SwiftUI bridge (2026-12-04). While the file

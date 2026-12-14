@@ -893,6 +893,14 @@
     <value>계획 다시 생성</value>
     <comment>Dashboard: regenerate plan menu item</comment>
   </data>
+  <data name="Dashboard_PlanRegeneratedSame" xml:space="preserve">
+    <value>계획이 그대로입니다. 오늘 복습할 단어로 만들어지며, 연습하면 달라집니다.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan came out the same</comment>
+  </data>
+  <data name="Dashboard_PlanRegeneratedChanged" xml:space="preserve">
+    <value>계획이 바뀌었습니다.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan changed</comment>
+  </data>
   <data name="Dashboard_NewUserTitle" xml:space="preserve">
     <value>언어 학습 여정을 시작하세요</value>
     <comment>Dashboard: new user hero title</comment>
@@ -7977,6 +7985,14 @@
   <data name="Coach_WordList_PlanWeakest" xml:space="preserve">
     <value>오늘의 계획에 있는 단어 (약한 순)</value>
     <comment>Sam: heading over the plan words Sam listed, lowest mastery first</comment>
+  </data>
+  <data name="Coach_WordList_Word" xml:space="preserve">
+    <value>이 단어 열기</value>
+    <comment>Sam: heading over the one word Sam read because the learner asked to open it; the row below opens the word's page</comment>
+  </data>
+  <data name="Coach_WordList_AnswerHidden" xml:space="preserve">
+    <value>열면 정답이 보여요</value>
+    <comment>Sam: under a word row whose meaning is left out because the learner's quiz or activity is hiding the answer; tapping the row opens the word's page, which shows it</comment>
   </data>
   <data name="Coach_WordList_Mastery" xml:space="preserve">
     <value>숙달도 {0}%</value>

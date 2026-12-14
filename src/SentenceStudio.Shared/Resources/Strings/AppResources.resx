@@ -917,6 +917,14 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Regenerate Plan</value>
     <comment>Dashboard: regenerate plan menu item</comment>
   </data>
+  <data name="Dashboard_PlanRegeneratedSame" xml:space="preserve">
+    <value>Your plan is the same: it is built from the words due today, and it changes as you practice.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan came out the same</comment>
+  </data>
+  <data name="Dashboard_PlanRegeneratedChanged" xml:space="preserve">
+    <value>Your plan changed.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan changed</comment>
+  </data>
   <data name="Dashboard_NewUserTitle" xml:space="preserve">
     <value>Start Your Language Journey</value>
     <comment>Dashboard: new user hero title</comment>
@@ -8397,6 +8405,14 @@ For example: {0} ...</value>
   <data name="Coach_WordList_PlanWeakest" xml:space="preserve">
     <value>Words in Today's Plan, weakest first</value>
     <comment>Sam: heading over the plan words Sam listed, lowest mastery first</comment>
+  </data>
+  <data name="Coach_WordList_Word" xml:space="preserve">
+    <value>Open this word</value>
+    <comment>Sam: heading over the one word Sam read because the learner asked to open it; the row below opens the word's page</comment>
+  </data>
+  <data name="Coach_WordList_AnswerHidden" xml:space="preserve">
+    <value>Opening it shows the answer</value>
+    <comment>Sam: under a word row whose meaning is left out because the learner's quiz or activity is hiding the answer; tapping the row opens the word's page, which shows it</comment>
   </data>
   <data name="Coach_WordList_Mastery" xml:space="preserve">
     <value>{0}% mastery</value>

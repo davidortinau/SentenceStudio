@@ -71,7 +71,12 @@ else if (string.IsNullOrWhiteSpace(builder.Configuration["Settings:OpenAIKey"]))
 }
 
 var aiEndpoint = builder.Configuration["AI:OpenAI:Endpoint"];
-if (!string.IsNullOrWhiteSpace(aiEndpoint))
+if (AiClientRegistration.UseStandIn(builder.Configuration, builder.Environment.EnvironmentName))
+{
+    // A session stack with no Azure sign-in (scripts/session-stack.sh); Development only.
+    builder.Services.AddStandInChatClients();
+}
+else if (!string.IsNullOrWhiteSpace(aiEndpoint))
 {
     // Resilient HttpClient for OpenAI — server defaults (AddServiceDefaults) provide
     // Polly retry/circuit-breaker via ConfigureHttpClientDefaults.

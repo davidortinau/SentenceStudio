@@ -53,12 +53,12 @@ public sealed class AndroidQuizMediaPolicyTests
     {
         Assert.True(AndroidQuizMediaPolicy.TryResolveRemotePhoto(
             "https://images.example.test/photo.jpg?signature=opaque",
-            ApiRoot, allowEmulatorHttp: true, out var publicUri));
+            ApiRoot, allowDebugHttp: true, out var publicUri));
         Assert.Equal("https", publicUri!.Scheme);
         Assert.True(AndroidQuizMediaPolicy.CanRequestWithoutOwnerToken(
             publicUri, ApiRoot));
         Assert.True(AndroidQuizMediaPolicy.TryResolveRemotePhoto(
-            "/api/media/photo.jpg", ApiRoot, allowEmulatorHttp: true,
+            "/api/media/photo.jpg", ApiRoot, allowDebugHttp: true,
             out var apiUri));
         Assert.Equal("http://10.0.2.2:5081/api/media/photo.jpg",
             apiUri!.AbsoluteUri);
@@ -83,14 +83,42 @@ public sealed class AndroidQuizMediaPolicyTests
     public void UnsafePhotoSourcesDoNotReachTheNetwork(string source)
     {
         Assert.False(AndroidQuizMediaPolicy.TryResolveRemotePhoto(
-            source, ApiRoot, allowEmulatorHttp: true, out _));
+            source, ApiRoot, allowDebugHttp: true, out _));
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1:52447/")]
+    [InlineData("http://localhost:52447/")]
+    public void APhoneOnUsbReachesTheApiOverItsLoopback(string root)
+    {
+        // adb reverse carries the phone's loopback to the Mac's local API.
+        var apiRoot = new Uri(root);
+        Assert.True(AndroidQuizMediaPolicy.TryResolveRemotePhoto(
+            "/api/media/photo.jpg", apiRoot, allowDebugHttp: true, out var uri));
+        Assert.Equal(apiRoot.Authority, uri!.Authority);
+        Assert.False(AndroidQuizMediaPolicy.TryResolveRemotePhoto(
+            "http://127.0.0.1:9999/photo.jpg", apiRoot, allowDebugHttp: true, out _));
+        Assert.False(AndroidQuizMediaPolicy.TryResolveRemotePhoto(
+            "/api/media/photo.jpg", apiRoot, allowDebugHttp: false, out _));
+    }
+
+    [Theory]
+    [InlineData("10.0.2.2", true)]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("localhost", true)]
+    [InlineData("192.168.2.21", false)]
+    [InlineData("example.test", false)]
+    [InlineData("localhost.example.test", false)]
+    public void OnlyTheEmulatorAliasAndLoopbackMayUseDebugHttp(string host, bool allowed)
+    {
+        Assert.Equal(allowed, AndroidDebugHttp.IsAllowedHost(host));
     }
 
     [Fact]
-    public void EmulatorCleartextIsDebugOnly()
+    public void DebugCleartextIsDebugOnly()
     {
         Assert.False(AndroidQuizMediaPolicy.TryResolveRemotePhoto(
-            "/api/media/photo.jpg", ApiRoot, allowEmulatorHttp: false, out _));
+            "/api/media/photo.jpg", ApiRoot, allowDebugHttp: false, out _));
     }
 
     [Theory]

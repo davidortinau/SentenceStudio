@@ -53,6 +53,12 @@ public sealed class MainActivity : ComponentActivity
         _microphonePermission = RegisterForActivityResult(
             new ActivityResultContracts.RequestPermission(), new MicrophonePermissionCallback(this));
         this.SetContent(_shell.Build);
+#if DEBUG
+        // A fix session's copy runs on the Captain's phones, where Google Password Manager
+        // would offer to save its test sign-in on a sheet showing his account.
+        if (AndroidServiceHost.IsSessionPackage(PackageName) && Window is { } window)
+            window.DecorView.ImportantForAutofill = ImportantForAutofill.NoExcludeDescendants;
+#endif
         _shell.Start();
     }
 

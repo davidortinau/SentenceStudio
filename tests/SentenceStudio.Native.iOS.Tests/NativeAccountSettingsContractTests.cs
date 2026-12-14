@@ -193,6 +193,21 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Fact]
+    public void QuizSettingsAndMinimalPairs_UseTheReadablePrimaryForTextAndTints()
+    {
+        // Save Preferences, Start Session and the pair glyphs are text or tints on dark Sketchy and
+        // Flatly surfaces: they take PrimaryText. A switch's tint and the swipe-action fill keep Primary.
+        var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
+        Assert.Contains("\"checkmark.circle\", string.Empty, AppColors.PrimaryText.Light, AppColors.PrimaryText.Dark,", quiz);
+        Assert.DoesNotContain("string.Empty, AppColors.Primary.Light, AppColors.Primary.Dark,", quiz);
+        var pairs = Source("Views/Activities/MinimalPairsComponents.cs");
+        Assert.DoesNotContain("controller.Appearance.Primary;", pairs);
+        Assert.Contains("controller.Appearance.PrimaryText;", pairs);
+        Assert.Contains("var primaryText = appearance.PrimaryText;", pairs);
+        Assert.Contains("primary.Light, primary.Dark,\n", pairs.Replace("\r\n", "\n"));
+    }
+
+    [Fact]
     public void SettingsFeedback_ShowsOnlyOnVoiceQuiz()
     {
         // Source SettingsView.cs:267-277: only the Voice & Quiz page shows the saved feedback.

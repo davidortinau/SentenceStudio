@@ -6,14 +6,19 @@
 #
 #   scripts/session-stack.sh up [--no-build]   builds the AppHost, starts the stack, waits for
 #                                              the API and the web app, prints their addresses
+#   scripts/session-stack.sh seed              gives e2e@test.local sample data (after up): a
+#                                              skill, a resource of ten Korean words, quiz answers
 #   scripts/session-stack.sh urls              prints API=<address> and WEBAPP=<address>
 #   scripts/session-stack.sh down              stops it and removes its containers and volumes
 #
 # Everything it needs that is a secret on the Captain's stack is made up here: the database
 # login, the token and feedback keys, and placeholders for the ElevenLabs key and the GitHub
-# token. So sign-in, plans, activities and sync work; voice does not, and neither does Sam or
-# any other AI feature, which needs an Azure sign-in this stack does not have. The local test
-# accounts are seeded (docs/local-dev-test-accounts.md); e2e@test.local is its admin.
+# token. So sign-in, plans, activities and sync work; voice does not. There is no Azure sign-in,
+# so the AI is a stand-in (AI__StandIn): Sam and every other AI feature answer at once with a
+# fixed text that starts "Stand-in reply", or with a filled-in instance of the type they asked
+# for. It shows the screens around an answer, never the quality of one. The local test accounts
+# are seeded (docs/local-dev-test-accounts.md); e2e@test.local is its admin and starts empty
+# until `seed`.
 #
 # It never runs `aspire stop --all` and never removes a container or a volume it did not make:
 # its two named volumes, and the containers that mount them. The stack's other containers end
@@ -94,6 +99,12 @@ up() {
   # Placeholders: nothing real is behind them, so voice and filing to GitHub do not work here.
   export Parameters__elevenlabskey=not-set-on-a-session-stack Parameters__githubpat=not-set-on-a-session-stack
   export Admin__Emails__0=e2e@test.local
+  # The stand-in AI and the sample-data route. The AppHost forwards both in a local run only,
+  # and the API, web app and workers refuse them outside Development.
+  export AI__StandIn=true DevSampleData__Enabled=true
+  # Sam for every account of this stack: the Development-only sentinel, set here because user
+  # secrets of the AppHost (the Captain's account has some) would otherwise name other profiles.
+  export Coach__AllowedUserProfileIds__0=__dev_all__
 
   within 20 docker volume ls -q 2>/dev/null | sort > "$STATE/volumes-before"
   say "starting the stack"
@@ -106,7 +117,52 @@ up() {
     within "$WAIT" aspire wait "$resource" --apphost "$APPHOST" > "$STATE/wait-$resource.log" 2>&1 \
       || { tail -3 "$STATE/wait-$resource.log" >&2; stop "$resource was not ready in $WAIT s; run $0 down to clear what was started."; }
   done
-  addresses || stop "the stack is up but its addresses could not be read (aspire describe)."
+  addresses > "$STATE/addresses" || stop "the stack is up but its addresses could not be read (aspire describe)."
+  cat "$STATE/addresses"
+}
+
+# Sample data for e2e@test.local, through the API of this stack and nothing else: the address
+# must be the one `up` recorded and still be what this worktree's AppHost serves, on this Mac.
+seed() {
+  local name="" recorded current api token result
+  [ -e "$STATE/name" ] && name="$(cat "$STATE/name")"
+  case "$name" in sstack-*) ;; *) stop "no stack of this worktree, started by $0, is up: run $0 up first." ;; esac
+  recorded="$(sed -n 's/^API=//p' "$STATE/addresses" 2>/dev/null)"
+  current="$(addresses | sed -n 's/^API=//p')"
+  [ -n "$recorded" ] || stop "up recorded no API address in $STATE; run $0 down, then up."
+  [ "$recorded" = "$current" ] || stop "the API this worktree serves ($current) is not the one up started ($recorded)."
+  api="$recorded"
+  case "$api" in
+    http://localhost:5081|http://localhost:5081/*|http://127.0.0.1:5081|http://127.0.0.1:5081/*) stop "$api is the Captain's stack." ;;
+    http://localhost:*|http://127.0.0.1:*) ;;
+    *) stop "$api is not an address on this Mac." ;;
+  esac
+  api="${api%/}"
+
+  token="$(curl -sS --max-time 30 -H 'Content-Type: application/json' \
+      -d '{"email":"e2e@test.local","password":"E2E1234!"}' "$api/api/auth/login" \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' 2>/dev/null)" \
+    || stop "e2e@test.local could not sign in at $api."
+  [ -n "$token" ] || stop "e2e@test.local could not sign in at $api."
+
+  result="$(curl -sS --max-time 60 -X POST -H "Authorization: Bearer $token" \
+      -w '\n%{http_code}' "$api/api/v1/dev/sample-data")" || stop "the sample-data request to $api failed."
+  case "$(printf '%s' "$result" | tail -1)" in
+    200) ;;
+    404) stop "$api has no sample-data route: the stack was started without DevSampleData__Enabled (run down, then up)." ;;
+    *) printf '%s\n' "$result" | sed '$d' >&2; stop "the sample-data request answered $(printf '%s' "$result" | tail -1)." ;;
+  esac
+  printf '%s' "$result" | sed '$d' | python3 -c '
+import json, sys
+r = json.load(sys.stdin)
+if r["alreadyPresent"]:
+    print("e2e@test.local already has the sample data (resource %s, %s); nothing added." % (r["resourceTitle"], r["resourceId"]))
+    sys.exit(0)
+print("Added to e2e@test.local:")
+print("  skill     %s (%s)" % (r["skillTitle"], r["skillId"]))
+print("  resource  %s (%s), a vocabulary list with a short dialogue" % (r["resourceTitle"], r["resourceId"]))
+print("  words     %d: %s" % (len(r["words"]), ", ".join(r["words"])))
+print("  answers   %d quiz answers on the first six words, two of them wrong" % r["answers"])'
 }
 
 down() {
@@ -141,6 +197,7 @@ down() {
 
 case "${1:-}" in
   up) shift; up "$@" ;;
+  seed) seed ;;
   urls) [ -e "$STATE/name" ] && addresses || stop "no stack of this worktree, started by $0, is up." ;;
   down) down ;;
   *) sed -n '2,/^set -uo pipefail/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//' >&2; exit 2 ;;

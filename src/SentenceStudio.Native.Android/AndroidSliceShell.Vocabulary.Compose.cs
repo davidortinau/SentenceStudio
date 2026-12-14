@@ -676,11 +676,14 @@ internal sealed partial class AndroidSliceShell
             });
 
         Add("terms", () => Card(palette, "native.vocabulary.edit.terms",
-            VocabularyTermsHeading(vocabulary, state, palette),
-            VocabularyTargetField(vocabulary, state, draft, palette),
-            WordField(vocabulary, "VocabWordEdit_NativeLanguageTerm", "VocabWordEdit_NativePlaceholder",
-                "native.vocabulary.edit.native", draft.NativeTerm, nameof(draft.NativeTerm),
-                editable, palette)));
+            new ComposableNode[]
+            {
+                VocabularyTermsHeading(vocabulary, state, palette),
+                VocabularyTargetField(vocabulary, state, draft, palette),
+                WordField(vocabulary, "VocabWordEdit_NativeLanguageTerm", "VocabWordEdit_NativePlaceholder",
+                    "native.vocabulary.edit.native", draft.NativeTerm, nameof(draft.NativeTerm),
+                    editable, palette),
+            }.Concat(VocabularyTranslationCheckRows(vocabulary, state, palette)).ToArray()));
         Add("encoding", () => VocabularyEncodingCard(vocabulary, state, detail, draft,
             editable, palette));
         // Source: Reference Sentences for an existing word (every word the editor opens).
