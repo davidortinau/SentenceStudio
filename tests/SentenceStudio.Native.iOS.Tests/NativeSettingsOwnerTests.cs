@@ -699,6 +699,26 @@ public sealed class NativeSettingsOwnerTests
     }
 
     [Fact]
+    public void TextOffWithAudioOnStaysOffWhenSettingsIsOpenedAgain()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        Assert.True(settings.State.Quiz!.AudioPrompt);
+        Assert.True(settings.Edit(draft => draft with { TextPrompt = false }));
+        settings.SaveQuiz();
+        Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
+        Assert.False(settings.State.Quiz!.TextPrompt);
+        Assert.False(fixture.Quiz.Read(OwnerA)!.UseTextPrompt);
+
+        settings.Close();
+        Assert.True(settings.Open(OwnerA));
+
+        Assert.False(settings.State.Quiz!.TextPrompt);
+        Assert.True(settings.State.Quiz.AudioPrompt);
+    }
+
+    [Fact]
     public void TheRestoredTextPromptIsAlsoSaidOverThePageTop_AndASavedNoticeIsNot()
     {
         using var fixture = new SettingsSqlite();
