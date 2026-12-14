@@ -517,6 +517,17 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
             Notify(VocabularyChanges.Form);
             return false;
         }
+        // The word already open and loaded (a Sam or plan row for it was tapped): reloading would
+        // replace the learner's draft with the saved word, so keep the draft and show the editor.
+        if (_formOpen && !_creating && !_formLoading
+            && string.Equals(id, _selectedWordId, StringComparison.Ordinal)
+            && _detail is { } open && string.Equals(open.Word.Id, id, StringComparison.Ordinal))
+        {
+            if (_editErrorKey == SaveBeforeOpeningAnotherKey)
+                _editErrorKey = null;
+            Notify(VocabularyChanges.Form);
+            return true;
+        }
         _selectedWordId = id;
         var generation = Interlocked.Increment(ref _formGeneration);
         ResetExamples();

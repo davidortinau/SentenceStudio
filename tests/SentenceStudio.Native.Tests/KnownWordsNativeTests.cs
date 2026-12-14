@@ -315,6 +315,28 @@ public sealed class KnownWordsNativeTests
     }
 
     [Fact]
+    public async Task OpeningTheWordAlreadyOpen_KeepsTheUnsavedEditsInTheDraft()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(UserA);
+        fixture.Activate(UserA);
+        var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
+        using var browser = new VocabularyBrowser(store, fixture.UserScope, fixture.Preferences,
+            new ScratchQuizMedia(), NullLogger<VocabularyBrowser>.Instance, key => key);
+        Assert.True(await browser.OpenAsync(UserA));
+        var first = fixture.WordId(UserA, 0);
+        Assert.True(await browser.OpenWordAsync(first));
+
+        browser.ChangeDraft(nameof(NativeVocabularyEditDraft.Language), "Japanese");
+        Assert.True(await browser.OpenWordAsync(first));
+
+        Assert.Equal("Japanese", browser.EditState.Draft!.Language);
+        Assert.True(browser.HasUnsavedEdits);
+        Assert.Null(browser.EditState.ErrorKey);
+        Assert.Equal(first, browser.EditState.Detail!.Word.Id);
+    }
+
+    [Fact]
     public async Task UnsavedEdits_BlockOpeningAnotherWord_UntilSavedOrDiscarded()
     {
         using var fixture = new NativeSliceFixture();
