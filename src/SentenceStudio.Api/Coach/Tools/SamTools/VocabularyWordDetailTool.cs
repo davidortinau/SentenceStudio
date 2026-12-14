@@ -104,8 +104,9 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
 
         try
         {
-            // Ownership runs through progress, so a word the learner has never met is unreachable
-            // by guessing its identifier.
+            // Ownership is the word's own owner, so another learner's identifier is unreachable by
+            // guessing; a word the learner owns but never practised has no progress row and is
+            // still read (issue 804).
             var row = await _vocabulary.GetTrackedWordAsync(userId, wordId, ct);
 
             if (row is null)
@@ -131,7 +132,7 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
                 Lemma: row.Lemma is null ? null : SanitizeMetadata(row.Lemma, MaxTermLength),
                 Language: row.Language is null ? null : SanitizeMetadata(row.Language, 40),
                 Tags: SplitTags(row.Tags),
-                MasteryScore: Math.Round(row.MasteryScore, 3),
+                MasteryScore: hasProgress ? Math.Round(row.MasteryScore, 3) : null,
                 DaysSinceLastPractice: row.LastPracticedAt is { } lp
                     ? Math.Max(0, (int)(_dates.UtcNow.Date - lp.Date).TotalDays)
                     : null,
@@ -149,12 +150,11 @@ public sealed class VocabularyWordDetailTool : CoachToolBase
                     // learner named one, which makes the disclosure explicit and auditable rather
                     // than incidental to a browse.
                     Filters = CoachScopeFilters.OwnerScoped
-                        | CoachScopeFilters.ProgressRowExists
                         | CoachScopeFilters.SingleIdentifier,
                     AsOfUtc = _dates.UtcNow,
                     ReturnedCount = 1,
                     DefinitionCode = CoachScopeDefinition.TrackedVocabularyDetail,
-                    MinimumEvidence = CoachScopeMinimumEvidence.ProgressRowRequired,
+                    MinimumEvidence = CoachScopeMinimumEvidence.None,
                     TieBreak = CoachScopeTieBreak.NotApplicable,
                     ClockBasis = CoachScopeClockBasis.ServerUtcInstant,
                     ReferenceMode = CoachScopeReferenceMode.AsOfInstant
