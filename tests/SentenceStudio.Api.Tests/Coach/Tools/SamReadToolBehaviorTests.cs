@@ -109,7 +109,7 @@ public class SamReadToolBehaviorTests
     {
         using var fixture = new CoachToolTestFixture();
         fixture.SeedProfile(CoachToolTestFixture.UserA);
-        fixture.SeedProfile(CoachToolTestFixture.UserB, email: "other@example.com");
+        fixture.SeedProfile(CoachToolTestFixture.UserB, email: CoachToolTestFixture.UserB);
         var word = fixture.SeedWord("비밀", "secret", owner: CoachToolTestFixture.UserB);
         fixture.Scope.CurrentUserProfileId = CoachToolTestFixture.UserA;
 
