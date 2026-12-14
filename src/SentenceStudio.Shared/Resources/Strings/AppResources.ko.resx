@@ -949,6 +949,10 @@
     <value>스타터 자료를 만드는 중 문제가 발생했습니다. 다시 시도해 주세요.</value>
     <comment>Dashboard: starter generic error</comment>
   </data>
+  <data name="Dashboard_StarterUnavailable" xml:space="preserve">
+    <value>아직 {0} 스타터 팩이 없습니다. “자료 추가”를 눌러 직접 만들어 보세요.</value>
+    <comment>Dashboard: no starter pack for the learner's target language. {0}=language</comment>
+  </data>
   <data name="Dashboard_DayStreak" xml:space="preserve">
     <value>{0}일 연속</value>
     <comment>Dashboard: current streak badge. {0}=days</comment>

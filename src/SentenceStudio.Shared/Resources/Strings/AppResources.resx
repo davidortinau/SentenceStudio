@@ -973,6 +973,10 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Something went wrong creating the starter resource. Please try again.</value>
     <comment>Dashboard: starter generic error</comment>
   </data>
+  <data name="Dashboard_StarterUnavailable" xml:space="preserve">
+    <value>There is no starter pack for {0} yet. Choose “Add a Resource” to create your own.</value>
+    <comment>Dashboard: no starter pack for the learner's target language. {0}=language</comment>
+  </data>
   <data name="Dashboard_DayStreak" xml:space="preserve">
     <value>{0} day streak</value>
     <comment>Dashboard: current streak badge. {0}=days</comment>
