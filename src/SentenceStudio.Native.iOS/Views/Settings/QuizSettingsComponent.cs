@@ -216,8 +216,8 @@ internal sealed class QuizSettingsComponent(
         new($"native.settings.quiz.{key}")
         {
             SystemFont = true,
-            TintLight = AppColors.Primary.Light,
-            TintDark = AppColors.Primary.Dark,
+            TintLight = AppColors.SwitchTrack.Light,
+            TintDark = AppColors.SwitchTrack.Dark,
             Title = text(titleKey), IsOn = isOn,
             Changed = value => quizChanged(change(value)),
         };

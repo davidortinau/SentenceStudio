@@ -188,8 +188,8 @@ internal static class DashboardChooseOwn
                 rows.Add(new Toggle(key)
                 {
                     Title = option.Title,
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.SwitchTrack.Light,
+                    TintDark = AppColors.SwitchTrack.Dark,
                     IsOn = chosen,
                     AccessibilityText = option.Title,
                     Changed = isOn =>

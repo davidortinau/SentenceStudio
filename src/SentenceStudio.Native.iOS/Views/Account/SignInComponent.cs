@@ -41,8 +41,8 @@ internal sealed class SignInComponent(
                 new Toggle(NativeAccess.RememberMe)
                 {
                     SystemFont = true,
-                    TintLight = AppColors.Primary.Light,
-                    TintDark = AppColors.Primary.Dark,
+                    TintLight = AppColors.SwitchTrack.Light,
+                    TintDark = AppColors.SwitchTrack.Dark,
                     Title = text(NativeText.RememberMe),
                     IsOn = controller.RememberMe,
                     IsEnabled = enabled,

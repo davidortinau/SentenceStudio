@@ -161,14 +161,33 @@ public sealed class NativeAccountSettingsContractTests
     {
         // Source NativeForm.cs:83-88, 104-121, 169-174 (Choice and Switch) and QuizSettingsView.cs:31,48.
         var signIn = SourceSlice.From(Source("Views/Account/SignInComponent.cs"), "new Toggle(NativeAccess.RememberMe)");
-        Assert.Contains("TintLight = AppColors.Primary.Light,", SourceSlice.Between(signIn, "{", "Changed ="));
+        Assert.Contains("TintLight = AppColors.SwitchTrack.Light,", SourceSlice.Between(signIn, "{", "Changed ="));
         var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
         // A menu's value is text on the surface, so it takes the readable primary; a switch's tint is a fill.
         foreach (var start in new[] { "new Picker(\"native.settings.quiz.voice-language\")",
             "new Picker(\"native.settings.quiz.voice\")" })
             Assert.Contains("TintLight = AppColors.PrimaryText.Light,", SourceSlice.Between(SourceSlice.From(quiz, start), "{", "Changed ="));
-        Assert.Contains("TintLight = AppColors.Primary.Light,",
-            SourceSlice.Between(SourceSlice.From(quiz, "private Toggle Switch("), "{", "Changed ="));
+        // A switch's on-track is a fill, but the fill primary of dark Sketchy and Flatly is nearly the dark
+        // card, so an on switch looked fainter than an off one: it takes the readable primary in dark mode.
+        var switchSlice = SourceSlice.Between(SourceSlice.From(quiz, "private Toggle Switch("), "{", "Changed =");
+        Assert.Contains("TintLight = AppColors.SwitchTrack.Light,", switchSlice);
+        Assert.Contains("TintDark = AppColors.SwitchTrack.Dark,", switchSlice);
+        Assert.Contains("SwitchTrack = new(appearance.Primary.Light, appearance.PrimaryText.Dark);",
+            Source("Controls/AppCompositions.cs"));
+        // No switch anywhere tints its track with the fill primary.
+        foreach (var file in new[] { "Views/Settings/QuizSettingsComponent.cs", "Views/Account/SignInComponent.cs",
+            "Views/Library/ImportContentComponent.cs", "Views/Library/YouTubeImportComponent.cs",
+            "Views/Library/YouTubeChannelComponent.cs", "Views/Dashboard/DashboardChooseOwn.cs" })
+        {
+            var text = Source(file);
+            for (var at = text.IndexOf("Toggle", StringComparison.Ordinal); at >= 0;
+                at = text.IndexOf("Toggle", at + 1, StringComparison.Ordinal))
+            {
+                var end = text.IndexOf("Changed =", at, StringComparison.Ordinal);
+                var block = end < 0 ? string.Empty : text[at..end];
+                Assert.DoesNotContain("AppColors.Primary.", block);
+            }
+        }
         // Source QuizSettingsView.cs:58-68: the segmented direction picker has no tint.
         var direction = SourceSlice.From(quiz, "new Picker(\"native.settings.quiz.direction\")");
         Assert.DoesNotContain("TintLight", SourceSlice.Between(direction, "{", "Changed ="));
