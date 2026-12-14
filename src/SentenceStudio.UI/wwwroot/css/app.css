@@ -727,6 +727,17 @@ h3:focus,
     -webkit-touch-callout: none;
 }
 
+/* Issue 791: Hide answer choices. The group is clickable to reveal; its buttons are disabled. */
+.quiz-choices-hidden {
+    filter: blur(8px);
+    cursor: pointer;
+    user-select: none;
+}
+
+.quiz-choices-hidden .btn {
+    pointer-events: none;
+}
+
 .btn.btn-outline-secondary.quiz-choice-btn:hover,
 .btn.btn-outline-secondary.quiz-choice-btn:active,
 .btn.btn-outline-secondary.quiz-choice-btn:focus,
