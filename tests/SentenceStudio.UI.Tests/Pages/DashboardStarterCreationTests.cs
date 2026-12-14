@@ -67,6 +67,28 @@ public sealed class DashboardStarterCreationTests
     }
 
     [Fact]
+    public async Task CreateStarter_WhenTheResourceCannotBeSaved_LeavesNoWordsAndWelcomeComesBack()
+    {
+        await using var fixture = await CreateFixtureAsync("Korean");
+        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER refuse_resource BEFORE INSERT ON LearningResource " +
+                "BEGIN SELECT RAISE(ABORT, 'resource save refused'); END;");
+        }
+
+        await fixture.Renderer.InvokeAsync(page, "CreateStarterResourceAsync");
+
+        (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty("a failed save leaves none of the twenty words behind");
+        (await fixture.RowsAsync<LearningResource>()).Should().BeEmpty();
+        Members.Get<string?>(page, "starterError").Should().Be(Text["Dashboard_StarterGenericError"]);
+
+        var (_, reloaded) = await fixture.Renderer.RenderAsync<IndexPage>();
+        Members.Get<bool>(reloaded, "isNewUser").Should().BeTrue("Welcome shows again after a reload");
+    }
+
+    [Fact]
     public async Task CreateStarter_WithoutATargetLanguage_GoesToOnboardingWithoutSavingAnything()
     {
         await using var fixture = await CreateFixtureAsync("");

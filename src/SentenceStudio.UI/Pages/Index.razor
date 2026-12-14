@@ -873,25 +873,26 @@ else
                 await SkillRepo.SaveAsync(skill);
             }
 
-            // 2. Create vocabulary words
-            foreach (var word in starterWords)
-            {
-                await ResourceRepo.SaveWordAsync(word);
-            }
-
-            // 3. Create the learning resource and associate vocab
+            // 2. Save the resource and its words in one transaction: a failure leaves nothing, so
+            // the learner is not left with words that hide Welcome and no starter pack.
             var resource = new LearningResource
             {
                 Title = $"{targetLang} Starter Pack",
                 Description = $"Common everyday {targetLang} words to get you started",
                 MediaType = "Vocabulary List",
                 Language = targetLang,
-                Tags = $"starter,beginner,{targetLang.ToLowerInvariant()}",
-                Vocabulary = starterWords
+                Tags = $"starter,beginner,{targetLang.ToLowerInvariant()}"
             };
 
-            var savedId = await ResourceRepo.SaveResourceAsync(resource);
-            if (string.IsNullOrEmpty(savedId))
+            var created = await ResourceRepo.CreateOwnedResourceWithVocabularyAsync(
+                resource, starterWords, profile!.Id);
+            if (created.Status == ResourceCreationStatus.AlreadyExists)
+            {
+                starterError = Localize["Dashboard_StarterAlreadyExists"];
+                isNewUser = false;
+                return;
+            }
+            if (created.Status != ResourceCreationStatus.Success)
             {
                 starterError = Localize["Dashboard_StarterCreateFailed"];
                 return;
