@@ -9,7 +9,7 @@ namespace SentenceStudio.Native.Features.Settings;
 internal sealed record LearningModeState(LearningMode? Mode, bool Saving, string? ErrorKey);
 
 /// <summary>
-/// Settings > Learning mode (docs/known-words-plan.md, Captain 2026-11-14): Learner-led or
+/// Settings > Learning mode (docs/known-words-plan.md): Learner-led or
 /// Practice-led. Native profile sync is download-only, so a change goes to the owner-checked
 /// profile API first and is kept on the device only once the server accepted it. Changing the
 /// mode saves the setting and nothing else: no word or mark is rewritten.

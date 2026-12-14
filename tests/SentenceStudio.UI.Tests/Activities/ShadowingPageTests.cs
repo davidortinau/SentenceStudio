@@ -61,6 +61,18 @@ public sealed class ShadowingPageTests
     }
 
     [Fact]
+    public async Task AClipThatStartsByItself_InTheBrowser_MovesThePlayHead()
+    {
+        await using var harness = await OpenAsync(browser: true);
+
+        // What loading a sentence and tapping Next or Previous end in: no touch of Play.
+        await harness.DispatchAsync("GenerateAudioForCurrent");
+
+        harness.Get<bool>("isAudioPlaying").Should().BeTrue();
+        await harness.WaitUntilAsync(() => harness.Get<double>("playbackPosition") > 0);
+    }
+
+    [Fact]
     public async Task WaveformTap_SeeksTheDevicePlayerToTheTappedPosition()
     {
         await using var harness = await OpenAsync(browser: false);

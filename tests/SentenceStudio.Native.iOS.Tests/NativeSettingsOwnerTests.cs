@@ -582,6 +582,138 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
     }
 
+    [Theory]
+    [InlineData("vocab_quiz_autoplay_vocab", "Toggles")]
+    [InlineData("vocab_quiz_hide_choices_until_revealed", "Toggles")]
+    [InlineData("vocab_quiz_use_audio_prompt", "Modalities")]
+    [InlineData("vocab_quiz_auto_advance_duration", "Save")]
+    public void AFailedStoreIsShownInTheSectionOfTheControlThatChanged(string key, string placeName)
+    {
+        // Issue 615: the page is long, so the failure belongs beside the control the learner is on.
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        fixture.Preferences.DropKey = key;
+
+        Assert.True(settings.Edit(draft => key switch
+        {
+            "vocab_quiz_autoplay_vocab" => draft with { AutoplayAudio = !draft.AutoplayAudio },
+            "vocab_quiz_hide_choices_until_revealed" => draft with { HideChoices = !draft.HideChoices },
+            "vocab_quiz_use_audio_prompt" => draft with { AudioPrompt = !draft.AudioPrompt },
+            _ => draft with { AutoAdvanceSeconds = draft.AutoAdvanceSeconds == 4 ? 6 : 4 },
+        }));
+
+        var place = Enum.Parse<SettingsFeedbackPlace>(placeName);
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        foreach (var each in Enum.GetValues<SettingsFeedbackPlace>())
+            Assert.Equal(each == place, settings.State.HasFeedbackAt(each));
+    }
+
+    [Fact]
+    public void AFailedSavePreferencesIsShownBesideTheSaveButtonNotAtThePagesTop()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
+        Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
+
+        settings.SaveQuiz();
+
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Save));
+        Assert.False(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
+    }
+
+    [Fact]
+    public void TheRestoredTextPromptAndTheSavedNoticeAreShownWhereTheLearnerActed()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        Assert.True(settings.Edit(draft => draft with {
+            TextPrompt = false, AudioPrompt = false, PhotoPrompt = false
+        }));
+        Assert.Equal("Settings_ModalityRequired", settings.State.FeedbackKey);
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Modalities));
+
+        settings.SaveQuiz();
+
+        Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Save));
+    }
+
+    [Fact]
+    public void AFailedStoreIsAlsoSaidOverThePageTop_UntilARetryWorksOrItIsClosed()
+    {
+        // Issue 615: at large text sizes the row beside the control can be below the screen's
+        // edge, so the failure is also a notice over the top that the page always shows.
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        Assert.Null(settings.State.Notice);
+        fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
+
+        Assert.True(settings.Edit(draft => draft with { AutoplayAudio = !draft.AutoplayAudio }));
+        var first = settings.State.Notice;
+        Assert.NotNull(first);
+        Assert.Equal(NativeMessageKind.Error, first.Kind);
+        Assert.Equal(NativeText.SaveFailed, first.Key);
+
+        // A retry that fails again says it again, as a new notice.
+        settings.SaveQuiz();
+        var second = settings.State.Notice;
+        Assert.NotNull(second);
+        Assert.NotEqual(first.Id, second.Id);
+        settings.DismissNotice(first.Id);
+        Assert.Same(second, settings.State.Notice);
+        settings.DismissNotice(second.Id);
+        Assert.Null(settings.State.Notice);
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+
+        settings.SaveQuiz();
+        Assert.NotNull(settings.State.Notice);
+        fixture.Preferences.DropKey = null;
+        settings.SaveQuiz();
+        Assert.Null(settings.State.Notice);
+        Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
+    }
+
+    [Fact]
+    public void ASwitchFailure_StaysBesideTheSwitches_AfterItsToastIsClosed()
+    {
+        // Issue 615 review: the toast goes after a few seconds; the switch still shows a value the
+        // store does not hold, so the row beside the switches must still say why.
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        fixture.Preferences.DropKey = "vocab_quiz_hide_choices_until_revealed";
+        Assert.True(settings.Edit(draft => draft with { HideChoices = !draft.HideChoices }));
+
+        settings.DismissNotice(settings.State.Notice!.Id);
+
+        Assert.Null(settings.State.Notice);
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
+    }
+
+    [Fact]
+    public void TheRestoredTextPromptIsAlsoSaidOverThePageTop_AndASavedNoticeIsNot()
+    {
+        using var fixture = new SettingsSqlite();
+        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        Assert.True(settings.Open(OwnerA));
+        Assert.True(settings.Edit(draft => draft with {
+            TextPrompt = false, AudioPrompt = false, PhotoPrompt = false
+        }));
+
+        Assert.Equal(NativeMessageKind.Warning, settings.State.Notice?.Kind);
+        Assert.Equal("Settings_ModalityRequired", settings.State.Notice?.Key);
+        settings.SaveQuiz();
+        Assert.Null(settings.State.Notice);
+    }
+
     [Fact]
     public void ExistingAllOffSafeguardSavesTextInsteadOfAValuelessPrompt()
     {

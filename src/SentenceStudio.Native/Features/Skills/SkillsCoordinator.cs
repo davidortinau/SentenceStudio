@@ -534,8 +534,8 @@ internal sealed class SkillsCoordinator : IDisposable
     }
 
     /// <summary>
-    /// The toolbar's Show choice: the learner's skills or the archived ones (Captain
-    /// 2026-11-12: swipe Archive and Restore on skills; collections live in the list's menu).
+    /// The toolbar's Show choice: the learner's skills or the archived ones
+    /// (swipe Archive and Restore on skills; collections live in the list's menu).
     /// </summary>
     internal async Task ShowArchivedAsync(bool archived)
     {

@@ -4261,6 +4261,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Nothing was changed: “{0}” was already in {1}, so it stays there..
+        /// </summary>
+        internal static string Coach_VocabularyEntryUndo_NothingChanged {
+            get {
+                return ResourceManager.GetString("Coach_VocabularyEntryUndo_NothingChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to “{0}” stays in your vocabulary..
         /// </summary>
         internal static string Coach_VocabularyRemoval_Kept {
@@ -4275,6 +4284,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Coach_VocabularyRemoval_Unlinked {
             get {
                 return ResourceManager.GetString("Coach_VocabularyRemoval_Unlinked", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Opening it shows the answer.
+        /// </summary>
+        internal static string Coach_WordList_AnswerHidden {
+            get {
+                return ResourceManager.GetString("Coach_WordList_AnswerHidden", resourceCulture);
             }
         }
 
@@ -4311,6 +4329,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Coach_WordList_PlanWeakest {
             get {
                 return ResourceManager.GetString("Coach_WordList_PlanWeakest", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open this word.
+        /// </summary>
+        internal static string Coach_WordList_Word {
+            get {
+                return ResourceManager.GetString("Coach_WordList_Word", resourceCulture);
             }
         }
 
@@ -5697,6 +5724,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Dashboard_NoVocabData {
             get {
                 return ResourceManager.GetString("Dashboard_NoVocabData", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your plan changed..
+        /// </summary>
+        internal static string Dashboard_PlanRegeneratedChanged {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanRegeneratedChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your plan is the same: it is built from the words due today, and it changes as you practice..
+        /// </summary>
+        internal static string Dashboard_PlanRegeneratedSame {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanRegeneratedSame", resourceCulture);
             }
         }
 
@@ -11245,6 +11290,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Show answers.
+        /// </summary>
+        internal static string NativeVocabQuiz_ShowChoices {
+            get {
+                return ResourceManager.GetString("NativeVocabQuiz_ShowChoices", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Show image.
         /// </summary>
         internal static string NativeVocabQuiz_ShowImage {
@@ -14994,6 +15048,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Settings_HarvestSentencesSuccess {
             get {
                 return ResourceManager.GetString("Settings_HarvestSentencesSuccess", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hide answer choices until I tap Show answers.
+        /// </summary>
+        internal static string Settings_HideQuizChoices {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoices", resourceCulture);
             }
         }
 

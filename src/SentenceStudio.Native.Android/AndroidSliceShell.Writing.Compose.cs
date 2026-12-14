@@ -262,7 +262,9 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.TestTag(NativeWritingAccess.Shuffle)
                 .Semantics(semantics => semantics.ContentDescription(shuffleLabel)),
         };
-        shuffle.Add(new Icon(Icons.Default.Refresh, shuffleLabel)
+        // A shuffle icon, as iOS ("shuffle") and the web page (bi-shuffle) draw: a refresh icon
+        // reads as reload. The core Material icon set has none, so it is the head's own vector.
+        shuffle.Add(new Icon(Resource.Drawable.ic_shuffle, shuffleLabel)
         {
             Modifier = Modifier.Size(24),
             Tint = palette.Text,

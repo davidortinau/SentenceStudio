@@ -60,7 +60,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         _learningMode = new LearningModeComponent(controller);
         _about = new AboutComponent(controller);
         _quiz = new QuizSettingsComponent(() => controller.Style, () => controller.Settings, AppController.Text,
-            controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz);
+            controller.SelectVoiceLanguage, controller.EditQuiz, controller.SaveQuiz,
+            controller.DismissSettingsNotice);
         _appearance = new AppearanceComponent(() => controller.Style, () => controller.Settings,
             AppController.Text, controller.SelectTheme, controller.SelectMode,
             controller.SetFontScale);
@@ -307,7 +308,9 @@ internal sealed class AppRootComponent : Component, IDisposable
         var shown = page is null ? 0 : child is null ? 1 : 2;
         return new NavigationStack("native.study.stack")
         {
-            Children = [ChooseOwnSheet(StudyToolbar(DashboardSections.Page(_controller, title)))],
+            Children = [ChooseOwnSheet(_controller.Style.MessageToast("native.dashboard.toast",
+                _controller.DashboardPlanToast, _controller.CloseDashboardPlanToast,
+                StudyToolbar(DashboardSections.Page(_controller, title))))],
             Path = page is null ? [] : child is null ? [page] : [page, child],
             // A refused pop (a save failure keeps the quiz open) keeps the page in the path,
             // and the next render shows it again.
@@ -424,8 +427,8 @@ internal sealed class AppRootComponent : Component, IDisposable
             {
                 Title = title,
                 Symbol = symbol,
-                TintLight = AppColors.Primary.Light,
-                TintDark = AppColors.Primary.Dark,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
                 IsEnabled = enabled,
                 Action = action,
             },
@@ -789,8 +792,8 @@ internal sealed class AppRootComponent : Component, IDisposable
                             Title = text(_libraryFullScreen ? "Library_ExitFullScreen" : "Library_FullScreen"),
                             Symbol = _libraryFullScreen
                                 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                            TintLight = AppColors.Primary.Light,
-                            TintDark = AppColors.Primary.Dark,
+                            TintLight = AppColors.PrimaryText.Light,
+                            TintDark = AppColors.PrimaryText.Dark,
                             Action = () =>
                             {
                                 _libraryFullScreen = !_libraryFullScreen;
@@ -933,7 +936,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                     lineLimit: 1)],
             });
         children.Add(selected
-            ? AppStyle.Glyph(id + ".chevron", "checkmark", AppColors.Primary, 15)
+            ? AppStyle.Glyph(id + ".chevron", "checkmark", AppColors.PrimaryText, 15)
             : AppStyle.Glyph(id + ".chevron", "chevron.right", AppColors.Secondary, 13));
         return new ActionButton(id)
         {
@@ -1084,7 +1087,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                 Spacing = 12,
                 Children =
                 [
-                    AppStyle.Glyph(id + ".icon", "person.crop.circle.fill", AppColors.Primary, 40),
+                    AppStyle.Glyph(id + ".icon", "person.crop.circle.fill", AppColors.PrimaryText, 40),
                     new Surface(id + ".textbox")
                     {
                         Alignment = "leading",
@@ -1094,7 +1097,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                     },
                     new Spacer(id + ".spacer"),
                     selected
-                        ? AppStyle.Glyph(id + ".chevron", "checkmark", AppColors.Primary, 15)
+                        ? AppStyle.Glyph(id + ".chevron", "checkmark", AppColors.PrimaryText, 15)
                         : AppStyle.Glyph(id + ".chevron", "chevron.right", AppColors.Secondary, 13),
                 ],
             }],

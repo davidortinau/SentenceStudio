@@ -917,6 +917,14 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Regenerate Plan</value>
     <comment>Dashboard: regenerate plan menu item</comment>
   </data>
+  <data name="Dashboard_PlanRegeneratedSame" xml:space="preserve">
+    <value>Your plan is the same: it is built from the words due today, and it changes as you practice.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan came out the same</comment>
+  </data>
+  <data name="Dashboard_PlanRegeneratedChanged" xml:space="preserve">
+    <value>Your plan changed.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan changed</comment>
+  </data>
   <data name="Dashboard_NewUserTitle" xml:space="preserve">
     <value>Start Your Language Journey</value>
     <comment>Dashboard: new user hero title</comment>
@@ -3350,6 +3358,14 @@ For example: {0} ...</value>
   <data name="Settings_ShowMnemonics" xml:space="preserve">
     <value>Show Mnemonics</value>
     <comment>Switch label</comment>
+  </data>
+  <data name="Settings_HideQuizChoices" xml:space="preserve">
+    <value>Hide answer choices until I tap Show answers</value>
+    <comment>Switch label (issue 757)</comment>
+  </data>
+  <data name="NativeVocabQuiz_ShowChoices" xml:space="preserve">
+    <value>Show answers</value>
+    <comment>Button that reveals hidden multiple-choice options (issue 757)</comment>
   </data>
   <data name="Settings_SavePreferences" xml:space="preserve">
     <value>Save Preferences</value>
@@ -7952,6 +7968,10 @@ For example: {0} ...</value>
     <value>Removed “{0}” from your resources. It stays in your vocabulary.</value>
     <comment>Sam's remove-word reply when the delete keeps the learner's word (another learner's data or a Minimal Pairs answer uses it): it was unlinked from the learner's resources only (B85). {0} is the word.</comment>
   </data>
+  <data name="Coach_VocabularyEntryUndo_NothingChanged" xml:space="preserve">
+    <value>Nothing was changed: “{0}” was already in {1}, so it stays there.</value>
+    <comment>Sam's receipt when the learner undoes an add of a word that was already in the resource before Sam acted: undo leaves the learner's own link alone. {0} is the word, {1} the resource title.</comment>
+  </data>
   <data name="Coach_VocabularyRemoval_Kept" xml:space="preserve">
     <value>“{0}” stays in your vocabulary.</value>
     <comment>Sam's remove-word reply when the delete keeps the learner's word and none of their resources linked it, so nothing changed (B85). {0} is the word.</comment>
@@ -8388,6 +8408,14 @@ For example: {0} ...</value>
   <data name="Coach_WordList_PlanWeakest" xml:space="preserve">
     <value>Words in Today's Plan, weakest first</value>
     <comment>Sam: heading over the plan words Sam listed, lowest mastery first</comment>
+  </data>
+  <data name="Coach_WordList_Word" xml:space="preserve">
+    <value>Open this word</value>
+    <comment>Sam: heading over the one word Sam read because the learner asked to open it; the row below opens the word's page</comment>
+  </data>
+  <data name="Coach_WordList_AnswerHidden" xml:space="preserve">
+    <value>Opening it shows the answer</value>
+    <comment>Sam: under a word row whose meaning is left out because the learner's quiz or activity is hiding the answer; tapping the row opens the word's page, which shows it</comment>
   </data>
   <data name="Coach_WordList_Mastery" xml:space="preserve">
     <value>{0}% mastery</value>

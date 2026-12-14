@@ -449,8 +449,12 @@ public sealed partial class NativeSamPresenter
     {
         if (!IsCurrent(owner))
             return;
-        Publish(_state with { Memory = _state.SafeMemory with { Busy = false, EditingId = null, EditText = string.Empty } });
-        if (notice is not ("Coach_MemoryOffline" or "Coach_MemoryUnavailable"))
+        // A write that never reached the service keeps the edit open with the typed text, as the web panel does.
+        var notReached = notice is "Coach_MemoryOffline" or "Coach_MemoryUnavailable";
+        Publish(_state with { Memory = notReached
+            ? _state.SafeMemory with { Busy = false }
+            : _state.SafeMemory with { Busy = false, EditingId = null, EditText = string.Empty } });
+        if (!notReached)
             await LoadMemoryAsync(cancellationToken);
         if (IsCurrent(owner))
             Publish(_state with { Memory = _state.SafeMemory with { NoticeKey = notice } });

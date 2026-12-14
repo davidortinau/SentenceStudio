@@ -135,6 +135,10 @@
         // Clear all caches to prevent stale cross-user data
         CacheService.InvalidateAll();
 
+        // Evict the cached profile first: the app state finds the departing learner by the active
+        // profile id, which the sign-out below removes.
+        AppState.CurrentUserProfile = null;
+
         // Clear auth state via the provider (clears JWT, refresh token, notifies Blazor)
         if (AuthStateProvider is IClientAuthStateNotifier nativeAuth)
         {
@@ -144,7 +148,6 @@
         // Clear preferences
         Preferences.Set("app_is_authenticated", false);
         Preferences.Remove("active_profile_id");
-        AppState.CurrentUserProfile = null;
 
         // Navigate to auth page
         var baseUri = Nav.BaseUri;

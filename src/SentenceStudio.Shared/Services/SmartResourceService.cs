@@ -60,7 +60,7 @@ public class SmartResourceService
     /// The check for which types exist and the inserts are separate steps, so two seeds for one
     /// learner at the same time both found nothing and both inserted. A page load asks for the
     /// profile from several components at once, and every ask seeded, so a new learner ended up
-    /// with the same list two or three times over (seen 2026-11-16: fourteen lists where there
+    /// with the same list two or three times over (seen once: fourteen lists where there
     /// should be five).
     /// </para>
     /// <para>
@@ -499,7 +499,7 @@ public class SmartResourceService
     private async Task<List<string>> GetDailyReviewVocabularyIdsAsync(string userId = "")
     {
         // Resolve "today" via IPlanDateContext (user-local date). NextReviewDate is a
-        // UTC instant, so the cutoff is the instant that opens the learner's local day
+        // UTC instant, so the cutoff is the last instant of the learner's local day
         // (DueCutoffUtc), matching DeterministicPlanBuilder and ProgressService.
         //
         // SmartResourceService is a singleton, so IPlanDateContext (transient
@@ -507,8 +507,8 @@ public class SmartResourceService
         // service provider.
         using var scope = _serviceProvider.CreateScope();
         var dateContext = scope.ServiceProvider.GetRequiredService<Plans.IPlanDateContext>();
-        // NextReviewDate is a UTC instant: "due today" means due by the instant that
-        // opens the learner's local day (not the UTC-labeled day key).
+        // NextReviewDate is a UTC instant: "due today" means due by the last instant of the
+        // learner's local day (not the UTC-labeled day key).
         var dueCutoffUtc = Plans.PlanDateContextExtensions.DueCutoffUtc(dateContext);
 
         var dueWords = await _progressRepo.GetDueVocabularyAsync(dueCutoffUtc, userId);

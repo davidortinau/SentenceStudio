@@ -106,6 +106,42 @@ public sealed class NativeSamViewContractTests
         Assert.DoesNotContain("DangerButtonFill", settings);
     }
 
+    [Fact]
+    public void AWordRowFromSam_OpensTheLibraryEditorOverARunningQuizOrActivity()
+    {
+        // Issue 755: each tab keeps its own page, so the Study tab's quiz or activity stays as it
+        // was while the Library tab opens the word. Only another page over the browser blocks it.
+        var sam = Source("App/AppController.Sam.cs");
+        var handler = SourceSlice.Between(sam, "private void OnSamWordRequested", "private void ClearSamForAccountBoundary");
+        var guard = SourceSlice.Between(handler, "if (", "ReportWordOpenBlockedByScreen");
+        Assert.DoesNotContain("IsQuizOpen", guard);
+        Assert.DoesNotContain("IsActivityOpen", guard);
+        Assert.Contains("SelectedTab = LibraryTab", handler);
+        Assert.DoesNotContain("LeaveQuiz", handler);
+        Assert.DoesNotContain("LeaveActivity", handler);
+    }
+
+    [Fact]
+    public void AWordRowWithItsAnswerLeftOut_SaysThatOpeningItShowsTheAnswer()
+    {
+        // Issue 755: asked to open the word a quiz is hiding, the server sends its row without
+        // the meaning (VocabularyWordDetailTool.HiddenAnswerRow); the row must not draw a blank.
+        var rows = SourceSlice.Between(Source("Views/Sam/SamComponent.cs"), "native.sam.words.{index}.{i}", "return new Surface($\"native.sam.words.{index}\")");
+        Assert.Contains("string.IsNullOrEmpty(row.NativeTerm) ? Text(\"Coach_WordList_AnswerHidden\")", rows);
+        Assert.Contains("string.IsNullOrEmpty(row.TargetTerm) ? Text(\"Coach_WordList_Word\")", rows);
+        Assert.Contains("AccessibilityText = $\"{target}, {native}, {mastery}\"", rows);
+        Assert.DoesNotContain("row.NativeTerm, TextRole", rows);
+    }
+
+    [Fact]
+    public void SamSettingsButtonRows_StackWhenTheButtonsDoNotFitOneLine()
+    {
+        var settings = Source("Views/Settings/SamSettingsComponent.cs");
+        var row = SourceSlice.Between(settings, "private static AppFitStack Row(", "private Section Coach(");
+        Assert.Contains("new(id) { Spacing = 8, Children = buttons }", row);
+        Assert.DoesNotContain("HStack", SourceSlice.Between(settings, "private static ActionButton Bordered(", "private Section Coach("));
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(HeadPath, relative));
 
     private static string HeadPath => Path.GetFullPath(Path.Combine(

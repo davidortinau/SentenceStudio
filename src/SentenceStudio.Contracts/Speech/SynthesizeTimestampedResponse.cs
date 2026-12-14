@@ -22,7 +22,7 @@ public sealed class CharacterTimestamp
 /// </summary>
 /// <remarks>
 /// <see cref="VoiceId"/>, <see cref="VoiceSubstituted"/> and <see cref="TranscriptSha256"/> were
-/// added 2026-11-04 and are absent from older servers. The audio and timings are of the server's
+/// added later and are absent from older servers. The audio and timings are of the server's
 /// copy of the resource transcript. A client must compare <see cref="TranscriptSha256"/> with the
 /// SHA-256 of its own transcript (UTF-8, lowercase hex) and neither use nor keep a clip that differs:
 /// the timings would not line up with the text it shows. Like <see cref="SynthesizeResponse"/>, a clip

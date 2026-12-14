@@ -206,21 +206,37 @@ fail() {
   finish
 }
 
-# One run at a time. A lock older than the longest a run may take is a run that died. A pass
-# that finds another run holding it is idle, so the loop does not spin while that run goes on.
+# One run at a time. The run that holds the lock writes its process id inside it, so a run
+# that died (the Mac restarted mid-run, or the run was killed) does not keep the lock: the next
+# run sees that the process is gone and takes it. A lock older than the longest a run may take
+# is given up whoever holds it. A pass that finds another run holding it is idle, so the loop
+# does not spin while that run goes on.
 LOCK="$OUT/.lock"
 BUSY=0; [ "$MODE" = --pass ] && BUSY=10
+lock_is_dead() {
+  local holder said
+  [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ] && return 0
+  holder="$(cat "$LOCK/holder" 2>/dev/null)"
+  # No process id yet: a run on its way in.
+  case "$holder" in ""|*[!0-9]*) return 1 ;; esac
+  # After a restart another process can have the id: only a run of this script holds the lock.
+  [ "$holder" = "$$" ] && return 0
+  said="$(ps -ww -p "$holder" -o command= 2>/dev/null)"
+  case "$said" in *admin-feedback-check.sh*) return 1 ;; esac
+  return 0
+}
 if ! mkdir "$LOCK" 2>/dev/null; then
-  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ]; then
-    rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || { rm -f "$RUN"; exit "$BUSY"; }
+  if lock_is_dead; then
+    rm -f "$LOCK/holder"; rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || { rm -f "$RUN"; exit "$BUSY"; }
   else
     case "$MODE" in --home-*) echo "Another run of the check holds the lock. Try again when it has ended." >&2; rm -f "$RUN"; exit 1 ;; esac
     rm -f "$RUN"; exit "$BUSY"
   fi
 fi
+echo "$$" > "$LOCK/holder"
 STATUS_KEEPER=""
 # The keeper of the status issue (see keep_status) ends with the run, however the run ends.
-trap 'declare -F stop_keeping_status >/dev/null && stop_keeping_status; rmdir "$LOCK" 2>/dev/null' EXIT
+trap 'declare -F stop_keeping_status >/dev/null && stop_keeping_status; [ "$(cat "$LOCK/holder" 2>/dev/null)" = "$$" ] && rm -f "$LOCK/holder" && rmdir "$LOCK" 2>/dev/null' EXIT
 
 # A session window that a run from before 2026-11-24 left open (it died mid-session) is closed
 # now: left open, every issue the Captain files from then on would count as inside it.
@@ -832,6 +848,22 @@ as_session() {
 sgit() { as_session git -C "$CLONE" "$@"; }
 there() { as_session /bin/test -e "$1"; }
 
+# The Android phones a session took through the relay (scripts/phone-relay.py) are given back
+# when its processes end: its app stopped, unpinned and removed. A request the relay refused
+# goes in the run's report once, so the Captain sees a session that tried to go further.
+PHONES_REPORTED=""
+give_phones() {
+  python3 -I "$ROOT/scripts/phone-relay.py" give-all >/dev/null 2>"$OUT/state/phone-give.err" \
+    || { [ -s "$OUT/state/phone-give.err" ] && { echo "PHONES: a phone could not be given back: $(head -c 300 "$OUT/state/phone-give.err" | tr '\n' ' ')"; echo; } >> "$RUN"; }
+  rm -f "$OUT/state/phone-give.err"
+  [ -z "$PHONES_REPORTED" ] || return 0
+  local refused
+  refused="$(python3 -I "$ROOT/scripts/phone-relay.py" refusals --since "$STAMP" --user "$SESSION_USER" 2>/dev/null)"
+  [ -n "$refused" ] || return 0
+  PHONES_REPORTED=1
+  { echo "PHONES: the relay refused $SESSION_USER: $refused"; echo; } >> "$RUN"
+}
+
 # Ends every process of the session's user: what a session or its tests started does not
 # outlive them, and a session cannot leave something running for the next one. (It would also
 # end a desktop login of that user; the user is for this job only.) Its simulators are shut
@@ -841,6 +873,7 @@ there() { as_session /bin/test -e "$1"; }
 # program and ignores one.)
 stop_session_processes() {
   session_places || return 0
+  give_phones
   as_session /bin/sh -c '
     if [ -d "$HOME/Library/Developer/CoreSimulator/Devices" ]; then
       xcrun simctl shutdown all >/dev/null 2>&1 & stopping=$!
@@ -862,6 +895,9 @@ stop_session_processes() {
     own="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)"
     case "$own" in /*) rm -rf "${own%/}"/sstudio-session-stack-* ;; esac
     kill -TERM -1; sleep 2; kill -KILL -1; true' < /dev/null >/dev/null 2>&1
+  # Again once nothing of the session's runs: a process of its could take a phone between
+  # the first give-back and its end.
+  give_phones
   return 0
 }
 

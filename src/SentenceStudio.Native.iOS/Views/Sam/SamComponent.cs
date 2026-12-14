@@ -413,8 +413,7 @@ internal sealed class SamComponent(AppController controller) : Component
     // Source CoachWordList: the words Sam listed, each row opening the word's editor.
     private Surface WordList(AppStyle style, CoachWordListDto list, int index)
     {
-        var heading = Text(list.Order == CoachWordListOrder.WeakestFirst
-            ? "Coach_WordList_PlanWeakest" : "Coach_WordList_Plan");
+        var heading = Text(CoachWordListHeading.ResourceKey(list));
         var rows = new List<Element>
         {
             style.Text($"native.sam.words.{index}.heading", heading, TextRole.Caption1, AppTextTone.Secondary),
@@ -427,10 +426,14 @@ internal sealed class SamComponent(AppController controller) : Component
                 ? Format("Coach_WordList_Mastery", percent)
                 : Text("Coach_WordList_NotPractised");
             var wordId = row.WordId;
+            // The server leaves the meaning out of a word whose answer the learner's screen is
+            // hiding (and the word too when the prompt is audio or a photo); the tap shows it.
+            var target = string.IsNullOrEmpty(row.TargetTerm) ? Text("Coach_WordList_Word") : row.TargetTerm;
+            var native = string.IsNullOrEmpty(row.NativeTerm) ? Text("Coach_WordList_AnswerHidden") : row.NativeTerm;
             rows.Add(new ActionButton(rowId)
             {
                 Style = "plain",
-                AccessibilityText = $"{row.TargetTerm}, {row.NativeTerm}, {mastery}",
+                AccessibilityText = $"{target}, {native}, {mastery}",
                 MinHeight = LayoutMetrics.MinimumTouchHeight,
                 FlexibleWidth = true,
                 Action = () => controller.SamAct(sam => sam.OpenListedWord(wordId)),
@@ -452,8 +455,8 @@ internal sealed class SamComponent(AppController controller) : Component
                                 FrameAlignment = "leading",
                                 Children =
                                 [
-                                    style.Text(rowId + ".target", row.TargetTerm, TextRole.Body2Strong, lineLimit: 1),
-                                    style.Text(rowId + ".native", row.NativeTerm, TextRole.Caption1,
+                                    style.Text(rowId + ".target", target, TextRole.Body2Strong, lineLimit: 1),
+                                    style.Text(rowId + ".native", native, TextRole.Caption1,
                                         AppTextTone.Secondary, lineLimit: 1),
                                 ],
                             },
@@ -795,17 +798,17 @@ internal sealed class SamComponent(AppController controller) : Component
         {
             var evidence = entry.Evidence[e];
             var key = $"{id}.{e}";
-            rows.Add(style.Text(key + ".label", evidence.Label, TextRole.Body2Strong));
+            var card = NativeSamEvidenceText.Describe(evidence, Text, FormatValue);
+            rows.Add(style.Text(key + ".label", card.Heading, TextRole.Body2Strong));
             rows.Add(style.Text(key + ".window", Format("Coach_EvidenceWindow",
                     evidence.WindowStartDate.ToString(dateFormat, CultureInfo.CurrentCulture),
                     evidence.WindowEndDate.ToString(dateFormat, CultureInfo.CurrentCulture)),
                 TextRole.Caption1, AppTextTone.Secondary));
-            if (evidence.Summary.Length > 0)
-                rows.Add(style.Text(key + ".summary", evidence.Summary, TextRole.Body2));
+            if (card.Summary.Length > 0)
+                rows.Add(style.Text(key + ".summary", card.Summary, TextRole.Body2));
             var v = 0;
-            foreach (var value in evidence.Values)
-                rows.Add(style.Text($"{key}.value.{v++}", $"{value.Label}: {FormatValue(value)}",
-                    TextRole.Body2, AppTextTone.Secondary));
+            foreach (var line in card.ValueLines)
+                rows.Add(style.Text($"{key}.value.{v++}", line, TextRole.Body2, AppTextTone.Secondary));
             if (evidence.WithheldCount is > 0)
                 rows.Add(style.Text(key + ".withheld", Format("Coach_EvidenceWithheld", evidence.WithheldCount),
                     TextRole.Caption1, AppTextTone.Secondary));
@@ -1179,7 +1182,7 @@ internal sealed class SamComponent(AppController controller) : Component
                             AccessibilityText = Text("Coach_Send"),
                             Action = () => controller.SamDo((sam, token) => sam.SendAsync(token)),
                             Children = [AppStyle.Glyph("native.sam.send.icon", "arrow.up.circle.fill",
-                                state.CanSend ? AppColors.Primary : AppColors.Tertiary, 30)],
+                                state.CanSend ? AppColors.PrimaryText : AppColors.Tertiary, 30)],
                         },
                     ],
                 },
