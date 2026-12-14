@@ -527,7 +527,7 @@ else
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private IServiceProvider _serviceProvider { get; set; } = default!;
-    [Inject] private SentenceStudio.Services.IAiService AiService { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.AiService AiSvc { get; set; } = default!;
 
     private WordEditTranslationCheck translationCheck = default!;
     private VocabularyWord word = new();
@@ -624,7 +624,7 @@ else
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
         translationCheck = new WordEditTranslationCheck(
-            async prompt => await AiService.SendPrompt<SentenceStudio.Services.DTOs.TranslationCheckDto>(prompt));
+            async prompt => await AiSvc.SendPrompt<SentenceStudio.Services.DTOs.TranslationCheckDto>(prompt));
         await LoadData();
     }
 
