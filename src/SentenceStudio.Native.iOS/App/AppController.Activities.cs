@@ -95,22 +95,22 @@ internal sealed partial class AppController
     /// <summary>A new id for each activity, so a new page never reuses the old page's nodes.</summary>
     internal string ActivityHostId => $"native.activity.host.{_activitySequence}";
 
-    private async Task OpenActivityCardAsync(string cardId)
+    private async Task OpenActivityCardAsync(NativePlanCard card)
     {
-        if (_services is null)
+        if (_services is null || _dashboard is null)
             return;
-        var launch = await _services.Provider.GetRequiredService<NativeActivityLaunchService>()
-            .FromPlanCardAsync(cardId, _lifetime.Token);
-        if (launch is null)
+        var result = await _dashboard.LaunchActivityCardAsync(
+            card, _services.Provider.GetRequiredService<NativeActivityLaunchService>(), _lifetime.Token);
+        if (result.Recovered is { } recovered)
         {
-            Dashboard = Dashboard with {
-                Phase = NativePhase.Error, ErrorKey = NativeMatchingText.Unavailable };
+            Dashboard = recovered;
             return;
         }
-        StartActivity(launch);
+        StartActivity(result.Launch!, card, result.LaunchOwner);
     }
 
-    private void StartActivity(NativeActivityLaunch launch)
+    private void StartActivity(
+        NativeActivityLaunch launch, NativePlanCard? card = null, string? launchOwner = null)
     {
         if (_services is null)
             return;
@@ -133,14 +133,38 @@ internal sealed partial class AppController
         _logger?.LogInformation("NEXT_ACTIVITY {Route} opening.", launch.Route);
         Publish();
         // Outside the busy gate, so Back stays available while the content (often AI) loads.
-        _ = OpenActivityOutsideBusyAsync(_activity, launch);
+        _ = OpenActivityOutsideBusyAsync(_activity, launch, card, launchOwner);
     }
 
-    private async Task OpenActivityOutsideBusyAsync(IActivityPage screen, NativeActivityLaunch launch)
+    private async Task OpenActivityOutsideBusyAsync(
+        IActivityPage screen, NativeActivityLaunch launch, NativePlanCard? card, string? launchOwner)
     {
         try
         {
-            await screen.OpenAsync(launch, _lifetime.Token);
+            if (card is not null && launchOwner is not null && _dashboard is not null
+                && _activityScope is { } scope)
+            {
+                // A plan card the page's timer refuses (its row changed after the launch was
+                // made) goes back to the reloaded plan with the notice, not a blocked page.
+                var recovered = await _dashboard.OpenActivityCardPageAsync(
+                    card, launchOwner, token => screen.OpenAsync(launch, token),
+                    scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(),
+                    () => ReferenceEquals(_activity, screen),
+                    () =>
+                    {
+                        ReleaseActivity();
+                        Publish();
+                    }, _lifetime.Token);
+                if (recovered is not null)
+                {
+                    Dashboard = recovered;
+                    return;
+                }
+            }
+            else
+            {
+                await screen.OpenAsync(launch, _lifetime.Token);
+            }
         }
         catch (OperationCanceledException) when (_disposed || _lifetime.IsCancellationRequested)
         {

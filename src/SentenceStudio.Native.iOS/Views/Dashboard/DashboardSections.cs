@@ -165,6 +165,11 @@ internal static class DashboardSections
         ]);
         if (DashboardChooseOwn.Insight(controller) is { } insight)
             yield return insight;
+        // A refused card says so above the cards, which stay on screen.
+        if (state.RefusedCard is { } refused)
+            yield return style.Alert("native.dashboard.card-refused",
+                Format(NativeText.CardRefused, refused.TitleKey is { } refusedKey ? Text(refusedKey) : refused.Title),
+                NativeMessageKind.Warning);
 
         foreach (var card in state.Cards.IsDefault ? [] : state.Cards)
         {
