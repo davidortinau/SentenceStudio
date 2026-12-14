@@ -194,6 +194,17 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Fact]
+    public void ChannelSelectAllButton_TintsWithTheReadablePrimaryNotTheFillPrimary()
+    {
+        // Its label and border are text on the card; the fill primary of dark Sketchy and Flatly is nearly the card.
+        var channel = Source("Views/Library/YouTubeChannelComponent.cs");
+        var selectAll = SourceSlice.Between(SourceSlice.From(channel, "new ActionButton(Prefix + \".select-all\")"), "{", "Action =");
+        Assert.Contains("TintLight = AppColors.PrimaryText.Light,", selectAll);
+        Assert.Contains("TintDark = AppColors.PrimaryText.Dark,", selectAll);
+        Assert.DoesNotContain("Appearance.Primary.", selectAll);
+    }
+
+    [Fact]
     public void DarkThemeText_UsesTheReadablePrimaryNotTheFillPrimary()
     {
         // Sketchy and Flatly have a dark primary: the root tint (selected sidebar row, tab label,

@@ -252,14 +252,16 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
                     Caption(Prefix + ".videos.count", string.Format(CultureInfo.CurrentCulture,
                         text("ChannelDetail_VideosFound"), state.Videos.Length)),
                     new Spacer(Prefix + ".videos.spacer"),
-                    // Source NativeForm.Bordered: the system bordered style with the accent tint.
+                    // Source NativeForm.Bordered: the system bordered style with the accent tint. The label and
+                    // border are text on the card, so the readable primary: the fill primary of dark Sketchy and
+                    // Flatly is nearly the card.
                     new ActionButton(Prefix + ".select-all")
                     {
                         Title = text(state.AllNewSelected ? "ChannelDetail_SelectNone" : "ChannelDetail_SelectAllNew"),
                         Style = "bordered",
                         FixedWidth = true,
-                        TintLight = controller.Appearance.Primary.Light,
-                        TintDark = controller.Appearance.Primary.Dark,
+                        TintLight = AppColors.PrimaryText.Light,
+                        TintDark = AppColors.PrimaryText.Dark,
                         IsEnabled = !state.IsImportingVideos,
                         Action = () => channel.ToggleSelectAll(),
                     },
