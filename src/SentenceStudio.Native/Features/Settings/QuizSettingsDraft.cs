@@ -16,6 +16,7 @@ internal sealed record QuizSettingsDraft(
     ImmutableArray<NativeQuizVoiceOption> VoiceOptions)
 {
     internal bool HideChoices { get; init; }
+    internal int HideChoicesRevealDelayMs { get; init; }
 
     internal static QuizSettingsDraft FromState(NativeQuizSettingsState state) =>
         new(state.Direction,
@@ -27,7 +28,11 @@ internal sealed record QuizSettingsDraft(
             state.AutoAdvanceDurationMs / 1000d,
             state.VoiceLanguage,
             state.VoiceId,
-            state.VoiceOptions) { HideChoices = state.HideChoicesUntilRevealed };
+            state.VoiceOptions) 
+        {
+            HideChoices = state.HideChoicesUntilRevealed,
+            HideChoicesRevealDelayMs = state.HideChoicesRevealDelayMs
+        };
 
     internal NativeQuizSettingsState ToState() =>
         new(Direction, AutoplayAudio, ShowMnemonics, TextPrompt,
@@ -36,7 +41,8 @@ internal sealed record QuizSettingsDraft(
             VoiceLanguage, VoiceId)
         {
             VoiceOptions = VoiceOptions,
-            HideChoicesUntilRevealed = HideChoices
+            HideChoicesUntilRevealed = HideChoices,
+            HideChoicesRevealDelayMs = HideChoicesRevealDelayMs
         };
 
     internal QuizSettingsDraft WithValidModalities() =>

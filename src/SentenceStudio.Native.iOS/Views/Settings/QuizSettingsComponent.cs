@@ -143,6 +143,38 @@ internal sealed class QuizSettingsComponent(
             value => draft => draft with { ShowMnemonics = value }));
         voice.Add(Switch("hide-choices", "Settings_HideQuizChoices", quiz.HideChoices,
             value => draft => draft with { HideChoices = value }));
+        if (quiz.HideChoices)
+            voice.Add(new Surface("native.settings.quiz.hide-choices-delay.group")
+            {
+                Spacing = LayoutMetrics.ItemGap,
+                FlexibleWidth = true,
+                Children =
+                [
+                    style.Text("native.settings.quiz.hide-choices-delay.label",
+                        text("Settings_HideQuizChoicesDelayLabel"), TextRole.Body1),
+                    new Picker("native.settings.quiz.hide-choices-delay")
+                    {
+                        SystemFont = true,
+                        Title = text("Settings_HideQuizChoicesDelayLabel"),
+                        AccessibilityText = text("Settings_HideQuizChoicesDelayLabel"),
+                        Style = "segmented",
+                        Options = SentenceStudio.Services.VocabularyQuizPreferences.ApprovedRevealDelaysMs.Select(ms =>
+                            new PickerOption
+                            {
+                                Value = ms.ToString(CultureInfo.InvariantCulture),
+                                Title = ms == 0
+                                    ? text("Settings_HideQuizChoicesDelayTapOnly")
+                                    : string.Format(CultureInfo.CurrentCulture,
+                                        text("Settings_HideQuizChoicesDelaySeconds"), ms / 1000),
+                            }).ToArray(),
+                        Selection = quiz.HideChoicesRevealDelayMs.ToString(CultureInfo.InvariantCulture),
+                        Changed = value => quizChanged(draft => draft with
+                        {
+                            HideChoicesRevealDelayMs = int.Parse(value, CultureInfo.InvariantCulture)
+                        }),
+                    },
+                ],
+            });
         // The switches' own message stays after the toast over the top has gone.
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
             voice.Add(Feedback());

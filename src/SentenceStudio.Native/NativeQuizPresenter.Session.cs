@@ -416,7 +416,9 @@ public sealed partial class NativeQuizPresenter
             FeedbackStartedAt = graded && !_requiresCorrection
                 ? (_feedbackStartedAt ??= DateTimeOffset.UtcNow) : null,
             AutoAdvanceDurationMs = quizPreferences.AutoAdvanceDuration,
-            ChoicesHidden = ChoicesHiddenFor(graded)
+            ChoicesHidden = ChoicesHiddenFor(graded),
+            ChoicesRevealDelayMs = ChoicesHiddenFor(graded)
+                ? quizPreferences.HideChoicesRevealDelayMs : 0
         };
     }
 

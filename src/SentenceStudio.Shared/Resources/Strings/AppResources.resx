@@ -3367,6 +3367,18 @@ For example: {0} ...</value>
     <value>Hide answer choices until I tap Show answers</value>
     <comment>Switch label (issue 757)</comment>
   </data>
+  <data name="Settings_HideQuizChoicesDelayLabel" xml:space="preserve">
+    <value>Show answers by themselves after</value>
+    <comment>Picker label (issue 789)</comment>
+  </data>
+  <data name="Settings_HideQuizChoicesDelayTapOnly" xml:space="preserve">
+    <value>Tap only</value>
+    <comment>Segment: choices appear only when the learner taps Show answers (issue 789)</comment>
+  </data>
+  <data name="Settings_HideQuizChoicesDelaySeconds" xml:space="preserve">
+    <value>{0} s</value>
+    <comment>Segment: seconds before the choices appear (issue 789)</comment>
+  </data>
   <data name="NativeVocabQuiz_ShowChoices" xml:space="preserve">
     <value>Show answers</value>
     <comment>Button that reveals hidden multiple-choice options (issue 757)</comment>
