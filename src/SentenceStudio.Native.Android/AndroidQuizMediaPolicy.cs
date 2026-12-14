@@ -3,7 +3,7 @@ namespace SentenceStudio.Native.Android;
 internal static class AndroidQuizMediaPolicy
 {
     public static bool TryResolveRemotePhoto(
-        string? source, Uri apiRoot, bool allowEmulatorHttp, out Uri? uri)
+        string? source, Uri apiRoot, bool allowDebugHttp, out Uri? uri)
     {
         uri = null;
         if (string.IsNullOrWhiteSpace(source))
@@ -24,9 +24,9 @@ internal static class AndroidQuizMediaPolicy
 
         if (!string.IsNullOrEmpty(parsed.UserInfo)
             || parsed.Scheme != Uri.UriSchemeHttps
-                && !(allowEmulatorHttp
+                && !(allowDebugHttp
                     && parsed.Scheme == Uri.UriSchemeHttp
-                    && parsed.Host == "10.0.2.2"
+                    && AndroidDebugHttp.IsAllowedHost(parsed.Host)
                     && parsed.Authority == apiRoot.Authority))
             return false;
 

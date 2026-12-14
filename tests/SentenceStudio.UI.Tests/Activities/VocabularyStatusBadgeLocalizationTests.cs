@@ -119,6 +119,26 @@ public sealed class VocabularyStatusBadgeLocalizationTests
             "the value typed into the search box is the filter's own word");
     }
 
+    [Theory]
+    [InlineData("ko", "학습", "learning", "학습 중")]
+    [InlineData("ko", "알", "known", "알고 있음")]
+    [InlineData("ko", "모", "unknown", "모름")]
+    [InlineData("en", "LEARN", "learning", "Learning")]
+    public async Task TypingTheStartOfTheWordTheLearnerSees_FindsThatStatusSuggestion(
+        string culture, string typed, string value, string label)
+    {
+        await using var fixture = await SeededFixtureAsync(culture);
+        var (_, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        Members.Set(page, "searchQuery", "status:" + typed);
+        await fixture.Renderer.InvokeAsync(page, "UpdateAutocomplete");
+
+        var suggestions = Members.Get<List<AutocompleteSuggestion>>(page, "autocompleteSuggestions");
+        suggestions.Should().ContainSingle();
+        suggestions[0].Value.Should().Be(value);
+        suggestions[0].DisplayText.Should().Be(label);
+    }
+
     [Fact]
     public async Task InKorean_TheStatusFilterAndCounts_StillSortTheWords()
     {
@@ -136,7 +156,7 @@ public sealed class VocabularyStatusBadgeLocalizationTests
     }
 
     /// <summary>Three words of the learner's: one Known by score, one being learned, one never practised.</summary>
-    private static async Task<ActivityPageFixture> SeededFixtureAsync(string culture = "ko")
+    internal static async Task<ActivityPageFixture> SeededFixtureAsync(string culture = "ko")
     {
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
@@ -167,7 +187,7 @@ public sealed class VocabularyStatusBadgeLocalizationTests
     /// The list is virtualized and draws no row until the browser reports the viewport. This
     /// reports one, as the page's script would, so the rows are drawn.
     /// </summary>
-    private static async Task ShowRowsAsync(ActivityPageFixture fixture, int pageId, object page)
+    internal static async Task ShowRowsAsync(ActivityPageFixture fixture, int pageId, object page)
     {
         await fixture.Renderer.InvokeAsync(page, "StateHasChanged");
         var list = fixture.Renderer.FindComponent(pageId, c => c.GetType().IsGenericType

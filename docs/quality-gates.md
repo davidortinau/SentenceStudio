@@ -16,6 +16,7 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | `scripts/validate-code-rules.py` (C#) | CI job `code-rules` | raw `CREATE`/`ALTER`/`DROP TABLE` outside a migration; ignoring `PendingModelChangesWarning`; a singleton `DbContext`; a committed `global.json` |
 | `ResourceKoreanParityTests` | CI unit tests | an English string without its Korean one, or the reverse |
 | `.claude/settings.json` | every Claude session in the repo | denied: force-push, amend, `reset --hard`, rebase, bare `git stash`; asked first: `az`, `azd`, the production deploy and database scripts, a phone install with `--yes` |
+| `scripts/checkout-currency-hint.sh` | when a Claude session starts, resumes, is cleared or is forked, and for the session alone after a compaction (`SessionStart` in `.claude/settings.json`), in a checkout that has this script | nothing: it warns the Captain and the session when the checkout's rule files (AGENTS.md, CLAUDE.md, `.claude/`, `.mcp.json`, `.squad/skills/`) are behind `origin/main`, or when no fetch of `origin/main` is recorded for a day or more. The script moves nothing; what a session then does is in AGENTS.md (Git). Not reached: a checkout from before the script, until it is updated once; a session started in a folder inside the checkout, or a Copilot session, which do not run the hook; documents and scripts, which are as old as the checkout too. A fetch of one other branch, or one that failed, erases git's record of an earlier fetch of main, so the fetch line can show soon after one |
 | `scripts/validate-pr-evidence.py` | the feedback check's automatic merge | a pull request that changes what a learner sees (Razor, native screens and presenters, styles, `AppResources`) without a "## Evidence" section holding a screenshot from the `evidence` branch (`scripts/pr-evidence.sh`) or `Evidence: none - <reason>` |
 | `scripts/feature-map.py --check` | CI job `code-rules` | a page, destination, activity or automation ID added without regenerating `docs/feature-map.md` |
 | `scripts/warning-ratchet.py` | CI build matrix | a build with more compiler warnings, per project and code, than `scripts/warning-baseline.json` |
@@ -43,9 +44,9 @@ ones:
 - `scripts/code-rules-baseline.json`: the findings the code-rules met when they arrived were
   fixed, or marked in place where they are deliberate: telemetry sinks and subscriber isolation
   that must swallow, the drift-warning ignores (held instead by `ApplicationModelDriftTests` and
-  `SqliteMigrationApplicationTests`), and the legacy device schema repairs in `SyncService` and
-  the MAUI builder (issue 703). What it lists is the 188 dated comments the history-comment rule
-  met that are not a simple attribution to strip (issue 711).
+  `SqliteMigrationApplicationTests`), the legacy device schema repairs in `SyncService` and
+  the MAUI builder (issue 703), and a comment naming a document whose file name holds a date
+  (issue 711). It lists nothing now; every finding fails the check.
 - `scripts/warning-baseline.json`: compiler warnings per CI build. After fixing warnings, record the
   lower counts with `scripts/warning-ratchet.py record <build> <build log>` (the CI build matrix's
   `project` name and the output of its `dotnet build`).

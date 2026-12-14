@@ -153,7 +153,7 @@ public static class CoachReadCapabilityMetadataTable
         [CoachToolNames.GetVocabularyWordDetail] = new(
             CoachScopeCoverage.SingleItem,
             [CoachScopeOrder.NotApplicable],
-            Owner | CoachScopeFilters.ProgressRowExists | CoachScopeFilters.SingleIdentifier,
+            Owner | CoachScopeFilters.SingleIdentifier,
             CoachReadDateSupport.None,
             CoachReadRangeSupport.None,
             MaxPageSize: null,

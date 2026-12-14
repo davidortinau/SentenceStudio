@@ -12,7 +12,7 @@ namespace SentenceStudio.UnitTests.Services.Progress;
 /// UTC instant contract for learning-progress timestamps, in US Central and Korea.
 /// Progress timestamps (NextReviewDate, LastPracticedAt, LearnedAt, ...) are UTC instants on
 /// SQLite and PostgreSQL. "Due today" and streaks use the learner's LOCAL calendar day,
-/// expressed as the UTC instant that opens that day.
+/// expressed as the last UTC instant of that day.
 /// </summary>
 public partial class Concern2TimezoneRegressionTests
 {
@@ -20,25 +20,27 @@ public partial class Concern2TimezoneRegressionTests
     private static readonly TimeZoneInfo Seoul = TimeZoneInfo.FindSystemTimeZoneById("Asia/Seoul");
 
     [Fact]
-    public void DueCutoff_UsCentral_IsTheUtcInstantOpeningTheLocalDay()
+    public void DueCutoff_UsCentral_IsTheLastUtcInstantOfTheLocalDay()
     {
         // 2026-10-31 11:00 CDT (UTC-5).
         var context = new PlanDateContext(Chicago, () => new DateTime(2026, 10, 31, 16, 0, 0, DateTimeKind.Utc));
 
         var cutoff = context.DueCutoffUtc();
 
-        cutoff.Should().Be(new DateTime(2026, 10, 31, 5, 0, 0, DateTimeKind.Utc));
+        // The next local midnight (2026-11-01 00:00 CDT = 05:00 UTC) less one tick.
+        cutoff.Should().Be(new DateTime(2026, 11, 1, 5, 0, 0, DateTimeKind.Utc).AddTicks(-1));
         cutoff.Kind.Should().Be(DateTimeKind.Utc);
     }
 
     [Fact]
-    public void DueCutoff_Korea_IsTheUtcInstantOpeningTheLocalDay()
+    public void DueCutoff_Korea_IsTheLastUtcInstantOfTheLocalDay()
     {
-        // 2026-11-01 01:00 KST (UTC+9): the local day has already rolled over.
+        // 2026-11-01 01:00 KST (UTC+9): the local day has already rolled over; it ends at
+        // 2026-11-02 00:00 KST.
         var context = new PlanDateContext(Seoul, () => new DateTime(2026, 10, 31, 16, 0, 0, DateTimeKind.Utc));
 
         context.UserLocalDate.Should().Be(new DateOnly(2026, 11, 1));
-        context.DueCutoffUtc().Should().Be(new DateTime(2026, 10, 31, 15, 0, 0, DateTimeKind.Utc));
+        context.DueCutoffUtc().Should().Be(new DateTime(2026, 11, 1, 15, 0, 0, DateTimeKind.Utc).AddTicks(-1));
     }
 
     [Theory]

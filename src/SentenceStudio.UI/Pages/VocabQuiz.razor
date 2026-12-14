@@ -206,7 +206,7 @@ else if (currentItem != null)
                             }
                             else
                             {
-                                <span><i class="bi bi-send me-1"></i>@Localize["VocabQuiz_GradeSentences"]</span>
+                                <span><i class="bi bi-send me-1"></i>@Localize[NoSentenceCouldBeGraded ? "Common_Retry" : "VocabQuiz_GradeSentences"]</span>
                             }
                         </button>
                     </div>
@@ -216,8 +216,7 @@ else if (currentItem != null)
             @if (sentenceShortcutResults.Any())
             {
                 <div class="alert @(sentenceShortcutSuccessCount > 0 ? "alert-success" : "alert-warning") py-2">
-                    <strong>@sentenceShortcutSuccessCount of @sentenceShortcutResults.Count</strong> sentence(s) counted toward mastery for
-                    <strong>@currentItem.Word.TargetLanguageTerm</strong>.
+                    @Localize.Get("NativeVocabQuiz_SentenceResults", sentenceShortcutSuccessCount, sentenceShortcutResults.Count, currentItem.Word.TargetLanguageTerm)
                 </div>
 
                 @foreach (var result in sentenceShortcutResults)
@@ -226,13 +225,23 @@ else if (currentItem != null)
                         <div class="d-flex justify-content-between align-items-start gap-3">
                             <div class="flex-grow-1">
                                 <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                                    <span class="badge @(result.UsageCorrect ? "bg-success" : "bg-warning text-dark")">
-                                        @(result.UsageCorrect ? Localize["VocabQuiz_CountsTowardMastery"] : Localize["VocabQuiz_NeedsAnotherTry"])
-                                    </span>
-                                    <span class="ss-caption1 text-secondary-ss">@((int)result.Accuracy)% accuracy • @((int)result.Fluency)% fluency</span>
+                                    @if (result.GradeUnavailable)
+                                    {
+                                        <span class="ss-caption1 text-secondary-ss vocabquiz-sentence-ungraded">@result.UsageExplanation</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge @(result.UsageCorrect ? "bg-success" : "bg-warning text-dark")">
+                                            @(result.UsageCorrect ? Localize["VocabQuiz_CountsTowardMastery"] : Localize["VocabQuiz_NeedsAnotherTry"])
+                                        </span>
+                                        <span class="ss-caption1 text-secondary-ss">@Localize["Common_Accuracy"]: @((int)result.Accuracy)% · @Localize["Writing_Fluency"]: @((int)result.Fluency)%</span>
+                                    }
                                 </div>
                                 <p class="ss-body1 mb-1">@result.Sentence</p>
-                                <small class="d-block text-secondary-ss"><strong>@Localize["VocabQuiz_TargetWordFeedback"]</strong> @result.UsageExplanation</small>
+                                @if (!result.GradeUnavailable)
+                                {
+                                    <small class="d-block text-secondary-ss"><strong>@Localize["VocabQuiz_TargetWordFeedback"]</strong> @result.UsageExplanation</small>
+                                }
 
                                 @if (!string.IsNullOrWhiteSpace(result.RecommendedSentence))
                                 {
@@ -240,7 +249,10 @@ else if (currentItem != null)
                                 }
                             </div>
 
-                            <i class="bi @(result.UsageCorrect ? "bi-check-circle-fill text-success" : "bi-exclamation-circle-fill text-warning") fs-4"></i>
+                            @if (!result.GradeUnavailable)
+                            {
+                                <i class="bi @(result.UsageCorrect ? "bi-check-circle-fill text-success" : "bi-exclamation-circle-fill text-warning") fs-4"></i>
+                            }
                         </div>
 
                         @if (!string.IsNullOrWhiteSpace(result.AccuracyExplanation)
@@ -380,7 +392,13 @@ else if (currentItem != null)
         {
             @* @key on wrapper forces Blazor to destroy+recreate the entire container on turn change,
                preventing iOS WebView from carrying touch-highlight state to new buttons *@
-            <div @key="@($"mc-turn-{currentTurnInRound}")" class="d-flex flex-column gap-2 mx-auto" style="max-width: 500px;">
+            @* Issue 791: with Hide answer choices on, the options are blurred, inert for picking and
+               hidden from assistive tech until Show answers (or a click on the blurred group). *@
+            var choicesHidden = ChoicesHidden;
+            <div @key="@($"mc-turn-{currentTurnInRound}")" id="quiz-choices"
+                 class="d-flex flex-column gap-2 mx-auto @(choicesHidden ? "quiz-choices-hidden" : "")"
+                 style="max-width: 500px;"
+                 @onclick="RevealChoices">
                 @for (var optionIndex = 0; optionIndex < choiceOptions.Length; optionIndex++)
                 {
                     var optCopy = choiceOptions[optionIndex];
@@ -417,8 +435,10 @@ else if (currentItem != null)
                                     class="btn btn-outline-secondary px-3"
                                     title="@Localize.Get("NativeVocabQuiz_PlayChoice", optionLetter)"
                                     aria-label="@Localize.Get("NativeVocabQuiz_PlayChoice", optionLetter)"
-                                    disabled="@isPlayingAudio"
-                                    @onclick:stopPropagation="true"
+                                    disabled="@(isPlayingAudio || choicesHidden)"
+                                    aria-hidden="@(choicesHidden ? "true" : null)"
+                                    tabindex="@(choicesHidden ? "-1" : null)"
+                                    @onclick:stopPropagation="@(!choicesHidden)"
                                     @onclick="() => PlayChoiceAudio(optCopy)">
                                 <i class="bi @(isPlayingAudio ? "bi-volume-up-fill" : "bi-volume-up")"></i>
                             </button>
@@ -428,7 +448,10 @@ else if (currentItem != null)
                                     style="@borderStyle"
                                     title="@Localize.Get("NativeVocabQuiz_ChooseChoice", optionLetter)"
                                     aria-label="@Localize.Get("NativeVocabQuiz_ChooseChoice", optionLetter)"
-                                    disabled="@showAnswer"
+                                    aria-hidden="@(choicesHidden ? "true" : null)"
+                                    tabindex="@(choicesHidden ? "-1" : null)"
+                                    disabled="@(showAnswer || choicesHidden)"
+                                    @onclick:stopPropagation="@(!choicesHidden)"
                                     @onclick="() => SelectMultipleChoice(optionText)">
                                 @optionLabel
                             </button>
@@ -439,13 +462,25 @@ else if (currentItem != null)
                         <button class="btn btn-outline-secondary quiz-choice-btn py-3 ss-title3 @bgClass"
                                 id="@optionId"
                                 style="@borderStyle"
-                                disabled="@showAnswer"
+                                aria-hidden="@(choicesHidden ? "true" : null)"
+                                tabindex="@(choicesHidden ? "-1" : null)"
+                                disabled="@(showAnswer || choicesHidden)"
+                                @onclick:stopPropagation="@(!choicesHidden)"
                                 @onclick="() => SelectMultipleChoice(optionText)">
                             @optionText
                         </button>
                     }
                 }
             </div>
+            @if (choicesHidden)
+            {
+                <div class="text-center mt-3">
+                    <button type="button" id="quiz-show-choices" class="btn btn-ss-secondary px-4"
+                            @onclick="RevealChoices" @onclick:stopPropagation="true">
+                        <i class="bi bi-eye me-1" aria-hidden="true"></i>@Localize["NativeVocabQuiz_ShowChoices"]
+                    </button>
+                </div>
+            }
         }
         else
         {
@@ -699,6 +734,11 @@ else
     // State
     private bool isBusy;
     private bool showAnswer;
+    // Issue 791: set by Show answers; cleared each turn so the next question hides its options again.
+    private bool choicesRevealed;
+    private bool ChoicesHidden => QuizPrefs.HideChoicesUntilRevealed && !choicesRevealed && !showAnswer;
+
+    private void RevealChoices() => choicesRevealed = true;
     private bool isCorrect;
     private bool showSessionSummary;
     private bool requireCorrectTyping;
@@ -2007,6 +2047,7 @@ else
         userInput = "";
         userGuess = "";
         showAnswer = false;
+        choicesRevealed = false;
         feedbackMessage = "";
         isCorrect = false;
         requireCorrectTyping = false;
@@ -2221,7 +2262,10 @@ else
             totalTurns += gradedResults.Count(result => !result.GradeUnavailable);
             correctCount += sentenceShortcutSuccessCount;
             CacheService.InvalidateVocabSummary();
-            sentenceShortcutInput = string.Empty;
+            // Issue 649: a submission with nothing graded keeps the learner's text, so Retry sends
+            // it again; Cancel still discards it.
+            if (!NoSentenceCouldBeGraded)
+                sentenceShortcutInput = string.Empty;
 
             if (sentenceShortcutSuccessCount == sentenceShortcutResults.Count)
             {

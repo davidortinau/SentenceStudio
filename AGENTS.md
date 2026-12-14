@@ -39,6 +39,8 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   workflows, destinations, validation, text keys and service interfaces, no platform UI types.
   Reuse the domain, sync, grading, progress, localization and AI logic; never copy business rules
   per platform.
+- The iOS head's folders, where a new file goes and how things are named:
+  `docs/ios-ui-structure.md`.
 - Ailoha only in Debug app heads. Compose: Material 3, stable test tags, Debug and Release/R8
   verified. iPhone and iPad layouts adapt; macOS behaves like a desktop app.
 - Every control has a role, an accessible name, state and a stable automation ID. Not color alone.
@@ -93,14 +95,21 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - `scripts/prod-db-access.sh status|open|close|backup` and `scripts/prod-deploy.sh
   check|deploy|after`: production database access with the backup, and the deploy
   (`docs/deploy-runbook.md` is authoritative).
-- `scripts/session-stack.sh`, `scripts/session-sim.sh`, `scripts/pr-evidence.sh`: an isolated
-  stack, a simulator on it, and screenshots for a pull request.
+- `scripts/session-stack.sh`, `scripts/session-sim.sh`, `scripts/session-android.sh`,
+  `scripts/pr-evidence.sh`: an isolated stack, a simulator, an emulator or a dev phone on it,
+  and screenshots for a pull request.
 
 ## Git
 
 - Work on a branch. Code review before every push, its findings fixed. Push only after the
   Captain approves. "Merge to main" or "ship it" means merge directly to `main`, no PR unless
   asked; autonomous issue work delivers through a PR.
+- Start work from current `origin/main`, and when your branch merges move its checkout off it:
+  `git fetch origin`, then `git switch --no-overwrite-ignore` with `--detach origin/main` or
+  `-c <branch> origin/main` (the option stops git replacing an ignored local file that main now
+  tracks). When the session-start warning (`scripts/checkout-currency-hint.sh`) says a
+  checkout's rule files are behind, tell the Captain and follow the rules as they are on
+  `origin/main`; move or merge that checkout only when he asks.
 - Never rewrite history, force-push, amend, discard uncommitted changes, or use a bare
   `git stash` (denied in `.claude/settings.json`).
 
@@ -116,9 +125,12 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   through stable IDs and confirm the state changed. WebApp: through Aspire with isolated database
   and storage, driven with Playwright (in the Copilot App, its Canvas browser first). Old MAUI
   heads: reference capture only (`maui-devflow-debug`).
-- **Devices** (Duotopia, the Pixel 5, the Captain's Mac) are production: never uninstall, clear, reset or
+- **Devices** (Duotopia, the Captain's Mac) are production: never uninstall, clear, reset or
   replace their apps without his permission in that turn. The macOS proof uses a separate Debug
-  bundle ID and sandbox.
+  bundle ID and sandbox. The Android phones at Lilliput (Pixel 8, Pixel 5, S24) are dev phones;
+  the Pixel 5 also carries production testing, so the same holds for the production app on it.
+  Fix sessions reach them only through `scripts/session-android.sh` (a relay; Captain,
+  2026-12-13), with an app ID of their own.
 - **A build is not verification.** UI changes: run the current binary, reach the feature, act
   through Ailoha, capture the tree or a screenshot, check logs and persistence, and cover the
   applicable error, cancel, offline, restart, theme, text-scale, locale and accessibility states.

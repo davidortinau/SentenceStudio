@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Services;
 using SentenceStudio.Data;
 using SentenceStudio.Services.PlanGeneration;
 using SentenceStudio.Services.Plans;
@@ -239,7 +240,7 @@ public class ProgressService : IProgressService
         // (e.g. Blazor circuit reconnect + a parallel mobile sync) both call the LLM and both
         // write DailyPlanCompletion rows with different content-hashed PlanItemIds. The first
         // pass's rows then leak stale NarrativeJson into the dashboard via
-        // ReconstructPlanFromDatabase. See Brot incident, 2026-06-12. Keyed on userId only
+        // ReconstructPlanFromDatabase. See the Brot incident. Keyed on userId only
         // (not user×date) to keep the gate dictionary bounded by user count rather than
         // unbounded growth over time. Inside the gate we always check the cache for today.
         var profile = await _userProfileRepo.GetAsync();
@@ -383,7 +384,16 @@ public class ProgressService : IProgressService
         _logger.LogDebug("Generating fallback plan (vocab review only)");
 
         var planItems = new List<DailyPlanItem>();
-        var vocabDueCount = await GetVocabDueCountAsync(today, ct);
+        // The card counts the words due by the end of the local day, so it names them: a launch
+        // with no focus words filters by the current instant and would refuse the later-today ones.
+        var dueWords = await _progressRepo.GetDueVocabularyAsync(DueCutoffFor(today));
+        var vocabDueCount = dueWords.Count;
+        var focusIds = dueWords
+            .OrderBy(p => p.NextReviewDate)
+            .Select(p => p.VocabularyWordId)
+            .Distinct(StringComparer.Ordinal)
+            .Take(VocabQuizSourcePolicy.BatchSize)
+            .ToList();
 
         if (vocabDueCount >= 5)
         {
@@ -408,7 +418,8 @@ public class ProgressService : IProgressService
                 SkillId: null,
                 SkillName: null,
                 VocabDueCount: vocabDueCount,
-                DifficultyLevel: null
+                DifficultyLevel: null,
+                FocusVocabularyIds: focusIds
             ));
         }
 
@@ -428,7 +439,8 @@ public class ProgressService : IProgressService
             // in InitializePlanCompletionRecordsAsync can preserve a previously-
             // saved LLM rationale via the `?? planRow.RationaleFacts` coalesce.
             // A non-null fallback string would silently overwrite real rationale.
-            Rationale: null
+            Rationale: null,
+            FocusVocabularyIds: planItems.Count > 0 ? focusIds : null
         );
 
         plan = await EnrichPlanWithCompletionDataAsync(plan, ct);
@@ -1016,16 +1028,17 @@ public class ProgressService : IProgressService
         }
     }
 
-    private Task<int> GetVocabDueCountAsync(DateTime todayKey, CancellationToken ct)
+    private Task<int> GetVocabDueCountAsync(DateTime todayKey, CancellationToken ct) =>
+        _progressRepo.GetDueVocabCountAsync(DueCutoffFor(todayKey));
+
+    // todayKey is the plan's calendar-day key (local date labeled UTC). NextReviewDate is a
+    // UTC instant, so a word is due by the last instant of that local day, as the plan counts it.
+    private DateTime DueCutoffFor(DateTime todayKey)
     {
-        // todayKey is the plan's calendar-day key (local date labeled UTC). NextReviewDate is a
-        // UTC instant, so count words due by the instant that opens that local day.
         var dateContext = _serviceProvider.GetService(typeof(IPlanDateContext)) as IPlanDateContext;
-        var cutoff = dateContext is null
-            ? DateTime.SpecifyKind(todayKey.Date, DateTimeKind.Utc)
-            : DateTime.SpecifyKind(
-                dateContext.ToUtcMidnight(DateOnly.FromDateTime(todayKey)), DateTimeKind.Utc);
-        return _progressRepo.GetDueVocabCountAsync(cutoff);
+        return dateContext is null
+            ? DateTime.SpecifyKind(todayKey.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc)
+            : dateContext.DueCutoffUtc(DateOnly.FromDateTime(todayKey));
     }
 
     public Task<string> StartAdHocSessionAsync(
@@ -1228,7 +1241,7 @@ public class ProgressService : IProgressService
 
     /// <summary>
     /// How many of <paramref name="wordIds"/> an activity of <paramref name="userId"/> may use:
-    /// their own words (the one ownership rule, Captain 2026-11-06), every one of them when the
+    /// their own words (the one ownership rule), every one of them when the
     /// activity names no resource (a word with no resource is still theirs), or those the named
     /// resource of theirs links.
     /// </summary>
@@ -1368,7 +1381,9 @@ public class ProgressService : IProgressService
 
         // NextReviewDate is a UTC instant on every store (VocabularyProgressService
         // writes DateTime.UtcNow; VocabularyProgress.IsDueForReview reads UtcNow).
-        var now = DateTime.UtcNow;
+        // A word the plan holds because it is due by the end of the local day stays in it.
+        var now = (_serviceProvider.GetService(typeof(IPlanDateContext)) as IPlanDateContext)?.DueCutoffUtc()
+            ?? DateTime.UtcNow;
         var freshIds = new List<string>(allFocusIds.Count);
         var mode = await _progressRepo.GetLearningModeAsync();
 
@@ -1787,7 +1802,7 @@ public class ProgressService : IProgressService
             string? narrativeJson = null;
             if (plan.Narrative != null)
             {
-                narrativeJson = System.Text.Json.JsonSerializer.Serialize(plan.Narrative);
+                narrativeJson = System.Text.Json.JsonSerializer.Serialize(plan.Narrative, SharedJsonContext.Default.PlanNarrative);
             }
 
             if (existing == null)
@@ -1821,7 +1836,7 @@ public class ProgressService : IProgressService
                 // fields (narrative/rationale/labels/priority) so the dashboard preview never
                 // diverges from the activities. PRESERVE user-progress fields
                 // (MinutesSpent/IsCompleted/CompletedAt) so we don't destroy work.
-                // See Brot incident, 2026-06-12 — INSERT-only behaviour kept a stale narrative
+                // See the Brot incident — INSERT-only behaviour kept a stale narrative
                 // from an earlier pass alive after the canonical pass replaced it.
                 existing.ActivityType = item.ActivityType.ToString();
                 existing.ResourceId = item.ResourceId;
@@ -1910,7 +1925,7 @@ public class ProgressService : IProgressService
         // the same narrative. This UpdatedAt-DESC ordering is belt-and-suspenders: if a row
         // survives orphan cleanup (e.g. it has user-progress on it), its narrative will be
         // the most recently refreshed, never the stale one from a previous pass.
-        // See Brot incident, 2026-06-12.
+        // See the Brot incident.
         var freshest = completions
             .OrderByDescending(c => c.UpdatedAt)
             .ThenByDescending(c => c.CreatedAt)
@@ -1926,7 +1941,7 @@ public class ProgressService : IProgressService
         {
             try
             {
-                narrative = System.Text.Json.JsonSerializer.Deserialize<PlanNarrative>(freshestNarrativeJson);
+                narrative = System.Text.Json.JsonSerializer.Deserialize(freshestNarrativeJson, SharedJsonContext.Default.PlanNarrative);
             }
             catch (Exception ex)
             {

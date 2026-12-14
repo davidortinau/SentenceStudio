@@ -27,4 +27,9 @@
 		<PackageReference Include="OpenTelemetry.Instrumentation.Http" />
 		<PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
 	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The telemetry scrub the MAUI apps share with the native heads (issue 631). -->
+		<ProjectReference Include="..\SentenceStudio.ServiceDefaults\SentenceStudio.ServiceDefaults.csproj" />
+	</ItemGroup>
 </Project>

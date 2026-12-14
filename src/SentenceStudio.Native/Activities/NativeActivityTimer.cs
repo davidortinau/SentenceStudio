@@ -18,7 +18,8 @@ public sealed class NativeActivityTimer(
     NativeActivityOwner owner,
     NativePendingWrites pendingWrites,
     ILogger<ActivityTimerService> timerLogger,
-    ILogger<NativeActivityTimer> logger) : IDisposable
+    ILogger<NativeActivityTimer> logger,
+    NativeActivityLaunchOutcome outcome) : IDisposable
 {
     private readonly ActivityTimerService _timer = new(progress, timerLogger);
     private ActivityTimerLease? _lease;
@@ -63,7 +64,13 @@ public sealed class NativeActivityTimer(
                 if (!launch.IsPlanItem && lease.ActivityId is { } adHocId)
                     await DiscardAdHocAsync(launch.UserId, adHocId);
             }
-            logger.LogWarning("Native activity timer refused an unowned or stale launch.");
+            if (launch.IsPlanItem && owner.IsActive(launch.UserId))
+                outcome.PlanCardRefused = true;
+            logger.LogWarning(
+                "Native activity timer refused the launch: {Reason}.",
+                lease is null ? "the plan row is missing, archived or no longer matches the card"
+                    : _disposed ? "the activity was closed while it started"
+                    : "the active owner changed while it started");
             return false;
         }
         _lease = lease;
@@ -123,6 +130,16 @@ public sealed class NativeActivityTimer(
         _lease = null;
         _timer.Dispose();
     }
+}
+
+/// <summary>
+/// What an activity page's timer found when it started, shared through the page's scope so the
+/// head can send a refused plan card back to the plan instead of leaving a blocked page.
+/// </summary>
+public sealed class NativeActivityLaunchOutcome
+{
+    /// <summary>The timer refused a plan card's launch while the owner was still the active one.</summary>
+    public bool PlanCardRefused { get; set; }
 }
 
 public enum NativeActivityStop { NotRunning, Saved, Failed }

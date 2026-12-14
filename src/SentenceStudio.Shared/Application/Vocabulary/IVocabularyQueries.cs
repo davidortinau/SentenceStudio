@@ -72,7 +72,7 @@ public sealed record VocabularySearchFilter(
     public bool IsQueryOnly => Tag is null && ResourceId is null && Status is null && !IncludeNeverPracticed;
 }
 
-/// <summary>One word the learner is tracking, with the attempt history a detail view needs.</summary>
+/// <summary>One word the learner owns, with the attempt history a detail view needs (zeros when never practised).</summary>
 public sealed record VocabularyWordDetailFacts(
     string WordId,
     string? TargetLanguageTerm,
@@ -244,8 +244,9 @@ public interface IVocabularyQueries
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns one word the learner is tracking, or <c>null</c> when they are not tracking it. An
-    /// empty identifier returns <c>null</c>.
+    /// Returns one word the learner owns, with its attempt history when there is one (a word never
+    /// practised has no progress row and reads as zero attempts), or <c>null</c> when the word is
+    /// not theirs or does not exist. An empty identifier returns <c>null</c>.
     /// </summary>
     Task<VocabularyWordDetailFacts?> GetTrackedWordAsync(
         string userProfileId,

@@ -43,7 +43,11 @@ public sealed class NativeQuizSettings(
             quiz.UsePhotoPrompt,
             quiz.AutoAdvanceDuration,
             language,
-            voices.GetVoiceForLanguage(language));
+            voices.GetVoiceForLanguage(language))
+        {
+            HideChoicesUntilRevealed = quiz.HideChoicesUntilRevealed,
+            HideChoicesRevealDelayMs = quiz.HideChoicesRevealDelayMs
+        };
     }
 
     public async Task<NativeQuizSettingsState?> GetAsync(
@@ -96,7 +100,9 @@ public sealed class NativeQuizSettings(
             || string.IsNullOrWhiteSpace(requested.VoiceId)
             || requested.VoiceId.Length > 128
             || !NativeQuizTiming.ApprovedDurationsMs.Contains(
-                requested.AutoAdvanceDurationMs))
+                requested.AutoAdvanceDurationMs)
+            || !VocabularyQuizPreferences.ApprovedRevealDelaysMs.Contains(
+                requested.HideChoicesRevealDelayMs))
             return HasOwner(owner, expectedStamp) && Read(owner) is { } invalid
                 ? invalid with { ErrorKey = NativeText.QuizUnavailable } : null;
 
@@ -127,6 +133,12 @@ public sealed class NativeQuizSettings(
         quiz.UsePhotoPrompt = requested.UsePhotoPrompt;
         if (!HasOwner(owner, expectedStamp))
             return null;
+        quiz.HideChoicesUntilRevealed = requested.HideChoicesUntilRevealed;
+        if (!HasOwner(owner, expectedStamp))
+            return null;
+        quiz.HideChoicesRevealDelayMs = requested.HideChoicesRevealDelayMs;
+        if (!HasOwner(owner, expectedStamp))
+            return null;
         voices.SetVoiceForLanguage(requested.VoiceLanguage, requested.VoiceId);
         if (!HasOwner(owner, expectedStamp))
             return null;
@@ -139,6 +151,8 @@ public sealed class NativeQuizSettings(
             && stored.UseTextPrompt == textPrompt
             && stored.UseAudioPrompt == requested.UseAudioPrompt
             && stored.UsePhotoPrompt == requested.UsePhotoPrompt
+            && stored.HideChoicesUntilRevealed == requested.HideChoicesUntilRevealed
+            && stored.HideChoicesRevealDelayMs == requested.HideChoicesRevealDelayMs
             && stored.AutoAdvanceDurationMs == requested.AutoAdvanceDurationMs
             && stored.VoiceId == requested.VoiceId
             ? stored : stored with { ErrorKey = NativeText.SaveFailed };

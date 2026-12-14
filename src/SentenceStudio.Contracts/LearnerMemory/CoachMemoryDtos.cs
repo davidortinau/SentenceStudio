@@ -142,7 +142,7 @@ public static class CoachMemoryProblemTypes
 /// must never make on a refusal. If this ever does reach a wire DTO, the wire-enum policy test
 /// fails and that decision gets made deliberately rather than inherited from here.
 /// </remarks>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(JsonStringEnumConverter<CoachMemoryValueRejection>))]
 public enum CoachMemoryValueRejection
 {
     /// <summary>The value was accepted.</summary>

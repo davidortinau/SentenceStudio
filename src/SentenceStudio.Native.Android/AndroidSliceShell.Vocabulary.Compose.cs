@@ -389,7 +389,7 @@ internal sealed partial class AndroidSliceShell
     {
         var status = Localize(VocabularyStatusKey(word));
         var metadata = new List<string>();
-        // Captain 2026-11-14 (as iOS): the word's language before its resources.
+        // As on iOS: the word's language before its resources.
         if (!string.IsNullOrWhiteSpace(word.Language))
             metadata.Add(word.Language.Trim());
         metadata.Add(word.AssociatedResources.Count == 0
@@ -676,11 +676,14 @@ internal sealed partial class AndroidSliceShell
             });
 
         Add("terms", () => Card(palette, "native.vocabulary.edit.terms",
-            VocabularyTermsHeading(vocabulary, state, palette),
-            VocabularyTargetField(vocabulary, state, draft, palette),
-            WordField(vocabulary, "VocabWordEdit_NativeLanguageTerm", "VocabWordEdit_NativePlaceholder",
-                "native.vocabulary.edit.native", draft.NativeTerm, nameof(draft.NativeTerm),
-                editable, palette)));
+            new ComposableNode[]
+            {
+                VocabularyTermsHeading(vocabulary, state, palette),
+                VocabularyTargetField(vocabulary, state, draft, palette),
+                WordField(vocabulary, "VocabWordEdit_NativeLanguageTerm", "VocabWordEdit_NativePlaceholder",
+                    "native.vocabulary.edit.native", draft.NativeTerm, nameof(draft.NativeTerm),
+                    editable, palette),
+            }.Concat(VocabularyTranslationCheckRows(vocabulary, state, palette)).ToArray()));
         Add("encoding", () => VocabularyEncodingCard(vocabulary, state, detail, draft,
             editable, palette));
         // Source: Reference Sentences for an existing word (every word the editor opens).
@@ -1034,7 +1037,7 @@ internal sealed partial class AndroidSliceShell
             modifier: Modifier.TestTag($"native.vocabulary.edit.history.{item.Id}"));
 
     /// <summary>
-    /// Captain 2026-11-10 (as iOS): the word's own resources only, each with Remove, and Add to
+    /// As on iOS: the word's own resources only, each with Remove, and Add to
     /// Resource listing the others. A smart resource fills itself: shown, never removed or
     /// offered. Changes wait for Save.
     /// </summary>

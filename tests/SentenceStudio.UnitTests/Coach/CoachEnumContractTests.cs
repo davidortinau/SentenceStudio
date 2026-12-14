@@ -48,7 +48,7 @@ public class CoachEnumContractTests
     public void Every_coach_enum_serializes_as_a_name()
     {
         var offenders = CoachContractTypes.Enums
-            .Where(t => t.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType != typeof(JsonStringEnumConverter))
+            .Where(t => t.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType != typeof(JsonStringEnumConverter<>).MakeGenericType(t))
             .Select(t => t.Name)
             .ToList();
 

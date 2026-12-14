@@ -65,10 +65,10 @@ else
                 </button>
             </div>
             <div class="btn-group btn-group-sm" role="group">
-                <button class="btn @(viewMode == "grid" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetViewMode("grid")' title="Grid view">
+                <button class="btn @(viewMode == "grid" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetViewMode("grid")' title='@Localize["Vocabulary_GridView"]'>
                     <i class="bi bi-grid-3x3-gap"></i>
                 </button>
-                <button class="btn @(viewMode == "list" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetViewMode("list")' title="List view">
+                <button class="btn @(viewMode == "list" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetViewMode("list")' title='@Localize["Vocabulary_ListView"]'>
                     <i class="bi bi-list-ul"></i>
                 </button>
             </div>
@@ -172,7 +172,7 @@ else
 
         @if (HasActiveFilters)
         {
-            <button class="btn btn-ss-secondary" @onclick="ClearFilters" title="@Localize["Vocabulary_ClearFilters"]">
+            <button class="btn btn-ss-secondary" @onclick="ClearFilters" title='@Localize["Vocabulary_ClearFilters"]'>
                 <i class="bi bi-x-lg"></i>
             </button>
         }
@@ -304,7 +304,7 @@ else
                 </div>
 
                 <div>
-                    <label class="form-label fw-semibold">@Localize["Vocabulary_TypeLabel"]</label>
+                    <label class="form-label fw-semibold">@Localize["NativeResources_TypeFilter"]</label>
                     <select class="form-select form-control-ss"
                             value="@CurrentType" @onchange="OnTypeDropdown">
                         <option value="">@Localize["Vocabulary_FilterTypeAll"]</option>
@@ -570,7 +570,7 @@ else
                                                     <div class="small text-secondary-ss mt-1" style="white-space: pre-line;">
                                                         @DuplicateCopyDetails(group, wordInfo)
                                                     </div>
-                                                    @* Captain 2026-11-14: go straight to the word to change it; the editor returns here. *@
+                                                    @* Go straight to the word to change it; the editor returns here. *@
                                                     <button class="btn btn-sm btn-link px-0 mt-1 me-3" disabled="@isCleanupRunning"
                                                             id="@($"vocabulary-duplicates-edit-{wordInfo.Word.Id}")"
                                                             aria-label="@($"{Localize["Vocabulary_DuplicatesEdit"]}, {spoken}")"
@@ -689,7 +689,7 @@ else
                                 <span class="badge @GetEncodingBadgeClass(item)">@Localize[EncodingScoreHelper.GetLabelKey(item.EncodingLabel)]</span>
                                 @if (item.IsKnown)
                                 {
-                                    <span class="badge bg-success" title="Mastered through practice and verified">@Localize["Vocabulary_Known"]</span>
+                                    <span class="badge bg-success" title="@GetStatusTooltip(item)">@GetStatusLabel(item)</span>
                                 }
                                 else
                                 {
@@ -1073,7 +1073,8 @@ else
                 break;
 
             case "status":
-                // The value is the filter's own word; only the label is in the learner's language.
+                // The value is the filter's own word; only the label is in the learner's language, and a
+                // learner types what they see, so the label matches too.
                 var statuses = new[]
                 {
                     ("known", Localize["Vocabulary_Known"]),
@@ -1081,7 +1082,9 @@ else
                     ("unknown", Localize["Vocabulary_Unknown"])
                 };
                 autocompleteSuggestions = statuses
-                    .Where(s => string.IsNullOrEmpty(partial) || s.Item1.Contains(partial))
+                    .Where(s => string.IsNullOrEmpty(partial)
+                        || s.Item1.Contains(partial)
+                        || s.Item2.Contains(partial, StringComparison.CurrentCultureIgnoreCase))
                     .Select(s => AutocompleteSuggestion.ForStatus(s.Item1, s.Item2))
                     .ToList();
                 break;
@@ -1605,11 +1608,14 @@ else
         _ => "bi-question-circle"
     };
 
-    private static string GetStatusTooltip(VocabularyCardItem item) => item.StatusText switch
+    // A word the learner marked Known may have no practice at all, so it must not claim any.
+    private string GetStatusTooltip(VocabularyCardItem item) => Localize[item.StatusText switch
     {
-        "Learning" => "Currently studying",
-        _ => "Not yet studied"
-    };
+        "Known" when item.KnownSource == VocabularyKnownSource.Learner => "Vocabulary_StatusTooltipKnownByMark",
+        "Known" => "Vocabulary_StatusTooltipKnown",
+        "Learning" => "Vocabulary_StatusTooltipLearning",
+        _ => "Vocabulary_StatusTooltipUnknown"
+    }];
 
     private static string GetEncodingBadgeClass(VocabularyCardItem item) => item.EncodingLabel switch
     {
@@ -1773,8 +1779,8 @@ else
     /// Merge for one group: folds the other copies into its keeper (the first copy by merge
     /// preference that no one else uses). A review group merges the same way (the learner chose
     /// to). Copies someone else uses stay, but the learner's history and links on them move to
-    /// the keeper; a group with no keeper only says why. A refused merge says why (2026-11-14:
-    /// 먹다 said "No merge was needed" when refused).
+    /// the keeper; a group with no keeper only says why. A refused merge says why
+    /// (먹다 once said "No merge was needed" when refused).
     /// </summary>
     private async Task MergeDuplicateGroup(VocabularyDuplicateGroup group)
     {
@@ -1871,7 +1877,7 @@ else
             ?? string.Empty;
 
     /// <summary>
-    /// Keep This (Captain 2026-11-14, 빠르다: "to be fast" has the better meaning and the history):
+    /// Keep This (빠르다: "to be fast" has the better meaning and the history):
     /// the copy the group's Merge keeps; a copy chosen to keep is in the merge.
     /// </summary>
     private void ChooseDuplicateKeeper(VocabularyDuplicateGroup group, string wordId)
@@ -1895,7 +1901,7 @@ else
         && string.IsNullOrWhiteSpace(duplicateFocusLabel) && duplicateReviewGroupCount > 0;
 
     /// <summary>
-    /// Resolve with AI (docs/duplicate-merge-ai-plan.md, Captain 2026-11-14: "I shouldn't have to
+    /// Resolve with AI (docs/duplicate-merge-ai-plan.md: "I shouldn't have to
     /// make most of these decisions"): the safe merges, then the AI's confident calls apply, each
     /// with its Undo; the groups it was not sure of stay with its suggestion.
     /// </summary>
@@ -2484,6 +2490,7 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
         public LearningMode Mode { get; set; }
 
         public bool IsKnown => VocabularyKnownRule.IsKnown(Progress, Mode);
+        public VocabularyKnownSource KnownSource => VocabularyKnownRule.Source(Progress, Mode);
         public bool IsLearning => VocabularyKnownRule.IsLearning(Progress, Mode);
         public bool IsOrphaned => !AssociatedResources.Any();
 

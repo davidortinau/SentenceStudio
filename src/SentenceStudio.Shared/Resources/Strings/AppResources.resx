@@ -281,10 +281,6 @@
     <value>Url:</value>
     <comment/>
   </data>
-  <data name="Details" xml:space="preserve">
-    <value>Details ></value>
-    <comment/>
-  </data>
   <data name="LearningResources" xml:space="preserve">
     <value>Learning Resources</value>
     <comment/>
@@ -745,6 +741,14 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Deletion failed: {0}</value>
     <comment>Profile: Account deletion failure toast</comment>
   </data>
+  <data name="Profile_DeletionNothingRemoved" xml:space="preserve">
+    <value>The account could not be deleted because some data could not be erased. Nothing was removed. Please try again.</value>
+    <comment>Profile: Account deletion failure reason when nothing was erased</comment>
+  </data>
+  <data name="Profile_DeletionPartlyRemoved" xml:space="preserve">
+    <value>The account could not be deleted because some data could not be erased. Part of your data has already been removed and cannot be restored. Please try again to finish removing the rest.</value>
+    <comment>Profile: Account deletion failure reason when part of the data was already erased</comment>
+  </data>
   <data name="NativeProfile_OwnerUnavailable" xml:space="preserve">
     <value>Sign in with a verified account to view your profile.</value>
     <comment>Native Profile: no current verified owner</comment>
@@ -913,6 +917,14 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Regenerate Plan</value>
     <comment>Dashboard: regenerate plan menu item</comment>
   </data>
+  <data name="Dashboard_PlanRegeneratedSame" xml:space="preserve">
+    <value>Your plan is the same: it is built from the words due today, and it changes as you practice.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan came out the same</comment>
+  </data>
+  <data name="Dashboard_PlanRegeneratedChanged" xml:space="preserve">
+    <value>Your plan changed.</value>
+    <comment>Dashboard: toast after Regenerate Plan when the plan changed</comment>
+  </data>
   <data name="Dashboard_NewUserTitle" xml:space="preserve">
     <value>Start Your Language Journey</value>
     <comment>Dashboard: new user hero title</comment>
@@ -960,6 +972,10 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Dashboard_StarterGenericError" xml:space="preserve">
     <value>Something went wrong creating the starter resource. Please try again.</value>
     <comment>Dashboard: starter generic error</comment>
+  </data>
+  <data name="Dashboard_StarterUnavailable" xml:space="preserve">
+    <value>There is no starter pack for {0} yet. Choose “Add a Resource” to create your own.</value>
+    <comment>Dashboard: no starter pack for the learner's target language. {0}=language</comment>
   </data>
   <data name="Dashboard_DayStreak" xml:space="preserve">
     <value>{0} day streak</value>
@@ -1121,6 +1137,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="NativeDashboard_ChooseOwnUnavailable" xml:space="preserve">
     <value>Activity choices could not be loaded. Try again.</value>
+  </data>
+  <data name="NativeDashboard_CardRefused" xml:space="preserve">
+    <value>{0} could not be opened, so today's plan was reloaded. Choose a card to try again.</value>
   </data>
   <data name="NativeDashboard_SelectionUnavailable" xml:space="preserve">
     <value>Some selected resources or skills are unavailable. Please select them again.</value>
@@ -3044,6 +3063,22 @@ For example: {0} ...</value>
     <value>Known</value>
     <comment>Status badge</comment>
   </data>
+  <data name="Vocabulary_StatusTooltipKnown" xml:space="preserve">
+    <value>Mastered through practice and verified</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipKnownByMark" xml:space="preserve">
+    <value>Marked as known by you</value>
+    <comment>Status badge tooltip for a word the learner marked Known</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipLearning" xml:space="preserve">
+    <value>Currently studying</value>
+    <comment>Status badge tooltip</comment>
+  </data>
+  <data name="Vocabulary_StatusTooltipUnknown" xml:space="preserve">
+    <value>Not yet studied</value>
+    <comment>Status badge tooltip</comment>
+  </data>
   <data name="Vocabulary_GridView" xml:space="preserve">
     <value>Grid view</value>
     <comment>View toggle title</comment>
@@ -3146,10 +3181,6 @@ For example: {0} ...</value>
   </data>
   <data name="Vocabulary_Association" xml:space="preserve">
     <value>Association</value>
-    <comment>Filter section label</comment>
-  </data>
-  <data name="Vocabulary_TypeLabel" xml:space="preserve">
-    <value>Type</value>
     <comment>Filter section label</comment>
   </data>
   <data name="Vocabulary_StatusLabel" xml:space="preserve">
@@ -3331,6 +3362,26 @@ For example: {0} ...</value>
   <data name="Settings_ShowMnemonics" xml:space="preserve">
     <value>Show Mnemonics</value>
     <comment>Switch label</comment>
+  </data>
+  <data name="Settings_HideQuizChoices" xml:space="preserve">
+    <value>Hide answer choices until I tap Show answers</value>
+    <comment>Switch label (issue 757)</comment>
+  </data>
+  <data name="Settings_HideQuizChoicesDelayLabel" xml:space="preserve">
+    <value>Show answers by themselves after</value>
+    <comment>Picker label (issue 789)</comment>
+  </data>
+  <data name="Settings_HideQuizChoicesDelayTapOnly" xml:space="preserve">
+    <value>Tap only</value>
+    <comment>Segment: choices appear only when the learner taps Show answers (issue 789)</comment>
+  </data>
+  <data name="Settings_HideQuizChoicesDelaySeconds" xml:space="preserve">
+    <value>{0} s</value>
+    <comment>Segment: seconds before the choices appear (issue 789)</comment>
+  </data>
+  <data name="NativeVocabQuiz_ShowChoices" xml:space="preserve">
+    <value>Show answers</value>
+    <comment>Button that reveals hidden multiple-choice options (issue 757)</comment>
   </data>
   <data name="Settings_SavePreferences" xml:space="preserve">
     <value>Save Preferences</value>
@@ -7054,21 +7105,6 @@ For example: {0} ...</value>
   <data name="NativeCommon_SomethingWentWrong" xml:space="preserve">
     <value>Something went wrong on this screen. Tap Retry to load it again. The details are kept in Notifications.</value>
   </data>
-  <data name="NativeNotice_StudyProblemTitle" xml:space="preserve">
-    <value>Something went wrong on Study</value>
-  </data>
-  <data name="NativeNotice_ProblemBody" xml:space="preserve">
-    <value>The app did not expect this error: {0}. Trying again usually works. Nothing was sent anywhere.</value>
-  </data>
-  <data name="NativeNotice_ProblemTitle" xml:space="preserve">
-    <value>Something went wrong</value>
-  </data>
-  <data name="NativeCommon_ActionFailed" xml:space="preserve">
-    <value>That did not work. Please try again. The details are kept in Notifications.</value>
-  </data>
-  <data name="NativeCommon_ActionInterrupted" xml:space="preserve">
-    <value>The connection was interrupted before that finished. Please try again.</value>
-  </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>Create a starter resource with common vocabulary for your target language so you can begin practicing immediately.</value>
   </data>
@@ -7948,6 +7984,10 @@ For example: {0} ...</value>
     <value>Removed “{0}” from your resources. It stays in your vocabulary.</value>
     <comment>Sam's remove-word reply when the delete keeps the learner's word (another learner's data or a Minimal Pairs answer uses it): it was unlinked from the learner's resources only (B85). {0} is the word.</comment>
   </data>
+  <data name="Coach_VocabularyEntryUndo_NothingChanged" xml:space="preserve">
+    <value>Nothing was changed: “{0}” was already in {1}, so it stays there.</value>
+    <comment>Sam's receipt when the learner undoes an add of a word that was already in the resource before Sam acted: undo leaves the learner's own link alone. {0} is the word, {1} the resource title.</comment>
+  </data>
   <data name="Coach_VocabularyRemoval_Kept" xml:space="preserve">
     <value>“{0}” stays in your vocabulary.</value>
     <comment>Sam's remove-word reply when the delete keeps the learner's word and none of their resources linked it, so nothing changed (B85). {0} is the word.</comment>
@@ -8067,6 +8107,10 @@ For example: {0} ...</value>
   <data name="VocabWordEdit_NoResourcesSelected" xml:space="preserve">
     <value>This word isn't in any resource yet.</value>
     <comment>Vocabulary word editor: shown when the word belongs to no resource</comment>
+  </data>
+  <data name="VocabWordEdit_LinksNotUpdated" xml:space="preserve">
+    <value>The word was saved, but its resources or parts could not be updated. Save again to retry.</value>
+    <comment>Vocabulary word editor: error when a resource or part link failed to save; the word itself is saved</comment>
   </data>
   <data name="RefSentences_SaveFailed" xml:space="preserve">
     <value>Couldn't save the sentence. Please try again.</value>
@@ -8380,6 +8424,14 @@ For example: {0} ...</value>
   <data name="Coach_WordList_PlanWeakest" xml:space="preserve">
     <value>Words in Today's Plan, weakest first</value>
     <comment>Sam: heading over the plan words Sam listed, lowest mastery first</comment>
+  </data>
+  <data name="Coach_WordList_Word" xml:space="preserve">
+    <value>Open this word</value>
+    <comment>Sam: heading over the one word Sam read because the learner asked to open it; the row below opens the word's page</comment>
+  </data>
+  <data name="Coach_WordList_AnswerHidden" xml:space="preserve">
+    <value>Opening it shows the answer</value>
+    <comment>Sam: under a word row whose meaning is left out because the learner's quiz or activity is hiding the answer; tapping the row opens the word's page, which shows it</comment>
   </data>
   <data name="Coach_WordList_Mastery" xml:space="preserve">
     <value>{0}% mastery</value>

@@ -55,7 +55,7 @@ Insights resource the API, the web app, the workers and the MAUI apps use.
   `cloud_RoleInstance` is a random id made each run, not the phone's name.
 - **What stays only in the file.** The file keeps every line whole. A sent line is its
   template with only the values that cannot be learner content
-  (`SentenceStudio.Native/Diagnostics/NativeTelemetryScrub.cs`): numbers, booleans, enums and
+  (`SentenceStudio.ServiceDefaults/Telemetry/TelemetryScrub.cs`): numbers, booleans, enums and
   times, and text under a placeholder name that only holds the app's own words (a screen, a
   tab, a phase, a table, an HTTP status). Any other text or object is sent as `[withheld]`;
   email addresses and ids left in what remains become `[email]` and `[id]`. So the sync
@@ -63,7 +63,7 @@ Insights resource the API, the web app, the workers and the MAUI apps use.
   without the row. Information lines, scopes and user ids are never sent.
 - **Exceptions.** An exception's type and stack always go. Its **message** goes only when
   the app cannot have written it and it cannot quote data (issue 629): the type is one of
-  `NativeTelemetryScrub.SafeMessageTypes` (the runtime's, EF Core's and the SQLite
+  `TelemetryScrub.SafeMessageTypes` (the runtime's, EF Core's and the SQLite
   provider's own, without the ones that quote a value: a missing or duplicate key, text that
   would not parse, a path, JSON) **and** the stack shows that `System.` or `Microsoft.` code
   threw it. A message the app's own code built, any other library's, or one of an exception

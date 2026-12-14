@@ -399,8 +399,7 @@ internal sealed partial class AndroidSliceShell
         var column = new Column(Arrangement.SpacedBy(2))
         {
             Modifier.FillMaxWidth().TestTag($"native.sam.words.{index}"),
-            Caption(Localize(list.Order == CoachWordListOrder.WeakestFirst
-                ? "Coach_WordList_PlanWeakest" : "Coach_WordList_Plan"), palette, $"native.sam.words.{index}.heading"),
+            Caption(Localize(CoachWordListHeading.ResourceKey(list)), palette, $"native.sam.words.{index}.heading"),
         };
         for (var i = 0; i < list.Rows.Count; i++)
         {
@@ -408,7 +407,10 @@ internal sealed partial class AndroidSliceShell
             var mastery = row.MasteryPercent is { } percent
                 ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Localize("Coach_WordList_Mastery"), percent)
                 : Localize("Coach_WordList_NotPractised");
-            var accessible = $"{row.TargetTerm}, {row.NativeTerm}, {mastery}";
+            // A row for a word whose answer the screen hides comes without it (VocabularyWordDetailTool).
+            var target = string.IsNullOrEmpty(row.TargetTerm) ? Localize("Coach_WordList_Word") : row.TargetTerm;
+            var native = string.IsNullOrEmpty(row.NativeTerm) ? Localize("Coach_WordList_AnswerHidden") : row.NativeTerm;
+            var accessible = $"{target}, {native}, {mastery}";
             var wordId = row.WordId;
             column.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
             {
@@ -425,8 +427,8 @@ internal sealed partial class AndroidSliceShell
                 new Column(Arrangement.SpacedBy(2))
                 {
                     Modifier.Weight(1f),
-                    Strong(row.TargetTerm, palette),
-                    Body(row.NativeTerm, palette, secondary: true),
+                    Strong(target, palette),
+                    Body(native, palette, secondary: true),
                 },
                 Caption(mastery, palette),
             });
@@ -574,15 +576,16 @@ internal sealed partial class AndroidSliceShell
         var dateFormat = Localize("Coach_EvidenceDateFormat");
         foreach (var evidence in entry.Evidence)
         {
-            rows.Add(Strong(evidence.Label, palette));
+            var card = NativeSamEvidenceText.Describe(evidence, Localize,
+                value => AndroidSamProjection.EvidenceValue(value, Localize));
+            rows.Add(Strong(card.Heading, palette));
             rows.Add(Caption(string.Format(CultureInfo.CurrentCulture, Localize("Coach_EvidenceWindow"),
                 evidence.WindowStartDate.ToString(dateFormat, CultureInfo.CurrentCulture),
                 evidence.WindowEndDate.ToString(dateFormat, CultureInfo.CurrentCulture)), palette));
-            if (evidence.Summary.Length > 0)
-                rows.Add(Body(evidence.Summary, palette));
-            foreach (var value in evidence.Values)
-                rows.Add(Body($"{value.Label}: {AndroidSamProjection.EvidenceValue(value, Localize)}",
-                    palette, secondary: true));
+            if (card.Summary.Length > 0)
+                rows.Add(Body(card.Summary, palette));
+            foreach (var line in card.ValueLines)
+                rows.Add(Body(line, palette, secondary: true));
             if (evidence.WithheldCount is > 0)
                 rows.Add(Caption(string.Format(CultureInfo.CurrentCulture,
                     Localize("Coach_EvidenceWithheld"), evidence.WithheldCount), palette));

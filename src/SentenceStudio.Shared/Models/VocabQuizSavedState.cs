@@ -9,14 +9,20 @@ namespace SentenceStudio.Shared.Models;
 /// (tests/fixtures/activity-session). Unknown fields are ignored, so a newer client may add an
 /// optional field without breaking an older one; changing a field's meaning needs a new
 /// <see cref="Version"/>.
+/// Properties with a default use <c>set</c>, not <c>init</c>: the .NET 10 System.Text.Json source
+/// generator assigns init-only properties in the object initializer, so a field missing from saved
+/// JSON would become null or 0 in place of its default.
 /// </summary>
 public sealed record VocabQuizSavedState
 {
     public const int CurrentVersion = 1;
 
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        TypeInfoResolver = SentenceStudio.Services.SharedJsonContext.Default,
+    };
 
-    public int Version { get; init; } = CurrentVersion;
+    public int Version { get; set; } = CurrentVersion;
     public required string UserId { get; init; }
 
     /// <summary>The learner's local day the run belongs to.</summary>
@@ -34,7 +40,7 @@ public sealed record VocabQuizSavedState
     public bool? IsRepractice { get; init; }
 
     /// <summary>The display direction setting when saved ("" when unknown).</summary>
-    public string DisplayDirection { get; init; } = string.Empty;
+    public string DisplayDirection { get; set; } = string.Empty;
 
     /// <summary>The current question's identity; a new one for every question.</summary>
     public required string TurnId { get; init; }
@@ -59,7 +65,7 @@ public sealed record VocabQuizSavedState
     public string? SentenceSubmissionId { get; init; }
 
     public string? SentenceSourceInput { get; init; }
-    public IReadOnlyList<VocabQuizSentenceGrade> SentenceResults { get; init; } = [];
+    public IReadOnlyList<VocabQuizSentenceGrade> SentenceResults { get; set; } = [];
 
     /// <summary>The sentence turn's credit is included in the snapshot's counters.</summary>
     public bool SentenceCreditApplied { get; init; }
@@ -85,14 +91,14 @@ public sealed record VocabQuizSavedState
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasUnfinishedTurn => PendingAttempt is not null || SentenceSubmissionId is not null;
 
-    public string Serialize() => JsonSerializer.Serialize(this, JsonOptions);
+    public string Serialize() => JsonSerializer.Serialize(this, SentenceStudio.Services.SharedJsonContext.Info<VocabQuizSavedState>(JsonOptions));
 
     /// <summary>Reads a saved state; throws <see cref="JsonException"/> when it is not a valid one.</summary>
     public static VocabQuizSavedState Deserialize(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
             throw new JsonException("Saved quiz state is empty.");
-        var state = JsonSerializer.Deserialize<VocabQuizSavedState>(json, JsonOptions)
+        var state = JsonSerializer.Deserialize(json, SentenceStudio.Services.SharedJsonContext.Info<VocabQuizSavedState>(JsonOptions))
             ?? throw new JsonException("Saved quiz state is empty.");
         if (state.Version != CurrentVersion || state.Snapshot is null
             || string.IsNullOrWhiteSpace(state.UserId)

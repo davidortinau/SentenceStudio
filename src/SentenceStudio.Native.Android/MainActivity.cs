@@ -40,19 +40,25 @@ public sealed class MainActivity : ComponentActivity
         _shell = new AndroidSliceShell(this);
         _backCallback = new NativeBackCallback(this);
         OnBackPressedDispatcher.AddCallback(this, _backCallback);
-        // System photo picker for Describe a Scene (Captain-approved 2026-11-01).
+        // System photo picker for Describe a Scene (Captain-approved).
         // Registered before STARTED as the Activity Result API requires.
         _photoPicker = RegisterForActivityResult(
             new ActivityResultContracts.PickVisualMedia(), new PhotoPickedCallback(this));
         // System Open Document picker (Storage Access Framework) for a .txt/.csv
-        // vocabulary import up to 1 MB only (Captain-approved 2026-11-03, AF-R06/R14).
+        // vocabulary import up to 1 MB only (Captain-approved, AF-R06/R14).
         _vocabularyFilePicker = RegisterForActivityResult(
             new ActivityResultContracts.OpenDocument(), new VocabularyFilePickedCallback(this));
-        // Conversation voice mode's microphone (Captain-approved 2026-11-07). The permission
+        // Conversation voice mode's microphone (Captain-approved). The permission
         // dialog is system UI.
         _microphonePermission = RegisterForActivityResult(
             new ActivityResultContracts.RequestPermission(), new MicrophonePermissionCallback(this));
         this.SetContent(_shell.Build);
+#if DEBUG
+        // A fix session's copy runs on the Captain's phones, where Google Password Manager
+        // would offer to save its test sign-in on a sheet showing his account.
+        if (AndroidServiceHost.IsSessionPackage(PackageName) && Window is { } window)
+            window.DecorView.ImportantForAutofill = ImportantForAutofill.NoExcludeDescendants;
+#endif
         _shell.Start();
     }
 

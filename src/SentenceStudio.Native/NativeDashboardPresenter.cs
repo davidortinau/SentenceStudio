@@ -201,7 +201,12 @@ public sealed partial class NativeDashboardPresenter(
                     LongestStreak: generated.Streak.LongestStreak,
                     Narrative: generated.Narrative,
                     Rationale: generated.Rationale,
-                    VocabSummary: vocabSummary), owner);
+                    VocabSummary: vocabSummary)
+                {
+                    PlanNotice = PlanUnchanged(current, generated)
+                        ? NativeMessage.Info(NativeText.PlanRegeneratedSame)
+                        : NativeMessage.Success(NativeText.PlanRegeneratedChanged)
+                }, owner);
         }
         catch (HttpRequestException ex)
         {
@@ -218,6 +223,114 @@ public sealed partial class NativeDashboardPresenter(
         }
     }
 
+    /// <summary>
+    /// A plan card was refused (the plan changed, the row or skill is gone). While the active
+    /// owner is still the one that started the launch, today's plan is read again and stays on
+    /// screen with the refused card named in <see cref="NativeDashboardState.RefusedCard"/>.
+    /// An owner change returns the error that names the profile, which is then the real reason.
+    /// </summary>
+    public async Task<NativeDashboardState> ReloadAfterRefusedCardAsync(
+        NativePlanCard card, string launchOwner, string ownerChangedKey,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (!TryCurrentUser(out var owner) || owner != launchOwner)
+        {
+            logger.LogWarning("Native plan card {Activity} was refused because the active owner changed.",
+                card.Activity);
+            return SetState(new(NativePhase.Error, ErrorKey: ownerChangedKey));
+        }
+
+        logger.LogWarning("Native plan card {Activity} was refused; reloading today's plan.", card.Activity);
+        var state = await LoadAsync(cancellationToken);
+        return state.Phase == NativePhase.Ready
+            ? SetState(state with { RefusedCard = card }, owner)
+            : state;
+    }
+
+    /// <summary>
+    /// Opens a Vocabulary Review plan card. A refused selection, or a quiz the quiz presenter
+    /// opens as unavailable (the card's skill was archived, its row changed), goes back to the
+    /// reloaded plan with the notice instead of the quiz's own "active profile" error.
+    /// <paramref name="open"/> opens the head's quiz page; <paramref name="closeRefused"/> closes
+    /// it when it was refused. An owner change still gets the old error.
+    /// </summary>
+    public async Task<NativePlanCardOpen<NativeQuizState>> OpenQuizCardAsync(
+        NativePlanCard card, Func<NativeQuizLaunch, Task<NativeQuizState>> open, Action closeRefused,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(open);
+        ArgumentNullException.ThrowIfNull(closeRefused);
+        var launchOwner = LaunchOwner();
+        var launch = await SelectAssignedQuizAsync(card.Id, cancellationToken);
+        if (launch is null)
+            return new(null, await ReloadAfterRefusedCardAsync(
+                card, launchOwner, NativeText.QuizUnavailable, cancellationToken));
+        var opened = await open(launch);
+        if (opened is not { Phase: NativePhase.Blocked, ErrorKey: NativeText.QuizUnavailable })
+            return new(opened, null);
+        closeRefused();
+        return new(null, await ReloadAfterRefusedCardAsync(
+            card, launchOwner, NativeText.QuizUnavailable, cancellationToken));
+    }
+
+    /// <summary>
+    /// The first half of opening an activity plan card: the launch, or, when it is refused, the
+    /// reloaded plan with the notice. Pair it with <see cref="OpenActivityCardPageAsync"/>
+    /// to open the page, because the page's timer can still refuse the card.
+    /// </summary>
+    public async Task<NativeActivityCardLaunch> LaunchActivityCardAsync(
+        NativePlanCard card, NativeActivityLaunchService launcher, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(launcher);
+        var launchOwner = LaunchOwner();
+        var launch = await launcher.FromPlanCardAsync(card.Id, cancellationToken);
+        return launch is null
+            ? new(launchOwner, null, await ReloadAfterRefusedCardAsync(
+                card, launchOwner, NativeMatchingText.Unavailable, cancellationToken))
+            : new(launchOwner, launch, null);
+    }
+
+    /// <summary>
+    /// The second half of opening an activity plan card: opens the head's page through
+    /// <paramref name="openPage"/>, then, when the page's timer refused the card and the page is
+    /// still the current one, releases it and returns the reloaded plan with the notice. Null
+    /// when the card was accepted or the page was replaced while it opened.
+    /// </summary>
+    public async Task<NativeDashboardState?> OpenActivityCardPageAsync(
+        NativePlanCard card, string launchOwner, Func<CancellationToken, Task> openPage,
+        NativeActivityLaunchOutcome outcome, Func<bool> pageIsCurrent, Action releasePage,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(openPage);
+        ArgumentNullException.ThrowIfNull(pageIsCurrent);
+        await openPage(cancellationToken);
+        return pageIsCurrent()
+            ? await RecoverFromRefusedActivityAsync(card, launchOwner, outcome, releasePage, cancellationToken)
+            : null;
+    }
+
+    /// <summary>
+    /// After an activity page opened: when its timer refused the plan card (its row changed after
+    /// the launch), release the page and return the reloaded plan with the notice; null when the
+    /// card was accepted.
+    /// </summary>
+    public async Task<NativeDashboardState?> RecoverFromRefusedActivityAsync(
+        NativePlanCard card, string launchOwner, NativeActivityLaunchOutcome outcome, Action releasePage,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        ArgumentNullException.ThrowIfNull(releasePage);
+        if (!outcome.PlanCardRefused)
+            return null;
+        releasePage();
+        return await ReloadAfterRefusedCardAsync(card, launchOwner, NativeMatchingText.Unavailable, cancellationToken);
+    }
+
+    private string LaunchOwner() => TryCurrentUser(out var owner) ? owner : string.Empty;
+
     public async Task<NativeQuizLaunch?> SelectAssignedQuizAsync(
         string planItemId, CancellationToken cancellationToken = default)
     {
@@ -229,9 +342,16 @@ public sealed partial class NativeDashboardPresenter(
 
         using var lease = plans.ForOwner(userId);
         var plan = await lease.Service.GetTodayAsync(cancellationToken);
-        if (!TryCurrentUser(out var currentUser) || currentUser != userId
-            || plan is null)
+        if (!TryCurrentUser(out var currentUser) || currentUser != userId)
+        {
+            logger.LogWarning("Native quiz card launch refused: the active owner changed while it opened.");
             return null;
+        }
+        if (plan is null)
+        {
+            logger.LogWarning("Native quiz card launch refused: the owner has no plan for today.");
+            return null;
+        }
 
         var item = plan.Items.SingleOrDefault(card =>
             card.Id == planItemId && card.ActivityType == nameof(PlanActivityType.VocabularyReview));
@@ -239,7 +359,7 @@ public sealed partial class NativeDashboardPresenter(
             await ReconcileCompletedQuizSessionsAsync(userId, plan, cancellationToken);
         if (item is null)
         {
-            logger.LogWarning("Native quiz card launch refused an unavailable item.");
+            logger.LogWarning("Native quiz card launch refused: the card is not a vocabulary review in today's plan.");
             return null;
         }
 
@@ -461,7 +581,7 @@ public sealed partial class NativeDashboardPresenter(
                 throw new UnauthorizedAccessException(
                     "Plan owner changed before completed-session reconciliation.");
 
-            // A run saved under the native key used before 2026-11-03 (due=false) is left as it
+            // A run saved under the older native key (due=false) is left as it
             // is; NativeQuizPresenter.OpenAsync can still resume it on its own day.
             var context = AssignedQuizContextKey(card);
             var unfinished = await sessions.GetResumableAsync(
@@ -602,6 +722,21 @@ public sealed partial class NativeDashboardPresenter(
             _numberErrorKey = NativeText.NumberInsightError;
         }
     }
+
+    /// <summary>
+    /// True when the replacement offers the same cards as the plan it replaced: the same ids
+    /// in the same order, with the same activity, resource, skill, planned minutes and focus
+    /// words. Time spent and completion are progress, not the plan, so they are not compared.
+    /// </summary>
+    internal static bool PlanUnchanged(TodaysPlanDto? before, TodaysPlanDto after) =>
+        before is not null && before.Items.Count == after.Items.Count
+        && before.Items.Zip(after.Items).All(pair =>
+            pair.First.Id == pair.Second.Id
+            && pair.First.ActivityType == pair.Second.ActivityType
+            && pair.First.ResourceId == pair.Second.ResourceId
+            && pair.First.SkillId == pair.Second.SkillId
+            && pair.First.EstimatedMinutes == pair.Second.EstimatedMinutes
+            && pair.First.FocusVocabularyIds.SequenceEqual(pair.Second.FocusVocabularyIds));
 
     private static ImmutableArray<NativePlanCard> MapCards(
         IEnumerable<PlanItemDto> items, IReadOnlyDictionary<string, string> resourceTitles) =>

@@ -77,10 +77,13 @@ internal sealed partial class AndroidSliceShell
     }
 
     private static ComposableNode Action(string label, string automationId,
-        Action command, bool enabled, bool primary = true)
+        Action command, bool enabled, bool primary = true, bool fillWidth = true)
     {
-        var modifier = Modifier.FillMaxWidth()
-            .HeightIn(min: AndroidVisualTheme.ControlHeight)
+        // fillWidth: false keeps the button at its label's width, for a FlowRow that puts
+        // buttons side by side when they fit and one under another when they do not.
+        var modifier = (fillWidth
+                ? Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
+                : Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight))
             .TestTag(automationId)
             .Semantics(semantics => semantics.ContentDescription(label));
         if (!primary)
@@ -241,7 +244,7 @@ internal sealed partial class AndroidSliceShell
     private static ComposableNode ChoiceAction(IComposer composer,
         AndroidVisualPalette palette, NativeQuizChoice choice, int index,
         NativeQuizState state, Action<string> answer, bool enabled,
-        string? letter = null)
+        string? letter = null, bool hidden = false)
     {
         var graded = state.Phase == NativePhase.Feedback;
         var correct = graded && string.Equals(choice.Text,
@@ -265,6 +268,11 @@ internal sealed partial class AndroidSliceShell
         var accessibleName = (letter is null ? shown
             : string.Format(CultureInfo.CurrentCulture,
                 Localize("NativeVocabQuiz_ChooseChoice"), letter)) + caption;
+        // Issue 757: a hidden option keeps its tile (the layout does not jump) with the text
+        // drawn at alpha 0 and cleared from TalkBack; the tile is named Show answers and a tap
+        // shows the options. The Compose binding has no blur modifier.
+        if (hidden)
+            accessibleName = Localize("NativeVocabQuiz_ShowChoices");
         var button = new ComposeButton(() => answer(choice.Text), enabled: enabled)
         {
             Modifier = Modifier.FillMaxWidth()
@@ -284,6 +292,14 @@ internal sealed partial class AndroidSliceShell
                 disabledContainerColor: color,
                 disabledContentColor: palette.Text),
         };
+        if (hidden)
+        {
+            button.Add(new Text(label)
+            {
+                Modifier = Modifier.Alpha(0f).ClearAndSetSemantics(string.Empty)
+            });
+            return button;
+        }
         button.Add(new Text(label));
         return button;
     }

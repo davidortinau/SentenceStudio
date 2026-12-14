@@ -355,12 +355,12 @@ internal sealed class AndroidQuizMedia(
         }
 
 #if DEBUG
-        const bool allowEmulatorHttp = true;
+        const bool allowDebugHttp = true;
 #else
-        const bool allowEmulatorHttp = false;
+        const bool allowDebugHttp = false;
 #endif
         if (!AndroidQuizMediaPolicy.TryResolveRemotePhoto(
-                source, apiRoot, allowEmulatorHttp, out var uri))
+                source, apiRoot, allowDebugHttp, out var uri))
             return null;
         for (var redirects = 0; redirects <= 3; redirects++)
         {
@@ -374,7 +374,7 @@ internal sealed class AndroidQuizMedia(
                 if (redirects == 3 || response.Headers.Location is not { } location
                     || !AndroidQuizMediaPolicy.TryResolveRemotePhoto(
                         new Uri(request.RequestUri!, location).AbsoluteUri,
-                        apiRoot, allowEmulatorHttp, out uri))
+                        apiRoot, allowDebugHttp, out uri))
                     return null;
                 continue;
             }

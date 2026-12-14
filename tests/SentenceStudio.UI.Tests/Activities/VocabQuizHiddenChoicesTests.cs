@@ -1,0 +1,77 @@
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Services;
+using SentenceStudio.Shared.Models;
+
+namespace SentenceStudio.UI.Tests.Activities;
+
+/// <summary>
+/// Issue 791: the web and MAUI quiz honours Hide answer choices like the native quiz does
+/// (issue 757). A multiple-choice question opens with its options blurred and not pickable,
+/// Show answers (or a click on the blurred group) reveals them, and the next question hides
+/// them again. Runs the real page in English and Korean.
+/// </summary>
+public sealed class VocabQuizHiddenChoicesTests
+{
+    [Theory]
+    [InlineData("en", "Show answers")]
+    [InlineData("ko", "답 보기")]
+    public async Task HiddenChoices_AreBlurredUntilShowAnswers_AndHiddenAgainOnTheNextQuestion(
+        string culture, string showAnswersLabel)
+    {
+        await using var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync(
+            culture: culture,
+            beforeRender: h => h.Services.GetRequiredService<VocabularyQuizPreferences>()
+                .HideChoicesUntilRevealed = true);
+
+        await StartMultipleChoiceTurnAsync(harness);
+
+        var hidden = harness.Html();
+        Group(hidden).Should().Contain("quiz-choices-hidden", "the options start blurred");
+        OptionButtons(hidden).Should().NotBeEmpty().And.OnlyContain(
+            b => b.Contains("disabled") && b.Contains("aria-hidden=\"true\""),
+            "a hidden option can neither be picked nor read by assistive tech");
+        hidden.Should().Contain($">{showAnswersLabel}<", "the reveal control is labelled in the UI language")
+            .And.Contain("id=\"quiz-show-choices\"");
+
+        // Show answers and a click on the blurred group both run RevealChoices.
+        await harness.DispatchAsync("RevealChoices");
+
+        var shown = harness.Html();
+        Group(shown).Should().NotContain("quiz-choices-hidden");
+        OptionButtons(shown).Should().OnlyContain(b => !b.Contains("disabled") && !b.Contains("aria-hidden"));
+        shown.Should().NotContain("id=\"quiz-show-choices\"");
+
+        await StartMultipleChoiceTurnAsync(harness);
+
+        var next = harness.Html();
+        Group(next).Should().Contain("quiz-choices-hidden", "each question hides its options again");
+        next.Should().Contain("id=\"quiz-show-choices\"");
+    }
+
+    [Fact]
+    public async Task WithTheSettingOff_TheChoicesShowAtOnce()
+    {
+        await using var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync();
+        await StartMultipleChoiceTurnAsync(harness);
+
+        var page = harness.Html();
+        Group(page).Should().NotContain("quiz-choices-hidden");
+        page.Should().NotContain("id=\"quiz-show-choices\"");
+        OptionButtons(page).Should().NotBeEmpty().And.OnlyContain(b => !b.Contains("disabled"));
+    }
+
+    private static async Task StartMultipleChoiceTurnAsync(ActivityPageHarness harness)
+    {
+        harness.Get<VocabularyQuizItem>("currentItem").PendingRecognitionCheck = true;
+        await harness.DispatchAsync("ShowCurrentItemAsync", false);
+        await harness.DispatchAsync("StateHasChanged");
+    }
+
+    private static string Group(string html) =>
+        Regex.Match(html, @"<div[^>]*id=""quiz-choices""[^>]*>").Value;
+
+    private static List<string> OptionButtons(string html) =>
+        Regex.Matches(html, @"<button[^>]*id=""quiz-option-[a-z]""[^>]*>")
+            .Select(m => m.Value).ToList();
+}

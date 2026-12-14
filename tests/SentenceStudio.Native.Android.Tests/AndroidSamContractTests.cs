@@ -376,6 +376,43 @@ public sealed class AndroidSamContractTests
         Assert.Contains("Post(RefreshSamAvailability);", shell);
     }
 
+    /// <summary>
+    /// Issue 755 (review of pull request 764): a word row Sam offers during a quiz or activity opens
+    /// the word's Vocabulary page above it. The handler does not refuse a running quiz or activity
+    /// and does not leave it; the page is drawn over the run's destination, Back closes the page
+    /// first, and a hidden-answer row says that opening it shows the answer. This reads the source;
+    /// the shell needs a device to run.
+    /// </summary>
+    [Fact]
+    public void ASamWordRowOpensTheEditorAboveARunningQuizOrActivityAndKeepsIt()
+    {
+        var sam = Code("AndroidSliceShell.Sam.cs");
+        var handler = Between(sam, "private void OnSamWordRequested(", "\n    }");
+        Assert.Contains("IsRunOpen", handler);
+        Assert.Contains("OpenMoreScreen(MoreScreen.Vocabulary, openWordId: wordId)", handler);
+        Assert.DoesNotContain("LeaveQuiz", handler);
+        Assert.DoesNotContain("LeaveActivity", handler);
+        Assert.DoesNotContain("Destination =", handler);
+
+        var more = Code("AndroidSliceShell.More.cs");
+        var open = Between(more, "private void OpenMoreScreen(", "_moreMenu = null;");
+        Assert.Contains("screen == MoreScreen.Vocabulary && openWordId is not null && IsRunOpen", open);
+        var run = Between(more, "private bool IsRunOpen", ";");
+        Assert.Contains("NativeDestination.VocabularyQuiz", run);
+        Assert.Contains("NativeDestination.Activity", run);
+
+        var compose = Code("AndroidSliceShell.Compose.cs");
+        Assert.Matches(new Regex(@"NativeDestination\.VocabularyQuiz or NativeDestination\.QuizSummary or NativeDestination\.Activity\s+when IsMoreScreenOpen => WithMoreToast\(composer, RenderMoreScreen\(palette\)\)"), compose);
+
+        var back = Between(Code("AndroidSliceShell.cs"), "public bool HandleBack()", "HandleSettingsBack()");
+        Assert.Contains("HandleMoreBack()", back);
+
+        var row = Between(Code("AndroidSliceShell.Sam.Compose.cs"), "private ComposableNode SamWordList(", "\n    }");
+        Assert.Contains("Localize(\"Coach_WordList_AnswerHidden\")", row);
+        Assert.Contains("Localize(\"Coach_WordList_Word\")", row);
+        Assert.Contains("Body(native, palette, secondary: true)", row);
+    }
+
     private static string Code(string name) => string.Join('\n', File.ReadAllText(Path.Combine(Root, name))
         .Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)
             && !line.TrimStart().StartsWith("///", StringComparison.Ordinal)));

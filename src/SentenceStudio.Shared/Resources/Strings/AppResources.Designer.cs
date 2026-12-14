@@ -4261,6 +4261,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Nothing was changed: “{0}” was already in {1}, so it stays there..
+        /// </summary>
+        internal static string Coach_VocabularyEntryUndo_NothingChanged {
+            get {
+                return ResourceManager.GetString("Coach_VocabularyEntryUndo_NothingChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to “{0}” stays in your vocabulary..
         /// </summary>
         internal static string Coach_VocabularyRemoval_Kept {
@@ -4275,6 +4284,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Coach_VocabularyRemoval_Unlinked {
             get {
                 return ResourceManager.GetString("Coach_VocabularyRemoval_Unlinked", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Opening it shows the answer.
+        /// </summary>
+        internal static string Coach_WordList_AnswerHidden {
+            get {
+                return ResourceManager.GetString("Coach_WordList_AnswerHidden", resourceCulture);
             }
         }
 
@@ -4311,6 +4329,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Coach_WordList_PlanWeakest {
             get {
                 return ResourceManager.GetString("Coach_WordList_PlanWeakest", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open this word.
+        /// </summary>
+        internal static string Coach_WordList_Word {
+            get {
+                return ResourceManager.GetString("Coach_WordList_Word", resourceCulture);
             }
         }
 
@@ -5701,6 +5728,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Your plan changed..
+        /// </summary>
+        internal static string Dashboard_PlanRegeneratedChanged {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanRegeneratedChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your plan is the same: it is built from the words due today, and it changes as you practice..
+        /// </summary>
+        internal static string Dashboard_PlanRegeneratedSame {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanRegeneratedSame", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Preview plan vocabulary.
         /// </summary>
         internal static string Dashboard_PreviewPlanVocabulary {
@@ -5814,6 +5859,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Dashboard_StarterGenericError {
             get {
                 return ResourceManager.GetString("Dashboard_StarterGenericError", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There is no starter pack for {0} yet. Choose “Add a Resource” to create your own..
+        /// </summary>
+        internal static string Dashboard_StarterUnavailable {
+            get {
+                return ResourceManager.GetString("Dashboard_StarterUnavailable", resourceCulture);
             }
         }
 
@@ -6264,15 +6318,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Description {
             get {
                 return ResourceManager.GetString("Description", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Details &gt;.
-        /// </summary>
-        internal static string Details {
-            get {
-                return ResourceManager.GetString("Details", resourceCulture);
             }
         }
 
@@ -9427,24 +9472,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to That did not work. Please try again. The details are kept in Notifications..
-        /// </summary>
-        internal static string NativeCommon_ActionFailed {
-            get {
-                return ResourceManager.GetString("NativeCommon_ActionFailed", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The connection was interrupted before that finished. Please try again..
-        /// </summary>
-        internal static string NativeCommon_ActionInterrupted {
-            get {
-                return ResourceManager.GetString("NativeCommon_ActionInterrupted", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to The connection was interrupted before this finished loading. Tap Retry to load it again..
         /// </summary>
         internal static string NativeCommon_ConnectionInterrupted {
@@ -9594,6 +9621,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeDashboard_ActivityNotAvailable {
             get {
                 return ResourceManager.GetString("NativeDashboard_ActivityNotAvailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} could not be opened, so today&apos;s plan was reloaded. Choose a card to try again..
+        /// </summary>
+        internal static string NativeDashboard_CardRefused {
+            get {
+                return ResourceManager.GetString("NativeDashboard_CardRefused", resourceCulture);
             }
         }
 
@@ -9918,33 +9954,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeNotice_NeedsAttention {
             get {
                 return ResourceManager.GetString("NativeNotice_NeedsAttention", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The app did not expect this error: {0}. Trying again usually works. Nothing was sent anywhere..
-        /// </summary>
-        internal static string NativeNotice_ProblemBody {
-            get {
-                return ResourceManager.GetString("NativeNotice_ProblemBody", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Something went wrong.
-        /// </summary>
-        internal static string NativeNotice_ProblemTitle {
-            get {
-                return ResourceManager.GetString("NativeNotice_ProblemTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Something went wrong on Study.
-        /// </summary>
-        internal static string NativeNotice_StudyProblemTitle {
-            get {
-                return ResourceManager.GetString("NativeNotice_StudyProblemTitle", resourceCulture);
             }
         }
 
@@ -11290,6 +11299,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Show answers.
+        /// </summary>
+        internal static string NativeVocabQuiz_ShowChoices {
+            get {
+                return ResourceManager.GetString("NativeVocabQuiz_ShowChoices", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Show image.
         /// </summary>
         internal static string NativeVocabQuiz_ShowImage {
@@ -12546,6 +12564,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Profile_DeletionFailed {
             get {
                 return ResourceManager.GetString("Profile_DeletionFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The account could not be deleted because some data could not be erased. Nothing was removed. Please try again..
+        /// </summary>
+        internal static string Profile_DeletionNothingRemoved {
+            get {
+                return ResourceManager.GetString("Profile_DeletionNothingRemoved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The account could not be deleted because some data could not be erased. Part of your data has already been removed and cannot be restored. Please try again to finish removing the rest..
+        /// </summary>
+        internal static string Profile_DeletionPartlyRemoved {
+            get {
+                return ResourceManager.GetString("Profile_DeletionPartlyRemoved", resourceCulture);
             }
         }
 
@@ -15021,6 +15057,42 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Settings_HarvestSentencesSuccess {
             get {
                 return ResourceManager.GetString("Settings_HarvestSentencesSuccess", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hide answer choices until I tap Show answers.
+        /// </summary>
+        internal static string Settings_HideQuizChoices {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoices", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show answers by themselves after.
+        /// </summary>
+        internal static string Settings_HideQuizChoicesDelayLabel {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoicesDelayLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} s.
+        /// </summary>
+        internal static string Settings_HideQuizChoicesDelaySeconds {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoicesDelaySeconds", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap only.
+        /// </summary>
+        internal static string Settings_HideQuizChoicesDelayTapOnly {
+            get {
+                return ResourceManager.GetString("Settings_HideQuizChoicesDelayTapOnly", resourceCulture);
             }
         }
 
@@ -18257,6 +18329,42 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Mastered through practice and verified.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipKnown {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipKnown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Marked as known by you.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipKnownByMark {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipKnownByMark", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Currently studying.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipLearning {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipLearning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not yet studied.
+        /// </summary>
+        internal static string Vocabulary_StatusTooltipUnknown {
+            get {
+                return ResourceManager.GetString("Vocabulary_StatusTooltipUnknown", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Strong.
         /// </summary>
         internal static string Vocabulary_Strong {
@@ -18280,15 +18388,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Vocabulary_Title {
             get {
                 return ResourceManager.GetString("Vocabulary_Title", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Type.
-        /// </summary>
-        internal static string Vocabulary_TypeLabel {
-            get {
-                return ResourceManager.GetString("Vocabulary_TypeLabel", resourceCulture);
             }
         }
 
@@ -18685,6 +18784,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabWordEdit_LemmaPlaceholder {
             get {
                 return ResourceManager.GetString("VocabWordEdit_LemmaPlaceholder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The word was saved, but its resources or parts could not be updated. Save again to retry..
+        /// </summary>
+        internal static string VocabWordEdit_LinksNotUpdated {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_LinksNotUpdated", resourceCulture);
             }
         }
 

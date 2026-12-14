@@ -5,7 +5,7 @@ using SentenceStudio.Data;
 namespace SentenceStudio.Api.Sync;
 
 /// <summary>
-/// Lookup history (Captain 2026-11-04, decision 4 B) keeps one row per learner, language,
+/// Lookup history keeps one row per learner, language,
 /// direction and text, with the same ID on every client (<see cref="SentenceStudio.Services.SyncIds.VocabularyLookup"/>).
 /// Two devices that looked up the same text offline both upload that ID. CoreSync would turn the
 /// second insert into an update and skip it as a conflict, or overwrite with whichever upload

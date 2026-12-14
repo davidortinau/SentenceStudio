@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using SentenceStudio.Api.Coach.Persistence.Deletion;
 using SentenceStudio.Api.Coach.Persistence.History;
 using SentenceStudio.Api.Feedback.Persistence;
+using SentenceStudio.Contracts.Auth;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Diagnostics;
@@ -476,11 +477,8 @@ public static class AuthEndpoints
                 // erasure rolled back cleanly; a partial pass that already committed some rows must
                 // say so, or the learner is told their conversations are intact when they are gone.
                 var detail = report.DataWasRemoved
-                    ? "The account could not be deleted because some data could not be erased. "
-                      + "Part of your data has already been removed and cannot be restored. "
-                      + "Please try again to finish removing the rest."
-                    : "The account could not be deleted because some data could not be erased. "
-                      + "Nothing was removed. Please try again.";
+                    ? AccountDeletionProblem.PartlyRemoved
+                    : AccountDeletionProblem.NothingRemoved;
 
                 return Results.Problem(
                     detail: detail,
@@ -513,9 +511,7 @@ public static class AuthEndpoints
                 // Coach data is already gone at this point, so "nothing was removed" would be
                 // false. Say what is true.
                 return Results.Problem(
-                    detail: "The account could not be deleted because some data could not be "
-                          + "erased. Part of your data has already been removed and cannot be "
-                          + "restored. Please try again to finish removing the rest.",
+                    detail: AccountDeletionProblem.PartlyRemoved,
                     statusCode: StatusCodes.Status500InternalServerError);
             }
 

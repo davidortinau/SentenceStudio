@@ -65,6 +65,8 @@ public sealed class CoachToolQueriesPostgresTests : IAsyncLifetime
 
         var services = new ServiceCollection();
         services.AddLogging(b => b.ClearProviders());
+        services.AddSingleton<SentenceStudio.Services.Plans.IPlanDateContext>(
+            new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
         services.AddDbContext<ApplicationDbContext>(o => o.UseNpgsql(_harness.ConnectionString));
 
         services.AddSingleton<IFileSystemService, StubToolQueryFileSystem>();

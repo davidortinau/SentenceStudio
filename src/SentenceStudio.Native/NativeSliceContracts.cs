@@ -48,6 +48,8 @@ public static class NativeText
     public const string NoPlan = "Dashboard_NoPlanYet";
     public const string PlanError = "Dashboard_UnableToLoadPlan";
     public const string PlanGenerationError = "Dashboard_UnableToGeneratePlan";
+    public const string PlanRegeneratedSame = "Dashboard_PlanRegeneratedSame";
+    public const string PlanRegeneratedChanged = "Dashboard_PlanRegeneratedChanged";
     public const string PlanNetworkError = "Dashboard_NetworkErrorTryAgain";
     /// <summary>A request was cut off (the app left the foreground, the connection dropped): not "unexpected".</summary>
     public const string ConnectionInterrupted = "NativeCommon_ConnectionInterrupted";
@@ -63,6 +65,7 @@ public static class NativeText
     public const string QuizFreshWords = "VocabQuiz_FreshWords";
     public const string QuizNoFreshWords = "VocabQuiz_NoFreshWords";
     public const string QuizUnavailable = "VocabQuiz_LaunchUnavailable";
+    public const string CardRefused = "NativeDashboard_CardRefused";
     public const string Resume = "VocabQuiz_Resume";
     public const string StartFresh = "VocabQuiz_StartFresh";
     public const string ResumeUnavailable = "VocabQuiz_ResumeUnavailable";
@@ -141,6 +144,15 @@ public enum NativePasswordRecoveryOutcome
 public sealed record NativePasswordRecoveryResult(
     NativePasswordRecoveryOutcome Outcome, string? ErrorKey = null);
 
+/// <summary>
+/// The result of Delete My Account. <see cref="AuthState"/> is the presenter state after the
+/// request: Sign In when the account is deleted, unchanged when the server refused it.
+/// <see cref="FailureDetailKey"/> is the resource key for the server's reason for a refused
+/// delete, when it is one of the known reasons.
+/// </summary>
+public sealed record NativeAccountDeletionResult(
+    bool Deleted, NativeAuthState AuthState, string? FailureDetailKey = null);
+
 public sealed record NativeOnboardingDraft(
     string Name, string NativeLanguage, string TargetLanguage,
     int PreferredSessionMinutes = 15, string TargetCefrLevel = "A2");
@@ -218,6 +230,13 @@ public sealed record NativeChooseOwnState(
     bool ShowAllActivities = false,
     string? ErrorKey = null);
 
+/// <summary>What opening a quiz plan card came to: the opened page's state, or, when the card was refused, the reloaded plan.</summary>
+public sealed record NativePlanCardOpen<T>(T? Opened, NativeDashboardState? Recovered) where T : class;
+
+/// <summary>An activity plan card's launch and the owner it was made for, or the reloaded plan when it was refused.</summary>
+public sealed record NativeActivityCardLaunch(
+    string LaunchOwner, NativeActivityLaunch? Launch, NativeDashboardState? Recovered);
+
 public sealed record NativeDashboardState(
     NativePhase Phase,
     DateOnly? PlanDate = null,
@@ -250,7 +269,17 @@ public sealed record NativeDashboardState(
     public bool StatisticsLoading { get; init; }
     /// <summary>The owner's current profile name, read on every load (source WelcomeMessage).</summary>
     public string? ProfileName { get; init; }
+    /// <summary>
+    /// What a Regenerate Plan did, to be shown once as a toast: the plan is the same as before,
+    /// or it changed. Null for every other load.
+    /// </summary>
+    public NativeMessage? PlanNotice { get; init; }
     public NativeChooseOwnState? ChooseOwn { get; init; }
+    /// <summary>
+    /// The plan card that could not be opened, set on a reloaded, ready plan so the screen says
+    /// so above the cards instead of replacing them with an error.
+    /// </summary>
+    public NativePlanCard? RefusedCard { get; init; }
 
     public ImmutableArray<TagInsightDto> StrugglingCategories =>
         Narrative?.VocabInsight?.StrugglingCategories
@@ -287,6 +316,10 @@ public sealed record NativeQuizSettingsState(
 {
     public ImmutableArray<NativeQuizVoiceOption> VoiceOptions { get; init; } = [];
     public string? ErrorKey { get; init; }
+    /// <summary>Multiple-choice options start hidden until the learner shows them (issue 757).</summary>
+    public bool HideChoicesUntilRevealed { get; init; }
+    /// <summary>Milliseconds before hidden options show themselves; 0 is tap only (issue 789).</summary>
+    public int HideChoicesRevealDelayMs { get; init; }
 }
 
 public sealed record NativeQuizVoiceOption(string Id, string Name);
@@ -335,7 +368,7 @@ public sealed record NativeQuizSentenceHint(string ExampleSentenceId, string Tar
 /// <summary>
 /// "Use in a sentence": the learner produces a target-language sentence from the target word
 /// alone. It carries no native-language translation, so no head can show or announce it
-/// (Captain, 2026-11-06; the web/MAUI source header dropped it too, B70).
+/// (the web/MAUI source header dropped it too, B70).
 /// </summary>
 public sealed record NativeQuizSentencePrompt(
     string WordId,
@@ -384,6 +417,21 @@ public sealed record NativeQuizState(
 {
     public ImmutableArray<NativeQuizSentenceHint> SentenceHints { get; init; } = [];
     /// <summary>
+    /// Changes whenever the learner reaches a different question (or the summary) and stays the
+    /// same while the same question moves from asking to feedback. The head uses it to scroll the
+    /// page back to the top for a new question (issue 811). <see cref="CurrentTurn"/> cannot: a
+    /// word that rotates out leaves it unchanged, and so does continuing a one-word round.
+    /// </summary>
+    public int QuestionScrollRequest => TurnId is null ? 0 : StringComparer.Ordinal.GetHashCode(TurnId);
+    /// <summary>
+    /// The "Use in a sentence" grade button reads Retry (it grades again) when no sentence
+    /// could be graded, except while the card shows the failed save's own Retry: two buttons
+    /// must not share the name and do different things (issue 619).
+    /// </summary>
+    public bool SentenceGradeButtonIsRetry =>
+        !SentenceResults.IsDefaultOrEmpty && SentenceResults.All(result => result.GradeUnavailable)
+        && !(Phase == NativePhase.Error && ErrorKey == NativeText.SaveFailed);
+    /// <summary>
     /// The quiz opened with nothing to ask because every word in the chosen scope is Known
     /// (issue 235). The summary says so (<see cref="NativeText.QuizAllKnown"/>, the source's
     /// toast) in place of four zero statistics.
@@ -404,6 +452,17 @@ public sealed record NativeQuizState(
     public bool CanMarkKnown { get; init; }
     public bool CanShowSentenceHints { get; init; }
     public bool SentenceHintsExpanded { get; init; }
+    /// <summary>
+    /// Issue 757: Hide answer choices is on and the learner has not shown this question's
+    /// options yet. The head hides the options from sight and from assistive technology and
+    /// offers Show answers (<see cref="NativeQuizPresenter.RevealChoices"/>); a pick is refused.
+    /// </summary>
+    public bool ChoicesHidden { get; init; }
+    /// <summary>
+    /// Issue 789: while <see cref="ChoicesHidden"/>, the head shows the options by itself after
+    /// this many milliseconds by calling <c>RevealChoices</c> with this TurnId. 0 is tap only.
+    /// </summary>
+    public int ChoicesRevealDelayMs { get; init; }
     public bool CanPlayAnswerAudio { get; init; }
     /// <summary>
     /// This turn's prompt autoplays (AutoPlayVocabAudio) once the head has it on screen: the

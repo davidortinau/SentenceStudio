@@ -209,7 +209,7 @@ public class CoachWireEnumPolicyTests
         // values names rather than integers.
         var offenders = ReachableEnums
             .Where(t => t.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType
-                != typeof(JsonStringEnumConverter))
+                != typeof(JsonStringEnumConverter<>).MakeGenericType(t))
             .Select(t => t.FullName)
             .ToList();
 

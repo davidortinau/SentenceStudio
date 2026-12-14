@@ -8,7 +8,7 @@ namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// "Use in a sentence" (source VocabQuiz.razor sentence shortcut): the target
-/// word without its translation (Captain, 2026-11-06; the source also showed the
+/// word without its translation (the source also showed the
 /// native term), one or more learner sentences graded by the source
 /// GradeSentence path, mastery credit only for UsageCorrect results, and
 /// Cancel before grading or Continue quiz after it. When no sentence could be
@@ -85,7 +85,7 @@ internal sealed partial class AndroidSliceShell
             Placeholder = new Text(placeholder),
         };
         var gradeLabel = Localize(submitting ? "Common_Loading"
-            : allUnavailable ? NativeText.Retry : "VocabQuiz_GradeSentences");
+            : state.SentenceGradeButtonIsRetry ? NativeText.Retry : "VocabQuiz_GradeSentences");
         var grade = Action(gradeLabel, "native.quiz.sentence.grade", SubmitQuizSentence,
             !busy && !string.IsNullOrWhiteSpace(SentenceDraft.Value.Text));
         var card = new List<ComposableNode>

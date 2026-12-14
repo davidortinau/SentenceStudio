@@ -438,6 +438,11 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         await ApplyQuizStateAsync(
             await RequiredQuiz().ContinueRoundAsync(cancellationToken), cancellationToken));
 
+    // Finishes the quiz as Done does and opens one of fresh words (issue 530).
+    public void FreshWordsQuiz() => Execute(async cancellationToken =>
+        await ApplyQuizStateAsync(
+            await RequiredQuiz().StartFreshWordsAsync(cancellationToken), cancellationToken));
+
     public void DoneQuiz() => Execute(async cancellationToken =>
         await ApplyQuizStateAsync(
             await RequiredQuiz().DoneAsync(cancellationToken), cancellationToken));

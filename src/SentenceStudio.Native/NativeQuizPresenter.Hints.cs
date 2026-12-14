@@ -17,6 +17,7 @@ public sealed partial class NativeQuizPresenter
     private bool _answerAudioAvailable;
     private readonly HashSet<int> _heardAnswerChoices = [];
     private DateTimeOffset? _feedbackStartedAt;
+    private bool _choicesRevealed;
 
     private async Task LoadSentenceHintsAsync(CancellationToken cancellationToken)
     {
@@ -90,5 +91,25 @@ public sealed partial class NativeQuizPresenter
             _sentenceHintsExpanded,
             !CurrentSentenceHints().IsDefaultOrEmpty,
             transition);
+    }
+
+    // Issue 757: with Hide answer choices on, a multiple-choice question opens with its options
+    // hidden until the learner asks for them; grading always shows them.
+    private bool ChoicesHiddenFor(bool graded) =>
+        !graded && !_choicesRevealed && _mode == "MultipleChoice" && _choices.Length > 0
+        && quizPreferences.HideChoicesUntilRevealed;
+
+    /// <summary>
+    /// Shows the hidden options. A timed reveal passes the turn it was started for and is
+    /// refused when the quiz has moved on, so it never shows the next question's options early.
+    /// </summary>
+    public NativeQuizState RevealChoices(string? turnId = null)
+    {
+        if (_launch is null || !HasOwner(_launch.UserId) || !State.ChoicesHidden
+            || State.Phase != NativePhase.Ready
+            || turnId is not null && State.TurnId != turnId)
+            return RefuseInvalidAction();
+        _choicesRevealed = true;
+        return SetState(State with { ChoicesHidden = false, ChoicesRevealDelayMs = 0 });
     }
 }

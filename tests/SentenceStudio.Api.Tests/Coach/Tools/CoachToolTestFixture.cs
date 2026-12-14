@@ -152,7 +152,12 @@ internal sealed class CoachToolTestFixture : IDisposable
         Db = new ApplicationDbContext(options);
         Db.Database.EnsureCreated();
 
+        Now = utcNow ?? new DateTime(2026, 8, 14, 12, 0, 0, DateTimeKind.Utc);
+        Dates = new PlanDateContext(TimeZoneInfo.Utc, () => Now);
+
         var services = new ServiceCollection();
+        // The repository's tile counts read the learner's day from the same context the tools use.
+        services.AddSingleton(Dates);
         services.AddLogging(b => b.ClearProviders());
         services.AddDbContext<ApplicationDbContext>(o => o
             .UseSqlite(_connection)
@@ -167,8 +172,6 @@ internal sealed class CoachToolTestFixture : IDisposable
         services.AddApplicationQueries();
         _services = services.BuildServiceProvider();
 
-        Now = utcNow ?? new DateTime(2026, 8, 14, 12, 0, 0, DateTimeKind.Utc);
-        Dates = new PlanDateContext(TimeZoneInfo.Utc, () => Now);
         Scope = new FakeUserScopeProvider(UserA);
     }
 
@@ -240,7 +243,7 @@ internal sealed class CoachToolTestFixture : IDisposable
         new(Scope, Vocabulary, Dates, NullLogger<SentenceStudio.Api.Coach.Tools.SamTools.VocabularyExampleSentencesTool>.Instance);
 
     public SentenceStudio.Api.Coach.Tools.SamTools.VocabularyWordDetailTool VocabularyWordDetailTool =>
-        new(Scope, Vocabulary, Dates, NullLogger<SentenceStudio.Api.Coach.Tools.SamTools.VocabularyWordDetailTool>.Instance);
+        new(Scope, Vocabulary, Dates, Turn, NullLogger<SentenceStudio.Api.Coach.Tools.SamTools.VocabularyWordDetailTool>.Instance);
 
     public SentenceStudio.Api.Coach.Tools.SamTools.SkillListTool SkillListTool =>
         new(Scope, Skills, Dates, NullLogger<SentenceStudio.Api.Coach.Tools.SamTools.SkillListTool>.Instance);

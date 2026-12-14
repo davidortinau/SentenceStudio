@@ -61,6 +61,7 @@ public static class NativeSliceRegistration
         services.AddTransient<NativeQuizLaunchService>();
         services.TryAddSingleton<NativeActivityOwner>();
         services.AddTransient<NativeActivityLaunchService>();
+        services.AddScoped<NativeActivityLaunchOutcome>();
         services.AddTransient<NativeActivityTimer>();
         services.AddTransient<NativeMatchingPresenter>();
         services.AddTransient<NativeClozeSentenceSource>();

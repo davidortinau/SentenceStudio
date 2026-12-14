@@ -34,9 +34,12 @@ public sealed class NativeYouTubeImport(
 {
     private readonly ILogger logger = loggers.CreateLogger<NativeYouTubeImport>();
 
+    // VideoImportStatus is the only enum these bodies carry; the generic converter writes the
+    // same names as the non-generic factory and needs no runtime code generation.
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new JsonStringEnumConverter<VideoImportStatus>() },
+        TypeInfoResolver = NativeJsonContext.Default
     };
 
     public async Task<string?> GetTargetLanguageAsync(string owner, CancellationToken cancellationToken)
@@ -142,7 +145,7 @@ public sealed class NativeYouTubeImport(
     public Task<IReadOnlyList<MonitoredChannel>> ListChannelsAsync(
         string owner, CancellationToken cancellationToken) =>
         CallAsync<IReadOnlyList<MonitoredChannel>>(owner, async (client, token) =>
-            await client.GetFromJsonAsync<List<MonitoredChannel>>("api/channels", Json, token) ?? [],
+            await client.GetFromJsonAsync("api/channels", NativeJson.Info<List<MonitoredChannel>>(Json), token) ?? [],
             cancellationToken);
 
     public Task UpdateChannelAsync(string owner, MonitoredChannel channel,
@@ -152,7 +155,8 @@ public sealed class NativeYouTubeImport(
         return CallAsync(owner, async (client, token) =>
         {
             using var response = await client.PutAsJsonAsync(
-                $"api/channels/{Uri.EscapeDataString(channel.Id)}", channel, Json, token);
+                $"api/channels/{Uri.EscapeDataString(channel.Id)}", channel,
+                NativeJson.Info<MonitoredChannel>(Json), token);
             await EnsureSuccessAsync(response, token);
             return true;
         }, cancellationToken);
@@ -161,7 +165,7 @@ public sealed class NativeYouTubeImport(
     public Task<IReadOnlyList<NativeYouTubeImportRecord>> ListImportsAsync(
         string owner, CancellationToken cancellationToken) =>
         CallAsync<IReadOnlyList<NativeYouTubeImportRecord>>(owner, async (client, token) =>
-            await client.GetFromJsonAsync<List<NativeYouTubeImportRecord>>("api/imports", Json, token)
+            await client.GetFromJsonAsync("api/imports", NativeJson.Info<List<NativeYouTubeImportRecord>>(Json), token)
                 ?? [],
             cancellationToken);
 
@@ -179,8 +183,8 @@ public sealed class NativeYouTubeImport(
         var asked = ids.ToHashSet(StringComparer.Ordinal);
         return CallAsync<IReadOnlyList<NativeYouTubeImportRecord>>(owner, async (client, token) =>
         {
-            var rows = await client.GetFromJsonAsync<List<NativeYouTubeImportRecord>>(
-                $"api/imports?{query}", Json, token) ?? [];
+            var rows = await client.GetFromJsonAsync(
+                $"api/imports?{query}", NativeJson.Info<List<NativeYouTubeImportRecord>>(Json), token) ?? [];
             // Only the videos asked for (an API before this lookup answers with the history).
             return rows.Where(row => row.VideoId is { } id && asked.Contains(id)).ToList();
         }, cancellationToken);
@@ -204,12 +208,12 @@ public sealed class NativeYouTubeImport(
         ArgumentNullException.ThrowIfNull(channel);
         return CallAsync(owner, async (client, token) =>
         {
-            using var response = await client.PostAsJsonAsync("api/channels", channel, Json, token);
+            using var response = await client.PostAsJsonAsync("api/channels", channel, NativeJson.Info<MonitoredChannel>(Json), token);
             await EnsureSuccessAsync(response, token);
             var body = await response.Content.ReadAsStringAsync(token);
             // Unresolved: the server answers with the saved channel's fields plus
             // metadataResolved = false and its resolutionError.
-            var saved = JsonSerializer.Deserialize<MonitoredChannel>(body, Json)
+            var saved = NativeJson.Deserialize<MonitoredChannel>(body, Json)
                 ?? throw new InvalidOperationException("The server returned no channel.");
             using var document = JsonDocument.Parse(body);
             var resolved = !document.RootElement.TryGetProperty("metadataResolved", out var flag)
@@ -249,7 +253,7 @@ public sealed class NativeYouTubeImport(
         ArgumentException.ThrowIfNullOrWhiteSpace(request.VideoUrl);
         return CallAsync(owner, async (client, token) =>
         {
-            using var response = await client.PostAsJsonAsync("api/imports", request, Json, token);
+            using var response = await client.PostAsJsonAsync("api/imports", request, NativeJson.Info<NativeYouTubeImportRequest>(Json), token);
             await EnsureSuccessAsync(response, token);
             return true;
         }, cancellationToken);

@@ -33,6 +33,27 @@ public static class NativeAdaptiveLayout
     public static double EffectiveWidth(double width, double textScale) =>
         width / TextScale(textScale);
 
+    /// <summary>Quiz column cap at a compact width (issue 810: the phone width stays as it was).</summary>
+    public const double QuizColumnCompact = 500;
+
+    /// <summary>Quiz column cap from 768 effective points, so an iPad does not show a phone-width column.</summary>
+    public const double QuizColumnRegular = 640;
+
+    /// <summary>The longest option, in characters, that still shares a row in the quiz's 2x2 grid.</summary>
+    public const int QuizGridOptionLength = 24;
+
+    /// <summary>Width cap for the quiz prompt, options, feedback and answer field.</summary>
+    public static double QuizColumnWidth(double width, double textScale) =>
+        EffectiveWidth(width, textScale) >= 768 ? QuizColumnRegular : QuizColumnCompact;
+
+    /// <summary>
+    /// Exactly four text options, none with audio and all short, sit in a 2x2 grid at the regular
+    /// width; audio-letter and long options stay one per row.
+    /// </summary>
+    public static bool QuizOptionsAsGrid(double width, double textScale, IReadOnlyList<string> options, bool audio) =>
+        !audio && options.Count == 4 && EffectiveWidth(width, textScale) >= 768
+        && options.All(option => option.Trim().Length <= QuizGridOptionLength);
+
     private static double TextScale(double textScale) =>
         double.IsFinite(textScale) && textScale > 1 ? textScale : 1;
 }
