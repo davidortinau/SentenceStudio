@@ -58,6 +58,8 @@ public class BrotOrphanProgressRegressionTests : IDisposable
         services.AddDbContext<ApplicationDbContext>(opts => opts.UseSqlite(_connection));
         services.AddSingleton<IPreferencesService>(mockPrefs.Object);
         services.AddSingleton<IFileSystemService>(mockFs.Object);
+        services.AddTransient<SentenceStudio.Services.Plans.IPlanDateContext>(_ =>
+            new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
 
         _serviceProvider = services.BuildServiceProvider();
 
@@ -386,6 +388,8 @@ public class BrotOrphanProgressRegressionTests : IDisposable
         services.AddDbContext<ApplicationDbContext>(opts => opts.UseSqlite(connection));
         services.AddSingleton<IPreferencesService>(mockPrefs.Object);
         services.AddSingleton<IFileSystemService>(mockFs.Object);
+        services.AddTransient<SentenceStudio.Services.Plans.IPlanDateContext>(_ =>
+            new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
         using var sp = services.BuildServiceProvider();
         using (var scope = sp.CreateScope())
             scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();

@@ -81,13 +81,15 @@ public sealed class VocabularySearchTool : CoachToolBase
         resourceId = string.IsNullOrWhiteSpace(resourceId) ? null : resourceId.Trim();
         var statusFilter = ParseStatus(status);
         var filter = new VocabularySearchFilter(query, tag, resourceId, statusFilter, includeNeverPracticed);
+        // Due means due by the end of the learner's local day, as the dashboard tiles count it.
         var now = _dates.UtcNow;
+        var dueCutoff = _dates.DueCutoffUtc();
 
         try
         {
             var page = filter.IsQueryOnly
-                ? await _vocabulary.SearchUndueWordsAsync(userId, query, maxResults, now, ct)
-                : await _vocabulary.SearchOwnedWordsAsync(userId, filter, maxResults, now, ct);
+                ? await _vocabulary.SearchUndueWordsAsync(userId, query, maxResults, dueCutoff, ct)
+                : await _vocabulary.SearchOwnedWordsAsync(userId, filter, maxResults, dueCutoff, ct);
 
             var entries = page.Words.Select(r => new VocabularySearchEntry(
                 WordId: r.WordId,

@@ -56,8 +56,10 @@ public sealed class VocabularyDueSummaryTool : CoachToolBase
             throw InvalidArgument($"The tag count must be from {MinTagCount} to {MaxTagCount}.");
         }
 
+        // Due means due by the end of the learner's local day, as the dashboard tiles count it.
         var now = _dates.UtcNow;
-        var weekEnd = now.AddDays(7);
+        var dueCutoff = _dates.DueCutoffUtc();
+        var weekEnd = dueCutoff.AddDays(7);
 
         List<VocabularyProgressFacts> rows;
         IReadOnlyList<string?> dueTagValues;
@@ -66,7 +68,7 @@ public sealed class VocabularyDueSummaryTool : CoachToolBase
         {
             mode = await _vocabulary.GetLearningModeAsync(userProfileId, ct);
             rows = [.. await _vocabulary.GetProgressFactsAsync(userProfileId, ct)];
-            dueTagValues = await _vocabulary.GetDueWordTagsAsync(userProfileId, now, ct);
+            dueTagValues = await _vocabulary.GetDueWordTagsAsync(userProfileId, dueCutoff, ct);
         }
         catch (OperationCanceledException)
         {
@@ -106,9 +108,9 @@ public sealed class VocabularyDueSummaryTool : CoachToolBase
 
         return new VocabularyDueSummary(
             // A Known word is never due.
-            DueNowCount: rows.Count(r => r.NextReviewDate is { } d && d <= now
+            DueNowCount: rows.Count(r => r.NextReviewDate is { } d && d <= dueCutoff
                 && ToBand(r, mode) != LearningStatus.Known),
-            DueThisWeekCount: rows.Count(r => r.NextReviewDate is { } d && d > now && d <= weekEnd
+            DueThisWeekCount: rows.Count(r => r.NextReviewDate is { } d && d > dueCutoff && d <= weekEnd
                 && ToBand(r, mode) != LearningStatus.Known),
             // A word marked Known with no practice is Known, not never practised.
             NeverPracticedCount: rows.Count(r => r.TotalAttempts == 0 && ToBand(r, mode) != LearningStatus.Known),

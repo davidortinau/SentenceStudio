@@ -1,3 +1,4 @@
+using SentenceStudio.Services.Plans;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
@@ -87,8 +88,9 @@ public sealed class NativeQuizSourceLaunchTests
                     VocabularyWordId = word.Id,
                     TotalAttempts = 2, CorrectAttempts = 1,
                     MasteryScore = 0.1f,
-                    NextReviewDate = DateTime.UtcNow.AddDays(
-                        word.Id == fixture.WordId(NativeSliceFixture.UserA, 0) ? -1 : 5)
+                    // Relative to the fixture's own clock, which the due cutoff reads.
+                    NextReviewDate = scope.ServiceProvider.GetRequiredService<IPlanDateContext>().UtcNow
+                        .AddDays(word.Id == fixture.WordId(NativeSliceFixture.UserA, 0) ? -1 : 5)
                 });
             }
             await db.SaveChangesAsync();
