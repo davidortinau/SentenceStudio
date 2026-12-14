@@ -675,7 +675,29 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        // Only a committed creation asks for a sync, like SaveResourceAsync. A failed request is
+        // logged and never turns the committed save into a failure.
+        RequestSyncAfterCommit();
         return new(ResourceCreationStatus.Success, resource.Id);
+    }
+
+    private void RequestSyncAfterCommit()
+    {
+        if (_syncService is null)
+            return;
+        try
+        {
+            _syncService.TriggerSyncAsync().ContinueWith(
+                task => _logger.LogWarning(task.Exception, "Sync request after a committed save failed"),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Sync request after a committed save failed");
+        }
     }
 
     /// <summary>

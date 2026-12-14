@@ -1,7 +1,9 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.WebUI.Services;
 using SentenceStudio.UI.Tests.Activities;
@@ -69,7 +71,8 @@ public sealed class DashboardStarterCreationTests
     [Fact]
     public async Task CreateStarter_WhenTheResourceCannotBeSaved_LeavesNoWordsAndWelcomeComesBack()
     {
-        await using var fixture = await CreateFixtureAsync("Korean");
+        var sync = new RecordingSync();
+        await using var fixture = await CreateFixtureAsync("Korean", sync);
         var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
@@ -83,9 +86,75 @@ public sealed class DashboardStarterCreationTests
         (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty("a failed save leaves none of the twenty words behind");
         (await fixture.RowsAsync<LearningResource>()).Should().BeEmpty();
         Members.Get<string?>(page, "starterError").Should().Be(Text["Dashboard_StarterGenericError"]);
+        // The skill saved before the pack asks for its own sync; no request follows a pack.
+        sync.Requests.Should().OnlyContain(counts => counts.Resources == 0 && counts.Words == 0 && counts.Links == 0, "a rolled-back creation has nothing to sync");
 
         var (_, reloaded) = await fixture.Renderer.RenderAsync<IndexPage>();
         Members.Get<bool>(reloaded, "isNewUser").Should().BeTrue("Welcome shows again after a reload");
+    }
+
+    [Fact]
+    public async Task CreateStarter_ForKorean_RequestsASyncOnlyOnceTheResourceWordsAndLinksAreSaved()
+    {
+        var sync = new RecordingSync();
+        await using var fixture = await CreateFixtureAsync("Korean", sync);
+        sync.Snapshot = () =>
+        {
+            using var scope = fixture.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            return (db.LearningResources.Count(), db.VocabularyWords.Count(), db.ResourceVocabularyMappings.Count());
+        };
+        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        await fixture.Renderer.InvokeAsync(page, "CreateStarterResourceAsync");
+
+        // The skill saved before the pack asks for its own sync, with no pack rows yet.
+        sync.Requests.Last().Should().Be((1, 20, 20), "the pack reaches the other clients without waiting for an unrelated sync");
+        sync.Requests.Should().OnlyContain(counts => counts.Words == 0 && counts.Resources == 0 || counts.Words == 20 && counts.Resources == 1 && counts.Links == 20,
+            "no sync sees a partly saved pack");
+    }
+
+    [Fact]
+    public async Task CreateStarter_WhenTheSyncRequestFails_StillShowsTheSavedPack()
+    {
+        var sync = new RecordingSync { Failure = new InvalidOperationException("sync unreachable") };
+        await using var fixture = await CreateFixtureAsync("Korean", sync);
+        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        await fixture.Renderer.InvokeAsync(page, "CreateStarterResourceAsync");
+
+        (await fixture.RowsAsync<LearningResource>()).Should().ContainSingle();
+        (await fixture.RowsAsync<VocabularyWord>()).Should().HaveCount(20);
+        Members.Get<string?>(page, "starterError").Should().BeNull("the committed save is not reported as failed");
+        Members.Get<bool>(page, "isNewUser").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CreateStarter_WhenAnotherTabMadeThePackMeanwhile_ShowsTheInitializedDashboard()
+    {
+        var progress = DispatchProxy.Create<IProgressService, RecordingProgress>();
+        await using var fixture = await CreateFixtureAsync("Korean", progress: progress);
+        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        // The page's first starter check has passed; the skill is saved between it and the pack's
+        // save, which is where another tab's starter pack lands.
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER other_tab AFTER INSERT ON SkillProfile BEGIN " +
+                "INSERT INTO LearningResource (Id, Title, MediaType, Language, Tags, UserProfileId, CreatedAt, UpdatedAt, IsSmartResource) " +
+                "VALUES ('other-tab-starter', 'Korean Starter Pack', 'Vocabulary List', 'Korean', 'starter,beginner,korean', '" +
+                ActivityPageFixture.OwnerA + "', '2026-12-14 00:00:00', '2026-12-14 00:00:00', 0); END;");
+        }
+
+        await fixture.Renderer.InvokeAsync(page, "CreateStarterResourceAsync");
+
+        (await fixture.RowsAsync<LearningResource>()).Should().ContainSingle(r => r.Tags!.Contains("starter"), "no second pack");
+        (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty();
+        Members.Get<bool>(page, "isNewUser").Should().BeFalse();
+        Members.Get<string?>(page, "starterError").Should().BeNull("the learner is shown the dashboard, not a notice that Welcome would hide");
+        RecordingProgress.Calls.Should().Contain(nameof(IProgressService.GetVocabSummaryAsync),
+            "the dashboard is initialized as it is for a starter found at the first check");
+        RecordingProgress.Calls.Should().Contain(nameof(IProgressService.GetCachedPlanAsync));
     }
 
     [Fact]
@@ -125,11 +194,17 @@ public sealed class DashboardStarterCreationTests
         Members.Get<string?>(page, "starterError").Should().BeNull("an existing starter is kept, not refused");
     }
 
-    private static async Task<ActivityPageFixture> CreateFixtureAsync(string targetLanguage)
+    private static async Task<ActivityPageFixture> CreateFixtureAsync(
+        string targetLanguage, ISyncService? sync = null, IProgressService? progress = null)
     {
+        RecordingProgress.Calls.Clear();
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
             ActivityPageFixture.WithLearnerScope(services);
+            if (sync is not null)
+                services.AddSingleton(sync);
+            if (progress is not null)
+                services.AddSingleton(progress);
             services.AddSingleton<IAppState, AppState>();
             services.AddSingleton<ISearchQueryParser, SearchQueryParser>();
         });
@@ -138,5 +213,42 @@ public sealed class DashboardStarterCreationTests
             .Where(p => p.Id == ActivityPageFixture.OwnerA)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.TargetLanguage, targetLanguage));
         return fixture;
+    }
+
+    /// <summary>Records each sync request with the rows that existed when it was made.</summary>
+    private sealed class RecordingSync : ISyncService
+    {
+        public List<(int Resources, int Words, int Links)> Requests { get; } = [];
+        public Func<(int Resources, int Words, int Links)>? Snapshot { get; set; }
+        public Exception? Failure { get; init; }
+        public bool IsInitialSyncInProgress => false;
+        public event Action? InitialSyncCompleted { add { } remove { } }
+        public Task InitializeDatabaseAsync() => Task.CompletedTask;
+        public void BeginInitialSync() { }
+
+        public Task TriggerSyncAsync()
+        {
+            Requests.Add(Snapshot?.Invoke() ?? default);
+            return Failure is null ? Task.CompletedTask : Task.FromException(Failure);
+        }
+    }
+
+    /// <summary>Answers the dashboard's progress reads with empty results and remembers which were made.</summary>
+    public class RecordingProgress : DispatchProxy
+    {
+        public static List<string> Calls { get; } = [];
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            Calls.Add(targetMethod!.Name);
+            var type = targetMethod.ReturnType;
+            if (type == typeof(Task))
+                return Task.CompletedTask;
+            var result = type.GetGenericArguments()[0];
+            var value = result.IsValueType || result.GetConstructor(Type.EmptyTypes) is null
+                ? (result.IsValueType ? Activator.CreateInstance(result) : null)
+                : Activator.CreateInstance(result);
+            return typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(result).Invoke(null, [value]);
+        }
     }
 }

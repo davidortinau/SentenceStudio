@@ -842,12 +842,7 @@ else
             if (await ResourceRepo.StarterResourceExistsAsync(targetLang))
             {
                 Logger.LogInformation("Starter resource already exists — transitioning to dashboard");
-                isNewUser = false;
-                var mode = Preferences.Get(PREF_DASHBOARD_MODE, "TodaysPlan");
-                isTodaysPlanMode = mode == "TodaysPlan";
-                await LoadVocabStatsAsync();
-                if (isTodaysPlanMode)
-                    await LoadPlanAsync();
+                await ShowDashboardAfterStarterAsync();
                 return;
             }
 
@@ -888,8 +883,9 @@ else
                 resource, starterWords, profile!.Id);
             if (created.Status == ResourceCreationStatus.AlreadyExists)
             {
-                starterError = Localize["Dashboard_StarterAlreadyExists"];
-                isNewUser = false;
+                // Another tab made the pack after the first check: show the dashboard with it.
+                Logger.LogInformation("Starter resource appeared while saving — transitioning to dashboard");
+                await ShowDashboardAfterStarterAsync();
                 return;
             }
             if (created.Status != ResourceCreationStatus.Success)
@@ -898,15 +894,7 @@ else
                 return;
             }
 
-            // Re-check — transition to normal dashboard
-            isNewUser = false;
-
-            // Load normal dashboard data
-            var savedMode = Preferences.Get(PREF_DASHBOARD_MODE, "TodaysPlan");
-            isTodaysPlanMode = savedMode == "TodaysPlan";
-            await LoadVocabStatsAsync();
-            if (isTodaysPlanMode)
-                await LoadPlanAsync();
+            await ShowDashboardAfterStarterAsync();
         }
         catch (Exception ex)
         {
@@ -928,6 +916,17 @@ else
             isCreatingStarter = false;
             StateHasChanged();
         }
+    }
+
+    // Leaves Welcome for the normal dashboard, with its statistics, saved mode and plan.
+    private async Task ShowDashboardAfterStarterAsync()
+    {
+        isNewUser = false;
+        var savedMode = Preferences.Get(PREF_DASHBOARD_MODE, "TodaysPlan");
+        isTodaysPlanMode = savedMode == "TodaysPlan";
+        await LoadVocabStatsAsync();
+        if (isTodaysPlanMode)
+            await LoadPlanAsync();
     }
 
     // ---- Today's Plan ----
