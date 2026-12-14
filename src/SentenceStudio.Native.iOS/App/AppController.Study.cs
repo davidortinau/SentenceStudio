@@ -694,6 +694,9 @@ internal sealed partial class AppController
         _autoPlay?.Cancel();
         _autoPlay = null;
         _autoPlayTurnId = null;
+        // A resumed turn keeps its saved turn id, so the id of a photo reported before the quiz
+        // was left must not make the head skip the report on the way back in.
+        _photoShownTurn = null;
     }
 
     private void ClearQuizInput()
