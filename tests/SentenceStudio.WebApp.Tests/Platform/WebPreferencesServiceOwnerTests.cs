@@ -34,6 +34,12 @@ public sealed class WebPreferencesServiceOwnerTests : IDisposable
     [InlineData("vocab_quiz_autoplay_vocab", true, false)]
     [InlineData("global_speech_voice_id", "voice-a", "voice-b")]
     [InlineData("speech_voice_Korean", "voice-a", "voice-b")]
+    [InlineData("DashboardMode", "ChooseOwn", "TodaysPlan")]
+    [InlineData("diary_editor_font_size", 24, 16)]
+    [InlineData("diary_prompt_collapsed", true, false)]
+    [InlineData("ReadingActivity_FontSize", 28.0, 20.0)]
+    [InlineData("ReadingActivity_PlaybackSpeed", 1.5f, 1.0f)]
+    [InlineData("ReadingActivity_HasShownJumpHint", true, false)]
     public void LearnerSetting_ChangedByOneLearner_IsNotSeenByAnother<T>(string key, T first, T second)
     {
         var service = CreateService();
