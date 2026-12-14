@@ -88,6 +88,39 @@ public class SamReadToolBehaviorTests
     }
 
     [Fact]
+    public async Task Word_detail_reads_an_owned_word_that_was_never_practised_and_shows_its_row()
+    {
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA);
+        var word = fixture.SeedWord("사과", "apple");
+        fixture.Scope.CurrentUserProfileId = CoachToolTestFixture.UserA;
+
+        var detail = await fixture.VocabularyWordDetailTool.GetAsync(word.Id);
+
+        detail.WordId.Should().Be(word.Id);
+        detail.TargetTerm.Should().Be("사과");
+        detail.MasteryScore.Should().BeNull("a word never practised has no mastery");
+        detail.TotalAttempts.Should().Be(0);
+        fixture.Turn.ReadWord.Should().BeEquivalentTo(new PlanVocabularyEntry(word.Id, "사과", "apple", null, null));
+    }
+
+    [Fact]
+    public async Task Word_detail_refuses_another_learners_word_that_was_never_practised()
+    {
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA);
+        fixture.SeedProfile(CoachToolTestFixture.UserB, email: "other@example.com");
+        var word = fixture.SeedWord("비밀", "secret", owner: CoachToolTestFixture.UserB);
+        fixture.Scope.CurrentUserProfileId = CoachToolTestFixture.UserA;
+
+        var act = () => fixture.VocabularyWordDetailTool.GetAsync(word.Id);
+
+        (await act.Should().ThrowAsync<CoachToolException>()).Which.Kind
+            .Should().Be(CoachToolFailureKind.InvalidArgument);
+        fixture.Turn.ReadWord.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Skill_detail_refuses_an_identifier_owned_by_another_learner()
     {
         using var fixture = new CoachToolTestFixture();

@@ -422,24 +422,26 @@ public partial class VocabularyProgressRepository
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        return await db.VocabularyProgresses
-            .AsNoTracking()
-            .Where(p => p.UserId == userProfileId && p.VocabularyWordId == wordId)
-            .Join(db.VocabularyWords.AsNoTracking().OwnedBy(userProfileId),
-                p => p.VocabularyWordId,
-                w => w.Id,
-                (p, w) => new VocabularyWordDetailFacts(
-                    w.Id,
-                    w.TargetLanguageTerm,
-                    w.NativeLanguageTerm,
-                    w.Lemma,
-                    w.Language,
-                    w.Tags,
-                    p.MasteryScore,
-                    p.LastPracticedAt,
-                    p.TotalAttempts,
-                    p.CorrectAttempts,
-                    p.IsUserDeclared))
+        // The word's owner is the check; progress is read when it exists. A word the learner owns
+        // and has never practised has no progress row (issue 804).
+        return await (
+            from w in db.VocabularyWords.AsNoTracking().OwnedBy(userProfileId)
+            where w.Id == wordId
+            join p in db.VocabularyProgresses.AsNoTracking().Where(p => p.UserId == userProfileId)
+                on w.Id equals p.VocabularyWordId into progress
+            from p in progress.DefaultIfEmpty()
+            select new VocabularyWordDetailFacts(
+                w.Id,
+                w.TargetLanguageTerm,
+                w.NativeLanguageTerm,
+                w.Lemma,
+                w.Language,
+                w.Tags,
+                p != null ? p.MasteryScore : 0f,
+                p != null ? (DateTime?)p.LastPracticedAt : null,
+                p != null ? p.TotalAttempts : 0,
+                p != null ? p.CorrectAttempts : 0,
+                p != null && p.IsUserDeclared))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
