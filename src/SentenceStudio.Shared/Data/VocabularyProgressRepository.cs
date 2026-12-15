@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Data;
 
@@ -434,7 +435,8 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
                 .ThenInclude(lc => lc.LearningResource)
             .Where(vp => vp.UserId == userId
                 && vp.NextReviewDate <= asOfDate
-                && db.VocabularyWords.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
+                && db.VocabularyWords.Where(FocusVocabularySelection.IsUsableVocabularyWordExpression)
+                    .Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
                 && db.ResourceVocabularyMappings.Any(m =>
                     m.VocabularyWordId == vp.VocabularyWordId
                     && db.LearningResources.Any(r => r.Id == m.ResourceId && r.UserProfileId == userId)))
@@ -468,7 +470,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
                 mapping => mapping.ResourceId,
                 resource => resource.Id,
                 (mapping, resource) => new { mapping.ResourceId, mapping.VocabularyWordId })
-            .Where(candidate => db.VocabularyWords.Any(word =>
+            .Where(candidate => db.VocabularyWords.Where(FocusVocabularySelection.IsUsableVocabularyWordExpression).Any(word =>
                 word.Id == candidate.VocabularyWordId && word.UserProfileId == userId))
             .Where(candidate => !db.VocabularyProgresses.Any(progress =>
                 progress.UserId == userId && progress.VocabularyWordId == candidate.VocabularyWordId))

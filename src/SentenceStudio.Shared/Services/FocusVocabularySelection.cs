@@ -80,6 +80,15 @@ public static class FocusVocabularySelection
         && !string.IsNullOrWhiteSpace(word.NativeLanguageTerm);
 
     /// <summary>
+    /// <see cref="IsUsableVocabularyWord"/> as a query predicate, for a read that takes a limited
+    /// number of words and so must not count one that can never be quizzed. Keep the two in step.
+    /// </summary>
+    public static readonly System.Linq.Expressions.Expression<Func<VocabularyWord, bool>> IsUsableVocabularyWordExpression =
+        word => !string.IsNullOrWhiteSpace(word.Id)
+            && !string.IsNullOrWhiteSpace(word.TargetLanguageTerm)
+            && !string.IsNullOrWhiteSpace(word.NativeLanguageTerm);
+
+    /// <summary>
     /// Finds the saved word a generated sentence names by its term. A word saved before issue
     /// 357 can hold a line break after its term or a space before it, and the generator names
     /// the clean term (issue 483). The word stored exactly as named is taken first, as it
