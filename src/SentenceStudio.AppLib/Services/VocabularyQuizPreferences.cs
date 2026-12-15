@@ -24,7 +24,8 @@ public class VocabularyQuizPreferences
     private const string KEY_USE_PHOTO_PROMPT = "vocab_quiz_use_photo_prompt";
     private const string KEY_HIDE_CHOICES_UNTIL_REVEALED = "vocab_quiz_hide_choices_until_revealed";
     private const string KEY_HIDE_CHOICES_REVEAL_DELAY = "vocab_quiz_hide_choices_reveal_delay";
-    private const string KEY_HIDE_REFERENCE_TRANSLATIONS = "vocab_hide_reference_translations";
+    // Keeps the vocab_quiz_ prefix: the web adapter stores only prefixed keys per learner.
+    private const string KEY_HIDE_REFERENCE_TRANSLATIONS = "vocab_quiz_hide_reference_translations";
 
     // Default values
     private const string DEFAULT_DISPLAY_DIRECTION = "TargetToNative";

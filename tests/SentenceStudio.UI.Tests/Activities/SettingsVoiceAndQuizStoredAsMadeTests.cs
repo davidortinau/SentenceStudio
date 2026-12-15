@@ -70,7 +70,7 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
 
         await fixture.Renderer.ChangeElementAsync(id, "hideReferenceTranslations", true);
 
-        fixture.Preferences.Get("vocab_hide_reference_translations", false).Should().BeTrue();
+        fixture.Preferences.Get("vocab_quiz_hide_reference_translations", false).Should().BeTrue();
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
