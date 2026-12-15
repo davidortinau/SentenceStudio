@@ -96,7 +96,7 @@ public sealed class NativeScenePresenter(
             try
             {
                 // Source loads the whole vocabulary for scoring; native loads only the owner's.
-                _vocabulary.AddRange(await resources.GetAllVocabularyWordsWithResourcesAsync(userId));
+                _vocabulary.AddRange(await resources.GetVocabularyWordsInTargetLanguageAsync(userId));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

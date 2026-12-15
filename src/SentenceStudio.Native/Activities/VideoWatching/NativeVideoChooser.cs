@@ -67,11 +67,12 @@ public sealed class NativeVideoChooser(
         return Launch(userId, resourceId);
     }
 
-    // The owner's video resources with a URL the player can open, newest added first.
+    // The owner's video resources in their target language (TargetLanguageScope) with a URL the
+    // player can open, newest added first.
     private async Task<ImmutableArray<NativeVideoOption>> PlayableAsync(string userId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var owned = await resources.GetAllResourcesLightweightAsync(filterType: "Video", userProfileId: userId);
+        var owned = await resources.GetResourcesInTargetLanguageAsync(userId, "Video", cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return [.. owned
             .Where(resource => resource.UserProfileId == userId

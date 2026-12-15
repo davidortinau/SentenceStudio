@@ -566,7 +566,7 @@ public sealed class NativeTranslationPresenter(
             return ([], resource, null);
 
         var allOwned = focusIds.Count > 0
-            ? await resources.GetAllVocabularyWordsWithResourcesAsync(userId)
+            ? await resources.GetVocabularyWordsInTargetLanguageAsync(userId)
             : [];
         cancellationToken.ThrowIfCancellationRequested();
         content.FocusWords = FocusVocabularySelection.SelectFocusWords(allOwned, focusIds);

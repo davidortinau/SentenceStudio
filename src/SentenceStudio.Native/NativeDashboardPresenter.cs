@@ -714,18 +714,15 @@ public sealed partial class NativeDashboardPresenter(
         }
     }
 
-    // The languages of the owner's resources, for the Study header's language switcher. A failed
-    // read offers only the profile's languages rather than failing the load.
+    // The languages the owner has content in (TargetLanguageScope), for the Study header's
+    // language switcher. A failed read offers only the profile's languages rather than failing
+    // the load.
     private async Task<IReadOnlyList<string>> ResourceLanguagesAsync(
         ApplicationDbContext db, string owner, CancellationToken cancellationToken)
     {
         try
         {
-            return await db.LearningResources.AsNoTracking()
-                .Where(resource => resource.UserProfileId == owner && resource.Language != null)
-                .Select(resource => resource.Language!)
-                .Distinct()
-                .ToListAsync(cancellationToken);
+            return await TargetLanguageScope.ContentLanguagesAsync(db, owner, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -569,7 +569,7 @@ public sealed class NativeWritingPresenter(
         {
             if (!launch.FocusVocabularyIds.IsDefaultOrEmpty)
             {
-                var owned = await resources.GetAllVocabularyWordsWithResourcesAsync(userId);
+                var owned = await resources.GetVocabularyWordsInTargetLanguageAsync(userId);
                 var selected = FocusVocabularySelection.SelectFocusWords(owned, launch.FocusVocabularyIds);
                 _vocabulary.AddRange(WritingActivityVocabularyFilter.FilterToWordsOnly(selected));
                 _usingFocus = _vocabulary.Count > 0;
