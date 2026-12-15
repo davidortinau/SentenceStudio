@@ -222,7 +222,7 @@ public sealed partial class NativeResourceStore(
         }).ToArray();
         var outcome = await WithResourcesAsync(repository =>
             repository.CreateOwnedResourceWithVocabularyAsync(
-                resource, words, owner, cancellationToken));
+                resource, words, owner, cancellationToken, triggerSync: false));
         return outcome.Status switch
         {
             ResourceCreationStatus.Success => new(NativeResourceMutationResult.Success,
