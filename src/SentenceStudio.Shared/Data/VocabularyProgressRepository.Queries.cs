@@ -63,9 +63,12 @@ public partial class VocabularyProgressRepository
         if (owned.Count == 0)
             return new Dictionary<string, ResourceWordStats>(StringComparer.Ordinal);
 
+        // Only words in the learner's target language count (TargetLanguageScope).
+        var inLanguage = db.VocabularyWords.InLanguage(
+            await TargetLanguageScope.ForOwnerAsync(db, userProfileId, cancellationToken));
         var words = await db.ResourceVocabularyMappings.AsNoTracking()
             .Where(mapping => owned.Contains(mapping.ResourceId)
-                && db.VocabularyWords.Any(word => word.Id == mapping.VocabularyWordId
+                && inLanguage.Any(word => word.Id == mapping.VocabularyWordId
                     && word.UserProfileId == userProfileId))
             .Select(mapping => new { mapping.ResourceId, mapping.VocabularyWordId })
             .ToListAsync(cancellationToken);
@@ -114,6 +117,7 @@ public partial class VocabularyProgressRepository
         var allOwned = await db.VocabularyWords
             .AsNoTracking()
             .OwnedBy(userProfileId)
+            .InLanguage(await TargetLanguageScope.ForOwnerAsync(db, userProfileId, cancellationToken))
             .CountAsync(cancellationToken);
 
         return new VocabularyCountFacts(newCount, learning, familiar, review, known, allOwned);

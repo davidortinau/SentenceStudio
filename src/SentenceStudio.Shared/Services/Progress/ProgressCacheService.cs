@@ -32,9 +32,22 @@ public class ProgressCacheService
 
     private string UserId => _preferences.Get("active_profile_id", string.Empty);
 
-    public VocabProgressSummary? GetVocabSummary()
+    // Vocabulary and resource numbers are the target language's (TargetLanguageScope), so their
+    // entries are kept per language: switching language never serves the other language's numbers.
+    private string LanguageKey(string? language) =>
+        $"{UserId}|{SentenceStudio.Data.TargetLanguageScope.Normalize(language)?.ToLowerInvariant()}";
+
+    private void RemoveAllLanguages<T>(ConcurrentDictionary<string, T> cache)
     {
-        var key = UserId;
+        var prefix = UserId + "|";
+        foreach (var key in cache.Keys)
+            if (key.StartsWith(prefix, StringComparison.Ordinal))
+                cache.TryRemove(key, out _);
+    }
+
+    public VocabProgressSummary? GetVocabSummary(string? language = null)
+    {
+        var key = LanguageKey(language);
         if (!_vocabSummaryCache.TryGetValue(key, out var entry) || entry.IsExpired())
             return null;
 
@@ -42,9 +55,9 @@ public class ProgressCacheService
         return entry.Data;
     }
 
-    public void SetVocabSummary(VocabProgressSummary data)
+    public void SetVocabSummary(VocabProgressSummary data, string? language = null)
     {
-        _vocabSummaryCache[UserId] = new CacheEntry<VocabProgressSummary>(data);
+        _vocabSummaryCache[LanguageKey(language)] = new CacheEntry<VocabProgressSummary>(data);
         _logger.LogDebug("Cache SET: VocabSummary for user {UserId}", UserId);
     }
 
@@ -64,9 +77,9 @@ public class ProgressCacheService
         _logger.LogDebug("Cache SET: PracticeHeat for user {UserId}", UserId);
     }
 
-    public List<ResourceProgress>? GetResourceProgress()
+    public List<ResourceProgress>? GetResourceProgress(string? language = null)
     {
-        var key = UserId;
+        var key = LanguageKey(language);
         if (!_resourceProgressCache.TryGetValue(key, out var entry) || entry.IsExpired())
             return null;
 
@@ -74,9 +87,9 @@ public class ProgressCacheService
         return entry.Data;
     }
 
-    public void SetResourceProgress(List<ResourceProgress> data)
+    public void SetResourceProgress(List<ResourceProgress> data, string? language = null)
     {
-        _resourceProgressCache[UserId] = new CacheEntry<List<ResourceProgress>>(data);
+        _resourceProgressCache[LanguageKey(language)] = new CacheEntry<List<ResourceProgress>>(data);
         _logger.LogDebug("Cache SET: ResourceProgress for user {UserId}", UserId);
     }
 
@@ -111,7 +124,7 @@ public class ProgressCacheService
 
     public void InvalidateVocabSummary()
     {
-        _vocabSummaryCache.TryRemove(UserId, out _);
+        RemoveAllLanguages(_vocabSummaryCache);
     }
 
     public void InvalidatePracticeHeat()
@@ -121,7 +134,7 @@ public class ProgressCacheService
 
     public void InvalidateResourceProgress()
     {
-        _resourceProgressCache.TryRemove(UserId, out _);
+        RemoveAllLanguages(_resourceProgressCache);
     }
 
     public void InvalidateSkillProgress(string skillId)
