@@ -126,6 +126,11 @@
         <label class="form-check-label ss-body2" for="hideQuizChoices">@Localize["Settings_HideQuizChoices"]</label>
     </div>
 
+    <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" id="hideReferenceTranslations" @bind="hideReferenceTranslations" @bind:after="StoreHideReferenceTranslations" />
+        <label class="form-check-label ss-body2" for="hideReferenceTranslations">@Localize["Settings_HideReferenceTranslations"]</label>
+    </div>
+
     <div class="mb-3 mt-3">
         <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_PromptModalitiesLabel"]</label>
         <div class="form-check form-switch mb-2">
@@ -297,6 +302,7 @@
     private bool quizAutoplay;
     private bool quizShowMnemonic;
     private bool quizHideChoices;
+    private bool hideReferenceTranslations;
     private bool quizUseTextPrompt = true;
     private bool quizUseAudioPrompt = true;
     private bool quizUsePhotoPrompt;
@@ -440,6 +446,7 @@
         quizAutoplay = QuizPrefs.AutoPlayVocabAudio;
         quizShowMnemonic = QuizPrefs.ShowMnemonicImage;
         quizHideChoices = QuizPrefs.HideChoicesUntilRevealed;
+        hideReferenceTranslations = QuizPrefs.HideReferenceTranslationsUntilTapped;
         quizUseTextPrompt = QuizPrefs.UseTextPrompt;
         quizUseAudioPrompt = QuizPrefs.UseAudioPrompt;
         quizUsePhotoPrompt = QuizPrefs.UsePhotoPrompt;
@@ -484,6 +491,7 @@
         QuizPrefs.AutoPlayVocabAudio = quizAutoplay;
         QuizPrefs.ShowMnemonicImage = quizShowMnemonic;
         QuizPrefs.HideChoicesUntilRevealed = quizHideChoices;
+        QuizPrefs.HideReferenceTranslationsUntilTapped = hideReferenceTranslations;
         QuizPrefs.AutoAdvanceDuration = (int)(quizAutoAdvanceDuration * 1000);
         VoicePrefs.SetVoiceForLanguage(selectedLanguage, selectedVoiceId);
         Toast.ShowSuccess($"{Localize["Settings_PreferencesSaved"]}");
@@ -500,6 +508,9 @@
     private void StoreShowMnemonic() => QuizPrefs.ShowMnemonicImage = quizShowMnemonic;
 
     private void StoreHideChoices() => QuizPrefs.HideChoicesUntilRevealed = quizHideChoices;
+
+    private void StoreHideReferenceTranslations() =>
+        QuizPrefs.HideReferenceTranslationsUntilTapped = hideReferenceTranslations;
 
     private void StoreAutoAdvance() => QuizPrefs.AutoAdvanceDuration = (int)(quizAutoAdvanceDuration * 1000);
 

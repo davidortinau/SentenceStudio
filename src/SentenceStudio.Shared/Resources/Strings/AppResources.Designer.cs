@@ -13324,6 +13324,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Show translation.
+        /// </summary>
+        internal static string RefSentences_ShowTranslation {
+            get {
+                return ResourceManager.GetString("RefSentences_ShowTranslation", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to AI.
         /// </summary>
         internal static string RefSentences_SourceAi {
@@ -15102,6 +15111,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Settings_HideQuizChoicesDelayTapOnly {
             get {
                 return ResourceManager.GetString("Settings_HideQuizChoicesDelayTapOnly", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hide reference sentence translations until tapped.
+        /// </summary>
+        internal static string Settings_HideReferenceTranslations {
+            get {
+                return ResourceManager.GetString("Settings_HideReferenceTranslations", resourceCulture);
             }
         }
 

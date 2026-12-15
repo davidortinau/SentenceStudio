@@ -4,6 +4,7 @@
 @inject IServiceProvider Services
 @inject VocabularyExampleGenerationService ExampleGen
 @inject ToastService Toast
+@inject VocabularyQuizPreferences Preferences
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject ILogger<ReferenceSentencesSection> Logger
 
@@ -147,7 +148,18 @@
                     <div class="ss-body1">@s.TargetSentence</div>
                     @if (!string.IsNullOrWhiteSpace(s.NativeSentence))
                     {
-                        <div class="ss-body2 text-secondary-ss">@s.NativeSentence</div>
+                        @if (hideTranslations && !revealedIds.Contains(s.Id))
+                        {
+                            <button class="btn btn-sm btn-link p-0 ss-body2 text-decoration-none" type="button"
+                                    id="ref-sentence-@(s.Id)-reveal"
+                                    @onclick="() => RevealTranslation(s.Id)">
+                                <i class="bi bi-eye me-1" aria-hidden="true"></i>@Localize["RefSentences_ShowTranslation"]
+                            </button>
+                        }
+                        else
+                        {
+                            <div class="ss-body2 text-secondary-ss" id="ref-sentence-@(s.Id)-native">@s.NativeSentence</div>
+                        }
                     }
                     <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
                         @if (s.IsCore)
@@ -187,6 +199,11 @@
     private string editNative = "";
     private SpeechRegister editRegister = SpeechRegister.Unspecified;
 
+    // Read once per open of the word, so each translation is hidden again next time (issue 782).
+    private bool hideTranslations;
+    private readonly HashSet<string> revealedIds = new();
+    private void RevealTranslation(string id) => revealedIds.Add(id);
+
     private string? openMenuId;
     private void ToggleMenu(string id) => openMenuId = openMenuId == id ? null : id;
     private void CloseMenu() => openMenuId = null;
@@ -195,6 +212,9 @@
 
     private IEnumerable<ExampleSentence> OrderedSentences =>
         sentences.OrderByDescending(s => s.IsCore).ThenBy(s => s.CreatedAt);
+
+    protected override void OnInitialized() =>
+        hideTranslations = Preferences.HideReferenceTranslationsUntilTapped;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -259,6 +279,7 @@
         var saved = await repo.CreateAsync(s);
         suggestions.Remove(s);
         sentences.Add(saved);
+        revealedIds.Add(saved.Id);
         Toast.ShowSuccess($"{Localize["RefSentences_Kept"]}");
         await NotifyCountAsync();
     }
@@ -282,6 +303,7 @@
         var repo = scope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>();
         var saved = await repo.CreateAsync(s);
         sentences.Add(saved);
+        revealedIds.Add(saved.Id);
         newTarget = "";
         newNative = "";
         newRegister = SpeechRegister.Unspecified;
