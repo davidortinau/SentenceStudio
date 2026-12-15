@@ -24,6 +24,7 @@ public class VocabularyQuizPreferences
     private const string KEY_USE_PHOTO_PROMPT = "vocab_quiz_use_photo_prompt";
     private const string KEY_HIDE_CHOICES_UNTIL_REVEALED = "vocab_quiz_hide_choices_until_revealed";
     private const string KEY_HIDE_CHOICES_REVEAL_DELAY = "vocab_quiz_hide_choices_reveal_delay";
+    private const string KEY_HIDE_REFERENCE_TRANSLATIONS = "vocab_hide_reference_translations";
 
     // Default values
     private const string DEFAULT_DISPLAY_DIRECTION = "TargetToNative";
@@ -36,6 +37,7 @@ public class VocabularyQuizPreferences
     private const bool DEFAULT_USE_PHOTO_PROMPT = false;
     private const bool DEFAULT_HIDE_CHOICES_UNTIL_REVEALED = false;
     private const int DEFAULT_HIDE_CHOICES_REVEAL_DELAY = 0; // tap only
+    private const bool DEFAULT_HIDE_REFERENCE_TRANSLATIONS = false;
 
     /// <summary>Reveal delays in milliseconds the learner can choose; 0 is "Tap only".</summary>
     public static readonly int[] ApprovedRevealDelaysMs = [0, 3000, 5000, 10000];
@@ -216,6 +218,20 @@ public class VocabularyQuizPreferences
     }
 
     /// <summary>
+    /// Gets or sets whether the word editor hides each reference sentence's translation until
+    /// the learner taps it, so they can read the sentence before seeing its meaning (issue 782).
+    /// </summary>
+    public bool HideReferenceTranslationsUntilTapped
+    {
+        get => _preferences.Get(KEY_HIDE_REFERENCE_TRANSLATIONS, DEFAULT_HIDE_REFERENCE_TRANSLATIONS);
+        set
+        {
+            _preferences.Set(KEY_HIDE_REFERENCE_TRANSLATIONS, value);
+            _logger.LogInformation("Hide reference sentence translations until tapped: {Value}", value);
+        }
+    }
+
+    /// <summary>
     /// Determines if sample audio should play based on both preferences.
     /// Sample audio only plays if vocabulary audio is also enabled.
     /// </summary>
@@ -237,6 +253,7 @@ public class VocabularyQuizPreferences
         UsePhotoPrompt = DEFAULT_USE_PHOTO_PROMPT;
         HideChoicesUntilRevealed = DEFAULT_HIDE_CHOICES_UNTIL_REVEALED;
         HideChoicesRevealDelayMs = DEFAULT_HIDE_CHOICES_REVEAL_DELAY;
+        HideReferenceTranslationsUntilTapped = DEFAULT_HIDE_REFERENCE_TRANSLATIONS;
         _logger.LogInformation("Vocab quiz preferences reset to defaults");
     }
 

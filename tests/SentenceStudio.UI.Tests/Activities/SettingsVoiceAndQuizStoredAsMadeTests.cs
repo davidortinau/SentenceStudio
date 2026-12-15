@@ -60,6 +60,20 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
+    // Issue 782: the word editor reads this switch as soon as it changes.
+    [Fact]
+    public async Task HideReferenceTranslations_SwitchedOn_IsStoredWithoutSavePreferences()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+        fixture.Renderer.RenderedText(id).Should().Contain("Hide reference sentence translations until tapped");
+
+        await fixture.Renderer.ChangeElementAsync(id, "hideReferenceTranslations", true);
+
+        fixture.Preferences.Get("vocab_hide_reference_translations", false).Should().BeTrue();
+        fixture.Renderer.Unhandled.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task SwitchingTheLastModalityOff_KeepsTextOnAndSaysWhy()
     {
