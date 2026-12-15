@@ -597,7 +597,7 @@ public sealed partial class NativeConversationPresenter(
         if (!owner.IsActive(userId))
             return;
         _vocabulary.Clear();
-        _vocabulary.AddRange(await resources.GetAllVocabularyWordsWithResourcesAsync(userId));
+        _vocabulary.AddRange(await resources.GetVocabularyWordsInTargetLanguageAsync(userId));
     }
 
     /// <summary>True when scored or nothing to score; false when the progress write failed.</summary>

@@ -1,0 +1,293 @@
+using System.Collections.Immutable;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using SentenceStudio.Data;
+using SentenceStudio.Native.Features.Profile;
+using SentenceStudio.Services;
+
+namespace SentenceStudio.Native.iOS.App;
+
+// The Study screen's focus column and Activities card (Study dashboard redesign):
+// which focus is in use, the filter, and what a tile starts.
+internal sealed partial class AppController
+{
+    /// <summary>The Activities card's filter. It lives with the screen, not the learner's data.</summary>
+    internal NativeStudyFilter StudyFilter { get; private set; } = NativeStudyFilter.All;
+
+    /// <summary>Tapping the collapsed focus card puts it in use; there is no other switch.</summary>
+    internal void SelectStudyFocus(NativeDashboardMode focus)
+    {
+        if (_dashboard is not { } dashboard || Dashboard.Mode == focus || IsBusy)
+            return;
+        // Today's plan means nothing in Self study.
+        StudyFilter = NativeStudyBoard.Effective(StudyFilter, focus);
+        Dashboard = dashboard.SetMode(focus);
+        Publish();
+    }
+
+    /// <summary>A Recent row: its combination becomes the Self study choice, with Self study in use.</summary>
+    internal void SelectRecentSelfStudy(string recentId)
+    {
+        if (_dashboard is not { } dashboard || IsBusy)
+            return;
+        StudyFilter = NativeStudyBoard.Effective(StudyFilter, NativeDashboardMode.ChooseOwn);
+        Dashboard = dashboard.SelectRecent(recentId);
+        Publish();
+        RefreshStudyResourceStats();
+    }
+
+    internal void SetStudyFilter(NativeStudyFilter filter)
+    {
+        if (StudyFilter == filter)
+            return;
+        StudyFilter = filter;
+        Publish();
+    }
+
+    /// <summary>
+    /// A tile starts its activity with the content of the focus in use. Under Guided, a plan
+    /// step's tile opens that step (and records plan progress); any other tile takes the plan's
+    /// resources and skill. Under Self study it takes the learner's choice.
+    /// </summary>
+    internal void LaunchStudyTile(string route)
+    {
+        if (_dashboard is null || IsBusy || IsQuizOpen || IsActivityOpen || IsStudyPairsOpen)
+            return;
+        GuidedLaunchErrorKey = null;
+        // Open practice takes no focus content, so it starts the same under either focus.
+        if (NativeStudyBoard.Tiles.FirstOrDefault(tile => tile.Route == route) is { UsesFocusContent: false })
+        {
+            Run(() => OpenOpenPracticeAsync(route));
+            return;
+        }
+        var guided = Dashboard.Mode != NativeDashboardMode.ChooseOwn;
+        if (guided && NativeStudyBoard.Marks(Dashboard.Cards).TryGetValue(route, out var mark))
+        {
+            OpenPlanCard(mark.Card.Id);
+            return;
+        }
+        if (route == NativeActivityCatalog.VideoWatching)
+        {
+            Run(OpenVideoAsync);
+            return;
+        }
+        if (!guided)
+        {
+            LaunchChooseOwnActivity(route);
+            return;
+        }
+        if (route == NativeStudyBoard.QuizRoute)
+            Run(OpenGuidedQuizAsync);
+        else if (CanLaunchOutsidePlan(route))
+            Run(() => OpenGuidedActivityAsync(route));
+    }
+
+    /// <summary>
+    /// Whether a tile can start outside today's plan. Video Watching can: it opens the focus's
+    /// video, or lets the learner pick one (<see cref="NativeVideoChooser"/>).
+    /// </summary>
+    internal static bool CanLaunchOutsidePlan(string route) =>
+        route is NativeStudyBoard.QuizRoute or NativeActivityCatalog.VideoWatching
+        || NativeActivityCatalog.ForRoute(route) is { PlanOnly: false }
+        && ActivityPages.SupportsRoute(route);
+
+    /// <summary>
+    /// The recently added videos offered when the focus's content holds no video; null while
+    /// the picker is closed, empty when the learner has no videos.
+    /// </summary>
+    internal ImmutableArray<NativeVideoOption>? VideoPicker { get; private set; }
+
+    private async Task OpenVideoAsync()
+    {
+        if (_services is null
+            || !_services.Provider.GetRequiredService<NativeActivityOwner>().TryCurrent(out var userId))
+            return;
+        // The chooser opens only the owner's own videos, so the ids are a preference, not a grant.
+        var preferred = Dashboard.Mode == NativeDashboardMode.ChooseOwn
+            ? Dashboard.ChooseOwn?.SelectedResourceIds ?? []
+            : NativeStudyBoard.GuidedContent(Dashboard.Cards).ResourceIds;
+        var choice = await _services.Provider.GetRequiredService<NativeVideoChooser>()
+            .ChooseAsync(userId, preferred.IsDefault ? [] : preferred, _lifetime.Token);
+        if (choice is null)
+        {
+            GuidedLaunchErrorKey = "Study_LaunchUnavailable";
+            return;
+        }
+        if (choice.Launch is { } launch)
+        {
+            StartActivity(launch);
+            return;
+        }
+        VideoPicker = choice.Recent;
+    }
+
+    internal void PickVideo(string resourceId)
+    {
+        if (_services is null || VideoPicker is null)
+            return;
+        VideoPicker = null;
+        Publish();
+        Run(async () =>
+        {
+            if (_services is null
+                || !_services.Provider.GetRequiredService<NativeActivityOwner>().TryCurrent(out var userId))
+                return;
+            var launch = await _services.Provider.GetRequiredService<NativeVideoChooser>()
+                .FromVideoAsync(userId, resourceId, _lifetime.Token);
+            if (launch is null)
+            {
+                GuidedLaunchErrorKey = "Study_LaunchUnavailable";
+                return;
+            }
+            StartActivity(launch);
+        });
+    }
+
+    internal void DismissVideoPicker()
+    {
+        if (VideoPicker is null)
+            return;
+        VideoPicker = null;
+        Publish();
+    }
+
+    private async Task OpenOpenPracticeAsync(string route)
+    {
+        if (_dashboard is null || _services is null || !CanLaunchOutsidePlan(route)
+            || _dashboard.SelectOpenPracticeLaunch() is not { } selection)
+            return;
+        var launch = await _services.Provider.GetRequiredService<NativeActivityLaunchService>()
+            .FromChooseOwnAsync(selection, route, _lifetime.Token);
+        if (launch is null)
+        {
+            GuidedLaunchErrorKey = "Study_LaunchUnavailable";
+            Publish();
+            return;
+        }
+        StartActivity(launch);
+    }
+
+    private async Task OpenGuidedQuizAsync()
+    {
+        if (_dashboard is null || _services is null)
+            return;
+        var selection = await _dashboard.SelectGuidedLaunchAsync(_lifetime.Token);
+        if (selection is null)
+        {
+            MarkGuidedUnavailable();
+            return;
+        }
+        var launch = await _services.Provider.GetRequiredService<NativeQuizLaunchService>()
+            .CreateChooseOwnAsync(selection.UserId, selection.ResourceIds, selection.SkillId,
+                selection.DueOnly, selection.FocusVocabularyIds, _lifetime.Token);
+        if (launch is null)
+        {
+            MarkGuidedUnavailable();
+            return;
+        }
+        await StartQuizAsync(launch);
+    }
+
+    private async Task OpenGuidedActivityAsync(string route)
+    {
+        if (_dashboard is null || _services is null)
+            return;
+        var selection = await _dashboard.SelectGuidedLaunchAsync(_lifetime.Token);
+        if (selection is null)
+        {
+            MarkGuidedUnavailable();
+            return;
+        }
+        var launch = await _services.Provider.GetRequiredService<NativeActivityLaunchService>()
+            .FromChooseOwnAsync(selection, route, _lifetime.Token);
+        if (launch is null)
+        {
+            MarkGuidedUnavailable();
+            return;
+        }
+        StartActivity(launch);
+    }
+
+    private void MarkGuidedUnavailable()
+    {
+        GuidedLaunchErrorKey = "Study_GuidedUnavailable";
+        Publish();
+    }
+
+    /// <summary>A Guided launch outside the plan was refused; shown on the Activities card until the next tap.</summary>
+    internal string? GuidedLaunchErrorKey { get; private set; }
+
+    internal void DismissGuidedLaunchError()
+    {
+        if (GuidedLaunchErrorKey is null)
+            return;
+        GuidedLaunchErrorKey = null;
+        Publish();
+    }
+
+    /// <summary>
+    /// The word counts follow the Self study choice. Not through Run, which skips work while the
+    /// app is busy: a choice made during a load would keep stale counts. A load in progress reads
+    /// the counts itself, so the presenter skips this one then.
+    /// </summary>
+    private void RefreshStudyResourceStats()
+    {
+        if (_dashboard is not { } dashboard || _disposed)
+            return;
+        RefreshStudyResourceStatsAsync(dashboard).Observe(ex =>
+            _logger?.LogWarning(ex, "Study word counts could not be refreshed."));
+    }
+
+    private async Task RefreshStudyResourceStatsAsync(NativeDashboardPresenter dashboard)
+    {
+        try
+        {
+            Dashboard = await dashboard.RefreshResourceStatsAsync(_lifetime.Token);
+            Publish();
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+        }
+    }
+}
+
+// The Study header's language switcher.
+internal sealed partial class AppController
+{
+    /// <summary>
+    /// Makes <paramref name="language"/> the learner's target language through the same save as
+    /// the Settings profile page (the server first, then this device), then reloads Study.
+    /// </summary>
+    internal void SwitchStudyLanguage(string language)
+    {
+        if (_services is null || IsBusy || _dashboard is not { } dashboard
+            || string.Equals(Dashboard.TargetLanguage, language, StringComparison.OrdinalIgnoreCase)
+            || !Dashboard.StudyLanguages.Contains(language))
+            return;
+        var scope = _services.Provider.GetRequiredService<DeviceUserScopeProvider>();
+        if (ShellOwner is not { } owner || !scope.TryGetUserProfileId(out var active)
+            || !string.Equals(owner, active, StringComparison.Ordinal))
+        {
+            _logger?.LogWarning("Study language switch refused an absent or untrusted owner.");
+            return;
+        }
+        GuidedLaunchErrorKey = null;
+        Run(async () =>
+        {
+            using var profile = new ProfileCoordinator(
+                _services.Provider.GetRequiredService<UserProfileRepository>(), scope,
+                _services.Provider.GetRequiredService<ILogger<ProfileCoordinator>>(),
+                _services.Provider.GetRequiredService<INativeProfileRemoteStore>());
+            var saved = await profile.OpenAsync(owner, _lifetime.Token)
+                && profile.SetTargetLanguage(language)
+                && await profile.SaveAsync(_lifetime.Token);
+            if (!saved)
+            {
+                GuidedLaunchErrorKey = "Study_LanguageUnavailable";
+                return;
+            }
+            await RefreshProfileSummaryAsync();
+            Dashboard = await dashboard.LoadAsync(_lifetime.Token);
+        });
+    }
+}

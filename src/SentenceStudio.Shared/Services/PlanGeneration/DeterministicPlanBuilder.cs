@@ -125,6 +125,9 @@ public class DeterministicPlanBuilder
         // the API, IPreferences fallback on mobile) on the same internal
         // contract: every db/repo call below is filtered to this user.
         var scopedUserId = userProfile.Id;
+        // The learner studies their target language only: every resource, word, skill and closer
+        // below is in it (TargetLanguageScope). The due and unseen queues read it themselves.
+        var language = TargetLanguageScope.Normalize(userProfile.TargetLanguage);
 
         // AvailableMinutes clamps the planner budget. When absent, the profile
         // preference is authoritative exactly as before.
@@ -156,7 +159,7 @@ public class DeterministicPlanBuilder
         {
             // Only the learner's own, existing words: kept words from earlier today can have been
             // deleted or moved since.
-            var selected = await OwnedWordIdsAsync(focusIds, scopedUserId, ct, limit: int.MaxValue);
+            var selected = await OwnedWordIdsAsync(focusIds, scopedUserId, language, ct, limit: int.MaxValue);
             _logger.LogInformation(
                 "Applying trusted vocabulary focus: {SelectedCount} word(s) replace the derived focus set of {DerivedCount}.",
                 selected.Count, vocabReview.FocusVocabularyIds.Count);
@@ -165,7 +168,7 @@ public class DeterministicPlanBuilder
                 vocabReview.FocusVocabularyIds = selected;
         }
         else if (request.FocusVocabularyWordIds is { Count: > 0 } focusOnly && vocabReview is null
-            && await OwnedWordIdsAsync(focusOnly, scopedUserId, ct) is { Count: > 0 } selected)
+            && await OwnedWordIdsAsync(focusOnly, scopedUserId, language, ct) is { Count: > 0 } selected)
         {
             // Nothing is due, but the learner chose these words (or today's plan already had
             // them): review them rather than dropping the focus silently. Only the learner's own
@@ -191,7 +194,7 @@ public class DeterministicPlanBuilder
 
         // Step 2: Select primary resource (avoid recent, prefer vocab-rich)
         var primaryResource = await SelectPrimaryResourceAsync(
-            today, vocabReview?.ResourceId, scopedUserId, ct, request.PinnedResourceId);
+            today, vocabReview?.ResourceId, scopedUserId, language, ct, request.PinnedResourceId);
 
         if (primaryResource == null)
         {
@@ -241,7 +244,7 @@ public class DeterministicPlanBuilder
             primaryResource.HasTranscript);
 
         // Step 3: Determine skill level (use primary skill or default)
-        var skill = await DetermineSkillAsync(primaryResource, scopedUserId, ct);
+        var skill = await DetermineSkillAsync(primaryResource, scopedUserId, language, ct);
 
         // Step 4: Build activity sequence (cognitive load progression)
         var activities = await BuildActivitySequenceAsync(
@@ -251,6 +254,7 @@ public class DeterministicPlanBuilder
             sessionMinutes,
             today,
             scopedUserId,
+            language,
             constraints,
             ct);
 
@@ -401,6 +405,7 @@ public class DeterministicPlanBuilder
         DateTime today,
         string? vocabResourceId,
         string userProfileId,
+        string? language,
         CancellationToken ct,
         string? pinnedResourceId = null)
     {
@@ -434,12 +439,13 @@ public class DeterministicPlanBuilder
                 g => g.Key,
                 g => g.Select(a => a.Date.Date).Distinct().Count());
 
-        // Get all available resources with vocabulary counts (user-scoped)
-        var resources = await _resourceRepo.GetAllResourcesLightweightAsync(userProfileId: userProfileId);
+        // Get the available resources in the target language with vocabulary counts (user-scoped)
+        var resources = await _resourceRepo.GetResourcesInTargetLanguageAsync(userProfileId, cancellationToken: ct);
 
-        // Only the learner's own words count (the one ownership rule).
+        // Only the learner's own words in the target language count (the one ownership rule).
+        var words = db.VocabularyWords.InLanguage(language);
         var vocabularyCounts = await db.ResourceVocabularyMappings
-            .Where(rvm => db.VocabularyWords.Any(word => word.Id == rvm.VocabularyWordId
+            .Where(rvm => words.Any(word => word.Id == rvm.VocabularyWordId
                 && word.UserProfileId == userProfileId))
             .GroupBy(rvm => rvm.ResourceId)
             .Select(g => new { ResourceId = g.Key, Count = g.Count() })
@@ -575,6 +581,7 @@ public class DeterministicPlanBuilder
     private async Task<SkillInfo?> DetermineSkillAsync(
         SelectedResource resource,
         string userProfileId,
+        string? language,
         CancellationToken ct)
     {
         using var scope = _serviceProvider.CreateScope();
@@ -592,7 +599,7 @@ public class DeterministicPlanBuilder
         if (!string.IsNullOrEmpty(recentSkill))
         {
             var skill = await _skillRepo.GetAsync(recentSkill, userProfileId);
-            if (skill != null)
+            if (skill != null && TargetLanguageScope.IsSkillIn(skill, language))
             {
                 return new SkillInfo
                 {
@@ -614,7 +621,7 @@ public class DeterministicPlanBuilder
         if (!string.IsNullOrEmpty(fallbackSkill))
         {
             var skill = await _skillRepo.GetAsync(fallbackSkill, userProfileId);
-            if (skill != null)
+            if (skill != null && TargetLanguageScope.IsSkillIn(skill, language))
             {
                 return new SkillInfo
                 {
@@ -625,8 +632,8 @@ public class DeterministicPlanBuilder
             }
         }
 
-        // Last resort: Get any available skill (user-scoped)
-        var skills = await _skillRepo.ListAsync(userProfileId);
+        // Last resort: Get any available skill in the target language (user-scoped)
+        var skills = await _skillRepo.ListInTargetLanguageAsync(userProfileId, ct);
         var anySkill = skills.FirstOrDefault();
 
         if (anySkill != null)
@@ -657,6 +664,7 @@ public class DeterministicPlanBuilder
         int sessionMinutes,
         DateTime today,
         string userProfileId,
+        string? language,
         PlanConstraints? constraints,
         CancellationToken ct)
     {
@@ -773,7 +781,7 @@ public class DeterministicPlanBuilder
         // activity, never by softening the graded work above.
         if (remainingMinutes >= 5 && !lowEnergy)
         {
-            var closerActivity = await SelectCloserActivityAsync(skill, userProfileId, today, ct);
+            var closerActivity = await SelectCloserActivityAsync(skill, userProfileId, language, today, ct);
 
             if (closerActivity != null && PlanActivityModality.IsAllowed(closerActivity, constraints))
             {
@@ -804,14 +812,17 @@ public class DeterministicPlanBuilder
         return activities;
     }
 
-    /// <summary>The named words the learner owns, in the order given, at most a review's worth.</summary>
+    /// <summary>The named words the learner owns in the target language, in the order given, at most a review's worth.</summary>
     private async Task<List<string>> OwnedWordIdsAsync(
-        IReadOnlyList<string> wordIds, string userProfileId, CancellationToken ct, int limit = MaxDueVocabularyWords)
+        IReadOnlyList<string> wordIds, string userProfileId, string? language, CancellationToken ct,
+        int limit = MaxDueVocabularyWords)
     {
         var ids = wordIds.Distinct(StringComparer.Ordinal).ToList();
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // A word kept from another language's plan is not studied in this one.
         var owned = await db.VocabularyWords
+            .InLanguage(language)
             .Where(w => w.UserProfileId == userProfileId && ids.Contains(w.Id))
             .Select(w => w.Id)
             .ToListAsync(ct);
@@ -918,15 +929,18 @@ public class DeterministicPlanBuilder
     private async Task<string?> SelectCloserActivityAsync(
         SkillInfo? skill,
         string userProfileId,
+        string? language,
         DateTime today,
         CancellationToken ct)
     {
-        // Check if NumberDrill is due (any NumberMasteryProgress row with DueDate <= tomorrow)
+        // Check if NumberDrill is due (any NumberMasteryProgress row with DueDate <= tomorrow).
+        // Number Drill drills Korean numbers, so only a Korean plan offers it.
         // Resolve scoped ApplicationDbContext from a service scope (this class is registered Singleton).
         var tomorrow = today.AddDays(1);
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var numbersDue = await db.NumberMasteryProgresses
+        var numbersDue = TargetLanguageScope.Matches(language, "Korean")
+            && await db.NumberMasteryProgresses
             .AnyAsync(p =>
                 p.UserProfileId == userProfileId
                 && p.DueDate <= tomorrow, ct);

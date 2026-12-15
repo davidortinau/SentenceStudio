@@ -58,10 +58,11 @@ else
         </div>
 
         <div class="mb-3">
-            <label class="form-label ss-body2 text-secondary-ss">@Localize["Profile_DisplayLanguage"]</label>
-            <select class="form-select form-control-ss" @bind="displayLanguage">
+            <label for="profile-display-language" class="form-label ss-body2 text-secondary-ss">@Localize["Profile_DisplayLanguage"]</label>
+            <select id="profile-display-language" class="form-select form-control-ss" @bind="displayLanguage">
                 <option value="English">@Localize["Profile_DisplayLanguage_English"]</option>
                 <option value="Korean">@Localize["Profile_DisplayLanguage_Korean"]</option>
+                <option value="@SentenceStudio.Contracts.Profiles.LearnerProfileOptions.DisplayLanguageSameAsTarget">@Localize["Profile_DisplayLanguage_SameAsTarget"]</option>
             </select>
         </div>
     </div>

@@ -118,6 +118,9 @@ public sealed class NativeProductionPlanTests
                 {
                     Id = "orphan-owner-a",
                     UserProfileId = NativeSliceFixture.UserA,
+                    // Orphaned rows of the learner's own (target) language block; rows of another
+                    // language, or an older client's with none, are another plan's.
+                    Language = "Korean",
                     Date = DateKey,
                     PlanItemId = "displaced-work",
                     ActivityType = "VocabularyReview",

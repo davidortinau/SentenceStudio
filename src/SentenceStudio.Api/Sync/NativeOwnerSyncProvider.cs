@@ -142,6 +142,7 @@ internal sealed class NativeOwnerSyncProvider(
         var mastery = NumberMasteryUploadMerge.Empty;
         var runs = ActivitySessionUploadMerge.RunPlan.Empty;
         var lookups = VocabularyLookupUploadMerge.Empty;
+        var recents = SelfStudyRecentUploadMerge.Empty;
         if (owner is not null && items.Count > 0)
         {
             await using var scope = scopes.CreateAsyncScope();
@@ -183,13 +184,17 @@ internal sealed class NativeOwnerSyncProvider(
             // Lookup history: the copy looked up most recently wins; the earliest first lookup is kept.
             lookups = await VocabularyLookupUploadMerge.PrepareAsync(db, items, owner, ct);
             items = LatestCopyUploadMerge.WithoutLosers(items, lookups.Copies);
+
+            // Recent Self study combinations: the copy studied most recently wins.
+            recents = await SelfStudyRecentUploadMerge.PrepareAsync(db, items, owner, ct);
+            items = LatestCopyUploadMerge.WithoutLosers(items, recents);
         }
 
         var applied = owner is null ? changes : new SyncChangeSet(
             new SyncAnchor(scopedStoreId, changes.SourceAnchor.Version),
             changes.TargetAnchor, OrderNativeItems(items));
         var resolve = mergedProgress.Count == 0 && mastery.IsEmpty && runs.Copies.IsEmpty
-            && lookups.Copies.IsEmpty ? onConflict : item =>
+            && lookups.Copies.IsEmpty && recents.IsEmpty ? onConflict : item =>
             item.TableName == VocabularyProgressConcurrentMerge.ProgressTable
                 && item.ChangeType != ChangeType.Delete
                 && Value(item, "Id") is { } id && mergedProgress.Contains(id)
@@ -197,15 +202,17 @@ internal sealed class NativeOwnerSyncProvider(
                 : LatestCopyUploadMerge.Resolve(mastery, item)
                     ?? LatestCopyUploadMerge.Resolve(runs.Copies, item)
                     ?? LatestCopyUploadMerge.Resolve(lookups.Copies, item)
+                    ?? LatestCopyUploadMerge.Resolve(recents, item)
                     ?? onConflict?.Invoke(item) ?? ConflictResolution.Skip;
         var anchor = await provider.ApplyChangesAsync(applied, resolve, ct);
 
-        if (mastery.StoredWins.Count > 0 || runs.Copies.StoredWins.Count > 0)
+        if (mastery.StoredWins.Count > 0 || runs.Copies.StoredWins.Count > 0 || recents.StoredWins.Count > 0)
         {
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await LatestCopyUploadMerge.TouchStoredWinnersAsync(db, mastery, owner!, ct);
             await LatestCopyUploadMerge.TouchStoredWinnersAsync(db, runs.Copies, owner!, ct);
+            await LatestCopyUploadMerge.TouchStoredWinnersAsync(db, recents, owner!, ct);
         }
 
         if (!lookups.IsEmpty)
@@ -942,6 +949,9 @@ internal sealed class NativeOwnerSyncProvider(
             // Duplicate decisions (docs/duplicate-merge-ai-plan.md): only the owner's rows; no
             // owner never matches. Its word IDs are plain references: a merge removed some.
             "VocabularyDuplicateDecision" => Value(item, "UserProfileId") == owner,
+            // Study dashboard redesign: only the owner's rows; no owner never matches.
+            "SelfStudyRecent" => Value(item, "UserProfileId") == owner,
+            "VocabularyStageChange" => Value(item, "UserProfileId") == owner,
             _ => false,
         };
     }

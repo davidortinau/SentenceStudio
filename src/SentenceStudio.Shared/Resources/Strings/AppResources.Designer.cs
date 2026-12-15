@@ -12613,6 +12613,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Same as target language.
+        /// </summary>
+        internal static string Profile_DisplayLanguage_SameAsTarget {
+            get {
+                return ResourceManager.GetString("Profile_DisplayLanguage_SameAsTarget", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Email.
         /// </summary>
         internal static string Profile_Email {
@@ -15894,6 +15903,411 @@ namespace SentenceStudio.Resources.Strings {
         internal static string StatusUnknown {
             get {
                 return ResourceManager.GetString("StatusUnknown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose resources.
+        /// </summary>
+        internal static string Study_ChooseResources {
+            get {
+                return ResourceManager.GetString("Study_ChooseResources", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose a skill.
+        /// </summary>
+        internal static string Study_ChooseSkill {
+            get {
+                return ResourceManager.GetString("Study_ChooseSkill", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose a video.
+        /// </summary>
+        internal static string Study_ChooseVideo {
+            get {
+                return ResourceManager.GetString("Study_ChooseVideo", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose what to study.
+        /// </summary>
+        internal static string Study_ChooseWhatToStudy {
+            get {
+                return ResourceManager.GetString("Study_ChooseWhatToStudy", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Combined: {0}% mastered · {1} words.
+        /// </summary>
+        internal static string Study_CombinedStats {
+            get {
+                return ResourceManager.GetString("Study_CombinedStats", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Word counts could not be loaded..
+        /// </summary>
+        internal static string Study_CountsUnavailable {
+            get {
+                return ResourceManager.GetString("Study_CountsUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Done.
+        /// </summary>
+        internal static string Study_Done {
+            get {
+                return ResourceManager.GetString("Study_Done", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Filter.
+        /// </summary>
+        internal static string Study_Filter {
+            get {
+                return ResourceManager.GetString("Study_Filter", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to All activities.
+        /// </summary>
+        internal static string Study_FilterAll {
+            get {
+                return ResourceManager.GetString("Study_FilterAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today&apos;s plan.
+        /// </summary>
+        internal static string Study_FilterPlan {
+            get {
+                return ResourceManager.GetString("Study_FilterPlan", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Build.
+        /// </summary>
+        internal static string Study_GroupBuild {
+            get {
+                return ResourceManager.GetString("Study_GroupBuild", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Express.
+        /// </summary>
+        internal static string Study_GroupExpress {
+            get {
+                return ResourceManager.GetString("Study_GroupExpress", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Recognize.
+        /// </summary>
+        internal static string Study_GroupRecognize {
+            get {
+                return ResourceManager.GetString("Study_GroupRecognize", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Understand.
+        /// </summary>
+        internal static string Study_GroupUnderstand {
+            get {
+                return ResourceManager.GetString("Study_GroupUnderstand", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Guided.
+        /// </summary>
+        internal static string Study_Guided {
+            get {
+                return ResourceManager.GetString("Study_Guided", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today&apos;s plan has no resource or skill to start this with. Choose Self study to pick your own..
+        /// </summary>
+        internal static string Study_GuidedUnavailable {
+            get {
+                return ResourceManager.GetString("Study_GuidedUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} known of {1} words · {2}% accuracy over 7 days.
+        /// </summary>
+        internal static string Study_KnownSummary {
+            get {
+                return ResourceManager.GetString("Study_KnownSummary", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to +{0} known.
+        /// </summary>
+        internal static string Study_KnownToday {
+            get {
+                return ResourceManager.GetString("Study_KnownToday", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The language could not be changed. Try again..
+        /// </summary>
+        internal static string Study_LanguageUnavailable {
+            get {
+                return ResourceManager.GetString("Study_LanguageUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This activity could not be started. Try again..
+        /// </summary>
+        internal static string Study_LaunchUnavailable {
+            get {
+                return ResourceManager.GetString("Study_LaunchUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} min.
+        /// </summary>
+        internal static string Study_Minutes {
+            get {
+                return ResourceManager.GetString("Study_Minutes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to About {0} min to go.
+        /// </summary>
+        internal static string Study_MinutesToGo {
+            get {
+                return ResourceManager.GetString("Study_MinutesToGo", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to +{0} more.
+        /// </summary>
+        internal static string Study_MoreCount {
+            get {
+                return ResourceManager.GetString("Study_MoreCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words moved up.
+        /// </summary>
+        internal static string Study_MovedUp {
+            get {
+                return ResourceManager.GetString("Study_MovedUp", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next.
+        /// </summary>
+        internal static string Study_Next {
+            get {
+                return ResourceManager.GetString("Study_Next", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No videos yet. Add a YouTube video in Library..
+        /// </summary>
+        internal static string Study_NoVideos {
+            get {
+                return ResourceManager.GetString("Study_NoVideos", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Plan complete.
+        /// </summary>
+        internal static string Study_PlanComplete {
+            get {
+                return ResourceManager.GetString("Study_PlanComplete", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} of {1} steps done.
+        /// </summary>
+        internal static string Study_PlanSteps {
+            get {
+                return ResourceManager.GetString("Study_PlanSteps", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today: {0} new, {1} to review.
+        /// </summary>
+        internal static string Study_PreviewCounts {
+            get {
+                return ResourceManager.GetString("Study_PreviewCounts", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Recent.
+        /// </summary>
+        internal static string Study_Recent {
+            get {
+                return ResourceManager.GetString("Study_Recent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Resource.
+        /// </summary>
+        internal static string Study_Resource {
+            get {
+                return ResourceManager.GetString("Study_Resource", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Resources · {0} combined.
+        /// </summary>
+        internal static string Study_ResourcesCombined {
+            get {
+                return ResourceManager.GetString("Study_ResourcesCombined", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}% mastered · {1} words.
+        /// </summary>
+        internal static string Study_ResourceStats {
+            get {
+                return ResourceManager.GetString("Study_ResourceStats", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Resume.
+        /// </summary>
+        internal static string Study_Resume {
+            get {
+                return ResourceManager.GetString("Study_Resume", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Self study.
+        /// </summary>
+        internal static string Study_SelfStudy {
+            get {
+                return ResourceManager.GetString("Study_SelfStudy", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Skill.
+        /// </summary>
+        internal static string Study_Skill {
+            get {
+                return ResourceManager.GetString("Study_Skill", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Step {0} of {1}, {2}% done.
+        /// </summary>
+        internal static string Study_StepState {
+            get {
+                return ResourceManager.GetString("Study_StepState", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Switch language.
+        /// </summary>
+        internal static string Study_SwitchLanguage {
+            get {
+                return ResourceManager.GetString("Study_SwitchLanguage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today.
+        /// </summary>
+        internal static string Study_Today {
+            get {
+                return ResourceManager.GetString("Study_Today", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose a resource or a skill first.
+        /// </summary>
+        internal static string Study_Unavailable {
+            get {
+                return ResourceManager.GetString("Study_Unavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} days ago.
+        /// </summary>
+        internal static string Study_UsedDaysAgo {
+            get {
+                return ResourceManager.GetString("Study_UsedDaysAgo", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today.
+        /// </summary>
+        internal static string Study_UsedToday {
+            get {
+                return ResourceManager.GetString("Study_UsedToday", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Yesterday.
+        /// </summary>
+        internal static string Study_UsedYesterday {
+            get {
+                return ResourceManager.GetString("Study_UsedYesterday", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Added {0}.
+        /// </summary>
+        internal static string Study_VideoAdded {
+            get {
+                return ResourceManager.GetString("Study_VideoAdded", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words in review today.
+        /// </summary>
+        internal static string Study_WordsInReview {
+            get {
+                return ResourceManager.GetString("Study_WordsInReview", resourceCulture);
             }
         }
 

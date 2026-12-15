@@ -282,6 +282,8 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         }
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // Only words in the learner's target language count (TargetLanguageScope).
+        var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, userId));
 
         // Count the learner's own words (the one ownership rule) that their resources link.
         var totalVocabWords = await db.Set<ResourceVocabularyMapping>()
@@ -289,7 +291,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
                 .Where(lr => lr.UserProfileId == userId)
                 .Select(lr => lr.Id)
                 .Contains(rvm.ResourceId)
-                && db.VocabularyWords.Any(w => w.Id == rvm.VocabularyWordId && w.UserProfileId == userId))
+                && words.Any(w => w.Id == rvm.VocabularyWordId && w.UserProfileId == userId))
             .Select(rvm => rvm.VocabularyWordId)
             .Distinct()
             .CountAsync();
@@ -301,7 +303,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         // wordsNeverSeen math. See the Brot incident.
         var allProgress = await db.VocabularyProgresses
             .Where(vp => vp.UserId == userId
-                && db.VocabularyWords.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
+                && words.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
                 && db.Set<ResourceVocabularyMapping>().Any(rvm =>
                     rvm.VocabularyWordId == vp.VocabularyWordId
                     && db.Set<LearningResource>().Any(lr =>
@@ -355,8 +357,11 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var sevenDaysAgo = DateTime.UtcNow.AddDays(-7);
+        // Practice of words in the learner's target language only (TargetLanguageScope).
+        var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, userId));
         var recent = await db.VocabularyProgresses
-            .Where(vp => vp.UserId == userId && vp.LastPracticedAt >= sevenDaysAgo)
+            .Where(vp => vp.UserId == userId && vp.LastPracticedAt >= sevenDaysAgo
+                && words.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId))
             .GroupBy(vp => 1)
             .Select(g => new
             {
@@ -390,13 +395,15 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        // Known words are never due (the one rule, with the learner's mode).
+        // Known words are never due (the one rule, with the learner's mode), and only words in the
+        // learner's target language are (TargetLanguageScope).
         var notKnown = VocabularyKnownRule.IsNotKnownExpression(await db.GetLearningModeAsync(userId));
+        var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, userId));
         var dueCount = await db.VocabularyProgresses
             .Where(notKnown)
             .Where(vp => vp.UserId == userId
                 && vp.NextReviewDate <= asOfDate
-                && db.VocabularyWords.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
+                && words.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
                 && db.ResourceVocabularyMappings.Any(m =>
                     m.VocabularyWordId == vp.VocabularyWordId
                     && db.LearningResources.Any(r => r.Id == m.ResourceId && r.UserProfileId == userId)))
@@ -425,8 +432,10 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        // Known words are never due (the one rule, with the learner's mode).
+        // Known words are never due (the one rule, with the learner's mode), and only words in the
+        // learner's target language are (TargetLanguageScope).
         var notKnown = VocabularyKnownRule.IsNotKnownExpression(await db.GetLearningModeAsync(userId));
+        var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, userId));
         var dueWords = await db.VocabularyProgresses
             .Where(notKnown)
             .Include(vp => vp.VocabularyWord)
@@ -434,7 +443,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
                 .ThenInclude(lc => lc.LearningResource)
             .Where(vp => vp.UserId == userId
                 && vp.NextReviewDate <= asOfDate
-                && db.VocabularyWords.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
+                && words.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
                 && db.ResourceVocabularyMappings.Any(m =>
                     m.VocabularyWordId == vp.VocabularyWordId
                     && db.LearningResources.Any(r => r.Id == m.ResourceId && r.UserProfileId == userId)))
@@ -462,13 +471,15 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+        // Only words in the learner's target language (TargetLanguageScope).
+        var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, userId, ct));
         var candidates = await db.ResourceVocabularyMappings
             .Join(
                 db.LearningResources.Where(resource => resource.UserProfileId == userId),
                 mapping => mapping.ResourceId,
                 resource => resource.Id,
                 (mapping, resource) => new { mapping.ResourceId, mapping.VocabularyWordId })
-            .Where(candidate => db.VocabularyWords.Any(word =>
+            .Where(candidate => words.Any(word =>
                 word.Id == candidate.VocabularyWordId && word.UserProfileId == userId))
             .Where(candidate => !db.VocabularyProgresses.Any(progress =>
                 progress.UserId == userId && progress.VocabularyWordId == candidate.VocabularyWordId))
@@ -617,8 +628,10 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+        // The target language's words only, like every other count (TargetLanguageScope).
+        var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, userId));
         var result = await db.VocabularyProgresses
-            .Where(vp => vp.UserId == userId && db.VocabularyWords.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId))
+            .Where(vp => vp.UserId == userId && words.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId))
             .GroupBy(vp => 1)
             .Select(g => new ResourceProgressAggregation
             {

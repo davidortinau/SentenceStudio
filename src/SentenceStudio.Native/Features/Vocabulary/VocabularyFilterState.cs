@@ -1,3 +1,4 @@
+using SentenceStudio.Data;
 using SentenceStudio.Native;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -229,13 +230,13 @@ internal sealed class VocabularyFilterState
                 "lemma" => filtered.Where(word =>
                     word.Lemma?.Equals(value,
                         StringComparison.OrdinalIgnoreCase) == true),
+                // The one language rule (TargetLanguageScope): a word without its own language
+                // takes a resource's.
                 "language" => filtered.Where(word =>
-                    word.Language?.Equals(value,
-                        StringComparison.OrdinalIgnoreCase) == true
-                    || word.Language is null
-                        && word.AssociatedResources.Any(resource =>
-                            resource.Language?.Equals(value,
-                                StringComparison.OrdinalIgnoreCase) == true)),
+                    TargetLanguageScope.IsWordIn(word.Language,
+                        word.AssociatedResources.Where(resource => !resource.IsSmartResource)
+                            .Select(resource => resource.Language),
+                        value)),
                 "encoding" => filtered.Where(word =>
                     word.EncodingLabel.Equals(value,
                         StringComparison.OrdinalIgnoreCase)),

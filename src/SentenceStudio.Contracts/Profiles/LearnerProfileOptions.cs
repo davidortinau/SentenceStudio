@@ -24,9 +24,44 @@ public static class LearnerProfileOptions
     public static IReadOnlyList<string> TargetLanguages { get; } = new ReadOnlyCollection<string>(
         ["Korean", .. Languages.Where(language => language != "Korean")]);
 
-    /// <summary>App display languages.</summary>
+    /// <summary>
+    /// The stored display language that makes the interface follow the target language
+    /// ("Same as target language").
+    /// </summary>
+    public const string DisplayLanguageSameAsTarget = "Target";
+
+    /// <summary>The culture shown when a language has no interface translation.</summary>
+    public const string DefaultInterfaceCulture = "en";
+
+    /// <summary>
+    /// The languages the interface is translated into (AppResources.resx and its .ko
+    /// satellite), with the culture each one shows.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> InterfaceCultures { get; } =
+        new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["English"] = "en",
+            ["Korean"] = "ko",
+        });
+
+    /// <summary>App display languages: each translated language, then "Same as target language".</summary>
     public static IReadOnlyList<string> DisplayLanguages { get; } =
-        new ReadOnlyCollection<string>(["English", "Korean"]);
+        new ReadOnlyCollection<string>(["English", "Korean", DisplayLanguageSameAsTarget]);
+
+    /// <summary>
+    /// The interface culture for a stored display language. "Same as target language" shows the
+    /// target language when the interface is translated into it, and English otherwise; an
+    /// unknown or missing value shows English. Every client reads the interface culture here.
+    /// </summary>
+    public static string DisplayCultureFor(string? displayLanguage, string? targetLanguage)
+    {
+        var language = string.Equals(displayLanguage, DisplayLanguageSameAsTarget, StringComparison.Ordinal)
+            ? targetLanguage?.Trim()
+            : displayLanguage;
+        return language is not null && InterfaceCultures.TryGetValue(language, out var culture)
+            ? culture
+            : DefaultInterfaceCulture;
+    }
 
     /// <summary>Preferred session lengths, in minutes.</summary>
     public static IReadOnlyList<int> SessionMinutes { get; } =

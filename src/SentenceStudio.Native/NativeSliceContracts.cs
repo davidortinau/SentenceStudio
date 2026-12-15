@@ -220,6 +220,16 @@ public sealed record NativeNumberContextStat(
 
 public sealed record NativeChooseOwnOption(string Id, string Title);
 
+/// <summary>Words newly Known today and words that moved up a stage today (Known ones included).</summary>
+public sealed record NativeStudyToday(int Known, int MovedUp)
+{
+    public bool HasStudied => MovedUp > 0;
+}
+
+/// <summary>A Self study combination studied before: its resources, its skill, and when it was last used.</summary>
+public sealed record NativeSelfStudyRecent(
+    string Id, ImmutableArray<string> ResourceIds, string? SkillId, DateTime LastStudiedAt);
+
 public sealed record NativeChooseOwnActivity(string Route, string LabelKey);
 
 public sealed record NativeChooseOwnState(
@@ -269,12 +279,31 @@ public sealed record NativeDashboardState(
     public bool StatisticsLoading { get; init; }
     /// <summary>The owner's current profile name, read on every load (source WelcomeMessage).</summary>
     public string? ProfileName { get; init; }
+    /// <summary>The language the owner studies, read on every load (the Study header names it).</summary>
+    public string? TargetLanguage { get; init; }
+    /// <summary>
+    /// The languages the Study header can switch to: the profile's and those of the owner's
+    /// resources that the app supports, the current one included. One or none: no switcher.
+    /// </summary>
+    public ImmutableArray<string> StudyLanguages { get; init; } = [];
+    /// <summary>What today's study changed: null before a load reads it, or when it could not be read.</summary>
+    public NativeStudyToday? StudyToday { get; init; }
+    /// <summary>The Self study combinations studied in the current language, last used first.</summary>
+    public ImmutableArray<NativeSelfStudyRecent> RecentSelfStudy { get; init; } = [];
     /// <summary>
     /// What a Regenerate Plan did, to be shown once as a toast: the plan is the same as before,
     /// or it changed. Null for every other load.
     /// </summary>
     public NativeMessage? PlanNotice { get; init; }
     public NativeChooseOwnState? ChooseOwn { get; init; }
+    /// <summary>
+    /// Word and Known counts of the resources the Study screen names (the plan's and the Self
+    /// study choice), by resource id. A resource missing here shows no counts.
+    /// </summary>
+    public ImmutableDictionary<string, SentenceStudio.Application.Vocabulary.ResourceWordStats> ResourceStats { get; init; } =
+        ImmutableDictionary<string, SentenceStudio.Application.Vocabulary.ResourceWordStats>.Empty;
+    /// <summary>Set when the word counts could not be read; the screen says so instead of showing none silently.</summary>
+    public string? ResourceStatsErrorKey { get; init; }
     /// <summary>
     /// The plan card that could not be opened, set on a reloaded, ready plan so the screen says
     /// so above the cards instead of replacing them with an error.

@@ -58,7 +58,11 @@ public static class SharedSyncRegistration
             // Lookup history (decision 4 B, migration 20261104153858_AddVocabularyLookup).
             .Table<VocabularyLookup>("VocabularyLookup", syncDirection: SyncDirection.UploadAndDownload)
             // Duplicate decisions (docs/duplicate-merge-ai-plan.md, migration 20261114203658).
-            .Table<VocabularyDuplicateDecision>("VocabularyDuplicateDecision", syncDirection: SyncDirection.UploadAndDownload);
+            .Table<VocabularyDuplicateDecision>("VocabularyDuplicateDecision", syncDirection: SyncDirection.UploadAndDownload)
+            // Study dashboard redesign (migration 20261215180000): Recent Self study combinations
+            // and word stage changes.
+            .Table<SelfStudyRecent>("SelfStudyRecent", syncDirection: SyncDirection.UploadAndDownload)
+            .Table<VocabularyStageChange>("VocabularyStageChange", syncDirection: SyncDirection.UploadAndDownload);
     }
 
 #if !IOS && !ANDROID && !MACCATALYST && !MACOS
@@ -103,7 +107,11 @@ public static class SharedSyncRegistration
             // Lookup history (decision 4 B, migration 20261104153858_AddVocabularyLookup).
             .Table<VocabularyLookup>("VocabularyLookup", syncDirection: SyncDirection.UploadAndDownload)
             // Duplicate decisions (docs/duplicate-merge-ai-plan.md, migration 20261114203658).
-            .Table<VocabularyDuplicateDecision>("VocabularyDuplicateDecision", syncDirection: SyncDirection.UploadAndDownload);
+            .Table<VocabularyDuplicateDecision>("VocabularyDuplicateDecision", syncDirection: SyncDirection.UploadAndDownload)
+            // Study dashboard redesign (migration 20261215180000): Recent Self study combinations
+            // and word stage changes.
+            .Table<SelfStudyRecent>("SelfStudyRecent", syncDirection: SyncDirection.UploadAndDownload)
+            .Table<VocabularyStageChange>("VocabularyStageChange", syncDirection: SyncDirection.UploadAndDownload);
     }
 #endif
 }

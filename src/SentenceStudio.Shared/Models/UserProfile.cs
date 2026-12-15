@@ -55,12 +55,8 @@ public class UserProfile
     public DateTime CreatedAt { get; set; }
     
     [NotMapped]
-    public string DisplayCulture => DisplayLanguage switch
-    {
-        "English" => "en",
-        "Korean" => "ko",
-        _ => "en"
-    };
+    public string DisplayCulture =>
+        SentenceStudio.Contracts.Profiles.LearnerProfileOptions.DisplayCultureFor(DisplayLanguage, TargetLanguage);
     
     /// <summary>
     /// Gets the list of target languages as a string array.

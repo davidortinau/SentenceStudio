@@ -343,9 +343,10 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
             return false;
         _owner = owner;
         _ownerStamp = _userScope.CaptureStamp();
-        // Every visit starts with no search or filter, as the source page does (its query comes
-        // only from the link that opened it). "The first load had a filter
-        // already applied. Shouldn't be." The sort and grid/list choice are still remembered.
+        // Every visit starts with no search and no filter left from the last one (its query comes
+        // only from the link that opened it): "The first load had a filter already applied.
+        // Shouldn't be." The one filter it opens with is the target language
+        // (DefaultToTargetLanguageAsync). The sort and grid/list choice are still remembered.
         _filters = new VocabularyFilterState(null, _ => ResetRowWindow());
         ResetRowWindow();
         var sort = _preferences.Get($"vocabulary_sort_{owner}", "added:desc");
@@ -360,8 +361,36 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         _feedback = null;
         _feedbackWarning = false;
         Notify(VocabularyChanges.List);
+        await DefaultToTargetLanguageAsync(owner);
         await ReloadAsync();
         return TryOwner(out _);
+    }
+
+    /// <summary>
+    /// The list opens filtered to the learner's target language, as the rest of the app is
+    /// (TargetLanguageScope); the learner can clear or change the chip. A
+    /// failed read opens the list unfiltered rather than not at all.
+    /// </summary>
+    private async Task DefaultToTargetLanguageAsync(string owner)
+    {
+        string? language;
+        try
+        {
+            language = TargetLanguageScope.Normalize(await OffUiAsync(
+                () => _store.GetOwnerTargetLanguageAsync(owner, _lifetimeToken)));
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Native Vocabulary could not read the target language for its default filter.");
+            return;
+        }
+        if (language is not null && _listOpen && _owner == owner && _filters is { } filters
+            && string.IsNullOrEmpty(filters.CommittedQuery))
+            filters.ChangeFilter("language", language, live: true);
     }
 
     /// <summary>Back from the list: drops the catalog, the open word and the owner.</summary>

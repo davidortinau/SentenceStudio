@@ -133,7 +133,7 @@ public class ClozureService
     {
         _logger.LogDebug("GetSentencesFromFocusWords called with {FocusVocabularyCount} focus vocabulary IDs", focusVocabularyIds.Count);
 
-        var allWords = await _resourceRepository.GetAllVocabularyWordsWithResourcesAsync();
+        var allWords = await _resourceRepository.GetVocabularyWordsInTargetLanguageAsync();
         var focusWords = FocusVocabularySelection.SelectFocusWords(allWords, focusVocabularyIds);
         if (!focusWords.Any())
         {
@@ -195,7 +195,7 @@ public class ClozureService
         _logger.LogDebug("GetSentencesFromDueWords called - loading due vocabulary from full user pool");
         
         // Load all user vocabulary (same pattern as VocabQuiz)
-        var allWords = await _resourceRepository.GetAllVocabularyWordsWithResourcesAsync();
+        var allWords = await _resourceRepository.GetVocabularyWordsInTargetLanguageAsync();
         if (!allWords.Any())
         {
             _logger.LogDebug("No vocabulary found in user pool");

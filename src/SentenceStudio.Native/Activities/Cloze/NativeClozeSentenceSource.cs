@@ -79,7 +79,7 @@ public sealed class NativeClozeSentenceSource(
         string userId, ImmutableArray<string> focusIds, string? resourceId, int count,
         string? skillId, CancellationToken cancellationToken)
     {
-        var all = await resources.GetAllVocabularyWordsWithResourcesAsync(userId);
+        var all = await resources.GetVocabularyWordsInTargetLanguageAsync(userId);
         RequireOwner(userId);
         var focus = FocusVocabularySelection.SelectFocusWords(all, focusIds);
         if (focus.Count == 0)
@@ -106,7 +106,7 @@ public sealed class NativeClozeSentenceSource(
     private async Task<IReadOnlyList<NativeClozeChallenge>> FromDueWordsAsync(
         string userId, int count, string? skillId, CancellationToken cancellationToken)
     {
-        var all = await resources.GetAllVocabularyWordsWithResourcesAsync(userId);
+        var all = await resources.GetVocabularyWordsInTargetLanguageAsync(userId);
         RequireOwner(userId);
         var due = await DueWordsAsync(userId, all, cancellationToken);
         if (due.Count == 0)

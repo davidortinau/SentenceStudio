@@ -175,7 +175,7 @@ else
                 var resourceIds = DueOnly ? Array.Empty<string>() : ParseResourceIds();
                 if (DueOnly)
                 {
-                    var words = await ResourceRepo.GetAllVocabularyWordsWithResourcesAsync(_owner);
+                    var words = await ResourceRepo.GetVocabularyWordsInTargetLanguageAsync(_owner);
                     allWords.AddRange(words);
                 }
                 else
@@ -193,7 +193,7 @@ else
 
             if (usingFocusVocabularyIds)
             {
-                var userVocabulary = await ResourceRepo.GetAllVocabularyWordsWithResourcesAsync(_owner);
+                var userVocabulary = await ResourceRepo.GetVocabularyWordsInTargetLanguageAsync(_owner);
                 allWords.AddRange(FocusVocabularySelection.SelectFocusWords(userVocabulary, focusVocabularyIds));
 
                 if (allWords.Count == 0)

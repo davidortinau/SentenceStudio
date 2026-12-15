@@ -23,26 +23,33 @@ namespace SentenceStudio.Native;
 /// </summary>
 public sealed class NativeMinimalPairStore(IServiceScopeFactory scopes, ILogger<NativeMinimalPairStore> logger)
 {
-    /// <summary>The owner's vocabulary (words recorded to them), ordered by target term.</summary>
+    /// <summary>
+    /// The owner's vocabulary (words recorded to them) in their target language, ordered by
+    /// target term.
+    /// </summary>
     public async Task<List<VocabularyWord>> ListWordsAsync(string owner, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(owner))
             return [];
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await OwnedWords(db, owner).AsNoTracking()
+        var language = await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken);
+        return await OwnedWords(db, owner).InLanguage(language).AsNoTracking()
             .OrderBy(word => word.TargetLanguageTerm)
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>Source GetUserPairsAsync for the owner, oldest first, with both words.</summary>
+    /// <summary>
+    /// Source GetUserPairsAsync for the owner, oldest first, with both words: the pairs of their
+    /// target language.
+    /// </summary>
     public async Task<List<MinimalPair>> ListPairsAsync(string owner, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(owner))
             return [];
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await OwnedPairs(db, owner).AsNoTracking()
+        return await (await PairsInTargetLanguageAsync(db, owner, cancellationToken)).AsNoTracking()
             .Include(pair => pair.VocabularyWordA)
             .Include(pair => pair.VocabularyWordB)
             .OrderBy(pair => pair.CreatedAt)
@@ -50,7 +57,10 @@ public sealed class NativeMinimalPairStore(IServiceScopeFactory scopes, ILogger<
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>Source GetPairByIdAsync per id, restricted to the owner's pairs; unknown ids are skipped.</summary>
+    /// <summary>
+    /// Source GetPairByIdAsync per id, restricted to the owner's pairs of their target language;
+    /// unknown ids are skipped.
+    /// </summary>
     public async Task<List<MinimalPair>> GetPairsAsync(string owner, IReadOnlyCollection<string> ids,
         CancellationToken cancellationToken)
     {
@@ -58,7 +68,7 @@ public sealed class NativeMinimalPairStore(IServiceScopeFactory scopes, ILogger<
             return [];
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var rows = await OwnedPairs(db, owner).AsNoTracking()
+        var rows = await (await PairsInTargetLanguageAsync(db, owner, cancellationToken)).AsNoTracking()
             .Include(pair => pair.VocabularyWordA)
             .Include(pair => pair.VocabularyWordB)
             .Where(pair => ids.Contains(pair.Id))
@@ -230,6 +240,19 @@ public sealed class NativeMinimalPairStore(IServiceScopeFactory scopes, ILogger<
     /// </summary>
     private static IQueryable<VocabularyWord> OwnedWords(ApplicationDbContext db, string owner) =>
         db.VocabularyWords.OwnedBy(owner);
+
+    /// <summary>
+    /// The owner's pairs whose two words are in the owner's target language
+    /// (TargetLanguageScope): what Minimal Pairs lists and practises. The other pairs stay stored.
+    /// </summary>
+    private static async Task<IQueryable<MinimalPair>> PairsInTargetLanguageAsync(
+        ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+    {
+        var language = await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken);
+        var words = OwnedWords(db, owner).InLanguage(language).Select(word => word.Id);
+        return OwnedPairs(db, owner).Where(pair => words.Contains(pair.VocabularyWordAId)
+            && words.Contains(pair.VocabularyWordBId));
+    }
 
     /// <summary>The owner's pairs whose two words are both the owner's own.</summary>
     internal static IQueryable<MinimalPair> OwnedPairs(ApplicationDbContext db, string owner)

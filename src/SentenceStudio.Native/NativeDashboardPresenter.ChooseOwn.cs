@@ -42,7 +42,7 @@ public sealed partial class NativeDashboardPresenter
         if (!TryCurrentUser(out var owner))
             return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
         EnsureMode(owner);
-        if (_mode != NativeDashboardMode.ChooseOwn)
+        if (!ShowsBothFocuses && _mode != NativeDashboardMode.ChooseOwn)
             return State;
         await LoadChooseOwnDataAsync(owner, cancellationToken);
         return SetState(_state with { ChooseOwn = _chooseOwn }, owner);
@@ -54,8 +54,8 @@ public sealed partial class NativeDashboardPresenter
         if (!TryCurrentUser(out var owner))
             return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
         EnsureMode(owner);
-        if (_mode != NativeDashboardMode.ChooseOwn || _chooseOwn is null
-            || _chooseOwn.ErrorKey is not null)
+        if (!ShowsBothFocuses && _mode != NativeDashboardMode.ChooseOwn
+            || _chooseOwn is null || _chooseOwn.ErrorKey is not null)
             return SetState(_state with { ErrorKey = "NativeDashboard_ChooseOwnUnavailable" },
                 owner);
 
@@ -127,6 +127,49 @@ public sealed partial class NativeDashboardPresenter
             []);
     }
 
+    /// <summary>
+    /// The launch for a tile outside today's plan while Guided is in use: the plan's resources
+    /// and skill, checked against what the owner still has, with no plan step (so it records no
+    /// plan progress). Null when there is no plan or nothing of it is still the owner's.
+    /// </summary>
+    public async Task<NativeQuizLaunch?> SelectGuidedLaunchAsync(CancellationToken cancellationToken = default)
+    {
+        if (!TryCurrentUser(out var owner))
+            return null;
+        EnsureMode(owner);
+        // Only this owner's loaded plan, checked against the choices loaded for this owner.
+        if (_stateOwner != owner || _state.Phase != NativePhase.Ready
+            || _chooseOwn is not { ErrorKey: null } offered)
+            return null;
+        var guided = NativeStudyBoard.GuidedContent(_state.Cards);
+        if (guided.IsEmpty)
+            return null;
+        var resourceIds = guided.ResourceIds
+            .Where(id => offered.Resources.Any(option => option.Id == id)).ToImmutableArray();
+        var skillId = guided.SkillId is { } skill && offered.Skills.Any(option => option.Id == skill)
+            ? skill : null;
+        if (resourceIds.IsEmpty && skillId is null)
+            return null;
+        using var lease = plans.ForOwner(owner);
+        if (!TryCurrentUser(out var current) || current != owner)
+            return null;
+        return new NativeQuizLaunch(owner, lease.LocalDate, string.Empty, resourceIds, skillId, []);
+    }
+
+    /// <summary>
+    /// The launch for an open practice tile (Conversation, Describe a Scene, Number Drill): it
+    /// takes no focus content, so it starts under either focus with nothing chosen.
+    /// </summary>
+    public NativeQuizLaunch? SelectOpenPracticeLaunch()
+    {
+        if (!TryCurrentUser(out var owner))
+            return null;
+        using var lease = plans.ForOwner(owner);
+        return TryCurrentUser(out var current) && current == owner
+            ? new NativeQuizLaunch(owner, lease.LocalDate, string.Empty, [], null, [])
+            : null;
+    }
+
     private async Task LoadChooseOwnDataAsync(
         string owner, CancellationToken cancellationToken)
     {
@@ -134,10 +177,12 @@ public sealed partial class NativeDashboardPresenter
         var stamp = userScope.CaptureStamp();
         try
         {
-            var ownedResources = await resources.GetAllResourcesLightweightAsync(
-                userProfileId: owner);
+            // Self study offers the target language's resources and skills only
+            // (TargetLanguageScope); a saved choice from another language is reconciled away below.
+            var ownedResources = await resources.GetResourcesInTargetLanguageAsync(
+                owner, cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var ownedSkills = await skills.ListAsync(owner);
+            var ownedSkills = await skills.ListInTargetLanguageAsync(owner, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (generation != Volatile.Read(ref _chooseOwnGeneration)
                 || !userScope.IsCurrent(stamp)

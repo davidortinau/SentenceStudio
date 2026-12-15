@@ -166,6 +166,25 @@ public class ProgressCacheServiceTests
         _cache.GetVocabSummary().Should().BeNull();
     }
 
+    [Fact]
+    public void VocabSummary_IsKeptPerTargetLanguage_AndInvalidatedForEvery()
+    {
+        // The numbers count the target language only, so switching language never serves the
+        // other language's (TargetLanguageScope).
+        var korean = new VocabProgressSummary(10, 5, 0, 3, 8, 0.75);
+        _cache.SetVocabSummary(korean, "Korean");
+
+        _cache.GetVocabSummary(" korean ").Should().Be(korean);
+        _cache.GetVocabSummary("German").Should().BeNull();
+        _cache.GetVocabSummary().Should().BeNull();
+
+        _cache.SetVocabSummary(new VocabProgressSummary(1, 0, 0, 0, 0, 0), "German");
+        _cache.InvalidateVocabSummary();
+
+        _cache.GetVocabSummary("Korean").Should().BeNull();
+        _cache.GetVocabSummary("German").Should().BeNull();
+    }
+
     #endregion
 
     #region SkillProgress Cache (composite key)

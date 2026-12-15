@@ -9,7 +9,7 @@ namespace SentenceStudio.Shared.Models;
 /// <see cref="NarrativeFacts"/>) and the generation metadata (Strategy,
 /// GeneratedAtUtc). Child rows live in <see cref="DailyPlanCompletion"/>.
 ///
-/// One row per (UserProfileId, Date). The Date column stores the user's
+/// One row per (UserProfileId, Date, Language). The Date column stores the user's
 /// local calendar date — never UTC. Plan code reads "today" exclusively
 /// through <c>IPlanDateContext.UserLocalDate</c>.
 ///
@@ -24,6 +24,13 @@ public class DailyPlan
     public string Id { get; set; } = string.Empty;
 
     public string UserProfileId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The target language the plan was made for (one plan per language per
+    /// day, so switching language keeps each language's plan and its progress). Null only on a
+    /// row an older client wrote; no language's plan is that row.
+    /// </summary>
+    public string? Language { get; set; }
 
     /// <summary>
     /// User-local calendar date this plan is for, stored as a UTC instant

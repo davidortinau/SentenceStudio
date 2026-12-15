@@ -24,6 +24,8 @@ public sealed class ApplicationModelSnapshotTests
         "VocabularyLookup",
         // Duplicate decisions (docs/duplicate-merge-ai-plan.md, 2026-11-14).
         "VocabularyDuplicateDecision",
+        // Study dashboard redesign (2026-12-15).
+        "SelfStudyRecent", "VocabularyStageChange",
     ];
 
     [Fact]
@@ -37,6 +39,7 @@ public sealed class ApplicationModelSnapshotTests
         Assert.Contains("20261103151517_SyncTextIdsPhase2b", db.Database.GetMigrations());
         Assert.Contains("20261104153858_AddVocabularyLookup", db.Database.GetMigrations());
         Assert.Contains("20261114203658_AddVocabularyDuplicateDecision", db.Database.GetMigrations());
+        Assert.Contains("20261215180000_AddStudyDashboardTables", db.Database.GetMigrations());
 
         var snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(
             db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model, designTime: true);

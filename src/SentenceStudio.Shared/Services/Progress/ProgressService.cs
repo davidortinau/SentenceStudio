@@ -48,6 +48,21 @@ public class ProgressService : IProgressService
     }
 
     /// <summary>
+    /// The active learner's target language (<see cref="TargetLanguageScope"/>), which keys the
+    /// cached numbers: they count that language only.
+    /// </summary>
+    private async Task<string?> ActiveTargetLanguageAsync(CancellationToken ct)
+    {
+        var owner = (_serviceProvider.GetService(typeof(SentenceStudio.Abstractions.IPreferencesService))
+            as SentenceStudio.Abstractions.IPreferencesService)?.Get("active_profile_id", string.Empty);
+        if (string.IsNullOrWhiteSpace(owner))
+            return null;
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await TargetLanguageScope.ForOwnerAsync(db, owner, ct);
+    }
+
+    /// <summary>
     /// Resolves the canonical "today" key for plan storage and cache lookups.
     /// All plan code in ProgressService MUST use this — never call
     /// <c>DateTime.UtcNow.Date</c> or <c>DateTime.Today</c> directly for plan
@@ -72,12 +87,14 @@ public class ProgressService : IProgressService
     public async Task<List<ResourceProgress>> GetRecentResourceProgressAsync(DateTime fromUtc, int max = 3, CancellationToken ct = default)
     {
         // PHASE 2 OPTIMIZATION: Check cache first
-        var cached = _cache.GetResourceProgress();
+        var language = await ActiveTargetLanguageAsync(ct);
+        var cached = _cache.GetResourceProgress(language);
         if (cached != null)
             return cached;
 
-        // PHASE 1 OPTIMIZATION: Use lightweight query and SQL aggregation instead of N+1 queries
-        var resources = await _resourceRepo.GetAllResourcesLightweightAsync();
+        // PHASE 1 OPTIMIZATION: Use lightweight query and SQL aggregation instead of N+1 queries.
+        // Only the resources of the target language (TargetLanguageScope).
+        var resources = await _resourceRepo.GetResourcesInTargetLanguageAsync(cancellationToken: ct);
         var recent = resources
             .Take(20) // Already ordered by UpdatedAt in GetAllResourcesLightweightAsync
             .ToList();
@@ -124,14 +141,14 @@ public class ProgressService : IProgressService
             .ToList();
 
         // PHASE 2 OPTIMIZATION: Cache the result
-        _cache.SetResourceProgress(result);
+        _cache.SetResourceProgress(result, language);
         return result;
     }
 
     public async Task<List<SkillProgress>> GetRecentSkillProgressAsync(DateTime fromUtc, int max = 3, CancellationToken ct = default)
     {
         // PHASE 1 OPTIMIZATION: Use SQL aggregation instead of loading all vocab and progress
-        var skills = await _skillRepo.ListAsync();
+        var skills = await _skillRepo.ListInTargetLanguageAsync(cancellationToken: ct);
 
         // Get overall proficiency in ONE query instead of loading all vocab words
         var overallAgg = await _progressRepo.GetOverallProgressAggregationAsync();
@@ -178,7 +195,8 @@ public class ProgressService : IProgressService
     public async Task<VocabProgressSummary> GetVocabSummaryAsync(DateTime fromUtc, CancellationToken ct = default)
     {
         // PHASE 2 OPTIMIZATION: Check cache first
-        var cached = _cache.GetVocabSummary();
+        var language = await ActiveTargetLanguageAsync(ct);
+        var cached = _cache.GetVocabSummary(language);
         if (cached != null)
             return cached;
 
@@ -191,7 +209,7 @@ public class ProgressService : IProgressService
         var result = new VocabProgressSummary(newCount, learning, familiar, review, known, success7d);
 
         // PHASE 2 OPTIMIZATION: Cache the result
-        _cache.SetVocabSummary(result);
+        _cache.SetVocabSummary(result, language);
         return result;
     }
 
@@ -314,14 +332,15 @@ public class ProgressService : IProgressService
                     g => g.Key,
                     g => g.Select(s => s.Title).FirstOrDefault(title => !string.IsNullOrWhiteSpace(title)) ?? "Untitled");
 
-            // Convert LLM response to TodaysPlan
+            // Convert LLM response to TodaysPlan; its item IDs carry the plan's language.
             var plan = PlanConverter.ConvertToTodaysPlan(
                 llmResponse,
                 today,
                 resourceTitles,
                 skillNames,
                 vocabDueCount,
-                llmResponse.Narrative
+                llmResponse.Narrative,
+                PlanLanguage.Normalize((await _userProfileRepo.GetAsync())?.TargetLanguage)
             );
 
             // NumberDrill telemetry (Phase 2)
@@ -403,7 +422,8 @@ public class ProgressService : IProgressService
             // resource with the launch, so a card with one could never start or complete. (The
             // resource chosen here before also came from every learner's mappings, unscoped.)
             planItems.Add(new DailyPlanItem(
-                Id: GeneratePlanItemId(today, PlanActivityType.VocabularyReview),
+                Id: PlanConverter.GeneratePlanItemId(today, PlanActivityType.VocabularyReview, null, null,
+                    PlanLanguage.Normalize((await _userProfileRepo.GetAsync())?.TargetLanguage)),
                 TitleKey: "plan_item_vocab_review_title",
                 DescriptionKey: "plan_item_vocab_review_desc",
                 ActivityType: PlanActivityType.VocabularyReview,
@@ -522,9 +542,13 @@ public class ProgressService : IProgressService
         using (var scope = _serviceProvider.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            // Only the current language's plan: a cached plan of another language does not match
+            // and is reloaded.
+            var language = PlanLanguage.Normalize(userProfile.TargetLanguage);
             var activeIds = await db.DailyPlanCompletions.AsNoTracking()
                 .Where(row => row.UserProfileId == userProfile.Id
                     && row.Date == resolvedDate.Date
+                    && row.Language == language
                     && !row.IsArchived
                     && !row.PlanItemId.StartsWith("adhoc-"))
                 .Select(row => row.PlanItemId)
@@ -579,11 +603,14 @@ public class ProgressService : IProgressService
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var plan = await db.DailyPlans
-            .FirstOrDefaultAsync(p => p.Date == resolvedDate.Date && p.UserProfileId == userProfile.Id, ct);
+        // Only the current language's plan; another language's plan for the day stays.
+        var language = PlanLanguage.Normalize(userProfile.TargetLanguage);
+        var plan = await db.DailyPlans.ForDay(userProfile.Id, resolvedDate.Date, language)
+            .FirstOrDefaultAsync(ct);
         var activeCompletions = await db.DailyPlanCompletions
             .Where(c => c.Date == resolvedDate.Date
                 && c.UserProfileId == userProfile.Id
+                && c.Language == language
                 && !c.IsArchived)
             .ToListAsync(ct);
 
@@ -686,6 +713,7 @@ public class ProgressService : IProgressService
             {
                 Id = Guid.NewGuid().ToString(),
                 UserProfileId = userProfile.Id,
+                Language = PlanLanguage.Normalize(userProfile.TargetLanguage),
                 Date = today,
                 PlanItemId = planItemId,
                 ActivityType = item.ActivityType.ToString(),
@@ -782,14 +810,12 @@ public class ProgressService : IProgressService
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var planFacts = await db.DailyPlans
+        var planFacts = await db.PlanOfItem(normalizedUserId, today, normalizedPlanItemId)
             .AsNoTracking()
-            .Where(plan => plan.UserProfileId == normalizedUserId && plan.Date == today)
             .Select(plan => plan.FocusVocabularyFacts)
             .SingleOrDefaultAsync(ct);
         if (planFacts is null
-            && !await db.DailyPlans.AsNoTracking()
-                .AnyAsync(plan => plan.UserProfileId == normalizedUserId && plan.Date == today, ct))
+            && !await db.PlanOfItem(normalizedUserId, today, normalizedPlanItemId).AsNoTracking().AnyAsync(ct))
         {
             _logger.LogWarning("ValidatePlanItemAsync refused an item because no current plan exists.");
             return null;
@@ -946,6 +972,7 @@ public class ProgressService : IProgressService
                 {
                     Id = Guid.NewGuid().ToString(),
                     UserProfileId = userProfile.Id,
+                    Language = PlanLanguage.Normalize(userProfile.TargetLanguage),
                     Date = today,
                     PlanItemId = planItemId,
                     ActivityType = planItem.ActivityType.ToString(),
@@ -1273,9 +1300,11 @@ public class ProgressService : IProgressService
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+        var language = PlanLanguage.Normalize(userProfile.TargetLanguage);
         var completions = await db.DailyPlanCompletions
             .Where(c => c.Date == plan.GeneratedForDate.Date
                 && c.UserProfileId == userProfile.Id
+                && c.Language == language
                 && !c.IsArchived)
             .ToListAsync(ct);
 
@@ -1510,7 +1539,7 @@ public class ProgressService : IProgressService
 
     private async Task<LearningResource?> SelectOptimalResourceAsync(List<UserActivity> recentHistory, CancellationToken ct)
     {
-        var resources = await _resourceRepo.GetAllResourcesLightweightAsync();
+        var resources = await _resourceRepo.GetResourcesInTargetLanguageAsync(cancellationToken: ct);
         if (!resources.Any()) return null;
 
         var recentResourceIds = recentHistory
@@ -1533,7 +1562,7 @@ public class ProgressService : IProgressService
 
     private async Task<SkillProfile?> SelectOptimalSkillAsync(List<UserActivity> recentHistory, CancellationToken ct)
     {
-        var skills = await _skillRepo.ListAsync();
+        var skills = await _skillRepo.ListInTargetLanguageAsync(cancellationToken: ct);
         if (!skills.Any()) return null;
 
         return skills.First();
@@ -1741,14 +1770,16 @@ public class ProgressService : IProgressService
         var focusVocabularyFactsJson = SerializeFocusVocabularyFacts(planFocusVocabularyIds);
         var narrativeFactsJson = SerializeNarrativeFacts(plan.Narrative);
         var rationaleFactsJson = SerializeRationaleFacts(plan.Rationale);
-        var planRow = await db.DailyPlans
-            .FirstOrDefaultAsync(p => p.Date == plan.GeneratedForDate.Date && p.UserProfileId == userProfile.Id, ct);
+        var language = PlanLanguage.Normalize(userProfile.TargetLanguage);
+        var planRow = await db.DailyPlans.ForDay(userProfile.Id, plan.GeneratedForDate.Date, language)
+            .FirstOrDefaultAsync(ct);
         if (planRow is null)
         {
             db.DailyPlans.Add(new DailyPlan
             {
                 Id = Guid.NewGuid().ToString("N"),
                 UserProfileId = userProfile.Id,
+                Language = language,
                 Date = plan.GeneratedForDate.Date,
                 GeneratedAtUtc = nowUtc,
                 Strategy = "deterministic",
@@ -1811,6 +1842,7 @@ public class ProgressService : IProgressService
                 {
                     Id = Guid.NewGuid().ToString(),
                     UserProfileId = userProfile.Id,
+                    Language = language,
                     Date = plan.GeneratedForDate.Date,
                     PlanItemId = item.Id,
                     ActivityType = item.ActivityType.ToString(),
@@ -1855,9 +1887,11 @@ public class ProgressService : IProgressService
         // Displaced plan items, including untouched ones, remain in activity
         // history. Ad-hoc sessions are independent and stay untouched.
         var currentPlanItemIds = plan.Items.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        // Only this language's plan: another language's plan for the day is not displaced.
         var staleRows = await db.DailyPlanCompletions
             .Where(c => c.Date == plan.GeneratedForDate.Date
                 && c.UserProfileId == userProfile.Id
+                && c.Language == language
                 && !c.IsArchived
                 && !c.PlanItemId.StartsWith("adhoc-")
                 && !currentPlanItemIds.Contains(c.PlanItemId))
@@ -1897,9 +1931,11 @@ public class ProgressService : IProgressService
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+        var language = PlanLanguage.Normalize(userProfile.TargetLanguage);
         var completions = await db.DailyPlanCompletions
             .Where(c => c.Date == date.Date
                 && c.UserProfileId == userProfile.Id
+                && c.Language == language
                 && !c.IsArchived
                 && !c.PlanItemId.StartsWith("adhoc-"))
             .OrderBy(c => c.Priority)
@@ -1914,7 +1950,7 @@ public class ProgressService : IProgressService
         _logger.LogDebug("Found {Count} completion records, reconstructing plan...", completions.Count);
 
         var planFocusVocabularyFacts = await db.DailyPlans.AsNoTracking()
-            .Where(p => p.Date == date.Date && p.UserProfileId == userProfile.Id)
+            .ForDay(userProfile.Id, date.Date, language)
             .Select(p => p.FocusVocabularyFacts)
             .FirstOrDefaultAsync(ct);
         var planFocusVocabularyIds = DeserializeFocusVocabularyFacts(planFocusVocabularyFacts);
@@ -2037,36 +2073,6 @@ public class ProgressService : IProgressService
 
         _logger.LogDebug("Reconstructed plan: {Percentage:F0}% complete ({Spent}/{Estimated} min)", completionPercentage, totalMinutesSpent, totalEstimatedMinutes);
         return reconstructedPlan;
-    }
-
-    /// <summary>
-    /// Generate deterministic plan item ID based on date and activity type.
-    /// This ensures same activity on same day always has same ID, enabling progress persistence.
-    /// </summary>
-    private string GeneratePlanItemId(DateTime date, PlanActivityType activityType, int? resourceId = null, int? skillId = null)
-    {
-        // Create deterministic string: date + activity + resource + skill
-        var parts = new List<string>
-        {
-            date.ToString("yyyy-MM-dd"),
-            activityType.ToString()
-        };
-
-        if (resourceId.HasValue)
-            parts.Add($"r{resourceId.Value}");
-        if (skillId.HasValue)
-            parts.Add($"s{skillId.Value}");
-
-        var combined = string.Join("_", parts);
-
-        // Use deterministic hash to create stable GUID-like ID
-        // This ensures same inputs always produce same ID
-        using var sha = System.Security.Cryptography.SHA256.Create();
-        var hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(combined));
-        var guid = new Guid(hash.Take(16).ToArray());
-
-        _logger.LogDebug("Generated plan item ID: {Guid} for {Combined}", guid, combined);
-        return guid.ToString();
     }
 
     public async Task<List<ActivityLogWeek>> GetActivityLogAsync(DateTime fromUtc, DateTime toUtc, ActivityCategory? filter = null, CancellationToken ct = default)

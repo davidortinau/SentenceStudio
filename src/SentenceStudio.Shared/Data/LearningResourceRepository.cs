@@ -1273,6 +1273,82 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     }
 
     /// <summary>
+    /// The learner's target language (<see cref="TargetLanguageScope.ForOwnerAsync"/>), for a
+    /// caller that filters content it already loaded.
+    /// </summary>
+    public async Task<string?> GetTargetLanguageAsync(
+        string? userProfileId = null, CancellationToken cancellationToken = default)
+    {
+        var userId = ResolveUserId(userProfileId);
+        if (string.IsNullOrWhiteSpace(userId))
+            return null;
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await TargetLanguageScope.ForOwnerAsync(db, userId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The learner's words in their target language (<see cref="TargetLanguageScope"/>), with
+    /// their own resources that link each: the pool every activity and smart list studies from.
+    /// The Vocabulary list and ownership checks read
+    /// <see cref="GetAllVocabularyWordsWithResourcesAsync"/> instead.
+    /// </summary>
+    public async Task<List<VocabularyWord>> GetVocabularyWordsInTargetLanguageAsync(
+        string? userProfileId = null, CancellationToken cancellationToken = default)
+    {
+        var userId = ResolveUserId(userProfileId);
+        if (string.IsNullOrEmpty(userId))
+        {
+            _logger.LogWarning("GetVocabularyWordsInTargetLanguageAsync called without an active user — returning empty result to prevent cross-tenant data leak.");
+            return new List<VocabularyWord>();
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var language = await TargetLanguageScope.ForOwnerAsync(db, userId, cancellationToken);
+
+        return await db.VocabularyWords
+            .AsNoTracking()
+            .OwnedBy(userId)
+            .InLanguage(language)
+            .Include(vw => vw.LearningResources.Where(resource => resource.UserProfileId == userId))
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The learner's resources in their target language and their smart lists
+    /// (<see cref="TargetLanguageScope"/>), without vocabulary: what a plan, Self study and an
+    /// activity may offer. The Library's Resources list keeps its own language filter
+    /// (<see cref="GetAllResourcesLightweightAsync"/>).
+    /// </summary>
+    public async Task<List<LearningResource>> GetResourcesInTargetLanguageAsync(
+        string? userProfileId = null, string? filterType = null, CancellationToken cancellationToken = default)
+    {
+        var userId = ResolveUserId(userProfileId);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            _logger.LogWarning("GetResourcesInTargetLanguageAsync called without an active user — returning empty result to prevent cross-tenant data leak.");
+            return new List<LearningResource>();
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var language = await TargetLanguageScope.ForOwnerAsync(db, userId, cancellationToken);
+        IQueryable<LearningResource> query = db.LearningResources.AsNoTracking()
+            .Where(r => r.UserProfileId == userId)
+            .InLanguage(language);
+        if (!string.IsNullOrEmpty(filterType) && filterType != "All")
+            query = query.Where(r => r.MediaType == filterType);
+
+        var list = await query
+            .OrderByDescending(r => r.UpdatedAt)
+            .ThenByDescending(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return OrderResourcesSmartFirst(list);
+    }
+
+    /// <summary>
     /// Search vocabulary words by target or native language terms
     /// </summary>
     public async Task<List<VocabularyWord>> SearchVocabularyWordsAsync(string query)
@@ -2629,6 +2705,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // Moving progress between copies is not learning: no stage change is recorded.
+        db.RecordsStageChanges = false;
         // The ownership and sharing checks and every write run in one serializable transaction
         // (inside the execution strategy, which may run it again from a clean context), so a row
         // another learner adds meanwhile is never merged away or cascaded.

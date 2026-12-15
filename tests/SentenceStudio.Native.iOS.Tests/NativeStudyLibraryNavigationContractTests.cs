@@ -75,15 +75,19 @@ public sealed class NativeStudyLibraryNavigationContractTests
     }
 
     [Fact]
-    public void Dashboard_ShowsChooseOwnInsightAndTheSelectorSheet()
+    public void Dashboard_ShowsTheStudyBoardAndTheSelectorSheet()
     {
         var sections = Source("Views/Dashboard/DashboardSections.cs");
+        var board = Source("Views/Dashboard/StudyBoardComponent.cs");
         var app = Source("App/AppRootComponent.cs");
 
-        Assert.Contains("DashboardChooseOwn.ModeSwitch(controller)", sections);
-        Assert.Contains("NativeDashboardPresenter.ShowsChooseOwn(state)", sections);
-        Assert.Contains("DashboardChooseOwn.Insight(controller)", sections);
-        Assert.Contains("controller.RetryChooseOwn", sections);
+        // No Today's Plan / Choose My Own switch: the collapsed focus card is the only switch.
+        Assert.DoesNotContain("ModeSwitch", sections);
+        Assert.Contains("StudyBoardComponent.Sections(controller)", sections);
+        Assert.Contains("Action = () => controller.SelectStudyFocus(focus),", board);
+        Assert.Contains("controller.OpenChooseOwnSelector(\"resources\")", board);
+        Assert.Contains("controller.OpenChooseOwnSelector(\"skill\")", board);
+        Assert.Contains("controller.RetryChooseOwn", board);
         Assert.Contains("DashboardChooseOwn.SelectorPage(_controller)", app);
         Assert.Contains("_controller.DismissChooseOwnSelector()", app);
     }

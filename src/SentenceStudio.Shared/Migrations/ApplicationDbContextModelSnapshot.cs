@@ -1018,6 +1018,9 @@ namespace SentenceStudio.Shared.Migrations
                     b.Property<DateTime>("GeneratedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
+
                     b.Property<string>("NarrativeFacts")
                         .HasColumnType("text");
 
@@ -1037,7 +1040,7 @@ namespace SentenceStudio.Shared.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserProfileId", "Date")
+                    b.HasIndex("UserProfileId", "Date", "Language")
                         .IsUnique();
 
                     b.ToTable("DailyPlan", (string)null);
@@ -1076,6 +1079,9 @@ namespace SentenceStudio.Shared.Migrations
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
 
                     b.Property<int>("MinutesSpent")
                         .HasColumnType("integer");
@@ -1829,6 +1835,39 @@ namespace SentenceStudio.Shared.Migrations
                     b.ToTable("SceneImage", (string)null);
                 });
 
+            modelBuilder.Entity("SentenceStudio.Shared.Models.SelfStudyRecent", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("LastStudiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResourceIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SkillId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserProfileId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserProfileId", "LastStudiedAt");
+
+                    b.ToTable("SelfStudyRecent", (string)null);
+                });
+
             modelBuilder.Entity("SentenceStudio.Shared.Models.SkillProfile", b =>
                 {
                     b.Property<string>("Id")
@@ -2362,6 +2401,37 @@ namespace SentenceStudio.Shared.Migrations
                         .IsUnique();
 
                     b.ToTable("VocabularyProgress", (string)null);
+                });
+
+            modelBuilder.Entity("SentenceStudio.Shared.Models.VocabularyStageChange", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FromStage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ToStage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserProfileId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("VocabularyWordId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserProfileId", "ChangedAt");
+
+                    b.ToTable("VocabularyStageChange", (string)null);
                 });
 
             modelBuilder.Entity("SentenceStudio.Shared.Models.VocabularyWord", b =>

@@ -264,7 +264,7 @@ else
 
             if (usingFocusVocabularyIds)
             {
-                var userVocabulary = await ResourceRepo.GetAllVocabularyWordsWithResourcesAsync(_owner);
+                var userVocabulary = await ResourceRepo.GetVocabularyWordsInTargetLanguageAsync(_owner);
                 var selected = FocusVocabularySelection.SelectFocusWords(userVocabulary, focusVocabularyIds);
                 allVocabulary = FilterToWordsOnly(selected);
                 if (allVocabulary.Any())

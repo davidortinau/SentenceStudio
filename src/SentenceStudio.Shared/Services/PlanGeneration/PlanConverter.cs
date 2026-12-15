@@ -14,7 +14,8 @@ public static class PlanConverter
         Dictionary<string, string> resourceTitles,
         Dictionary<string, string> skillNames,
         int vocabDueCount,
-        PlanNarrative? narrative = null)
+        PlanNarrative? narrative = null,
+        string? language = null)
     {
         var planItems = new List<DailyPlanItem>();
 
@@ -33,7 +34,7 @@ public static class PlanConverter
                 : null;
 
             planItems.Add(new DailyPlanItem(
-                Id: GeneratePlanItemId(date, activityType, activity.ResourceId, activity.SkillId),
+                Id: GeneratePlanItemId(date, activityType, activity.ResourceId, activity.SkillId, language),
                 TitleKey: GetTitleKeyForActivity(activityType),
                 DescriptionKey: GetDescriptionKeyForActivity(activityType),
                 ActivityType: activityType,
@@ -250,7 +251,13 @@ public static class PlanConverter
         };
     }
 
-    public static string GeneratePlanItemId(DateTime date, PlanActivityType activityType, string? resourceId, string? skillId)
+    /// <summary>
+    /// A plan item's stable ID. With a <paramref name="language"/> (one plan per language per
+    /// day) the same activity in two languages' plans gets two IDs; without
+    /// one the ID is as it always was.
+    /// </summary>
+    public static string GeneratePlanItemId(DateTime date, PlanActivityType activityType, string? resourceId, string? skillId,
+        string? language = null)
     {
         var components = new List<string>
         {
@@ -262,6 +269,8 @@ public static class PlanConverter
             components.Add($"R{resourceId}");
         if (!string.IsNullOrEmpty(skillId))
             components.Add($"S{skillId}");
+        if (!string.IsNullOrEmpty(language))
+            components.Add($"L{language}");
 
         var combined = string.Join("_", components);
 

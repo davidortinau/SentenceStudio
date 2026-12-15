@@ -37,6 +37,8 @@ internal sealed partial class AppController
         if (_dashboard is null)
         {
             _dashboard = _services.Provider.GetRequiredService<NativeDashboardPresenter>();
+            // The Study screen shows Guided and Self study together.
+            _dashboard.ShowsBothFocuses = true;
             _dashboard.StateChanged += OnDashboardChanged;
         }
         if (_dashboardOwner == Auth.UserId)

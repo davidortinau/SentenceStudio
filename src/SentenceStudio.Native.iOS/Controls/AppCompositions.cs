@@ -26,6 +26,7 @@ internal static class AppColors
     internal static ColorPair Success { get; private set; }
     internal static ColorPair Danger { get; private set; }
     internal static ColorPair Warning { get; private set; }
+    internal static ColorPair OnWarning { get; private set; }
     internal static ColorPair DangerFill { get; private set; }
     internal static ColorPair ButtonBorder { get; private set; }
 
@@ -47,6 +48,7 @@ internal static class AppColors
         Success = appearance.Success;
         Danger = appearance.Danger;
         Warning = appearance.Warning;
+        OnWarning = appearance.OnWarning;
         DangerFill = appearance.DangerButtonFill;
         ButtonBorder = appearance.BootstrapButtonBorder;
         return true;
@@ -98,6 +100,7 @@ internal static class AppPalette
     {
         "center" => Alignment.Center,
         "trailing" => Alignment.Trailing,
+        "topLeading" => Alignment.TopLeading,
         _ => Alignment.Leading,
     };
 }

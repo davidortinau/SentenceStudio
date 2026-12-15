@@ -85,7 +85,7 @@ namespace SentenceStudio.Services
             }
 
             var allUserVocabulary = normalizedFocusIds.Count > 0
-                ? await _resourceRepo.GetAllVocabularyWordsWithResourcesAsync()
+                ? await _resourceRepo.GetVocabularyWordsInTargetLanguageAsync()
                 : new List<VocabularyWord>();
             var focusWords = FocusVocabularySelection.SelectFocusWords(allUserVocabulary, normalizedFocusIds);
             if (normalizedFocusIds.Count > 0 && focusWords.Count == 0)

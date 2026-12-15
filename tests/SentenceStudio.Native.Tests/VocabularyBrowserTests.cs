@@ -32,17 +32,18 @@ public sealed class VocabularyBrowserTests
     }
 
     [Fact]
-    public async Task Browser_FiltersApplyAndClearButAnotherVisitStartsUnfiltered()
+    public async Task Browser_FiltersApplyAndClearButAnotherVisitStartsWithOnlyTheTargetLanguage()
     {
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         fixture.Activate(NativeSliceFixture.UserA);
         var key = $"vocabulary_query_{NativeSliceFixture.UserA}";
-        // A query an earlier build saved is not restored (Captain 2026-11-12).
+        // A query an earlier build saved is not restored (Captain 2026-11-12); the list opens
+        // filtered to the target language only (Captain 2026-12-15).
         fixture.Preferences.Set(key, "status:known");
         using var browser = Create(fixture);
         Assert.True(await browser.OpenAsync(NativeSliceFixture.UserA));
-        Assert.False(browser.ListState.Filters.HasActiveFilters);
+        Assert.Equal("language:Korean", browser.ListState.Filters.CommittedQuery);
         Assert.Equal(4, browser.ListState.FilteredWords.Count);
         Assert.Equal(4, browser.KnownWordCount);
 
@@ -59,7 +60,7 @@ public sealed class VocabularyBrowserTests
         browser.ChangeFilter("status", "known", live: true);
         browser.Close();
         Assert.True(await browser.OpenAsync(NativeSliceFixture.UserA));
-        Assert.False(browser.ListState.Filters.HasActiveFilters);
+        Assert.Equal("language:Korean", browser.ListState.Filters.CommittedQuery);
         Assert.Equal(4, browser.ListState.FilteredWords.Count);
     }
 

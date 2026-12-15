@@ -633,6 +633,10 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Korean</value>
     <comment>Profile: Korean option</comment>
   </data>
+  <data name="Profile_DisplayLanguage_SameAsTarget" xml:space="preserve">
+    <value>Same as target language</value>
+    <comment>Profile: display language option that follows the target language (English when the interface has no translation for it)</comment>
+  </data>
   <data name="Profile_LearningPreferences" xml:space="preserve">
     <value>Learning Preferences</value>
     <comment>Profile: Learning prefs section</comment>
@@ -8500,5 +8504,140 @@ For example: {0} ...</value>
   <data name="VocabWordEdit_CheckTranslationFailed" xml:space="preserve">
     <value>The translation could not be checked. Try again.</value>
     <comment>Word editor: the translation check failed or returned nothing</comment>
+  </data>
+  <data name="Study_Guided" xml:space="preserve">
+    <value>Guided</value>
+  </data>
+  <data name="Study_SelfStudy" xml:space="preserve">
+    <value>Self study</value>
+  </data>
+  <data name="Study_Resource" xml:space="preserve">
+    <value>Resource</value>
+  </data>
+  <data name="Study_ResourcesCombined" xml:space="preserve">
+    <value>Resources · {0} combined</value>
+  </data>
+  <data name="Study_Skill" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="Study_ChooseResources" xml:space="preserve">
+    <value>Choose resources</value>
+  </data>
+  <data name="Study_ChooseSkill" xml:space="preserve">
+    <value>Choose a skill</value>
+  </data>
+  <data name="Study_ChooseWhatToStudy" xml:space="preserve">
+    <value>Choose what to study</value>
+  </data>
+  <data name="Study_MoreCount" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="Study_ResourceStats" xml:space="preserve">
+    <value>{0}% mastered · {1} words</value>
+  </data>
+  <data name="Study_CombinedStats" xml:space="preserve">
+    <value>Combined: {0}% mastered · {1} words</value>
+  </data>
+  <data name="Study_WordsInReview" xml:space="preserve">
+    <value>{0} words in review today</value>
+  </data>
+  <data name="Study_MinutesToGo" xml:space="preserve">
+    <value>About {0} min to go</value>
+  </data>
+  <data name="Study_PlanComplete" xml:space="preserve">
+    <value>Plan complete</value>
+  </data>
+  <data name="Study_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Study_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Study_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Study_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="Study_Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="Study_FilterAll" xml:space="preserve">
+    <value>All activities</value>
+  </data>
+  <data name="Study_FilterPlan" xml:space="preserve">
+    <value>Today's plan</value>
+  </data>
+  <data name="Study_GroupRecognize" xml:space="preserve">
+    <value>Recognize</value>
+  </data>
+  <data name="Study_GroupUnderstand" xml:space="preserve">
+    <value>Understand</value>
+  </data>
+  <data name="Study_GroupBuild" xml:space="preserve">
+    <value>Build</value>
+  </data>
+  <data name="Study_GroupExpress" xml:space="preserve">
+    <value>Express</value>
+  </data>
+  <data name="Study_KnownSummary" xml:space="preserve">
+    <value>{0} known of {1} words · {2}% accuracy over 7 days</value>
+  </data>
+  <data name="Study_PreviewCounts" xml:space="preserve">
+    <value>Today: {0} new, {1} to review</value>
+  </data>
+  <data name="Study_StepState" xml:space="preserve">
+    <value>Step {0} of {1}, {2}% done</value>
+  </data>
+  <data name="Study_PlanSteps" xml:space="preserve">
+    <value>{0} of {1} steps done</value>
+  </data>
+  <data name="Study_Unavailable" xml:space="preserve">
+    <value>Choose a resource or a skill first</value>
+  </data>
+  <data name="Study_GuidedUnavailable" xml:space="preserve">
+    <value>Today's plan has no resource or skill to start this with. Choose Self study to pick your own.</value>
+  </data>
+  <data name="Study_LaunchUnavailable" xml:space="preserve">
+    <value>This activity could not be started. Try again.</value>
+  </data>
+  <data name="Study_CountsUnavailable" xml:space="preserve">
+    <value>Word counts could not be loaded.</value>
+  </data>
+  <data name="Study_ChooseVideo" xml:space="preserve">
+    <value>Choose a video</value>
+  </data>
+  <data name="Study_NoVideos" xml:space="preserve">
+    <value>No videos yet. Add a YouTube video in Library.</value>
+  </data>
+  <data name="Study_VideoAdded" xml:space="preserve">
+    <value>Added {0}</value>
+  </data>
+  <data name="Study_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Study_KnownToday" xml:space="preserve">
+    <value>+{0} known</value>
+  </data>
+  <data name="Study_MovedUp" xml:space="preserve">
+    <value>{0} words moved up</value>
+  </data>
+  <data name="Study_SwitchLanguage" xml:space="preserve">
+    <value>Switch language</value>
+  </data>
+  <data name="Study_LanguageUnavailable" xml:space="preserve">
+    <value>The language could not be changed. Try again.</value>
+  </data>
+  <data name="Study_Recent" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="Study_UsedToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Study_UsedYesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="Study_UsedDaysAgo" xml:space="preserve">
+    <value>{0} days ago</value>
   </data>
 </root>

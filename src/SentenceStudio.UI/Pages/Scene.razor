@@ -311,7 +311,7 @@ else
         try
         {
             // Only the owner's words (those in the owner's resources) can be scored.
-            userVocabulary = await ResourceRepo.GetAllVocabularyWordsWithResourcesAsync(_owner) ?? new();
+            userVocabulary = await ResourceRepo.GetVocabularyWordsInTargetLanguageAsync(_owner) ?? new();
         }
         catch (Exception ex)
         {

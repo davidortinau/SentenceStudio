@@ -5,6 +5,7 @@ using System.Net.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
+using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Contracts.Plans;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
@@ -38,8 +39,24 @@ public sealed partial class NativeDashboardPresenter(
     private VocabProgressSummary? _vocabSummary;
     private string? _vocabErrorKey;
     private string? _profileName;
+    private string? _targetLanguage;
+    private ImmutableArray<string> _studyLanguages = [];
     private NativeChooseOwnState? _chooseOwn;
     private long _chooseOwnGeneration;
+    private DateOnly? _localDate;
+    private string? _resourceStatsErrorKey;
+    private ImmutableDictionary<string, ResourceWordStats> _resourceStats =
+        ImmutableDictionary<string, ResourceWordStats>.Empty.WithComparers(StringComparer.Ordinal);
+
+    /// <summary>
+    /// True for a head whose Study screen shows Guided and Self study together (the iOS Study
+    /// redesign): the plan and the Self study choices are read in either focus, Self
+    /// study is kept only for the day it was chosen, and per-resource word counts are read. False
+    /// (the default) keeps the two-mode dashboard a head still draws (Android) as it was.
+    /// </summary>
+    public bool ShowsBothFocuses { get; set; }
+
+    private long _statsGeneration;
 
     public NativeDashboardState State =>
         _stateOwner is not null
@@ -57,8 +74,17 @@ public sealed partial class NativeDashboardPresenter(
             throw new ArgumentOutOfRangeException(nameof(mode));
         EnsureMode(owner);
         _mode = mode;
-        preferences.Set(ModeKeyPrefix + owner,
-            mode == NativeDashboardMode.TodaysPlan ? "TodaysPlan" : "ChooseOwn");
+        if (ShowsBothFocuses)
+        {
+            // Self study is kept for the learner's local day it was chosen: the plan's day, read
+            // now (not a day remembered from an earlier load or owner); each new day opens on Guided.
+            using var lease = plans.ForOwner(owner);
+            _localDate = lease.LocalDate;
+            preferences.Set(ModeKeyPrefix + owner, NativeStudyBoard.FocusValue(mode, lease.LocalDate));
+        }
+        else
+            preferences.Set(ModeKeyPrefix + owner,
+                mode == NativeDashboardMode.TodaysPlan ? "TodaysPlan" : "ChooseOwn");
         return SetState(_state with { Mode = mode }, owner);
     }
 
@@ -141,7 +167,7 @@ public sealed partial class NativeDashboardPresenter(
             return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
         EnsureMode(owner);
-        if (_mode != NativeDashboardMode.TodaysPlan)
+        if (!ShowsBothFocuses && _mode != NativeDashboardMode.TodaysPlan)
             return State;
         SetState(new(NativePhase.Loading, HasPendingSync: pendingWrites.IsPending(owner))
         {
@@ -152,12 +178,14 @@ public sealed partial class NativeDashboardPresenter(
             using var lease = plans.ForOwner(owner);
             if (!lease.Database.Database.IsSqlite())
                 throw new NotSupportedException("Native plan regeneration requires SQLite.");
+            ApplyFocusDay(owner, lease.LocalDate);
 
             await LoadVocabStateAsync(owner, cancellationToken);
             var vocabSummary = _vocabSummary;
             if (!TryCurrentUser(out var currentOwner) || currentOwner != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
             await LoadNumberContextsAsync(lease.Database, owner, cancellationToken);
+            await LoadStudyDayAsync(lease.Database, owner, lease.DayStartUtc, cancellationToken);
             // The statistics show while the replacement plan is generated.
             SetState(new(NativePhase.Loading, HasPendingSync: pendingWrites.IsPending(owner)),
                 owner);
@@ -186,6 +214,7 @@ public sealed partial class NativeDashboardPresenter(
 
             await transaction.CommitAsync(cancellationToken);
             pendingWrites.MarkPending(owner);
+            await LoadResourceStatsAsync(owner, MapCards(generated.Items, resourceTitles), cancellationToken);
             return generated.Items.Count == 0
                 ? SetState(new(NativePhase.Empty, generated.GeneratedForDate,
                     ErrorKey: NativeText.NoPlan, HasPendingSync: true,
@@ -414,6 +443,7 @@ public sealed partial class NativeDashboardPresenter(
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
             using var lease = plans.ForOwner(owner);
+            ApplyFocusDay(owner, lease.LocalDate);
             var planService = lease.Service;
             // Any resource at all says the device has synced something down; only the learner's
             // own say they have started (the app's smart lists do not count, source
@@ -462,16 +492,19 @@ public sealed partial class NativeDashboardPresenter(
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
             await LoadNumberContextsAsync(lease.Database, owner, cancellationToken);
+            await LoadStudyDayAsync(lease.Database, owner, lease.DayStartUtc, cancellationToken);
             // Publish the statistics now: the source renders them as soon as they load,
             // while the plan (and its create-if-absent) is still loading.
             SetState(new(NativePhase.Loading, HasPendingSync: pendingSync), owner);
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
-            if (_mode == NativeDashboardMode.ChooseOwn)
+            // With both focuses on screen (the one not in use collapsed) the Self study choices
+            // and today's plan are read in either; the two-mode dashboard reads only its mode's.
+            if (ShowsBothFocuses || _mode == NativeDashboardMode.ChooseOwn)
                 await LoadChooseOwnDataAsync(owner, cancellationToken);
             var plan = await planService.GetTodayAsync(cancellationToken);
-            if (generateIfMissing && _mode == NativeDashboardMode.TodaysPlan
-                && plan is null)
+            if (generateIfMissing && plan is null
+                && (ShowsBothFocuses || _mode == NativeDashboardMode.TodaysPlan))
             {
                 NativePlanCreateResult created;
                 try
@@ -524,9 +557,13 @@ public sealed partial class NativeDashboardPresenter(
                 lease.Database, owner, plan.Items, cancellationToken);
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
+            var cards = MapCards(plan.Items, resourceTitles);
+            await LoadResourceStatsAsync(owner, cards, cancellationToken);
+            if (!TryCurrentUser(out current) || current != owner)
+                return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
             return SetState(new(NativePhase.Ready, plan.GeneratedForDate,
-                MapCards(plan.Items, resourceTitles),
+                cards,
                 HasPendingSync: pendingSync,
                 CompletedCount: plan.CompletedCount,
                 TotalCount: plan.TotalCount,
@@ -677,6 +714,27 @@ public sealed partial class NativeDashboardPresenter(
         }
     }
 
+    // The languages the owner has content in (TargetLanguageScope), for the Study header's
+    // language switcher. A failed read offers only the profile's languages rather than failing
+    // the load.
+    private async Task<IReadOnlyList<string>> ResourceLanguagesAsync(
+        ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await TargetLanguageScope.ContentLanguagesAsync(db, owner, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Native dashboard resource languages could not be read.");
+            return [];
+        }
+    }
+
     private async Task LoadNumberContextsAsync(
         ApplicationDbContext db, string owner, CancellationToken cancellationToken)
     {
@@ -686,10 +744,13 @@ public sealed partial class NativeDashboardPresenter(
         {
             var owned = await db.UserProfiles.AsNoTracking()
                 .Where(profile => profile.Id == owner)
-                .Select(profile => new { profile.TargetLanguage, profile.Name })
+                .Select(profile => new { profile.TargetLanguage, profile.TargetLanguages, profile.Name })
                 .SingleOrDefaultAsync(cancellationToken);
             // Read on every load so a rename shows in the welcome heading.
             _profileName = owned?.Name;
+            _targetLanguage = owned?.TargetLanguage;
+            _studyLanguages = NativeStudyBoard.Languages(owned?.TargetLanguage, owned?.TargetLanguages,
+                await ResourceLanguagesAsync(db, owner, cancellationToken));
             _numbersApplicable = string.Equals(
                 owned?.TargetLanguage, "Korean", StringComparison.OrdinalIgnoreCase);
             if (!_numbersApplicable)
@@ -792,7 +853,13 @@ public sealed partial class NativeDashboardPresenter(
                 VocabSummary = value.VocabSummary ?? _vocabSummary,
                 VocabErrorKey = value.VocabSummary is null ? _vocabErrorKey : null,
                 ProfileName = _profileName,
-                ChooseOwn = _chooseOwn
+                TargetLanguage = _targetLanguage,
+                StudyLanguages = _studyLanguages,
+                ChooseOwn = _chooseOwn,
+                ResourceStats = _resourceStats,
+                ResourceStatsErrorKey = _resourceStatsErrorKey,
+                StudyToday = _studyToday,
+                RecentSelfStudy = _recentSelfStudy,
             };
         }
         _stateOwner = expectedOwner;
@@ -812,9 +879,93 @@ public sealed partial class NativeDashboardPresenter(
         _vocabSummary = null;
         _vocabErrorKey = null;
         _profileName = null;
+        _targetLanguage = null;
+        _studyLanguages = [];
+        _studyToday = null;
+        _recentSelfStudy = [];
         _chooseOwn = null;
         _chooseOwnGeneration++;
-        _mode = preferences.Get(ModeKeyPrefix + owner, "TodaysPlan") == "ChooseOwn"
-            ? NativeDashboardMode.ChooseOwn : NativeDashboardMode.TodaysPlan;
+        _resourceStats = _resourceStats.Clear();
+        _resourceStatsErrorKey = null;
+        _statsGeneration++;
+        // A new owner's day is read at its first load, never carried over from the last owner.
+        _localDate = null;
+        _mode = ReadFocus(owner, Today());
+    }
+
+    private NativeDashboardMode ReadFocus(string owner, DateOnly today)
+    {
+        var saved = preferences.Get(ModeKeyPrefix + owner, "TodaysPlan");
+        if (ShowsBothFocuses)
+            return NativeStudyBoard.FocusOnOpen(saved, today);
+        return saved == "ChooseOwn" ? NativeDashboardMode.ChooseOwn : NativeDashboardMode.TodaysPlan;
+    }
+
+    /// <summary>The learner's local day: the plan's, once a load has read it; the device's before.</summary>
+    private DateOnly Today() => _localDate ?? DateOnly.FromDateTime(DateTime.Now);
+
+    /// <summary>
+    /// The plan's local day is known once a lease is open. A new day turns a Self study focus
+    /// chosen on an earlier day back to Guided.
+    /// </summary>
+    private void ApplyFocusDay(string owner, DateOnly localDate)
+    {
+        if (_localDate == localDate)
+            return;
+        _localDate = localDate;
+        _mode = ReadFocus(owner, localDate);
+    }
+
+    /// <summary>
+    /// The word count and Known count of every resource the Study screen names: the plan's and
+    /// the Self study choice. A failure leaves the counts out; the cards still show.
+    /// </summary>
+    private async Task LoadResourceStatsAsync(
+        string owner, ImmutableArray<NativePlanCard> cards, CancellationToken cancellationToken)
+    {
+        if (!ShowsBothFocuses)
+            return;
+        // Only the newest read is kept: an older one finishing later must not replace it.
+        var generation = Interlocked.Increment(ref _statsGeneration);
+        var ids = NativeStudyBoard.GuidedContent(cards).ResourceIds
+            .Concat(_chooseOwn?.SelectedResourceIds is { IsDefault: false } chosen ? chosen : [])
+            .Distinct(StringComparer.Ordinal).ToArray();
+        try
+        {
+            var stats = await vocabulary.GetResourceWordStatsAsync(owner, ids, cancellationToken);
+            if (generation != Volatile.Read(ref _statsGeneration)
+                || !TryCurrentUser(out var current) || current != owner)
+                return;
+            _resourceStats = stats.ToImmutableDictionary(StringComparer.Ordinal);
+            _resourceStatsErrorKey = null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // The cards still show; the screen says the counts could not be read.
+            logger.LogWarning(ex, "Native Study resource word counts could not be loaded.");
+            if (generation != Volatile.Read(ref _statsGeneration))
+                return;
+            _resourceStats = _resourceStats.Clear();
+            _resourceStatsErrorKey = "Study_CountsUnavailable";
+        }
+    }
+
+    /// <summary>
+    /// Reads the word counts again after the Self study choice changed, and nothing else.
+    /// </summary>
+    public async Task<NativeDashboardState> RefreshResourceStatsAsync(CancellationToken cancellationToken = default)
+    {
+        // A load in progress reads the counts itself, with the plan it is reading.
+        if (!TryCurrentUser(out var owner) || _stateOwner != owner
+            || _state.Phase is NativePhase.Loading or NativePhase.Idle or NativePhase.Blocked)
+            return State;
+        await LoadResourceStatsAsync(owner, _state.Cards, cancellationToken);
+        if (!TryCurrentUser(out var current) || current != owner || _stateOwner != owner)
+            return State;
+        return SetState(_state, owner);
     }
 }

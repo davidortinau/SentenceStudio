@@ -65,6 +65,62 @@ public sealed class LearnerProfileOptionsTests
             LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.Languages, submitted, stored));
 
     [Theory]
+    [InlineData("English", "Korean", "en")]   // a fixed choice ignores the target
+    [InlineData("Korean", "German", "ko")]
+    [InlineData("Target", "Korean", "ko")]    // same as target, translated
+    [InlineData("Target", " Korean ", "ko")]
+    [InlineData("Target", "German", "en")]    // same as target, no translation
+    [InlineData("Target", "Japanese", "en")]
+    [InlineData("Target", "English", "en")]
+    [InlineData("Target", null, "en")]
+    [InlineData("French", "Korean", "en")]    // unknown display language
+    [InlineData(null, "Korean", "en")]
+    [InlineData("", "Korean", "en")]
+    public void DisplayCulture_FollowsTheChoiceOrTheTarget(
+        string? display, string? target, string culture)
+    {
+        Assert.Equal(culture, LearnerProfileOptions.DisplayCultureFor(display, target));
+        Assert.Equal(culture, new SentenceStudio.Shared.Models.UserProfile
+        {
+            DisplayLanguage = display, TargetLanguage = target
+        }.DisplayCulture);
+    }
+
+    [Fact]
+    public void EveryInterfaceCultureHasAResourceFile()
+    {
+        foreach (var culture in LearnerProfileOptions.InterfaceCultures.Values)
+        {
+            var file = culture == LearnerProfileOptions.DefaultInterfaceCulture
+                ? "AppResources.resx" : $"AppResources.{culture}.resx";
+            Assert.Contains("Profile_DisplayLanguage_SameAsTarget",
+                Read($"src/SentenceStudio.Shared/Resources/Strings/{file}"));
+        }
+    }
+
+    [Theory]
+    [InlineData("English", "Korean", true)]   // old values unchanged
+    [InlineData("Korean", "English", true)]
+    [InlineData("Target", "English", true)]   // the new choice
+    [InlineData("target", "English", false)]  // changed casing is a change
+    [InlineData("Japanese", "English", false)]
+    [InlineData("Japanese", "Japanese", true)] // unchanged, outside the list
+    public void DisplayLanguageRule(string submitted, string stored, bool accepted) =>
+        Assert.Equal(accepted,
+            LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.DisplayLanguages, submitted, stored));
+
+    [Theory]
+    [InlineData("src/SentenceStudio.UI/Pages/Profile.razor")]
+    [InlineData("src/SentenceStudio.Native.iOS/Views/Settings/SettingsPagesComponents.cs")]
+    [InlineData("src/SentenceStudio.Native.Android/AndroidSliceShell.Profile.Compose.cs")]
+    public void EveryDisplayLanguagePickerOffersSameAsTarget(string path)
+    {
+        var source = Read(path);
+        Assert.Contains("LearnerProfileOptions.DisplayLanguageSameAsTarget", source);
+        Assert.Contains("Profile_DisplayLanguage_SameAsTarget", source);
+    }
+
+    [Theory]
     [InlineData(15, 20, true)]
     [InlineData(25, 25, true)]
     [InlineData(25, 20, false)]

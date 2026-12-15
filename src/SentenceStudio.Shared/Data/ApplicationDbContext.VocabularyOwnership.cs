@@ -23,14 +23,32 @@ public partial class ApplicationDbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardVocabularyWordOwners();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        var recorded = RecordStageChanges();
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch
+        {
+            ForgetStageChanges(recorded);
+            throw;
+        }
     }
 
-    public override Task<int> SaveChangesAsync(
+    public override async Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         GuardVocabularyWordOwners();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var recorded = await RecordStageChangesAsync(cancellationToken);
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch
+        {
+            ForgetStageChanges(recorded);
+            throw;
+        }
     }
 
     private void GuardVocabularyWordOwners()
