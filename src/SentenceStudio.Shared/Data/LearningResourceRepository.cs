@@ -616,10 +616,12 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     /// <summary>
     /// Creates a resource and its new vocabulary mappings in one SaveChanges transaction.
     /// The ordinary SaveResourceAsync path only accepts already-persisted, owner-reachable words.
+    /// The native heads pass <paramref name="triggerSync"/> false: they sync each owner's
+    /// pending writes themselves and never dispatch the ambient sync.
     /// </summary>
     public async Task<ResourceCreationResult> CreateOwnedResourceWithVocabularyAsync(
         LearningResource resource, IReadOnlyList<VocabularyWord> words,
-        string userProfileId, CancellationToken cancellationToken = default)
+        string userProfileId, CancellationToken cancellationToken = default, bool triggerSync = true)
     {
         if (string.IsNullOrWhiteSpace(userProfileId))
         {
@@ -678,7 +680,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 
         // Only a committed creation asks for a sync, like SaveResourceAsync. A failed request is
         // logged and never turns the committed save into a failure.
-        RequestSyncAfterCommit();
+        if (triggerSync)
+            RequestSyncAfterCommit();
         return new(ResourceCreationStatus.Success, resource.Id);
     }
 
