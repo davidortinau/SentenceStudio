@@ -157,6 +157,34 @@ public sealed class NativeDashboardSourceFidelityTests
     }
 
     [Fact]
+    public async Task ReturningToStudyKeepsTheLoadedPlanOnScreenWhileItRefreshes()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.Activate(NativeSliceFixture.UserA);
+        var dashboard = fixture.Dashboard;
+        var loaded = await dashboard.LoadAsync();
+        Assert.Equal(NativePhase.Ready, loaded.Phase);
+        Assert.False(loaded.Cards.IsDefaultOrEmpty);
+
+        // Issue 847: the refresh run on the way back from an activity or the quiz must not
+        // blank the board into its loading placeholders; the plan stays until the new one is read.
+        var published = new List<NativeDashboardState>();
+        dashboard.StateChanged += published.Add;
+        var refreshed = await dashboard.RefreshAsync();
+
+        Assert.Equal(NativePhase.Ready, refreshed.Phase);
+        Assert.NotEmpty(published);
+        Assert.All(published, state =>
+        {
+            Assert.Equal(NativePhase.Ready, state.Phase);
+            Assert.False(state.StatisticsLoading);
+            Assert.Equal(loaded.Cards.Select(card => card.Id), state.Cards.Select(card => card.Id));
+            Assert.NotNull(state.VocabSummary);
+        });
+    }
+
+    [Fact]
     public async Task ALoadThatFailsOrIsBlockedBeforeTheStatisticsNeverClaimsNoVocabulary()
     {
         using var fixture = new NativeSliceFixture();

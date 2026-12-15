@@ -421,10 +421,16 @@ public sealed partial class NativeDashboardPresenter(
         EnsureMode(owner);
         var pendingSync = State.Phase == NativePhase.Idle
             || State.HasPendingSync || pendingWrites.IsPending(owner);
-        SetState(new(NativePhase.Loading, HasPendingSync: pendingSync)
-        {
-            StatisticsLoading = true
-        }, owner);
+        // A refresh (coming back from an activity or the quiz) leaves the board this owner
+        // already has on screen until the new read replaces it. A first load, a load after a
+        // failure, and the learner's own Generate or language change show the loading state.
+        var keepBoard = synchronize && _stateOwner == owner
+            && _state.Phase is NativePhase.Ready or NativePhase.Empty or NativePhase.PendingSync;
+        if (!keepBoard)
+            SetState(new(NativePhase.Loading, HasPendingSync: pendingSync)
+            {
+                StatisticsLoading = true
+            }, owner);
         try
         {
             var syncOutcome = NativeSyncOutcome.Unconfirmed;
@@ -495,7 +501,9 @@ public sealed partial class NativeDashboardPresenter(
             await LoadStudyDayAsync(lease.Database, owner, lease.DayStartUtc, cancellationToken);
             // Publish the statistics now: the source renders them as soon as they load,
             // while the plan (and its create-if-absent) is still loading.
-            SetState(new(NativePhase.Loading, HasPendingSync: pendingSync), owner);
+            SetState(keepBoard
+                ? _state with { VocabSummary = _vocabSummary, HasPendingSync = pendingSync }
+                : new(NativePhase.Loading, HasPendingSync: pendingSync), owner);
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
             // With both focuses on screen (the one not in use collapsed) the Self study choices
