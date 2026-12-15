@@ -46,7 +46,8 @@ public sealed class NativeQuizSettings(
             voices.GetVoiceForLanguage(language))
         {
             HideChoicesUntilRevealed = quiz.HideChoicesUntilRevealed,
-            HideChoicesRevealDelayMs = quiz.HideChoicesRevealDelayMs
+            HideChoicesRevealDelayMs = quiz.HideChoicesRevealDelayMs,
+            HideReferenceTranslationsUntilTapped = quiz.HideReferenceTranslationsUntilTapped
         };
     }
 
@@ -139,6 +140,9 @@ public sealed class NativeQuizSettings(
         quiz.HideChoicesRevealDelayMs = requested.HideChoicesRevealDelayMs;
         if (!HasOwner(owner, expectedStamp))
             return null;
+        quiz.HideReferenceTranslationsUntilTapped = requested.HideReferenceTranslationsUntilTapped;
+        if (!HasOwner(owner, expectedStamp))
+            return null;
         voices.SetVoiceForLanguage(requested.VoiceLanguage, requested.VoiceId);
         if (!HasOwner(owner, expectedStamp))
             return null;
@@ -153,6 +157,8 @@ public sealed class NativeQuizSettings(
             && stored.UsePhotoPrompt == requested.UsePhotoPrompt
             && stored.HideChoicesUntilRevealed == requested.HideChoicesUntilRevealed
             && stored.HideChoicesRevealDelayMs == requested.HideChoicesRevealDelayMs
+            && stored.HideReferenceTranslationsUntilTapped
+                == requested.HideReferenceTranslationsUntilTapped
             && stored.AutoAdvanceDurationMs == requested.AutoAdvanceDurationMs
             && stored.VoiceId == requested.VoiceId
             ? stored : stored with { ErrorKey = NativeText.SaveFailed };

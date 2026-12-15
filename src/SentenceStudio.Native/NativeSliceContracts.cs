@@ -349,6 +349,8 @@ public sealed record NativeQuizSettingsState(
     public bool HideChoicesUntilRevealed { get; init; }
     /// <summary>Milliseconds before hidden options show themselves; 0 is tap only (issue 789).</summary>
     public int HideChoicesRevealDelayMs { get; init; }
+    /// <summary>The word editor hides reference sentence translations until tapped (issue 782).</summary>
+    public bool HideReferenceTranslationsUntilTapped { get; init; }
 }
 
 public sealed record NativeQuizVoiceOption(string Id, string Name);

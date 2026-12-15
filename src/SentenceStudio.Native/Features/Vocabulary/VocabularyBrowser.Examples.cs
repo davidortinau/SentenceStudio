@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.Features.Vocabulary;
@@ -56,6 +57,19 @@ internal sealed record VocabularyExamplesState(
     string? EditingId, string EditTarget, string EditNative, SpeechRegister EditRegister,
     bool Generating, bool Writing, string? Message, bool MessageIsError)
 {
+    /// <summary>
+    /// The learner's setting to hide each sentence's translation until tapped, read when the
+    /// word opens (source ReferenceSentencesSection, issue 782).
+    /// </summary>
+    internal bool HideTranslations { get; init; }
+
+    /// <summary>Sentences whose translation the learner revealed, or wrote, since the word opened.</summary>
+    internal IReadOnlySet<string> RevealedIds { get; init; } = new HashSet<string>();
+
+    /// <summary>Whether the head draws the sentence's translation or a Show translation button.</summary>
+    internal bool ShowsTranslation(NativeVocabularyExample sentence) =>
+        !HideTranslations || RevealedIds.Contains(sentence.Id);
+
     /// <summary>No sentences, nothing typed, nothing running (a head drawing before the word loads).</summary>
     internal static VocabularyExamplesState Empty { get; } = new([], [], string.Empty,
         string.Empty, SpeechRegister.Unspecified, null, string.Empty, string.Empty,
@@ -96,12 +110,27 @@ internal partial class VocabularyBrowser
     /// </summary>
     private bool _examplesChanged;
     private long _exampleSuggestionKeys;
+    private bool _hideExampleTranslations;
+    private readonly HashSet<string> _revealedExampleIds = [];
 
     private VocabularyExamplesState? ExamplesState => _detail is not { } detail ? null
         : new(detail.Examples, _exampleSuggestions.ToArray(),
             _newExampleTarget, _newExampleNative, _newExampleRegister,
             _editingExampleId, _editExampleTarget, _editExampleNative, _editExampleRegister,
-            _generatingExamples, _writingExample, _exampleMessage, _exampleMessageIsError);
+            _generatingExamples, _writingExample, _exampleMessage, _exampleMessageIsError)
+        {
+            HideTranslations = _hideExampleTranslations,
+            RevealedIds = _revealedExampleIds.ToHashSet()
+        };
+
+    /// <summary>Show translation on one saved sentence; it stays shown until the word closes.</summary>
+    internal void RevealExampleTranslation(string id)
+    {
+        if (_detail?.Examples.Any(example => example.Id == id) != true
+            || !_revealedExampleIds.Add(id))
+            return;
+        Notify(VocabularyChanges.Examples);
+    }
 
     /// <summary>
     /// The add row's sentence or translation, as typed. Refused while a sentence is being
@@ -240,7 +269,12 @@ internal partial class VocabularyBrowser
         return WriteExampleAsync(
             (owner, wordId) => _store.EditOwnedExampleAsync(owner, wordId, id, draft,
                 _lifetimeToken),
-            () => _editingExampleId = null,
+            () =>
+            {
+                _editingExampleId = null;
+                // The learner just typed this translation (source SaveEditAsync).
+                _revealedExampleIds.Add(id);
+            },
             "RefSentences_Saved");
     }
 
@@ -357,6 +391,10 @@ internal partial class VocabularyBrowser
             return;
         if (result is { Saved: true } && _detail is { } detail)
         {
+            // A sentence the learner added or kept was just read in full (source AddManualAsync, KeepAsync).
+            foreach (var added in result.Examples)
+                if (!detail.Examples.Any(example => example.Id == added.Id))
+                    _revealedExampleIds.Add(added.Id);
             _detail = detail with
             {
                 Examples = result.Examples,
@@ -421,6 +459,10 @@ internal partial class VocabularyBrowser
         _writingExample = false;
         _exampleMessage = null;
         _exampleMessageIsError = false;
+        // Read once per open of a word, so its translations start hidden again next time.
+        _hideExampleTranslations = _preferences.Get(
+            VocabularyQuizPreferences.KEY_HIDE_REFERENCE_TRANSLATIONS, false);
+        _revealedExampleIds.Clear();
         // The same moments end the word's translation check.
         ResetTranslationCheck();
     }

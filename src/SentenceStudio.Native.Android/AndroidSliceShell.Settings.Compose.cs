@@ -76,6 +76,11 @@ internal sealed partial class AndroidSliceShell
             "native.settings.quiz.hide-choices", quiz.HideChoices,
             value => EditQuizSettings(draft => draft with { HideChoices = value }),
             enabled, palette));
+        // Source Settings.razor: the word editor's reference sentences (issue 782).
+        rows.Add(SettingSwitch(Localize("Settings_HideReferenceTranslations"),
+            "native.settings.quiz.hide-reference-translations", quiz.HideReferenceTranslations,
+            value => EditQuizSettings(draft => draft with { HideReferenceTranslations = value }),
+            enabled, palette));
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
             rows.Add(Feedback());
         rows.Add(Strong(Localize("Settings_PromptModalitiesLabel"), palette));

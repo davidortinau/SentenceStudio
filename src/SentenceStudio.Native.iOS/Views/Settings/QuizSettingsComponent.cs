@@ -175,6 +175,10 @@ internal sealed class QuizSettingsComponent(
                     },
                 ],
             });
+        // Source Settings.razor: the word editor's reference sentences (issue 782).
+        voice.Add(Switch("hide-reference-translations", "Settings_HideReferenceTranslations",
+            quiz.HideReferenceTranslations,
+            value => draft => draft with { HideReferenceTranslations = value }));
         // The switches' own message stays after the toast over the top has gone.
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
             voice.Add(Feedback());

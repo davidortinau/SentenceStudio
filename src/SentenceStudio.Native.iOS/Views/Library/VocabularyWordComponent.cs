@@ -559,7 +559,8 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
             if (examples.EditingId == sentence.Id)
                 rows.AddRange(EditedSentence(sentence, examples, writeLocked, browser, text));
             else
-                rows.AddRange(Sentence(sentence, writeLocked, browser, text));
+                rows.AddRange(Sentence(sentence, examples.ShowsTranslation(sentence),
+                    writeLocked, browser, text));
         }
         return new Section(Prefix + ".examples")
         {
@@ -570,8 +571,8 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         };
     }
 
-    private IEnumerable<Element> Sentence(NativeVocabularyExample sentence, bool busy,
-        AppVocabularyBrowser browser, Func<string, string> text)
+    private IEnumerable<Element> Sentence(NativeVocabularyExample sentence, bool showTranslation,
+        bool busy, AppVocabularyBrowser browser, Func<string, string> text)
     {
         var style = controller.Style;
         var id = $"{Prefix}.example.{sentence.Id}";
@@ -580,8 +581,23 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
             style.Text(id + ".target", sentence.TargetSentence, TextRole.Body1),
         };
         if (!string.IsNullOrWhiteSpace(sentence.NativeSentence))
-            lines.Add(style.Text(id + ".native", sentence.NativeSentence, TextRole.Body2,
-                AppTextTone.Secondary));
+        {
+            // Source ReferenceSentencesSection: with the setting on, a Show translation button
+            // stands in for the translation until tapped (issue 782).
+            if (showTranslation)
+                lines.Add(style.Text(id + ".native", sentence.NativeSentence, TextRole.Body2,
+                    AppTextTone.Secondary));
+            else
+                lines.Add(new ActionButton(id + ".reveal")
+                {
+                    Title = text("RefSentences_ShowTranslation"),
+                    Symbol = "eye",
+                    Style = "plain",
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
+                    Action = () => browser.RevealExampleTranslation(sentence.Id),
+                });
+        }
         lines.AddRange(Badges(sentence, sentence.Register, sentence.DifficultyLevel,
             sentence.IsFlagged, id + ".badges", text));
         // Source "{id}.actions": Core, Edit, Flag, then Delete after a divider.
