@@ -343,7 +343,7 @@ public sealed class NativeNumberDrillPresenterTests
     public async Task NonKoreanLearner_GetsTheKoreanOnlyMessageWithoutATimerRow()
     {
         using var fixture = new NativeSliceFixture();
-        var (card, _) = await SignInWithPlanAsync(fixture);
+        var (_, dashboard) = await SignInWithPlanAsync(fixture);
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -351,6 +351,9 @@ public sealed class NativeNumberDrillPresenterTests
             profile.TargetLanguage = "Spanish";
             await db.SaveChangesAsync();
         }
+        // Spanish has its own plan for the day (one plan per language); its Number Drill card.
+        var spanish = await dashboard.GenerateAsync();
+        var card = spanish.Cards.Single(item => item.Activity == PlanActivityType.NumberDrill);
         var launch = await fixture.Provider.GetRequiredService<NativeActivityLaunchService>()
             .FromPlanCardAsync(card.Id);
         using var drill = Presenter(fixture);

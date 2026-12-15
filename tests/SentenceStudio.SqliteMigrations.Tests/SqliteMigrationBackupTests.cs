@@ -11,7 +11,7 @@ public sealed class SqliteMigrationBackupTests : IDisposable
 {
     private const string ArchiveMigration = "20260928050905_ArchiveDisplacedPlanItems";
     private const string WordOwnerMigration = "20261020095243_AddVocabularyWordOwner";
-    private const string LatestMigration = "20261215180000_AddStudyDashboardTables";
+    private const string LatestMigration = "20261215190000_AddPlanLanguage";
 
     private readonly DirectoryInfo _directory =
         Directory.CreateTempSubdirectory("SentenceStudio.MigrationBackup.");

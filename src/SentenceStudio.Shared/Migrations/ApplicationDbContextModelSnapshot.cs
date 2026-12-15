@@ -1018,6 +1018,9 @@ namespace SentenceStudio.Shared.Migrations
                     b.Property<DateTime>("GeneratedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
+
                     b.Property<string>("NarrativeFacts")
                         .HasColumnType("text");
 
@@ -1037,7 +1040,7 @@ namespace SentenceStudio.Shared.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserProfileId", "Date")
+                    b.HasIndex("UserProfileId", "Date", "Language")
                         .IsUnique();
 
                     b.ToTable("DailyPlan", (string)null);
@@ -1076,6 +1079,9 @@ namespace SentenceStudio.Shared.Migrations
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
 
                     b.Property<int>("MinutesSpent")
                         .HasColumnType("integer");

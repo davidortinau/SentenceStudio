@@ -31,7 +31,7 @@ namespace SentenceStudio.Services.Plans;
 ///   user-local days with at least one <c>IsCompleted=true</c> row count
 ///   toward the streak.</description></item>
 ///   <item><description><b>Plan-item ids</b> reuse
-///   <see cref="PlanConverter.GeneratePlanItemId(DateTime, PlanActivityType, string?, string?)"/>
+///   <see cref="PlanConverter.GeneratePlanItemId(DateTime, PlanActivityType, string?, string?, string?)"/>
 ///   so HTTP-generated and CoreSync-synced rows collide on the same
 ///   <c>(UserProfileId, Date, PlanItemId)</c> unique index.</description></item>
 /// </list>
@@ -107,18 +107,19 @@ public sealed class PlanService : IPlanService
     public async Task<TodaysPlanDto?> GetTodayAsync(CancellationToken ct = default)
     {
         var userId = _scope.UserProfileId;
+        var language = await PlanLanguage.CurrentAsync(_db, userId, ct).ConfigureAwait(false);
         var todayLocal = _dateContext.UserLocalDate;
         var todayKey = ToDateKey(todayLocal);
 
         var plan = await _db.DailyPlans.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.UserProfileId == userId && p.Date == todayKey, ct);
+            .ForDay(userId, todayKey, language).FirstOrDefaultAsync(ct);
 
         if (plan is null)
         {
             return null;
         }
 
-        var completions = await LoadCompletionsAsync(userId, todayKey, tracked: false, ct);
+        var completions = await LoadCompletionsAsync(userId, todayKey, language, tracked: false, ct);
 
         var streak = await ComputeStreakAsync(userId, todayLocal, ct);
 
@@ -144,6 +145,7 @@ public sealed class PlanService : IPlanService
         GenerateTodaysPlanRequest request, bool allowGeneratorWrites, CancellationToken ct)
     {
         var userId = _scope.UserProfileId;
+        var language = await PlanLanguage.CurrentAsync(_db, userId, ct).ConfigureAwait(false);
         var todayLocal = _dateContext.UserLocalDate;
         var todayKey = ToDateKey(todayLocal);
         var nowUtc = _dateContext.UtcNow;
@@ -207,13 +209,13 @@ public sealed class PlanService : IPlanService
 
         // Use the same stable plan-item IDs and duplicate guard as coach
         // revisions. Only currently active rows can carry progress forward.
-        var projected = ProjectSkeleton(skeleton, todayKey, priorityOffset: 0);
-        var existing = await LoadCompletionsAsync(userId, todayKey, tracked: true, ct);
+        var projected = ProjectSkeleton(skeleton, todayKey, language, priorityOffset: 0);
+        var existing = await LoadCompletionsAsync(userId, todayKey, language, tracked: true, ct);
         var existingByItemId = existing.ToDictionary(c => c.PlanItemId, StringComparer.Ordinal);
 
         // Upsert the parent DailyPlan row keyed by (UserProfileId, Date).
         var planRow = await _db.DailyPlans
-            .FirstOrDefaultAsync(p => p.UserProfileId == userId && p.Date == todayKey, ct);
+            .ForDay(userId, todayKey, language).FirstOrDefaultAsync(ct);
 
         var (rationaleFactsJson, narrativeFactsJson, focusVocabularyFactsJson) = SerializeFacts(skeleton);
 
@@ -223,6 +225,7 @@ public sealed class PlanService : IPlanService
             {
                 Id = Guid.NewGuid().ToString("N"),
                 UserProfileId = userId,
+                Language = language,
                 Date = todayKey,
                 GeneratedAtUtc = nowUtc,
                 Strategy = strategy,
@@ -265,7 +268,7 @@ public sealed class PlanService : IPlanService
             }
             else
             {
-                _db.DailyPlanCompletions.Add(NewCompletionRow(item, userId, todayKey, nowUtc));
+                _db.DailyPlanCompletions.Add(NewCompletionRow(item, userId, todayKey, language, nowUtc));
             }
         }
 
@@ -273,7 +276,7 @@ public sealed class PlanService : IPlanService
 
         var streak = await ComputeStreakAsync(userId, todayLocal, ct);
 
-        var finalCompletions = await LoadCompletionsAsync(userId, todayKey, tracked: false, ct);
+        var finalCompletions = await LoadCompletionsAsync(userId, todayKey, language, tracked: false, ct);
 
         return BuildDto(planRow, finalCompletions, streak);
     }
@@ -338,8 +341,7 @@ public sealed class PlanService : IPlanService
         row.UpdatedAt = nowUtc;
         await _db.SaveChangesAsync(ct);
 
-        var planFacts = await _db.DailyPlans.AsNoTracking()
-            .Where(p => p.UserProfileId == userId && p.Date == dateKey)
+        var planFacts = await _db.PlanOfItem(userId, dateKey, planItemId).AsNoTracking()
             .Select(p => new { p.FocusVocabularyFacts, p.NarrativeFacts })
             .FirstOrDefaultAsync(ct);
         var focusVocabularyIds = DeserializeFocusVocabularyFacts(planFacts?.FocusVocabularyFacts);
@@ -357,11 +359,12 @@ public sealed class PlanService : IPlanService
     public async Task ResetTodayAsync(CancellationToken ct = default)
     {
         var userId = _scope.UserProfileId;
+        var language = await PlanLanguage.CurrentAsync(_db, userId, ct).ConfigureAwait(false);
         var todayKey = ToDateKey(_dateContext.UserLocalDate);
 
         var plan = await _db.DailyPlans
-            .FirstOrDefaultAsync(p => p.UserProfileId == userId && p.Date == todayKey, ct);
-        var completions = await LoadCompletionsAsync(userId, todayKey, tracked: true, ct);
+            .ForDay(userId, todayKey, language).FirstOrDefaultAsync(ct);
+        var completions = await LoadCompletionsAsync(userId, todayKey, language, tracked: true, ct);
 
         if (plan is not null)
         {
@@ -414,12 +417,13 @@ public sealed class PlanService : IPlanService
     public async Task<PlanSnapshot> GetTodaySnapshotAsync(CancellationToken ct = default)
     {
         var userId = _scope.UserProfileId;
+        var language = await PlanLanguage.CurrentAsync(_db, userId, ct).ConfigureAwait(false);
         var todayLocal = _dateContext.UserLocalDate;
 
         var todayKey = ToDateKey(todayLocal);
-        var completions = await LoadCompletionsAsync(userId, todayKey, tracked: false, ct);
+        var completions = await LoadCompletionsAsync(userId, todayKey, language, tracked: false, ct);
         var planId = await _db.DailyPlans.AsNoTracking()
-            .Where(p => p.UserProfileId == userId && p.Date == todayKey)
+            .ForDay(userId, todayKey, language)
             .Select(p => p.Id)
             .FirstOrDefaultAsync(ct);
         return PlanSnapshot.FromCompletions(todayLocal, completions) with { PlanId = planId };
@@ -449,6 +453,7 @@ public sealed class PlanService : IPlanService
         CancellationToken ct)
     {
         var userId = _scope.UserProfileId;
+        var language = await PlanLanguage.CurrentAsync(_db, userId, ct).ConfigureAwait(false);
         var todayLocal = _dateContext.UserLocalDate;
 
         if (constraints is not null && !constraints.TryValidate(out var errors))
@@ -462,7 +467,7 @@ public sealed class PlanService : IPlanService
         // Preview never writes: PlanBuildRequest.Preview suppresses the only
         // write on the generation path (smart-resource seeding).
         var (keptWords, keptResource) = keepToday
-            ? await TodaysContentAsync(userId, ToDateKey(todayLocal), ct).ConfigureAwait(false)
+            ? await TodaysContentAsync(userId, ToDateKey(todayLocal), language, ct).ConfigureAwait(false)
             : ([], null);
         // Null keeps today's words; an empty set clears the focus (the planner then derives one).
         var focus = focusVocabularyWordIds is null
@@ -479,7 +484,7 @@ public sealed class PlanService : IPlanService
             return PlanPreviewResult.NoFeasiblePlan();
         }
 
-        var items = ProjectSkeleton(skeleton, ToDateKey(todayLocal), priorityOffset: 0);
+        var items = ProjectSkeleton(skeleton, ToDateKey(todayLocal), language, priorityOffset: 0);
         if (items.Count == 0)
         {
             return PlanPreviewResult.NoFeasiblePlan();
@@ -525,13 +530,14 @@ public sealed class PlanService : IPlanService
         CancellationToken ct)
     {
         var userId = _scope.UserProfileId;
+        var language = await PlanLanguage.CurrentAsync(_db, userId, ct).ConfigureAwait(false);
         var todayLocal = _dateContext.UserLocalDate;
         var todayKey = ToDateKey(todayLocal);
         var nowUtc = _dateContext.UtcNow;
 
         var planRow = await _db.DailyPlans
-            .FirstOrDefaultAsync(p => p.UserProfileId == userId && p.Date == todayKey, ct);
-        var existing = await LoadCompletionsAsync(userId, todayKey, tracked: true, ct);
+            .ForDay(userId, todayKey, language).FirstOrDefaultAsync(ct);
+        var existing = await LoadCompletionsAsync(userId, todayKey, language, tracked: true, ct);
         var before = PlanSnapshot.FromCompletions(todayLocal, existing) with
         {
             PlanId = planRow?.Id,
@@ -574,7 +580,7 @@ public sealed class PlanService : IPlanService
         // New items slot in after everything the learner has touched, so
         // preserved rows keep their exact stored priority and completed rows
         // stay byte-identical.
-        var projected = ProjectSkeleton(preview.Skeleton!, todayKey, maxPreservedPriority)
+        var projected = ProjectSkeleton(preview.Skeleton!, todayKey, language, maxPreservedPriority)
             .Where(i => !preservedIds.Contains(i.PlanItemId))
             .ToList();
 
@@ -640,7 +646,7 @@ public sealed class PlanService : IPlanService
         var existingIds = new HashSet<string>(existing.Select(c => c.PlanItemId), StringComparer.Ordinal);
         foreach (var item in projected.Where(i => !existingIds.Contains(i.PlanItemId)))
         {
-            _db.DailyPlanCompletions.Add(NewCompletionRow(item, userId, todayKey, nowUtc));
+            _db.DailyPlanCompletions.Add(NewCompletionRow(item, userId, todayKey, language, nowUtc));
             added++;
         }
 
@@ -658,7 +664,7 @@ public sealed class PlanService : IPlanService
 
         await _db.SaveChangesAsync(ct);
 
-        var persisted = await LoadCompletionsAsync(userId, todayKey, tracked: false, ct);
+        var persisted = await LoadCompletionsAsync(userId, todayKey, language, tracked: false, ct);
         var persistedSnapshot = PlanSnapshot.FromCompletions(todayLocal, persisted) with { PlanId = planRow.Id };
 
         var invariantErrors = ValidateRevisedPlan(before, persistedSnapshot);
@@ -701,13 +707,14 @@ public sealed class PlanService : IPlanService
         CancellationToken ct)
     {
         var userId = _scope.UserProfileId;
+        var language = await PlanLanguage.CurrentAsync(_db, userId, ct).ConfigureAwait(false);
         var todayLocal = _dateContext.UserLocalDate;
         var todayKey = ToDateKey(todayLocal);
         var nowUtc = _dateContext.UtcNow;
 
         var planRow = await _db.DailyPlans
-            .FirstOrDefaultAsync(p => p.UserProfileId == userId && p.Date == todayKey, ct);
-        var existing = await LoadCompletionsAsync(userId, todayKey, tracked: true, ct);
+            .ForDay(userId, todayKey, language).FirstOrDefaultAsync(ct);
+        var existing = await LoadCompletionsAsync(userId, todayKey, language, tracked: true, ct);
         var before = PlanSnapshot.FromCompletions(todayLocal, existing) with
         {
             PlanId = planRow?.Id,
@@ -810,6 +817,7 @@ public sealed class PlanService : IPlanService
             {
                 Id = Guid.NewGuid().ToString("N"),
                 UserProfileId = userId,
+                Language = language,
                 Date = todayKey,
                 PlanItemId = target.PlanItemId,
                 ActivityType = target.ActivityType,
@@ -843,7 +851,7 @@ public sealed class PlanService : IPlanService
         planRow.UpdatedAt = nowUtc;
         await _db.SaveChangesAsync(ct);
 
-        var persisted = await LoadCompletionsAsync(userId, todayKey, tracked: false, ct);
+        var persisted = await LoadCompletionsAsync(userId, todayKey, language, tracked: false, ct);
         var persistedSnapshot = PlanSnapshot.FromCompletions(todayLocal, persisted) with { PlanId = planRow.Id };
 
         var invariantErrors = ValidateRevisedPlan(before, persistedSnapshot);
@@ -973,14 +981,14 @@ public sealed class PlanService : IPlanService
     };
 
     private Task<List<DailyPlanCompletion>> LoadCompletionsAsync(
-        string userId, DateTime dateKey, bool tracked, CancellationToken ct)
+        string userId, DateTime dateKey, string? language, bool tracked, CancellationToken ct)
     {
         // Ad-hoc ("Choose My Own") sessions share this table but are not plan
         // items: they must not appear as cards, inflate plan totals, or be
         // archived when the plan is regenerated/revised. They still count for
         // streak/activity history, which query the table directly.
         var query = _db.DailyPlanCompletions.Where(c =>
-            c.UserProfileId == userId && c.Date == dateKey && !c.IsArchived
+            c.UserProfileId == userId && c.Date == dateKey && c.Language == language && !c.IsArchived
             && !c.PlanItemId.StartsWith("adhoc-"));
         if (!tracked)
         {
@@ -994,10 +1002,10 @@ public sealed class PlanService : IPlanService
     /// use. Empty when there is no plan today.
     /// </summary>
     private async Task<(IReadOnlyList<string> Words, string? Resource)> TodaysContentAsync(
-        string userId, DateTime dateKey, CancellationToken ct)
+        string userId, DateTime dateKey, string? language, CancellationToken ct)
     {
         var plan = await _db.DailyPlans.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.UserProfileId == userId && p.Date == dateKey, ct)
+            .ForDay(userId, dateKey, language).FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
         if (plan is null)
             return ([], null);
@@ -1007,7 +1015,7 @@ public sealed class PlanService : IPlanService
                 is { Count: > 0 } previewWords)
             words = NormalizeFocusVocabularyIds(previewWords.Select(w => w.WordId));
 
-        var completions = await LoadCompletionsAsync(userId, dateKey, tracked: false, ct).ConfigureAwait(false);
+        var completions = await LoadCompletionsAsync(userId, dateKey, language, tracked: false, ct).ConfigureAwait(false);
         var resource = completions
             .Where(c => !string.IsNullOrWhiteSpace(c.ResourceId))
             .GroupBy(c => c.ResourceId!, StringComparer.Ordinal)
@@ -1024,7 +1032,7 @@ public sealed class PlanService : IPlanService
     /// <see cref="GenerateTodayAsync"/> applies).
     /// </summary>
     private List<ProjectedPlanItem> ProjectSkeleton(
-        PlanSkeleton skeleton, DateTime dateForIds, int priorityOffset)
+        PlanSkeleton skeleton, DateTime dateForIds, string? language, int priorityOffset)
     {
         var items = new List<ProjectedPlanItem>(skeleton.Activities.Count);
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -1040,7 +1048,7 @@ public sealed class PlanService : IPlanService
             }
 
             var planItemId = PlanConverter.GeneratePlanItemId(
-                dateForIds, activityType, activity.ResourceId, activity.SkillId);
+                dateForIds, activityType, activity.ResourceId, activity.SkillId, language);
 
             if (!seen.Add(planItemId))
             {
@@ -1063,10 +1071,11 @@ public sealed class PlanService : IPlanService
     }
 
     private DailyPlanCompletion NewCompletionRow(
-        ProjectedPlanItem item, string userId, DateTime dateKey, DateTime nowUtc) => new()
+        ProjectedPlanItem item, string userId, DateTime dateKey, string? language, DateTime nowUtc) => new()
     {
         Id = Guid.NewGuid().ToString("N"),
         UserProfileId = userId,
+        Language = language,
         Date = dateKey,
         PlanItemId = item.PlanItemId,
         ActivityType = item.ActivityType,

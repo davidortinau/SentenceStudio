@@ -8,6 +8,12 @@ public class DailyPlanCompletion
 {
     public string Id { get; set; } = string.Empty;
     public string UserProfileId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The language of the plan this item belongs to (<see cref="DailyPlan.Language"/>); null for
+    /// an ad-hoc session and on rows an older client wrote.
+    /// </summary>
+    public string? Language { get; set; }
     public DateTime Date { get; set; }
     public string PlanItemId { get; set; } = string.Empty;
     public string ActivityType { get; set; } = string.Empty;

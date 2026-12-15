@@ -163,7 +163,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasFilter(isNpgsql ? "\"IsArchived\" = FALSE" : "\"IsArchived\" = 0");
 
         // Parent DailyPlan — owns generation metadata + language-neutral
-        // narrative/rationale facts. One row per (user, local-day).
+        // narrative/rationale facts. One row per (user, local-day, language).
         modelBuilder.Entity<DailyPlan>().ToTable("DailyPlan").HasKey(e => e.Id);
         modelBuilder.Entity<DailyPlan>().Property(e => e.Id).ValueGeneratedNever();
         modelBuilder.Entity<DailyPlan>().Property(e => e.RationaleFacts).IsRequired(false);
@@ -176,8 +176,9 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .Property(e => e.Date)
                 .HasColumnType("date");
         }
+        // One plan per learner, day and language (Captain 2026-12-15).
         modelBuilder.Entity<DailyPlan>()
-            .HasIndex(nameof(DailyPlan.UserProfileId), nameof(DailyPlan.Date))
+            .HasIndex(nameof(DailyPlan.UserProfileId), nameof(DailyPlan.Date), nameof(DailyPlan.Language))
             .IsUnique();
 
         modelBuilder.Entity<UserActivity>().ToTable("UserActivity").HasKey(e => e.Id);

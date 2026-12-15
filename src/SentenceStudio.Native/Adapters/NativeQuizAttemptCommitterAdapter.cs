@@ -385,9 +385,8 @@ public sealed class NativeQuizAttemptCommitterAdapter(
                 snapshot.FocusVocabularyIds, cancellationToken);
             return new ApprovedPending(null, adHoc, directWord);
         }
-        var plan = await db.DailyPlans.AsNoTracking()
-            .SingleOrDefaultAsync(value => value.UserProfileId == userId
-                && value.Date == dateKey, cancellationToken)
+        var plan = await db.PlanOfItem(userId, dateKey, snapshot.PlanItemId).AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException(
                 "Quiz scoring requires an owned plan for its local day.");
         // Archiving permits multiple historical rows for the same logical
@@ -746,9 +745,8 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         NativeQuizOwnerGuard.RequireActiveOwner(
             launch.UserId, userScope, preferences, cancellationToken);
         var dateKey = launch.PlanDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var plan = await db.DailyPlans.AsNoTracking().SingleOrDefaultAsync(
-            row => row.UserProfileId == launch.UserId && row.Date == dateKey,
-            cancellationToken);
+        var plan = await db.PlanOfItem(launch.UserId, dateKey, launch.PlanItemId!).AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
         var card = await db.DailyPlanCompletions.SingleOrDefaultAsync(
             row => row.Id == planItemRowId
                 && row.UserProfileId == launch.UserId && row.Date == dateKey
@@ -891,9 +889,8 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         NativeQuizOwnerGuard.RequireActiveOwner(
             launch.UserId, userScope, preferences, cancellationToken);
         var dateKey = launch.PlanDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var plan = await db.DailyPlans.AsNoTracking().SingleOrDefaultAsync(
-            row => row.UserProfileId == launch.UserId && row.Date == dateKey,
-            cancellationToken);
+        var plan = await db.PlanOfItem(launch.UserId, dateKey, launch.PlanItemId!).AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
         var card = await db.DailyPlanCompletions.SingleOrDefaultAsync(
             row => row.Id == planItemRowId
                 && row.UserProfileId == launch.UserId && row.Date == dateKey

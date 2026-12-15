@@ -27,6 +27,7 @@ public sealed class SqliteMigrationApplicationTests
     private const string DuplicateDecisionMigration = "20261114203658_AddVocabularyDuplicateDecision";
     private const string LearningModeMigration = "20261114233928_AddUserProfileLearningMode";
     private const string StudyDashboardMigration = "20261215180000_AddStudyDashboardTables";
+    private const string PlanLanguageMigration = "20261215190000_AddPlanLanguage";
 
     [Fact]
     public async Task FreshDatabase_AppliesEveryDiscoveredMigration()
@@ -910,9 +911,8 @@ public sealed class SqliteMigrationApplicationTests
 
         await using (var upgraded = CreateContext(scratch.ConnectionString))
         {
-            await upgraded.Database.MigrateAsync();
+            await upgraded.GetService<IMigrator>().MigrateAsync(StudyDashboardMigration);
             Assert.Equal(StudyDashboardMigration, (await upgraded.Database.GetAppliedMigrationsAsync()).Last());
-            Assert.False(upgraded.Database.HasPendingModelChanges());
             Assert.Empty(await upgraded.SelfStudyRecents.ToListAsync());
             Assert.Empty(await upgraded.VocabularyStageChanges.ToListAsync());
             Assert.Equal("A", (await upgraded.UserProfiles.SingleAsync()).Name);
@@ -940,6 +940,51 @@ public sealed class SqliteMigrationApplicationTests
             "SELECT (SELECT count(*) FROM sqlite_master WHERE name IN ('SelfStudyRecent', 'VocabularyStageChange'))"
             + " || ',' || (SELECT count(*) FROM \"UserProfile\") || ',' || (SELECT count(*) FROM \"VocabularyProgress\")";
         Assert.Equal("0,1,1", Convert.ToString(await command.ExecuteScalarAsync()));
+    }
+
+    [Fact]
+    public async Task AddPlanLanguage_FillsExistingPlansFromTheProfile_AllowsAPlanPerLanguage_AndKeepsRowsDown()
+    {
+        using var scratch = new ScratchDatabase();
+        await using (var previous = CreateContext(scratch.ConnectionString))
+        {
+            await previous.GetService<IMigrator>().MigrateAsync(StudyDashboardMigration);
+            await previous.Database.ExecuteSqlRawAsync(
+                "INSERT INTO \"UserProfile\" (\"Id\", \"Name\", \"NativeLanguage\", \"TargetLanguage\", \"PreferredSessionMinutes\", \"VocabQuizShowTextWithPhoto\", \"CreatedAt\", \"LearningMode\") VALUES ('owner-a', 'A', 'English', ' Korean ', 20, 0, '2026-11-01 00:00:00', 'LearnerLed')");
+            await previous.Database.ExecuteSqlRawAsync(
+                "INSERT INTO \"DailyPlan\" (\"Id\", \"UserProfileId\", \"Date\", \"GeneratedAtUtc\", \"Strategy\", \"CreatedAt\", \"UpdatedAt\") VALUES ('plan-ko', 'owner-a', '2026-12-15 00:00:00', '2026-12-15 08:00:00', 'deterministic', '2026-12-15 08:00:00', '2026-12-15 08:00:00')");
+            foreach (var (id, item) in new[] { ("row-plan", "item-1"), ("row-adhoc", "adhoc-session-1") })
+                await previous.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO \"DailyPlanCompletion\" (\"Id\", \"UserProfileId\", \"Date\", \"PlanItemId\", \"ActivityType\", \"IsCompleted\", \"IsArchived\", \"MinutesSpent\", \"EstimatedMinutes\", \"Priority\", \"TitleKey\", \"DescriptionKey\", \"Rationale\", \"CreatedAt\", \"UpdatedAt\") "
+                    + "VALUES ({0}, 'owner-a', '2026-12-15 00:00:00', {1}, 'VocabularyReview', 0, 0, 3, 10, 1, '', '', '', '2026-12-15 08:00:00', '2026-12-15 08:00:00')",
+                    id, item);
+        }
+
+        await using (var upgraded = CreateContext(scratch.ConnectionString))
+        {
+            await upgraded.Database.MigrateAsync();
+            Assert.Equal(PlanLanguageMigration, (await upgraded.Database.GetAppliedMigrationsAsync()).Last());
+            Assert.False(upgraded.Database.HasPendingModelChanges());
+            Assert.Equal("Korean", (await upgraded.DailyPlans.SingleAsync()).Language);
+            Assert.Equal("Korean", (await upgraded.DailyPlanCompletions.SingleAsync(row => row.Id == "row-plan")).Language);
+            Assert.Null((await upgraded.DailyPlanCompletions.SingleAsync(row => row.Id == "row-adhoc")).Language);
+            // A second language's plan on the same day is allowed; a second plan in one language is not.
+            var day = new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc);
+            upgraded.DailyPlans.Add(new DailyPlan { Id = "plan-de", UserProfileId = "owner-a", Language = "German", Date = day, Strategy = "deterministic" });
+            await upgraded.SaveChangesAsync();
+            upgraded.DailyPlans.Add(new DailyPlan { Id = "plan-ko-2", UserProfileId = "owner-a", Language = "Korean", Date = day, Strategy = "deterministic" });
+            await Assert.ThrowsAsync<DbUpdateException>(() => upgraded.SaveChangesAsync());
+        }
+
+        await using (var downgraded = CreateContext(scratch.ConnectionString))
+            await downgraded.GetService<IMigrator>().MigrateAsync(StudyDashboardMigration);
+        await using var connection = new SqliteConnection(scratch.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT (SELECT count(*) FROM pragma_table_info('DailyPlan') WHERE name = 'Language')"
+            + " || ',' || (SELECT count(*) FROM \"DailyPlan\") || ',' || (SELECT count(*) FROM \"DailyPlanCompletion\")";
+        Assert.Equal("0,2,2", Convert.ToString(await command.ExecuteScalarAsync()));
     }
 
     private static ApplicationDbContext CreateContext(string connectionString) =>
@@ -1049,6 +1094,7 @@ public sealed class SqliteMigrationApplicationTests
             modelBuilder.Entity<DailyPlanCompletion>().ToTable("DailyPlanCompletion")
                 .HasKey(row => row.Id);
             modelBuilder.Entity<DailyPlanCompletion>().Ignore(row => row.IsArchived);
+            modelBuilder.Entity<DailyPlanCompletion>().Ignore(row => row.Language);
         }
     }
 

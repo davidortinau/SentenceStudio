@@ -192,9 +192,8 @@ public sealed class NativeQuizSentenceAttemptCommitter(
         if (!string.IsNullOrWhiteSpace(snapshot.PlanItemId))
         {
             var date = stored.PlanDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-            var plan = await db.DailyPlans.AsNoTracking().SingleOrDefaultAsync(
-                row => row.UserProfileId == owner && row.Date == date,
-                cancellationToken);
+            var plan = await db.PlanOfItem(owner, date, snapshot.PlanItemId).AsNoTracking()
+                .SingleOrDefaultAsync(cancellationToken);
             var card = await db.DailyPlanCompletions.AsNoTracking().SingleOrDefaultAsync(
                 row => row.UserProfileId == owner && row.Date == date
                     && row.PlanItemId == snapshot.PlanItemId && !row.IsArchived,

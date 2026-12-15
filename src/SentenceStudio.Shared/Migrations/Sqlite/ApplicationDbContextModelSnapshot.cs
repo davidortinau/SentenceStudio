@@ -831,6 +831,9 @@ namespace SentenceStudio.Shared.Migrations.Sqlite
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Language")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("MinutesSpent")
                         .HasColumnType("INTEGER");
 
@@ -891,6 +894,9 @@ namespace SentenceStudio.Shared.Migrations.Sqlite
                     b.Property<string>("FocusVocabularyFacts")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Language")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("NarrativeFacts")
                         .HasColumnType("TEXT");
 
@@ -910,7 +916,7 @@ namespace SentenceStudio.Shared.Migrations.Sqlite
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserProfileId", "Date")
+                    b.HasIndex("UserProfileId", "Date", "Language")
                         .IsUnique();
 
                     b.ToTable("DailyPlan", (string)null);
