@@ -46,7 +46,9 @@ public sealed class VocabularyNewWordTests
         await browser.SaveAsync();
 
         Assert.False(browser.IsFormOpen);
-        Assert.Equal("VocabWordEdit_AddedSuccess", browser.ListState.Feedback);
+        // Issue 846: a saved word is a toast, not a row above the list.
+        Assert.Equal("VocabWordEdit_AddedSuccess", browser.ListState.Toast?.Key);
+        Assert.Null(browser.ListState.Feedback);
         var listed = Assert.Single(browser.ListState.Catalog.Words, word => word.TargetTerm == "바다");
         Assert.Equal(fixture.ResourceId(A), Assert.Single(listed.AssociatedResources).Id);
         using var scope = fixture.Scope();

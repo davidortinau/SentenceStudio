@@ -256,7 +256,7 @@ internal sealed partial class AndroidSliceShell
         await vocabulary.OpenDuplicatesAsync(term, wordId);
     }
 
-    /// <summary>The import pages' newest success or info message, shown once as a snackbar (source toasts).</summary>
+    /// <summary>The More pages' newest success or info message (import pages, a saved word), shown once as a snackbar (source toasts).</summary>
     private NativeMessage? ImportToastCandidate() => MorePage switch
     {
         MoreScreen.ImportContent when _importContent is { IsOpen: true } import && !IsImportWordOpen =>
@@ -265,6 +265,9 @@ internal sealed partial class AndroidSliceShell
             NativeMessages.LatestToast(channel.Messages),
         MoreScreen.YouTubeImport when _youTubeChannel is null && _youTubeImport is { IsOpen: true } youTube =>
             NativeMessages.LatestToast(youTube.Messages),
+        // A saved word (issue 846): source Toast.ShowSuccess, not a row above the list.
+        MoreScreen.Vocabulary when _vocabulary is { IsOpen: true } vocabulary =>
+            vocabulary.ListState.Toast,
         _ => null,
     };
 

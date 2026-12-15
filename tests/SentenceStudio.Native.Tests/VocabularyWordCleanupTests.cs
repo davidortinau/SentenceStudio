@@ -1511,7 +1511,9 @@ public sealed class VocabularyWordCleanupTests
 
         Assert.False(browser.IsFormOpen);
         Assert.False(browser.IsNavigationBlocked);
-        Assert.Equal("VocabWordEdit_UpdatedSuccess", browser.ListState.Feedback);
+        // Issue 846: a saved word is a toast, not a row above the list.
+        Assert.Equal("VocabWordEdit_UpdatedSuccess", browser.ListState.Toast?.Key);
+        Assert.Null(browser.ListState.Feedback);
         Assert.True(browser.ListState.Duplicates!.Running);
 
         gated.ScanGate.SetResult();
