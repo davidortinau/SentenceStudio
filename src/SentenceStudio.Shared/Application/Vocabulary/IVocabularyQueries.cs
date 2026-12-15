@@ -87,6 +87,16 @@ public sealed record VocabularyWordDetailFacts(
     bool IsUserDeclared);
 
 /// <summary>
+/// One resource's words as the Study screen counts them: the owner's words it holds, and how many
+/// of those are Known.
+/// </summary>
+public sealed record ResourceWordStats(int Words, int Known)
+{
+    /// <summary>Known words as a whole percentage of the words, 0 when there are none.</summary>
+    public int MasteryPercent => Words == 0 ? 0 : (int)Math.Round(100.0 * Known / Words);
+}
+
+/// <summary>
 /// The learner's word counts as the app's own screens show them, with no terms attached.
 /// </summary>
 /// <param name="New">Dashboard "New": resource-linked words never practised.</param>
@@ -97,16 +107,6 @@ public sealed record VocabularyWordDetailFacts(
 /// <param name="AllOwned">
 /// Every word recorded to the learner, on a resource or not: the total on the Vocabulary screen.
 /// </param>
-/// <summary>
-/// One resource's words as the Study screen counts them: the owner's words it holds, and how many
-/// of those are Known.
-/// </summary>
-public sealed record ResourceWordStats(int Words, int Known)
-{
-    /// <summary>Known words as a whole percentage of the words, 0 when there are none.</summary>
-    public int MasteryPercent => Words == 0 ? 0 : (int)Math.Round(100.0 * Known / Words);
-}
-
 public sealed record VocabularyCountFacts(
     int New, int Learning, int Familiar, int Review, int Known, int AllOwned)
 {

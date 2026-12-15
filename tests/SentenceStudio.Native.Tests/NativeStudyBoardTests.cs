@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using SentenceStudio.Data;
 using SentenceStudio.Services.Progress;
 
@@ -8,6 +9,14 @@ namespace SentenceStudio.Native.Tests;
 // The Study screen's rules (Study dashboard redesign, 2026-12-15).
 public sealed class NativeStudyBoardTests
 {
+    // The iOS Study screen's presenter: both focuses on screen.
+    private static NativeDashboardPresenter Board(NativeSliceFixture fixture)
+    {
+        var dashboard = fixture.Dashboard;
+        dashboard.ShowsBothFocuses = true;
+        return dashboard;
+    }
+
     private static NativePlanCard Card(string id, PlanActivityType activity, int minutes, int spent = 0,
         bool done = false, string? resource = null, string? skill = null, string? title = null) =>
         new(id, activity, activity.ToString(), string.Empty, minutes, spent, done, resource, skill, [],
@@ -61,6 +70,24 @@ public sealed class NativeStudyBoardTests
     }
 
     [Fact]
+    public void TwoStepsOnOneTileAreReachedInTurn()
+    {
+        // The plan builder can make Listening and Shadowing in one plan; both open Shadowing.
+        var listening = Card("a", PlanActivityType.Listening, 10);
+        var shadowing = Card("b", PlanActivityType.Shadowing, 10);
+        var first = NativeStudyBoard.Marks([listening, shadowing])["shadowing"];
+        Assert.True(first is { Step: 1, IsNext: true });
+        Assert.Equal("a", first.Card.Id);
+
+        var second = NativeStudyBoard.Marks([listening with { IsCompleted = true }, shadowing])["shadowing"];
+        Assert.True(second is { Step: 2, IsNext: true, IsDone: false });
+        Assert.Equal("b", second.Card.Id);
+
+        var both = NativeStudyBoard.Marks([listening with { IsCompleted = true }, shadowing with { IsCompleted = true }])["shadowing"];
+        Assert.True(both is { Step: 2, IsDone: true });
+    }
+
+    [Fact]
     public void AStepNotYetDoneNeverReadsAsWhole()
     {
         Assert.Equal(0.99, NativeStudyBoard.Fraction(Card("a", PlanActivityType.Reading, 10, spent: 25)), 3);
@@ -106,9 +133,26 @@ public sealed class NativeStudyBoardTests
                 NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.ChooseOwn, nothing));
             Assert.True(NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.ChooseOwn, skillOnly));
             Assert.True(NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.ChooseOwn, resourceOnly));
-            Assert.True(NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.TodaysPlan, nothing));
         }
         Assert.Equal(3, NativeStudyBoard.Tiles.Count(tile => !tile.UsesFocusContent));
+    }
+
+    [Fact]
+    public void UnderGuidedAContentTileNeedsAPlanStepOrThePlansContent()
+    {
+        var reading = NativeStudyBoard.Tiles.Single(tile => tile.Route == "reading");
+        var conversation = NativeStudyBoard.Tiles.Single(tile => tile.Route == "conversation");
+        var marks = NativeStudyBoard.Marks([Card("a", PlanActivityType.Reading, 10)]);
+        var content = new NativeGuidedContent(["r"], ["Title"], null);
+
+        // No plan (loading, empty, failed): only open practice starts.
+        Assert.False(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null));
+        Assert.True(NativeStudyBoard.IsAvailable(conversation, NativeDashboardMode.TodaysPlan, null));
+        // A plan step, or a plan with content to lend.
+        Assert.True(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null, marks));
+        Assert.True(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null, guided: content));
+        Assert.False(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null,
+            NativeStudyBoard.Marks([]), NativeGuidedContent.None));
     }
 
     [Fact]
@@ -167,7 +211,7 @@ public sealed class NativeStudyBoardTests
         fixture.SetPlanActivities(NativeSliceFixture.UserA,
             (nameof(PlanActivityType.Reading), resource, null, 10, 1));
 
-        var state = await fixture.Dashboard.LoadAsync();
+        var state = await Board(fixture).LoadAsync();
 
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.True(state.ResourceStats.TryGetValue(resource, out var stats));
@@ -185,7 +229,7 @@ public sealed class NativeStudyBoardTests
         var resource = fixture.ResourceId(NativeSliceFixture.UserA);
         fixture.SetPlanActivities(NativeSliceFixture.UserA,
             (nameof(PlanActivityType.Reading), resource, null, 10, 1));
-        var dashboard = fixture.Dashboard;
+        var dashboard = Board(fixture);
         Assert.Equal(NativePhase.Ready, (await dashboard.LoadAsync()).Phase);
 
         var launch = await dashboard.SelectGuidedLaunchAsync();
@@ -206,9 +250,107 @@ public sealed class NativeStudyBoardTests
         // A plan that names someone else's resource and no skill offers nothing to launch with.
         fixture.SetPlanActivities(NativeSliceFixture.UserA,
             (nameof(PlanActivityType.Reading), fixture.ResourceId(NativeSliceFixture.UserB), null, 10, 1));
-        var dashboard = fixture.Dashboard;
+        var dashboard = Board(fixture);
         await dashboard.LoadAsync();
 
         Assert.Null(await dashboard.SelectGuidedLaunchAsync());
+    }
+
+    [Fact]
+    public async Task GuidedLaunchNeedsThisOwnersLoadedPlan()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        await fixture.SeedAsync(NativeSliceFixture.UserB);
+        fixture.Activate(NativeSliceFixture.UserA);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.Reading), fixture.ResourceId(NativeSliceFixture.UserA), null, 10, 1));
+        var dashboard = Board(fixture);
+        // Nothing loaded yet: no plan to lend content.
+        Assert.Null(await dashboard.SelectGuidedLaunchAsync());
+        Assert.Equal(NativePhase.Ready, (await dashboard.LoadAsync()).Phase);
+        Assert.NotNull(await dashboard.SelectGuidedLaunchAsync());
+
+        // Another owner is now active: A's plan is not lent to B.
+        fixture.Activate(NativeSliceFixture.UserB);
+        Assert.Null(await dashboard.SelectGuidedLaunchAsync());
+    }
+
+    [Fact]
+    public async Task OpenPracticeStartsWithNothingChosen()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.Activate(NativeSliceFixture.UserA);
+        var selection = Board(fixture).SelectOpenPracticeLaunch();
+        Assert.NotNull(selection);
+        Assert.Empty(selection.ResourceIds);
+        Assert.Null(selection.SkillId);
+        var launcher = fixture.Provider.GetRequiredService<NativeActivityLaunchService>();
+        foreach (var route in NativeStudyBoard.Tiles.Where(tile => !tile.UsesFocusContent).Select(tile => tile.Route))
+            Assert.NotNull(await launcher.FromChooseOwnAsync(selection, route));
+    }
+
+    [Fact]
+    public async Task SelfStudyLoadStillReadsTodaysPlanForTheGuidedCard()
+    {
+        // With both focus cards on screen, the collapsed Guided card shows the plan's steps, so
+        // the plan is read, or made, under Self study too. The two-mode dashboard (Android)
+        // keeps its own rule: NativeDashboardProjectionTests.
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.Activate(NativeSliceFixture.UserA);
+        var dashboard = Board(fixture);
+        dashboard.SetMode(NativeDashboardMode.ChooseOwn);
+
+        var state = await dashboard.LoadAsync();
+        Assert.Equal(NativeDashboardMode.ChooseOwn, state.Mode);
+        Assert.NotNull(state.ChooseOwn);
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.False(state.Cards.IsDefaultOrEmpty);
+        using var verify = fixture.Scope();
+        Assert.Single(await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .DailyPlans.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SelfStudyIsKeptForTheDayItWasChosenAndEachNewDayOpensOnGuided()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        await fixture.SeedAsync(NativeSliceFixture.UserB);
+        fixture.Activate(NativeSliceFixture.UserA);
+        var dashboard = Board(fixture);
+        Assert.Equal(NativeDashboardMode.TodaysPlan, (await dashboard.LoadAsync()).Mode);
+        Assert.Equal(NativeDashboardMode.ChooseOwn, dashboard.SetMode(NativeDashboardMode.ChooseOwn).Mode);
+        var planDay = (await dashboard.LoadAsync()).PlanDate!.Value;
+        static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal("ChooseOwn@" + Day(planDay),
+            fixture.Preferences.Get("DashboardMode:" + NativeSliceFixture.UserA, string.Empty));
+
+        fixture.Restart();
+        fixture.Activate(NativeSliceFixture.UserA);
+        Assert.Equal(NativeDashboardMode.ChooseOwn, (await Board(fixture).LoadAsync()).Mode);
+        fixture.Activate(NativeSliceFixture.UserB);
+        Assert.Equal(NativeDashboardMode.TodaysPlan, (await Board(fixture).LoadAsync()).Mode);
+
+        foreach (var saved in new[] { "ChooseOwn@" + Day(planDay.AddDays(-1)), "ChooseOwn" })
+        {
+            fixture.Preferences.Set("DashboardMode:" + NativeSliceFixture.UserA, saved);
+            fixture.Restart();
+            fixture.Activate(NativeSliceFixture.UserA);
+            Assert.Equal(NativeDashboardMode.TodaysPlan, (await Board(fixture).LoadAsync()).Mode);
+        }
+    }
+
+    [Fact]
+    public async Task TheTwoModeDashboardReadsNoWordCounts()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, known: true);
+        fixture.Activate(NativeSliceFixture.UserA);
+        fixture.SetPlanActivities(NativeSliceFixture.UserA,
+            (nameof(PlanActivityType.Reading), fixture.ResourceId(NativeSliceFixture.UserA), null, 10, 1));
+        Assert.Empty((await fixture.Dashboard.LoadAsync()).ResourceStats);
     }
 }

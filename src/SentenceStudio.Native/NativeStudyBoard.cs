@@ -76,7 +76,9 @@ public static class NativeStudyBoard
 
     /// <summary>
     /// Today's plan as marks on tiles, keyed by tile route. The first step not done is the next
-    /// one. A plan holds an activity once; were two steps to name one tile, the first is kept.
+    /// one. Two plan steps can open the same tile (Listening and Shadowing both open Shadowing):
+    /// the tile then carries its first step not yet done, or its last step once all are, so every
+    /// step is reached from its tile in turn.
     /// </summary>
     public static ImmutableDictionary<string, NativePlanMark> Marks(ImmutableArray<NativePlanCard> cards)
     {
@@ -84,16 +86,20 @@ public static class NativeStudyBoard
         if (cards.IsDefaultOrEmpty)
             return marks.ToImmutable();
         var next = cards.FirstOrDefault(card => !card.IsCompleted)?.Id;
-        var step = 0;
-        foreach (var card in cards)
+        for (var index = 0; index < cards.Length; index++)
         {
-            step++;
-            if (TileRoute(card.Activity) is not { } route || marks.ContainsKey(route))
+            var card = cards[index];
+            if (TileRoute(card.Activity) is not { } route)
                 continue;
-            marks[route] = new(card, step, Fraction(card), card.Id == next, card.IsCompleted);
+            // A step already on the tile stays unless it is done and this one is not, or both
+            // are done (the later one then shows).
+            if (marks.TryGetValue(route, out var held) && !held.IsDone)
+                continue;
+            marks[route] = new(card, index + 1, Fraction(card), card.Id == next, card.IsCompleted);
         }
         return marks.ToImmutable();
     }
+
 
     /// <summary>
     /// How far a step is: done is all of it; otherwise the minutes spent against the minutes
@@ -146,15 +152,18 @@ public static class NativeStudyBoard
         };
 
     /// <summary>
-    /// Whether a tile can start with the focus in use. Self study with nothing chosen leaves the
-    /// content tiles off; a skill or a resource alone is enough, and open practice tiles always
-    /// start.
+    /// Whether a tile can start with the focus in use. Open practice tiles take no content and
+    /// always start. Under Guided a content tile starts when it is a plan step, or when the plan
+    /// has content to lend it; under Self study a skill or a resource alone is enough, and
+    /// nothing chosen leaves the content tiles off.
     /// </summary>
-    public static bool IsAvailable(NativeStudyTile tile, NativeDashboardMode focus, NativeChooseOwnState? selfStudy) =>
+    public static bool IsAvailable(NativeStudyTile tile, NativeDashboardMode focus, NativeChooseOwnState? selfStudy,
+        ImmutableDictionary<string, NativePlanMark>? marks = null, NativeGuidedContent? guided = null) =>
         !tile.UsesFocusContent
-        || focus == NativeDashboardMode.TodaysPlan
-        || selfStudy is { ErrorKey: null } chosen
-            && (!chosen.SelectedResourceIds.IsDefaultOrEmpty || chosen.SelectedSkillId is not null);
+        || (focus == NativeDashboardMode.TodaysPlan
+            ? marks?.ContainsKey(tile.Route) == true || guided is { IsEmpty: false }
+            : selfStudy is { ErrorKey: null } chosen
+              && (!chosen.SelectedResourceIds.IsDefaultOrEmpty || chosen.SelectedSkillId is not null));
 
     /// <summary>
     /// The plan's content: its resources in plan order (each once) with the titles the plan

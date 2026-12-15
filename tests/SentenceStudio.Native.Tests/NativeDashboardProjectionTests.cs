@@ -26,10 +26,8 @@ public sealed class NativeDashboardProjectionTests
         Assert.Equal(NativeDashboardMode.TodaysPlan, (await dashboard.LoadAsync()).Mode);
         Assert.Equal(NativeDashboardMode.ChooseOwn,
             dashboard.SetMode(NativeDashboardMode.ChooseOwn).Mode);
-        // Self study is kept for the learner's local day (the plan's day) it was chosen on.
-        var planDay = (await dashboard.LoadAsync()).PlanDate!.Value;
-        Assert.Equal("ChooseOwn@" + planDay.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-            fixture.Preferences.Get("DashboardMode:" + NativeSliceFixture.UserA, string.Empty));
+        Assert.Equal("ChooseOwn", fixture.Preferences.Get(
+            "DashboardMode:" + NativeSliceFixture.UserA, string.Empty));
 
         fixture.Restart();
         fixture.Activate(NativeSliceFixture.UserA);
@@ -38,27 +36,11 @@ public sealed class NativeDashboardProjectionTests
         fixture.Activate(NativeSliceFixture.UserB);
         Assert.Equal(NativeDashboardMode.TodaysPlan,
             (await fixture.Dashboard.LoadAsync()).Mode);
-
-        // A Self study choice from an earlier day, or one saved before focus had a day, opens on
-        // Guided.
-        foreach (var saved in new[]
-        {
-            "ChooseOwn@" + planDay.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-            "ChooseOwn",
-        })
-        {
-            fixture.Preferences.Set("DashboardMode:" + NativeSliceFixture.UserA, saved);
-            fixture.Restart();
-            fixture.Activate(NativeSliceFixture.UserA);
-            Assert.Equal(NativeDashboardMode.TodaysPlan, (await fixture.Dashboard.LoadAsync()).Mode);
-        }
     }
 
     [Fact]
-    public async Task SelfStudyLoadStillReadsTodaysPlanForTheGuidedCard()
+    public async Task ChooseOwnInitialLoadDoesNotCreateTodaysPlanUntilTodayIsSelected()
     {
-        // Both focus cards are on the Study screen (redesign, 2026-12-15): with Self study in use
-        // the collapsed Guided card shows the plan's steps, so the plan is read, or made, either way.
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         fixture.Activate(NativeSliceFixture.UserA);
@@ -68,13 +50,15 @@ public sealed class NativeDashboardProjectionTests
         var state = await dashboard.LoadAsync();
         Assert.Equal(NativeDashboardMode.ChooseOwn, state.Mode);
         Assert.NotNull(state.ChooseOwn);
-        Assert.Equal(NativePhase.Ready, state.Phase);
-        Assert.False(state.Cards.IsDefaultOrEmpty);
+        await dashboard.RegenerateAsync();
+        using (var scope = fixture.Scope())
+            Assert.Empty(await scope.ServiceProvider
+                .GetRequiredService<ApplicationDbContext>()
+                .DailyPlans.ToListAsync());
 
         dashboard.SetMode(NativeDashboardMode.TodaysPlan);
         var today = await dashboard.LoadAsync();
         Assert.Equal(NativeDashboardMode.TodaysPlan, today.Mode);
-        Assert.NotNull(today.ChooseOwn);
         using var verify = fixture.Scope();
         Assert.Single(await verify.ServiceProvider
             .GetRequiredService<ApplicationDbContext>()
@@ -243,6 +227,9 @@ public sealed class NativeDashboardProjectionTests
         Assert.Equal(NativeDashboardMode.ChooseOwn, state.Mode);
         Assert.Contains(state.Phase, new[] { NativePhase.Ready, NativePhase.Empty });
         Assert.False(state.HasPendingSync);
+        using var scope = fixture.Scope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .DailyPlans.ToListAsync());
     }
 
     [Theory]

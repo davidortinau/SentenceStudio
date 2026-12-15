@@ -8591,4 +8591,13 @@ For example: {0} ...</value>
   <data name="Study_Unavailable" xml:space="preserve">
     <value>Choose a resource or a skill first</value>
   </data>
+  <data name="Study_GuidedUnavailable" xml:space="preserve">
+    <value>Today's plan has no resource or skill to start this with. Choose Self study to pick your own.</value>
+  </data>
+  <data name="Study_LaunchUnavailable" xml:space="preserve">
+    <value>This activity could not be started. Try again.</value>
+  </data>
+  <data name="Study_CountsUnavailable" xml:space="preserve">
+    <value>Word counts could not be loaded.</value>
+  </data>
 </root>

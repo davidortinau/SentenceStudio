@@ -15934,6 +15934,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Word counts could not be loaded..
+        /// </summary>
+        internal static string Study_CountsUnavailable {
+            get {
+                return ResourceManager.GetString("Study_CountsUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Done.
         /// </summary>
         internal static string Study_Done {
@@ -16015,11 +16024,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Today&apos;s plan has no resource or skill to start this with. Choose Self study to pick your own..
+        /// </summary>
+        internal static string Study_GuidedUnavailable {
+            get {
+                return ResourceManager.GetString("Study_GuidedUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} known of {1} words · {2}% accuracy over 7 days.
         /// </summary>
         internal static string Study_KnownSummary {
             get {
                 return ResourceManager.GetString("Study_KnownSummary", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This activity could not be started. Try again..
+        /// </summary>
+        internal static string Study_LaunchUnavailable {
+            get {
+                return ResourceManager.GetString("Study_LaunchUnavailable", resourceCulture);
             }
         }
 

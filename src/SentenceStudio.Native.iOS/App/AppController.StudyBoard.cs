@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Native.iOS.App;
 
@@ -38,6 +39,12 @@ internal sealed partial class AppController
         if (_dashboard is null || IsBusy || IsQuizOpen || IsActivityOpen || IsStudyPairsOpen)
             return;
         GuidedLaunchErrorKey = null;
+        // Open practice takes no focus content, so it starts the same under either focus.
+        if (NativeStudyBoard.Tiles.FirstOrDefault(tile => tile.Route == route) is { UsesFocusContent: false })
+        {
+            Run(() => OpenOpenPracticeAsync(route));
+            return;
+        }
         if (Dashboard.Mode == NativeDashboardMode.ChooseOwn)
         {
             LaunchChooseOwnActivity(route);
@@ -62,6 +69,22 @@ internal sealed partial class AppController
         route == NativeStudyBoard.QuizRoute
         || NativeActivityCatalog.ForRoute(route) is { PlanOnly: false }
         && ActivityPages.SupportsRoute(route);
+
+    private async Task OpenOpenPracticeAsync(string route)
+    {
+        if (_dashboard is null || _services is null || !CanLaunchOutsidePlan(route)
+            || _dashboard.SelectOpenPracticeLaunch() is not { } selection)
+            return;
+        var launch = await _services.Provider.GetRequiredService<NativeActivityLaunchService>()
+            .FromChooseOwnAsync(selection, route, _lifetime.Token);
+        if (launch is null)
+        {
+            GuidedLaunchErrorKey = "Study_LaunchUnavailable";
+            Publish();
+            return;
+        }
+        StartActivity(launch);
+    }
 
     private async Task OpenGuidedQuizAsync()
     {
@@ -106,7 +129,7 @@ internal sealed partial class AppController
 
     private void MarkGuidedUnavailable()
     {
-        GuidedLaunchErrorKey = "NativeDashboard_SelectionUnavailable";
+        GuidedLaunchErrorKey = "Study_GuidedUnavailable";
         Publish();
     }
 
@@ -121,11 +144,28 @@ internal sealed partial class AppController
         Publish();
     }
 
-    /// <summary>The word counts follow the Self study choice.</summary>
+    /// <summary>
+    /// The word counts follow the Self study choice. Not through Run, which skips work while the
+    /// app is busy: a choice made during a load would keep stale counts. A load in progress reads
+    /// the counts itself, so the presenter skips this one then.
+    /// </summary>
     private void RefreshStudyResourceStats()
     {
-        if (_dashboard is not { } dashboard)
+        if (_dashboard is not { } dashboard || _disposed)
             return;
-        Run(async () => Dashboard = await dashboard.RefreshResourceStatsAsync(_lifetime.Token));
+        RefreshStudyResourceStatsAsync(dashboard).Observe(ex =>
+            _logger?.LogWarning(ex, "Study word counts could not be refreshed."));
+    }
+
+    private async Task RefreshStudyResourceStatsAsync(NativeDashboardPresenter dashboard)
+    {
+        try
+        {
+            Dashboard = await dashboard.RefreshResourceStatsAsync(_lifetime.Token);
+            Publish();
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+        }
     }
 }

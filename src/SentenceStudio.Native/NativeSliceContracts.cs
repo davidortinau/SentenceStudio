@@ -283,6 +283,8 @@ public sealed record NativeDashboardState(
     /// </summary>
     public ImmutableDictionary<string, SentenceStudio.Application.Vocabulary.ResourceWordStats> ResourceStats { get; init; } =
         ImmutableDictionary<string, SentenceStudio.Application.Vocabulary.ResourceWordStats>.Empty;
+    /// <summary>Set when the word counts could not be read; the screen says so instead of showing none silently.</summary>
+    public string? ResourceStatsErrorKey { get; init; }
     /// <summary>
     /// The plan card that could not be opened, set on a reloaded, ready plan so the screen says
     /// so above the cards instead of replacing them with an error.

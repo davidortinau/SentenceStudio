@@ -43,8 +43,19 @@ public sealed partial class NativeDashboardPresenter(
     private NativeChooseOwnState? _chooseOwn;
     private long _chooseOwnGeneration;
     private DateOnly? _localDate;
+    private string? _resourceStatsErrorKey;
     private ImmutableDictionary<string, ResourceWordStats> _resourceStats =
         ImmutableDictionary<string, ResourceWordStats>.Empty.WithComparers(StringComparer.Ordinal);
+
+    /// <summary>
+    /// True for a head whose Study screen shows Guided and Self study together (the iOS Study
+    /// redesign, 2026-12-15): the plan and the Self study choices are read in either focus, Self
+    /// study is kept only for the day it was chosen, and per-resource word counts are read. False
+    /// (the default) keeps the two-mode dashboard a head still draws (Android) as it was.
+    /// </summary>
+    public bool ShowsBothFocuses { get; set; }
+
+    private long _statsGeneration;
 
     public NativeDashboardState State =>
         _stateOwner is not null
@@ -62,14 +73,17 @@ public sealed partial class NativeDashboardPresenter(
             throw new ArgumentOutOfRangeException(nameof(mode));
         EnsureMode(owner);
         _mode = mode;
-        // Self study is kept for the learner's local day it was chosen (the plan's day, not the
-        // device's); each new day opens on Guided.
-        if (_localDate is null)
+        if (ShowsBothFocuses)
         {
+            // Self study is kept for the learner's local day it was chosen: the plan's day, read
+            // now (not a day remembered from an earlier load or owner); each new day opens on Guided.
             using var lease = plans.ForOwner(owner);
             _localDate = lease.LocalDate;
+            preferences.Set(ModeKeyPrefix + owner, NativeStudyBoard.FocusValue(mode, lease.LocalDate));
         }
-        preferences.Set(ModeKeyPrefix + owner, NativeStudyBoard.FocusValue(mode, Today()));
+        else
+            preferences.Set(ModeKeyPrefix + owner,
+                mode == NativeDashboardMode.TodaysPlan ? "TodaysPlan" : "ChooseOwn");
         return SetState(_state with { Mode = mode }, owner);
     }
 
@@ -152,6 +166,8 @@ public sealed partial class NativeDashboardPresenter(
             return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
         EnsureMode(owner);
+        if (!ShowsBothFocuses && _mode != NativeDashboardMode.TodaysPlan)
+            return State;
         SetState(new(NativePhase.Loading, HasPendingSync: pendingWrites.IsPending(owner))
         {
             StatisticsLoading = true
@@ -479,11 +495,13 @@ public sealed partial class NativeDashboardPresenter(
             SetState(new(NativePhase.Loading, HasPendingSync: pendingSync), owner);
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
-            // Both focuses are on the Study screen at once (the one not in use collapsed), so the
-            // Self study choices and today's plan are read in either.
-            await LoadChooseOwnDataAsync(owner, cancellationToken);
+            // With both focuses on screen (the one not in use collapsed) the Self study choices
+            // and today's plan are read in either; the two-mode dashboard reads only its mode's.
+            if (ShowsBothFocuses || _mode == NativeDashboardMode.ChooseOwn)
+                await LoadChooseOwnDataAsync(owner, cancellationToken);
             var plan = await planService.GetTodayAsync(cancellationToken);
-            if (generateIfMissing && plan is null)
+            if (generateIfMissing && plan is null
+                && (ShowsBothFocuses || _mode == NativeDashboardMode.TodaysPlan))
             {
                 NativePlanCreateResult created;
                 try
@@ -811,7 +829,8 @@ public sealed partial class NativeDashboardPresenter(
                 ProfileName = _profileName,
                 TargetLanguage = _targetLanguage,
                 ChooseOwn = _chooseOwn,
-                ResourceStats = _resourceStats
+                ResourceStats = _resourceStats,
+                ResourceStatsErrorKey = _resourceStatsErrorKey
             };
         }
         _stateOwner = expectedOwner;
@@ -835,7 +854,19 @@ public sealed partial class NativeDashboardPresenter(
         _chooseOwn = null;
         _chooseOwnGeneration++;
         _resourceStats = _resourceStats.Clear();
-        _mode = NativeStudyBoard.FocusOnOpen(preferences.Get(ModeKeyPrefix + owner, "TodaysPlan"), Today());
+        _resourceStatsErrorKey = null;
+        _statsGeneration++;
+        // A new owner's day is read at its first load, never carried over from the last owner.
+        _localDate = null;
+        _mode = ReadFocus(owner, Today());
+    }
+
+    private NativeDashboardMode ReadFocus(string owner, DateOnly today)
+    {
+        var saved = preferences.Get(ModeKeyPrefix + owner, "TodaysPlan");
+        if (ShowsBothFocuses)
+            return NativeStudyBoard.FocusOnOpen(saved, today);
+        return saved == "ChooseOwn" ? NativeDashboardMode.ChooseOwn : NativeDashboardMode.TodaysPlan;
     }
 
     /// <summary>The learner's local day: the plan's, once a load has read it; the device's before.</summary>
@@ -850,7 +881,7 @@ public sealed partial class NativeDashboardPresenter(
         if (_localDate == localDate)
             return;
         _localDate = localDate;
-        _mode = NativeStudyBoard.FocusOnOpen(preferences.Get(ModeKeyPrefix + owner, "TodaysPlan"), localDate);
+        _mode = ReadFocus(owner, localDate);
     }
 
     /// <summary>
@@ -860,15 +891,21 @@ public sealed partial class NativeDashboardPresenter(
     private async Task LoadResourceStatsAsync(
         string owner, ImmutableArray<NativePlanCard> cards, CancellationToken cancellationToken)
     {
+        if (!ShowsBothFocuses)
+            return;
+        // Only the newest read is kept: an older one finishing later must not replace it.
+        var generation = Interlocked.Increment(ref _statsGeneration);
         var ids = NativeStudyBoard.GuidedContent(cards).ResourceIds
             .Concat(_chooseOwn?.SelectedResourceIds is { IsDefault: false } chosen ? chosen : [])
             .Distinct(StringComparer.Ordinal).ToArray();
         try
         {
             var stats = await vocabulary.GetResourceWordStatsAsync(owner, ids, cancellationToken);
-            if (!TryCurrentUser(out var current) || current != owner)
+            if (generation != Volatile.Read(ref _statsGeneration)
+                || !TryCurrentUser(out var current) || current != owner)
                 return;
             _resourceStats = stats.ToImmutableDictionary(StringComparer.Ordinal);
+            _resourceStatsErrorKey = null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -876,8 +913,12 @@ public sealed partial class NativeDashboardPresenter(
         }
         catch (Exception ex)
         {
+            // The cards still show; the screen says the counts could not be read.
             logger.LogWarning(ex, "Native Study resource word counts could not be loaded.");
+            if (generation != Volatile.Read(ref _statsGeneration))
+                return;
             _resourceStats = _resourceStats.Clear();
+            _resourceStatsErrorKey = "Study_CountsUnavailable";
         }
     }
 
@@ -886,7 +927,9 @@ public sealed partial class NativeDashboardPresenter(
     /// </summary>
     public async Task<NativeDashboardState> RefreshResourceStatsAsync(CancellationToken cancellationToken = default)
     {
-        if (!TryCurrentUser(out var owner) || _stateOwner != owner)
+        // A load in progress reads the counts itself, with the plan it is reading.
+        if (!TryCurrentUser(out var owner) || _stateOwner != owner
+            || _state.Phase is NativePhase.Loading or NativePhase.Idle or NativePhase.Blocked)
             return State;
         await LoadResourceStatsAsync(owner, _state.Cards, cancellationToken);
         if (!TryCurrentUser(out var current) || current != owner || _stateOwner != owner)

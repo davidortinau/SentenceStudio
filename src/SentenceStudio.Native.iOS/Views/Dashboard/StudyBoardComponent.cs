@@ -374,6 +374,8 @@ internal static class StudyBoardComponent
         if (resources.Length > 1 && Combined(state, [.. resources.Select(resource => resource.Id)]) is { } combined)
             resourceLines.Add(style.Text(key + ".resources.combined", Format("Study_CombinedStats", combined.MasteryPercent, combined.Words),
                 TextRole.SmallStrong, AppTextTone.Success));
+        if (state.ResourceStatsErrorKey is { } countsError)
+            resourceLines.Add(style.Text(key + ".counts-error", Text(countsError), TextRole.Small, AppTextTone.Secondary));
         children.Add(Row(controller, key + ".resources",
             resources.Length > 1 ? Format("Study_ResourcesCombined", resources.Length) : Text("Study_Resource"),
             resourceLines, () => controller.OpenChooseOwnSelector("resources")));
@@ -576,7 +578,8 @@ internal static class StudyBoardComponent
         var id = $"{Prefix}.tile.{tile.Route}";
         var name = Text(tile.LabelKey);
         marks.TryGetValue(tile.Route, out var mark);
-        var available = NativeStudyBoard.IsAvailable(tile, state.Mode, state.ChooseOwn)
+        var guidedContent = state.Phase == NativePhase.Ready ? NativeStudyBoard.GuidedContent(state.Cards) : NativeGuidedContent.None;
+        var available = NativeStudyBoard.IsAvailable(tile, state.Mode, state.ChooseOwn, marks, guidedContent)
             && (mark is not null || state.Mode == NativeDashboardMode.ChooseOwn
                 ? DashboardChooseOwn.CanLaunch(tile.Route)
                 : AppController.CanLaunchOutsidePlan(tile.Route));
