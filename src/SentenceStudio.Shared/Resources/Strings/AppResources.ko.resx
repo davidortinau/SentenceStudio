@@ -609,6 +609,10 @@
     <value>한국어</value>
     <comment>Profile: Korean option</comment>
   </data>
+  <data name="Profile_DisplayLanguage_SameAsTarget" xml:space="preserve">
+    <value>학습 언어와 같게</value>
+    <comment>Profile: display language option that follows the target language (English when the interface has no translation for it)</comment>
+  </data>
   <data name="Profile_LearningPreferences" xml:space="preserve">
     <value>학습 환경설정</value>
     <comment>Profile: Learning prefs section</comment>

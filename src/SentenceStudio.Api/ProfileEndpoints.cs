@@ -269,7 +269,7 @@ public static class ProfileEndpoints
             errors[nameof(request.TargetLanguage)] = ["Target language is not a supported choice."];
         if (!LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.DisplayLanguages,
                 request.DisplayLanguage, stored.DisplayLanguage))
-            errors[nameof(request.DisplayLanguage)] = ["Display language must be English or Korean."];
+            errors[nameof(request.DisplayLanguage)] = ["Display language must be English, Korean or Target (same as the target language)."];
         if (!LearnerProfileOptions.IsAcceptableSessionMinutes(
                 request.PreferredSessionMinutes, stored.PreferredSessionMinutes))
             errors[nameof(request.PreferredSessionMinutes)] =

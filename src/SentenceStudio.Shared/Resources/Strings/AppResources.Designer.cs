@@ -12613,6 +12613,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Same as target language.
+        /// </summary>
+        internal static string Profile_DisplayLanguage_SameAsTarget {
+            get {
+                return ResourceManager.GetString("Profile_DisplayLanguage_SameAsTarget", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Email.
         /// </summary>
         internal static string Profile_Email {

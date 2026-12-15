@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.SwiftUI.Next.Elements;
 using SentenceStudio.Contracts.Auth;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Profile;
 using SentenceStudio.Native.Features.Settings;
 using SentenceStudio.Native.iOS.Styling;
@@ -173,6 +174,11 @@ internal sealed class ProfileComponent(AppController controller) : Component
                     [
                         new PickerOption { Value = "English", Title = text("Profile_DisplayLanguage_English") },
                         new PickerOption { Value = "Korean", Title = text("Profile_DisplayLanguage_Korean") },
+                        new PickerOption
+                        {
+                            Value = LearnerProfileOptions.DisplayLanguageSameAsTarget,
+                            Title = text("Profile_DisplayLanguage_SameAsTarget"),
+                        },
                     ], draft.DisplayLanguage,
                     value => controller.EditProfile(profile => profile.SetDisplayLanguage(value))),
             ],

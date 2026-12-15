@@ -60,6 +60,30 @@ public sealed class ProfileMeEndpointTests : IClassFixture<ProfileSpeechApiFacto
         stored.OpenAI_APIKey.Should().Be("sk-keep");
     }
 
+    [Theory]
+    [InlineData("Korean", "ko")]
+    [InlineData("German", "en")]
+    public async Task SameAsTargetLanguage_IsSaved_AndTheInterfaceFollowsTheTarget(
+        string targetLanguage, string culture)
+    {
+        var owner = $"me-target-{Guid.NewGuid():N}";
+        await SeedAsync(owner);
+        using var client = ClientFor(owner);
+
+        using var response = await client.PutAsJsonAsync("/api/v1/profile/me", new
+        {
+            DisplayName = "N", NativeLanguage = "English", TargetLanguage = targetLanguage,
+            DisplayLanguage = "Target", PreferredSessionMinutes = 15, TargetCefrLevel = "A2"
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var dto = await response.Content.ReadFromJsonAsync<ProfileDto>(JsonOptions);
+        dto!.DisplayLanguage.Should().Be("Target");
+        var stored = await GetAsync(owner);
+        stored.DisplayLanguage.Should().Be("Target");
+        stored.DisplayCulture.Should().Be(culture);
+    }
+
     [Fact]
     public async Task NoToken_Returns401()
     {
