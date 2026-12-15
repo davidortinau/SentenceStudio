@@ -14,7 +14,7 @@ public enum VocabularyStage
 
 /// <summary>
 /// One change of a word's stage, recorded when its progress row is saved (Study dashboard
-/// redesign, 2026-12-15: "words newly Known today; words moved up a stage today"). Owner-scoped,
+/// redesign: "words newly Known today; words moved up a stage today"). Owner-scoped,
 /// synced, and never changed after it is written; the device that saved the progress writes it.
 /// </summary>
 public class VocabularyStageChange

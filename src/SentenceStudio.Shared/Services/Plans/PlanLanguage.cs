@@ -5,7 +5,7 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Services.Plans;
 
 /// <summary>
-/// One plan per learner, day and target language (Captain 2026-12-15): switching language keeps
+/// One plan per learner, day and target language (the product owner's rule): switching language keeps
 /// each language's plan and its progress for the day. A plan's items have IDs that include the
 /// language (<see cref="SentenceStudio.Services.PlanGeneration.PlanConverter.GeneratePlanItemId"/>),
 /// so a lookup by item ID never crosses languages; these helpers find the plan row itself.

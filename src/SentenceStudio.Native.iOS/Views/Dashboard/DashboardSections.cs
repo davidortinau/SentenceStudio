@@ -41,7 +41,7 @@ internal static class DashboardSections
                 yield return section;
             yield break;
         }
-        // The Study screen (Study dashboard redesign, 2026-12-15): header, focus column and the
+        // The Study screen (Study dashboard redesign): header, focus column and the
         // Activities card. A plan that is loading, empty or failed shows in the Guided card.
         foreach (var element in StudyBoardComponent.Sections(controller))
             yield return element;

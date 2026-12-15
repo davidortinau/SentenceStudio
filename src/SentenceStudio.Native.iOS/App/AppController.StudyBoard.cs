@@ -7,7 +7,7 @@ using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.iOS.App;
 
-// The Study screen's focus column and Activities card (Study dashboard redesign, 2026-12-15):
+// The Study screen's focus column and Activities card (Study dashboard redesign):
 // which focus is in use, the filter, and what a tile starts.
 internal sealed partial class AppController
 {

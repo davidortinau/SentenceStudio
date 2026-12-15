@@ -176,7 +176,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .Property(e => e.Date)
                 .HasColumnType("date");
         }
-        // One plan per learner, day and language (Captain 2026-12-15).
+        // One plan per learner, day and language (the product owner's rule).
         modelBuilder.Entity<DailyPlan>()
             .HasIndex(nameof(DailyPlan.UserProfileId), nameof(DailyPlan.Date), nameof(DailyPlan.Language))
             .IsUnique();
@@ -478,7 +478,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<VocabularyDuplicateDecision>().Ignore(e => e.CopyIdList);
         modelBuilder.Entity<VocabularyDuplicateDecision>().HasIndex(nameof(VocabularyDuplicateDecision.UserProfileId), nameof(VocabularyDuplicateDecision.TermKey));
 
-        // Study dashboard (redesign 2026-12-15): the Self study combinations studied, one row per
+        // Study dashboard (redesign): the Self study combinations studied, one row per
         // owner, language, resources and skill (SyncIds.SelfStudyRecent), and each change of a
         // word's stage. Both owner-scoped and synced; word and resource IDs are plain references.
         modelBuilder.Entity<SelfStudyRecent>().ToTable("SelfStudyRecent").HasKey(e => e.Id);

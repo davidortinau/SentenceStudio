@@ -253,7 +253,7 @@ public static class PlanConverter
 
     /// <summary>
     /// A plan item's stable ID. With a <paramref name="language"/> (one plan per language per
-    /// day, Captain 2026-12-15) the same activity in two languages' plans gets two IDs; without
+    /// day) the same activity in two languages' plans gets two IDs; without
     /// one the ID is as it always was.
     /// </summary>
     public static string GeneratePlanItemId(DateTime date, PlanActivityType activityType, string? resourceId, string? skillId,

@@ -39,7 +39,7 @@ public sealed record NativeGuidedContent(
 /// <summary>
 /// The rules of the Study screen that do not depend on a platform: which tiles there are and in
 /// what order, how today's plan marks them, what the filter keeps, and which tiles can start.
-/// The order never changes with use, state or focus (Study dashboard redesign, 2026-12-15).
+/// The order never changes with use, state or focus (Study dashboard redesign).
 /// </summary>
 public static class NativeStudyBoard
 {

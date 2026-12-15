@@ -26,7 +26,7 @@ public class DailyPlan
     public string UserProfileId { get; set; } = string.Empty;
 
     /// <summary>
-    /// The target language the plan was made for (Captain 2026-12-15: one plan per language per
+    /// The target language the plan was made for (one plan per language per
     /// day, so switching language keeps each language's plan and its progress). Null only on a
     /// row an older client wrote; no language's plan is that row.
     /// </summary>

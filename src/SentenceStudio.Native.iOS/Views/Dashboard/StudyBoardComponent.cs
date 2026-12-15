@@ -7,7 +7,7 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Views.Dashboard;
 
 /// <summary>
-/// The Study screen for a returning learner (Study dashboard redesign, 2026-12-15): a header, a
+/// The Study screen for a returning learner (Study dashboard redesign): a header, a
 /// focus column with the Guided and Self study cards, and one Activities card whose tiles keep a
 /// fixed order. Exactly one focus is in use; today's plan is marked on its tiles. Every colour is
 /// a theme role.
@@ -866,7 +866,7 @@ internal static class StudyBoardComponent
                 : AppController.CanLaunchOutsidePlan(tile.Route));
         // The icon at the top leading corner and, for a plan step, its ring across from it. The
         // ring's number and fill say which step is next and which are done, so the tile carries
-        // no Next, Resume or Done words (the Captain, 2026-12-15).
+        // no Next, Resume or Done words.
         var top = new List<Element>
         {
             AppStyle.Glyph(id + ".symbol", Symbol(tile.Route), AppColors.Text, size: 22),

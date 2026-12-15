@@ -368,7 +368,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
 
     /// <summary>
     /// The list opens filtered to the learner's target language, as the rest of the app is
-    /// (TargetLanguageScope, the Captain 2026-12-15); the learner can clear or change the chip. A
+    /// (TargetLanguageScope); the learner can clear or change the chip. A
     /// failed read opens the list unfiltered rather than not at all.
     /// </summary>
     private async Task DefaultToTargetLanguageAsync(string owner)

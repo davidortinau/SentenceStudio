@@ -7,7 +7,7 @@ using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
 
-// The Study screen's day data (Study dashboard redesign, 2026-12-15): what today's study changed,
+// The Study screen's day data (Study dashboard redesign): what today's study changed,
 // for the header, and the Self study combinations studied before, for the Recent list.
 public sealed partial class NativeDashboardPresenter
 {

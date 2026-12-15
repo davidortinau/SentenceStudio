@@ -50,7 +50,7 @@ public sealed partial class NativeDashboardPresenter(
 
     /// <summary>
     /// True for a head whose Study screen shows Guided and Self study together (the iOS Study
-    /// redesign, 2026-12-15): the plan and the Self study choices are read in either focus, Self
+    /// redesign): the plan and the Self study choices are read in either focus, Self
     /// study is kept only for the day it was chosen, and per-resource word counts are read. False
     /// (the default) keeps the two-mode dashboard a head still draws (Android) as it was.
     /// </summary>

@@ -6,7 +6,7 @@ namespace SentenceStudio.Data;
 
 /// <summary>
 /// The learner's target language scopes what they study: "if I select German I should only be
-/// doing German whether guided or self study" (the Captain, 2026-12-15). The one place the rule is
+/// doing German whether guided or self study". The one place the rule is
 /// written, for every client (web, MAUI, native heads) and the API:
 /// <list type="bullet">
 /// <item>A resource is in a language when its <see cref="LearningResource.Language"/> is.</item>

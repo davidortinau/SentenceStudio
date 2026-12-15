@@ -2,7 +2,7 @@ namespace SentenceStudio.Shared.Models;
 
 /// <summary>
 /// A Self study combination the learner has studied with: its resources and skill, in one
-/// language, and when it was last used (Study dashboard redesign, 2026-12-15, "Recent list").
+/// language, and when it was last used (Study dashboard redesign, "Recent list").
 /// Owner-scoped and synced to the owner's devices. Its ID comes from owner, language, resources
 /// and skill (<see cref="Services.SyncIds.SelfStudyRecent"/>), so studying the same combination
 /// on two devices updates one row.

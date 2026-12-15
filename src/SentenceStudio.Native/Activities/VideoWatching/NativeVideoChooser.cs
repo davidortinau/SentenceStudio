@@ -15,7 +15,7 @@ public sealed record NativeVideoOption(string ResourceId, string Title, DateTime
 public sealed record NativeVideoChoice(NativeActivityLaunch? Launch, ImmutableArray<NativeVideoOption> Recent);
 
 /// <summary>
-/// Starts Video Watching outside a plan step (Study dashboard redesign, 2026-12-15): with the
+/// Starts Video Watching outside a plan step (Study dashboard redesign): with the
 /// first of the focus's resources that is a playable video, or with a video the learner picks
 /// from their recently added ones. Only the owner's own video resources are offered or opened.
 /// </summary>
