@@ -925,6 +925,10 @@ else
             searchQuery = QueryFromUrl;
             parsedQuery = SearchParser.Parse(searchQuery);
         }
+        else
+        {
+            await DefaultToTargetLanguageAsync();
+        }
         await LoadData();
 
         if (!string.IsNullOrWhiteSpace(DuplicateTermFromUrl))
@@ -947,6 +951,26 @@ else
     }
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
+
+    // The list opens filtered to the learner's target language, as the rest of the app is
+    // (TargetLanguageScope, the Captain 2026-12-15); the learner can clear or change it. A failed
+    // read opens the list unfiltered rather than not at all.
+    private async Task DefaultToTargetLanguageAsync()
+    {
+        try
+        {
+            var language = SentenceStudio.Data.TargetLanguageScope.Normalize(
+                await ResourceRepo.GetTargetLanguageAsync(ActiveUserId));
+            if (language is null)
+                return;
+            searchQuery = SearchParser.InsertFilter(string.Empty, 0, "language", language);
+            parsedQuery = SearchParser.Parse(searchQuery);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Vocabulary could not read the target language for its default filter.");
+        }
+    }
 
     private async Task LoadData()
     {
@@ -1183,10 +1207,10 @@ else
                     "lemma" => filtered.Where(v =>
                         v.Word.Lemma != null &&
                         v.Word.Lemma.Equals(filter.Value, StringComparison.OrdinalIgnoreCase)),
+                    // The one language rule (TargetLanguageScope): a word without its own
+                    // language takes a resource's.
                     "language" => filtered.Where(v =>
-                        (v.Word.Language != null && v.Word.Language.Equals(filter.Value, StringComparison.OrdinalIgnoreCase))
-                        || (v.Word.Language == null && v.AssociatedResources.Any(r =>
-                            r.Language != null && r.Language.Equals(filter.Value, StringComparison.OrdinalIgnoreCase)))),
+                        SentenceStudio.Data.TargetLanguageScope.IsWordIn(v.Word.Language, v.AssociatedResources, filter.Value)),
                     "encoding" => filtered.Where(v =>
                         v.EncodingLabel.Equals(filter.Value, StringComparison.OrdinalIgnoreCase)),
                     "type" => val switch

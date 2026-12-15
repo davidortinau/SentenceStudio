@@ -1136,8 +1136,10 @@ else
             }
             else
             {
-                allResources ??= await ResourceRepo.GetAllResourcesLightweightAsync(userProfileId: activeProfileId);
-                allSkills ??= await SkillRepo.ListAsync(activeProfileId);
+                // Self study offers the target language's resources and skills only
+                // (TargetLanguageScope); a saved choice from another language is reconciled away.
+                allResources ??= await ResourceRepo.GetResourcesInTargetLanguageAsync(activeProfileId);
+                allSkills ??= await SkillRepo.ListInTargetLanguageAsync(activeProfileId);
 
                 var savedSelection = ChooseOwnSelectionPreferences.Load(Preferences, activeProfileId);
                 var reconciliation = ChooseOwnSelectionPreferences.Reconcile(
@@ -1299,8 +1301,8 @@ else
             return;
         }
 
-        var ownedResources = await ResourceRepo.GetAllResourcesLightweightAsync(userProfileId: activeProfileId);
-        var ownedSkills = await SkillRepo.ListAsync(activeProfileId);
+        var ownedResources = await ResourceRepo.GetResourcesInTargetLanguageAsync(activeProfileId);
+        var ownedSkills = await SkillRepo.ListInTargetLanguageAsync(activeProfileId);
         allResources = ownedResources;
         allSkills = ownedSkills;
 

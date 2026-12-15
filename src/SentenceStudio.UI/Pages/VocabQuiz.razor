@@ -1195,7 +1195,7 @@ else
             }
             else
             {
-                var words = await ResourceRepo.GetAllVocabularyWordsWithResourcesAsync(expectedUserId);
+                var words = await ResourceRepo.GetVocabularyWordsInTargetLanguageAsync(expectedUserId);
                 if (!IsPreferenceUser(expectedUserId))
                 {
                     RefuseLaunch(1);
@@ -1207,7 +1207,7 @@ else
 
         if (usingFocusVocabularyIds)
         {
-            var userVocabulary = await ResourceRepo.GetAllVocabularyWordsWithResourcesAsync(expectedUserId);
+            var userVocabulary = await ResourceRepo.GetVocabularyWordsInTargetLanguageAsync(expectedUserId);
             if (!IsPreferenceUser(expectedUserId))
             {
                 RefuseLaunch(1);
