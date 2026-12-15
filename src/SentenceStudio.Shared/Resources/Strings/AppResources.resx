@@ -633,6 +633,10 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Korean</value>
     <comment>Profile: Korean option</comment>
   </data>
+  <data name="Profile_DisplayLanguage_SameAsTarget" xml:space="preserve">
+    <value>Same as target language</value>
+    <comment>Profile: display language option that follows the target language (English when the interface has no translation for it)</comment>
+  </data>
   <data name="Profile_LearningPreferences" xml:space="preserve">
     <value>Learning Preferences</value>
     <comment>Profile: Learning prefs section</comment>

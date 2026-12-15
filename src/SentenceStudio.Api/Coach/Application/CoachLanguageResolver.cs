@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SentenceStudio.Contracts.Coach;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Services.Plans;
 
@@ -119,7 +120,11 @@ public sealed class CoachLanguageResolver : ICoachLanguageResolver
 
         // The explanation follows the display language when one is set, and the learner's first
         // language otherwise — never the language being studied.
-        var display = ToTag(row.DisplayLanguage, native);
+        // "Same as target language" is the interface language the learner sees, not a name.
+        var display = string.Equals(row.DisplayLanguage,
+                LearnerProfileOptions.DisplayLanguageSameAsTarget, StringComparison.Ordinal)
+            ? ToTag(LearnerProfileOptions.DisplayCultureFor(row.DisplayLanguage, row.TargetLanguage), native)
+            : ToTag(row.DisplayLanguage, native);
 
         return new CoachLanguageProfile(target, display, native);
     }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using AndroidX.Compose;
 using AndroidX.Compose.UI.Text.Input;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Profile;
 using ComposeButton = AndroidX.Compose.Button;
 
@@ -92,6 +93,8 @@ internal sealed partial class AndroidSliceShell
                 [
                     ("English", Localize("Profile_DisplayLanguage_English")),
                     ("Korean", Localize("Profile_DisplayLanguage_Korean")),
+                    (LearnerProfileOptions.DisplayLanguageSameAsTarget,
+                        Localize("Profile_DisplayLanguage_SameAsTarget")),
                 ], draft.DisplayLanguage,
                 value => ProfileEdit(profile.SetDisplayLanguage(value)), editable, palette)));
 

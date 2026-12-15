@@ -387,7 +387,7 @@ Dashboard widgets (4.3 and 4.5); per-word practice history and mastery chart (6.
 
 File: `Profile.razor` (424 lines). Sections (all in one scroll):
 1. Personal info: Name, Email (editable local copy; account email on server is not changed here).
-2. Language settings: Native language, Target language (each from English, Korean, French, German, Spanish, Japanese, Chinese), Display language (English or Korean).
+2. Language settings: Native language, Target language (each from English, Korean, French, German, Spanish, Japanese, Chinese), Display language (English, Korean, or Same as target language, which shows Korean for a Korean target and English for any other).
 3. Learning preferences: session minutes 5/10/15/20/30/45, CEFR A1..C2.
 4. Save Profile.
 5. Change password (current/new/confirm; client checks match and 8+ chars; server enforces digit and uppercase).

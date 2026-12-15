@@ -60,6 +60,34 @@ public sealed class NativeProfileSaveTests
         fixture.AssertUntouched(await fixture.GetAsync(OwnerB), "Owner B");
     }
 
+    [Fact]
+    public async Task SameAsTargetLanguageIsSaved_AndTheInterfaceFollowsTheTarget()
+    {
+        using var fixture = await Fixture.CreateAsync();
+        var remote = new FakeRemote();
+        using var coordinator = fixture.Coordinator(remote);
+        Assert.True(await coordinator.OpenAsync(OwnerA));
+        Assert.True(coordinator.SetTargetLanguage("Korean"));
+        Assert.True(coordinator.SetDisplayLanguage("Target"));
+        Assert.False(coordinator.SetDisplayLanguage("Japanese"));
+
+        Assert.True(await coordinator.SaveAsync());
+
+        var sent = Assert.Single(remote.Requests);
+        Assert.Equal("Target", sent.Fields.DisplayLanguage);
+        var stored = await fixture.GetAsync(OwnerA);
+        Assert.Equal("Target", stored.DisplayLanguage);
+        Assert.Equal("ko", stored.DisplayCulture);
+
+        // The Study header's language switch saves only the target; the interface follows it.
+        Assert.True(coordinator.SetTargetLanguage("German"));
+        Assert.True(await coordinator.SaveAsync());
+        stored = await fixture.GetAsync(OwnerA);
+        Assert.Equal("Target", stored.DisplayLanguage);
+        Assert.Equal("en", stored.DisplayCulture);
+        fixture.AssertUntouched(await fixture.GetAsync(OwnerB), "Owner B");
+    }
+
     [Theory]
     [InlineData(NativeProfileRemoteOutcome.Rejected, "NativeProfile_SaveRejected")]
     [InlineData(NativeProfileRemoteOutcome.TransportFailure, "Login_ConnectionError")]
