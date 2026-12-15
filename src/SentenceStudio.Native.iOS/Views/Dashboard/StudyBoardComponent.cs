@@ -111,11 +111,19 @@ internal static class StudyBoardComponent
                     FrameAlignment = "leading",
                     Children = [.. left],
                 },
+                // Today's summary sits in a pill on the card surface.
                 new Surface(Prefix + ".header.right")
                 {
                     Axis = "horizontal",
                     Spacing = LayoutMetrics.ItemGap,
                     Alignment = "center",
+                    PaddingTop = right.Count == 0 ? 0 : 8,
+                    PaddingBottom = right.Count == 0 ? 0 : 8,
+                    PaddingLeading = right.Count == 0 ? 0 : 14,
+                    PaddingTrailing = right.Count == 0 ? 0 : 14,
+                    CornerRadius = CardRadius,
+                    FillLight = right.Count == 0 ? string.Empty : AppColors.Card.Light,
+                    FillDark = right.Count == 0 ? string.Empty : AppColors.Card.Dark,
                     Children = [.. right],
                 },
             ],
@@ -150,9 +158,13 @@ internal static class StudyBoardComponent
         Children = children,
     };
 
-    // A collapsed focus card is one row on the card surface; tapping it puts that focus in use.
-    private static ActionButton Collapsed(AppController controller, string key, string label, string line,
-        Element? trailing, NativeDashboardMode focus)
+    private const string GuidedSymbol = "sparkles";
+    private const string SelfStudySymbol = "person";
+
+    // A collapsed focus card is one row on the card surface: the focus's symbol, its label in
+    // small capitals over what it holds, and anything trailing. Tapping it puts that focus in use.
+    private static ActionButton Collapsed(AppController controller, string key, string symbol, string label,
+        string line, Element? trailing, NativeDashboardMode focus)
     {
         var style = controller.Style;
         var lines = new Surface(key + ".lines")
@@ -162,10 +174,17 @@ internal static class StudyBoardComponent
             FrameAlignment = "leading",
             Children =
             [
-                style.Text(key + ".label", label, TextRole.Body2Strong),
-                style.Text(key + ".line", line, TextRole.Small, AppTextTone.Secondary, lineLimit: 1),
+                style.Text(key + ".label", label.ToUpper(CultureInfo.CurrentCulture), TextRole.Caption1, AppTextTone.Secondary),
+                style.Text(key + ".line", line, TextRole.Body2Strong, lineLimit: 1),
             ],
         };
+        var row = new List<Element>
+        {
+            AppStyle.Glyph(key + ".symbol", symbol, AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
+            lines,
+        };
+        if (trailing is not null)
+            row.Add(trailing);
         return new ActionButton(key)
         {
             Style = "plain",
@@ -189,7 +208,7 @@ internal static class StudyBoardComponent
                     CornerRadius = CardRadius,
                     FillLight = AppColors.Card.Light,
                     FillDark = AppColors.Card.Dark,
-                    Children = trailing is null ? [lines] : [lines, trailing],
+                    Children = [.. row],
                 },
             ],
         };
@@ -203,9 +222,19 @@ internal static class StudyBoardComponent
             Alignment = "center",
             Children =
             [
-                AppStyle.Glyph(key + ".symbol", symbol, AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
-                style.Text(key + ".text", label, TextRole.SmallStrong, AppTextTone.Secondary),
+                AppStyle.Glyph(key + ".symbol", symbol, AppColors.Text, imageScale: AppStyle.SourceImageScale),
+                style.Text(key + ".text", label.ToUpper(CultureInfo.CurrentCulture), TextRole.SmallStrong),
             ],
+        };
+
+    // A caption over a value, as the focus cards label their resource and skill.
+    private static Element Captioned(AppStyle style, string key, string caption, params Element[] values) =>
+        new Surface(key)
+        {
+            Spacing = 2,
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
+            Children = [style.Text(key + ".caption", caption, TextRole.Caption1, AppTextTone.Secondary), .. values],
         };
 
     private static string? SkillTitle(NativeDashboardState state, string? skillId) =>
@@ -240,7 +269,7 @@ internal static class StudyBoardComponent
                 FlexibleWidth = true,
                 Children =
                 [
-                    FocusLabel(style, key + ".label", "list.bullet.clipboard", Text("Study_Guided")),
+                    FocusLabel(style, key + ".label", GuidedSymbol, Text("Study_Guided")),
                     new Spacer(key + ".top.spacer"),
                     .. PreviewButton(controller, state),
                 ],
@@ -250,23 +279,36 @@ internal static class StudyBoardComponent
         {
             case NativePhase.Ready:
                 var content = NativeStudyBoard.GuidedContent(state.Cards);
+                var resource = new List<Element>();
                 if (!content.ResourceTitles.IsDefaultOrEmpty)
-                    children.Add(style.Text(key + ".resource", ResourceLine(content.ResourceTitles, null),
-                        TextRole.Body1Strong, lineLimit: 2));
-                if (Combined(state, content.ResourceIds) is { } stats)
-                {
-                    children.Add(AppStyle.Bar(key + ".mastery", stats.Known, Math.Max(1, stats.Words), 6,
-                        completion: true, Format("Study_ResourceStats", stats.MasteryPercent, stats.Words)));
-                    children.Add(style.Text(key + ".mastery.text",
-                        Format("Study_ResourceStats", stats.MasteryPercent, stats.Words), TextRole.Small, AppTextTone.Secondary));
-                }
+                    resource.Add(style.Text(key + ".resource.title", content.ResourceTitles[0], TextRole.Body1Strong, lineLimit: 2));
+                if (content.ResourceTitles.Length > 1)
+                    resource.Add(style.Text(key + ".resource.more", Format("Study_MoreCount", content.ResourceTitles.Length - 1),
+                        TextRole.Small, AppTextTone.Secondary));
+                if (resource.Count > 0)
+                    children.Add(Captioned(style, key + ".resource",
+                        content.ResourceTitles.Length > 1
+                            ? Format("Study_ResourcesCombined", content.ResourceTitles.Length) : Text("Study_Resource"),
+                        [.. resource]));
+                var stats = Combined(state, content.ResourceIds);
                 var due = state.Cards.FirstOrDefault(card => card.Activity == SentenceStudio.Services.Progress.PlanActivityType.VocabularyReview)?.VocabDueCount
                     ?? state.Narrative?.VocabInsight?.ReviewCount;
+                if (stats is not null)
+                    children.Add(AppStyle.Bar(key + ".mastery", stats.Known, Math.Max(1, stats.Words), 6,
+                        completion: true, Format("Study_ResourceStats", stats.MasteryPercent, stats.Words)));
+                var measures = new List<string>();
+                if (stats is not null)
+                    measures.Add(Format("Study_ResourceStats", stats.MasteryPercent, stats.Words));
                 if (due is > 0)
-                    children.Add(style.Text(key + ".review", Format("Study_WordsInReview", due.Value),
-                        TextRole.Small, AppTextTone.Secondary));
+                    measures.Add(Format("Study_WordsInReview", due.Value));
+                if (measures.Count > 0)
+                    children.Add(style.Text(key + ".mastery.text", string.Join(" · ", measures), TextRole.Small, AppTextTone.Secondary));
                 if (SkillTitle(state, content.SkillId) is { } skill)
-                    children.Add(style.Text(key + ".skill", skill, TextRole.Small, AppTextTone.Secondary));
+                {
+                    children.Add(new Divider(key + ".divider"));
+                    children.Add(Captioned(style, key + ".skill", Text("Study_Skill"),
+                        style.Text(key + ".skill.title", skill, TextRole.Body2Strong)));
+                }
                 if (state.RefusedCard is { } refused)
                     children.Add(style.Alert(key + ".refused", Format(NativeText.CardRefused,
                         refused.TitleKey is { } refusedKey ? Text(refusedKey) : refused.Title), NativeMessageKind.Warning, compact: true));
@@ -327,7 +369,7 @@ internal static class StudyBoardComponent
             TintDark = AppColors.Success.Dark,
             AccessibilityText = Format("Study_PlanSteps", done, total),
         };
-        return Collapsed(controller, Prefix + ".guided.collapsed", Text("Study_Guided"),
+        return Collapsed(controller, Prefix + ".guided.collapsed", GuidedSymbol, Text("Study_Guided"),
             ResourceLine(content.ResourceTitles, SkillTitle(state, content.SkillId)), ring,
             NativeDashboardMode.TodaysPlan);
     }
@@ -343,7 +385,7 @@ internal static class StudyBoardComponent
     private static Surface SelfStudyExpanded(AppController controller, AppStyle style, NativeDashboardState state)
     {
         const string key = Prefix + ".self";
-        var children = new List<Element> { FocusLabel(style, key + ".label", "person.crop.circle", Text("Study_SelfStudy")) };
+        var children = new List<Element> { FocusLabel(style, key + ".label", SelfStudySymbol, Text("Study_SelfStudy")) };
         if (state.ChooseOwn is not { } choice)
         {
             children.Add(new Progress(key + ".loading") { Title = string.Empty, AccessibilityText = Text("Common_Loading") });
@@ -433,7 +475,7 @@ internal static class StudyBoardComponent
             .Where(option => selected.Contains(option.Id, StringComparer.Ordinal)).Select(option => option.Title).ToImmutableArray();
         var skill = SkillTitle(state, choice?.SelectedSkillId);
         var line = titles.IsEmpty && skill is null ? Text("Study_ChooseWhatToStudy") : ResourceLine(titles, skill);
-        return Collapsed(controller, Prefix + ".self.collapsed", Text("Study_SelfStudy"), line, null,
+        return Collapsed(controller, Prefix + ".self.collapsed", SelfStudySymbol, Text("Study_SelfStudy"), line, null,
             NativeDashboardMode.ChooseOwn);
     }
 
@@ -450,6 +492,7 @@ internal static class StudyBoardComponent
         var headerChildren = new List<Element>
         {
             style.Text(key + ".title", Text("Dashboard_Activities"), TextRole.Title3, heading: true),
+            new Spacer(key + ".header.spacer"),
         };
         if (guided && state.Phase == NativePhase.Ready && !state.Cards.IsDefaultOrEmpty)
         {
@@ -457,7 +500,6 @@ internal static class StudyBoardComponent
             headerChildren.Add(style.Text(key + ".remaining", remaining == 0
                 ? Text("Study_PlanComplete") : Format("Study_MinutesToGo", remaining), TextRole.Small, AppTextTone.Secondary));
         }
-        headerChildren.Add(new Spacer(key + ".header.spacer"));
         headerChildren.Add(FilterMenu(controller, focus));
         var children = new List<Element>
         {
@@ -526,7 +568,7 @@ internal static class StudyBoardComponent
         return new Menu(Prefix + ".activities.filter")
         {
             Title = on ? FilterTitle(current) : Text("Study_Filter"),
-            Symbol = on ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
+            Symbol = "line.3.horizontal.decrease",
             IconOnly = !on,
             AccessibilityText = $"{Text("Study_Filter")}, {FilterTitle(current)}",
             Children =
@@ -582,7 +624,14 @@ internal static class StudyBoardComponent
             && (mark is not null || state.Mode == NativeDashboardMode.ChooseOwn
                 ? DashboardChooseOwn.CanLaunch(tile.Route)
                 : AppController.CanLaunchOutsidePlan(tile.Route));
-        var top = new List<Element>();
+        // The icon at the top leading corner and, for a plan step, its ring across from it. The
+        // ring's number and fill say which step is next and which are done, so the tile carries
+        // no Next, Resume or Done words (the Captain, 2026-12-15).
+        var top = new List<Element>
+        {
+            AppStyle.Glyph(id + ".symbol", Symbol(tile.Route), AppColors.Text, size: 22),
+            new Spacer(id + ".top.spacer"),
+        };
         if (mark is not null)
             top.Add(new Gauge(id + ".ring")
             {
@@ -597,27 +646,6 @@ internal static class StudyBoardComponent
                 TintDark = AppColors.Success.Dark,
                 AccessibilityHidden = true,
             });
-        top.Add(new Spacer(id + ".top.spacer"));
-        if (mark is { IsNext: true })
-            top.Add(new Surface(id + ".next")
-            {
-                PaddingTop = 2,
-                PaddingBottom = 2,
-                PaddingLeading = 8,
-                PaddingTrailing = 8,
-                CornerRadius = style.Appearance.BootstrapRadius,
-                FillLight = AppColors.Primary.Light,
-                FillDark = AppColors.Primary.Dark,
-                Children = [style.Text(id + ".next.text", Text(mark.IsResume ? "Study_Resume" : "Study_Next"),
-                    TextRole.BadgeSmall, AppTextTone.OnPrimary)],
-            });
-        // A done step reads Done; any other step its planned minutes. (Not a conditional
-        // expression: a null StyledText would go through its implicit conversion to Element.)
-        Element? status = null;
-        if (mark is { IsDone: true })
-            status = style.Text(id + ".status", Text("Study_Done"), TextRole.Small, AppTextTone.Success);
-        else if (mark is not null)
-            status = style.Text(id + ".status", Format("Study_Minutes", mark.Card.EstimatedMinutes), TextRole.Small, AppTextTone.Secondary);
         var body = new List<Element>
         {
             new Surface(id + ".top")
@@ -628,11 +656,12 @@ internal static class StudyBoardComponent
                 MinHeight = 26,
                 Children = [.. top],
             },
-            AppStyle.Glyph(id + ".symbol", Symbol(tile.Route), AppColors.Text, size: 22),
-            style.Text(id + ".title", name, TextRole.Body2Strong, lineLimit: 2),
+            style.Text(id + ".title", name, mark is null ? TextRole.Body2 : TextRole.Body2Strong, lineLimit: 2),
         };
-        if (status is not null)
-            body.Add(status);
+        // A plan step not yet done shows its planned minutes. (An if, not a conditional
+        // expression: a null StyledText would go through its implicit conversion to Element.)
+        if (mark is { IsDone: false })
+            body.Add(style.Text(id + ".status", Format("Study_Minutes", mark.Card.EstimatedMinutes), TextRole.Small, AppTextTone.Secondary));
         var spoken = new List<string> { name };
         if (mark is not null)
         {
@@ -662,7 +691,7 @@ internal static class StudyBoardComponent
                     // One height for every tile, so a row lines up whether a tile carries a plan
                     // ring, a one-line or two-line name, and a status line or none.
                     FrameAlignment = "topLeading",
-                    MinHeight = Math.Ceiling(150 * Math.Max(1, style.TextScale)),
+                    MinHeight = Math.Ceiling(120 * Math.Max(1, style.TextScale)),
                     PaddingTop = 10,
                     PaddingBottom = 10,
                     PaddingLeading = 10,
