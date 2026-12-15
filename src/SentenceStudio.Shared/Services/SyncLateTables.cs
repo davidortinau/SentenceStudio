@@ -43,6 +43,10 @@ public static class SyncLateTables
             // Duplicate decisions: a new table, so a device that synced with an older app asks
             // again for the decisions made on the web or another device.
             ["VocabularyDuplicateDecision"] = "UserProfileId",
+            // Study dashboard redesign: new tables, so a device that synced with an older app
+            // asks again for the rows written on the web or another device.
+            ["SelfStudyRecent"] = "UserProfileId",
+            ["VocabularyStageChange"] = "UserProfileId",
             // Not late-joined: phase 3 rebuilt this table on SQLite to change ScenarioId, which
             // drops its tracking triggers. Listing it re-sends the owner's conversations once,
             // with their converted scenario links, the first time the device tracks it again.

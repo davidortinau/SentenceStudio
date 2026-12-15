@@ -178,6 +178,8 @@ public partial class LearningResourceRepository
 
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // Moving progress between copies is not learning: no stage change is recorded.
+        db.RecordsStageChanges = false;
         var undone = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear();
@@ -304,6 +306,8 @@ public partial class LearningResourceRepository
         var decisionId = SyncIds.VocabularyDuplicateDecision(userId, VocabularyDuplicateDecisionKind.Merged, termKey, copyIds);
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // Moving progress between copies is not learning: no stage change is recorded.
+        db.RecordsStageChanges = false;
         var result = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear();

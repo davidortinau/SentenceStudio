@@ -26,6 +26,7 @@ public sealed class SqliteMigrationApplicationTests
     private const string LookupMigration = "20261104153858_AddVocabularyLookup";
     private const string DuplicateDecisionMigration = "20261114203658_AddVocabularyDuplicateDecision";
     private const string LearningModeMigration = "20261114233928_AddUserProfileLearningMode";
+    private const string StudyDashboardMigration = "20261215180000_AddStudyDashboardTables";
 
     [Fact]
     public async Task FreshDatabase_AppliesEveryDiscoveredMigration()
@@ -869,9 +870,8 @@ public sealed class SqliteMigrationApplicationTests
 
         await using (var upgraded = CreateContext(scratch.ConnectionString))
         {
-            await upgraded.Database.MigrateAsync();
+            await upgraded.GetService<IMigrator>().MigrateAsync(LearningModeMigration);
             Assert.Equal(LearningModeMigration, (await upgraded.Database.GetAppliedMigrationsAsync()).Last());
-            Assert.False(upgraded.Database.HasPendingModelChanges());
             var profile = await upgraded.UserProfiles.SingleAsync();
             Assert.Equal(LearningMode.LearnerLed, profile.LearningMode);
             profile.LearningMode = LearningMode.PracticeLed;
@@ -895,6 +895,51 @@ public sealed class SqliteMigrationApplicationTests
         Assert.Equal("0", await Scalar(
             "SELECT count(*) FROM pragma_table_info('UserProfile') WHERE name = 'LearningMode'"));
         Assert.Equal("2", await Scalar("SELECT count(*) FROM \"UserProfile\""));
+    }
+
+    [Fact]
+    public async Task AddStudyDashboardTables_AddsEmptyTablesKeepsEveryRow_AndRecordsStageChanges()
+    {
+        using var scratch = new ScratchDatabase();
+        await using (var previous = CreateContext(scratch.ConnectionString))
+        {
+            await previous.Database.MigrateAsync(LearningModeMigration);
+            await previous.Database.ExecuteSqlRawAsync(
+                "INSERT INTO \"UserProfile\" (\"Id\", \"Name\", \"NativeLanguage\", \"TargetLanguage\", \"PreferredSessionMinutes\", \"VocabQuizShowTextWithPhoto\", \"CreatedAt\", \"LearningMode\") VALUES ('owner-a', 'A', 'English', 'Korean', 20, 0, '2026-11-01 00:00:00', 'LearnerLed')");
+        }
+
+        await using (var upgraded = CreateContext(scratch.ConnectionString))
+        {
+            await upgraded.Database.MigrateAsync();
+            Assert.Equal(StudyDashboardMigration, (await upgraded.Database.GetAppliedMigrationsAsync()).Last());
+            Assert.False(upgraded.Database.HasPendingModelChanges());
+            Assert.Empty(await upgraded.SelfStudyRecents.ToListAsync());
+            Assert.Empty(await upgraded.VocabularyStageChanges.ToListAsync());
+            Assert.Equal("A", (await upgraded.UserProfiles.SingleAsync()).Name);
+            // A first answer on a word records New to Learning, on the new table.
+            upgraded.VocabularyWords.Add(new VocabularyWord
+            {
+                Id = "word-a", UserProfileId = "owner-a", TargetLanguageTerm = "가", NativeLanguageTerm = "a",
+            });
+            upgraded.VocabularyProgresses.Add(new VocabularyProgress
+            {
+                Id = "progress-a", UserId = "owner-a", VocabularyWordId = "word-a", TotalAttempts = 1,
+            });
+            await upgraded.SaveChangesAsync();
+            var change = await upgraded.VocabularyStageChanges.SingleAsync();
+            Assert.Equal(("owner-a", VocabularyStage.New, VocabularyStage.Learning),
+                (change.UserProfileId, change.FromStage, change.ToStage));
+        }
+
+        await using (var downgraded = CreateContext(scratch.ConnectionString))
+            await downgraded.GetService<IMigrator>().MigrateAsync(LearningModeMigration);
+        await using var connection = new SqliteConnection(scratch.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT (SELECT count(*) FROM sqlite_master WHERE name IN ('SelfStudyRecent', 'VocabularyStageChange'))"
+            + " || ',' || (SELECT count(*) FROM \"UserProfile\") || ',' || (SELECT count(*) FROM \"VocabularyProgress\")";
+        Assert.Equal("0,1,1", Convert.ToString(await command.ExecuteScalarAsync()));
     }
 
     private static ApplicationDbContext CreateContext(string connectionString) =>

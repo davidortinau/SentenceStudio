@@ -477,6 +477,19 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<VocabularyDuplicateDecision>().Ignore(e => e.CopyIdList);
         modelBuilder.Entity<VocabularyDuplicateDecision>().HasIndex(nameof(VocabularyDuplicateDecision.UserProfileId), nameof(VocabularyDuplicateDecision.TermKey));
 
+        // Study dashboard (redesign 2026-12-15): the Self study combinations studied, one row per
+        // owner, language, resources and skill (SyncIds.SelfStudyRecent), and each change of a
+        // word's stage. Both owner-scoped and synced; word and resource IDs are plain references.
+        modelBuilder.Entity<SelfStudyRecent>().ToTable("SelfStudyRecent").HasKey(e => e.Id);
+        modelBuilder.Entity<SelfStudyRecent>().Property(e => e.Id).ValueGeneratedNever();
+        modelBuilder.Entity<SelfStudyRecent>().Ignore(e => e.ResourceIdList);
+        modelBuilder.Entity<SelfStudyRecent>().HasIndex(nameof(SelfStudyRecent.UserProfileId), nameof(SelfStudyRecent.LastStudiedAt));
+        modelBuilder.Entity<VocabularyStageChange>().ToTable("VocabularyStageChange").HasKey(e => e.Id);
+        modelBuilder.Entity<VocabularyStageChange>().Property(e => e.Id).ValueGeneratedNever();
+        modelBuilder.Entity<VocabularyStageChange>().Property(e => e.FromStage).HasConversion<string>();
+        modelBuilder.Entity<VocabularyStageChange>().Property(e => e.ToStage).HasConversion<string>();
+        modelBuilder.Entity<VocabularyStageChange>().HasIndex(nameof(VocabularyStageChange.UserProfileId), nameof(VocabularyStageChange.ChangedAt));
+
         // Ignore entities that shouldn't be in the database
         modelBuilder.Ignore<Reply>();
         modelBuilder.Ignore<GrammarNotes>();
@@ -535,5 +548,9 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<VocabularyLookup> VocabularyLookups => Set<VocabularyLookup>();
 
     public DbSet<VocabularyDuplicateDecision> VocabularyDuplicateDecisions => Set<VocabularyDuplicateDecision>();
+
+    public DbSet<SelfStudyRecent> SelfStudyRecents => Set<SelfStudyRecent>();
+
+    public DbSet<VocabularyStageChange> VocabularyStageChanges => Set<VocabularyStageChange>();
 
 }

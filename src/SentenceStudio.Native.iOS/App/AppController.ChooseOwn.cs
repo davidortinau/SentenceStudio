@@ -181,6 +181,7 @@ internal sealed partial class AppController
             MarkChooseOwnUnavailable();
             return;
         }
+        await _dashboard.RecordSelfStudyAsync(selection, _lifetime.Token);
         await StartQuizAsync(launch);
     }
 
@@ -199,6 +200,7 @@ internal sealed partial class AppController
             MarkChooseOwnUnavailable();
             return;
         }
+        await _dashboard.RecordSelfStudyAsync(selection, _lifetime.Token);
         StartActivity(launch);
     }
 

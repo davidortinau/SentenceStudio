@@ -76,8 +76,17 @@ internal static class StudyBoardComponent
                     Math.Round(vocab.SuccessRate7d * 100).ToString("F0", CultureInfo.CurrentCulture)),
                 TextRole.Small, AppTextTone.Secondary));
         }
+        // After any study today: what it changed. Before: what the plan holds.
         var right = new List<Element>();
-        if (state.Narrative?.VocabInsight is { } insight && (insight.NewCount > 0 || insight.ReviewCount > 0))
+        if (state.StudyToday is { HasStudied: true } today)
+        {
+            right.Add(style.Text(Prefix + ".today", Text("Study_Today"), TextRole.Small, AppTextTone.Secondary));
+            if (today.Known > 0)
+                right.Add(style.Text(Prefix + ".today.known", Format("Study_KnownToday", today.Known),
+                    TextRole.SmallStrong, AppTextTone.Success));
+            right.Add(style.Text(Prefix + ".today.moved", Format("Study_MovedUp", today.MovedUp), TextRole.SmallStrong));
+        }
+        else if (state.Narrative?.VocabInsight is { } insight && (insight.NewCount > 0 || insight.ReviewCount > 0))
             right.Add(style.Text(Prefix + ".today", Format("Study_PreviewCounts", insight.NewCount, insight.ReviewCount),
                 TextRole.Small, AppTextTone.Secondary));
         if (state.CurrentStreak > 0)
@@ -176,6 +185,115 @@ internal static class StudyBoardComponent
         var guided = state.Mode == NativeDashboardMode.TodaysPlan;
         yield return guided ? GuidedExpanded(controller, style, state) : GuidedCollapsed(controller, style, state);
         yield return guided ? SelfStudyCollapsed(controller, style, state) : SelfStudyExpanded(controller, style, state);
+        if (Recent(controller, style, state) is { } recent)
+            yield return recent;
+    }
+
+    // ---- Recent list --------------------------------------------------------------------------
+
+    /// <summary>
+    /// Up to three Self study combinations studied before in this language, last used first,
+    /// leaving out the current choice. A row's first resource leads; then "+N more", the skill
+    /// and when it was last used. Tapping one makes it the Self study choice.
+    /// </summary>
+    private static Element? Recent(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        const string key = Prefix + ".recent";
+        if (state.RecentSelfStudy.IsDefaultOrEmpty || state.ChooseOwn is not { } choice)
+            return null;
+        var current = choice.SelectedResourceIds.IsDefault ? [] : choice.SelectedResourceIds;
+        var resourceTitles = (choice.Resources.IsDefault ? [] : choice.Resources)
+            .ToDictionary(option => option.Id, option => option.Title, StringComparer.Ordinal);
+        var rows = new List<Element>();
+        foreach (var recent in state.RecentSelfStudy)
+        {
+            if (rows.Count == NativeDashboardPresenter.RecentShown)
+                break;
+            var isCurrent = recent.SkillId == choice.SelectedSkillId
+                && recent.ResourceIds.Order(StringComparer.Ordinal).SequenceEqual(current.Order(StringComparer.Ordinal));
+            if (isCurrent)
+                continue;
+            var titles = recent.ResourceIds.Where(resourceTitles.ContainsKey).Select(id => resourceTitles[id]).ToArray();
+            var skill = SkillTitle(state, recent.SkillId);
+            if (titles.Length == 0 && skill is null)
+                continue;
+            var parts = new List<string>();
+            if (titles.Length > 1)
+                parts.Add(Format("Study_MoreCount", titles.Length - 1));
+            if (titles.Length > 0 && skill is not null)
+                parts.Add(skill);
+            parts.Add(LastUsed(recent.LastStudiedAt));
+            var first = titles.Length > 0 ? titles[0] : skill!;
+            var id = $"{key}.row.{Uri.EscapeDataString(recent.Id)}";
+            var recentId = recent.Id;
+            if (rows.Count > 0)
+                rows.Add(new Divider(id + ".divider"));
+            rows.Add(new ActionButton(id)
+            {
+                Style = "plain",
+                IsEnabled = !controller.IsBusy,
+                FlexibleWidth = true,
+                MinHeight = LayoutMetrics.MinimumTouchHeight,
+                AccessibilityText = $"{first}, {string.Join(", ", parts)}",
+                Action = () => controller.SelectRecentSelfStudy(recentId),
+                Children =
+                [
+                    new Surface(id + ".lines")
+                    {
+                        Spacing = 2,
+                        FlexibleWidth = true,
+                        FrameAlignment = "leading",
+                        PaddingTop = 4,
+                        PaddingBottom = 4,
+                        Children =
+                        [
+                            style.Text(id + ".title", first, TextRole.Body2Strong, lineLimit: 1),
+                            style.Text(id + ".line", string.Join(" · ", parts), TextRole.Small, AppTextTone.Secondary, lineLimit: 1),
+                        ],
+                    },
+                ],
+            });
+        }
+        if (rows.Count == 0)
+            return null;
+        return new Surface(key)
+        {
+            Spacing = LayoutMetrics.ItemGap,
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
+            Children =
+            [
+                style.Text(key + ".label", Text("Study_Recent").ToUpper(CultureInfo.CurrentCulture),
+                    TextRole.Caption1, AppTextTone.Secondary, heading: true),
+                new Surface(key + ".card")
+                {
+                    Spacing = 4,
+                    FlexibleWidth = true,
+                    FrameAlignment = "leading",
+                    PaddingTop = 8,
+                    PaddingBottom = 8,
+                    PaddingLeading = LayoutMetrics.CardInset,
+                    PaddingTrailing = LayoutMetrics.CardInset,
+                    CornerRadius = CardRadius,
+                    FillLight = AppColors.Card.Light,
+                    FillDark = AppColors.Card.Dark,
+                    Children = [.. rows],
+                },
+            ],
+        };
+    }
+
+    // When a Recent combination was last used, on the learner's calendar.
+    private static string LastUsed(DateTime studiedUtc)
+    {
+        var days = DateTime.Now.Date.Subtract(studiedUtc.ToLocalTime().Date).Days;
+        return days switch
+        {
+            <= 0 => Text("Study_UsedToday"),
+            1 => Text("Study_UsedYesterday"),
+            < 7 => Format("Study_UsedDaysAgo", days),
+            _ => studiedUtc.ToLocalTime().ToString("d", CultureInfo.CurrentCulture),
+        };
     }
 
     private static Surface InUse(string key, Element[] children) => new(key)

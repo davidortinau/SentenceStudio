@@ -31,7 +31,8 @@ public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
                 services.GetRequiredService<IPlanCopyProvider>(),
                 services.GetRequiredService<ILogger<PlanService>>(),
                 services.GetService<ILlmPlanGenerator>());
-            return new NativePlanLease(scope, db, plan, date.UserLocalDate);
+            return new NativePlanLease(scope, db, plan, date.UserLocalDate,
+                DateTime.SpecifyKind(date.ToUtcMidnight(date.UserLocalDate), DateTimeKind.Utc));
         }
         catch
         {
@@ -53,11 +54,13 @@ public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
 }
 
 internal sealed class NativePlanLease(
-    IServiceScope scope, ApplicationDbContext db, PlanService plan, DateOnly localDate) : IDisposable
+    IServiceScope scope, ApplicationDbContext db, PlanService plan, DateOnly localDate, DateTime dayStartUtc) : IDisposable
 {
     public ApplicationDbContext Database => db;
     public IPlanService Service => plan;
     public DateOnly LocalDate => localDate;
+    /// <summary>The UTC instant the learner's local day began.</summary>
+    public DateTime DayStartUtc => dayStartUtc;
 
     public Task<TodaysPlanDto> GenerateNativeTodayAsync(CancellationToken cancellationToken) =>
         plan.GenerateNativeTodayAsync(cancellationToken);

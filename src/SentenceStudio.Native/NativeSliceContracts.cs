@@ -220,6 +220,16 @@ public sealed record NativeNumberContextStat(
 
 public sealed record NativeChooseOwnOption(string Id, string Title);
 
+/// <summary>Words newly Known today and words that moved up a stage today (Known ones included).</summary>
+public sealed record NativeStudyToday(int Known, int MovedUp)
+{
+    public bool HasStudied => MovedUp > 0;
+}
+
+/// <summary>A Self study combination studied before: its resources, its skill, and when it was last used.</summary>
+public sealed record NativeSelfStudyRecent(
+    string Id, ImmutableArray<string> ResourceIds, string? SkillId, DateTime LastStudiedAt);
+
 public sealed record NativeChooseOwnActivity(string Route, string LabelKey);
 
 public sealed record NativeChooseOwnState(
@@ -276,6 +286,10 @@ public sealed record NativeDashboardState(
     /// resources that the app supports, the current one included. One or none: no switcher.
     /// </summary>
     public ImmutableArray<string> StudyLanguages { get; init; } = [];
+    /// <summary>What today's study changed: null before a load reads it, or when it could not be read.</summary>
+    public NativeStudyToday? StudyToday { get; init; }
+    /// <summary>The Self study combinations studied in the current language, last used first.</summary>
+    public ImmutableArray<NativeSelfStudyRecent> RecentSelfStudy { get; init; } = [];
     /// <summary>
     /// What a Regenerate Plan did, to be shown once as a toast: the plan is the same as before,
     /// or it changed. Null for every other load.

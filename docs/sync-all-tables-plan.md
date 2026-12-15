@@ -565,6 +565,37 @@ API refuses uploads containing it.
 deletes and the deletion log cover `VocabularyLookup` like every synced table.
 
 
+## Study dashboard (2026-12-15)
+
+Captain, 2026-12-15, approving the Study dashboard redesign's schema change ("Recent
+combinations sync between devices"; "Moved up a stage today gets a stored record of stage
+changes"). Two new owner-scoped, synced tables (migration
+`20261215180000_AddStudyDashboardTables`, both providers hand-written). Neither has a foreign
+key: resource, skill and word IDs are plain references.
+
+**`SelfStudyRecent`.** `Id` (text), `UserProfileId` (owner), `Language` (the target language
+studied, trimmed), `ResourceIds` (distinct, trimmed, ordinal-sorted, joined with `,`; empty
+for a skill alone), `SkillId` (null for resources alone), `LastStudiedAt` and `CreatedAt` (UTC).
+Index: owner + `LastStudiedAt`. A row is written when an activity starts with the Self study
+choice, and its `LastStudiedAt` moves on each later start. One row per learner, language,
+resources and skill: the ID is
+`"ss:" + hex(first 16 bytes of SHA-256(UTF-8(owner U+001F language U+001F resources U+001F skill)))`,
+lower-case hex, skill empty when there is none (`SyncIds.SelfStudyRecent`). Test vectors
+(checked in `NativeStudyDayTests`): owner `owner-1`, `Korean`, resources `res-a`, `res-b` is
+`ss:32f5186a2dfb67f8bcde46776d36093b`; owner `owner-1`, `Korean`, skill `skill-1` alone is
+`ss:bd3f605abdbcbf07bc9ce9cdc7133edc`.
+
+**`VocabularyStageChange`.** `Id` (text, a new GUID), `UserProfileId` (owner),
+`VocabularyWordId`, `FromStage` and `ToStage` (`New`, `Learning` or `Known`, stored as the name),
+`ChangedAt` (UTC). Index: owner + `ChangedAt`. A word's stage is `Known` by
+`VocabularyKnownRule.IsKnown` in the learner's Learning mode, else `Learning` with any attempt,
+else `New`. Every EF save of a `VocabularyProgress` row that changes its stage writes one row
+(`ApplicationDbContext.StageChanges.cs`); the stage before is read from the database, since a
+row attached with `Update()` carries no original values. Rows CoreSync applies do not pass
+through EF, so the device (or the web) that made the change writes the row once and it syncs.
+Rows are never changed. The Study header counts a day's rows: a word moved up when the day
+left it at a higher stage than it started, and is newly Known when that stage is `Known`.
+
 ## Duplicate decisions (2026-11-14)
 
 Captain, 2026-11-14, approving the decision table in `docs/duplicate-merge-ai-plan.md`

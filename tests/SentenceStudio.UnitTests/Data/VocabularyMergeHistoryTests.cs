@@ -91,6 +91,30 @@ public class VocabularyMergeHistoryTests : IClassFixture<PlanGenerationTestFixtu
     }
 
     [Fact]
+    public async Task Merge_RecordsNoStageChange_BecauseMovingProgressIsNotLearning()
+    {
+        // Study dashboard redesign: a merge that gives the keeper a copy's Known progress must not
+        // show as words newly Known today.
+        var t = DateTime.UtcNow.AddDays(-10);
+        var keeper = SeedWord("물", "water");
+        var dup = SeedWord("물 ", "water (dup)");
+        SeedProgress(dup, UserA, Enumerable.Range(0, 10)
+            .Select(i => new Ctx(t.AddMinutes(i), Correct: true, InputMode: "Text")));
+        var before = StageChangeCount();
+
+        await MergeAsync(keeper, dup);
+
+        GetProgress(keeper, UserA).Should().NotBeNull();
+        StageChangeCount().Should().Be(before);
+    }
+
+    private int StageChangeCount()
+    {
+        using var scope = _fixture.ServiceProvider.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().VocabularyStageChanges.Count();
+    }
+
+    [Fact]
     public async Task Merge_ReParentsContexts_DoesNotCascadeDelete()
     {
         // Arrange — duplicate carries both active attempts and a passive exposure.

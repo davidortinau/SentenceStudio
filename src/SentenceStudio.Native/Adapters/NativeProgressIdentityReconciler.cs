@@ -146,12 +146,17 @@ internal sealed class NativeProgressIdentityReconciler(
         keeper.IsCompleted = local.IsCompleted || remote.IsCompleted;
     }
 
+    // Folding a row another device synced is not learning on this device: no stage change is
+    // recorded (the device that answered recorded it).
     private ApplicationDbContext OpenContext() => new(
         new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(new SqliteConnectionStringBuilder(connectionString)
             {
                 Pooling = false
-            }.ToString()).Options);
+            }.ToString()).Options)
+    {
+        RecordsStageChanges = false,
+    };
 
     private T? TryMaterialize<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(SyncItem item) where T : class, new()
     {

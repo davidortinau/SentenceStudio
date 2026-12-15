@@ -95,6 +95,7 @@ internal static class LatestCopyUploadMerge
     internal static readonly IReadOnlyList<(string Table, string OwnerColumn)> TouchedTables =
     [
         (NumberMasteryUploadMerge.Table, NumberMasteryUploadMerge.OwnerColumn),
+        (SelfStudyRecentUploadMerge.Table, SelfStudyRecentUploadMerge.OwnerColumn),
         (ActivitySessionUploadMerge.Table, ActivitySessionUploadMerge.OwnerColumn),
         (VocabularyLookupUploadMerge.Table, VocabularyLookupUploadMerge.OwnerColumn),
     ];

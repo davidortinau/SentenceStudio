@@ -176,6 +176,32 @@ public static class SyncIds
     }
 
     /// <summary>
+    /// One Recent row per learner, language, resources and skill (Study dashboard redesign).
+    /// "ss:" and the first 16 bytes, as lower-case hex, of the SHA-256 of the UTF-8 text
+    /// <c>owner U+001F language U+001F resources U+001F skill</c>, where resources is
+    /// <see cref="SelfStudyResourceIds"/> and skill is empty when there is none. Every client
+    /// must build it the same way.
+    /// </summary>
+    public static string SelfStudyRecent(
+        string userId, string language, IEnumerable<string> resourceIds, string? skillId)
+    {
+        Require(userId, nameof(userId));
+        Require(language, nameof(language));
+        var resources = SelfStudyResourceIds(resourceIds);
+        if (resources.Length == 0 && string.IsNullOrWhiteSpace(skillId))
+            throw new ArgumentException("A Recent row needs a resource or a skill.", nameof(resourceIds));
+        return HashedId("ss:", userId, language.Trim(), resources, skillId?.Trim() ?? string.Empty);
+    }
+
+    /// <summary>Resource IDs as a Recent row stores them: distinct, trimmed, ordinal-sorted, joined with ",".</summary>
+    public static string SelfStudyResourceIds(IEnumerable<string> resourceIds) =>
+        string.Join(',', resourceIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal));
+
+    /// <summary>
     /// <paramref name="prefix"/> and the first 16 bytes, as lower-case hex, of the SHA-256 of the
     /// UTF-8 text of <paramref name="parts"/> joined with U+001F.
     /// </summary>

@@ -2629,6 +2629,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // Moving progress between copies is not learning: no stage change is recorded.
+        db.RecordsStageChanges = false;
         // The ownership and sharing checks and every write run in one serializable transaction
         // (inside the execution strategy, which may run it again from a clean context), so a row
         // another learner adds meanwhile is never merged away or cascaded.

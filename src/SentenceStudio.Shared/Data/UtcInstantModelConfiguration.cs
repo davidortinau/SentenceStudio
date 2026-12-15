@@ -41,6 +41,8 @@ internal static class UtcInstantModelConfiguration
         typeof(NumberMasteryProgress),
         typeof(VocabularyLookup),
         typeof(VocabularyDuplicateDecision),
+        typeof(SelfStudyRecent),
+        typeof(VocabularyStageChange),
     ];
 
     internal static DateTime ToUtcInstant(DateTime value) => value.Kind switch

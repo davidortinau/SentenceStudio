@@ -25,6 +25,17 @@ internal sealed partial class AppController
         Publish();
     }
 
+    /// <summary>A Recent row: its combination becomes the Self study choice, with Self study in use.</summary>
+    internal void SelectRecentSelfStudy(string recentId)
+    {
+        if (_dashboard is not { } dashboard || IsBusy)
+            return;
+        StudyFilter = NativeStudyBoard.Effective(StudyFilter, NativeDashboardMode.ChooseOwn);
+        Dashboard = dashboard.SelectRecent(recentId);
+        Publish();
+        RefreshStudyResourceStats();
+    }
+
     internal void SetStudyFilter(NativeStudyFilter filter)
     {
         if (StudyFilter == filter)

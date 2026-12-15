@@ -28,7 +28,8 @@ public static class SyncRowOwners
             or "UserActivity" or "DiaryEntry" or "NumberAttempt" or "NumberMasteryProgress"
             or "WordAssociationScore" or "StreamHistory" or "ConversationMemoryState"
             or "SceneImage" or "ConversationScenario" or "ExampleSentence"
-            or "VocabularyLookup" or "VocabularyDuplicateDecision" => "UserProfileId",
+            or "VocabularyLookup" or "VocabularyDuplicateDecision"
+            or "SelfStudyRecent" or "VocabularyStageChange" => "UserProfileId",
         _ => null
     };
 
@@ -70,6 +71,8 @@ public static class SyncRowOwners
             "ExampleSentence" => DirectOwnersAsync<ExampleSentence>(db, ids, "UserProfileId", ct),
             "VocabularyLookup" => DirectOwnersAsync<VocabularyLookup>(db, ids, "UserProfileId", ct),
             "VocabularyDuplicateDecision" => DirectOwnersAsync<VocabularyDuplicateDecision>(db, ids, "UserProfileId", ct),
+            "SelfStudyRecent" => DirectOwnersAsync<SelfStudyRecent>(db, ids, "UserProfileId", ct),
+            "VocabularyStageChange" => DirectOwnersAsync<VocabularyStageChange>(db, ids, "UserProfileId", ct),
             "VocabularyProgress" => DirectOwnersAsync<VocabularyProgress>(db, ids, "UserId", ct),
             "ResourceVocabularyMapping" => MappingOwnersAsync(db, ids, ct),
             "VocabularyLearningContext" => ContextOwnersAsync(db, ids, ct),

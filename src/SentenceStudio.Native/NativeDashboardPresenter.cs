@@ -185,6 +185,7 @@ public sealed partial class NativeDashboardPresenter(
             if (!TryCurrentUser(out var currentOwner) || currentOwner != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
             await LoadNumberContextsAsync(lease.Database, owner, cancellationToken);
+            await LoadStudyDayAsync(lease.Database, owner, lease.DayStartUtc, cancellationToken);
             // The statistics show while the replacement plan is generated.
             SetState(new(NativePhase.Loading, HasPendingSync: pendingWrites.IsPending(owner)),
                 owner);
@@ -491,6 +492,7 @@ public sealed partial class NativeDashboardPresenter(
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
             await LoadNumberContextsAsync(lease.Database, owner, cancellationToken);
+            await LoadStudyDayAsync(lease.Database, owner, lease.DayStartUtc, cancellationToken);
             // Publish the statistics now: the source renders them as soon as they load,
             // while the plan (and its create-if-absent) is still loading.
             SetState(new(NativePhase.Loading, HasPendingSync: pendingSync), owner);
@@ -858,7 +860,9 @@ public sealed partial class NativeDashboardPresenter(
                 StudyLanguages = _studyLanguages,
                 ChooseOwn = _chooseOwn,
                 ResourceStats = _resourceStats,
-                ResourceStatsErrorKey = _resourceStatsErrorKey
+                ResourceStatsErrorKey = _resourceStatsErrorKey,
+                StudyToday = _studyToday,
+                RecentSelfStudy = _recentSelfStudy,
             };
         }
         _stateOwner = expectedOwner;
@@ -879,6 +883,9 @@ public sealed partial class NativeDashboardPresenter(
         _vocabErrorKey = null;
         _profileName = null;
         _targetLanguage = null;
+        _studyLanguages = [];
+        _studyToday = null;
+        _recentSelfStudy = [];
         _chooseOwn = null;
         _chooseOwnGeneration++;
         _resourceStats = _resourceStats.Clear();
