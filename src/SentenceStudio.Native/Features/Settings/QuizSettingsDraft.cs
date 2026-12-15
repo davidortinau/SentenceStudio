@@ -17,6 +17,7 @@ internal sealed record QuizSettingsDraft(
 {
     internal bool HideChoices { get; init; }
     internal int HideChoicesRevealDelayMs { get; init; }
+    internal bool HideReferenceTranslations { get; init; }
 
     internal static QuizSettingsDraft FromState(NativeQuizSettingsState state) =>
         new(state.Direction,
@@ -31,7 +32,8 @@ internal sealed record QuizSettingsDraft(
             state.VoiceOptions) 
         {
             HideChoices = state.HideChoicesUntilRevealed,
-            HideChoicesRevealDelayMs = state.HideChoicesRevealDelayMs
+            HideChoicesRevealDelayMs = state.HideChoicesRevealDelayMs,
+            HideReferenceTranslations = state.HideReferenceTranslationsUntilTapped
         };
 
     internal NativeQuizSettingsState ToState() =>
@@ -42,7 +44,8 @@ internal sealed record QuizSettingsDraft(
         {
             VoiceOptions = VoiceOptions,
             HideChoicesUntilRevealed = HideChoices,
-            HideChoicesRevealDelayMs = HideChoicesRevealDelayMs
+            HideChoicesRevealDelayMs = HideChoicesRevealDelayMs,
+            HideReferenceTranslationsUntilTapped = HideReferenceTranslations
         };
 
     internal QuizSettingsDraft WithValidModalities() =>
