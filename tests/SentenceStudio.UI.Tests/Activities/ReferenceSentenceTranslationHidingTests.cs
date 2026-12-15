@@ -17,7 +17,7 @@ namespace SentenceStudio.UI.Tests.Activities;
 public sealed class ReferenceSentenceTranslationHidingTests
 {
     // The preference's stored key, so this test reads it as the hosts store it.
-    private const string HideKey = "vocab_hide_reference_translations";
+    private const string HideKey = "vocab_quiz_hide_reference_translations";
 
     [Theory]
     [InlineData("en", "Show translation")]

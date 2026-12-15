@@ -11,7 +11,7 @@ namespace SentenceStudio.WebApp.Tests.Platform;
 /// <summary>
 /// The web quiz's Hide answer choices setting through the real singleton
 /// <see cref="WebPreferencesService"/> and its file: one server serves every learner, so one
-/// learner's choice must not change another's quiz (issue 791).
+/// learner's choice must not change another's quiz (issue 791) or word editor (issue 782).
 /// </summary>
 public sealed class WebPreferencesLearnerScopeTests : IDisposable
 {
@@ -87,6 +87,62 @@ public sealed class WebPreferencesLearnerScopeTests : IDisposable
 
         _circuit.Current = new CircuitUserState("user-a", LearnerA);
         Assert.True(prefs.HideChoicesUntilRevealed);
+    }
+
+    [Fact]
+    public void HideReferenceTranslations_IsKeptPerLearner_AndSurvivesReload()
+    {
+        var prefs = Quiz(Adapter());
+
+        SignIn(LearnerA);
+        prefs.HideReferenceTranslationsUntilTapped = true;
+
+        SignIn(LearnerB);
+        Assert.False(prefs.HideReferenceTranslationsUntilTapped);
+        prefs.HideReferenceTranslationsUntilTapped = false;
+
+        SignIn(LearnerA);
+        Assert.True(prefs.HideReferenceTranslationsUntilTapped);
+
+        var reloaded = Quiz(Adapter());
+        SignIn(LearnerA);
+        Assert.True(reloaded.HideReferenceTranslationsUntilTapped);
+        SignIn(LearnerB);
+        Assert.False(reloaded.HideReferenceTranslationsUntilTapped);
+    }
+
+    [Fact]
+    public void HideReferenceTranslations_WithNoLearner_IsNotSaved_AndReadsAsOff()
+    {
+        var log = new RecordingLogger();
+        var prefs = Quiz(new WebPreferencesService(_path, _http, _circuit, log));
+
+        SignIn(LearnerA);
+        prefs.HideReferenceTranslationsUntilTapped = true;
+
+        SignOut();
+        prefs.HideReferenceTranslationsUntilTapped = true;
+        Assert.False(prefs.HideReferenceTranslationsUntilTapped);
+        Assert.Contains(log.Warnings, w => w.StartsWith("WebPreferencesService.Set(", StringComparison.Ordinal));
+        Assert.Contains(log.Warnings, w => w.StartsWith("WebPreferencesService.Get(", StringComparison.Ordinal));
+
+        SignIn(LearnerB);
+        Assert.False(prefs.HideReferenceTranslationsUntilTapped);
+    }
+
+    [Fact]
+    public void HideReferenceTranslations_OnTheCircuit_IsKeptPerLearner()
+    {
+        var prefs = Quiz(Adapter());
+
+        _circuit.Current = new CircuitUserState("user-a", LearnerA);
+        prefs.HideReferenceTranslationsUntilTapped = true;
+
+        _circuit.Current = new CircuitUserState("user-b", LearnerB);
+        Assert.False(prefs.HideReferenceTranslationsUntilTapped);
+
+        _circuit.Current = new CircuitUserState("user-a", LearnerA);
+        Assert.True(prefs.HideReferenceTranslationsUntilTapped);
     }
 
     private WebPreferencesService Adapter() =>
