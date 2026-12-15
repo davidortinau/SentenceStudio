@@ -156,6 +156,7 @@ internal sealed partial class AndroidSliceShell
     /// <summary>Sign-out or owner change: nothing of the previous owner's Sam survives.</summary>
     private void ClearSamForAccountBoundary()
     {
+        ResetSettingsSyncForAccountBoundary();
         _samPlanRefreshPending = false;
         _samListOwner = null;
         _samLastKey = null;
