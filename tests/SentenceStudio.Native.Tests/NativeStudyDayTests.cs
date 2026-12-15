@@ -96,7 +96,7 @@ public sealed class NativeStudyDayTests
     }
 
     [Fact]
-    public async Task TheHeaderCountsOnlyTodaysChangesOfTheOwner()
+    public async Task TheHeaderCountsOnlyTodaysChangesOfTheOwnerInTheTargetLanguage()
     {
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(A);
@@ -107,13 +107,22 @@ public sealed class NativeStudyDayTests
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            // A German word of the same owner: not counted while studying Korean.
+            db.VocabularyWords.Add(new VocabularyWord
+            {
+                Id = "word-german", UserProfileId = A, TargetLanguageTerm = "der Kaffee",
+                NativeLanguageTerm = "coffee", Language = "German",
+            });
+            VocabularyStageChange Change(string id, string owner, string word, VocabularyStage from,
+                VocabularyStage to, DateTime at) => new()
+            {
+                Id = id, UserProfileId = owner, VocabularyWordId = word, FromStage = from, ToStage = to, ChangedAt = at,
+            };
             db.VocabularyStageChanges.AddRange(
-                new VocabularyStageChange { Id = "c1", UserProfileId = A, VocabularyWordId = "w1",
-                    FromStage = VocabularyStage.Learning, ToStage = VocabularyStage.Known, ChangedAt = dayStart.AddHours(1) },
-                new VocabularyStageChange { Id = "c2", UserProfileId = A, VocabularyWordId = "w2",
-                    FromStage = VocabularyStage.New, ToStage = VocabularyStage.Learning, ChangedAt = dayStart.AddMinutes(-1) },
-                new VocabularyStageChange { Id = "c3", UserProfileId = B, VocabularyWordId = "w3",
-                    FromStage = VocabularyStage.New, ToStage = VocabularyStage.Learning, ChangedAt = dayStart.AddHours(1) });
+                Change("c1", A, fixture.WordId(A, 0), VocabularyStage.Learning, VocabularyStage.Known, dayStart.AddHours(1)),
+                Change("c2", A, fixture.WordId(A, 1), VocabularyStage.New, VocabularyStage.Learning, dayStart.AddMinutes(-1)),
+                Change("c3", B, fixture.WordId(B, 0), VocabularyStage.New, VocabularyStage.Learning, dayStart.AddHours(1)),
+                Change("c4", A, "word-german", VocabularyStage.New, VocabularyStage.Learning, dayStart.AddHours(1)));
             await db.SaveChangesAsync();
         }
         fixture.Activate(A);

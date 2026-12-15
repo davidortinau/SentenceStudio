@@ -26,8 +26,11 @@ public sealed partial class NativeDashboardPresenter
             return;
         try
         {
+            // The target language's words only, like every other count (TargetLanguageScope).
+            var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken));
             var changes = await db.VocabularyStageChanges.AsNoTracking()
-                .Where(change => change.UserProfileId == owner && change.ChangedAt >= dayStartUtc)
+                .Where(change => change.UserProfileId == owner && change.ChangedAt >= dayStartUtc
+                    && words.Any(word => word.Id == change.VocabularyWordId && word.UserProfileId == owner))
                 .Select(change => new { change.VocabularyWordId, change.FromStage, change.ToStage, change.ChangedAt })
                 .ToListAsync(cancellationToken);
             // The owner may have changed while this read: another owner's counts are never kept.
