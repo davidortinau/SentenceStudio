@@ -28,10 +28,11 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
 
     private static readonly SpeechRegister[] Registers = Enum.GetValues<SpeechRegister>();
 
-    // Issue 846: beside the list (a regular width) the editor stays on the saved word; on a
-    // phone, or opened from the duplicate page, Save returns as before.
+    // Issue 846: beside the Vocabulary list (a regular width, not over the import results, not
+    // from the duplicate page) the editor stays on the saved word; elsewhere Save returns as before.
     private Task Save(AppVocabularyBrowser browser) =>
-        browser.SaveAsync(keepEditorOpen: controller.IsRegularWidth && !browser.WordFromDuplicates);
+        browser.SaveAsync(keepEditorOpen: SplitLayout.VocabularyEditorStaysAfterSave(
+            controller.IsRegularWidth, controller.ImportContent is not null, browser.WordFromDuplicates));
 
     // ByteImage keeps its picture while it is given the same array.
     private byte[]? _photoBytes;

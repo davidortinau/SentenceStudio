@@ -47,7 +47,7 @@ public sealed class VocabularyNewWordTests
 
         Assert.False(browser.IsFormOpen);
         // Issue 846: a saved word is a toast, not a row above the list.
-        Assert.Equal("VocabWordEdit_AddedSuccess", browser.ListState.Toast?.Key);
+        Assert.Equal("VocabWordEdit_AddedSuccess", SaveToastProbe.Toast(browser.ListState)?.Key);
         Assert.Null(browser.ListState.Feedback);
         var listed = Assert.Single(browser.ListState.Catalog.Words, word => word.TargetTerm == "바다");
         Assert.Equal(fixture.ResourceId(A), Assert.Single(listed.AssociatedResources).Id);

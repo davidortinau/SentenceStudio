@@ -103,7 +103,7 @@ public sealed class VocabularyExampleSentencesTests
         await browser.SaveAsync();
         Assert.False(browser.IsFormOpen);
         // Issue 846: a saved word is a toast, not a row above the list.
-        Assert.Equal("VocabWordEdit_UpdatedSuccess", browser.ListState.Toast?.Key);
+        Assert.Equal("VocabWordEdit_UpdatedSuccess", SaveToastProbe.Toast(browser.ListState)?.Key);
         Assert.Null(browser.ListState.Feedback);
     }
 

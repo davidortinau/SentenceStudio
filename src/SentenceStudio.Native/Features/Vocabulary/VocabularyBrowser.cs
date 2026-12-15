@@ -782,11 +782,13 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
                 _media.StopPlayback();
                 ResetExamples();
                 _creating = false;
-                var keep = keepEditorOpen && !string.IsNullOrWhiteSpace(savedId);
-                if (keep)
-                    await ReadSavedWordAsync(owner, savedId!);
-                else
+                var keep = keepEditorOpen && !string.IsNullOrWhiteSpace(savedId)
+                    && await ReadSavedWordAsync(owner, savedId!);
+                if (!keep)
                 {
+                    // Also when the saved word could not be read back: the editor's draft is
+                    // stale (an old timestamp, or no id after Add), so it closes and the word is
+                    // opened again from the list, which reads it fresh.
                     _formOpen = false;
                     _draft = null;
                     _detail = null;
@@ -827,8 +829,11 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
             await Guard(_cleanup.RescanDuplicatesAsync);
     }
 
-    /// <summary>The editor stays open on the word just saved: it reads the stored word again.</summary>
-    private async Task ReadSavedWordAsync(string owner, string id)
+    /// <summary>
+    /// The editor stays open on the word just saved: it reads the stored word again. False when
+    /// that read failed, so the caller closes the editor instead of leaving a stale draft.
+    /// </summary>
+    private async Task<bool> ReadSavedWordAsync(string owner, string id)
     {
         _selectedWordId = id;
         var generation = Interlocked.Increment(ref _formGeneration);
@@ -840,22 +845,34 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !_disposed)
         {
-            // The word is saved; only reading it back failed, which the editor says as such.
+            // The word is saved; only reading it back failed, which the list says as such.
             _logger.LogError(ex, "Native Vocabulary saved word reload failed.");
-            if (generation == Volatile.Read(ref _formGeneration))
-                _editErrorKey = "NativeVocabulary_WordLoadFailed";
-            return;
+            // An unconfirmed sync is the more important line; it stays.
+            if (!_feedbackWarning)
+            {
+                _feedback = _text("NativeVocabulary_WordLoadFailed");
+                _feedbackWarning = true;
+            }
+            return false;
         }
         if (generation != Volatile.Read(ref _formGeneration)
             || !_formOpen || _selectedWordId != id)
-            return;
-        _detail = detail;
-        _draft = detail?.Draft;
-        _photo = null;
+            return true;
         if (detail is null)
-            _editErrorKey = "VocabWordEdit_NotFound";
-        else if (!string.IsNullOrWhiteSpace(detail.Draft.MnemonicImageUri))
+        {
+            if (!_feedbackWarning)
+            {
+                _feedback = _text("VocabWordEdit_NotFound");
+                _feedbackWarning = true;
+            }
+            return false;
+        }
+        _detail = detail;
+        _draft = detail.Draft;
+        _photo = null;
+        if (!string.IsNullOrWhiteSpace(detail.Draft.MnemonicImageUri))
             _ = LoadPhotoPreviewAsync(owner, detail.Word.Id, detail.Draft.MnemonicImageUri);
+        return true;
     }
 
     /// <summary>The source and iOS message for each refused save.</summary>

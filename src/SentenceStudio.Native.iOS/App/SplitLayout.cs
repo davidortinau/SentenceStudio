@@ -110,6 +110,14 @@ internal static class SplitLayout
             _ => IsRegularWidth(isPhone, windowWidth),
         };
 
+    /// <summary>
+    /// A saved word's editor stays open only where the Vocabulary list is beside it: at a regular
+    /// width, not over the import results (Save returns to them) and not from the duplicate page
+    /// (Save returns to that page).
+    /// </summary>
+    internal static bool VocabularyEditorStaysAfterSave(bool regular, bool importOpen, bool fromDuplicates) =>
+        regular && !importOpen && !fromDuplicates;
+
     /// <summary>The window-width estimate of the horizontal size class; a phone is compact here.</summary>
     internal static bool IsRegularWidth(bool isPhone, double windowWidth) =>
         !isPhone && windowWidth >= RegularMinWidth;

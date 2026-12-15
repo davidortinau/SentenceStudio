@@ -127,4 +127,32 @@ public sealed class NativeSplitLayoutTests
     public void OnlyASmartResourceReadFromTheLibraryKeepsTheTabBar(bool creating, bool smartResource,
         bool fromStudy, bool expected) =>
         Assert.Equal(expected, SplitLayout.ResourceFormHidesTabBar(creating, smartResource, fromStudy));
+
+    // Issue 846: the editor stays on the saved word only beside the Vocabulary list. The import
+    // results (no list, no toast host) and the duplicate page are where Save returns, as before.
+    [Theory]
+    [InlineData(true, false, false, true)]   // iPad, Vocabulary list beside the editor
+    [InlineData(false, false, false, false)] // compact: the editor is a page over the list
+    [InlineData(true, true, false, false)]   // iPad, an imported word over the import results
+    [InlineData(true, false, true, false)]   // iPad, a copy opened from the duplicate page
+    [InlineData(true, true, true, false)]
+    public void VocabularyEditor_StaysAfterSaveOnlyBesideTheList(
+        bool regular, bool importOpen, bool fromDuplicates, bool expected) =>
+        Assert.Equal(expected,
+            SplitLayout.VocabularyEditorStaysAfterSave(regular, importOpen, fromDuplicates));
+
+    [Fact]
+    public void VocabularyWordEditor_AsksTheSameContextTheRootMountsItIn()
+    {
+        var component = File.ReadAllText(Path.Combine(
+            Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS",
+            "Views/Library/VocabularyWordComponent.cs"));
+
+        // The root mounts the editor over the import results exactly when ImportContent is open.
+        Assert.Contains("SplitLayout.VocabularyEditorStaysAfterSave(", component);
+        Assert.Contains("controller.ImportContent is not null", component);
+        Assert.Contains("browser.WordFromDuplicates", component);
+    }
+
+    private static string CurrentFile([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 }
