@@ -100,6 +100,7 @@ internal static class AppPalette
     {
         "center" => Alignment.Center,
         "trailing" => Alignment.Trailing,
+        "topLeading" => Alignment.TopLeading,
         _ => Alignment.Leading,
     };
 }

@@ -35,12 +35,11 @@ internal static class StudyBoardComponent
         var activities = ActivitiesCard(controller, style, state);
         if (style.ViewportWidth >= SideBySideWidth)
         {
-            yield return new Surface(Prefix + ".columns")
+            // The focus column and the Activities card start at the same top edge.
+            yield return new HStack(Prefix + ".columns")
             {
-                Axis = "horizontal",
-                Alignment = "top",
+                Alignment = VerticalAlignment.Top,
                 Spacing = LayoutMetrics.SectionGap,
-                FlexibleWidth = true,
                 Children =
                 [
                     new Surface(Prefix + ".focus")
@@ -612,10 +611,13 @@ internal static class StudyBoardComponent
                 Children = [style.Text(id + ".next.text", Text(mark.IsResume ? "Study_Resume" : "Study_Next"),
                     TextRole.BadgeSmall, AppTextTone.OnPrimary)],
             });
-        // A done step reads Done; any other step its planned minutes.
-        Element? status = mark is null ? null
-            : mark.IsDone ? style.Text(id + ".status", Text("Study_Done"), TextRole.Small, AppTextTone.Success)
-            : style.Text(id + ".status", Format("Study_Minutes", mark.Card.EstimatedMinutes), TextRole.Small, AppTextTone.Secondary);
+        // A done step reads Done; any other step its planned minutes. (Not a conditional
+        // expression: a null StyledText would go through its implicit conversion to Element.)
+        Element? status = null;
+        if (mark is { IsDone: true })
+            status = style.Text(id + ".status", Text("Study_Done"), TextRole.Small, AppTextTone.Success);
+        else if (mark is not null)
+            status = style.Text(id + ".status", Format("Study_Minutes", mark.Card.EstimatedMinutes), TextRole.Small, AppTextTone.Secondary);
         var body = new List<Element>
         {
             new Surface(id + ".top")
@@ -657,8 +659,10 @@ internal static class StudyBoardComponent
                 {
                     Spacing = 6,
                     FlexibleWidth = true,
-                    FrameAlignment = "leading",
-                    MinHeight = 112,
+                    // One height for every tile, so a row lines up whether a tile carries a plan
+                    // ring, a one-line or two-line name, and a status line or none.
+                    FrameAlignment = "topLeading",
+                    MinHeight = Math.Ceiling(150 * Math.Max(1, style.TextScale)),
                     PaddingTop = 10,
                     PaddingBottom = 10,
                     PaddingLeading = 10,
