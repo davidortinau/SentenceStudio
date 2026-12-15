@@ -130,6 +130,10 @@ public sealed class NativeInterruptedLoadTests
         fixture.Activate(NativeSliceFixture.UserA);
         var dashboard = fixture.Dashboard;
         await dashboard.LoadAsync();
+        // A refresh leaves a loaded board on screen (issue 847); one after a failed load shows
+        // the loading state, so the failure comes first.
+        fixture.Sync.DuringSynchronization = _ => throw new HttpRequestException("offline");
+        Assert.Equal(NativePhase.Error, (await dashboard.RefreshAsync()).Phase);
         // An action throws something the presenter does not handle while its load is running:
         // its own state is still "loading" when the head catches the failure.
         fixture.Sync.DuringSynchronization = _ => throw new NullReferenceException();
