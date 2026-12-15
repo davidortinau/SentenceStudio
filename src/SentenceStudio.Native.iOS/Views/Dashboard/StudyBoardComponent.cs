@@ -137,10 +137,11 @@ internal static class StudyBoardComponent
     }
 
     // The language heading; with more than one language to study it is a menu that switches.
+    // Large title, as in the design: it heads the whole board.
     private static Element Language(AppController controller, AppStyle style, NativeDashboardState state)
     {
         var current = state.TargetLanguage ?? string.Empty;
-        var heading = style.Text(Prefix + ".language", current, TextRole.Title2, heading: true);
+        var heading = style.Text(Prefix + ".language", current, TextRole.LargeTitle, heading: true);
         if (state.StudyLanguages.Length < 2)
             return heading;
         return new Menu(Prefix + ".language.menu")
