@@ -109,15 +109,21 @@ result and stop; the Captain will read them.
 3. **Fix the cause**, with a regression test that fails before the fix and passes after it.
    Keep the change as small as the cause allows; "How wide to go" says what else belongs in
    it and what becomes a task for later. Match the surrounding code.
-4. **Check it.** Run the focused tests, then the test project the change belongs to. Review
-   your own diff as a reviewer would before you push, and fix what you find.
+4. **Check it.** Run the focused tests, then the test project the change belongs to. Run the
+   app where the change needs it ("Running the app"). Then, before you push, write the pull
+   request's description to a file and run `scripts/session-review.sh <that file>`: a fresh
+   reader with the GitHub reviewer's rubric reads your whole change, the description and your
+   runs, and prints its findings. Fix every must-fix item it finds, and run it again after
+   your last change to `src/`: the review counts only for the `src/` you push.
 5. **Open a pull request** against `main` (see below) and comment on the issue with what you
    found and the pull request's address.
 6. **Finish.** Do not wait for the checks (see "The checks").
 
 **Time.** Most fixes take 10 to 15 minutes (Captain, 2026-11-19), and one that takes longer is
-probably going wrong or doing something unneeded. Read the clock as you go. At 15 minutes, if
-you are not about to push, stop: push what you have with what is left, or end with
+probably going wrong or doing something unneeded. A change that needs the app run on two
+clients may take 20 (Captain, 2026-12-15: a pull request whose runs were missing came back
+from the reviewer as "Fix first" and cost a whole pass more than the runs). Read the clock as
+you go. At 15 minutes (or 20), if you are not about to push, stop: push what you have with what is left, or end with
 `RESULT: diagnosed` or `RESULT: stuck` and say what is taking the time. The session is stopped
 at 30 minutes, whatever it is doing.
 
@@ -500,6 +506,23 @@ minutes.
   needs what this stack does not have (below): say which.
 - Either way, say so in the pull request in one line: "App run: yes, <where, what you saw>" or
   "App run: no, <why not>". The reviewer reads that line against the cases it asks for.
+- **Which runs a change needs** is in `docs/app-run-acceptance.md`: in short, a change under
+  `src/SentenceStudio.Native.iOS/` needs iOS, under `src/SentenceStudio.Native.Android/`
+  Android, under `src/SentenceStudio.Native/` both, under `src/SentenceStudio.UI/` or
+  `src/SentenceStudio.WebApp/` the browser, and a change to `AppResources` needs each of those
+  in Korean too (all three when the text is the only change).
+- **The runner checks it.** The session scripts record each screenshot you take, with the
+  tree of `src/` that was built, in `session-runs.jsonl` in your worktree's git folder; your
+  self-review is recorded there too. When you end with a pull request, the runner reads that
+  record against the pull request's head (`scripts/admin-feedback-runs.py`): a run counts only
+  when it was of exactly the `src/` you pushed. If a run, a Korean run or a clean self-review
+  is missing, it sends you back once, in this same session, with the list: do what it names,
+  put the screenshots under "Evidence", bring "App run:" up to date, commit and push. What
+  is still missing then is said on the pull request, where the reviewer reads it.
+- **A run you cannot make** (the case needs what this stack lacks, below) is recorded as a
+  skip with its reason: `scripts/session-runs.sh skip <ios|android|web> "<reason>"`. It counts
+  as that client's run, and the reason is said in "App run:" too. Never record a skip for a
+  run you could make.
 
 ### The stack, and iOS
 
