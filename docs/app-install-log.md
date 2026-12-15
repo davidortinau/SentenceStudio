@@ -66,3 +66,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-15 16:08 UTC (10:08 AM CST Dec 15) `0796e459cee9adf834c2c7c41d05df003cd8936d` Merge remote-tracking branch 'origin/main' into study-redesign (phone `Duotopia`)
 - 2026-12-15 16:38 UTC (10:38 AM CST Dec 15) `7b5a1347d6da120ffb530f62a9ab519dc4ffaac1` Study board: match the design's layout (phone `Duotopia`)
 - 2026-12-15 19:25 UTC (1:25 PM CST Dec 15) `799b33009d7dd3aadd3441f4be497ffc8750120d` Deploy log: 4c49013a to production (phone `Duotopia`)
+- 2026-12-15 23:31 UTC (5:31 PM CST Dec 15) `aa3e6dc8b37ebac0a204cd5e0833f4833fad44ee` Android Sync now: a timed-out sync ends the Syncing state (phone `Duotopia`)
