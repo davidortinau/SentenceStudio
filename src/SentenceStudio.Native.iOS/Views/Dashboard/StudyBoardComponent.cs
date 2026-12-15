@@ -66,10 +66,7 @@ internal static class StudyBoardComponent
     // Header: the language, a one-line progress summary, and today's summary on the right.
     private static Surface Header(AppController controller, AppStyle style, NativeDashboardState state)
     {
-        var left = new List<Element>
-        {
-            style.Text(Prefix + ".language", state.TargetLanguage ?? string.Empty, TextRole.Title2, heading: true),
-        };
+        var left = new List<Element> { Language(controller, style, state) };
         if (state.VocabSummary is { } vocab)
         {
             var total = vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known;
@@ -125,6 +122,48 @@ internal static class StudyBoardComponent
                     FillLight = right.Count == 0 ? string.Empty : AppColors.Card.Light,
                     FillDark = right.Count == 0 ? string.Empty : AppColors.Card.Dark,
                     Children = [.. right],
+                },
+            ],
+        };
+    }
+
+    // The language heading; with more than one language to study it is a menu that switches.
+    private static Element Language(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        var current = state.TargetLanguage ?? string.Empty;
+        var heading = style.Text(Prefix + ".language", current, TextRole.Title2, heading: true);
+        if (state.StudyLanguages.Length < 2)
+            return heading;
+        return new Menu(Prefix + ".language.menu")
+        {
+            Title = current,
+            IsEnabled = !controller.IsBusy,
+            AccessibilityText = $"{current}, {Text("Study_SwitchLanguage")}",
+            Label =
+            [
+                new HStack(Prefix + ".language.label")
+                {
+                    Spacing = 6,
+                    Children =
+                    [
+                        heading,
+                        AppStyle.Glyph(Prefix + ".language.chevron", "chevron.down", AppColors.Text, size: 14),
+                    ],
+                },
+            ],
+            Children =
+            [
+                new Picker(Prefix + ".language.picker")
+                {
+                    Title = Text("Study_SwitchLanguage"),
+                    Style = "inline",
+                    Selection = current,
+                    Options = [.. state.StudyLanguages.Select(language => new PickerOption
+                    {
+                        Value = language,
+                        Title = language,
+                    })],
+                    Changed = controller.SwitchStudyLanguage,
                 },
             ],
         };
@@ -477,6 +516,89 @@ internal static class StudyBoardComponent
         var line = titles.IsEmpty && skill is null ? Text("Study_ChooseWhatToStudy") : ResourceLine(titles, skill);
         return Collapsed(controller, Prefix + ".self.collapsed", SelfStudySymbol, Text("Study_SelfStudy"), line, null,
             NativeDashboardMode.ChooseOwn);
+    }
+
+    // ---- Video Watching picker ----------------------------------------------------------------
+
+    /// <summary>
+    /// The learner's recently added videos, newest first, when the focus's content holds no
+    /// video. A row starts Video Watching with that video.
+    /// </summary>
+    internal static Element VideoPickerPage(AppController controller)
+    {
+        const string key = Prefix + ".video";
+        var style = controller.Style;
+        var videos = controller.VideoPicker is { IsDefault: false } listed ? listed : [];
+        var rows = new List<Element>();
+        if (videos.IsEmpty)
+            rows.Add(style.Text(key + ".empty", Text("Study_NoVideos"), TextRole.Body2, AppTextTone.Secondary));
+        foreach (var video in videos)
+        {
+            var id = $"{key}.option.{Uri.EscapeDataString(video.ResourceId)}";
+            var added = Format("Study_VideoAdded", video.AddedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture));
+            var resourceId = video.ResourceId;
+            rows.Add(new ActionButton(id)
+            {
+                Style = "plain",
+                FlexibleWidth = true,
+                MinHeight = LayoutMetrics.MinimumTouchHeight,
+                AccessibilityText = $"{video.Title}, {added}",
+                Action = () => controller.PickVideo(resourceId),
+                Children =
+                [
+                    new Surface(id + ".row")
+                    {
+                        Axis = "horizontal",
+                        Alignment = "center",
+                        Spacing = LayoutMetrics.ItemGap,
+                        FlexibleWidth = true,
+                        Children =
+                        [
+                            AppStyle.Glyph(id + ".symbol", "play.rectangle", AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
+                            new Surface(id + ".lines")
+                            {
+                                Spacing = 2,
+                                FlexibleWidth = true,
+                                FrameAlignment = "leading",
+                                Children =
+                                [
+                                    style.Text(id + ".title", video.Title, TextRole.Body2Strong, lineLimit: 2),
+                                    style.Text(id + ".added", added, TextRole.Small, AppTextTone.Secondary),
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            });
+        }
+        return new Toolbar(key + ".toolbar")
+        {
+            Children =
+            [
+                new Form(key + ".screen")
+                {
+                    Title = Text("Study_ChooseVideo"),
+                    TitleDisplayMode = "inline",
+                    BackgroundLight = AppColors.Page.Light,
+                    BackgroundDark = AppColors.Page.Dark,
+                    RowBackgroundLight = AppColors.Page.Light,
+                    RowBackgroundDark = AppColors.Page.Dark,
+                    Children = [new Section(key + ".rows") { Children = [.. rows] }],
+                },
+                new ToolbarItem(key + ".cancel.item")
+                {
+                    Placement = "cancellationAction",
+                    Children =
+                    [
+                        new ActionButton(key + ".cancel")
+                        {
+                            Title = Text("Common_Cancel"),
+                            Action = controller.DismissVideoPicker,
+                        },
+                    ],
+                },
+            ],
+        };
     }
 
     // ---- Activities card ----------------------------------------------------------------------

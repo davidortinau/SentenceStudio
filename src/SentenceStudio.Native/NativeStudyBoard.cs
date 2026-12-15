@@ -204,5 +204,25 @@ public static class NativeStudyBoard
             ? SelfStudyPrefix + today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
             : "TodaysPlan";
 
+    /// <summary>
+    /// The languages the Study header offers, in the app's own order: the current target
+    /// language, the profile's other target languages (comma-separated) and the languages of
+    /// the owner's resources, each only when the app supports it.
+    /// </summary>
+    public static ImmutableArray<string> Languages(
+        string? current, string? profileLanguages, IEnumerable<string> resourceLanguages)
+    {
+        var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(current))
+            wanted.Add(current.Trim());
+        foreach (var language in (profileLanguages ?? string.Empty).Split(',',
+                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            wanted.Add(language);
+        foreach (var language in resourceLanguages)
+            if (!string.IsNullOrWhiteSpace(language))
+                wanted.Add(language.Trim());
+        return [.. NativeOnboardingOptions.TargetLanguages.Where(wanted.Contains)];
+    }
+
     private const string SelfStudyPrefix = "ChooseOwn@";
 }

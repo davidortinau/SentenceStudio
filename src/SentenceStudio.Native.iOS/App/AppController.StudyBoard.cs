@@ -1,5 +1,9 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Data;
+using SentenceStudio.Native.Features.Profile;
+using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.iOS.App;
 
@@ -45,14 +49,20 @@ internal sealed partial class AppController
             Run(() => OpenOpenPracticeAsync(route));
             return;
         }
-        if (Dashboard.Mode == NativeDashboardMode.ChooseOwn)
-        {
-            LaunchChooseOwnActivity(route);
-            return;
-        }
-        if (NativeStudyBoard.Marks(Dashboard.Cards).TryGetValue(route, out var mark))
+        var guided = Dashboard.Mode != NativeDashboardMode.ChooseOwn;
+        if (guided && NativeStudyBoard.Marks(Dashboard.Cards).TryGetValue(route, out var mark))
         {
             OpenPlanCard(mark.Card.Id);
+            return;
+        }
+        if (route == NativeActivityCatalog.VideoWatching)
+        {
+            Run(OpenVideoAsync);
+            return;
+        }
+        if (!guided)
+        {
+            LaunchChooseOwnActivity(route);
             return;
         }
         if (route == NativeStudyBoard.QuizRoute)
@@ -62,13 +72,73 @@ internal sealed partial class AppController
     }
 
     /// <summary>
-    /// Whether a tile can start outside today's plan: Video Watching opens only as a plan step
-    /// until it can pick a video of its own.
+    /// Whether a tile can start outside today's plan. Video Watching can: it opens the focus's
+    /// video, or lets the learner pick one (<see cref="NativeVideoChooser"/>).
     /// </summary>
     internal static bool CanLaunchOutsidePlan(string route) =>
-        route == NativeStudyBoard.QuizRoute
+        route is NativeStudyBoard.QuizRoute or NativeActivityCatalog.VideoWatching
         || NativeActivityCatalog.ForRoute(route) is { PlanOnly: false }
         && ActivityPages.SupportsRoute(route);
+
+    /// <summary>
+    /// The recently added videos offered when the focus's content holds no video; null while
+    /// the picker is closed, empty when the learner has no videos.
+    /// </summary>
+    internal ImmutableArray<NativeVideoOption>? VideoPicker { get; private set; }
+
+    private async Task OpenVideoAsync()
+    {
+        if (_services is null
+            || !_services.Provider.GetRequiredService<NativeActivityOwner>().TryCurrent(out var userId))
+            return;
+        // The chooser opens only the owner's own videos, so the ids are a preference, not a grant.
+        var preferred = Dashboard.Mode == NativeDashboardMode.ChooseOwn
+            ? Dashboard.ChooseOwn?.SelectedResourceIds ?? []
+            : NativeStudyBoard.GuidedContent(Dashboard.Cards).ResourceIds;
+        var choice = await _services.Provider.GetRequiredService<NativeVideoChooser>()
+            .ChooseAsync(userId, preferred.IsDefault ? [] : preferred, _lifetime.Token);
+        if (choice is null)
+        {
+            GuidedLaunchErrorKey = "Study_LaunchUnavailable";
+            return;
+        }
+        if (choice.Launch is { } launch)
+        {
+            StartActivity(launch);
+            return;
+        }
+        VideoPicker = choice.Recent;
+    }
+
+    internal void PickVideo(string resourceId)
+    {
+        if (_services is null || VideoPicker is null)
+            return;
+        VideoPicker = null;
+        Publish();
+        Run(async () =>
+        {
+            if (_services is null
+                || !_services.Provider.GetRequiredService<NativeActivityOwner>().TryCurrent(out var userId))
+                return;
+            var launch = await _services.Provider.GetRequiredService<NativeVideoChooser>()
+                .FromVideoAsync(userId, resourceId, _lifetime.Token);
+            if (launch is null)
+            {
+                GuidedLaunchErrorKey = "Study_LaunchUnavailable";
+                return;
+            }
+            StartActivity(launch);
+        });
+    }
+
+    internal void DismissVideoPicker()
+    {
+        if (VideoPicker is null)
+            return;
+        VideoPicker = null;
+        Publish();
+    }
 
     private async Task OpenOpenPracticeAsync(string route)
     {
@@ -167,5 +237,46 @@ internal sealed partial class AppController
         catch (OperationCanceledException) when (_disposed)
         {
         }
+    }
+}
+
+// The Study header's language switcher.
+internal sealed partial class AppController
+{
+    /// <summary>
+    /// Makes <paramref name="language"/> the learner's target language through the same save as
+    /// the Settings profile page (the server first, then this device), then reloads Study.
+    /// </summary>
+    internal void SwitchStudyLanguage(string language)
+    {
+        if (_services is null || IsBusy || _dashboard is not { } dashboard
+            || string.Equals(Dashboard.TargetLanguage, language, StringComparison.OrdinalIgnoreCase)
+            || !Dashboard.StudyLanguages.Contains(language))
+            return;
+        var scope = _services.Provider.GetRequiredService<DeviceUserScopeProvider>();
+        if (ShellOwner is not { } owner || !scope.TryGetUserProfileId(out var active)
+            || !string.Equals(owner, active, StringComparison.Ordinal))
+        {
+            _logger?.LogWarning("Study language switch refused an absent or untrusted owner.");
+            return;
+        }
+        GuidedLaunchErrorKey = null;
+        Run(async () =>
+        {
+            using var profile = new ProfileCoordinator(
+                _services.Provider.GetRequiredService<UserProfileRepository>(), scope,
+                _services.Provider.GetRequiredService<ILogger<ProfileCoordinator>>(),
+                _services.Provider.GetRequiredService<INativeProfileRemoteStore>());
+            var saved = await profile.OpenAsync(owner, _lifetime.Token)
+                && profile.SetTargetLanguage(language)
+                && await profile.SaveAsync(_lifetime.Token);
+            if (!saved)
+            {
+                GuidedLaunchErrorKey = "Study_LanguageUnavailable";
+                return;
+            }
+            await RefreshProfileSummaryAsync();
+            Dashboard = await dashboard.LoadAsync(_lifetime.Token);
+        });
     }
 }

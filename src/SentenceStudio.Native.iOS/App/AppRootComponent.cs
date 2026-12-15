@@ -308,9 +308,9 @@ internal sealed class AppRootComponent : Component, IDisposable
         var shown = page is null ? 0 : child is null ? 1 : 2;
         return new NavigationStack("native.study.stack")
         {
-            Children = [ChooseOwnSheet(_controller.Style.MessageToast("native.dashboard.toast",
+            Children = [VideoSheet(ChooseOwnSheet(_controller.Style.MessageToast("native.dashboard.toast",
                 _controller.DashboardPlanToast, _controller.CloseDashboardPlanToast,
-                StudyToolbar(DashboardSections.Page(_controller, title))))],
+                StudyToolbar(DashboardSections.Page(_controller, title)))))],
             Path = page is null ? [] : child is null ? [page] : [page, child],
             // A refused pop (a save failure keeps the quiz open) keeps the page in the path,
             // and the next render shows it again.
@@ -384,6 +384,23 @@ internal sealed class AppRootComponent : Component, IDisposable
         {
             if (!DismissReason.ByApp(reason))
                 _controller.DismissChooseOwnSelector();
+        },
+        Children = [dashboard],
+    };
+
+    // The Video Watching tile's picker of recently added videos, when the focus holds no video.
+    private Sheet VideoSheet(Element dashboard) => new("native.study.video.sheet")
+    {
+        Destination = _controller.VideoPicker is null ? null
+            : new NavigationStack("native.study.video.sheet.stack")
+            {
+                Children = [StudyBoardComponent.VideoPickerPage(_controller)],
+            },
+        Detents = "large",
+        Dismissed = reason =>
+        {
+            if (!DismissReason.ByApp(reason))
+                _controller.DismissVideoPicker();
         },
         Children = [dashboard],
     };

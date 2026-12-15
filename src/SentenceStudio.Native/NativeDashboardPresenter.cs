@@ -40,6 +40,7 @@ public sealed partial class NativeDashboardPresenter(
     private string? _vocabErrorKey;
     private string? _profileName;
     private string? _targetLanguage;
+    private ImmutableArray<string> _studyLanguages = [];
     private NativeChooseOwnState? _chooseOwn;
     private long _chooseOwnGeneration;
     private DateOnly? _localDate;
@@ -711,6 +712,30 @@ public sealed partial class NativeDashboardPresenter(
         }
     }
 
+    // The languages of the owner's resources, for the Study header's language switcher. A failed
+    // read offers only the profile's languages rather than failing the load.
+    private async Task<IReadOnlyList<string>> ResourceLanguagesAsync(
+        ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await db.LearningResources.AsNoTracking()
+                .Where(resource => resource.UserProfileId == owner && resource.Language != null)
+                .Select(resource => resource.Language!)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Native dashboard resource languages could not be read.");
+            return [];
+        }
+    }
+
     private async Task LoadNumberContextsAsync(
         ApplicationDbContext db, string owner, CancellationToken cancellationToken)
     {
@@ -720,11 +745,13 @@ public sealed partial class NativeDashboardPresenter(
         {
             var owned = await db.UserProfiles.AsNoTracking()
                 .Where(profile => profile.Id == owner)
-                .Select(profile => new { profile.TargetLanguage, profile.Name })
+                .Select(profile => new { profile.TargetLanguage, profile.TargetLanguages, profile.Name })
                 .SingleOrDefaultAsync(cancellationToken);
             // Read on every load so a rename shows in the welcome heading.
             _profileName = owned?.Name;
             _targetLanguage = owned?.TargetLanguage;
+            _studyLanguages = NativeStudyBoard.Languages(owned?.TargetLanguage, owned?.TargetLanguages,
+                await ResourceLanguagesAsync(db, owner, cancellationToken));
             _numbersApplicable = string.Equals(
                 owned?.TargetLanguage, "Korean", StringComparison.OrdinalIgnoreCase);
             if (!_numbersApplicable)
@@ -828,6 +855,7 @@ public sealed partial class NativeDashboardPresenter(
                 VocabErrorKey = value.VocabSummary is null ? _vocabErrorKey : null,
                 ProfileName = _profileName,
                 TargetLanguage = _targetLanguage,
+                StudyLanguages = _studyLanguages,
                 ChooseOwn = _chooseOwn,
                 ResourceStats = _resourceStats,
                 ResourceStatsErrorKey = _resourceStatsErrorKey

@@ -272,6 +272,11 @@ public sealed record NativeDashboardState(
     /// <summary>The language the owner studies, read on every load (the Study header names it).</summary>
     public string? TargetLanguage { get; init; }
     /// <summary>
+    /// The languages the Study header can switch to: the profile's and those of the owner's
+    /// resources that the app supports, the current one included. One or none: no switcher.
+    /// </summary>
+    public ImmutableArray<string> StudyLanguages { get; init; } = [];
+    /// <summary>
     /// What a Regenerate Plan did, to be shown once as a toast: the plan is the same as before,
     /// or it changed. Null for every other load.
     /// </summary>
