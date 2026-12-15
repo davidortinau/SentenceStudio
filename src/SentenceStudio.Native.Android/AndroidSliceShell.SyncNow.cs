@@ -31,7 +31,8 @@ internal sealed partial class AndroidSliceShell
             {
                 outcome = await monitor.SyncNowAsync(cancellationToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // A timeout's cancellation too, or the row would say "Syncing" until restart.
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Never the message: a provider's text can carry request details.
                 global::Android.Util.Log.Warn("SentenceStudio.Native",
