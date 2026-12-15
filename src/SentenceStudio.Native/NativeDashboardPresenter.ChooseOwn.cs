@@ -177,10 +177,12 @@ public sealed partial class NativeDashboardPresenter
         var stamp = userScope.CaptureStamp();
         try
         {
-            var ownedResources = await resources.GetAllResourcesLightweightAsync(
-                userProfileId: owner);
+            // Self study offers the target language's resources and skills only
+            // (TargetLanguageScope); a saved choice from another language is reconciled away below.
+            var ownedResources = await resources.GetResourcesInTargetLanguageAsync(
+                owner, cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var ownedSkills = await skills.ListAsync(owner);
+            var ownedSkills = await skills.ListInTargetLanguageAsync(owner, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (generation != Volatile.Read(ref _chooseOwnGeneration)
                 || !userScope.IsCurrent(stamp)

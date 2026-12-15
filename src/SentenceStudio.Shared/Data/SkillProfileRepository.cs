@@ -54,6 +54,30 @@ public partial class SkillProfileRepository : SentenceStudio.Application.Skills.
         return await query.ToListAsync();
     }
 
+    /// <summary>
+    /// The owner's skills (not archived) in their target language
+    /// (<see cref="TargetLanguageScope"/>): what a plan and Self study practise against. Skill
+    /// management lists every skill with <see cref="ListAsync"/>.
+    /// </summary>
+    public async Task<List<SkillProfile>> ListInTargetLanguageAsync(
+        string? userProfileId = null, CancellationToken cancellationToken = default)
+    {
+        var userId = ResolveUserId(userProfileId);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            _logger.LogWarning("SkillProfileRepository.ListInTargetLanguageAsync called without an active user — returning empty result to prevent cross-tenant data leak.");
+            return new List<SkillProfile>();
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var language = await TargetLanguageScope.ForOwnerAsync(db, userId, cancellationToken);
+        return await db.SkillProfiles
+            .Where(s => s.UserProfileId == userId && !s.IsArchived)
+            .InLanguage(language)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<SkillProfile>> GetSkillsByLanguageAsync(string language)
     {
         var userId = ActiveUserId;

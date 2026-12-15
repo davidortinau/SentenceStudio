@@ -293,7 +293,8 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
             var db = seed.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.LearningResources.Add(new LearningResource
             {
-                Id = "fallback-resource", Title = "Fallback", UserProfileId = UserA
+                // In the learner's target language: untagged content is studied in no language.
+                Id = "fallback-resource", Title = "Fallback", UserProfileId = UserA, Language = "Korean"
             });
             for (var i = 0; i < 6; i++)
             {

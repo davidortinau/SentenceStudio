@@ -44,7 +44,9 @@ public sealed class NativeQuizLaunchService(
             return null;
         if (focus.Count > 0)
         {
-            var ownedWords = await resources.GetAllVocabularyWordsWithResourcesAsync(owner);
+            // A focus word outside the target language is not studied (TargetLanguageScope).
+            var ownedWords = await resources.GetVocabularyWordsInTargetLanguageAsync(
+                owner, cancellationToken);
             if (!HasOwner() || FocusVocabularySelection
                 .SelectFocusWords(ownedWords, focus).Count != focus.Count)
                 return null;

@@ -284,7 +284,10 @@ public sealed partial class NativeQuizPresenter(
                 return RefuseLaunch(_profile is null
                     ? "the owner has no profile" : "the active owner changed while the profile loaded");
 
-            _reachableWords = await resources.GetAllVocabularyWordsWithResourcesAsync(launch.UserId);
+            // The quiz asks words of the learner's target language only (TargetLanguageScope),
+            // whether the plan, a due-only review or Self study launched it.
+            _reachableWords = await resources.GetVocabularyWordsInTargetLanguageAsync(
+                launch.UserId, cancellationToken);
             if (!HasOwner(launch.UserId))
                 return RefuseLaunch("the active owner changed while the words loaded");
 

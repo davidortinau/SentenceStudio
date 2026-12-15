@@ -331,7 +331,7 @@ public sealed class NativeMatchingPresenter(
         _usedFocus = false;
         if (!launch.FocusVocabularyIds.IsDefaultOrEmpty)
         {
-            var owned = await resources.GetAllVocabularyWordsWithResourcesAsync(userId);
+            var owned = await resources.GetVocabularyWordsInTargetLanguageAsync(userId);
             words.AddRange(FocusVocabularySelection.SelectFocusWords(owned, launch.FocusVocabularyIds));
             _usedFocus = words.Count > 0;
             if (!_usedFocus)
@@ -340,7 +340,7 @@ public sealed class NativeMatchingPresenter(
         if (!_usedFocus)
         {
             if (launch.DueOnly)
-                words.AddRange(await resources.GetAllVocabularyWordsWithResourcesAsync(userId));
+                words.AddRange(await resources.GetVocabularyWordsInTargetLanguageAsync(userId));
             else
                 foreach (var resourceId in launch.ResourceIds.IsDefault ? [] : launch.ResourceIds)
                 {

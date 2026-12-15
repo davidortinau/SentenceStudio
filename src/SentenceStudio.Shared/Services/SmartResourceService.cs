@@ -475,7 +475,7 @@ public class SmartResourceService
     /// </summary>
     private async Task<List<string>> GetSmartResourceVocabularyIdsAsync(string smartResourceType, string userId = "")
     {
-        return smartResourceType switch
+        var picks = smartResourceType switch
         {
             SmartResourceType_DailyReview => await GetDailyReviewVocabularyIdsAsync(userId),
             SmartResourceType_NewWords => await GetNewWordsVocabularyIdsAsync(userId),
@@ -484,6 +484,30 @@ public class SmartResourceService
             SmartResourceType_Sentences => await GetSentencesVocabularyIdsAsync(userId),
             _ => new List<string>()
         };
+        return await InTargetLanguageAsync(picks, userId);
+    }
+
+    /// <summary>
+    /// The picks that are in the learner's target language (TargetLanguageScope): a smart list
+    /// holds what the learner studies now, so switching language refills it. Without a learner
+    /// the picks are already empty or the active learner's, read through queries that apply it.
+    /// </summary>
+    private async Task<List<string>> InTargetLanguageAsync(List<string> picks, string userId)
+    {
+        if (picks.Count == 0 || string.IsNullOrWhiteSpace(userId))
+            return picks;
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var language = await TargetLanguageScope.ForOwnerAsync(db, userId);
+        var ids = picks.Distinct(StringComparer.Ordinal).ToList();
+        var inLanguage = (await db.VocabularyWords.AsNoTracking()
+                .OwnedBy(userId)
+                .InLanguage(language)
+                .Where(word => ids.Contains(word.Id))
+                .Select(word => word.Id)
+                .ToListAsync())
+            .ToHashSet(StringComparer.Ordinal);
+        return picks.Where(inLanguage.Contains).ToList();
     }
 
     /// <summary>

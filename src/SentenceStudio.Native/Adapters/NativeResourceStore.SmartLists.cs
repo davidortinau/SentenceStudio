@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 
@@ -34,12 +35,14 @@ public sealed partial class NativeResourceStore
     // The refresh reads the owner's words and progress, so a list read does not repeat it while
     // nothing it depends on can have changed: no local write since (every one moves the owner's
     // pending-write revision; practice does), the same local day (a word comes due with the
-    // day), and not long ago (rows a sync downloaded move neither).
+    // day), the same target language (the lists hold that language's words), and not long ago
+    // (rows a sync downloaded move neither).
     private static readonly TimeSpan SmartListRefreshInterval = TimeSpan.FromMinutes(15);
     private readonly SemaphoreSlim _smartListRefresh = new(1, 1);
     private readonly Dictionary<string, SmartListStamp> _smartListsRefreshed = new(StringComparer.Ordinal);
 
-    private readonly record struct SmartListStamp(long Revision, DateOnly LocalDate, long Timestamp);
+    private readonly record struct SmartListStamp(
+        long Revision, DateOnly LocalDate, string? Language, long Timestamp);
 
     public async Task BringSmartListsUpToDateAsync(string owner, CancellationToken cancellationToken)
     {
@@ -55,9 +58,12 @@ public sealed partial class NativeResourceStore
         {
             using var scope = scopes.CreateScope();
             var localDate = scope.ServiceProvider.GetRequiredService<IPlanDateContext>().UserLocalDate;
+            var language = await TargetLanguageScope.ForOwnerAsync(
+                scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), owner, cancellationToken);
             if (_smartListsRefreshed.TryGetValue(owner, out var last)
                 && last.Revision == pendingWrites.Revision(owner)
                 && last.LocalDate == localDate
+                && string.Equals(last.Language, language, StringComparison.OrdinalIgnoreCase)
                 && Stopwatch.GetElapsedTime(last.Timestamp) < SmartListRefreshInterval)
                 return;
 
@@ -78,7 +84,7 @@ public sealed partial class NativeResourceStore
             }
             // Only a refresh that finished: one that failed is tried again by the next read.
             _smartListsRefreshed[owner] = new(
-                pendingWrites.Revision(owner), localDate, Stopwatch.GetTimestamp());
+                pendingWrites.Revision(owner), localDate, language, Stopwatch.GetTimestamp());
         }
         finally
         {
