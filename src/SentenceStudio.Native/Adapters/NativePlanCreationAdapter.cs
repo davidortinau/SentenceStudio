@@ -52,13 +52,13 @@ public sealed class NativePlanCreationAdapter(
         // DailyPlan parent. Archive-only days are safe to generate again, and
         // so are Choose My Own ("adhoc-") rows: PlanService never loads,
         // archives or rewrites them when it generates a plan.
-        // This language's rows count, and rows with no language (an older client's, which could be
-        // any language's); another language's plan for the day is its own.
+        // Only this language's rows count. Another language's plan for the day is its own, and an
+        // older client's rows with no language cannot collide: item IDs carry the language.
         var dateKey = localDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var language = await PlanLanguage.CurrentAsync(lease.Database, userId, cancellationToken);
         if (await lease.Database.DailyPlanCompletions.AsNoTracking()
                 .AnyAsync(row => row.UserProfileId == userId && row.Date == dateKey
-                    && (row.Language == language || row.Language == null)
+                    && row.Language == language
                     && !row.IsArchived && !row.PlanItemId.StartsWith("adhoc-"),
                     cancellationToken))
             throw new NotSupportedException(

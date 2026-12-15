@@ -206,9 +206,10 @@ public sealed class NativeOwnerSyncPostgresTests : IClassFixture<NativeOwnerSync
                     SmartResourceType = SmartResourceService.SmartResourceType_DailyReview,
                     CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
                 },
+                // In the learner's target language: untagged content is not studied.
                 new LearningResource
                 {
-                    Id = lessonId, UserProfileId = owner, Title = "Lesson",
+                    Id = lessonId, UserProfileId = owner, Title = "Lesson", Language = "Korean",
                     CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
                 });
             foreach (var wordId in new[] { uploadedWord, otherWord })

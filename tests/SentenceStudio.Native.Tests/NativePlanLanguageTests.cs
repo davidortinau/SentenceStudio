@@ -81,4 +81,19 @@ public sealed class NativePlanLanguageTests
         await SetTargetAsync(fixture, A, "Korean");
         Assert.Contains((await TodayAsync(fixture))!.Items, item => item.Id == korean);
     }
+
+    [Fact]
+    public async Task ADifferenceInLetterCaseKeepsTheSamePlan()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(A);
+        var korean = await fixture.GenerateQuizPlanAsync(A);
+
+        await SetTargetAsync(fixture, A, " korean ");
+
+        Assert.Contains((await TodayAsync(fixture))!.Items, item => item.Id == korean);
+        Assert.Equal("Korean", PlanLanguage.Normalize("KOREAN"));
+        Assert.Equal("Klingon", PlanLanguage.Normalize(" Klingon "));
+        Assert.Null(PlanLanguage.Normalize("  "));
+    }
 }

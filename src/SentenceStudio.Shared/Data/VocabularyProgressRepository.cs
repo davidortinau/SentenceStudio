@@ -628,8 +628,10 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+        // The target language's words only, like every other count (TargetLanguageScope).
+        var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, userId));
         var result = await db.VocabularyProgresses
-            .Where(vp => vp.UserId == userId && db.VocabularyWords.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId))
+            .Where(vp => vp.UserId == userId && words.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId))
             .GroupBy(vp => 1)
             .Select(g => new ResourceProgressAggregation
             {

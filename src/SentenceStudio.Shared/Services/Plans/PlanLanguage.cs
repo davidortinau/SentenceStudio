@@ -12,9 +12,19 @@ namespace SentenceStudio.Services.Plans;
 /// </summary>
 public static class PlanLanguage
 {
-    /// <summary>The language a plan is stored under: the target language, trimmed; null when blank.</summary>
-    public static string? Normalize(string? targetLanguage) =>
-        string.IsNullOrWhiteSpace(targetLanguage) ? null : targetLanguage.Trim();
+    /// <summary>
+    /// The language a plan is stored under: the target language, trimmed and in the app's own
+    /// spelling when it is one of the app's languages ("korean" is "Korean"), so a difference in
+    /// letter case never splits a day's plan; null when blank.
+    /// </summary>
+    public static string? Normalize(string? targetLanguage)
+    {
+        if (string.IsNullOrWhiteSpace(targetLanguage))
+            return null;
+        var trimmed = targetLanguage.Trim();
+        return SentenceStudio.Contracts.Profiles.LearnerProfileOptions.TargetLanguages
+            .FirstOrDefault(known => string.Equals(known, trimmed, StringComparison.OrdinalIgnoreCase)) ?? trimmed;
+    }
 
     /// <summary>The owner's current target language, as plans are keyed. Null with no owner or none set.</summary>
     public static async Task<string?> CurrentAsync(ApplicationDbContext db, string? userId, CancellationToken ct = default)
@@ -37,9 +47,15 @@ public static class PlanLanguage
     /// <summary>
     /// The plan a day's item belongs to: the owner's plan for that day in the item's language.
     /// </summary>
+    /// <remarks>
+    /// At most one row: plans with no language (older clients') are not held to one per day by
+    /// the unique key, so the newest is taken.
+    /// </remarks>
     public static IQueryable<DailyPlan> PlanOfItem(
         this ApplicationDbContext db, string userId, DateTime dateKey, string planItemId) =>
         db.DailyPlans.Where(plan => plan.UserProfileId == userId && plan.Date == dateKey
-            && db.DailyPlanCompletions.Any(item => item.UserProfileId == userId && item.Date == dateKey
-                && item.PlanItemId == planItemId && item.Language == plan.Language));
+                && db.DailyPlanCompletions.Any(item => item.UserProfileId == userId && item.Date == dateKey
+                    && item.PlanItemId == planItemId && item.Language == plan.Language))
+            .OrderByDescending(plan => plan.GeneratedAtUtc)
+            .Take(1);
 }

@@ -33,6 +33,13 @@ public partial class AddPlanLanguage : Migration
 
         // Every plan made so far was made for the learner's target language at the time; the
         // profile's current one is the best record of it. Ad-hoc ("adhoc-") rows belong to no plan.
+        // The server fills its own rows the same way and every device downloads them, so the
+        // device's fill must not be recorded as a local change: CoreSync uploads before it
+        // downloads and would push this device's older copy of each plan row over the server's.
+        // Its update triggers on the two tables are dropped first; CoreSync provisioning creates
+        // them again at startup, straight after migrating and before any sync.
+        migrationBuilder.Sql("DROP TRIGGER IF EXISTS \"__DailyPlan_ct-UPDATE__\";");
+        migrationBuilder.Sql("DROP TRIGGER IF EXISTS \"__DailyPlanCompletion_ct-UPDATE__\";");
         migrationBuilder.Sql(
             "UPDATE \"DailyPlan\" SET \"Language\" = (SELECT NULLIF(TRIM(\"TargetLanguage\"), '') FROM \"UserProfile\" "
             + "WHERE \"UserProfile\".\"Id\" = \"DailyPlan\".\"UserProfileId\") WHERE \"Language\" IS NULL;");

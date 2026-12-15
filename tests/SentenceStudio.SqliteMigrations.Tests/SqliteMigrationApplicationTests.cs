@@ -953,6 +953,14 @@ public sealed class SqliteMigrationApplicationTests
                 "INSERT INTO \"UserProfile\" (\"Id\", \"Name\", \"NativeLanguage\", \"TargetLanguage\", \"PreferredSessionMinutes\", \"VocabQuizShowTextWithPhoto\", \"CreatedAt\", \"LearningMode\") VALUES ('owner-a', 'A', 'English', ' Korean ', 20, 0, '2026-11-01 00:00:00', 'LearnerLed')");
             await previous.Database.ExecuteSqlRawAsync(
                 "INSERT INTO \"DailyPlan\" (\"Id\", \"UserProfileId\", \"Date\", \"GeneratedAtUtc\", \"Strategy\", \"CreatedAt\", \"UpdatedAt\") VALUES ('plan-ko', 'owner-a', '2026-12-15 00:00:00', '2026-12-15 08:00:00', 'deterministic', '2026-12-15 08:00:00', '2026-12-15 08:00:00')");
+            // CoreSync's tracking on a device that has synced before (the same table and trigger
+            // shape CoreSync.Sqlite provisions).
+            await previous.Database.ExecuteSqlRawAsync(
+                "CREATE TABLE \"__CORE_SYNC_CT\" (ID INTEGER PRIMARY KEY AUTOINCREMENT, TBL TEXT NOT NULL, OP CHAR NOT NULL, PK_Text TEXT, SRC TEXT)");
+            foreach (var table in new[] { "DailyPlan", "DailyPlanCompletion" })
+                await previous.Database.ExecuteSqlRawAsync(
+                    $"CREATE TRIGGER \"__{table}_ct-UPDATE__\" AFTER UPDATE ON \"{table}\" FOR EACH ROW BEGIN "
+                    + $"INSERT INTO \"__CORE_SYNC_CT\" (TBL, OP, PK_Text) VALUES ('{table}', 'U', NEW.\"Id\"); END");
             foreach (var (id, item) in new[] { ("row-plan", "item-1"), ("row-adhoc", "adhoc-session-1") })
                 await previous.Database.ExecuteSqlRawAsync(
                     "INSERT INTO \"DailyPlanCompletion\" (\"Id\", \"UserProfileId\", \"Date\", \"PlanItemId\", \"ActivityType\", \"IsCompleted\", \"IsArchived\", \"MinutesSpent\", \"EstimatedMinutes\", \"Priority\", \"TitleKey\", \"DescriptionKey\", \"Rationale\", \"CreatedAt\", \"UpdatedAt\") "
@@ -968,6 +976,12 @@ public sealed class SqliteMigrationApplicationTests
             Assert.Equal("Korean", (await upgraded.DailyPlans.SingleAsync()).Language);
             Assert.Equal("Korean", (await upgraded.DailyPlanCompletions.SingleAsync(row => row.Id == "row-plan")).Language);
             Assert.Null((await upgraded.DailyPlanCompletions.SingleAsync(row => row.Id == "row-adhoc")).Language);
+            // The fill is not a local change to upload: nothing was recorded, and the update
+            // triggers are left for CoreSync provisioning to create again.
+            Assert.Equal(0, await upgraded.Database.SqlQueryRaw<int>(
+                "SELECT count(*) AS \"Value\" FROM \"__CORE_SYNC_CT\"").SingleAsync());
+            Assert.Equal(0, await upgraded.Database.SqlQueryRaw<int>(
+                "SELECT count(*) AS \"Value\" FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%_ct-UPDATE__'").SingleAsync());
             // A second language's plan on the same day is allowed; a second plan in one language is not.
             var day = new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc);
             upgraded.DailyPlans.Add(new DailyPlan { Id = "plan-de", UserProfileId = "owner-a", Language = "German", Date = day, Strategy = "deterministic" });
