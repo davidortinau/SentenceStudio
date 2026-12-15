@@ -391,6 +391,67 @@ jobs:
           path: test-results/**/*.trx
           reporter: dotnet-trx
 
+  # The native heads' test projects (issue 710): no workflow ran them, so a change could break
+  # one unnoticed. Debug, because the slice, preview and scratch fixtures they use are compiled
+  # only in Debug (see each project file). One project per job, as for the other suites.
+  test-native:
+    name: Test (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [Native.Tests, Native.iOS.Tests, Native.Android.Tests]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 11 preview SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: 'preview'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-native-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-native-
+            ${{ runner.os }}-nuget-
+
+      - name: Disable dev-only local NuGet source
+        run: dotnet nuget disable source localnugets --configfile src/NuGet.config
+
+      - name: Restore & build
+        run: |
+          dotnet restore tests/SentenceStudio.${{ matrix.project }}/SentenceStudio.${{ matrix.project }}.csproj --configfile src/NuGet.config -p:IncludeMobileTargets=false -p:Configuration=Debug
+          dotnet build tests/SentenceStudio.${{ matrix.project }}/SentenceStudio.${{ matrix.project }}.csproj --no-restore -c Debug -p:IncludeMobileTargets=false
+
+      - name: Run tests
+        run: >
+          dotnet test tests/SentenceStudio.${{ matrix.project }}/SentenceStudio.${{ matrix.project }}.csproj
+          --no-build -c Debug
+          -p:IncludeMobileTargets=false
+          --logger "trx;LogFileName=${{ matrix.project }}.trx"
+          --results-directory ./test-results
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ matrix.project }}
+          path: test-results/
+
+      - name: Publish test report
+        uses: dorny/test-reporter@v1
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: ${{ matrix.project }} Results
+          path: test-results/**/*.trx
+          reporter: dotnet-trx
+
   test-reflection-free-json:
     name: Test (ReflectionFreeJson.Tests)
     runs-on: ubuntu-latest
