@@ -65,3 +65,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-14 21:19 UTC (3:19 PM CST Dec 14) `ce93b8c1fcdcda6a2c99b768eb99a7950ac42b9c` Dashboard Quick Start: starter words and resource save together, so a failed save leaves no words behind (#831) (phone `Duotopia`)
 - 2026-12-15 16:08 UTC (10:08 AM CST Dec 15) `0796e459cee9adf834c2c7c41d05df003cd8936d` Merge remote-tracking branch 'origin/main' into study-redesign (phone `Duotopia`)
 - 2026-12-15 16:38 UTC (10:38 AM CST Dec 15) `7b5a1347d6da120ffb530f62a9ab519dc4ffaac1` Study board: match the design's layout (phone `Duotopia`)
+- 2026-12-15 19:25 UTC (1:25 PM CST Dec 15) `799b33009d7dd3aadd3441f4be497ffc8750120d` Deploy log: 4c49013a to production (phone `Duotopia`)
