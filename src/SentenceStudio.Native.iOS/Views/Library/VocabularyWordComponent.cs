@@ -559,7 +559,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
             if (examples.EditingId == sentence.Id)
                 rows.AddRange(EditedSentence(sentence, examples, writeLocked, browser, text));
             else
-                rows.AddRange(Sentence(sentence, writeLocked, browser, text));
+                rows.AddRange(Sentence(sentence, writeLocked, examples.IsTranslationHidden(sentence.Id), browser, text));
         }
         return new Section(Prefix + ".examples")
         {
@@ -570,7 +570,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         };
     }
 
-    private IEnumerable<Element> Sentence(NativeVocabularyExample sentence, bool busy,
+    private IEnumerable<Element> Sentence(NativeVocabularyExample sentence, bool busy, bool translationHidden,
         AppVocabularyBrowser browser, Func<string, string> text)
     {
         var style = controller.Style;
@@ -580,8 +580,18 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
             style.Text(id + ".target", sentence.TargetSentence, TextRole.Body1),
         };
         if (!string.IsNullOrWhiteSpace(sentence.NativeSentence))
-            lines.Add(style.Text(id + ".native", sentence.NativeSentence, TextRole.Body2,
-                AppTextTone.Secondary));
+        {
+            // Issue 782: with the setting on, a button stands in for the translation until tapped.
+            if (translationHidden)
+                lines.Add(new ActionButton(id + ".show-translation")
+                {
+                    Title = text("RefSentences_ShowTranslation"),
+                    Action = () => browser.RevealTranslation(sentence.Id),
+                });
+            else
+                lines.Add(style.Text(id + ".native", sentence.NativeSentence, TextRole.Body2,
+                    AppTextTone.Secondary));
+        }
         lines.AddRange(Badges(sentence, sentence.Register, sentence.DifficultyLevel,
             sentence.IsFlagged, id + ".badges", text));
         // Source "{id}.actions": Core, Edit, Flag, then Delete after a divider.

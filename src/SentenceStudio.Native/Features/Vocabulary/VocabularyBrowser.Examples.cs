@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.Features.Vocabulary;
@@ -56,6 +57,16 @@ internal sealed record VocabularyExamplesState(
     string? EditingId, string EditTarget, string EditNative, SpeechRegister EditRegister,
     bool Generating, bool Writing, string? Message, bool MessageIsError)
 {
+    /// <summary>The learner's setting: each translation waits behind a Show translation button (issue 782).</summary>
+    internal bool HideTranslations { get; init; }
+
+    /// <summary>The sentences whose translation the learner has shown since the word opened.</summary>
+    internal IReadOnlySet<string> RevealedTranslations { get; init; } = new HashSet<string>();
+
+    /// <summary>True while a sentence's translation is hidden behind its button.</summary>
+    internal bool IsTranslationHidden(string sentenceId) =>
+        HideTranslations && !RevealedTranslations.Contains(sentenceId);
+
     /// <summary>No sentences, nothing typed, nothing running (a head drawing before the word loads).</summary>
     internal static VocabularyExamplesState Empty { get; } = new([], [], string.Empty,
         string.Empty, SpeechRegister.Unspecified, null, string.Empty, string.Empty,
@@ -86,6 +97,7 @@ internal partial class VocabularyBrowser
     private string _editExampleNative = string.Empty;
     private SpeechRegister _editExampleRegister;
     private bool _generatingExamples;
+    private readonly HashSet<string> _revealedTranslations = [];
     private bool _writingExample;
     private string? _exampleMessage;
     private bool _exampleMessageIsError;
@@ -101,7 +113,20 @@ internal partial class VocabularyBrowser
         : new(detail.Examples, _exampleSuggestions.ToArray(),
             _newExampleTarget, _newExampleNative, _newExampleRegister,
             _editingExampleId, _editExampleTarget, _editExampleNative, _editExampleRegister,
-            _generatingExamples, _writingExample, _exampleMessage, _exampleMessageIsError);
+            _generatingExamples, _writingExample, _exampleMessage, _exampleMessageIsError)
+        {
+            HideTranslations = _preferences.Get(
+                VocabularyQuizPreferences.HideReferenceTranslationsKey, false),
+            RevealedTranslations = _revealedTranslations.ToHashSet()
+        };
+
+    /// <summary>Show one sentence's translation; it hides again the next time a word opens.</summary>
+    internal void RevealTranslation(string sentenceId)
+    {
+        if (_detail is null || !_revealedTranslations.Add(sentenceId))
+            return;
+        Notify(VocabularyChanges.Examples);
+    }
 
     /// <summary>
     /// The add row's sentence or translation, as typed. Refused while a sentence is being
@@ -417,6 +442,7 @@ internal partial class VocabularyBrowser
         _editExampleTarget = string.Empty;
         _editExampleNative = string.Empty;
         _editExampleRegister = SpeechRegister.Unspecified;
+        _revealedTranslations.Clear();
         _generatingExamples = false;
         _writingExample = false;
         _exampleMessage = null;
