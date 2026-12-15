@@ -41,6 +41,59 @@ public partial class VocabularyProgressRepository
             .CountAsync(p => p.UserId == userProfileId && db.VocabularyWords.Any(w => w.Id == p.VocabularyWordId && w.UserProfileId == userProfileId), cancellationToken);
     }
 
+    /// <summary>
+    /// For each of the owner's resources asked about: how many of the owner's words it holds,
+    /// and how many of those are Known by the one Known rule in the learner's mode. A resource
+    /// that is not the owner's is left out; one with no words reads 0 of 0.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, ResourceWordStats>> GetResourceWordStatsAsync(
+        string userProfileId, IReadOnlyCollection<string> resourceIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (!HasWordOwner(userProfileId, nameof(GetResourceWordStatsAsync)) || resourceIds.Count == 0)
+            return new Dictionary<string, ResourceWordStats>(StringComparer.Ordinal);
+
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var ids = resourceIds.Distinct(StringComparer.Ordinal).ToArray();
+        var owned = await db.LearningResources.AsNoTracking()
+            .Where(resource => resource.UserProfileId == userProfileId && ids.Contains(resource.Id))
+            .Select(resource => resource.Id)
+            .ToListAsync(cancellationToken);
+        if (owned.Count == 0)
+            return new Dictionary<string, ResourceWordStats>(StringComparer.Ordinal);
+
+        var words = await db.ResourceVocabularyMappings.AsNoTracking()
+            .Where(mapping => owned.Contains(mapping.ResourceId)
+                && db.VocabularyWords.Any(word => word.Id == mapping.VocabularyWordId
+                    && word.UserProfileId == userProfileId))
+            .Select(mapping => new { mapping.ResourceId, mapping.VocabularyWordId })
+            .ToListAsync(cancellationToken);
+        var wordIds = words.Select(row => row.VocabularyWordId).Distinct(StringComparer.Ordinal).ToArray();
+        var progress = await db.VocabularyProgresses.AsNoTracking()
+            .Where(row => row.UserId == userProfileId && wordIds.Contains(row.VocabularyWordId))
+            .Select(row => new
+            {
+                row.VocabularyWordId, row.VerificationState, row.MasteryScore,
+                row.ProductionInStreak, row.TotalAttempts
+            })
+            .ToListAsync(cancellationToken);
+        var mode = await db.GetLearningModeAsync(userProfileId, cancellationToken);
+        var known = progress
+            .Where(row => VocabularyKnownRule.IsKnown(mode, row.VerificationState, row.MasteryScore,
+                row.ProductionInStreak, row.TotalAttempts))
+            .Select(row => row.VocabularyWordId)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var stats = owned.ToDictionary(id => id, _ => new ResourceWordStats(0, 0), StringComparer.Ordinal);
+        foreach (var group in words.GroupBy(row => row.ResourceId, StringComparer.Ordinal))
+        {
+            var distinct = group.Select(row => row.VocabularyWordId).Distinct(StringComparer.Ordinal).ToArray();
+            stats[group.Key] = new(distinct.Length, distinct.Count(known.Contains));
+        }
+        return stats;
+    }
+
     public async Task<VocabularyCountFacts> GetVocabularyCountsAsync(
         string userProfileId,
         CancellationToken cancellationToken = default)

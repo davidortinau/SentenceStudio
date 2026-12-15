@@ -269,12 +269,20 @@ public sealed record NativeDashboardState(
     public bool StatisticsLoading { get; init; }
     /// <summary>The owner's current profile name, read on every load (source WelcomeMessage).</summary>
     public string? ProfileName { get; init; }
+    /// <summary>The language the owner studies, read on every load (the Study header names it).</summary>
+    public string? TargetLanguage { get; init; }
     /// <summary>
     /// What a Regenerate Plan did, to be shown once as a toast: the plan is the same as before,
     /// or it changed. Null for every other load.
     /// </summary>
     public NativeMessage? PlanNotice { get; init; }
     public NativeChooseOwnState? ChooseOwn { get; init; }
+    /// <summary>
+    /// Word and Known counts of the resources the Study screen names (the plan's and the Self
+    /// study choice), by resource id. A resource missing here shows no counts.
+    /// </summary>
+    public ImmutableDictionary<string, SentenceStudio.Application.Vocabulary.ResourceWordStats> ResourceStats { get; init; } =
+        ImmutableDictionary<string, SentenceStudio.Application.Vocabulary.ResourceWordStats>.Empty;
     /// <summary>
     /// The plan card that could not be opened, set on a reloaded, ready plan so the screen says
     /// so above the cards instead of replacing them with an error.

@@ -205,6 +205,8 @@ internal sealed class ThemeAppearance
     internal ColorPair DangerButtonText => new("#FFFFFF", "#FFFFFF");
     internal ColorPair Warning =>
         new(NativeThemeColorTable.WarningHex, NativeThemeColorTable.WarningHex);
+    /// <summary>Text on a warning fill (the streak and due badges): the web's dark badge text.</summary>
+    internal ColorPair OnWarning => new("#212529", "#212529");
     internal ColorPair SuccessAlertFill =>
         new(LightColors.SuccessAlert.Fill, DarkColors.SuccessAlert.Fill);
     internal ColorPair SuccessAlertText =>

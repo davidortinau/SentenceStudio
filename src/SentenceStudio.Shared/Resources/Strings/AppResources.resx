@@ -8501,4 +8501,94 @@ For example: {0} ...</value>
     <value>The translation could not be checked. Try again.</value>
     <comment>Word editor: the translation check failed or returned nothing</comment>
   </data>
+  <data name="Study_Guided" xml:space="preserve">
+    <value>Guided</value>
+  </data>
+  <data name="Study_SelfStudy" xml:space="preserve">
+    <value>Self study</value>
+  </data>
+  <data name="Study_Resource" xml:space="preserve">
+    <value>Resource</value>
+  </data>
+  <data name="Study_ResourcesCombined" xml:space="preserve">
+    <value>Resources · {0} combined</value>
+  </data>
+  <data name="Study_Skill" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="Study_ChooseResources" xml:space="preserve">
+    <value>Choose resources</value>
+  </data>
+  <data name="Study_ChooseSkill" xml:space="preserve">
+    <value>Choose a skill</value>
+  </data>
+  <data name="Study_ChooseWhatToStudy" xml:space="preserve">
+    <value>Choose what to study</value>
+  </data>
+  <data name="Study_MoreCount" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="Study_ResourceStats" xml:space="preserve">
+    <value>{0}% mastered · {1} words</value>
+  </data>
+  <data name="Study_CombinedStats" xml:space="preserve">
+    <value>Combined: {0}% mastered · {1} words</value>
+  </data>
+  <data name="Study_WordsInReview" xml:space="preserve">
+    <value>{0} words in review today</value>
+  </data>
+  <data name="Study_MinutesToGo" xml:space="preserve">
+    <value>About {0} min to go</value>
+  </data>
+  <data name="Study_PlanComplete" xml:space="preserve">
+    <value>Plan complete</value>
+  </data>
+  <data name="Study_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Study_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Study_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Study_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="Study_Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="Study_FilterAll" xml:space="preserve">
+    <value>All activities</value>
+  </data>
+  <data name="Study_FilterPlan" xml:space="preserve">
+    <value>Today's plan</value>
+  </data>
+  <data name="Study_GroupRecognize" xml:space="preserve">
+    <value>Recognize</value>
+  </data>
+  <data name="Study_GroupUnderstand" xml:space="preserve">
+    <value>Understand</value>
+  </data>
+  <data name="Study_GroupBuild" xml:space="preserve">
+    <value>Build</value>
+  </data>
+  <data name="Study_GroupExpress" xml:space="preserve">
+    <value>Express</value>
+  </data>
+  <data name="Study_KnownSummary" xml:space="preserve">
+    <value>{0} known of {1} words · {2}% accuracy over 7 days</value>
+  </data>
+  <data name="Study_PreviewCounts" xml:space="preserve">
+    <value>Today: {0} new, {1} to review</value>
+  </data>
+  <data name="Study_StepState" xml:space="preserve">
+    <value>Step {0} of {1}, {2}% done</value>
+  </data>
+  <data name="Study_PlanSteps" xml:space="preserve">
+    <value>{0} of {1} steps done</value>
+  </data>
+  <data name="Study_Unavailable" xml:space="preserve">
+    <value>Choose a resource or a skill first</value>
+  </data>
 </root>

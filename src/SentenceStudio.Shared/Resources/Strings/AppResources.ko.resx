@@ -8075,4 +8075,94 @@
   <data name="VocabWordEdit_CheckTranslationFailed" xml:space="preserve">
     <value>번역을 확인하지 못했습니다. 다시 시도하세요.</value>
   </data>
+  <data name="Study_Guided" xml:space="preserve">
+    <value>가이드 학습</value>
+  </data>
+  <data name="Study_SelfStudy" xml:space="preserve">
+    <value>자율 학습</value>
+  </data>
+  <data name="Study_Resource" xml:space="preserve">
+    <value>자료</value>
+  </data>
+  <data name="Study_ResourcesCombined" xml:space="preserve">
+    <value>자료 · {0}개 함께</value>
+  </data>
+  <data name="Study_Skill" xml:space="preserve">
+    <value>기술</value>
+  </data>
+  <data name="Study_ChooseResources" xml:space="preserve">
+    <value>자료 선택</value>
+  </data>
+  <data name="Study_ChooseSkill" xml:space="preserve">
+    <value>기술 선택</value>
+  </data>
+  <data name="Study_ChooseWhatToStudy" xml:space="preserve">
+    <value>학습할 내용 선택</value>
+  </data>
+  <data name="Study_MoreCount" xml:space="preserve">
+    <value>외 {0}개</value>
+  </data>
+  <data name="Study_ResourceStats" xml:space="preserve">
+    <value>{0}% 숙달 · 단어 {1}개</value>
+  </data>
+  <data name="Study_CombinedStats" xml:space="preserve">
+    <value>합계: {0}% 숙달 · 단어 {1}개</value>
+  </data>
+  <data name="Study_WordsInReview" xml:space="preserve">
+    <value>오늘 복습할 단어 {0}개</value>
+  </data>
+  <data name="Study_MinutesToGo" xml:space="preserve">
+    <value>약 {0}분 남음</value>
+  </data>
+  <data name="Study_PlanComplete" xml:space="preserve">
+    <value>계획 완료</value>
+  </data>
+  <data name="Study_Next" xml:space="preserve">
+    <value>다음</value>
+  </data>
+  <data name="Study_Resume" xml:space="preserve">
+    <value>이어하기</value>
+  </data>
+  <data name="Study_Done" xml:space="preserve">
+    <value>완료</value>
+  </data>
+  <data name="Study_Minutes" xml:space="preserve">
+    <value>{0}분</value>
+  </data>
+  <data name="Study_Filter" xml:space="preserve">
+    <value>필터</value>
+  </data>
+  <data name="Study_FilterAll" xml:space="preserve">
+    <value>모든 활동</value>
+  </data>
+  <data name="Study_FilterPlan" xml:space="preserve">
+    <value>오늘의 계획</value>
+  </data>
+  <data name="Study_GroupRecognize" xml:space="preserve">
+    <value>알아보기</value>
+  </data>
+  <data name="Study_GroupUnderstand" xml:space="preserve">
+    <value>이해하기</value>
+  </data>
+  <data name="Study_GroupBuild" xml:space="preserve">
+    <value>만들기</value>
+  </data>
+  <data name="Study_GroupExpress" xml:space="preserve">
+    <value>표현하기</value>
+  </data>
+  <data name="Study_KnownSummary" xml:space="preserve">
+    <value>단어 {1}개 중 {0}개 앎 · 7일 정확도 {2}%</value>
+  </data>
+  <data name="Study_PreviewCounts" xml:space="preserve">
+    <value>오늘: 새 단어 {0}개, 복습 {1}개</value>
+  </data>
+  <data name="Study_StepState" xml:space="preserve">
+    <value>{1}단계 중 {0}단계, {2}% 완료</value>
+  </data>
+  <data name="Study_PlanSteps" xml:space="preserve">
+    <value>{1}단계 중 {0}단계 완료</value>
+  </data>
+  <data name="Study_Unavailable" xml:space="preserve">
+    <value>먼저 자료나 기술을 선택하세요</value>
+  </data>
 </root>

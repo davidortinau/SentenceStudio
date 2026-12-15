@@ -1,0 +1,671 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using Microsoft.SwiftUI.Next.Elements;
+using SentenceStudio.Application.Vocabulary;
+using SentenceStudio.Native.iOS.Styling;
+
+namespace SentenceStudio.Native.iOS.Views.Dashboard;
+
+/// <summary>
+/// The Study screen for a returning learner (Study dashboard redesign, 2026-12-15): a header, a
+/// focus column with the Guided and Self study cards, and one Activities card whose tiles keep a
+/// fixed order. Exactly one focus is in use; today's plan is marked on its tiles. Every colour is
+/// a theme role.
+/// </summary>
+internal static class StudyBoardComponent
+{
+    private const string Prefix = "native.study";
+    // Wide enough for the focus column beside the Activities card (the Duo's inner display in
+    // landscape, an iPad); narrower widths stack them.
+    private const double SideBySideWidth = 700;
+    private const double FocusColumnWidth = 300;
+    private const double CardRadius = 16;
+
+    private static string Text(string key) => AppController.Text(key);
+
+    private static string Format(string key, params object[] values) =>
+        string.Format(CultureInfo.CurrentCulture, Text(key), values);
+
+    internal static IEnumerable<Element> Sections(AppController controller)
+    {
+        var style = controller.Style;
+        var state = controller.Dashboard;
+        yield return Header(controller, style, state);
+        var focus = FocusColumn(controller, style, state);
+        var activities = ActivitiesCard(controller, style, state);
+        if (style.ViewportWidth >= SideBySideWidth)
+        {
+            yield return new Surface(Prefix + ".columns")
+            {
+                Axis = "horizontal",
+                Alignment = "top",
+                Spacing = LayoutMetrics.SectionGap,
+                FlexibleWidth = true,
+                Children =
+                [
+                    new Surface(Prefix + ".focus")
+                    {
+                        Spacing = LayoutMetrics.PageGap,
+                        MinWidth = FocusColumnWidth,
+                        MaxWidth = FocusColumnWidth,
+                        Children = [.. focus],
+                    },
+                    activities,
+                ],
+            };
+            yield break;
+        }
+        yield return new Surface(Prefix + ".focus")
+        {
+            Spacing = LayoutMetrics.PageGap,
+            FlexibleWidth = true,
+            Children = [.. focus],
+        };
+        yield return activities;
+    }
+
+    // Header: the language, a one-line progress summary, and today's summary on the right.
+    private static Surface Header(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        var left = new List<Element>
+        {
+            style.Text(Prefix + ".language", state.TargetLanguage ?? string.Empty, TextRole.Title2, heading: true),
+        };
+        if (state.VocabSummary is { } vocab)
+        {
+            var total = vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known;
+            left.Add(style.Text(Prefix + ".summary", Format("Study_KnownSummary",
+                    vocab.Known.ToString("N0", CultureInfo.CurrentCulture),
+                    total.ToString("N0", CultureInfo.CurrentCulture),
+                    Math.Round(vocab.SuccessRate7d * 100).ToString("F0", CultureInfo.CurrentCulture)),
+                TextRole.Small, AppTextTone.Secondary));
+        }
+        var right = new List<Element>();
+        if (state.Narrative?.VocabInsight is { } insight && (insight.NewCount > 0 || insight.ReviewCount > 0))
+            right.Add(style.Text(Prefix + ".today", Format("Study_PreviewCounts", insight.NewCount, insight.ReviewCount),
+                TextRole.Small, AppTextTone.Secondary));
+        if (state.CurrentStreak > 0)
+            right.Add(new Surface(Prefix + ".streak")
+            {
+                PaddingTop = 4,
+                PaddingBottom = 4,
+                PaddingLeading = 8,
+                PaddingTrailing = 8,
+                CornerRadius = style.Appearance.BootstrapRadius,
+                FillLight = AppColors.Warning.Light,
+                FillDark = AppColors.Warning.Dark,
+                Children = [style.Text(Prefix + ".streak.text", Format("Dashboard_DayStreak", state.CurrentStreak),
+                    TextRole.Badge, color: AppColors.OnWarning)],
+            });
+        return new Surface(Prefix + ".header")
+        {
+            Axis = "horizontal",
+            Alignment = "top",
+            Spacing = LayoutMetrics.PageGap,
+            FlexibleWidth = true,
+            Children =
+            [
+                new Surface(Prefix + ".header.left")
+                {
+                    Spacing = 2,
+                    FlexibleWidth = true,
+                    FrameAlignment = "leading",
+                    Children = [.. left],
+                },
+                new Surface(Prefix + ".header.right")
+                {
+                    Axis = "horizontal",
+                    Spacing = LayoutMetrics.ItemGap,
+                    Alignment = "center",
+                    Children = [.. right],
+                },
+            ],
+        };
+    }
+
+    // ---- Focus column -------------------------------------------------------------------------
+
+    private static IEnumerable<Element> FocusColumn(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        var guided = state.Mode == NativeDashboardMode.TodaysPlan;
+        yield return guided ? GuidedExpanded(controller, style, state) : GuidedCollapsed(controller, style, state);
+        yield return guided ? SelfStudyCollapsed(controller, style, state) : SelfStudyExpanded(controller, style, state);
+    }
+
+    private static Surface InUse(string key, Element[] children) => new(key)
+    {
+        Spacing = LayoutMetrics.ItemGap,
+        FlexibleWidth = true,
+        FrameAlignment = "leading",
+        PaddingTop = LayoutMetrics.CardInset,
+        PaddingBottom = LayoutMetrics.CardInset,
+        PaddingLeading = LayoutMetrics.CardInset,
+        PaddingTrailing = LayoutMetrics.CardInset,
+        CornerRadius = CardRadius,
+        FillLight = AppColors.Elevated.Light,
+        FillDark = AppColors.Elevated.Dark,
+        ShadowColorLight = "#000000",
+        ShadowOpacity = 0.08,
+        ShadowRadius = 6,
+        ShadowY = 2,
+        Children = children,
+    };
+
+    // A collapsed focus card is one row on the card surface; tapping it puts that focus in use.
+    private static ActionButton Collapsed(AppController controller, string key, string label, string line,
+        Element? trailing, NativeDashboardMode focus)
+    {
+        var style = controller.Style;
+        var lines = new Surface(key + ".lines")
+        {
+            Spacing = 2,
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
+            Children =
+            [
+                style.Text(key + ".label", label, TextRole.Body2Strong),
+                style.Text(key + ".line", line, TextRole.Small, AppTextTone.Secondary, lineLimit: 1),
+            ],
+        };
+        return new ActionButton(key)
+        {
+            Style = "plain",
+            IsEnabled = !controller.IsBusy,
+            MinHeight = LayoutMetrics.MinimumTouchHeight,
+            FlexibleWidth = true,
+            AccessibilityText = $"{label}, {line}",
+            Action = () => controller.SelectStudyFocus(focus),
+            Children =
+            [
+                new Surface(key + ".row")
+                {
+                    Axis = "horizontal",
+                    Spacing = LayoutMetrics.PageGap,
+                    Alignment = "center",
+                    FlexibleWidth = true,
+                    PaddingTop = 12,
+                    PaddingBottom = 12,
+                    PaddingLeading = LayoutMetrics.CardInset,
+                    PaddingTrailing = LayoutMetrics.CardInset,
+                    CornerRadius = CardRadius,
+                    FillLight = AppColors.Card.Light,
+                    FillDark = AppColors.Card.Dark,
+                    Children = trailing is null ? [lines] : [lines, trailing],
+                },
+            ],
+        };
+    }
+
+    private static Element FocusLabel(AppStyle style, string key, string symbol, string label) =>
+        new Surface(key)
+        {
+            Axis = "horizontal",
+            Spacing = 6,
+            Alignment = "center",
+            Children =
+            [
+                AppStyle.Glyph(key + ".symbol", symbol, AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
+                style.Text(key + ".text", label, TextRole.SmallStrong, AppTextTone.Secondary),
+            ],
+        };
+
+    private static string? SkillTitle(NativeDashboardState state, string? skillId) =>
+        skillId is null ? null
+        : state.ChooseOwn?.Skills is { IsDefault: false } skills
+            ? skills.FirstOrDefault(option => option.Id == skillId)?.Title
+            : null;
+
+    private static string ResourceLine(ImmutableArray<string> titles, string? skill)
+    {
+        var parts = new List<string>();
+        if (!titles.IsDefaultOrEmpty)
+        {
+            parts.Add(titles[0]);
+            if (titles.Length > 1)
+                parts.Add(Format("Study_MoreCount", titles.Length - 1));
+        }
+        if (!string.IsNullOrWhiteSpace(skill))
+            parts.Add(skill);
+        return string.Join(" · ", parts);
+    }
+
+    private static Surface GuidedExpanded(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        const string key = Prefix + ".guided";
+        var children = new List<Element>
+        {
+            new Surface(key + ".top")
+            {
+                Axis = "horizontal",
+                Alignment = "center",
+                FlexibleWidth = true,
+                Children =
+                [
+                    FocusLabel(style, key + ".label", "list.bullet.clipboard", Text("Study_Guided")),
+                    new Spacer(key + ".top.spacer"),
+                    .. PreviewButton(controller, state),
+                ],
+            },
+        };
+        switch (state.Phase)
+        {
+            case NativePhase.Ready:
+                var content = NativeStudyBoard.GuidedContent(state.Cards);
+                if (!content.ResourceTitles.IsDefaultOrEmpty)
+                    children.Add(style.Text(key + ".resource", ResourceLine(content.ResourceTitles, null),
+                        TextRole.Body1Strong, lineLimit: 2));
+                if (Combined(state, content.ResourceIds) is { } stats)
+                {
+                    children.Add(AppStyle.Bar(key + ".mastery", stats.Known, Math.Max(1, stats.Words), 6,
+                        completion: true, Format("Study_ResourceStats", stats.MasteryPercent, stats.Words)));
+                    children.Add(style.Text(key + ".mastery.text",
+                        Format("Study_ResourceStats", stats.MasteryPercent, stats.Words), TextRole.Small, AppTextTone.Secondary));
+                }
+                var due = state.Cards.FirstOrDefault(card => card.Activity == SentenceStudio.Services.Progress.PlanActivityType.VocabularyReview)?.VocabDueCount
+                    ?? state.Narrative?.VocabInsight?.ReviewCount;
+                if (due is > 0)
+                    children.Add(style.Text(key + ".review", Format("Study_WordsInReview", due.Value),
+                        TextRole.Small, AppTextTone.Secondary));
+                if (SkillTitle(state, content.SkillId) is { } skill)
+                    children.Add(style.Text(key + ".skill", skill, TextRole.Small, AppTextTone.Secondary));
+                if (state.RefusedCard is { } refused)
+                    children.Add(style.Alert(key + ".refused", Format(NativeText.CardRefused,
+                        refused.TitleKey is { } refusedKey ? Text(refusedKey) : refused.Title), NativeMessageKind.Warning, compact: true));
+                break;
+            case NativePhase.Idle or NativePhase.Loading:
+                children.Add(new Progress(key + ".loading") { Title = string.Empty, AccessibilityText = Text("Common_Loading") });
+                break;
+            case NativePhase.Empty:
+                children.Add(style.Text(key + ".empty", Text(state.ErrorKey ?? NativeText.NoPlan), TextRole.Small, AppTextTone.Secondary));
+                children.Add(style.Button(key + ".generate", Text("Dashboard_GeneratePlan"), controller.GeneratePlan,
+                    enabled: !controller.IsBusy, compact: true));
+                break;
+            case NativePhase.PendingSync:
+                children.Add(style.Text(key + ".sync", Text("Native_SyncPending"), TextRole.Small, AppTextTone.Secondary));
+                children.Add(style.Button(key + ".sync.retry", Text(NativeText.Retry), controller.GeneratePlan,
+                    AppButtonRole.Secondary, !controller.IsBusy, compact: true));
+                break;
+            default:
+                children.Add(style.Alert(key + ".error", DashboardSections.PlanErrorText(state.ErrorKey), NativeMessageKind.Error, compact: true));
+                if (state.Phase == NativePhase.Error)
+                    children.Add(style.Button(key + ".retry", Text(NativeText.Retry), controller.GeneratePlan,
+                        AppButtonRole.Secondary, !controller.IsBusy, compact: true));
+                break;
+        }
+        return InUse(key, [.. children]);
+    }
+
+    // The plan's vocabulary preview, now an icon button on the Guided card.
+    private static IEnumerable<Element> PreviewButton(AppController controller, NativeDashboardState state)
+    {
+        if (state.Phase != NativePhase.Ready || state.Narrative?.VocabInsight?.PreviewWords is not { Count: > 0 })
+            yield break;
+        yield return new ActionButton(Prefix + ".guided.preview")
+        {
+            Style = "plain",
+            IsEnabled = !controller.IsBusy,
+            MinHeight = LayoutMetrics.MinimumTouchHeight,
+            AccessibilityText = Text("Dashboard_PreviewPlanVocabulary"),
+            Action = controller.OpenFlashcardPreview,
+            Children = [AppStyle.Glyph(Prefix + ".guided.preview.symbol", "square.stack", AppColors.PrimaryText, size: 18)],
+        };
+    }
+
+    private static ActionButton GuidedCollapsed(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        var content = NativeStudyBoard.GuidedContent(state.Cards);
+        var (done, total) = NativeStudyBoard.StepCount(state.Cards);
+        Element? ring = total == 0 ? null : new Gauge(Prefix + ".guided.collapsed.ring")
+        {
+            Value = done,
+            Minimum = 0,
+            Maximum = total,
+            Style = "ring",
+            Size = 34,
+            LineWidth = 3,
+            ValueLabel = $"{done}/{total}",
+            TintLight = AppColors.Success.Light,
+            TintDark = AppColors.Success.Dark,
+            AccessibilityText = Format("Study_PlanSteps", done, total),
+        };
+        return Collapsed(controller, Prefix + ".guided.collapsed", Text("Study_Guided"),
+            ResourceLine(content.ResourceTitles, SkillTitle(state, content.SkillId)), ring,
+            NativeDashboardMode.TodaysPlan);
+    }
+
+    private static ResourceWordStats? Combined(NativeDashboardState state, ImmutableArray<string> ids)
+    {
+        if (ids.IsDefaultOrEmpty)
+            return null;
+        var found = ids.Where(state.ResourceStats.ContainsKey).Select(id => state.ResourceStats[id]).ToArray();
+        return found.Length == 0 ? null : new(found.Sum(stat => stat.Words), found.Sum(stat => stat.Known));
+    }
+
+    private static Surface SelfStudyExpanded(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        const string key = Prefix + ".self";
+        var children = new List<Element> { FocusLabel(style, key + ".label", "person.crop.circle", Text("Study_SelfStudy")) };
+        if (state.ChooseOwn is not { } choice)
+        {
+            children.Add(new Progress(key + ".loading") { Title = string.Empty, AccessibilityText = Text("Common_Loading") });
+            return InUse(key, [.. children]);
+        }
+        if (choice.ErrorKey is { } error)
+        {
+            children.Add(style.InlineMessage(key + ".error", Text(error), NativeMessageKind.Error, Text, compact: true));
+            children.Add(style.Button(key + ".retry", Text(NativeText.Retry), controller.RetryChooseOwn,
+                AppButtonRole.Secondary, !controller.IsBusy, compact: true));
+            return InUse(key, [.. children]);
+        }
+        var selected = choice.SelectedResourceIds.IsDefault ? [] : choice.SelectedResourceIds;
+        var resources = (choice.Resources.IsDefault ? [] : choice.Resources)
+            .Where(option => selected.Contains(option.Id, StringComparer.Ordinal)).ToArray();
+        var resourceLines = new List<Element>();
+        if (resources.Length == 0)
+            resourceLines.Add(style.Text(key + ".resources.choose", Text("Study_ChooseResources"), TextRole.Body2Strong, AppTextTone.Primary));
+        foreach (var resource in resources)
+        {
+            var id = $"{key}.resource.{Uri.EscapeDataString(resource.Id)}";
+            resourceLines.Add(style.Text(id + ".title", resource.Title, TextRole.Body2Strong, lineLimit: 2));
+            if (state.ResourceStats.TryGetValue(resource.Id, out var stats))
+                resourceLines.Add(style.Text(id + ".stats", Format("Study_ResourceStats", stats.MasteryPercent, stats.Words),
+                    TextRole.Small, AppTextTone.Secondary));
+        }
+        if (resources.Length > 1 && Combined(state, [.. resources.Select(resource => resource.Id)]) is { } combined)
+            resourceLines.Add(style.Text(key + ".resources.combined", Format("Study_CombinedStats", combined.MasteryPercent, combined.Words),
+                TextRole.SmallStrong, AppTextTone.Success));
+        children.Add(Row(controller, key + ".resources",
+            resources.Length > 1 ? Format("Study_ResourcesCombined", resources.Length) : Text("Study_Resource"),
+            resourceLines, () => controller.OpenChooseOwnSelector("resources")));
+        var skill = SkillTitle(state, choice.SelectedSkillId);
+        children.Add(Row(controller, key + ".skill", Text("Study_Skill"),
+            [skill is null
+                ? style.Text(key + ".skill.choose", Text("Study_ChooseSkill"), TextRole.Body2Strong, AppTextTone.Primary)
+                : style.Text(key + ".skill.title", skill, TextRole.Body2Strong)],
+            () => controller.OpenChooseOwnSelector("skill")));
+        return InUse(key, [.. children]);
+    }
+
+    // A row of the Self study card: its heading over what is chosen, opening the chooser.
+    private static ActionButton Row(AppController controller, string key, string heading, List<Element> lines, Action open)
+    {
+        var style = controller.Style;
+        return new ActionButton(key)
+        {
+            Style = "plain",
+            IsEnabled = !controller.IsBusy,
+            MinHeight = LayoutMetrics.MinimumTouchHeight,
+            FlexibleWidth = true,
+            AccessibilityText = heading,
+            Action = open,
+            Children =
+            [
+                new Surface(key + ".content")
+                {
+                    Axis = "horizontal",
+                    Alignment = "center",
+                    Spacing = LayoutMetrics.ItemGap,
+                    FlexibleWidth = true,
+                    PaddingTop = 6,
+                    PaddingBottom = 6,
+                    Children =
+                    [
+                        new Surface(key + ".lines")
+                        {
+                            Spacing = 2,
+                            FlexibleWidth = true,
+                            FrameAlignment = "leading",
+                            Children = [style.Text(key + ".heading", heading, TextRole.Caption1, AppTextTone.Secondary), .. lines],
+                        },
+                        AppStyle.Glyph(key + ".chevron", "chevron.right", AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
+                    ],
+                },
+            ],
+        };
+    }
+
+    private static ActionButton SelfStudyCollapsed(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        var choice = state.ChooseOwn;
+        var selected = choice?.SelectedResourceIds is { IsDefault: false } ids ? ids : [];
+        var titles = (choice?.Resources is { IsDefault: false } all ? all : [])
+            .Where(option => selected.Contains(option.Id, StringComparer.Ordinal)).Select(option => option.Title).ToImmutableArray();
+        var skill = SkillTitle(state, choice?.SelectedSkillId);
+        var line = titles.IsEmpty && skill is null ? Text("Study_ChooseWhatToStudy") : ResourceLine(titles, skill);
+        return Collapsed(controller, Prefix + ".self.collapsed", Text("Study_SelfStudy"), line, null,
+            NativeDashboardMode.ChooseOwn);
+    }
+
+    // ---- Activities card ----------------------------------------------------------------------
+
+    private static Surface ActivitiesCard(AppController controller, AppStyle style, NativeDashboardState state)
+    {
+        const string key = Prefix + ".activities";
+        var focus = state.Mode;
+        var guided = focus == NativeDashboardMode.TodaysPlan;
+        var marks = guided && state.Phase == NativePhase.Ready
+            ? NativeStudyBoard.Marks(state.Cards)
+            : ImmutableDictionary<string, NativePlanMark>.Empty;
+        var headerChildren = new List<Element>
+        {
+            style.Text(key + ".title", Text("Dashboard_Activities"), TextRole.Title3, heading: true),
+        };
+        if (guided && state.Phase == NativePhase.Ready && !state.Cards.IsDefaultOrEmpty)
+        {
+            var remaining = NativeStudyBoard.RemainingMinutes(state.Cards);
+            headerChildren.Add(style.Text(key + ".remaining", remaining == 0
+                ? Text("Study_PlanComplete") : Format("Study_MinutesToGo", remaining), TextRole.Small, AppTextTone.Secondary));
+        }
+        headerChildren.Add(new Spacer(key + ".header.spacer"));
+        headerChildren.Add(FilterMenu(controller, focus));
+        var children = new List<Element>
+        {
+            new Surface(key + ".header")
+            {
+                Axis = "horizontal",
+                Alignment = "center",
+                Spacing = LayoutMetrics.ItemGap,
+                FlexibleWidth = true,
+                Children = [.. headerChildren],
+            },
+        };
+        if (controller.GuidedLaunchErrorKey is { } launchError)
+            children.Add(style.Alert(key + ".launch-error", Text(launchError), NativeMessageKind.Warning, compact: true));
+        var tiles = NativeStudyBoard.Visible(controller.StudyFilter, focus, marks);
+        children.Add(new VGrid(key + ".grid")
+        {
+            Columns = Columns(style),
+            Spacing = LayoutMetrics.ItemGap,
+            RowSpacing = LayoutMetrics.ItemGap,
+            Children = [.. tiles.Select(tile => Tile(controller, style, state, tile, marks))],
+        });
+        return new Surface(key)
+        {
+            Spacing = LayoutMetrics.PageGap,
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
+            PaddingTop = LayoutMetrics.CardInset,
+            PaddingBottom = LayoutMetrics.CardInset,
+            PaddingLeading = LayoutMetrics.CardInset,
+            PaddingTrailing = LayoutMetrics.CardInset,
+            CornerRadius = CardRadius,
+            FillLight = AppColors.Card.Light,
+            FillDark = AppColors.Card.Dark,
+            Children = [.. children],
+        };
+    }
+
+    /// <summary>
+    /// Five columns where the card is beside the focus column, fewer on narrow widths and large
+    /// text sizes.
+    /// </summary>
+    internal static int Columns(AppStyle style)
+    {
+        var wide = style.ViewportWidth >= SideBySideWidth;
+        var available = wide ? style.ViewportWidth - FocusColumnWidth - 80 : style.ViewportWidth - 64;
+        var tileWidth = 104 * Math.Max(1, style.TextScale);
+        return Math.Clamp((int)(available / tileWidth), 2, 5);
+    }
+
+    private static string FilterTitle(NativeStudyFilter filter) => Text(filter switch
+    {
+        NativeStudyFilter.TodaysPlan => "Study_FilterPlan",
+        NativeStudyFilter.Recognize => "Study_GroupRecognize",
+        NativeStudyFilter.Understand => "Study_GroupUnderstand",
+        NativeStudyFilter.Build => "Study_GroupBuild",
+        NativeStudyFilter.Express => "Study_GroupExpress",
+        _ => "Study_FilterAll",
+    });
+
+    // A system menu holding a one-choice picker: the icon at rest, the filter's name when one is on.
+    private static Menu FilterMenu(AppController controller, NativeDashboardMode focus)
+    {
+        var current = NativeStudyBoard.Effective(controller.StudyFilter, focus);
+        var on = current != NativeStudyFilter.All;
+        return new Menu(Prefix + ".activities.filter")
+        {
+            Title = on ? FilterTitle(current) : Text("Study_Filter"),
+            Symbol = on ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
+            IconOnly = !on,
+            AccessibilityText = $"{Text("Study_Filter")}, {FilterTitle(current)}",
+            Children =
+            [
+                new Picker(Prefix + ".activities.filter.picker")
+                {
+                    Title = Text("Study_Filter"),
+                    Style = "inline",
+                    Selection = current.ToString(),
+                    Options = [.. NativeStudyBoard.Filters(focus).Select(filter => new PickerOption
+                    {
+                        Value = filter.ToString(),
+                        Title = FilterTitle(filter),
+                    })],
+                    Changed = value =>
+                    {
+                        if (Enum.TryParse<NativeStudyFilter>(value, out var chosen))
+                            controller.SetStudyFilter(chosen);
+                    },
+                },
+            ],
+        };
+    }
+
+    private static string Symbol(string route) => route switch
+    {
+        NativeStudyBoard.QuizRoute => "checklist",
+        NativeActivityCatalog.VocabularyMatching => "square.grid.3x3",
+        NativeActivityCatalog.MinimalPairs => "ear",
+        NativeActivityCatalog.Reading => "book",
+        NativeActivityCatalog.VideoWatching => "play.rectangle",
+        NativeActivityCatalog.Cloze => "puzzlepiece",
+        NativeActivityCatalog.Translation => "character.book.closed",
+        NativeActivityCatalog.HowDoYouSay => "bubble.left",
+        NativeActivityCatalog.WordAssociation => "lightbulb",
+        NativeActivityCatalog.Writing => "square.and.pencil",
+        NativeActivityCatalog.Diary => "book.pages",
+        NativeActivityCatalog.Shadowing => "waveform",
+        NativeActivityCatalog.Conversation => "bubble.left.and.bubble.right",
+        NativeActivityCatalog.Scene => "photo",
+        NativeActivityCatalog.NumberDrill => "number",
+        _ => "circle",
+    };
+
+    private static ActionButton Tile(AppController controller, AppStyle style, NativeDashboardState state,
+        NativeStudyTile tile, ImmutableDictionary<string, NativePlanMark> marks)
+    {
+        var id = $"{Prefix}.tile.{tile.Route}";
+        var name = Text(tile.LabelKey);
+        marks.TryGetValue(tile.Route, out var mark);
+        var available = NativeStudyBoard.IsAvailable(tile, state.Mode, state.ChooseOwn)
+            && (mark is not null || state.Mode == NativeDashboardMode.ChooseOwn
+                ? DashboardChooseOwn.CanLaunch(tile.Route)
+                : AppController.CanLaunchOutsidePlan(tile.Route));
+        var top = new List<Element>();
+        if (mark is not null)
+            top.Add(new Gauge(id + ".ring")
+            {
+                Value = mark.Fraction,
+                Minimum = 0,
+                Maximum = 1,
+                Style = "ring",
+                Size = 26,
+                LineWidth = 3,
+                ValueLabel = mark.Step.ToString(CultureInfo.CurrentCulture),
+                TintLight = AppColors.Success.Light,
+                TintDark = AppColors.Success.Dark,
+                AccessibilityHidden = true,
+            });
+        top.Add(new Spacer(id + ".top.spacer"));
+        if (mark is { IsNext: true })
+            top.Add(new Surface(id + ".next")
+            {
+                PaddingTop = 2,
+                PaddingBottom = 2,
+                PaddingLeading = 8,
+                PaddingTrailing = 8,
+                CornerRadius = style.Appearance.BootstrapRadius,
+                FillLight = AppColors.Primary.Light,
+                FillDark = AppColors.Primary.Dark,
+                Children = [style.Text(id + ".next.text", Text(mark.IsResume ? "Study_Resume" : "Study_Next"),
+                    TextRole.BadgeSmall, AppTextTone.OnPrimary)],
+            });
+        // A done step reads Done; any other step its planned minutes.
+        Element? status = mark is null ? null
+            : mark.IsDone ? style.Text(id + ".status", Text("Study_Done"), TextRole.Small, AppTextTone.Success)
+            : style.Text(id + ".status", Format("Study_Minutes", mark.Card.EstimatedMinutes), TextRole.Small, AppTextTone.Secondary);
+        var body = new List<Element>
+        {
+            new Surface(id + ".top")
+            {
+                Axis = "horizontal",
+                Alignment = "center",
+                FlexibleWidth = true,
+                MinHeight = 26,
+                Children = [.. top],
+            },
+            AppStyle.Glyph(id + ".symbol", Symbol(tile.Route), AppColors.Text, size: 22),
+            style.Text(id + ".title", name, TextRole.Body2Strong, lineLimit: 2),
+        };
+        if (status is not null)
+            body.Add(status);
+        var spoken = new List<string> { name };
+        if (mark is not null)
+        {
+            spoken.Add(Format("Study_StepState", mark.Step, state.Cards.Length, (int)Math.Round(mark.Fraction * 100)));
+            if (mark.IsNext)
+                spoken.Add(Text(mark.IsResume ? "Study_Resume" : "Study_Next"));
+            if (mark.IsDone)
+                spoken.Add(Text("Study_Done"));
+        }
+        if (!available && state.Mode == NativeDashboardMode.ChooseOwn && tile.UsesFocusContent)
+            spoken.Add(Text("Study_Unavailable"));
+        return new ActionButton(id)
+        {
+            Style = "plain",
+            IsEnabled = available && !controller.IsBusy,
+            DisabledOpacity = 0.45,
+            FlexibleWidth = true,
+            MinHeight = LayoutMetrics.MinimumTouchHeight,
+            AccessibilityText = string.Join(", ", spoken),
+            Action = () => controller.LaunchStudyTile(tile.Route),
+            Children =
+            [
+                new Surface(id + ".card")
+                {
+                    Spacing = 6,
+                    FlexibleWidth = true,
+                    FrameAlignment = "leading",
+                    MinHeight = 112,
+                    PaddingTop = 10,
+                    PaddingBottom = 10,
+                    PaddingLeading = 10,
+                    PaddingTrailing = 10,
+                    CornerRadius = 12,
+                    FillLight = AppColors.Elevated.Light,
+                    FillDark = AppColors.Elevated.Dark,
+                    Children = [.. body],
+                },
+            ],
+        };
+    }
+}

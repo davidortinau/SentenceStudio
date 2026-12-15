@@ -124,15 +124,18 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Fact]
-    public void Dashboard_RestoresTheSourceIdsAndNames()
+    public void Dashboard_StudyBoardNamesWhatItShows()
     {
-        var sections = Source("Views/Dashboard/DashboardSections.cs");
-        Assert.Contains("style.Text(\"native.plan.streak\"", sections);
-        var progress = SourceSlice.From(sections, "AppStyle.Bar(\"native.plan.progress.track\"");
-        Assert.Contains("8, completion: true, Text(\"Dashboard_TodaysProgress\")", progress);
-        Assert.Contains("AccessibilityText = NativeDashboardCardAccessibility.Label(name, metadata,", sections);
-        var insight = Source("Views/Dashboard/DashboardChooseOwn.cs");
-        Assert.Contains("AccessibilityText = Text(\"Dashboard_TodaysInsight\") + \", \"", insight);
+        // The Study screen (redesign, 2026-12-15): the streak badge on the warning role with its
+        // own text role, the Guided card's mastery bar as a completion bar, and each tile one
+        // spoken name with its plan step.
+        var board = Source("Views/Dashboard/StudyBoardComponent.cs");
+        Assert.Contains("style.Text(Prefix + \".streak.text\"", board);
+        Assert.Contains("color: AppColors.OnWarning", board);
+        Assert.Contains("FillLight = AppColors.Warning.Light,", board);
+        Assert.Contains("completion: true, Format(\"Study_ResourceStats\"", board);
+        Assert.Contains("AccessibilityText = string.Join(\", \", spoken),", board);
+        Assert.Contains("Format(\"Study_StepState\", mark.Step, state.Cards.Length", board);
     }
 
     [Fact]
@@ -144,10 +147,9 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("completion ? AppColors.Success : AppColors.Primary", bar);
         Assert.Contains("TrackLight = AppColors.Track.Light,", bar);
         Assert.Contains("Height = height,", bar);
-        // Source PlanCardView.cs:42-49: a started card shows its minutes on a 4 pt bar.
-        Assert.Contains("AppStyle.Bar($\"native.plan.card.progress.{card.Id}\"", Source("Views/Dashboard/DashboardSections.cs"));
+        Assert.Contains("AppStyle.Bar(key + \".mastery\"", Source("Views/Dashboard/StudyBoardComponent.cs"));
         Assert.Contains("AppStyle.Bar(\"native.quiz.auto-advance.progress\"", Source("Views/Activities/QuizComponent.cs"));
-        foreach (var file in new[] { "Views/Dashboard/DashboardSections.cs", "Views/Dashboard/DashboardStatistics.cs",
+        foreach (var file in new[] { "Views/Dashboard/DashboardSections.cs", "Views/Dashboard/StudyBoardComponent.cs",
             "Views/Activities/QuizComponent.cs", "Views/Activities/ConversationComponent.cs",
             "Views/Sam/SamComponent.cs", "Views/Activities/ReadingComponent.cs" })
         {
@@ -343,7 +345,7 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("\"translate\", AppColors.Text, imageScale: AppStyle.SourceImageScale)", parts);
         Assert.Contains("imageScale: AppStyle.SourceImageScale)", SourceSlice.Between(parts,
             "internal static Element SecretField(", "internal static LabeledContent Field("));
-        Assert.DoesNotContain("SourceImageSize", Source("Views/Dashboard/DashboardStatistics.cs"));
+        Assert.DoesNotContain("SourceImageSize", Source("Views/Dashboard/StudyBoardComponent.cs"));
     }
 
     [Fact]
@@ -541,7 +543,7 @@ public sealed class NativeAccountSettingsContractTests
     [InlineData("Views/Settings/QuizSettingsComponent.cs")]
     [InlineData("Views/Library/YouTubeImportComponent.cs")]
     [InlineData("Views/Activities/ClozeComponent.cs")]
-    [InlineData("Views/Dashboard/DashboardChooseOwn.cs")]
+    [InlineData("Views/Dashboard/StudyBoardComponent.cs")]
     [InlineData("Views/Activities/VocabularyMatchingComponent.cs")]
     [InlineData("Views/Library/RecentLookupsComponent.cs")]
     [InlineData("Views/Activities/ActivityParts.cs", "rows.Add(style.InlineMessage(")]

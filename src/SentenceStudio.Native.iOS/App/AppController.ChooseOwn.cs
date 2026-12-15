@@ -119,9 +119,11 @@ internal sealed partial class AppController
         {
             Dashboard = _dashboard.SelectChooseOwn(state.SelectedResourceIds, id);
             DismissChooseOwnSelector();
+            RefreshStudyResourceStats();
             return;
         }
         Publish();
+        RefreshStudyResourceStats();
     }
 
     /// <summary>
