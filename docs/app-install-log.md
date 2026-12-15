@@ -64,3 +64,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-13 04:57 UTC (10:57 PM CST Dec 12) `d44821c1a4e3c952a415ff09b0b9887394e5ff6f` Vocabulary search: a status suggestion is found by the word the learner sees (#740) (phone `Duotopia`)
 - 2026-12-14 21:19 UTC (3:19 PM CST Dec 14) `ce93b8c1fcdcda6a2c99b768eb99a7950ac42b9c` Dashboard Quick Start: starter words and resource save together, so a failed save leaves no words behind (#831) (phone `Duotopia`)
 - 2026-12-15 16:08 UTC (10:08 AM CST Dec 15) `0796e459cee9adf834c2c7c41d05df003cd8936d` Merge remote-tracking branch 'origin/main' into study-redesign (phone `Duotopia`)
+- 2026-12-15 16:38 UTC (10:38 AM CST Dec 15) `7b5a1347d6da120ffb530f62a9ab519dc4ffaac1` Study board: match the design's layout (phone `Duotopia`)
