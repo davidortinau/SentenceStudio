@@ -201,11 +201,12 @@ public sealed class VocabularyBrowserTests
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         fixture.Activate(NativeSliceFixture.UserA);
-        using var browser = Create(fixture);
+        using var browser = Create(fixture, new ScratchQuizMedia { PhotoAvailable = true });
         Assert.True(await browser.OpenAsync(NativeSliceFixture.UserA));
         var wordId = fixture.WordId(NativeSliceFixture.UserA, 0);
 
         await browser.OpenWordAsync(wordId);
+        await PhotoShownAsync(browser);
         var edit = browser.EditState;
         Assert.True(browser.IsFormOpen);
         Assert.NotNull(edit.Detail);
@@ -221,6 +222,10 @@ public sealed class VocabularyBrowserTests
         Assert.False(browser.IsFormOpen);
         await browser.OpenWordAsync(wordId);
         Assert.Equal(original, browser.EditState.Draft!.TargetTerm);
+        // Issue 858: the seeded word has a photo, and opening it starts the preview's owner
+        // read without awaiting it. Ending the test before it lands let that read reopen the
+        // database after the fixture deleted it.
+        await PhotoShownAsync(browser);
     }
 
     [Fact]
@@ -270,11 +275,31 @@ public sealed class VocabularyBrowserTests
             NativeVocabularySaveStatus.Invalid, plain, plainDraft));
     }
 
-    private static VocabularyBrowser Create(NativeSliceFixture fixture) =>
+    private static VocabularyBrowser Create(
+        NativeSliceFixture fixture, ScratchQuizMedia? media = null) =>
         new(fixture.Provider.GetRequiredService<INativeResourceStore>(),
             fixture.UserScope,
-            fixture.Preferences, new ScratchQuizMedia(),
+            fixture.Preferences, media ?? new ScratchQuizMedia(),
             NullLogger<VocabularyBrowser>.Instance, key => key);
+
+    /// <summary>
+    /// The open word's photo preview, which loads after the editor opens, is shown. A test that
+    /// opens a seeded word (each has a photo) last waits for it, so the preview's read cannot
+    /// outlive the fixture (issue 858). The browser's media must serve the photo.
+    /// </summary>
+    internal static Task PhotoShownAsync(VocabularyBrowser browser) =>
+        UntilAsync(() => browser.EditState.Photo is not null, "the word's photo preview");
+
+    /// <summary>Waits for work the browser started without awaiting it to show its result.</summary>
+    internal static async Task UntilAsync(Func<bool> condition, string what)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, $"Timed out waiting for {what}.");
+            await Task.Delay(10);
+        }
+    }
 
     private static (NativeVocabularyDetail, NativeVocabularyEditDraft) Detail(
         LexicalUnitType type, bool links, IReadOnlyList<string> resources)
