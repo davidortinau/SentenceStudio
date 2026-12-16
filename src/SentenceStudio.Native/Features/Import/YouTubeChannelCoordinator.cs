@@ -460,12 +460,12 @@ public sealed class YouTubeChannelCoordinator : IDisposable
         Notify();
     }
 
-    /// <summary>Source ToggleSelectAll.</summary>
+    /// <summary>Source ToggleSelectAll: the same set discovery selects and AllNewSelected counts (failed videos are retried, not selected).</summary>
     public void ToggleSelectAll()
     {
         if (!_open || _blocked || _isImportingVideos)
             return;
-        var selectable = _videos.Where(video => video.CanSelect).Select(video => video.VideoId).ToList();
+        var selectable = _videos.Where(video => video.CanSelect && !video.IsFailed).Select(video => video.VideoId).ToList();
         if (_selected.Count == selectable.Count)
             _selected.Clear();
         else
