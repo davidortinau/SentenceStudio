@@ -485,8 +485,14 @@ public sealed class NativeYouTubeChannelsTests
         Assert.Equal(["v1"], channel.State.SelectedVideoIds);
         channel.ToggleVideo("v2"); // imported: cannot be selected
         Assert.Equal(["v1"], channel.State.SelectedVideoIds);
+        // With only the new video selected the button reads Select None: the first tap clears,
+        // the second selects the new video again and never the failed one.
+        Assert.True(channel.State.AllNewSelected);
         channel.ToggleSelectAll();
-        Assert.Equal(["v1", "v3"], channel.State.SelectedVideoIds.Order());
+        Assert.Empty(channel.State.SelectedVideoIds);
+        channel.ToggleSelectAll();
+        Assert.Equal(["v1"], channel.State.SelectedVideoIds);
+        Assert.True(channel.State.AllNewSelected);
         channel.ToggleSelectAll();
         Assert.Empty(channel.State.SelectedVideoIds);
         channel.ToggleVideo("v1");

@@ -496,7 +496,7 @@ else
 
     private void ToggleSelectAll()
     {
-        var newVideoIds = discoveredVideos.Where(v => v.CanSelect).Select(v => v.VideoId).ToList();
+        var newVideoIds = discoveredVideos.Where(v => v.CanSelect && !v.IsFailed).Select(v => v.VideoId).ToList();
         if (selectedVideoIds.Count == newVideoIds.Count)
             selectedVideoIds.Clear();
         else
