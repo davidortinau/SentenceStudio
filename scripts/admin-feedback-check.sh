@@ -1303,7 +1303,9 @@ export GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$na
 # Its own Docker and the PostgreSQL server in it (start_session_docker), once they are up.
 # The runner hands over no connection string when there is no Docker to start.
 if [ -n "$database" ]; then
-  export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+  # Colima speaks Docker's API: Aspire and the scripts use the docker command, whatever runtime
+  # the Captain's own account is set to.
+  export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock" ASPIRE_CONTAINER_RUNTIME=docker
   export COACH_PG_TEST_CONNECTION="$database" APP_OPERATION_PG_TEST_CONNECTION="$database"
 fi
 exec perl -e 'alarm shift; exec @ARGV or exit 127' "$limit" "$@"

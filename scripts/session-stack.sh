@@ -55,6 +55,9 @@ APPHOST="$ROOT/src/SentenceStudio.AppHost/SentenceStudio.AppHost.csproj"
 CONTAINER_CLI="${CONTAINER_CLI:-${ASPIRE_CONTAINER_RUNTIME:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}}"
 # Outside the worktree, so the worktree stays as git has it.
 STATE="${TMPDIR:-/tmp}/sstudio-session-stack-$(printf '%s' "$ROOT" | shasum | cut -c1-12)"
+# The runtime the stack was started on, so `down` removes its containers and volumes from that
+# one whatever the environment says by then.
+[ -s "$STATE/runtime" ] && CONTAINER_CLI="$(cat "$STATE/runtime")"
 # The source tree of the last AppHost build, kept across down and up.
 BUILT="$STATE.built-src-tree"
 WAIT=300
@@ -109,6 +112,7 @@ up() {
   mkdir -p "$STATE/data" || stop "$STATE could not be made."
   local name="sstack-$(date +%Y%m%d%H%M%S)-$$"
   printf '%s\n' "$name" > "$STATE/name"
+  printf '%s\n' "$CONTAINER_CLI" > "$STATE/runtime"
 
   if [ "$build" = yes ]; then
     # The source as it is built, for the run records (scripts/session-runs.sh). Kept beside the
@@ -127,6 +131,8 @@ up() {
   echo en > "$STATE/display-language"
 
   export ASPIRE_ALLOW_UNSECURED_TRANSPORT=true
+  # Aspire on the same runtime as this script's commands (CONTAINER_CLI can differ from it).
+  export ASPIRE_CONTAINER_RUNTIME="$CONTAINER_CLI"
   export LocalDb__DataVolume="$name-db" LocalAzurite__DataVolume="$name-storage"
   export WebApp__AppDataRoot="$STATE/data/web" SENTENCESTUDIO_APPDATA_ROOT="$STATE/data/app"
   export Parameters__dbUser=stack Parameters__dbPassword="$(openssl rand -hex 16)"

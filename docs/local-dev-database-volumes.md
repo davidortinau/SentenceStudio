@@ -258,6 +258,25 @@ enforces both the named volume and persistent lifetime statically.
 podman volume ls | grep azurite   # should show sentencestudio-local-azurite-data
 ```
 
+## Moving volumes from Docker Desktop to Podman
+
+Volumes do not move between runtimes: an AppHost started on Podman with a volume name that exists
+only in Docker Desktop gets a new, empty volume of that name. Before switching, copy each volume
+you keep (the database and `sentencestudio-local-azurite-data`), with nothing running on it and
+both runtimes up:
+
+```bash
+V=<volume-name>
+podman volume create "$V"
+docker run --rm -v "$V":/from:ro alpine tar -C /from --numeric-owner -cf - . \
+  | podman run --rm -i -v "$V":/to alpine tar -C /to --numeric-owner -xpf -
+```
+
+The Docker copy stays as it was. Remove it, or Docker Desktop, only after the stack has run on the
+Podman copy and `scripts/validate-local-db-volume.sh --runtime --expect-account <email>` passes.
+Checked on 2026-12-16 with a scratch PostgreSQL 17 volume (Docker 29.9.3 to Podman 6.2.1): the
+table and its Korean text read back.
+
 ## Related
 
 - `docs/local-dev-test-accounts.md` — seeded local-only accounts
