@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Reflection;
 using Microsoft.AspNetCore.Components.Web.Virtualization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using SentenceStudio.Data;
@@ -296,6 +297,79 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         foreach (var english in new[] { "Merged", "Merging group", "duplicate record(s)", "Error merging" })
             text.Should().NotContain(english);
         fixture.Toasts.Select(m => m.Text).Should().Contain("'하나'의 중복 기록 1개를 병합했습니다.");
+    }
+
+    /// <summary>
+    /// Issue 871: a merge that fails leaves the group's in-flight status on the duplicate panel
+    /// beside its error line; both are in the interface language.
+    /// </summary>
+    [Fact]
+    public async Task InKorean_AFailedGroupMerge_ShowsTheMergingStatusAndErrorInKorean()
+    {
+        await using var fixture = await SeededFixtureAsync("ko", new ScriptedJsRuntime());
+        await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("하나", "one"));
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        await fixture.Renderer.InvokeAsync(page, "OpenDuplicateManagerAsync", "하나", null);
+        var group = Members.Get<IEnumerable>(page, "duplicateGroups").Cast<object>().First();
+
+        await BreakTheWordTableAsync(fixture);
+        await fixture.Renderer.InvokeAsync(page, "MergeDuplicateGroup", group);
+
+        var text = fixture.Renderer.RenderedText(id);
+        text.Should().Contain("그룹 병합 중: 하나...").And.Contain("'하나' 병합 중 오류가 발생했습니다: ");
+        text.Should().NotContain("Merging group").And.NotContain("Error merging");
+    }
+
+    [Fact]
+    public async Task InKorean_ShowMoreDuplicates_ButtonStatusAndErrorAreKorean()
+    {
+        await using var fixture = await SeededFixtureAsync("ko", new ScriptedJsRuntime());
+        await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("하나", "one"));
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        await fixture.Renderer.InvokeAsync(page, "OpenDuplicateManagerAsync", null, null);
+        // Two review groups the page has not loaded yet, as after a scan with more than a page of them.
+        Members.Set(page, "duplicateReviewGroupCount", 2 + Members.Get<IEnumerable>(page, "duplicateGroups").Cast<object>().Count());
+        await fixture.Renderer.InvokeAsync(page, "StateHasChanged");
+
+        var before = fixture.Renderer.RenderedText(id);
+        before.Should().MatchRegex(@"더 보기 \(\d+개 남음\)");
+        before.Should().NotContain("Show more").And.NotContain("remaining");
+
+        await BreakTheWordTableAsync(fixture);
+        await fixture.Renderer.InvokeAsync(page, "ShowMoreDuplicates");
+
+        var failed = fixture.Renderer.RenderedText(id);
+        failed.Should().Contain("중복 그룹을 더 불러오는 중...").And.Contain("중복 그룹을 더 불러오는 중 오류가 발생했습니다: ");
+        failed.Should().NotContain("Loading more duplicate groups").And.NotContain("Error loading more");
+    }
+
+    [Fact]
+    public async Task InKorean_AFailedDuplicateScanAndOrphanRead_SayErrorInKorean()
+    {
+        await using var fixture = await SeededFixtureAsync("ko", new ScriptedJsRuntime());
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        await BreakTheWordTableAsync(fixture);
+
+        await fixture.Renderer.InvokeAsync(page, "OpenDuplicateManagerAsync", null, null);
+        var scan = fixture.Renderer.RenderedText(id);
+        await fixture.Renderer.InvokeAsync(page, "AssignOrphanedWords");
+        var orphans = fixture.Renderer.RenderedText(id);
+
+        scan.Should().Contain("오류: ");
+        orphans.Should().Contain("고아 단어 할당").And.Contain("오류: ");
+        foreach (var text in new[] { scan, orphans })
+            text.Should().NotContain("Error: ");
+    }
+
+    /// <summary>A real storage failure: every later read or write of the words throws.</summary>
+    private static async Task BreakTheWordTableAsync(ActivityPageFixture fixture)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var table = db.Model.FindEntityType(typeof(VocabularyWord))!.GetTableName();
+        // The name is the model's own table name, not input.
+        var rename = "ALTER TABLE \"" + table + "\" RENAME TO \"" + table + "_unavailable\"";
+        await db.Database.ExecuteSqlRawAsync(rename);
     }
 
     /// <summary>Three words of the learner's: one Known by score, one being learned, one never practised.</summary>
