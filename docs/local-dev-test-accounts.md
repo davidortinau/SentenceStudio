@@ -40,7 +40,10 @@ scripts/session-stack.sh seed
 gives `e2e@test.local` one skill ("Ordering at a café"), one vocabulary-list resource ("At the
 café", a four-line dialogue and ten Korean words with English), and six quiz answers on the first
 six words (two wrong), so Today's Plan, the vocabulary and progress screens, and quizzes have
-content. It goes through `POST /api/v1/dev/sample-data`
+content. `seed languages` adds a Spanish skill and resource of ten words and puts Spanish among
+the profile's study languages (the Study language toggle, target-language scoping); `seed many`
+adds 30 Korean lists of 100 words, ten answered in each (3,000 words, for screens that work per
+word). It goes through `POST /api/v1/dev/sample-data?set=basic|languages|many`
 (`src/SentenceStudio.Api/Dev/DevSampleDataEndpoints.cs`), which writes through the repositories
 as the signed-in learner. The route exists only in Development with `DevSampleData:Enabled`, serves
 only the fixture accounts above, and adds nothing on a second run. The script refuses any API

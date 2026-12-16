@@ -500,13 +500,25 @@ minutes.
   needs what this stack does not have (below): say which.
 - Either way, say so in the pull request in one line: "App run: yes, <where, what you saw>" or
   "App run: no, <why not>". The reviewer reads that line against the cases it asks for.
+- **Each screenshot is recorded.** `session-sim.sh screenshot`, `session-android.sh ...
+  screenshot` and `session-stack.sh web-shot` add a line to `session-runs.jsonl` in your
+  worktree's git folder: the client, the language the app was in, the file and its hash, and
+  the source the app was built from (`scripts/session-src-tree.sh`, taken by the build). The
+  runner checks the records against the pull request's head: a run counts only for exactly the
+  code you pushed, so build again after your last change to `src/` and take the screenshots
+  again. Building is not running: an Android or iOS app that was built and never started has
+  no record. A client the change touches that you do not run gets a record of why:
+  `scripts/session-runs.sh skip <ios|android|web> "<reason>"`. `scripts/session-runs.sh show`
+  lists them and says which are of the code as it is now.
 
 ### The stack, and iOS
 
 1. `scripts/session-stack.sh up` starts the API, the web app and the workers with their own
    database on your Docker, and prints `API=` and `WEBAPP=`. It waits for your Docker if it
    is still starting, and takes 20 seconds to three minutes. Every secret on it is made up.
-   If it stops with a message, run `scripts/session-stack.sh down` and try once more.
+   Its ports are its own, so it starts beside the Captain's stack and other sessions' (the
+   one fixed port of the launch profile, the resource service's 20137, is replaced by a free
+   one). If it stops with a message, run `scripts/session-stack.sh down` and try once more.
 2. `scripts/session-sim.sh up` boots your simulator ("Session iPad"; its first boot ever takes
    two minutes), builds the app with the Ailoha agent against that API (about a minute and a
    half), starts it signed out and empty, and prints `UDID=` and `AILOHA_AGENT_PORT=`. Then
@@ -543,8 +555,8 @@ minutes.
    neighbouring ports of this Mac, and you must never drive one of his. Your `ailoha` refuses
    to run without `AILOHA_AGENT_PORT`, or with a port that no app of yours listens on; do not
    go around it.
-4. `scripts/session-sim.sh screenshot <file>` writes a PNG you can read. Put the ones that show
-   your change in the pull request with `scripts/pr-evidence.sh add <n> <file>...`, which saves
+4. `scripts/session-sim.sh screenshot <file>` writes a PNG you can read, and records it as an
+   iOS run. Put the ones that show your change in the pull request with `scripts/pr-evidence.sh add <n> <file>...`, which saves
    them on the `evidence` branch and prints the Markdown to paste under "## Evidence" (see "The
    pull request"). Never commit a screenshot to your branch.
 5. `scripts/session-sim.sh down` and `scripts/session-stack.sh down` when you are done, in
@@ -577,6 +589,11 @@ Run it with `node <file>`. Act through roles, labels and ids (`getByRole`, `getB
 show your change under "## Evidence" with `scripts/pr-evidence.sh`. Do not `npm install`
 another Playwright: the shared one matches the browser beside it.
 
+Record each screenshot you rely on with `scripts/session-stack.sh web-shot <file>`: it checks
+that your stack is up and that the file was taken after the stack started, and records a web
+run of the code the stack was built from, in the language the profile shows (`--locale ko`
+or `en` to say otherwise).
+
 ### On Android
 
 The native Android app is built and run with `scripts/session-android.sh`, never with `-t:Run`
@@ -589,9 +606,12 @@ asks for a device by name.
    id, `com.simplyprofound.sentencestudio.compose.session`, against your stack. About a
    minute the first time.
 3. Emulator: `scripts/session-android.sh emulator up` (half a minute; it starts with its data
-   wiped), then `emulator start`, which installs, starts and prints `AILOHA_AGENT_PORT=`.
-   `emulator screenshot <file>`, `emulator down` at the end. `adb` with the printed
-   `ANDROID_SERIAL` works on your emulator for anything else it needs.
+   wiped), then `emulator start`, which installs, starts and prints `AILOHA_AGENT_PORT=`,
+   then `emulator signin` (as `e2e@test.local`, remembered). `emulator screenshot <file>`
+   records an Android run; `emulator down` at the end. `adb` with the printed
+   `ANDROID_SERIAL` works on your emulator for anything else it needs. A build is not a run:
+   a change under `src/SentenceStudio.Native.Android/` gets the app started on the emulator
+   and a screenshot of the screen it changes.
 4. A phone: `scripts/session-android.sh phone list`, `phone take pixel8`, `phone start` (it
    installs your app, pins it on screen, carries your stack's port to the phone and prints
    `AILOHA_AGENT_PORT=`), then `phone tap <x> <y>`, `phone swipe ...`, `phone text "..."`
@@ -610,8 +630,36 @@ run's report.
 
 **Data:** `e2e@test.local` starts empty. `scripts/session-stack.sh seed` gives it a skill, a
 resource of ten Korean words and a little quiz history, so Today's Plan, the quizzes and the
-vocabulary screens have something to show (a second `seed` adds nothing). Anything more, add
-through the app or the API.
+vocabulary screens have something to show. Two larger sets include it:
+
+- `seed languages` adds a Spanish skill and resource of ten words and puts Spanish among the
+  profile's study languages. Use it when the case is about the Study language toggle (shown
+  only with two languages or more) or anything the target language scopes: plans, words,
+  scores, Self study.
+- `seed many` adds 3,000 Korean words in 30 lists, ten answered in each: the Captain's scale.
+  Use it for a list, a count or a screen that does work per word; a per-word view that is
+  fine with ten words can stall the app with thousands.
+
+A second run of a set adds nothing. Anything more, add through the app or the API.
+
+**In Korean:** the case may be about a screen in Korean, and the Captain reads the app in
+both. Each client takes its language from a different place, and these commands set it:
+
+- iOS: `scripts/session-sim.sh locale ko` (or `en`). The iOS app shows the profile's display
+  language, not the simulator's, so this sets the profile (and the app's own system language,
+  for dates and system controls), starts the app again signed in, waits until its tabs are in
+  Korean and prints the port again.
+- Android: `scripts/session-android.sh emulator locale ko` (or `en`). The Android app follows
+  its own app language, not the profile, so this sets that and starts the app again, still
+  signed in. A phone stays in the Captain's language.
+- Web: `scripts/session-stack.sh display-language ko`, then sign in. The web app sets its
+  language from the profile when you sign in, so a browser's `Accept-Language` (Playwright's
+  `locale`) is overridden at sign-in; on a page already signed in,
+  `<WEBAPP>/account-action/SetCulture?culture=ko&returnUrl=/` switches it.
+
+The profile is the stack's, so `session-sim.sh locale ko` and `display-language ko` change the
+web app and iOS together; `display-language en` sets them back. Each screenshot records the
+language that was set. Korean input goes through `ailoha ... ui fill`.
 
 **AI:** the stack has a stand-in instead of a model. Sam is available and answers, and every
 AI request gets a fixed reply that says "Stand-in reply"; a typed request gets that text in
