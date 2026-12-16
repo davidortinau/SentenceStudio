@@ -253,7 +253,7 @@ internal sealed partial class AndroidSliceShell
         ReleaseActivity();
         Publish(() => Destination = NativeDestination.Dashboard);
         if (_dashboard is not null)
-            await _dashboard.LoadAsync(cancellationToken);
+            await _dashboard.ReturnAsync(cancellationToken);
     });
 
     private void ReleaseActivity()
