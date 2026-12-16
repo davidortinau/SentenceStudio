@@ -227,7 +227,7 @@ internal sealed partial class AndroidSliceShell
                 foreach (var language in OnboardingLanguages)
                 {
                     var selection = language;
-                    content.Add(OnboardingOption(selection,
+                    content.Add(OnboardingOption(LanguageName(selection),
                         NativeLanguage.Value == selection,
                         $"native.auth.onboarding.native.{selection}",
                         () =>
@@ -242,7 +242,7 @@ internal sealed partial class AndroidSliceShell
                 foreach (var language in TargetLanguages)
                 {
                     var selection = language;
-                    content.Add(OnboardingOption(selection,
+                    content.Add(OnboardingOption(LanguageName(selection),
                         TargetLanguage.Value == selection,
                         $"native.auth.onboarding.target.{selection}",
                         () =>

@@ -180,6 +180,12 @@ internal sealed partial class AndroidSliceShell
         _ => throw new ArgumentOutOfRangeException(nameof(language))
     };
 
+    // A stored language name ("Korean") in the display language; one the app does not list is
+    // shown as stored. Selection values stay the stored names.
+    private static string LanguageName(string language) =>
+        SentenceStudio.Contracts.Profiles.LearnerProfileOptions.LanguageNameKey(language) is { } key
+            ? Localize(key) : language;
+
     // ------------------------------------------------------------ More screen controls
 
     /// <summary>A labelled select (source &lt;select&gt;): an outlined anchor and a Material menu.</summary>

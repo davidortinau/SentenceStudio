@@ -79,7 +79,7 @@ internal sealed partial class AndroidSliceShell
                 "native.profile.email.readonly")));
 
         var languages = NativeOnboardingOptions.NativeLanguages
-            .Select(language => (language, language)).ToArray();
+            .Select(language => (language, LanguageName(language))).ToArray();
         viewport.Add(Card(palette, "native.profile.languages",
             ProfileHeading(Localize("Profile_LanguageSettings"), palette),
             MoreDropdown("profile.native", "native.profile.language.native",

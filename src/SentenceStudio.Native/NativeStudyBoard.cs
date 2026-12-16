@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native;
@@ -228,12 +229,8 @@ public static class NativeStudyBoard
     /// The resource key of a study language's name in the display language ("한국어" in
     /// Korean), or null for a stored name the app does not list, which is then shown as stored.
     /// </summary>
-    public static string? LanguageNameKey(string? language)
-    {
-        var listed = NativeOnboardingOptions.NativeLanguages.FirstOrDefault(option =>
-            string.Equals(option, language?.Trim(), StringComparison.OrdinalIgnoreCase));
-        return listed is null ? null : "NativeVocabQuiz_Language_" + listed;
-    }
+    public static string? LanguageNameKey(string? language) =>
+        LearnerProfileOptions.LanguageNameKey(language);
 
     private const string SelfStudyPrefix = "ChooseOwn@";
 }

@@ -53,17 +53,10 @@ public static class NativeHowDoYouSayText
 
     /// <summary>
     /// The source shows the profile's English language name in the label; the
-    /// native heads localize the five supported names and show others as stored.
+    /// native heads localize the languages a profile can choose and show others as stored.
     /// </summary>
-    public static string? LanguageKey(string language) => language switch
-    {
-        "Korean" => "NativeVocabQuiz_Language_Korean",
-        "English" => "NativeVocabQuiz_Language_English",
-        "French" => "NativeVocabQuiz_Language_French",
-        "German" => "NativeVocabQuiz_Language_German",
-        "Spanish" => "NativeVocabQuiz_Language_Spanish",
-        _ => null
-    };
+    public static string? LanguageKey(string language) =>
+        SentenceStudio.Contracts.Profiles.LearnerProfileOptions.LanguageNameKey(language);
 }
 
 /// <summary>Source voice option text: "Name (Gender)" when the API reports a gender.</summary>

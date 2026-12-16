@@ -33,4 +33,18 @@ public sealed class StudyLanguageNameTests
             Assert.NotNull(Resources.GetString("NativeVocabQuiz_Language_" + language,
                 CultureInfo.GetCultureInfo("ko")));
     }
+
+    // The Settings profile row names both languages in the display language, for every language
+    // a profile can choose (it named only five, so Japanese and Chinese stayed English).
+    [Theory]
+    [InlineData("Japanese", "영어 → 일본어")]
+    [InlineData("Chinese", "영어 → 중국어")]
+    [InlineData("Korean", "영어 → 한국어")]
+    public void TheSettingsProfileRowNamesBothLanguagesInKorean(string target, string expected)
+    {
+        var korean = CultureInfo.GetCultureInfo("ko");
+        var row = Features.Settings.NativeProfileSummaryText.LanguagePair(
+            "English", target, key => Resources.GetString(key, korean)!);
+        Assert.Equal(expected, row);
+    }
 }
