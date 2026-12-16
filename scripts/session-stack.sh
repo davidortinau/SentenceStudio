@@ -319,8 +319,10 @@ down() {
         [ -z "${started:-}" ] || [ -z "$left" ] || within 60 "$CONTAINER_CLI" rm -f $left >/dev/null 2>&1 ;;
       esac
       within 30 "$CONTAINER_CLI" volume rm "$name-db" "$name-storage" >/dev/null 2>&1
-      case "${DOCKER_HOST:-}" in
-        "unix://$HOME/.colima/"*)
+      # Only on a Docker of this user's own: the docker command, aimed at Colima under this home.
+      # The DOCKER_HOST alone says nothing about where a podman command looks.
+      case "$CONTAINER_CLI ${DOCKER_HOST:-}" in
+        "docker unix://$HOME/.colima/"*)
           if [ -f "$STATE/volumes-before" ]; then
             # The stack's other containers take a moment to go; their volumes are unused after.
             sleep 5
