@@ -6,7 +6,8 @@
 set -uo pipefail
 
 SUBJECT="$(cd "$(dirname "$0")" && pwd)/session-stack.sh"
-WORK="$(mktemp -d -t session-stack-test)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/session-stack-test.XXXXXX")" && [ -d "$WORK" ] \
+  || { echo "no scratch folder could be made"; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 passed=0 failed=0
 LEFTOVER=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
@@ -32,14 +33,18 @@ expect() {
   mkdir -p "$state"
   echo sstack-test > "$state/name"
   echo "$runtime" > "$state/runtime"
+  echo "4242 2026-12-16T09:00:00.000-06:00" > "$state/dcp"
   : > "$state/volumes-before"
   : > "$WORK/calls"
   env -i PATH="$WORK/bin:/usr/bin:/bin" HOME="$home" TMPDIR="$tmp" STUB_CALLS="$WORK/calls" \
     DOCKER_HOST="unix://$home/.colima/default/docker.sock" ASPIRE_CONTAINER_RUNTIME="$runtime" \
-    /bin/bash "$SUBJECT" down >/dev/null 2>&1
-  local got=kept
+    /bin/bash "$SUBJECT" down > "$WORK/out" 2>&1
+  local status=$? got=kept
   grep -q "volume rm $LEFTOVER" "$WORK/calls" && got=removed
-  if [ "$got" = "$want" ]; then passed=$((passed + 1)); echo "  ok   - $name"
+  # A teardown that stopped early would leave everything and look like "kept".
+  if [ "$status" -ne 0 ] || [ -e "$state" ] || ! grep -q "volume rm sstack-test-db sstack-test-storage" "$WORK/calls"; then
+    failed=$((failed + 1)); echo "  FAIL - $name: teardown did not finish (exit $status)"; sed 's/^/         /' "$WORK/out" "$WORK/calls"
+  elif [ "$got" = "$want" ]; then passed=$((passed + 1)); echo "  ok   - $name"
   else failed=$((failed + 1)); echo "  FAIL - $name: the unnamed volume was $got"; sed 's/^/         /' "$WORK/calls"; fi
 }
 

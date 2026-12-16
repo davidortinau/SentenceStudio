@@ -310,7 +310,8 @@ down() {
       [ -z "$left" ] || within 60 "$CONTAINER_CLI" rm -f $left >/dev/null 2>&1
       # The stack's other containers (the cache) are meant to end with it, but a forced stop
       # can end DCP first and leave them running.
-      local dcp started
+      # Empty when no DCP was found at up: a failed read leaves them unset under bash 4 and later.
+      local dcp="" started=""
       read -r dcp started < "$STATE/dcp" 2>/dev/null
       case "$dcp" in ""|*[!0-9]*) ;; *)
         [ -z "${started:-}" ] || left="$(within 20 "$CONTAINER_CLI" ps -aq \
