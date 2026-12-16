@@ -9346,7 +9346,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Sync is pending. Check your connection and refresh..
+        ///   Looks up a localized string similar to Sync is pending. Check your connection and try again..
         /// </summary>
         internal static string Native_SyncPending {
             get {
@@ -9688,7 +9688,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Number mastery could not be loaded. Try refreshing..
+        ///   Looks up a localized string similar to Number mastery could not be loaded. Use Sync now in Settings to load it again..
         /// </summary>
         internal static string NativeDashboard_NumbersUnavailable {
             get {
@@ -9715,7 +9715,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Vocabulary statistics could not be loaded. Try refreshing..
+        ///   Looks up a localized string similar to Vocabulary statistics could not be loaded. Use Sync now in Settings to load them again..
         /// </summary>
         internal static string NativeDashboard_VocabUnavailable {
             get {
@@ -15129,6 +15129,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Settings_LanguageLabel {
             get {
                 return ResourceManager.GetString("Settings_LanguageLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last synced {0}.
+        /// </summary>
+        internal static string Settings_LastSynced {
+            get {
+                return ResourceManager.GetString("Settings_LastSynced", resourceCulture);
             }
         }
 

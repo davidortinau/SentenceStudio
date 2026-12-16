@@ -340,6 +340,12 @@ an isolated stack with a test account, sample data, and a stand-in AI whose repl
 fixed, so Sam's rows, buttons and errors can be seen but what Sam says cannot be judged; no
 voice.
 
+- **Which runs a change needs is in `docs/app-run-acceptance.md`**: which clients, what a run
+  shows, when Korean is needed, how a proof reported as "partly" is weighed. Read it, and ask
+  for what it requires and nothing more: Korean, another size or another device only when it
+  says so. The runner's comment in `owner-comments.json` has a `RUNS:` line: what it found
+  recorded for this commit, and any client the session skipped with its reason. Judge a skip's
+  reason; a run the line lists still has to show the case.
 - **Ask for the run once, whole.** When a change needs a run that the description's "App
   run:" line does not report, that is one `Must fix` finding, and it names every case to see:
   the client, the screen, the state or input, and what the learner should see. Name them all
@@ -387,7 +393,11 @@ Give each finding one level:
   - a regression: something that worked before the change and does not after it, with the input or state that shows it;
   - a rule from the list above that the change breaks;
   - a claim in the description that the diff contradicts;
-  - a bug fix with no test that fails without it, or an existing test weakened to pass.
+  - a bug fix with no test that fails without it, or an existing test weakened to pass. A
+    proof the runner reports as "partly" (the test cannot build against the base because it
+    calls what the fix adds) is a test that fails without it when it asserts what the learner
+    gets and the app run shows the case (`docs/app-run-acceptance.md`); that is at most a
+    `Should fix`.
 - **Should fix**: a real weakness in what the change added, with a concrete case, that is none of the above. At most three: the ones most worth a fix session's time. A new test that asserts only something internal for a case whose outcome is wrong (step 3) belongs here even when the fault behind that outcome is older: the test is new, and it passes over the fault. (If that case is the one the issue describes, it is the first `Must fix` instead.) What a correct fix achieves: the test asserts what the learner gets. Where that needs the older fault mended, say that mending it in this pull request is welcome when it is small, and that it otherwise belongs on the pull request's "Next" list. Do not repeat the same fault under Notes.
 - **Decision for the Captain**: something from "The Captain's decision is required". State the choice and what each answer leads to. Do not tell Lemuel to settle it.
 - **Note**: anything else worth one line. Notes never change the verdict.

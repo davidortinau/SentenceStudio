@@ -284,6 +284,20 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Fact]
+    public void SyncNow_IsInSettings_AndStudyHasNoRefresh()
+    {
+        var app = Source("App/AppRootComponent.cs");
+        var toolbar = SourceSlice.Between(app, "private Toolbar StudyToolbar(", "private static ToolbarItem StudyToolbarItem(");
+        Assert.DoesNotContain("refresh", toolbar, StringComparison.OrdinalIgnoreCase);
+        var sidebar = SourceSlice.Between(app, ".. CoachSection(),", "NavRow(\"native.settings.row.about\"");
+        Assert.Contains("SyncNowRow()", sidebar);
+        var controller = Source("App/AppController.SyncNow.cs");
+        Assert.Contains("monitor.SyncNowAsync(_lifetime.Token)", controller);
+        Assert.Contains("OnSamPlanChanged();", controller);
+        Assert.Contains("ResetSettingsSyncForAccountBoundary();", Source("App/AppController.Sam.cs"));
+    }
+
+    [Fact]
     public void SettingsRows_StayEnabled_AndOpenOnlyWhenLibraryNavigationIsNotBlocked()
     {
         var app = Source("App/AppRootComponent.cs");

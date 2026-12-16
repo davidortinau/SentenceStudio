@@ -405,8 +405,9 @@ internal sealed class AppRootComponent : Component, IDisposable
         Children = [dashboard],
     };
 
-    // Source DashboardView.WithToolbar: History always; Regenerate (Today's Plan, ready) and
-    // Refresh for a returning learner. Every item is disabled while the shell is busy.
+    // Source DashboardView.WithToolbar: History always; Regenerate (Today's Plan, ready) for a
+    // returning learner. Every item is disabled while the shell is busy. A forced sync is
+    // Settings' Sync now (the Captain removed Refresh from Study).
     private Toolbar StudyToolbar(Element page)
     {
         var text = AppController.Text;
@@ -417,20 +418,9 @@ internal sealed class AppRootComponent : Component, IDisposable
             StudyToolbarItem("native.study.history", text("Nav_History"), "calendar", !busy,
                 _controller.OpenActivityLog),
         };
-        if (!_controller.Dashboard.IsNewUser)
-        {
-            if (_controller.CanRegeneratePlan)
-                items.Add(StudyToolbarItem("native.dashboard.regenerate", text(NativeText.Regenerate),
-                    "wand.and.stars", !busy, _controller.RegeneratePlan));
-            items.Add(_controller.IsDashboardRefreshing
-                ? new ToolbarItem("native.dashboard.refresh.item")
-                {
-                    Placement = "primaryAction",
-                    Children = [new Progress("native.dashboard.refresh.spinner")],
-                }
-                : StudyToolbarItem("native.dashboard.refresh", text("Common_Refresh"), "arrow.clockwise",
-                    !busy, _controller.RefreshDashboard));
-        }
+        if (!_controller.Dashboard.IsNewUser && _controller.CanRegeneratePlan)
+            items.Add(StudyToolbarItem("native.dashboard.regenerate", text(NativeText.Regenerate),
+                "wand.and.stars", !busy, _controller.RegeneratePlan));
         return new Toolbar("native.study.toolbar") { Children = [.. items] };
     }
 
@@ -1052,6 +1042,10 @@ internal sealed class AppRootComponent : Component, IDisposable
                             ],
                         },
                         .. CoachSection(),
+                        new Section("native.settings.sync.section")
+                        {
+                            Children = [SyncNowRow()],
+                        },
                         new Section("native.settings.about.section")
                         {
                             Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.About))],
@@ -1072,6 +1066,50 @@ internal sealed class AppRootComponent : Component, IDisposable
         if (_controller.SelectedTab == AppController.SettingsTab && _controller.SettingsPage is null
             && _controller.IsRegularWidth)
             _controller.OpenProfile();
+    }
+
+    // Sync now: an action, not a page, so no chevron. The line under it says it is syncing, why the
+    // last try failed, or when the server last confirmed this device's data.
+    private ActionButton SyncNowRow()
+    {
+        const string id = "native.settings.sync-now";
+        var style = _controller.Style;
+        var title = AppController.Text(NativeSyncNowText.SyncNow);
+        var busy = _controller.IsSettingsSyncBusy;
+        var caption = _controller.SettingsSyncCaption;
+        var lines = new List<Element> { style.Text(id + ".title", title, TextRole.Body1, lineLimit: 1) };
+        if (caption is not null)
+            lines.Add(style.Text(id + ".caption", caption, TextRole.Body2, AppTextTone.Secondary));
+        var children = new List<Element>
+        {
+            AppStyle.Glyph(id + ".icon", "arrow.triangle.2.circlepath", size: 20),
+            new Surface(id + ".textbox")
+            {
+                Alignment = "leading",
+                FlexibleWidth = true,
+                FrameAlignment = "leading",
+                LayoutPriority = 1,
+                Spacing = 2,
+                Children = [.. lines],
+            },
+        };
+        if (busy)
+            children.Add(new Progress(id + ".progress") { Title = string.Empty });
+        // Never disabled: a tap while it runs is ignored by the controller, and the row says
+        // "Syncing". On the simulator a row disabled and then enabled again kept reporting
+        // disabled to accessibility.
+        return new ActionButton(id)
+        {
+            AccessibilityText = caption is null ? title : $"{title}, {caption}",
+            Action = _controller.SyncNowFromSettings,
+            Children = [new Surface(id + ".label")
+            {
+                Axis = "horizontal",
+                Spacing = 12,
+                Alignment = "center",
+                Children = [.. children],
+            }],
+        };
     }
 
     // Source SettingsView.Sidebar: the open page's row is marked.

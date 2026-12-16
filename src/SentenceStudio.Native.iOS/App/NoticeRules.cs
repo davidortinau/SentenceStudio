@@ -26,12 +26,7 @@ internal static class NoticeRules
             || wanted == NoticesOnSamOpen.IfUnread && unread > 0);
 
     /// <summary>Source RunNoticeSyncAsync: only a failure is said on the card.</summary>
-    internal static string? SyncResultKey(NativeSyncOutcome outcome) => outcome switch
-    {
-        NativeSyncOutcome.Confirmed => null,
-        NativeSyncOutcome.Offline => "NativeNotice_SyncFailedOffline",
-        _ => "NativeNotice_SyncFailedServer",
-    };
+    internal static string? SyncResultKey(NativeSyncOutcome outcome) => NativeSyncNowText.FailureKey(outcome);
 
     /// <summary>Source NoticesView.BellLabel: the bell's name, with the count when something is unread.</summary>
     internal static string BellLabel(int unread, Func<string, string> text) => unread > 0

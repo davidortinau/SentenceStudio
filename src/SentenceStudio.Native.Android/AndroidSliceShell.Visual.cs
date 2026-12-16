@@ -106,7 +106,7 @@ internal sealed partial class AndroidSliceShell
     }
 
     private ComposableNode ScreenHeader(string title, AndroidVisualPalette palette,
-        bool back = false, bool refresh = false, string backAutomationId = "native.quiz.back")
+        bool back = false, string backAutomationId = "native.quiz.back")
     {
         var bar = new TopAppBar
         {
@@ -131,21 +131,6 @@ internal sealed partial class AndroidSliceShell
             });
             bar.NavigationIcon = button;
         }
-        if (refresh)
-        {
-            var button = new IconButton(
-                onClick: RefreshPlan, enabled: !Busy.Value)
-            {
-                Modifier = Modifier.TestTag("native.dashboard.refresh")
-                    .Semantics(semantics => semantics.ContentDescription(Localize("Common_Refresh"))),
-            };
-            button.Add(new Icon(Icons.Default.Refresh, Localize("Common_Refresh"))
-            {
-                Modifier = Modifier.Size(24),
-                Tint = palette.Text
-            });
-            bar.Actions = button;
-        }
         return bar;
     }
 
@@ -164,9 +149,10 @@ internal sealed partial class AndroidSliceShell
         };
 
     /// <summary>
-    /// Study's header (iOS DashboardView.WithToolbar): History (the practice log calendar),
-    /// Regenerate while a plan is shown, and Refresh. Sign out moved to the Settings tab and
-    /// the other destinations to the Library.
+    /// Study's header (iOS DashboardView.WithToolbar): History (the practice log calendar) and
+    /// Regenerate while a plan is shown. A forced sync is Settings' Sync now (the Captain removed
+    /// Refresh from Study). Sign out moved to the Settings tab and the other destinations to the
+    /// Library.
     /// </summary>
     private ComposableNode DashboardAppBar(AndroidVisualPalette palette)
     {
@@ -178,8 +164,6 @@ internal sealed partial class AndroidSliceShell
             if (Dashboard.Phase == NativePhase.Ready)
                 actions.Add(HeaderIconButton(Localize(NativeText.Regenerate), "native.dashboard.regenerate",
                     RegeneratePlan, new Icon(Resource.Drawable.ic_auto_awesome, null) { Modifier = Modifier.Size(24) }, palette));
-            actions.Add(HeaderIconButton(Localize("Common_Refresh"), "native.dashboard.refresh",
-                RefreshPlan, new Icon(Icons.Default.Refresh, null) { Modifier = Modifier.Size(24) }, palette));
         }
         return new TopAppBar
         {

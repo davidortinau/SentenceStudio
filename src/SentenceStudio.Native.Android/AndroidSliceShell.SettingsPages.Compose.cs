@@ -131,6 +131,7 @@ internal sealed partial class AndroidSliceShell
         if (IsSamSettingsShown)
             viewport.Add(SettingsGroup(palette, PageRow(NativeSettingsPage.Coach,
                 new Icon(Resource.Drawable.ic_auto_awesome, null), "native.settings.row.coach")));
+        viewport.Add(SettingsGroup(palette, SyncNowRow(palette)));
         viewport.Add(SettingsGroup(palette, PageRow(NativeSettingsPage.About,
             new Icon(Icons.Default.Info, null), "native.settings.row.about")));
         if (!string.IsNullOrWhiteSpace(Error.Value))
@@ -198,6 +199,43 @@ internal sealed partial class AndroidSliceShell
             },
             SettingsRowTrailing(selected, palette),
         };
+    }
+
+    /// <summary>
+    /// Sync now: an action, not a page, so no chevron. The line under it says it is syncing, why
+    /// the last try failed, or when the server last confirmed this device's data.
+    /// </summary>
+    private ComposableNode SyncNowRow(AndroidVisualPalette palette)
+    {
+        var title = Localize(NativeSyncNowText.SyncNow);
+        var caption = SettingsSyncCaption();
+        var labels = new Column(Arrangement.SpacedBy(2))
+        {
+            Modifier.Weight(1f),
+            new Text(title) { Color = palette.Text, FontSize = new Sp(15), MaxLines = 1, Overflow = TextOverflow.Ellipsis },
+        };
+        if (caption is not null)
+            labels.Add(Body(caption, palette, secondary: true));
+        var row = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
+                .TestTag("native.settings.sync-now")
+                .Clickable(SyncNowFromSettings)
+                .Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: 12)
+                .Semantics(semantics =>
+                {
+                    semantics.ContentDescription(caption is null ? title : $"{title}, {caption}");
+                    semantics.Role(SemanticsRole.Button);
+                }),
+            new Icon(Icons.Default.Refresh, null) { Modifier = Modifier.Size(22), Tint = palette.Primary },
+            labels,
+        };
+        if (_settingsSyncBusy)
+            row.Add(new CircularProgressIndicator
+            {
+                Modifier = Modifier.Size(20).TestTag("native.settings.sync-now.progress"),
+            });
+        return row;
     }
 
     private static ComposableNode SettingsRowTrailing(bool selected, AndroidVisualPalette palette) =>

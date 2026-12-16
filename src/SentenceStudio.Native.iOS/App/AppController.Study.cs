@@ -138,25 +138,12 @@ internal sealed partial class AppController
         });
     }
 
-    /// <summary>Source DashboardView Refresh: the toolbar shows a spinner while it runs.</summary>
-    internal bool IsDashboardRefreshing { get; private set; }
-
+    /// <summary>Loads Study again with a sync: the automatic reload after the app returns.</summary>
     internal void RefreshDashboard()
     {
         if (_disposed || IsBusy || _dashboard is null)
             return;
-        IsDashboardRefreshing = true;
-        Run(async () =>
-        {
-            try
-            {
-                Dashboard = await _dashboard.RefreshAsync(_lifetime.Token);
-            }
-            finally
-            {
-                IsDashboardRefreshing = false;
-            }
-        });
+        Run(async () => Dashboard = await _dashboard.RefreshAsync(_lifetime.Token));
     }
 
     /// <summary>Source CanRegeneratePlan: Today's Plan, ready, and not busy.</summary>
