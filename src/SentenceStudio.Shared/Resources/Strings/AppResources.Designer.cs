@@ -18032,6 +18032,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Loading more duplicate groups....
+        /// </summary>
+        internal static string Vocabulary_DuplicatesLoadingMore {
+            get {
+                return ResourceManager.GetString("Vocabulary_DuplicatesLoadingMore", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Error loading more duplicate groups: {0}.
+        /// </summary>
+        internal static string Vocabulary_DuplicatesLoadMoreError {
+            get {
+                return ResourceManager.GetString("Vocabulary_DuplicatesLoadMoreError", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Merge.
         /// </summary>
         internal static string Vocabulary_DuplicatesMerge {
@@ -18077,6 +18095,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Merged &apos;{0}&apos;: kept 1, removed {1}.
+        /// </summary>
+        internal static string Vocabulary_DuplicatesMergedGroup {
+            get {
+                return ResourceManager.GetString("Vocabulary_DuplicatesMergedGroup", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Merged {0} duplicate record(s) for &apos;{1}&apos;..
         /// </summary>
         internal static string Vocabulary_DuplicatesMergedSuccess {
@@ -18086,11 +18113,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Merged {0} duplicate record(s) for &apos;{1}&apos;..
+        /// </summary>
+        internal static string Vocabulary_DuplicatesMergedToast {
+            get {
+                return ResourceManager.GetString("Vocabulary_DuplicatesMergedToast", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Error merging &apos;{0}&apos;: {1}.
         /// </summary>
         internal static string Vocabulary_DuplicatesMergeError {
             get {
                 return ResourceManager.GetString("Vocabulary_DuplicatesMergeError", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Error merging &apos;{0}&apos;: {1}.
+        /// </summary>
+        internal static string Vocabulary_DuplicatesMergeGroupError {
+            get {
+                return ResourceManager.GetString("Vocabulary_DuplicatesMergeGroupError", resourceCulture);
             }
         }
 
@@ -18109,6 +18154,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Vocabulary_DuplicatesMerging {
             get {
                 return ResourceManager.GetString("Vocabulary_DuplicatesMerging", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Merging group: {0}....
+        /// </summary>
+        internal static string Vocabulary_DuplicatesMergingGroup {
+            get {
+                return ResourceManager.GetString("Vocabulary_DuplicatesMergingGroup", resourceCulture);
             }
         }
 
@@ -18464,6 +18518,51 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to All words already have lemmas..
+        /// </summary>
+        internal static string Vocabulary_LemmasAllPresent {
+            get {
+                return ResourceManager.GetString("Vocabulary_LemmasAllPresent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Processing batch {0} of {1}....
+        /// </summary>
+        internal static string Vocabulary_LemmasBatch {
+            get {
+                return ResourceManager.GetString("Vocabulary_LemmasBatch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Batch error: {0}.
+        /// </summary>
+        internal static string Vocabulary_LemmasBatchError {
+            get {
+                return ResourceManager.GetString("Vocabulary_LemmasBatchError", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Lemma population complete: updated {0} of {1} words.
+        /// </summary>
+        internal static string Vocabulary_LemmasComplete {
+            get {
+                return ResourceManager.GetString("Vocabulary_LemmasComplete", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Processing {0} words missing lemmas....
+        /// </summary>
+        internal static string Vocabulary_LemmasProcessing {
+            get {
+                return ResourceManager.GetString("Vocabulary_LemmasProcessing", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to List view.
         /// </summary>
         internal static string Vocabulary_ListView {
@@ -18595,6 +18694,42 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Vocabulary_OrphanedBadge {
             get {
                 return ResourceManager.GetString("Vocabulary_OrphanedBadge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Assigned {0} orphaned word(s) to &apos;{1}&apos;.
+        /// </summary>
+        internal static string Vocabulary_OrphansAssigned {
+            get {
+                return ResourceManager.GetString("Vocabulary_OrphansAssigned", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Assigning {0} orphaned words....
+        /// </summary>
+        internal static string Vocabulary_OrphansAssigning {
+            get {
+                return ResourceManager.GetString("Vocabulary_OrphansAssigning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Finding orphaned words....
+        /// </summary>
+        internal static string Vocabulary_OrphansFinding {
+            get {
+                return ResourceManager.GetString("Vocabulary_OrphansFinding", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No orphaned words found..
+        /// </summary>
+        internal static string Vocabulary_OrphansNone {
+            get {
+                return ResourceManager.GetString("Vocabulary_OrphansNone", resourceCulture);
             }
         }
 

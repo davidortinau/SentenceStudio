@@ -213,6 +213,91 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         text.Should().NotContain(">Focused<").And.NotContain("Current word");
     }
 
+    /// <summary>Issue 871: the Populate Lemmas and Assign Orphaned Words panels drew English titles, progress and result lines.</summary>
+    [Fact]
+    public async Task InKorean_PopulateLemmas_TitleProgressAndResultAreKorean()
+    {
+        await using var fixture = await SeededFixtureAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        fixture.Ai.Hold();
+
+        var running = fixture.Renderer.InvokeAsync(page, "PopulateLemmas");
+        await fixture.Ai.Started;
+        var progress = fixture.Renderer.RenderedText(id);
+        fixture.Ai.Release();
+        await running;
+        var done = fixture.Renderer.RenderedText(id);
+
+        progress.Should().Contain("표제어 채우기").And.Contain("배치 처리 중: 1/1...");
+        done.Should().Contain("표제어 채우기 완료: 단어 3개 중 0개 업데이트됨");
+        foreach (var text in new[] { progress, done })
+            foreach (var english in new[] { "Populate Lemmas", "Processing", "Lemma population", "Batch error" })
+                text.Should().NotContain(english);
+    }
+
+    [Fact]
+    public async Task InKorean_AssignOrphanedWords_TitleAndResultsAreKorean()
+    {
+        await using var fixture = await SeededFixtureAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        await fixture.Renderer.InvokeAsync(page, "AssignOrphanedWords");
+        var none = fixture.Renderer.RenderedText(id);
+
+        none.Should().Contain("고아 단어 할당").And.Contain("고아 단어가 없습니다.");
+        none.Should().NotContain("Assign Orphaned Words").And.NotContain("No orphaned words found");
+
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.VocabularyWords.Add(new VocabularyWord
+            {
+                Id = Guid.NewGuid().ToString(), TargetLanguageTerm = "넷", NativeLanguageTerm = "four",
+                Language = "Korean", LexicalUnitType = LexicalUnitType.Word, UserProfileId = ActivityPageFixture.OwnerA,
+                CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+        await fixture.Renderer.InvokeAsync(page, "AssignOrphanedWords");
+        var assigned = fixture.Renderer.RenderedText(id);
+
+        assigned.Should().Contain("고아 단어 1개를 'General Vocabulary'에 할당했습니다");
+        assigned.Should().NotContain("Assigned").And.NotContain("orphaned word");
+    }
+
+    [Fact]
+    public async Task InEnglish_TheCleanupOperations_KeepTheirWords()
+    {
+        await using var fixture = await SeededFixtureAsync("en");
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        await fixture.Renderer.InvokeAsync(page, "AssignOrphanedWords");
+        fixture.Renderer.RenderedText(id).Should().Contain("Assign Orphaned Words").And.Contain("No orphaned words found.");
+
+        await fixture.Renderer.InvokeAsync(page, "PopulateLemmas");
+        fixture.Renderer.RenderedText(id).Should().Contain("Populate Lemmas")
+            .And.Contain("Lemma population complete: updated 0 of 3 words");
+    }
+
+    [Fact]
+    public async Task InKorean_MergingADuplicateGroup_ReportsInKorean()
+    {
+        await using var fixture = await SeededFixtureAsync("ko", new ScriptedJsRuntime());
+        // A second copy of 하나 with the same meaning, so the copies merge.
+        await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("하나", "one"));
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        await fixture.Renderer.InvokeAsync(page, "OpenDuplicateManagerAsync", "하나", null);
+        var group = Members.Get<IEnumerable>(page, "duplicateGroups").Cast<object>().First();
+
+        await fixture.Renderer.InvokeAsync(page, "MergeDuplicateGroup", group);
+
+        var text = fixture.Renderer.RenderedText(id);
+        text.Should().Contain("'하나' 병합됨: 1개 유지, 1개 삭제");
+        foreach (var english in new[] { "Merged", "Merging group", "duplicate record(s)", "Error merging" })
+            text.Should().NotContain(english);
+        fixture.Toasts.Select(m => m.Text).Should().Contain("'하나'의 중복 기록 1개를 병합했습니다.");
+    }
+
     /// <summary>Three words of the learner's: one Known by score, one being learned, one never practised.</summary>
     internal static async Task<ActivityPageFixture> SeededFixtureAsync(string culture = "ko", IJSRuntime? js = null)
     {

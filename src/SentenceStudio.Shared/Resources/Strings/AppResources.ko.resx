@@ -8233,4 +8233,49 @@
   <data name="Settings_LastSynced" xml:space="preserve">
     <value>마지막 동기화: {0}</value>
   </data>
+  <data name="Vocabulary_DuplicatesLoadingMore" xml:space="preserve">
+    <value>중복 그룹을 더 불러오는 중...</value>
+  </data>
+  <data name="Vocabulary_DuplicatesLoadMoreError" xml:space="preserve">
+    <value>중복 그룹을 더 불러오는 중 오류가 발생했습니다: {0}</value>
+  </data>
+  <data name="Vocabulary_DuplicatesMergingGroup" xml:space="preserve">
+    <value>그룹 병합 중: {0}...</value>
+  </data>
+  <data name="Vocabulary_DuplicatesMergedGroup" xml:space="preserve">
+    <value>'{0}' 병합됨: 1개 유지, {1}개 삭제</value>
+  </data>
+  <data name="Vocabulary_DuplicatesMergedToast" xml:space="preserve">
+    <value>'{1}'의 중복 기록 {0}개를 병합했습니다.</value>
+  </data>
+  <data name="Vocabulary_DuplicatesMergeGroupError" xml:space="preserve">
+    <value>'{0}' 병합 중 오류가 발생했습니다: {1}</value>
+  </data>
+  <data name="Vocabulary_LemmasProcessing" xml:space="preserve">
+    <value>표제어가 없는 단어 {0}개를 처리하는 중...</value>
+  </data>
+  <data name="Vocabulary_LemmasAllPresent" xml:space="preserve">
+    <value>모든 단어에 이미 표제어가 있습니다.</value>
+  </data>
+  <data name="Vocabulary_LemmasBatch" xml:space="preserve">
+    <value>배치 처리 중: {0}/{1}...</value>
+  </data>
+  <data name="Vocabulary_LemmasBatchError" xml:space="preserve">
+    <value>배치 오류: {0}</value>
+  </data>
+  <data name="Vocabulary_LemmasComplete" xml:space="preserve">
+    <value>표제어 채우기 완료: 단어 {1}개 중 {0}개 업데이트됨</value>
+  </data>
+  <data name="Vocabulary_OrphansFinding" xml:space="preserve">
+    <value>고아 단어를 찾는 중...</value>
+  </data>
+  <data name="Vocabulary_OrphansNone" xml:space="preserve">
+    <value>고아 단어가 없습니다.</value>
+  </data>
+  <data name="Vocabulary_OrphansAssigning" xml:space="preserve">
+    <value>고아 단어 {0}개를 할당하는 중...</value>
+  </data>
+  <data name="Vocabulary_OrphansAssigned" xml:space="preserve">
+    <value>고아 단어 {0}개를 '{1}'에 할당했습니다</value>
+  </data>
 </root>
