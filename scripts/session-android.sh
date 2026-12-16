@@ -11,12 +11,12 @@
 #   scripts/session-android.sh emulator start   installs the last build, starts it, prints AILOHA_AGENT_PORT
 #   scripts/session-android.sh emulator signin  signs in as e2e@test.local (remembered), prints AILOHA_AGENT_PORT
 #   scripts/session-android.sh emulator locale ko|en
-#       Shows the app in Korean (or English). The Android app takes its language from the
-#       profile's Display language when one is set (issue 855), and from the system when not,
-#       as after `session-stack.sh up`; this sets the app's own locale (cmd locale
-#       set-app-locales), starts the app again (still signed in) and prints AILOHA_AGENT_PORT
-#       again. After `session-stack.sh display-language`, set the same language here.
-#       `emulator up` starts in English.
+#       Shows the app in Korean (or English). Signed in, the Android app shows the profile's
+#       Display language (issue 855; an unset one shows English, as on iOS and the web), so
+#       this sets the profile (scripts/session-stack.sh display-language, so iOS and the web
+#       follow too), sets the app's own locale for system text (cmd locale set-app-locales),
+#       starts the app again (still signed in) and prints AILOHA_AGENT_PORT again.
+#       `emulator up` starts the app's own locale in English.
 #   scripts/session-android.sh emulator screenshot <file>
 #                                               a PNG, recorded as a run (scripts/session-runs.sh)
 #                                               of the code the last build was made from
@@ -26,7 +26,7 @@
 #   scripts/session-android.sh phone start      installs the last build, starts and pins it,
 #                                               carries the stack's API port to the phone, prints AILOHA_AGENT_PORT
 #   scripts/session-android.sh phone tap <x> <y> | swipe <x1> <y1> <x2> <y2> | text "<ascii>" | key <BACK|ENTER|...>
-#   scripts/session-android.sh phone screenshot <file> | logs   (a screenshot is recorded as a run, in English)
+#   scripts/session-android.sh phone screenshot <file> | logs   (a screenshot is recorded as a run)
 #   scripts/session-android.sh phone give       gives the phone back (your app is removed from it)
 #
 # The phones are reached only through the relay (scripts/phone-relay.py), which does these
@@ -120,8 +120,6 @@ emulator() {
         sleep 5; waited=$((waited + 5))
       done
       [ "$booted" = 1 ] || stop "the emulator did not start in five minutes ($STATE/emulator.log)."
-      # Its data is wiped, the app's locale with it.
-      echo en > "$STATE/emulator-locale"
       echo "ANDROID_SERIAL=$EMU_SERIAL"
       ;;
     start)
@@ -135,9 +133,10 @@ emulator() {
       local tag
       case "${2:-}" in ko) tag=ko-KR ;; en) tag=en-US ;; *) stop "emulator locale ko|en" ;; esac
       "$ADB" -s "$EMU_SERIAL" shell pm path "$PACKAGE" >/dev/null 2>&1 || stop "the app is not installed: emulator start first."
+      "$ROOT/scripts/session-stack.sh" display-language "$2" \
+        || stop "the profile's display language could not be set (is the stack up?)."
       "$ADB" -s "$EMU_SERIAL" shell cmd locale set-app-locales "$PACKAGE" --locales "$tag" >&2 \
         || stop "the app's locale could not be set."
-      printf '%s\n' "$2" > "$STATE/emulator-locale"
       "$ADB" -s "$EMU_SERIAL" shell am force-stop "$PACKAGE" >/dev/null 2>&1
       launch_emulator_app
       say "the app's locale is $tag: check the screen before you rely on it"
@@ -146,7 +145,7 @@ emulator() {
       [ -n "${2:-}" ] || stop "screenshot <file>"
       "$ADB" -s "$EMU_SERIAL" exec-out screencap -p > "$2" || stop "no screenshot: is the emulator up?"
       echo "$2"
-      record_run "$2" "$(cat "$STATE/emulator-locale" 2>/dev/null || echo en)"
+      record_run "$2" "$(profile_locale)"
       ;;
     down)
       # "adb emu kill" needs an emulator-<port> serial, which this adb never makes (it does not
@@ -163,6 +162,12 @@ emulator() {
 }
 
 # Records a screenshot as an Android run of the last build's code. $1 the file, $2 the locale.
+# Signed in, the app shows the profile's display language (issue 855), so that is the one a
+# screenshot records: the one session-stack.sh display-language last set.
+profile_locale() {
+  case "$("$ROOT/scripts/session-stack.sh" display-language 2>/dev/null)" in ko) echo ko ;; *) echo en ;; esac
+}
+
 record_run() {
   local tree
   tree="$(cat "$STATE/apk-src-tree" 2>/dev/null)"
@@ -315,7 +320,7 @@ for p in json.load(sys.stdin)["phones"]:
         || exit 1
       echo "$2"
       # The app follows the phone's own language, which is the Captain's (English).
-      record_run "$2" en
+      record_run "$2" "$(profile_locale)"
       ;;
     logs) relay "$(lease_request logs)" | field log ;;
     give)
