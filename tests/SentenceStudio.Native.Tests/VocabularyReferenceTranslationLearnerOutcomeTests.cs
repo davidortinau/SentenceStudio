@@ -56,10 +56,11 @@ public sealed class VocabularyReferenceTranslationLearnerOutcomeTests
         await fixture.SeedAsync(A);
         fixture.Activate(A);
         fixture.QuizPreferences.HideReferenceTranslationsUntilTapped = true;
-        using var browser = Create(fixture);
+        using var browser = Create(fixture, new ScratchQuizMedia { PhotoAvailable = true });
         Assert.True(await browser.OpenAsync(A));
         var wordId = fixture.WordId(A, 0);
         await browser.OpenWordAsync(wordId);
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
         await AddSentence(browser, "병을 열어요.", "I open the bottle.");
         await AddSentence(browser, "문을 닫아요.", "I close the door.");
         var ids = browser.EditState.Examples!.Sentences.Select(s => s.Id).ToArray();
@@ -71,8 +72,12 @@ public sealed class VocabularyReferenceTranslationLearnerOutcomeTests
         Assert.True(TranslationHidden(browser, ids[1]));
 
         browser.CloseWord();
+        // Sentences were added, so Close reads the list again without awaiting it (issue 858).
+        await VocabularyBrowserTests.UntilAsync(
+            () => !browser.ListState.Loading, "the list's reload after Close");
         await browser.OpenWordAsync(wordId);
         Assert.All(ids, id => Assert.True(TranslationHidden(browser, id)));
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
     }
 
     [Fact]
@@ -121,9 +126,10 @@ public sealed class VocabularyReferenceTranslationLearnerOutcomeTests
     private static void Reveal(VocabularyBrowser browser, string sentenceId) =>
         browser.GetType().GetMethod("RevealTranslation", Any)?.Invoke(browser, [sentenceId]);
 
-    private static VocabularyBrowser Create(NativeSliceFixture fixture) =>
+    private static VocabularyBrowser Create(
+        NativeSliceFixture fixture, ScratchQuizMedia? media = null) =>
         new(fixture.Provider.GetRequiredService<INativeResourceStore>(),
             fixture.UserScope,
-            fixture.Preferences, new ScratchQuizMedia(),
+            fixture.Preferences, media ?? new ScratchQuizMedia(),
             NullLogger<VocabularyBrowser>.Instance, key => key);
 }
