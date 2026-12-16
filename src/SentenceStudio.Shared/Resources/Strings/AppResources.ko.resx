@@ -3556,6 +3556,14 @@
     <value>현재 단어</value>
     <comment>Badge text</comment>
   </data>
+  <data name="Vocabulary_DuplicatesFocusedBadge" xml:space="preserve">
+    <value>강조됨</value>
+    <comment>Duplicate panel: badge on the group the learner came from</comment>
+  </data>
+  <data name="Vocabulary_DuplicatesNoMatches" xml:space="preserve">
+    <value>이번 검사에서 일치하는 중복 기록이 없습니다.</value>
+    <comment>Duplicate panel: shown when the scan finds no groups</comment>
+  </data>
   <data name="Vocabulary_DuplicatesEdit" xml:space="preserve">
     <value>편집</value>
     <comment>Button text</comment>

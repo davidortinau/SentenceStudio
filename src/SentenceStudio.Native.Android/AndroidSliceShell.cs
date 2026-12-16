@@ -674,7 +674,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         ApplyQuizState(state);
         if (state.Destination == NativeDestination.TodaysPlan
             && state.Phase == NativePhase.Ready && _dashboard is not null)
-            await _dashboard.LoadAsync(cancellationToken);
+            await _dashboard.ReturnAsync(cancellationToken);
     }
 
     private void ApplyQuizState(NativeQuizState state)

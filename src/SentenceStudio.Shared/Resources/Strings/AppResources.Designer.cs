@@ -17969,6 +17969,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Focused.
+        /// </summary>
+        internal static string Vocabulary_DuplicatesFocusedBadge {
+            get {
+                return ResourceManager.GetString("Vocabulary_DuplicatesFocusedBadge", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Find Duplicates for &quot;{0}&quot;.
         /// </summary>
         internal static string Vocabulary_DuplicatesFor {
@@ -18145,6 +18154,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Vocabulary_DuplicatesNoHistory {
             get {
                 return ResourceManager.GetString("Vocabulary_DuplicatesNoHistory", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No duplicate records matched this scan..
+        /// </summary>
+        internal static string Vocabulary_DuplicatesNoMatches {
+            get {
+                return ResourceManager.GetString("Vocabulary_DuplicatesNoMatches", resourceCulture);
             }
         }
 

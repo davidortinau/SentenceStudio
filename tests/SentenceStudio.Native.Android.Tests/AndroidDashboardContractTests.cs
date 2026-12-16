@@ -220,6 +220,27 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains(".Alpha(tile.IsMatched ? 0.3f : 1f)", matching);
     }
 
+    [Fact]
+    public void ReturningFromAnActivityOrTheQuizKeepsTheLoadedStudyBoard()
+    {
+        // Issue 847: LoadAsync clears the cards to a loading indicator; every passive return
+        // goes through ReturnAsync, which keeps the same owner's loaded board.
+        var activityBack = Source("AndroidSliceShell.Activities.cs");
+        var quiz = Source("AndroidSliceShell.Quiz.cs");
+        var shell = Source("AndroidSliceShell.cs");
+
+        Assert.Contains("ReleaseActivity();" + Environment.NewLine
+            + "        Publish(() => Destination = NativeDestination.Dashboard);" + Environment.NewLine
+            + "        if (_dashboard is not null)" + Environment.NewLine
+            + "            await _dashboard.ReturnAsync(cancellationToken);", activityBack);
+        Assert.Contains("Destination = NativeDestination.Dashboard;" + Environment.NewLine
+            + "            });" + Environment.NewLine
+            + "            if (_dashboard is not null)" + Environment.NewLine
+            + "                await _dashboard.ReturnAsync(cancellationToken);", quiz);
+        Assert.Contains("state.Phase == NativePhase.Ready && _dashboard is not null)" + Environment.NewLine
+            + "            await _dashboard.ReturnAsync(cancellationToken);", shell);
+    }
+
     private static string Source(string name)
     {
         var root = typeof(AndroidDashboardContractTests).Assembly

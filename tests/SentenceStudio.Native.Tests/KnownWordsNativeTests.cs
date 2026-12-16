@@ -322,10 +322,12 @@ public sealed class KnownWordsNativeTests
         fixture.Activate(UserA);
         var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
         using var browser = new VocabularyBrowser(store, fixture.UserScope, fixture.Preferences,
-            new ScratchQuizMedia(), NullLogger<VocabularyBrowser>.Instance, key => key);
+            new ScratchQuizMedia { PhotoAvailable = true }, NullLogger<VocabularyBrowser>.Instance,
+            key => key);
         Assert.True(await browser.OpenAsync(UserA));
         var first = fixture.WordId(UserA, 0);
         Assert.True(await browser.OpenWordAsync(first));
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
 
         browser.ChangeDraft(nameof(NativeVocabularyEditDraft.Language), "Japanese");
         Assert.True(await browser.OpenWordAsync(first));
@@ -344,11 +346,13 @@ public sealed class KnownWordsNativeTests
         fixture.Activate(UserA);
         var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
         using var browser = new VocabularyBrowser(store, fixture.UserScope, fixture.Preferences,
-            new ScratchQuizMedia(), NullLogger<VocabularyBrowser>.Instance, key => key);
+            new ScratchQuizMedia { PhotoAvailable = true }, NullLogger<VocabularyBrowser>.Instance,
+            key => key);
         Assert.True(await browser.OpenAsync(UserA));
         var first = fixture.WordId(UserA, 0);
         var second = fixture.WordId(UserA, 1);
         await browser.OpenWordAsync(first);
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
         var loaded = browser.EditState.Draft!;
 
         browser.ChangeDraft(nameof(NativeVocabularyEditDraft.Language), "Japanese");
@@ -363,6 +367,7 @@ public sealed class KnownWordsNativeTests
         await browser.OpenWordAsync(second);
         Assert.Equal(second, browser.EditState.Detail!.Word.Id);
         Assert.Equal(loaded.Language, (await store.GetOwnedVocabularyAsync(UserA, first, default))!.Draft.Language);
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
     }
 
     [Fact]

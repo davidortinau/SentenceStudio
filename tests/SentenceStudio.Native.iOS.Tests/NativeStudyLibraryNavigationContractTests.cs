@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Tests;
 
@@ -90,6 +91,19 @@ public sealed class NativeStudyLibraryNavigationContractTests
         Assert.Contains("controller.RetryChooseOwn", board);
         Assert.Contains("DashboardChooseOwn.SelectorPage(_controller)", app);
         Assert.Contains("_controller.DismissChooseOwnSelector()", app);
+    }
+
+    [Fact]
+    public void StudyBoard_LanguageToggleUsesTheDesignsLargeTitle()
+    {
+        var board = Source("Views/Dashboard/StudyBoardComponent.cs");
+
+        // The design heads Study with the language as a bold large title (issue 850).
+        Assert.Contains("var name = AppController.LanguageName(current);", board);
+        Assert.Contains("style.Text(Prefix + \".language\", name, TextRole.LargeTitle, heading: true)", board);
+        var largeTitle = Typography.For(TextRole.LargeTitle, 820, 1);
+        Assert.Equal(34, largeTitle.Size);
+        Assert.Equal(700, largeTitle.Weight);
     }
 
     private static string Source(string relative) =>

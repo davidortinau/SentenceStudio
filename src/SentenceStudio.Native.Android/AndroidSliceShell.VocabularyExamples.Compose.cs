@@ -84,7 +84,7 @@ internal sealed partial class AndroidSliceShell
         foreach (var sentence in examples.Sentences)
             items.Add(examples.EditingId == sentence.Id
                 ? EditedExample(vocabulary, sentence, examples, locked, busy, palette)
-                : ExampleSentence(vocabulary, sentence, busy, palette));
+                : ExampleSentence(vocabulary, sentence, busy, examples.IsTranslationHidden(sentence.Id), palette));
         return Card(palette, "native.vocabulary.edit.examples", items.ToArray());
     }
 
@@ -137,7 +137,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>A saved sentence: its text and translation, its badges, and its actions menu.</summary>
     private ComposableNode ExampleSentence(VocabularyBrowser vocabulary, NativeVocabularyExample sentence,
-        bool busy, AndroidVisualPalette palette)
+        bool busy, bool translationHidden, AndroidVisualPalette palette)
     {
         var id = $"native.vocabulary.edit.example.{sentence.Id}";
         var sentenceId = sentence.Id;
@@ -147,8 +147,23 @@ internal sealed partial class AndroidSliceShell
             Body(sentence.TargetSentence, palette, modifier: Modifier.TestTag($"{id}.target")),
         };
         if (!string.IsNullOrWhiteSpace(sentence.NativeSentence))
-            text.Add(Body(sentence.NativeSentence, palette, secondary: true,
-                modifier: Modifier.TestTag($"{id}.native")));
+        {
+            // Issue 782: with the setting on, a button stands in for the translation until tapped.
+            if (translationHidden)
+            {
+                var showLabel = Localize("RefSentences_ShowTranslation");
+                text.Add(new TextButton(() => vocabulary.RevealTranslation(sentenceId))
+                {
+                    Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
+                        .TestTag($"{id}.show-translation")
+                        .Semantics(semantics => semantics.ContentDescription(showLabel)),
+                    new Text(showLabel),
+                });
+            }
+            else
+                text.Add(Body(sentence.NativeSentence, palette, secondary: true,
+                    modifier: Modifier.TestTag($"{id}.native")));
+        }
 
         var menuKey = $"vocabulary.example.{sentence.Id}";
         var actionsLabel = Localize("RefSentences_Actions");
