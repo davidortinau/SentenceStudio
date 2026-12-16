@@ -1124,6 +1124,7 @@ else
         showAutocomplete = false;
         parsedQuery = SearchParser.Parse(searchQuery);
         ApplyFilters();
+        SyncUrlWithFilters();
     }
 
     private void RemoveFilter(FilterToken filter)
@@ -1132,6 +1133,7 @@ else
         parsedQuery = SearchParser.Parse(searchQuery);
         showAutocomplete = false;
         ApplyFilters();
+        SyncUrlWithFilters();
     }
 
     private void OnAssociationDropdown(ChangeEventArgs e) => OnDropdownChanged("association", e);
@@ -1257,6 +1259,7 @@ else
         parsedQuery = null;
         showAutocomplete = false;
         ApplyFilters();
+        SyncUrlWithFilters();
     }
 
     private static string TruncateTitle(string? title, int maxLen) =>
