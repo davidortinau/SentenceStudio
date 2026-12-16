@@ -16,8 +16,15 @@
 #       Signs in as e2e@test.local (docs/local-dev-test-accounts.md) and starts the app again,
 #       which drops the system's "Save Password?" sheet. Prints the agent's port again: it can
 #       change when the app starts again.
+#   scripts/session-sim.sh locale ko|en
+#       Shows the app in Korean (or English) and keeps it signed in. The iOS app takes its
+#       language from the profile's display language, not from the simulator: this sets that
+#       (scripts/session-stack.sh display-language, so the web app follows too), sets the app's
+#       own AppleLanguages and AppleLocale (system controls, dates), starts the app again and
+#       waits until its tabs are in that language. Prints the agent's port again.
 #   scripts/session-sim.sh port                 prints AILOHA_AGENT_PORT=<port> of the running app
-#   scripts/session-sim.sh screenshot <file>    a PNG of the simulator's screen
+#   scripts/session-sim.sh screenshot <file>    a PNG of the simulator's screen, recorded as a run
+#                                               (scripts/session-runs.sh) of the code `up` built
 #   scripts/session-sim.sh down                 shuts the simulator down
 #
 # Drive the app with `AILOHA_AGENT_PORT=<port> ailoha ios ui tree|tap|fill ...`. ALWAYS give the
@@ -38,6 +45,9 @@ TYPE="${SESSION_SIM_TYPE:-iPad Pro 11-inch (M5)}"
 BUNDLE=com.simplyprofound.sentencestudio.native.debug
 HEAD_DIR="$ROOT/src/SentenceStudio.Native.iOS"
 SHIM="$HEAD_DIR/obj/ailoha-debug/AilohaDebugShim.xcframework"
+# Outside the worktree: the source tree the installed app was built from.
+STATE="${TMPDIR:-/tmp}/sstudio-session-sim-$(printf '%s' "$ROOT" | shasum | cut -c1-12)"
+STACK="$ROOT/scripts/session-stack.sh"
 
 say() { printf '%s\n' "$*" >&2; }
 stop() { say "STOP: $*"; exit 1; }
@@ -143,10 +153,83 @@ up() {
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1
   xcrun simctl uninstall "$UDID" "$BUNDLE" >/dev/null 2>&1
   xcrun simctl keychain "$UDID" reset >/dev/null 2>&1
+  mkdir -p "$STATE" || stop "$STATE could not be made."
+  rm -f "$STATE/src-tree"
+  local tree
+  tree="$("$ROOT/scripts/session-src-tree.sh")" || stop "the source tree could not be read (scripts/session-src-tree.sh)."
   "$ROOT/scripts/ios-sim.sh" "$UDID" --api "$api" -- \
       "-p:AilohaAgentXCFramework=$AGENT" "-p:AilohaDebugShimXCFramework=$SHIM" >&2 \
     || stop "the app did not build or start (scripts/ios-sim.sh)."
+  printf '%s\n' "$tree" > "$STATE/src-tree"
+  # A new install has no AppleLanguages of its own: give it the profile's language again.
+  if [ "$(current_locale)" = ko ]; then
+    apple_languages ko && xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1
+    xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null 2>&1 || stop "the app did not start again."
+  fi
   report
+}
+
+# The display language of this worktree's stack (en when there is none).
+current_locale() {
+  local locale
+  locale="$("$STACK" display-language 2>/dev/null)"
+  case "$locale" in ko) echo ko ;; *) echo en ;; esac
+}
+
+# The app's own language preferences, in its container (it must be installed).
+apple_languages() {
+  local data prefs language locale
+  case "$1" in ko) language=ko; locale=ko_KR ;; *) language=en; locale=en_US ;; esac
+  data="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2>/dev/null)"
+  [ -d "$data" ] || stop "the app is not installed on \"$NAME\": run $0 up first."
+  prefs="$data/Library/Preferences/$BUNDLE"
+  xcrun simctl spawn "$UDID" defaults write "$prefs" AppleLanguages -array "$language" >/dev/null 2>&1 \
+    && xcrun simctl spawn "$UDID" defaults write "$prefs" AppleLocale -string "$locale" >/dev/null 2>&1 \
+    || stop "the app's language preferences could not be written."
+}
+
+# True when the tab bar in the tree $1 is in $2 (ko or en): Study, Library and Settings
+# in English, or labels in Hangul and none of those.
+tabs_in() {
+  printf '%s' "$1" | python3 -I -c '
+import re, sys
+labels = re.findall(r"automationId=\"native\.tab\.[a-z]+\" text=\"([^\"]*)\"", sys.stdin.read())
+english = [l for l in labels if l in ("Study", "Library", "Settings")]
+korean = [l for l in labels if re.search("[\uac00-\ud7a3]", l)]
+sys.exit(0 if (korean and not english if sys.argv[1] == "ko" else english and not korean) else 1)' "$2"
+}
+
+locale_cmd() {
+  local locale="${1:-}" port waited=0 shown
+  case "$locale" in ko|en) ;; *) stop "locale ko|en" ;; esac
+  need_device
+  "$STACK" display-language "$locale" || stop "the profile's display language could not be set (is the stack up?)."
+  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1
+  apple_languages "$locale"
+  xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null 2>&1 || stop "the app did not start again."
+  port="$(agent_port 30)" || stop "the app did not come back with an Ailoha agent."
+  # The app reads the new display language when it has synced the profile.
+  until shown="$(screen "$port")"; signed_in "$shown" && tabs_in "$shown" "$locale"; do
+    waited=$((waited + 1))
+    if [ "$waited" -ge 60 ]; then
+      signed_in "$shown" || stop "the app does not show a signed-in screen: run $0 signin."
+      stop "the app is signed in but its tabs are not in $locale after 60 s."
+    fi
+    sleep 1
+  done
+  say "the app shows $locale"
+  printf 'UDID=%s\nAILOHA_AGENT_PORT=%s\n' "$UDID" "$port"
+}
+
+screenshot() {
+  local file="${1:-}" tree
+  [ -n "$file" ] || stop "name the file for the screenshot."
+  need_device
+  xcrun simctl io "$UDID" screenshot "$file" >/dev/null 2>&1 || stop "no screenshot: is the simulator booted?"
+  say "wrote $file"
+  tree="$(cat "$STATE/src-tree" 2>/dev/null)"
+  [ -n "$tree" ] || { say "the app was not built by $0 up, so the run is recorded with source \"unknown\"."; tree=unknown; }
+  "$ROOT/scripts/session-runs.sh" record ios "$(current_locale)" "$tree" "$file"
 }
 
 signin() {
@@ -191,12 +274,9 @@ signin() {
 case "${1:-}" in
   up) shift; up "$@" ;;
   signin) signin ;;
+  locale) locale_cmd "${2:-}" ;;
   port) need_device; report ;;
-  screenshot)
-    [ -n "${2:-}" ] || stop "name the file for the screenshot."
-    need_device
-    xcrun simctl io "$UDID" screenshot "$2" >/dev/null 2>&1 || stop "no screenshot: is the simulator booted?"
-    say "wrote $2" ;;
+  screenshot) screenshot "${2:-}" ;;
   down) need_device; xcrun simctl shutdown "$UDID" >/dev/null 2>&1; say "shut down" ;;
   *) sed -n '2,/^set -uo pipefail/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

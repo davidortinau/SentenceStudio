@@ -9,14 +9,22 @@
 #       developer's own Debug id) against this worktree's session stack, and prints APK=<file>.
 #   scripts/session-android.sh emulator up      boots "SessionPhone" afresh (data wiped), prints ANDROID_SERIAL
 #   scripts/session-android.sh emulator start   installs the last build, starts it, prints AILOHA_AGENT_PORT
+#   scripts/session-android.sh emulator signin  signs in as e2e@test.local (remembered), prints AILOHA_AGENT_PORT
+#   scripts/session-android.sh emulator locale ko|en
+#       Shows the app in Korean (or English). The Android app takes its language from the
+#       system, not from the profile (its Display language setting changes nothing yet), so
+#       this sets the app's own locale (cmd locale set-app-locales), starts the app again
+#       (still signed in) and prints AILOHA_AGENT_PORT again. `emulator up` starts in English.
 #   scripts/session-android.sh emulator screenshot <file>
+#                                               a PNG, recorded as a run (scripts/session-runs.sh)
+#                                               of the code the last build was made from
 #   scripts/session-android.sh emulator down
 #   scripts/session-android.sh phone list       the phones, and whether one is free
 #   scripts/session-android.sh phone take <pixel8>
 #   scripts/session-android.sh phone start      installs the last build, starts and pins it,
 #                                               carries the stack's API port to the phone, prints AILOHA_AGENT_PORT
 #   scripts/session-android.sh phone tap <x> <y> | swipe <x1> <y1> <x2> <y2> | text "<ascii>" | key <BACK|ENTER|...>
-#   scripts/session-android.sh phone screenshot <file> | logs
+#   scripts/session-android.sh phone screenshot <file> | logs   (a screenshot is recorded as a run, in English)
 #   scripts/session-android.sh phone give       gives the phone back (your app is removed from it)
 #
 # The phones are reached only through the relay (scripts/phone-relay.py), which does these
@@ -44,6 +52,7 @@ PACKAGE=com.simplyprofound.sentencestudio.compose.session
 PROJECT="$ROOT/src/SentenceStudio.Native.Android/SentenceStudio.Native.Android.csproj"
 STATE="${TMPDIR:-/tmp}/sstudio-session-android"
 RELAY="${PHONE_RELAY_DIR:-/Users/Shared/sstudio-phone-relay}"
+AILOHA="${SESSION_AILOHA:-/Users/Shared/sstudio-feedback/ailoha/bin/ailoha}"
 # Ailoha's ports on this Mac for your app: the emulator's, and the phone's (a forwarder of
 # this user's own, so the ailoha command a session has accepts it).
 EMU_AILOHA=9351
@@ -65,8 +74,12 @@ build() {
   case "$target" in emulator) host=10.0.2.2 ;; phone) host=127.0.0.1 ;; *) stop "build emulator|phone" ;; esac
   port="$(api_port)"
   [ -d "$ANDROID_HOME" ] || stop "the shared Android SDK is not in $ANDROID_HOME."
-  # A fix worktree's src/NuGet.config is the mirror's (the runner puts it there).
-  config="$ROOT/src/NuGet.config"
+  # A fix worktree's src/NuGet.config is the mirror's (the runner puts it there); elsewhere,
+  # RestoreConfigFile in the environment names the mirror's.
+  config="${RestoreConfigFile:-$ROOT/src/NuGet.config}"
+  local tree
+  rm -f "$STATE/apk-src-tree"
+  tree="$("$ROOT/scripts/session-src-tree.sh")" || stop "the source tree could not be read (scripts/session-src-tree.sh)."
   dotnet build "$PROJECT" -f net11.0-android -c Debug -t:SignAndroidPackage \
     -p:ApplicationId="$PACKAGE" -p:NativeAndroidApiUrl="http://$host:$port/" \
     -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" \
@@ -75,6 +88,7 @@ build() {
   local apk="$ROOT/src/SentenceStudio.Native.Android/bin/Debug/net11.0-android/$PACKAGE-Signed.apk"
   [ -f "$apk" ] || stop "the build left no $apk."
   printf '%s\n' "$apk" > "$STATE/apk"; printf '%s\n' "$target" > "$STATE/apk-target"
+  printf '%s\n' "$tree" > "$STATE/apk-src-tree"
   echo "APK=$apk"
 }
 
@@ -104,21 +118,33 @@ emulator() {
         sleep 5; waited=$((waited + 5))
       done
       [ "$booted" = 1 ] || stop "the emulator did not start in five minutes ($STATE/emulator.log)."
+      # Its data is wiped, the app's locale with it.
+      echo en > "$STATE/emulator-locale"
       echo "ANDROID_SERIAL=$EMU_SERIAL"
       ;;
     start)
       local apk; apk="$(last_apk emulator)"
       "$ADB" -s "$EMU_SERIAL" install -r -t "$apk" >&2 || stop "the install failed."
       "$ADB" -s "$EMU_SERIAL" reverse --remove-all >/dev/null 2>&1
-      local activity
-      activity="$("$ADB" -s "$EMU_SERIAL" shell cmd package resolve-activity --brief "$PACKAGE" | tail -1 | tr -d '\r')"
-      "$ADB" -s "$EMU_SERIAL" shell am start -W -n "$activity" >/dev/null || stop "the app did not start."
-      "$ADB" -s "$EMU_SERIAL" forward "tcp:$EMU_AILOHA" tcp:9234 >/dev/null || stop "the Ailoha port could not be forwarded."
-      echo "AILOHA_AGENT_PORT=$EMU_AILOHA"
+      launch_emulator_app
+      ;;
+    signin) emulator_signin ;;
+    locale)
+      local tag
+      case "${2:-}" in ko) tag=ko-KR ;; en) tag=en-US ;; *) stop "emulator locale ko|en" ;; esac
+      "$ADB" -s "$EMU_SERIAL" shell pm path "$PACKAGE" >/dev/null 2>&1 || stop "the app is not installed: emulator start first."
+      "$ADB" -s "$EMU_SERIAL" shell cmd locale set-app-locales "$PACKAGE" --locales "$tag" >&2 \
+        || stop "the app's locale could not be set."
+      printf '%s\n' "$2" > "$STATE/emulator-locale"
+      "$ADB" -s "$EMU_SERIAL" shell am force-stop "$PACKAGE" >/dev/null 2>&1
+      launch_emulator_app
+      say "the app's locale is $tag: check the screen before you rely on it"
       ;;
     screenshot)
       [ -n "${2:-}" ] || stop "screenshot <file>"
-      "$ADB" -s "$EMU_SERIAL" exec-out screencap -p > "$2" && echo "$2"
+      "$ADB" -s "$EMU_SERIAL" exec-out screencap -p > "$2" || stop "no screenshot: is the emulator up?"
+      echo "$2"
+      record_run "$2" "$(cat "$STATE/emulator-locale" 2>/dev/null || echo en)"
       ;;
     down)
       # "adb emu kill" needs an emulator-<port> serial, which this adb never makes (it does not
@@ -130,8 +156,60 @@ emulator() {
       "$ADB" kill-server >/dev/null 2>&1
       echo "The emulator is down."
       ;;
-    *) stop "emulator up|start|screenshot <file>|down" ;;
+    *) stop "emulator up|start|signin|locale ko|en|screenshot <file>|down" ;;
   esac
+}
+
+# Records a screenshot as an Android run of the last build's code. $1 the file, $2 the locale.
+record_run() {
+  local tree
+  tree="$(cat "$STATE/apk-src-tree" 2>/dev/null)"
+  [ -n "$tree" ] || { say "the last build's source is not recorded, so the run is recorded with source \"unknown\"."; tree=unknown; }
+  "$ROOT/scripts/session-runs.sh" record android "$2" "$tree" "$1"
+}
+
+# Starts the installed app (again) and forwards the Ailoha port; prints AILOHA_AGENT_PORT.
+launch_emulator_app() {
+  local activity
+  activity="$("$ADB" -s "$EMU_SERIAL" shell cmd package resolve-activity --brief "$PACKAGE" | tail -1 | tr -d '\r')"
+  "$ADB" -s "$EMU_SERIAL" shell am start -W -n "$activity" >/dev/null || stop "the app did not start."
+  "$ADB" -s "$EMU_SERIAL" forward "tcp:$EMU_AILOHA" tcp:9234 >/dev/null || stop "the Ailoha port could not be forwarded."
+  echo "AILOHA_AGENT_PORT=$EMU_AILOHA"
+}
+
+# What the app on the emulator shows, by control id; nothing when the agent does not answer.
+emulator_screen() { AILOHA_AGENT_PORT="$EMU_AILOHA" "$AILOHA" -p android ui tree --no-json 2>/dev/null || true; }
+emulator_signed_in() { case "$1" in *native.auth.submit*) return 1 ;; *native.dashboard.*|*native.tab.*) return 0 ;; esac; return 1; }
+
+emulator_signin() {
+  local password waited=0 shown
+  [ -x "$AILOHA" ] || stop "there is no ailoha command at $AILOHA."
+  password="$(sed -n 's/.*`e2e@test.local` | `\([^`]*\)`.*/\1/p' "$ROOT/docs/local-dev-test-accounts.md" | head -1)"
+  [ -n "$password" ] || stop "the test account is not in docs/local-dev-test-accounts.md."
+  until shown="$(emulator_screen)"; case "$shown" in *native.auth.submit*) true ;; *) false ;; esac; do
+    emulator_signed_in "$shown" && { say "already signed in"; echo "AILOHA_AGENT_PORT=$EMU_AILOHA"; return 0; }
+    waited=$((waited + 1))
+    [ "$waited" -lt 30 ] || stop "the app is not on its sign-in screen (emulator start first)."
+    sleep 1
+  done
+  export AILOHA_AGENT_PORT="$EMU_AILOHA"
+  "$AILOHA" -p android ui fill tid:native.auth.email e2e@test.local >/dev/null 2>&1 \
+    && "$AILOHA" -p android ui fill tid:native.auth.password "$password" >/dev/null 2>&1 \
+    || stop "the sign-in form could not be filled."
+  # Remembered, so the app stays signed in when it starts again (emulator locale).
+  case "$(emulator_screen)" in
+    *'automationId="native.auth.remember"'*'[checked]'*) ;;
+    *) "$AILOHA" -p android ui tap tid:native.auth.remember >/dev/null 2>&1 ;;
+  esac
+  "$AILOHA" -p android ui tap tid:native.auth.submit >/dev/null 2>&1 || stop "Sign In could not be tapped."
+  waited=0
+  until shown="$(emulator_screen)"; emulator_signed_in "$shown"; do
+    waited=$((waited + 1))
+    [ "$waited" -lt 30 ] || stop "no signed-in screen after 30 s: the stack refused the sign-in, the stack is not up, or the app stopped."
+    sleep 1
+  done
+  say "signed in as e2e@test.local"
+  echo "AILOHA_AGENT_PORT=$EMU_AILOHA"
 }
 
 # One request to the relay; prints its reply's fields, or stops with its error.
@@ -231,7 +309,11 @@ for p in json.load(sys.stdin)["phones"]:
     key) relay "$(lease_request key "key=${2:?key}")" > /dev/null && echo pressed ;;
     screenshot)
       [ -n "${2:-}" ] || stop "phone screenshot <file>"
-      relay "$(lease_request screenshot)" | python3 -I -c 'import base64,json,sys; open(sys.argv[1],"wb").write(base64.b64decode(json.load(sys.stdin)["png"]))' "$2" && echo "$2"
+      relay "$(lease_request screenshot)" | python3 -I -c 'import base64,json,sys; open(sys.argv[1],"wb").write(base64.b64decode(json.load(sys.stdin)["png"]))' "$2" \
+        || exit 1
+      echo "$2"
+      # The app follows the phone's own language, which is the Captain's (English).
+      record_run "$2" en
       ;;
     logs) relay "$(lease_request logs)" | field log ;;
     give)
@@ -247,5 +329,5 @@ case "${1:-}" in
   build) build "${2:-}" ;;
   emulator) shift; emulator "$@" ;;
   phone) shift; phone "$@" ;;
-  *) sed -n '2,30p' "$0"; exit 2 ;;
+  *) sed -n '2,/^set -uo pipefail/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac
