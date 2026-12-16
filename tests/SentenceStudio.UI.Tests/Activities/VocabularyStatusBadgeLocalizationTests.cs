@@ -198,6 +198,21 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         }
     }
 
+    [Fact]
+    public async Task InKorean_ADuplicateGroupsFocusedAndCurrentWordBadges_AreKorean()
+    {
+        await using var fixture = await SeededFixtureAsync("ko", new ScriptedJsRuntime());
+        // A second copy of 하나 whose native text differs, so the group is one to review.
+        var (_, copies) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("하나", "a single one"));
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        await fixture.Renderer.InvokeAsync(page, "OpenDuplicateManagerAsync", "하나", copies[0].Id);
+
+        var text = fixture.Renderer.RenderedText(id);
+        text.Should().Contain("강조됨").And.Contain("현재 단어");
+        text.Should().NotContain(">Focused<").And.NotContain("Current word");
+    }
+
     /// <summary>Three words of the learner's: one Known by score, one being learned, one never practised.</summary>
     internal static async Task<ActivityPageFixture> SeededFixtureAsync(string culture = "ko", IJSRuntime? js = null)
     {
