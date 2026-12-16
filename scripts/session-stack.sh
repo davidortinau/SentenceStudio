@@ -42,10 +42,10 @@
 # until `seed`.
 #
 # It never runs `aspire stop --all` and never removes a container or a volume it did not make:
-# its two named volumes, and the containers that mount them. The stack's other containers end
-# with it and leave volumes without a name. On a Docker of this user's own (Colima under its
-# home, as a fix session has) the unused ones made since `up` are removed too; on any other
-# Docker they are left, because nothing says whose they are.
+# its two named volumes, the containers that mount them, and the stack's other containers (by
+# the label its DCP gives them), which leave volumes without a name. On a Docker of this user's
+# own (Colima under its home, as a fix session has) the unused ones made since `up` are removed
+# too; on any other Docker they are left, because nothing says whose they are.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -156,6 +156,17 @@ up() {
   done
   addresses > "$STATE/addresses" || stop "the stack is up but its addresses could not be read (aspire describe)."
   date +%s > "$STATE/started"
+  # The DCP process that serves the API made every container of this stack and labels them
+  # with its process id; `down` removes what is left of them by that label.
+  local api_port
+  api_port="$(sed -n 's/^API=.*:\([0-9][0-9]*\).*/\1/p' "$STATE/addresses")"
+  local dcp one
+  [ -z "$api_port" ] || dcp="$(lsof -nP -iTCP:"$api_port" -sTCP:LISTEN -t 2>/dev/null | head -1)"
+  one="$(within 20 docker ps -q --filter "label=com.microsoft.developer.usvc-dev.creatorProcessId=${dcp:-none}" 2>/dev/null | head -1)"
+  # With its start time, so a later process given the same id is never taken for it.
+  [ -z "$one" ] || within 20 docker inspect "$one" \
+      --format "$dcp {{index .Config.Labels \"com.microsoft.developer.usvc-dev.creatorProcessStartTime\"}}" \
+      > "$STATE/dcp" 2>/dev/null
   cat "$STATE/addresses"
 }
 
@@ -288,6 +299,16 @@ down() {
       # Only what mounts this stack's own volumes, then the volumes.
       left="$(within 20 docker ps -aq --filter "volume=$name-db" --filter "volume=$name-storage" 2>/dev/null)"
       [ -z "$left" ] || within 60 docker rm -f $left >/dev/null 2>&1
+      # The stack's other containers (the cache) are meant to end with it, but a forced stop
+      # can end DCP first and leave them running.
+      local dcp started
+      read -r dcp started < "$STATE/dcp" 2>/dev/null
+      case "$dcp" in ""|*[!0-9]*) ;; *)
+        [ -z "${started:-}" ] || left="$(within 20 docker ps -aq \
+            --filter "label=com.microsoft.developer.usvc-dev.creatorProcessId=$dcp" \
+            --filter "label=com.microsoft.developer.usvc-dev.creatorProcessStartTime=$started" 2>/dev/null)"
+        [ -z "${started:-}" ] || [ -z "$left" ] || within 60 docker rm -f $left >/dev/null 2>&1 ;;
+      esac
       within 30 docker volume rm "$name-db" "$name-storage" >/dev/null 2>&1
       case "${DOCKER_HOST:-}" in
         "unix://$HOME/.colima/"*)
