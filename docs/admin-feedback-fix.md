@@ -669,17 +669,22 @@ both. Each client takes its language from a different place, and these commands 
   language, not the simulator's, so this sets the profile (and the app's own system language,
   for dates and system controls), starts the app again signed in, waits until its tabs are in
   Korean and prints the port again.
-- Android: `scripts/session-android.sh emulator locale ko` (or `en`). The Android app follows
-  its own app language, not the profile, so this sets that and starts the app again, still
-  signed in. A phone stays in the Captain's language.
+- Android: `scripts/session-android.sh emulator locale ko` (or `en`). Signed in, the Android
+  app shows the profile's display language, as iOS does, and English when none is set (issue
+  855), so this sets the profile, sets the app's own language (for system text) and starts the
+  app again, still signed in. On a phone the app shows the profile's language too
+  (`display-language`, then `phone start`); the phone's own system text stays in the Captain's
+  language.
 - Web: `scripts/session-stack.sh display-language ko`, then sign in. The web app sets its
   language from the profile when you sign in, so a browser's `Accept-Language` (Playwright's
   `locale`) is overridden at sign-in; on a page already signed in,
   `<WEBAPP>/account-action/SetCulture?culture=ko&returnUrl=/` switches it.
 
-The profile is the stack's, so `session-sim.sh locale ko` and `display-language ko` change the
-web app and iOS together; `display-language en` sets them back. Each screenshot records the
-language that was set. Korean input goes through `ailoha ... ui fill`.
+The profile is the stack's, so `session-sim.sh locale ko`, `session-android.sh emulator locale
+ko` and `display-language ko` change the web app, iOS and Android together;
+`display-language en` sets them back (an app already running shows it when it starts again).
+Each screenshot records the language that was set. Korean input goes through
+`ailoha ... ui fill`.
 
 **AI:** the stack has a stand-in instead of a model. Sam is available and answers, and every
 AI request gets a fixed reply that says "Stand-in reply"; a typed request gets that text in
