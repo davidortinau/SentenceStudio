@@ -3583,6 +3583,14 @@ For example: {0} ...</value>
     <value>Current word</value>
     <comment>Badge text</comment>
   </data>
+  <data name="Vocabulary_DuplicatesFocusedBadge" xml:space="preserve">
+    <value>Focused</value>
+    <comment>Duplicate panel: badge on the group the learner came from</comment>
+  </data>
+  <data name="Vocabulary_DuplicatesNoMatches" xml:space="preserve">
+    <value>No duplicate records matched this scan.</value>
+    <comment>Duplicate panel: shown when the scan finds no groups</comment>
+  </data>
   <data name="Vocabulary_DuplicatesEdit" xml:space="preserve">
     <value>Edit</value>
     <comment>Button text</comment>

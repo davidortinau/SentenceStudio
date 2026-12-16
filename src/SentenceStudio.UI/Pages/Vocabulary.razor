@@ -54,7 +54,7 @@ else
         <span class="badge bg-primary rounded-pill flex-shrink-0">@string.Format(Localize["Vocabulary_StatsLearning"], statLearning)</span>
         <span class="badge bg-success rounded-pill flex-shrink-0">@string.Format(Localize["Vocabulary_StatsKnown"], statKnown)</span>
         <div class="ms-auto d-flex gap-2 flex-shrink-0">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Sort">
+            <div class="btn-group btn-group-sm" role="group" aria-label="@Localize["Vocabulary_SortLabel"]">
                 <button class="btn @(sortField == "added" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetSort("added")' title="@Localize["Vocabulary_SortAddedTooltip"]">
                     @Localize["Vocabulary_SortAdded"]@if (sortField == "added")
                     {<i class="bi @(sortDescending ? "bi-arrow-down" : "bi-arrow-up") ms-1"></i>}
@@ -289,7 +289,7 @@ else
                     <span class="badge bg-primary ms-2">@ActiveFilterCount</span>
                 }
             </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="@Localize["Common_Close"]"></button>
         </div>
         <div class="offcanvas-body">
             <div class="d-flex flex-column gap-3">
@@ -445,7 +445,7 @@ else
                         @if (!string.IsNullOrWhiteSpace(duplicateFocusLabel))
                         {
                             <div class="small text-secondary-ss mb-2">
-                                Focused on <strong>@duplicateFocusLabel</strong> so you can manage this word's copies faster.
+                                @((MarkupString)string.Format(Localize["Vocabulary_DuplicatesFocused"], $"<strong>{System.Net.WebUtility.HtmlEncode(duplicateFocusLabel)}</strong>"))
                             </div>
                         }
                         @if (!isCleanupRunning && DuplicateMergeAllCopyCount > 0)
@@ -500,7 +500,7 @@ else
                     @if (!isCleanupRunning && duplicateGroups.Count == 0)
                     {
                         <div class="alert alert-secondary py-2 mb-0">
-                            No duplicate records matched this scan.
+                            @Localize["Vocabulary_DuplicatesNoMatches"]
                         </div>
                     }
                     else if (!isCleanupRunning)
@@ -522,7 +522,7 @@ else
                                             </div>
                                             @if (IsFocusedDuplicateGroup(group))
                                             {
-                                                <span class="badge bg-primary">Focused</span>
+                                                <span class="badge bg-primary">@Localize["Vocabulary_DuplicatesFocusedBadge"]</span>
                                             }
                                         </div>
                                         <div class="small fw-semibold text-warning-emphasis mt-1">
@@ -564,7 +564,7 @@ else
                                                         }
                                                         @if (wordInfo.Word.Id == focusedDuplicateWordId)
                                                         {
-                                                            <span class="badge bg-primary">Current word</span>
+                                                            <span class="badge bg-primary">@Localize["Vocabulary_DuplicatesCurrentWord"]</span>
                                                         }
                                                     </div>
                                                     <div class="small text-secondary-ss mt-1" style="white-space: pre-line;">
@@ -1768,11 +1768,11 @@ else
         duplicateFocusNormalizedTerm = VocabularyDuplicatePolicy.NormalizeTargetTerm(focusTerm);
         focusedDuplicateWordId = string.IsNullOrWhiteSpace(focusWordId) ? null : focusWordId;
         cleanupTitle = string.IsNullOrWhiteSpace(duplicateFocusLabel)
-            ? "Find Duplicates"
-            : $"Find Duplicates for “{duplicateFocusLabel}”";
+            ? Localize["Vocabulary_FindDuplicates"]
+            : string.Format(Localize["Vocabulary_DuplicatesFor"], duplicateFocusLabel);
         cleanupStatus = string.IsNullOrWhiteSpace(duplicateFocusLabel)
-            ? "Scanning for duplicates..."
-            : $"Scanning for duplicates matching “{duplicateFocusLabel}”...";
+            ? Localize["Vocabulary_DuplicatesScanning"]
+            : string.Format(Localize["Vocabulary_DuplicatesScanningForTerm"], duplicateFocusLabel);
         cleanupResults.Clear();
         StateHasChanged();
 
@@ -2585,10 +2585,10 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
 
         // Safe groups merge together and are not listed, so a count of the loaded ones would mislead.
         cleanupStatus = duplicateTotalGroupCount > 0
-            ? $"Found {duplicateTotalGroupCount} group(s) of duplicate words with {duplicateExtraRecordCount} extra record(s)."
+            ? string.Format(Localize["Vocabulary_DuplicatesFoundCount"], duplicateTotalGroupCount, duplicateExtraRecordCount)
             : string.IsNullOrWhiteSpace(duplicateFocusLabel)
-                ? "No duplicates found."
-                : $"No duplicates found for '{duplicateFocusLabel}'.";
+                ? Localize["Vocabulary_DuplicatesNone"]
+                : string.Format(Localize["Vocabulary_DuplicatesNoneForTerm"], duplicateFocusLabel);
     }
 
     private bool IsFocusedDuplicateGroup(VocabularyDuplicateGroup group) =>

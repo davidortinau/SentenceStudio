@@ -155,13 +155,56 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         ((ICollection)Members.Get<object>(page, "filteredWords")).Count.Should().Be(1);
     }
 
+    /// <summary>Issue 840: the sort group, the filter panel's close button and the duplicate panel drew English literals.</summary>
+    [Fact]
+    public async Task InKorean_TheSortGroupAndFilterCloseButton_HaveKoreanLabels()
+    {
+        await using var fixture = await SeededFixtureAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        fixture.Renderer.ElementTexts(id, "div", "aria-label", t => t == "정렬").Should().NotBeEmpty();
+        fixture.Renderer.ElementTexts(id, "button", "aria-label", t => t == "닫기").Should().NotBeEmpty();
+        fixture.Renderer.ElementTexts(id, "div", "aria-label", t => t == "Sort").Should().BeEmpty();
+        fixture.Renderer.ElementTexts(id, "button", "aria-label", t => t == "Close").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("ko")]
+    [InlineData("en")]
+    public async Task TheDuplicatePanel_FocusedOnAWord_SpeaksTheInterfaceLanguage(string culture)
+    {
+        await using var fixture = await SeededFixtureAsync(culture, new ScriptedJsRuntime());
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        var firstItem = Members.Get<IEnumerable>(page, "allWords").Cast<object>().First();
+        var word = (VocabularyWord)firstItem.GetType().GetProperty("Word")!.GetValue(firstItem)!;
+        var wordId = word.Id.ToString();
+
+        await fixture.Renderer.InvokeAsync(page, "OpenDuplicateManagerAsync", "하나", wordId);
+
+        var text = fixture.Renderer.RenderedText(id);
+        if (culture == "ko")
+        {
+            text.Should().Contain("중복 찾기");
+            text.Should().Contain("에 초점을 맞췄습니다");
+            text.Should().Contain("이번 검사에서 일치하는 중복 기록이 없습니다.");
+            foreach (var english in new[] { "Find Duplicates", "Focused on", "No duplicate records", "No duplicates found" })
+                text.Should().NotContain(english);
+        }
+        else
+        {
+            text.Should().Contain("Focused on");
+            text.Should().Contain("No duplicate records matched this scan.");
+            text.Should().Contain("No duplicates found for '하나'.");
+        }
+    }
+
     /// <summary>Three words of the learner's: one Known by score, one being learned, one never practised.</summary>
-    internal static async Task<ActivityPageFixture> SeededFixtureAsync(string culture = "ko")
+    internal static async Task<ActivityPageFixture> SeededFixtureAsync(string culture = "ko", IJSRuntime? js = null)
     {
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
             services.AddSingleton<ISearchQueryParser, SearchQueryParser>();
-            services.AddSingleton<IJSRuntime>(ThrowingStub<IJSRuntime>.Create());
+            services.AddSingleton(js ?? ThrowingStub<IJSRuntime>.Create());
         });
         fixture.Services.GetRequiredService<BlazorLocalizationService>().SetCulture(culture);
         var (_, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA,
