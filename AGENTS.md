@@ -125,6 +125,10 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   through stable IDs and confirm the state changed. WebApp: through Aspire with isolated database
   and storage, driven with Playwright (in the Copilot App, its Canvas browser first). Old MAUI
   heads: reference capture only (`maui-devflow-debug`).
+- **Containers:** the local runtime is Podman (`ASPIRE_CONTAINER_RUNTIME=podman`; start the machine
+  with `podman machine start` before `aspire run`). Scripts pick their CLI from that variable
+  (`CONTAINER_CLI` overrides); write `podman`, not `docker`, in new commands and docs. CI and the
+  admin-feedback sessions keep their own Docker.
 - **Devices** (Duotopia, the Captain's Mac) are production: never uninstall, clear, reset or
   replace their apps without his permission in that turn. The macOS proof uses a separate Debug
   bundle ID and sandbox. The Android phones at Lilliput (Pixel 8, Pixel 5, S24) are dev phones;

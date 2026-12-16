@@ -23,10 +23,10 @@ set -uo pipefail
 #   (default)   STATIC  -- greps AppHost.cs for the fail-fast guard. Device-free,
 #                          deterministic, CI-safe. Belongs alongside
 #                          validate-azurite-persistence.sh.
-#   --runtime   RUNTIME -- inspects the live Docker container and asserts it
+#   --runtime   RUNTIME -- inspects the live database container and asserts it
 #                          mounts the volume you expect, and optionally that a
 #                          known account is present. Read-only: it runs
-#                          docker inspect and SELECT only.
+#                          `inspect` (Podman, or Docker) and SELECT only.
 #
 # Usage:
 #   scripts/validate-local-db-volume.sh
@@ -101,19 +101,21 @@ fi
 # --------------------------------------------------------------------------
 # RUNTIME CHECKS -- read-only inspection of the live stack.
 # --------------------------------------------------------------------------
-if ! command -v docker >/dev/null 2>&1; then
-  echo "FAIL: docker not on PATH; cannot run --runtime checks."
+# The container CLI follows the runtime Aspire uses (ASPIRE_CONTAINER_RUNTIME); CONTAINER_CLI overrides.
+CONTAINER_CLI="${CONTAINER_CLI:-${ASPIRE_CONTAINER_RUNTIME:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}}"
+if ! command -v "$CONTAINER_CLI" >/dev/null 2>&1; then
+  echo "FAIL: neither podman nor docker is on PATH; cannot run --runtime checks."
   exit 2
 fi
 
 # Find the running Aspire postgres container (image postgres:*, name db-*).
-CONTAINER="$(docker ps --filter 'name=^db-' --format '{{.Names}}' 2>/dev/null | head -1)"
+CONTAINER="$("$CONTAINER_CLI" ps --filter 'name=^db-' --format '{{.Names}}' 2>/dev/null | head -1)"
 if [ -z "$CONTAINER" ]; then
   echo "FAIL: no running Aspire postgres container (name db-*) found. Is the stack up?"
   exit 1
 fi
 
-ACTUAL_VOLUME="$(docker inspect "$CONTAINER" \
+ACTUAL_VOLUME="$("$CONTAINER_CLI" inspect "$CONTAINER" \
   --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' 2>/dev/null)"
 
 echo "container:      $CONTAINER"
@@ -167,7 +169,7 @@ if [ -n "$EXPECT_ACCOUNT" ]; then
     echo "WARN: PGPASSWORD not set; skipping account presence check for $EXPECT_ACCOUNT."
   else
     NORMALIZED="$(printf '%s' "$EXPECT_ACCOUNT" | tr '[:lower:]' '[:upper:]')"
-    COUNT="$(docker exec -e PGPASSWORD="$PGPASSWORD" "$CONTAINER" \
+    COUNT="$("$CONTAINER_CLI" exec -e PGPASSWORD="$PGPASSWORD" "$CONTAINER" \
       psql -U "${PGUSER:-dbadmin}" -d "${PGDATABASE:-sentencestudio}" -Atc \
       "SELECT count(*) FROM \"AspNetUsers\" WHERE \"NormalizedEmail\"='${NORMALIZED}';" 2>/dev/null)"
     if [ "${COUNT:-0}" -ge 1 ] 2>/dev/null; then

@@ -2,7 +2,7 @@
 #
 # clone-local-db-volume.sh
 #
-# Clones a local Docker volume that holds a PostgreSQL data directory into a NEW volume, so a
+# Clones a local container volume (Podman, or Docker where that is the runtime) that holds a PostgreSQL data directory into a NEW volume, so a
 # worktree can run `aspire run` against a copy of an established local database instead of an
 # empty one.
 #
@@ -12,7 +12,7 @@
 #     never overwritten, never removed.
 #   * Nothing is dropped, truncated, deleted, or reset in either volume.
 #   * On failure the partially written destination is LEFT IN PLACE and the exact
-#     `docker volume rm` command is printed, so removal is always the operator's decision.
+#     `podman volume rm` (or `docker volume rm`) command is printed, so removal is always the operator's decision.
 #   * A file-level copy runs only when no running container has the source volume mounted.
 #     Copying a live PostgreSQL data directory can capture a torn page; use --mode dump instead.
 #
@@ -81,21 +81,23 @@ done
 [[ "$SOURCE_VOLUME" != "$DESTINATION_VOLUME" ]] || die "--source and --destination must differ."
 [[ "$MODE" =~ ^(auto|copy|dump)$ ]] || die "--mode must be auto, copy, or dump."
 
-command -v docker >/dev/null 2>&1 || die "docker is not on PATH."
+# The container CLI follows the runtime Aspire uses (ASPIRE_CONTAINER_RUNTIME); CONTAINER_CLI overrides.
+CONTAINER_CLI="${CONTAINER_CLI:-${ASPIRE_CONTAINER_RUNTIME:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}}"
+command -v "$CONTAINER_CLI" >/dev/null 2>&1 || die "neither podman nor docker is on PATH."
 
-docker volume inspect "$SOURCE_VOLUME" >/dev/null 2>&1 \
+"$CONTAINER_CLI" volume inspect "$SOURCE_VOLUME" >/dev/null 2>&1 \
     || die "Source volume '$SOURCE_VOLUME' does not exist."
 
 # Refuse an existing destination. This is the guard that makes the script safe to re-run: it can
 # never silently write into, merge with, or replace a volume somebody else is relying on.
-if docker volume inspect "$DESTINATION_VOLUME" >/dev/null 2>&1; then
+if "$CONTAINER_CLI" volume inspect "$DESTINATION_VOLUME" >/dev/null 2>&1; then
     die "Destination volume '$DESTINATION_VOLUME' already exists. Refusing to write into it.
      Choose a new name, or remove that volume yourself if you are certain it is disposable:
-       docker volume rm $DESTINATION_VOLUME"
+       ${CONTAINER_CLI##*/} volume rm $DESTINATION_VOLUME"
 fi
 
 # Any container currently running with the source mounted means a live PostgreSQL may be writing.
-RUNNING_USERS="$(docker ps --format '{{.Names}}' --filter "volume=$SOURCE_VOLUME" | tr '\n' ' ' | sed 's/ *$//')"
+RUNNING_USERS="$("$CONTAINER_CLI" ps --format '{{.Names}}' --filter "volume=$SOURCE_VOLUME" | tr '\n' ' ' | sed 's/ *$//')"
 
 if [[ "$MODE" == "auto" ]]; then
     if [[ -n "$RUNNING_USERS" ]]; then MODE="dump"; else MODE="copy"; fi
@@ -138,7 +140,7 @@ on_failure() {
     if [[ "$CREATED_DESTINATION" == "true" ]]; then
         echo "The destination volume '$DESTINATION_VOLUME' was created and is being left in place on purpose." >&2
         echo "Inspect it, or remove it yourself when you are sure:" >&2
-        echo "  docker volume rm $DESTINATION_VOLUME" >&2
+        echo "  ${CONTAINER_CLI##*/} volume rm $DESTINATION_VOLUME" >&2
     fi
     return $status
 }
@@ -146,12 +148,12 @@ trap on_failure EXIT
 
 echo
 echo "Creating destination volume..."
-docker volume create "$DESTINATION_VOLUME" >/dev/null
+"$CONTAINER_CLI" volume create "$DESTINATION_VOLUME" >/dev/null
 CREATED_DESTINATION="true"
 
 if [[ "$MODE" == "copy" ]]; then
     echo "Copying data directory (source mounted read-only)..."
-    docker run --rm \
+    "$CONTAINER_CLI" run --rm \
         -v "$SOURCE_VOLUME":/src:ro \
         -v "$DESTINATION_VOLUME":/dst \
         "$IMAGE" \
@@ -159,7 +161,7 @@ if [[ "$MODE" == "copy" ]]; then
 
     # A stale lock file from a source container that was killed rather than shut down would stop
     # the clone from starting. Removing it touches the new copy only.
-    docker run --rm -v "$DESTINATION_VOLUME":/dst "$IMAGE" \
+    "$CONTAINER_CLI" run --rm -v "$DESTINATION_VOLUME":/dst "$IMAGE" \
         bash -c 'rm -f /dst/postmaster.pid /dst/postgresql.auto.conf.tmp' >/dev/null
 else
     SOURCE_CONTAINER="${RUNNING_USERS%% *}"
@@ -167,11 +169,11 @@ else
     DUMP_FILE="$(mktemp -t coach-db-clone)"
     # shellcheck disable=SC2064
     trap "rm -f '$DUMP_FILE'" RETURN
-    docker exec -e PGPASSWORD="${PGPASSWORD:-}" "$SOURCE_CONTAINER" \
+    "$CONTAINER_CLI" exec -e PGPASSWORD="${PGPASSWORD:-}" "$SOURCE_CONTAINER" \
         pg_dumpall -U "$USERNAME" --clean --if-exists > "$DUMP_FILE"
 
     echo "Initializing destination server and restoring..."
-    docker run -d --name "$DUMP_CONTAINER" \
+    "$CONTAINER_CLI" run -d --name "$DUMP_CONTAINER" \
         -e POSTGRES_USER="$USERNAME" \
         -e POSTGRES_PASSWORD="${PGPASSWORD:-postgres}" \
         -e POSTGRES_DB="$DATABASE" \
@@ -179,15 +181,15 @@ else
         "$IMAGE" >/dev/null
 
     for _ in $(seq 1 60); do
-        if docker exec "$DUMP_CONTAINER" pg_isready -U "$USERNAME" >/dev/null 2>&1; then break; fi
+        if "$CONTAINER_CLI" exec "$DUMP_CONTAINER" pg_isready -U "$USERNAME" >/dev/null 2>&1; then break; fi
         sleep 1
     done
 
-    docker exec -i -e PGPASSWORD="${PGPASSWORD:-postgres}" "$DUMP_CONTAINER" \
+    "$CONTAINER_CLI" exec -i -e PGPASSWORD="${PGPASSWORD:-postgres}" "$DUMP_CONTAINER" \
         psql -U "$USERNAME" -d postgres < "$DUMP_FILE" >/dev/null
 
-    docker stop "$DUMP_CONTAINER" >/dev/null
-    docker rm "$DUMP_CONTAINER" >/dev/null
+    "$CONTAINER_CLI" stop "$DUMP_CONTAINER" >/dev/null
+    "$CONTAINER_CLI" rm "$DUMP_CONTAINER" >/dev/null
     rm -f "$DUMP_FILE"
 fi
 
@@ -196,14 +198,14 @@ echo "Clone written to '$DESTINATION_VOLUME'."
 if [[ "$VERIFY" == "true" ]]; then
     echo
     echo "Verifying the clone in a throwaway container..."
-    docker run -d --name "$VERIFY_CONTAINER" \
+    "$CONTAINER_CLI" run -d --name "$VERIFY_CONTAINER" \
         -e POSTGRES_PASSWORD="${PGPASSWORD:-postgres}" \
         -v "$DESTINATION_VOLUME":/var/lib/postgresql/data \
         "$IMAGE" >/dev/null
 
     READY="false"
     for _ in $(seq 1 60); do
-        if docker exec "$VERIFY_CONTAINER" pg_isready -U "$USERNAME" -d "$DATABASE" >/dev/null 2>&1; then
+        if "$CONTAINER_CLI" exec "$VERIFY_CONTAINER" pg_isready -U "$USERNAME" -d "$DATABASE" >/dev/null 2>&1; then
             READY="true"
             break
         fi
@@ -211,22 +213,22 @@ if [[ "$VERIFY" == "true" ]]; then
     done
 
     if [[ "$READY" != "true" ]]; then
-        docker logs --tail 30 "$VERIFY_CONTAINER" >&2 || true
-        docker rm -f "$VERIFY_CONTAINER" >/dev/null 2>&1 || true
+        "$CONTAINER_CLI" logs --tail 30 "$VERIFY_CONTAINER" >&2 || true
+        "$CONTAINER_CLI" rm -f "$VERIFY_CONTAINER" >/dev/null 2>&1 || true
         die "The cloned server did not become ready. The destination volume was kept for inspection."
     fi
 
     echo "  PostgreSQL accepted connections on the clone."
 
     if [[ -n "$VERIFY_TABLE" ]]; then
-        COUNT="$(docker exec -e PGPASSWORD="${PGPASSWORD:-}" "$VERIFY_CONTAINER" \
+        COUNT="$("$CONTAINER_CLI" exec -e PGPASSWORD="${PGPASSWORD:-}" "$VERIFY_CONTAINER" \
             psql -U "$USERNAME" -d "$DATABASE" -tA -c "select count(*) from $VERIFY_TABLE;")"
         echo "  $VERIFY_TABLE row count: $COUNT"
     fi
 
     # Only the throwaway verification container is removed. The clone volume stays.
-    docker stop "$VERIFY_CONTAINER" >/dev/null
-    docker rm "$VERIFY_CONTAINER" >/dev/null
+    "$CONTAINER_CLI" stop "$VERIFY_CONTAINER" >/dev/null
+    "$CONTAINER_CLI" rm "$VERIFY_CONTAINER" >/dev/null
     echo "  Verification container stopped and removed."
 fi
 

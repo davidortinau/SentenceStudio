@@ -2,7 +2,8 @@
 # A web stack of your own for one check: the API, the web app and the workers with their own
 # database, cache and storage, on ports of their own, beside whatever else runs on this Mac and
 # never touching it. Made for a fix session of the feedback check (docs/admin-feedback-fix.md),
-# which runs as a macOS user with its own Docker; it works for anyone with a Docker that is up.
+# which runs as a macOS user with its own Docker; it works for anyone with a container runtime
+# that is up (Podman or Docker: the one Aspire uses, ASPIRE_CONTAINER_RUNTIME; CONTAINER_CLI overrides).
 #
 #   scripts/session-stack.sh up [--no-build]   builds the AppHost, starts the stack, waits for
 #                                              the API and the web app, prints their addresses
@@ -50,6 +51,8 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APPHOST="$ROOT/src/SentenceStudio.AppHost/SentenceStudio.AppHost.csproj"
+# The container CLI follows the runtime Aspire uses (ASPIRE_CONTAINER_RUNTIME); CONTAINER_CLI overrides.
+CONTAINER_CLI="${CONTAINER_CLI:-${ASPIRE_CONTAINER_RUNTIME:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}}"
 # Outside the worktree, so the worktree stays as git has it.
 STATE="${TMPDIR:-/tmp}/sstudio-session-stack-$(printf '%s' "$ROOT" | shasum | cut -c1-12)"
 # The source tree of the last AppHost build, kept across down and up.
@@ -60,7 +63,7 @@ say() { printf '%s\n' "$*" >&2; }
 stop() { say "STOP: $*"; exit 1; }
 
 # Ends a command that runs over its time, with what it started. (A watch by the clock: aspire
-# and docker do not end on an alarm.) $1 seconds, rest: the command.
+# and the container CLI do not end on an alarm.) $1 seconds, rest: the command.
 within() {
   local limit=$1 waited=0; shift
   "$@" & local running=$!
@@ -96,10 +99,10 @@ up() {
   command -v aspire >/dev/null || stop "there is no aspire command on PATH."
   # A fix session's Docker is started as the session starts and takes about half a minute.
   local tries=0
-  until within 10 docker info >/dev/null 2>&1; do
+  until within 10 "$CONTAINER_CLI" info >/dev/null 2>&1; do
     tries=$((tries + 1))
-    [ "$tries" -lt 9 ] || stop "Docker is not up (docker info did not answer in 90 s)."
-    [ "$tries" -gt 1 ] || say "waiting for Docker"
+    [ "$tries" -lt 9 ] || stop "the container runtime is not up ($CONTAINER_CLI info did not answer in 90 s)."
+    [ "$tries" -gt 1 ] || say "waiting for $CONTAINER_CLI"
     sleep 5
   done
   [ -e "$STATE/name" ] && stop "a stack of this worktree is already recorded in $STATE: run $0 down first."
@@ -143,7 +146,7 @@ up() {
   export ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL="http://localhost:$service_port"
   printf '%s\n' "$service_port" > "$STATE/resource-service-port"
 
-  within 20 docker volume ls -q 2>/dev/null | sort > "$STATE/volumes-before"
+  within 20 "$CONTAINER_CLI" volume ls -q 2>/dev/null | sort > "$STATE/volumes-before"
   say "starting the stack"
   within 120 aspire start --apphost "$APPHOST" --isolated -lp http --no-build --non-interactive --format Json \
       > "$STATE/start.json" 2> "$STATE/start.err" \
@@ -162,9 +165,9 @@ up() {
   api_port="$(sed -n 's/^API=.*:\([0-9][0-9]*\).*/\1/p' "$STATE/addresses")"
   local dcp one
   [ -z "$api_port" ] || dcp="$(lsof -nP -iTCP:"$api_port" -sTCP:LISTEN -t 2>/dev/null | head -1)"
-  one="$(within 20 docker ps -q --filter "label=com.microsoft.developer.usvc-dev.creatorProcessId=${dcp:-none}" 2>/dev/null | head -1)"
+  one="$(within 20 "$CONTAINER_CLI" ps -q --filter "label=com.microsoft.developer.usvc-dev.creatorProcessId=${dcp:-none}" 2>/dev/null | head -1)"
   # With its start time, so a later process given the same id is never taken for it.
-  [ -z "$one" ] || within 20 docker inspect "$one" \
+  [ -z "$one" ] || within 20 "$CONTAINER_CLI" inspect "$one" \
       --format "$dcp {{index .Config.Labels \"com.microsoft.developer.usvc-dev.creatorProcessStartTime\"}}" \
       > "$STATE/dcp" 2>/dev/null
   cat "$STATE/addresses"
@@ -297,27 +300,27 @@ down() {
   case "$name" in
     sstack-*)
       # Only what mounts this stack's own volumes, then the volumes.
-      left="$(within 20 docker ps -aq --filter "volume=$name-db" --filter "volume=$name-storage" 2>/dev/null)"
-      [ -z "$left" ] || within 60 docker rm -f $left >/dev/null 2>&1
+      left="$(within 20 "$CONTAINER_CLI" ps -aq --filter "volume=$name-db" --filter "volume=$name-storage" 2>/dev/null)"
+      [ -z "$left" ] || within 60 "$CONTAINER_CLI" rm -f $left >/dev/null 2>&1
       # The stack's other containers (the cache) are meant to end with it, but a forced stop
       # can end DCP first and leave them running.
       local dcp started
       read -r dcp started < "$STATE/dcp" 2>/dev/null
       case "$dcp" in ""|*[!0-9]*) ;; *)
-        [ -z "${started:-}" ] || left="$(within 20 docker ps -aq \
+        [ -z "${started:-}" ] || left="$(within 20 "$CONTAINER_CLI" ps -aq \
             --filter "label=com.microsoft.developer.usvc-dev.creatorProcessId=$dcp" \
             --filter "label=com.microsoft.developer.usvc-dev.creatorProcessStartTime=$started" 2>/dev/null)"
-        [ -z "${started:-}" ] || [ -z "$left" ] || within 60 docker rm -f $left >/dev/null 2>&1 ;;
+        [ -z "${started:-}" ] || [ -z "$left" ] || within 60 "$CONTAINER_CLI" rm -f $left >/dev/null 2>&1 ;;
       esac
-      within 30 docker volume rm "$name-db" "$name-storage" >/dev/null 2>&1
+      within 30 "$CONTAINER_CLI" volume rm "$name-db" "$name-storage" >/dev/null 2>&1
       case "${DOCKER_HOST:-}" in
         "unix://$HOME/.colima/"*)
           if [ -f "$STATE/volumes-before" ]; then
             # The stack's other containers take a moment to go; their volumes are unused after.
             sleep 5
-            left="$(within 20 docker volume ls -q --filter dangling=true 2>/dev/null | sort \
+            left="$(within 20 "$CONTAINER_CLI" volume ls -q --filter dangling=true 2>/dev/null | sort \
                       | comm -13 "$STATE/volumes-before" - | grep -E '^[0-9a-f]{64}$')"
-            [ -z "$left" ] || within 30 docker volume rm $left >/dev/null 2>&1
+            [ -z "$left" ] || within 30 "$CONTAINER_CLI" volume rm $left >/dev/null 2>&1
           fi ;;
       esac ;;
   esac

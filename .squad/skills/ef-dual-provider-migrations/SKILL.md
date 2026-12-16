@@ -313,7 +313,7 @@ rm -f /tmp/migtest.db3   # NEVER mutate the real DB — always operate on a copy
 throwaway name, then drop it. This proves the syntax is valid AND that existing
 data satisfies any new constraint (e.g. a partial UNIQUE index), non-destructively.
 ```bash
-RT=$(command -v docker || command -v podman)
+RT="${ASPIRE_CONTAINER_RUNTIME:-docker}"   # podman on the Captain's Mac
 CID=$($RT ps --format '{{.Names}}' | grep -i '^db-')          # Aspire postgres:17 container
 PW=$($RT exec "$CID" printenv POSTGRES_PASSWORD)              # user is 'dbadmin', db 'sentencestudio'
 $RT exec -e PGPASSWORD="$PW" "$CID" psql -U dbadmin -d sentencestudio -v ON_ERROR_STOP=1 \

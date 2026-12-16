@@ -78,9 +78,9 @@ scripts/validate-local-db-volume.sh --runtime \
 The runtime check reads the expected volume from `LocalDb__DataVolume` or user-secrets when you do
 not pass `--expect-volume`, and it **fails on any `*.apphost-*-db-data` name** — an auto-named
 volume is by itself the signature of this bug. Set `PGPASSWORD` to enable `--expect-account`.
-Both modes are read-only: `docker inspect` and `SELECT` only.
+Both modes are read-only: `podman inspect` and `SELECT` only.
 
-Guard tests: `scripts/validate-local-db-volume.test.sh` (stubs `docker` and `dotnet`, safe to run
+Guard tests: `scripts/validate-local-db-volume.test.sh` (pins `CONTAINER_CLI` to a stub `docker` and stubs `dotnet`, safe to run
 while a stack is live).
 
 ## Agent and E2E runs must not touch the human's stack
@@ -165,7 +165,7 @@ export PGPASSWORD=$(dotnet user-secrets list --project src/SentenceStudio.AppHos
   | awk -F' = ' '/^Parameters:dbPassword/{print $2}')
 ```
 
-List candidate sources with `docker volume ls | grep sentencestudio`. Pick one deliberately; the
+List candidate sources with `podman volume ls | grep sentencestudio`. Pick one deliberately; the
 script never guesses, and no source volume name is committed to this repository.
 
 ## `LocalDb:DataVolume`
@@ -189,13 +189,13 @@ These are refusals, not warnings. The script exits non-zero and changes nothing:
   `--mode dump` for a logical copy from the running server.
 - `--mode dump` with nothing running on the source.
 
-On failure, a partially written destination is **left in place** and the exact `docker volume rm`
+On failure, a partially written destination is **left in place** and the exact `podman volume rm`
 command is printed. Removing a volume is always the operator's decision, never the script's.
 
 The source volume is only ever mounted read-only (`copy`) or read through a running server
 (`dump`). Nothing is dropped, truncated, deleted, or reset in either volume.
 
-Guard tests: `scripts/clone-local-db-volume.test.sh` — it stubs `docker`, so it is safe to run
+Guard tests: `scripts/clone-local-db-volume.test.sh` — it pins `CONTAINER_CLI` to a stub, so it is safe to run
 while a stack is live.
 
 ## Modes
@@ -255,7 +255,7 @@ restarts without being recreated. The validation script `scripts/validate-azurit
 enforces both the named volume and persistent lifetime statically.
 
 ```bash
-docker volume ls | grep azurite   # should show sentencestudio-local-azurite-data
+podman volume ls | grep azurite   # should show sentencestudio-local-azurite-data
 ```
 
 ## Related
