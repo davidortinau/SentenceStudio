@@ -135,7 +135,7 @@ var dbPassword = builder.AddParameter("dbPassword", secret: true);
 
 var postgresServer = builder.AddAzurePostgresFlexibleServer("db")
     .WithPasswordAuthentication(dbUser, dbPassword)   // REQUIRED — see below
-    .RunAsContainer(c => c                             // Local dev uses Docker
+    .RunAsContainer(c => c                             // Local dev uses a container (Podman here)
         .WithLifetime(ContainerLifetime.Persistent)
         .WithDataVolume());
 
@@ -144,7 +144,7 @@ var postgres = postgresServer.AddDatabase("sentencestudio");
 
 **Key points:**
 - **`.WithPasswordAuthentication(dbUser, dbPassword)` is REQUIRED.** Without it, Aspire defaults to Entra-only authentication, which causes SCRAM authentication errors from EF Core / Npgsql.
-- **`.RunAsContainer()`** enables local development with Docker while using the managed Azure Postgres Flexible Server in production. This is the recommended dual-mode pattern.
+- **`.RunAsContainer()`** enables local development in a local container (Podman on this repo's dev Mac, `ASPIRE_CONTAINER_RUNTIME=podman`) while using the managed Azure Postgres Flexible Server in production. This is the recommended dual-mode pattern.
 - **`ContainerLifetime.Persistent`** keeps the local dev container alive across `aspire run` restarts so you don't lose local data between sessions.
 
 ### Known `aspire deploy` Issues

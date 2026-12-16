@@ -28,7 +28,7 @@ It fails on any `*.apphost-*-db-data` mount, because an auto-named volume *is* t
 this bug. Quick manual version:
 
 ```bash
-docker inspect "$(docker ps --filter 'name=^db-' --format '{{.Names}}' | head -1)" \
+podman inspect "$(podman ps --filter 'name=^db-' --format '{{.Names}}' | head -1)" \
   --format '{{range .Mounts}}{{.Name}}{{end}}'
 ```
 
@@ -138,7 +138,7 @@ SQLite file listed elsewhere in this skill (that file predates the Postgres setu
 To inspect `ActivitySession`, `VocabularyProgress`, etc.:
 
 ```bash
-RT=$(command -v docker || command -v podman)
+RT="${ASPIRE_CONTAINER_RUNTIME:-docker}"   # podman on the Captain's Mac
 CID=$($RT ps --format '{{.Names}}' | grep -i '^db-')   # Aspire postgres:17 container
 PW=$($RT exec "$CID" printenv POSTGRES_PASSWORD)         # user 'dbadmin', db 'sentencestudio'
 $RT exec -e PGPASSWORD="$PW" "$CID" psql -U dbadmin -d sentencestudio \

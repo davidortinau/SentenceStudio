@@ -64,6 +64,9 @@ else { c.WithDataVolume(localDbDataVolume); }
 
 # --- docker / dotnet stubs --------------------------------------------------
 
+# Pin the script to the stub, whatever runtime this machine's Aspire uses.
+export CONTAINER_CLI=docker
+
 make_stubs() {
   # $1 = bindir, $2 = container name (empty => no container), $3 = mounted volume
   mkdir -p "$1"

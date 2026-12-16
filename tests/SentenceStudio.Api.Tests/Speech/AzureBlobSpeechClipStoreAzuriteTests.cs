@@ -9,7 +9,7 @@ namespace SentenceStudio.Api.Tests.Speech;
 /// The real blob store against a disposable Azurite. Skipped unless
 /// <c>SENTENCESTUDIO_TEST_AZURITE_BLOB_CONNECTION</c> names one, for example:
 /// <code>
-/// docker run -d --rm --name ss-speechcache-azurite -p 127.0.0.1:0:10000 \
+/// podman run -d --rm --name ss-speechcache-azurite -p 127.0.0.1:0:10000 \
 ///   mcr.microsoft.com/azure-storage/azurite:3.35.0 azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
 /// export SENTENCESTUDIO_TEST_AZURITE_BLOB_CONNECTION="DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:&lt;port&gt;/devstoreaccount1"
 /// </code>

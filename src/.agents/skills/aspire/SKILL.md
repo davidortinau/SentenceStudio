@@ -5,7 +5,7 @@ description: "Use this skill when the user is working with an Aspire distributed
 
 # Aspire Skill
 
-Use this skill when the task is about operating an Aspire distributed application through the Aspire CLI rather than falling back to ad-hoc `dotnet`, `docker`, or shell workflows.
+Use this skill when the task is about operating an Aspire distributed application through the Aspire CLI rather than falling back to ad-hoc `dotnet`, `podman` or `docker`, or shell workflows.
 
 Resources are typically defined in an AppHost such as, `AppHost.cs`, `apphost.ts`, or `AppHost/AppHost.csproj (Program.cs)`.
 

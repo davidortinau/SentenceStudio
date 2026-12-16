@@ -15,7 +15,7 @@ set -uo pipefail
 # Options:
 #   --webapp-url URL       WebApp public URL (default: https://localhost:7071)
 #   --api-url URL          API base URL (default: https://localhost:7012)
-#   --db-container NAME    DB container name (default: auto-detected from docker ps)
+#   --db-container NAME    DB container name (default: auto-detected with podman/docker ps)
 #   --expected-volume NAME Expected named volume on the DB container (required)
 #   --log-file PATH        API stdout log to scan for validator errors (optional)
 #   --help                 Show this help
@@ -28,6 +28,8 @@ set -uo pipefail
 WEBAPP_URL="https://localhost:7071"
 API_URL="https://localhost:7012"
 DB_CONTAINER=""
+# The container CLI follows the runtime Aspire uses (ASPIRE_CONTAINER_RUNTIME); CONTAINER_CLI overrides.
+CONTAINER_CLI="${CONTAINER_CLI:-${ASPIRE_CONTAINER_RUNTIME:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}}"
 EXPECTED_VOLUME=""
 LOG_FILE=""
 
@@ -84,16 +86,16 @@ fi
 echo "Checking DB volume mount ..."
 if [[ -z "$DB_CONTAINER" ]]; then
   # Auto-detect: find a running postgres container with the volume name
-  DB_CONTAINER=$("${DOCKER:-docker}" ps --filter "ancestor=postgres" --format '{{.Names}}' 2>/dev/null | head -1)
+  DB_CONTAINER=$("${DOCKER:-$CONTAINER_CLI}" ps --filter "ancestor=postgres" --format '{{.Names}}' 2>/dev/null | head -1)
   if [[ -z "$DB_CONTAINER" ]]; then
-    DB_CONTAINER=$("${DOCKER:-docker}" ps --format '{{.Names}}' 2>/dev/null | grep -i 'db' | head -1)
+    DB_CONTAINER=$("${DOCKER:-$CONTAINER_CLI}" ps --format '{{.Names}}' 2>/dev/null | grep -i 'db' | head -1)
   fi
 fi
 
 if [[ -z "$DB_CONTAINER" ]]; then
   check_fail "No DB container found (provide --db-container)"
 else
-  mounted_volumes=$("${DOCKER:-docker}" inspect "$DB_CONTAINER" --format '{{range .Mounts}}{{.Name}} {{end}}' 2>/dev/null || echo "")
+  mounted_volumes=$("${DOCKER:-$CONTAINER_CLI}" inspect "$DB_CONTAINER" --format '{{range .Mounts}}{{.Name}} {{end}}' 2>/dev/null || echo "")
   if echo "$mounted_volumes" | grep -q "$EXPECTED_VOLUME"; then
     check_pass "DB container '$DB_CONTAINER' has volume '$EXPECTED_VOLUME'"
   else

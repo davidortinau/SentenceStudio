@@ -39,7 +39,7 @@ const string aiFastModel = "gpt-5-mini";
 const string aiReasoningModel = "gpt-5";
 
 // Managed Azure PostgreSQL Flexible Server in production;
-// local Docker container for dev (RunAsContainer).
+// local container for dev (RunAsContainer; Podman here, ASPIRE_CONTAINER_RUNTIME=podman).
 var dbUser = builder.AddParameter("dbUser");
 var dbPassword = builder.AddParameter("dbPassword", secret: true);
 
@@ -66,7 +66,7 @@ var postgresServer = builder.AddAzurePostgresFlexibleServer("db")
     .RunAsContainer(c =>
     {
         // Pin local dev image to PostgreSQL 17 to keep compatibility with existing
-        // persistent volumes created before Docker's PostgreSQL 18+ data-layout change.
+        // persistent volumes created before the postgres image's 18+ data-layout change.
         // WithImageTag must come before WithDataVolume: Aspire picks the container data
         // directory (/var/lib/postgresql/data for 17, /var/lib/postgresql for 18+) from the
         // tag configured at the time WithDataVolume is called.
@@ -115,7 +115,7 @@ var postgresServer = builder.AddAzurePostgresFlexibleServer("db")
                       3. You genuinely want a throwaway empty database:
                            LocalDb__AllowEphemeralVolume=true aspire run
 
-                    List candidates with:  docker volume ls | grep sentencestudio
+                    List candidates with:  podman volume ls | grep sentencestudio
                     Full guidance:         docs/local-dev-database-volumes.md
                     """);
             }
