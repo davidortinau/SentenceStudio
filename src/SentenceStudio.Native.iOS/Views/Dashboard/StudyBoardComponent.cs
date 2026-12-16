@@ -140,7 +140,7 @@ internal static class StudyBoardComponent
     private static Element Language(AppController controller, AppStyle style, NativeDashboardState state)
     {
         var current = state.TargetLanguage ?? string.Empty;
-        var name = LanguageName(current);
+        var name = AppController.LanguageName(current);
         var heading = style.Text(Prefix + ".language", name, TextRole.Title2, heading: true);
         if (state.StudyLanguages.Length < 2)
             return heading;
@@ -171,17 +171,13 @@ internal static class StudyBoardComponent
                     Options = [.. state.StudyLanguages.Select(language => new PickerOption
                     {
                         Value = language,
-                        Title = LanguageName(language),
+                        Title = AppController.LanguageName(language),
                     })],
                     Changed = controller.SwitchStudyLanguage,
                 },
             ],
         };
     }
-
-    // The stored name is English ("Korean"); the learner reads it in the display language.
-    private static string LanguageName(string language) =>
-        NativeStudyBoard.LanguageNameKey(language) is { } key ? Text(key) : language;
 
     // ---- Focus column -------------------------------------------------------------------------
 
