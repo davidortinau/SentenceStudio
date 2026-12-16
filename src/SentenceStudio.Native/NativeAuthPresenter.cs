@@ -23,7 +23,8 @@ public sealed partial class NativeAuthPresenter(
     ILogger<NativeAuthPresenter> logger,
     INativeProfileRemoteStore? profileRemote = null,
     Adapters.NativeOwnerStores? ownerStores = null,
-    INativeOnboardingNames? onboardingNames = null)
+    INativeOnboardingNames? onboardingNames = null,
+    Adapters.NativeServerReachability? reachability = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _trustedOwnerId;
@@ -189,6 +190,10 @@ public sealed partial class NativeAuthPresenter(
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            // Retry is the learner's request: it must reach the server, not repeat the
+            // failure remembered from the attempt it retries.
+            if (State.Phase == NativePhase.PendingSync)
+                reachability?.Forget();
             if (State is { Phase: NativePhase.PendingSync, UserId: null })
                 return await RestoreCoreAsync(cancellationToken);
             if (State.Phase == NativePhase.Ready)
