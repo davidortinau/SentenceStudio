@@ -670,8 +670,9 @@ both. Each client takes its language from a different place, and these commands 
   for dates and system controls), starts the app again signed in, waits until its tabs are in
   Korean and prints the port again.
 - Android: `scripts/session-android.sh emulator locale ko` (or `en`). The Android app follows
-  its own app language, not the profile, so this sets that and starts the app again, still
-  signed in. A phone stays in the Captain's language.
+  the profile's display language once one is set (issue 855) and its own app language while
+  none is, so this sets the app language and starts the app again, still signed in; after
+  `display-language`, set the same language here. A phone stays in the Captain's language.
 - Web: `scripts/session-stack.sh display-language ko`, then sign in. The web app sets its
   language from the profile when you sign in, so a browser's `Accept-Language` (Playwright's
   `locale`) is overridden at sign-in; on a page already signed in,

@@ -656,6 +656,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             if (_dashboard is not null)
                 await _dashboard.LoadAfterSignInAsync(cancellationToken);
             Post(RefreshSamAvailability);
+            // The owner's display language applies at sign-in and restore (issue 855).
+            await RefreshProfileSummaryAsync();
         }
         else if (state.Phase == NativePhase.Ready
             && state.Destination == NativeDestination.Onboarding)

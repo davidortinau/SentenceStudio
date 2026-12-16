@@ -12,9 +12,11 @@
 #   scripts/session-android.sh emulator signin  signs in as e2e@test.local (remembered), prints AILOHA_AGENT_PORT
 #   scripts/session-android.sh emulator locale ko|en
 #       Shows the app in Korean (or English). The Android app takes its language from the
-#       system, not from the profile (its Display language setting changes nothing yet), so
-#       this sets the app's own locale (cmd locale set-app-locales), starts the app again
-#       (still signed in) and prints AILOHA_AGENT_PORT again. `emulator up` starts in English.
+#       profile's Display language when one is set (issue 855), and from the system when not,
+#       as after `session-stack.sh up`; this sets the app's own locale (cmd locale
+#       set-app-locales), starts the app again (still signed in) and prints AILOHA_AGENT_PORT
+#       again. After `session-stack.sh display-language`, set the same language here.
+#       `emulator up` starts in English.
 #   scripts/session-android.sh emulator screenshot <file>
 #                                               a PNG, recorded as a run (scripts/session-runs.sh)
 #                                               of the code the last build was made from
