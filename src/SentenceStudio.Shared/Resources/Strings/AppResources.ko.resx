@@ -6763,6 +6763,12 @@
   <data name="NativeVocabQuiz_Language_Spanish" xml:space="preserve">
     <value>스페인어</value>
   </data>
+  <data name="NativeVocabQuiz_Language_Japanese" xml:space="preserve">
+    <value>일본어</value>
+  </data>
+  <data name="NativeVocabQuiz_Language_Chinese" xml:space="preserve">
+    <value>중국어</value>
+  </data>
   <data name="NativeVocabQuiz_Details_TotalAttempts" xml:space="preserve">
     <value>총 시도 횟수</value>
   </data>

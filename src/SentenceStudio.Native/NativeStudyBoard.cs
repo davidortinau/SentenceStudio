@@ -224,5 +224,16 @@ public static class NativeStudyBoard
         return [.. NativeOnboardingOptions.TargetLanguages.Where(wanted.Contains)];
     }
 
+    /// <summary>
+    /// The resource key of a study language's name in the display language ("한국어" in
+    /// Korean), or null for a stored name the app does not list, which is then shown as stored.
+    /// </summary>
+    public static string? LanguageNameKey(string? language)
+    {
+        var listed = NativeOnboardingOptions.NativeLanguages.FirstOrDefault(option =>
+            string.Equals(option, language?.Trim(), StringComparison.OrdinalIgnoreCase));
+        return listed is null ? null : "NativeVocabQuiz_Language_" + listed;
+    }
+
     private const string SelfStudyPrefix = "ChooseOwn@";
 }
