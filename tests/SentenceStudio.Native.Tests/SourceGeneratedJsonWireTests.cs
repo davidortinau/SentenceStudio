@@ -184,12 +184,16 @@ public sealed class SourceGeneratedJsonWireTests
     public void Ai_response_resolver_lists_every_concrete_response_type_requested_in_source()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src"));
-        var call = new Regex(@"\b(?:SendPrompt\w*|SendMessages\w*)<\s*([\w.]+)\s*>\s*\(");
+        // Every type name inside the angle brackets counts, so List<VocabularyWord> asks for
+        // List and VocabularyWord, and neither is a response type the context can read.
+        var call = new Regex(@"\b(?:SendPrompt\w*|SendMessages\w*)<([^()]*?)>\s*\(");
+        var typeName = new Regex(@"[\w.]+");
         // Razor pages ask the gateway too (Populate Lemmas did, with a type private to the page).
         var requested = Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
             .Where(path => path.EndsWith(".cs") || path.EndsWith(".razor"))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
-            .SelectMany(path => call.Matches(File.ReadAllText(path)).Select(match => match.Groups[1].Value))
+            .SelectMany(path => call.Matches(File.ReadAllText(path))
+                .SelectMany(match => typeName.Matches(match.Groups[1].Value).Select(name => name.Value)))
             .Select(name => name.Split('.')[^1])
             .Where(name => name is not ("T" or "string" or "TResponse" or "TResult"))
             .ToHashSet();
