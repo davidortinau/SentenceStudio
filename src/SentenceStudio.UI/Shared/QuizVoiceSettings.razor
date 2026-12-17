@@ -1,0 +1,375 @@
+@* Quiz and voice settings by language (docs/settings-by-language.md, "Quiz and voice"): each quiz
+   setting has a value for all languages that a language can replace with its own; a voice
+   belongs to one language. The card shows the learner's rows for the language Settings is
+   showing, not the device's preferences, which hold the studied language's values. Each control
+   saves as it changes. *@
+@using System.Globalization
+@using SentenceStudio.Contracts.Profiles
+@implements IDisposable
+@inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
+@inject UserProfileRepository ProfileRepo
+@inject LearnerDeviceSettings DeviceSettings
+@inject IVoiceDiscoveryService VoiceDiscovery
+@inject SpeechVoicePreferences VoicePrefs
+@inject ToastService Toast
+@inject ILogger<QuizVoiceSettings> Logger
+
+<div class="card card-ss p-4 mb-3" data-testid="language-settings-quiz">
+    <h5 class="ss-title3 mb-3">@Localize["Settings_VoiceQuizSection"]</h5>
+
+    @if (loadFailed)
+    {
+        <div class="alert alert-danger mb-0 d-flex flex-wrap align-items-center gap-2" role="alert" data-testid="language-settings-quiz-load-failed">
+            <span>@Localize["LanguageSettings_LoadFailed"]</span>
+            <button type="button" class="btn btn-ss-secondary btn-sm" data-testid="language-settings-quiz-reload" @onclick="ReloadAsync">
+                @Localize["Common_Refresh"]
+            </button>
+        </div>
+    }
+    else if (overview is not null)
+    {
+        var scope = ActiveScope;
+        var quiz = LearnerQuizSettings.Resolve(overview.Own, scope);
+        var voiceFor = VoiceLanguage;
+        var advanceSeconds = advancePreview ?? quiz.AdvanceMs / 1000.0;
+        <div aria-busy="@(isSaving ? "true" : "false")">
+            @* The picker is in the card above; this says which language it is on. *@
+            @if (overview.Languages.Count > 1)
+            {
+                <p class="ss-caption1 text-secondary-ss mb-3" data-testid="language-settings-quiz-scope-hint">
+                    @(scope is null
+                        ? Localize["LanguageSettings_ScopeHintAll"]
+                        : Localize.Get("LanguageSettings_ScopeHintLanguage", Localize.LanguageName(scope)))
+                </p>
+            }
+
+            @* Rebuilt when the scope changes or a change was not stored: a switch or slider the
+               learner moved keeps its position otherwise, whatever is stored. *@
+            <div @key="(scope, notStored)">
+                @* A voice belongs to one language: with the picker on a language that language's
+                   voice is shown; All languages, or a learner with no picker, asks which. *@
+                @if (PickedLanguage is null)
+                {
+                    <div class="mb-3">
+                        <label class="form-label ss-body2 text-secondary-ss" for="language">@Localize["Settings_LanguageLabel"]</label>
+                        <select id="language" class="form-select form-control-ss" value="@voiceLanguage"
+                                @onchange="e => SelectVoiceLanguageAsync(e.Value?.ToString())">
+                            @foreach (var language in VoiceLanguages)
+                            {
+                                <option value="@language">@Localize.LanguageName(language)</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                @if (voiceFor is not null)
+                {
+                    <div class="mb-3">
+                        <label class="form-label ss-body2 text-secondary-ss" for="voice">@Localize["Settings_VoiceLabel"]</label>
+                        @if (isLoadingVoices)
+                        {
+                            <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                        }
+                        else
+                        {
+                            <select id="voice" class="form-select form-control-ss" value="@ShownVoice(voiceFor)"
+                                    @onchange="e => SetVoiceAsync(e.Value?.ToString())">
+                                @foreach (var voice in availableVoices)
+                                {
+                                    <option value="@voice.VoiceId">@voice.Name</option>
+                                }
+                            </select>
+                        }
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_PromptLanguageLabel"]</label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="quizDir" id="dirForward" value="@LearnerSettings.QuizTargetToNative"
+                               checked="@(quiz.Direction == LearnerSettings.QuizTargetToNative)"
+                               @onchange="() => ChangeAsync(LearnerSettings.QuizDirection, LearnerSettings.QuizTargetToNative)" />
+                        <label class="btn btn-outline-secondary" for="dirForward">@Localize["Settings_TargetLanguage"]</label>
+                        <input type="radio" class="btn-check" name="quizDir" id="dirReverse" value="@LearnerSettings.QuizNativeToTarget"
+                               checked="@(quiz.Direction == LearnerSettings.QuizNativeToTarget)"
+                               @onchange="() => ChangeAsync(LearnerSettings.QuizDirection, LearnerSettings.QuizNativeToTarget)" />
+                        <label class="btn btn-outline-secondary" for="dirReverse">@Localize["Settings_NativeLanguage"]</label>
+                        <input type="radio" class="btn-check" name="quizDir" id="dirMixed" value="@LearnerSettings.QuizMixed"
+                               checked="@(quiz.Direction == LearnerSettings.QuizMixed)"
+                               @onchange="() => ChangeAsync(LearnerSettings.QuizDirection, LearnerSettings.QuizMixed)" />
+                        <label class="btn btn-outline-secondary" for="dirMixed">@Localize["Settings_Mixed"]</label>
+                    </div>
+                    <div class="ss-caption1 text-secondary-ss mt-2">@Localize["Settings_PromptLanguageHelp"]</div>
+                    <LanguageSettingOwnership Overview="overview" Scope="@scope" Name="@LearnerSettings.QuizDirection"
+                                              Label="@Localize["Settings_PromptLanguageLabel"]" TestId="quiz-direction"
+                                              OnReset="() => ResetAsync(LearnerSettings.QuizDirection)" />
+                </div>
+
+                @Switch("autoplay", LearnerSettings.QuizAutoplayWord, quiz.AutoplayWord, "Settings_AutoplayAudio", "quiz-autoplay")
+                @Switch("showMnemonic", LearnerSettings.QuizMnemonic, quiz.ShowMnemonic, "Settings_ShowMnemonics", "quiz-mnemonic")
+                @Switch("hideQuizChoices", LearnerSettings.QuizChoicesHidden, quiz.ChoicesHidden, "Settings_HideQuizChoices", "quiz-choices-hidden")
+                @Switch("hideReferenceTranslations", LearnerSettings.ReferenceTranslationsHidden, quiz.ReferenceTranslationsHidden,
+                    "Settings_HideReferenceTranslations", "reference-translations-hidden")
+
+                <div class="mb-3 mt-3">
+                    <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_PromptModalitiesLabel"]</label>
+                    @Switch("useTextPrompt", LearnerSettings.QuizPromptText, quiz.PromptText, "Settings_TextModality", "quiz-prompt-text")
+                    @Switch("useAudioPrompt", LearnerSettings.QuizPromptAudio, quiz.PromptAudio, "Settings_AudioModality", "quiz-prompt-audio")
+                    @Switch("usePhotoPrompt", LearnerSettings.QuizPromptPhoto, quiz.PromptPhoto, "Settings_PhotoModality", "quiz-prompt-photo")
+                    <div class="ss-caption1 text-secondary-ss">@Localize["Settings_ModalitiesHelp"]</div>
+                </div>
+
+                <div class="mb-0">
+                    <label class="form-label ss-body2 text-secondary-ss" for="autoAdvance">
+                        @Localize.Get("Settings_AutoAdvanceDurationLabel", advanceSeconds)
+                    </label>
+                    @* The label follows the slider as it moves; the value is stored when it is let go. *@
+                    <input type="range" id="autoAdvance" class="form-range" min="1" max="10" step="0.5"
+                           value="@advanceSeconds.ToString(CultureInfo.InvariantCulture)"
+                           @oninput="e => PreviewAdvance(e.Value?.ToString())"
+                           @onchange="e => SetAdvanceAsync(e.Value?.ToString())" />
+                    <LanguageSettingOwnership Overview="overview" Scope="@scope" Name="@LearnerSettings.QuizAdvanceMs"
+                                              Label="@Localize.Get("Settings_AutoAdvanceDurationLabel", quiz.AdvanceMs / 1000.0)" TestId="quiz-advance"
+                                              OnReset="() => ResetAsync(LearnerSettings.QuizAdvanceMs)" />
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    // The languages the app has voices for, in the order the picker lists them.
+    private static readonly string[] VoiceLanguages = ["Korean", "English", "French", "German", "Spanish"];
+
+    /// <summary>The study language the page's picker is on; null is All languages.</summary>
+    [Parameter] public string? Scope { get; set; }
+
+    private LearnerSettingsOverview? overview;
+    private bool loadFailed;
+    private bool isSaving;
+    // Counts changes that were not stored; part of the controls' key.
+    private int notStored;
+    // The seconds the slider is on while it is being moved; null shows the stored value.
+    private double? advancePreview;
+    // The language whose voice All languages shows.
+    private string voiceLanguage = VoiceLanguages[0];
+    // The language availableVoices was read for.
+    private string? voicesFor;
+    private List<VoiceInfo> availableVoices = [];
+    private bool isLoadingVoices;
+
+    // The picker is for two or more languages: a learner with one sees that language, and a
+    // language the learner does not study is All languages.
+    private string? ActiveScope =>
+        overview is null ? null
+        : overview.Languages.Count == 1 ? overview.Languages[0]
+        : Scope is not null && overview.Languages.Contains(Scope) ? Scope
+        : null;
+
+    // The language the page's picker is on. A learner with one language has no picker and
+    // still sets the voice of any language (the native language's voice reads prompts too).
+    private string? PickedLanguage => overview is { Languages.Count: > 1 } ? ActiveScope : null;
+
+    // The language whose voice is shown; none for a picked language the app has no voices for.
+    private string? VoiceLanguage =>
+        PickedLanguage is { } picked ? VoiceLanguages.FirstOrDefault(language => language == picked) : voiceLanguage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Localize.CultureChanged += OnCultureChanged;
+        // The first apply moves what this device held into rows, which the card then shows.
+        await DeviceSettings.ApplyAsync();
+        await LoadAsync();
+        if (overview?.StudiedLanguage is { } studied && VoiceLanguages.Contains(studied))
+            voiceLanguage = studied;
+    }
+
+    protected override Task OnParametersSetAsync() => EnsureVoicesAsync();
+
+    private void OnCultureChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Localize.CultureChanged -= OnCultureChanged;
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await EnsureVoicesAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            overview = await ProfileRepo.GetLanguageSettingsAsync(DeviceSettings.Owner);
+            loadFailed = overview is null;
+        }
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        {
+            Logger.LogError(ex, "The quiz and voice settings could not be read.");
+            loadFailed = true;
+        }
+    }
+
+    // Reads the voices of the language shown, when it is not the one already read.
+    private async Task EnsureVoicesAsync()
+    {
+        var language = overview is null ? null : VoiceLanguage;
+        if (language == voicesFor)
+            return;
+        voicesFor = language;
+        availableVoices = [];
+        if (language is null)
+            return;
+        isLoadingVoices = true;
+        try
+        {
+            var voices = await VoiceDiscovery.GetVoicesForLanguageAsync(language);
+            // Another language was chosen while this list was on its way.
+            if (voicesFor == language)
+                availableVoices = voices;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The voices for {Language} could not be loaded.", language);
+        }
+        finally
+        {
+            if (voicesFor == language)
+                isLoadingVoices = false;
+        }
+    }
+
+    // The language's own voice, else the one speech uses for it; the first offered when that
+    // one is no longer offered, as speech falls back too.
+    private string ShownVoice(string language)
+    {
+        var stored = overview?.Own.Own(language, LearnerSettings.Voice) ?? VoicePrefs.GetVoiceForLanguage(language);
+        return availableVoices.Count == 0 || availableVoices.Any(voice => voice.VoiceId == stored)
+            ? stored
+            : availableVoices[0].VoiceId;
+    }
+
+    private async Task SelectVoiceLanguageAsync(string? language)
+    {
+        if (language is null || !VoiceLanguages.Contains(language))
+            return;
+        voiceLanguage = language;
+        await EnsureVoicesAsync();
+    }
+
+    private Task SetVoiceAsync(string? voiceId)
+    {
+        // The voice already shown is not a change.
+        if (VoiceLanguage is not { } language || string.IsNullOrEmpty(voiceId) || voiceId == ShownVoice(language))
+            return Task.CompletedTask;
+        return SaveAsync(() => DeviceSettings.SetVoiceAsync(language, voiceId));
+    }
+
+    private Task SetSwitchAsync(string name, bool on) =>
+        name is LearnerSettings.QuizPromptText or LearnerSettings.QuizPromptAudio or LearnerSettings.QuizPromptPhoto
+            ? SetPromptAsync(name, on)
+            : ChangeAsync(name, LearnerQuizSettings.YesNo(on));
+
+    // A quiz needs at least one way to show its prompt: with all three off for the language
+    // shown, text stays or goes back on.
+    private Task SetPromptAsync(string name, bool on)
+    {
+        if (overview is null)
+            return Task.CompletedTask;
+        var scope = ActiveScope;
+        var quiz = LearnerQuizSettings.Resolve(overview.Own, scope);
+        var text = name == LearnerSettings.QuizPromptText ? on : quiz.PromptText;
+        var audio = name == LearnerSettings.QuizPromptAudio ? on : quiz.PromptAudio;
+        var photo = name == LearnerSettings.QuizPromptPhoto ? on : quiz.PromptPhoto;
+        if (text || audio || photo)
+            return ChangeAsync(name, LearnerQuizSettings.YesNo(on));
+
+        Toast.ShowInfo(Localize["Settings_ModalityRequired"]);
+        if (name == LearnerSettings.QuizPromptText)
+        {
+            // Text stays on: nothing to store, and the switch goes back.
+            notStored++;
+            return Task.CompletedTask;
+        }
+        // Text first, so the rows never hold all three off.
+        return SaveAsync(async () =>
+            await DeviceSettings.SetAsync(scope, LearnerSettings.QuizPromptText, LearnerSettings.Yes)
+            && await DeviceSettings.SetAsync(scope, name, LearnerSettings.No));
+    }
+
+    private void PreviewAdvance(string? value) => advancePreview = Seconds(value) ?? advancePreview;
+
+    private async Task SetAdvanceAsync(string? value)
+    {
+        try
+        {
+            if (Seconds(value) is not { } seconds)
+                return;
+            advancePreview = seconds;
+            await ChangeAsync(LearnerSettings.QuizAdvanceMs, Math.Round(seconds * 1000).ToString("0", CultureInfo.InvariantCulture));
+        }
+        finally
+        {
+            advancePreview = null;
+        }
+    }
+
+    private static double? Seconds(string? value) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && double.IsFinite(seconds)
+            ? seconds : null;
+
+    private Task ChangeAsync(string name, string value)
+    {
+        if (overview is null)
+            return Task.CompletedTask;
+        // The language the card shows now: the picker may move while the change is stored.
+        var scope = ActiveScope;
+        // The value already shown is not a change: storing it would give a language that
+        // follows All languages a value of its own.
+        if (LearnerQuizSettings.Resolve(overview.Own, scope).Stored(name) == value)
+            return Task.CompletedTask;
+        return SaveAsync(() => DeviceSettings.SetAsync(scope, name, value));
+    }
+
+    private Task ResetAsync(string name)
+    {
+        var scope = ActiveScope;
+        return scope is null ? Task.CompletedTask : SaveAsync(() => DeviceSettings.SetAsync(scope, name, null));
+    }
+
+    private async Task SaveAsync(Func<Task<bool>> save)
+    {
+        if (isSaving)
+        {
+            // A change made while another is being stored is not taken; its control goes back.
+            notStored++;
+            return;
+        }
+        isSaving = true;
+        bool saved;
+        try
+        {
+            saved = await save();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+        await ReloadAsync();
+        if (!saved)
+        {
+            notStored++;
+            Toast.ShowError(Localize["LanguageSettings_SaveFailed"]);
+        }
+    }
+
+    private RenderFragment Switch(string id, string name, bool on, string labelKey, string testId) => @<div class="mb-2">
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="@id" checked="@on"
+                   @onchange="e => SetSwitchAsync(name, e.Value is true)" />
+            <label class="form-check-label ss-body2" for="@id">@Localize[labelKey]</label>
+        </div>
+        <LanguageSettingOwnership Overview="overview!" Scope="@ActiveScope" Name="@name" Label="@Localize[labelKey]" TestId="@testId"
+                                  OnReset="() => ResetAsync(name)" />
+    </div>;
+}

@@ -198,6 +198,7 @@ else
     [Inject] private IScenarioService ScenarioSvc { get; set; } = default!;
     [Inject] private ElevenLabsSpeechService SpeechService { get; set; } = default!;
     [Inject] private SpeechVoicePreferences VoicePrefs { get; set; } = default!;
+    [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
     [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
     [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
     [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
@@ -299,6 +300,8 @@ else
             if (SentenceStudio.Common.Constants.Languages.FirstOrDefault(l =>
                     string.Equals(l, LanguageParam?.Trim(), StringComparison.OrdinalIgnoreCase)) is { } asked)
                 targetLanguage = asked;
+            // The voice is the learner's row for the language, read from the preferences.
+            await DeviceSettings.ApplyAsync();
             voiceId = VoicePrefs.GetVoiceForLanguage(targetLanguage);
 
             scenarios = await ScenarioSvc.GetAllScenariosAsync() ?? new();

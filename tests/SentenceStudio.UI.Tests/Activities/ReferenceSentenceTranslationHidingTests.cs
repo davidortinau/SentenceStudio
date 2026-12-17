@@ -71,6 +71,35 @@ public sealed class ReferenceSentenceTranslationHidingTests
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
+    // The setting is the learner's row (docs/settings-by-language.md): a change made on another
+    // device reaches this one as a row, and the word editor reads it when it opens.
+    [Fact]
+    public async Task ASettingChangedOnAnotherDevice_IsReadWhenTheWordOpens_ForThatLearnerOnly()
+    {
+        await using var fixture = await CreateAsync();
+        var (word, _, _) = await SeedWordWithSentencesAsync(fixture);
+        var (before, _) = await RenderAsync(fixture, word);
+        fixture.Renderer.RenderedText(before).Should().Contain("The sea is wide");
+
+        // As a sync or the server's database delivers it: the row alone, no preference written.
+        (await fixture.Services.GetRequiredService<UserProfileRepository>().SetLanguageSettingAsync(
+            ActivityPageFixture.OwnerA, SentenceStudio.Contracts.Profiles.LearnerSettings.AllLanguages,
+            SentenceStudio.Contracts.Profiles.LearnerSettings.ReferenceTranslationsHidden,
+            SentenceStudio.Contracts.Profiles.LearnerSettings.Yes)).Should().BeTrue();
+        fixture.Preferences.Get(HideKey, false).Should().BeFalse("nothing has applied the row yet");
+
+        var (after, _) = await RenderAsync(fixture, word);
+
+        fixture.Renderer.RenderedText(after).Should().NotContain("The sea is wide").And.Contain("Show translation");
+
+        // The other learner on this device opens a word: the first learner's value is not theirs.
+        fixture.Preferences.ActiveId = ActivityPageFixture.OwnerB;
+        await RenderAsync(fixture, word);
+
+        fixture.Preferences.Get(HideKey, true).Should().BeFalse();
+        fixture.Renderer.Unhandled.Should().BeEmpty();
+    }
+
     private static Task<(int Id, ReferenceSection Component)> RenderAsync(ActivityPageFixture fixture, VocabularyWord word) =>
         fixture.Renderer.RenderAsync<ReferenceSection>(
             ParameterView.FromDictionary(new Dictionary<string, object?> { ["Word"] = word }));

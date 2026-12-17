@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Services;
 using SentenceStudio.Services.Speech;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.WebUI.Pages;
@@ -134,6 +136,35 @@ public sealed class HowDoYouSayPageTests
         html.Should().Contain(new DateTime(2026, 11, 3, 8, 30, 0).ToString("g", culture));
         html.Should().NotContain(createdUtc.ToString("g", culture));
     }
+
+    // The voice chosen here is the language's voice for the learner (docs/settings-by-language.md):
+    // a row, which the preference speech reads then follows.
+    [Fact]
+    public async Task ChoosingAVoice_StoresItAsTheLearnersVoiceForTheLanguage_AndARefusedOneIsSaid()
+    {
+        await using var harness = await OpenAsync();
+        var voices = harness.Services.GetRequiredService<SpeechVoicePreferences>();
+
+        await harness.DispatchAsync("OnVoiceChanged", new ChangeEventArgs { Value = "voice-chosen" });
+
+        (await VoiceRows(harness, ActivityPageHarness.OwnerA)).Should().Equal(("Korean", "voice-chosen"));
+        (await VoiceRows(harness, ActivityPageHarness.OwnerB)).Should().BeEmpty();
+        voices.GetVoiceForLanguage("Korean").Should().Be("voice-chosen");
+        harness.Get<string>("selectedVoiceId").Should().Be("voice-chosen");
+        harness.Toasts.Should().BeEmpty();
+
+        await harness.DispatchAsync("OnVoiceChanged", new ChangeEventArgs { Value = "not a voice id" });
+
+        (await VoiceRows(harness, ActivityPageHarness.OwnerA)).Should().Equal(("Korean", "voice-chosen"));
+        harness.Get<string>("selectedVoiceId").Should().Be("voice-chosen", "speech keeps the stored voice");
+        harness.Toasts.Should().ContainSingle(toast => toast.Type == ToastType.Error);
+    }
+
+    private static Task<List<(string Language, string? Value)>> VoiceRows(ActivityPageHarness harness, string owner) =>
+        harness.WithDbAsync(async db => (await db.LearnerSettings.AsNoTracking()
+                .Where(row => row.UserProfileId == owner && row.Name == SentenceStudio.Contracts.Profiles.LearnerSettings.Voice)
+                .ToListAsync())
+            .Select(row => (row.Language, row.Value)).ToList());
 
     private static async Task<ActivityPageHarness> OpenAsync()
     {

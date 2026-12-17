@@ -104,6 +104,11 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         services.AddScoped<SentenceStudio.WebUI.Services.CoachScreenSubject>();
         services.AddScoped<SentenceStudio.WebUI.Services.DisplayCultureApplier>();
         services.AddSingleton<NavigationManager>(Navigation);
+        // A page that reads the quiz or voice preferences applies the learner's rows to them first.
+        services.AddSingleton<SpeechVoicePreferences>();
+        services.AddSingleton<VocabularyQuizPreferences>();
+        services.AddSingleton<DeviceStudySettings>();
+        services.AddScoped<LearnerDeviceSettings>();
         // Every page's header carries Sam's entry; with no overlay host attached it draws nothing.
         services.AddSingleton<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
         services.AddSingleton<CoachPersona>();
@@ -345,6 +350,47 @@ internal sealed class ActivityTestRenderer : Renderer
             if (matched)
                 texts.Add(text.ToString().Trim());
         }
+    }
+
+    /// <summary>
+    /// The rendered <paramref name="attribute"/> of the element whose <paramref name="identifiedBy"/>
+    /// attribute is <paramref name="value"/>, in the component and its children. A bool attribute
+    /// reads "True" when set. False when there is no such element; a null <paramref name="found"/>
+    /// when the element does not carry the attribute.
+    /// </summary>
+    public bool TryGetAttribute(int componentId, string identifiedBy, string value, string attribute, out string? found)
+    {
+        found = null;
+        var frames = GetCurrentRenderTreeFrames(componentId);
+        for (var i = 0; i < frames.Count; i++)
+        {
+            ref readonly var frame = ref frames.Array[i];
+            if (frame.FrameType == RenderTreeFrameType.Component)
+            {
+                if (TryGetAttribute(frame.ComponentId, identifiedBy, value, attribute, out found))
+                    return true;
+                continue;
+            }
+            if (frame.FrameType != RenderTreeFrameType.Element)
+                continue;
+
+            var matches = false;
+            string? read = null;
+            for (var j = i + 1; j < frames.Count && frames.Array[j].FrameType == RenderTreeFrameType.Attribute; j++)
+            {
+                ref readonly var attr = ref frames.Array[j];
+                if (attr.AttributeName == identifiedBy && Convert.ToString(attr.AttributeValue) == value)
+                    matches = true;
+                if (attr.AttributeName == attribute)
+                    read = Convert.ToString(attr.AttributeValue, System.Globalization.CultureInfo.InvariantCulture);
+            }
+            if (matches)
+            {
+                found = read;
+                return true;
+            }
+        }
+        return false;
     }
 
     private ulong? FindClickHandler(int componentId, string attribute, string value, string eventName = "onclick")

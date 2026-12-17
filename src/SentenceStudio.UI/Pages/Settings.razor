@@ -7,15 +7,12 @@
 @inject SentenceStudio.Services.ReleaseNotesService ReleaseNotesService
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject ILogger<Settings> Logger
-@inject SentenceStudio.Services.Speech.IVoiceDiscoveryService VoiceDiscovery
-@inject SpeechVoicePreferences VoicePrefs
-@inject VocabularyQuizPreferences QuizPrefs
 @inject ToastService Toast
 @implements IDisposable
 
 <PageHeader Title='@Localize["Settings_Title"]' />
 
-<LanguageStudySettings />
+<LanguageStudySettings ScopeChanged="OnSettingsScopeChanged" />
 
 @* Appearance *@
 <div class="card card-ss p-4 mb-3">
@@ -68,98 +65,8 @@
     </div>
 </div>
 
-@* Voice & Quiz Settings *@
-<div class="card card-ss p-4 mb-3">
-    <h5 class="ss-title3 mb-3">@Localize["Settings_VoiceQuizSection"]</h5>
-
-    <div class="mb-3">
-        <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_LanguageLabel"]</label>
-        <select id="language" class="form-select form-control-ss" @bind="selectedLanguage" @bind:after="OnLanguageChanged">
-            <option value="Korean">Korean</option>
-            <option value="English">English</option>
-            <option value="French">French</option>
-            <option value="German">German</option>
-            <option value="Spanish">Spanish</option>
-        </select>
-    </div>
-
-    <div class="mb-3">
-        <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_VoiceLabel"]</label>
-        @if (isLoadingVoices)
-        {
-            <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
-        }
-        else
-        {
-            <select id="voice" class="form-select form-control-ss" @bind="selectedVoiceId" @bind:after="StoreVoice">
-                @foreach (var voice in availableVoices)
-                {
-                    <option value="@voice.Id">@voice.Name</option>
-                }
-            </select>
-        }
-    </div>
-
-    <div class="mb-3">
-        <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_PromptLanguageLabel"]</label>
-        <div class="btn-group w-100" role="group">
-            <input type="radio" class="btn-check" name="quizDir" id="dirForward" value="TargetToNative" @onchange="@(() => SetQuizDirection("TargetToNative"))" checked="@(quizDirection == "TargetToNative")" />
-            <label class="btn btn-outline-secondary" for="dirForward">@Localize["Settings_TargetLanguage"]</label>
-            <input type="radio" class="btn-check" name="quizDir" id="dirReverse" value="NativeToTarget" @onchange="@(() => SetQuizDirection("NativeToTarget"))" checked="@(quizDirection == "NativeToTarget")" />
-            <label class="btn btn-outline-secondary" for="dirReverse">@Localize["Settings_NativeLanguage"]</label>
-            <input type="radio" class="btn-check" name="quizDir" id="dirMixed" value="Mixed" @onchange="@(() => SetQuizDirection("Mixed"))" checked="@(quizDirection == "Mixed")" />
-            <label class="btn btn-outline-secondary" for="dirMixed">@Localize["Settings_Mixed"]</label>
-        </div>
-        <div class="ss-caption1 text-secondary-ss mt-2">@Localize["Settings_PromptLanguageHelp"]</div>
-    </div>
-
-    <div class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" id="autoplay" @bind="quizAutoplay" @bind:after="StoreAutoplay" />
-        <label class="form-check-label ss-body2" for="autoplay">@Localize["Settings_AutoplayAudio"]</label>
-    </div>
-
-    <div class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" id="showMnemonic" @bind="quizShowMnemonic" @bind:after="StoreShowMnemonic" />
-        <label class="form-check-label ss-body2" for="showMnemonic">@Localize["Settings_ShowMnemonics"]</label>
-    </div>
-
-    <div class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" id="hideQuizChoices" @bind="quizHideChoices" @bind:after="StoreHideChoices" />
-        <label class="form-check-label ss-body2" for="hideQuizChoices">@Localize["Settings_HideQuizChoices"]</label>
-    </div>
-
-    <div class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" id="hideReferenceTranslations" @bind="hideReferenceTranslations" @bind:after="StoreHideReferenceTranslations" />
-        <label class="form-check-label ss-body2" for="hideReferenceTranslations">@Localize["Settings_HideReferenceTranslations"]</label>
-    </div>
-
-    <div class="mb-3 mt-3">
-        <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_PromptModalitiesLabel"]</label>
-        <div class="form-check form-switch mb-2">
-            <input class="form-check-input" type="checkbox" id="useTextPrompt" @bind="quizUseTextPrompt" @bind:after="StoreModalities" />
-            <label class="form-check-label ss-body2" for="useTextPrompt">@Localize["Settings_TextModality"]</label>
-        </div>
-        <div class="form-check form-switch mb-2">
-            <input class="form-check-input" type="checkbox" id="useAudioPrompt" @bind="quizUseAudioPrompt" @bind:after="StoreModalities" />
-            <label class="form-check-label ss-body2" for="useAudioPrompt">@Localize["Settings_AudioModality"]</label>
-        </div>
-        <div class="form-check form-switch mb-2">
-            <input class="form-check-input" type="checkbox" id="usePhotoPrompt" @bind="quizUsePhotoPrompt" @bind:after="StoreModalities" />
-            <label class="form-check-label ss-body2" for="usePhotoPrompt">@Localize["Settings_PhotoModality"]</label>
-        </div>
-        <div class="ss-caption1 text-secondary-ss">@Localize["Settings_ModalitiesHelp"]</div>
-    </div>
-
-    <div class="mb-3">
-        <label class="form-label ss-body2 text-secondary-ss">
-            @string.Format(Localize["Settings_AutoAdvanceDurationLabel"], quizAutoAdvanceDuration)
-        </label>
-        <input type="range" id="autoAdvance" class="form-range" min="1" max="10" step="0.5"
-               @bind="quizAutoAdvanceDuration" @bind:event="oninput" @bind:after="StoreAutoAdvance" />
-    </div>
-
-    <button id="savePreferences" class="btn btn-ss-primary" @onclick="SavePreferences">@Localize["Settings_SavePreferences"]</button>
-</div>
+@* Voice & Quiz: follows the language picker of the card at the top of the page. *@
+<QuizVoiceSettings Scope="@settingsScope" />
 
 @* Learning mode (docs/known-words-plan.md): who decides that a word is Known. Changing it
    saves the setting only; no word or mark is rewritten. *@
@@ -296,19 +203,8 @@
     private LearningMode learningMode = LearningMode.LearnerLed;
     private bool isSavingLearningMode;
 
-    private string selectedLanguage = "Korean";
-    private string selectedVoiceId = "";
-    private List<VoiceInfo> availableVoices = new();
-    private bool isLoadingVoices;
-    private string quizDirection = "TargetToNative";
-    private bool quizAutoplay;
-    private bool quizShowMnemonic;
-    private bool quizHideChoices;
-    private bool hideReferenceTranslations;
-    private bool quizUseTextPrompt = true;
-    private bool quizUseAudioPrompt = true;
-    private bool quizUsePhotoPrompt;
-    private double quizAutoAdvanceDuration = 3.0;
+    // The study language the per-language cards show; null is All languages.
+    private string? settingsScope;
     private double fontScale = 1.0;
     private bool isHarvestingSentences;
     private string? harvestProgressText;
@@ -322,8 +218,6 @@
     private bool isDeletingCoachHistory;
     private bool showCoachDeleteConfirm;
 
-    private record VoiceInfo(string Id, string Name);
-
     protected override async Task OnInitializedAsync()
     {
         Localize.CultureChanged += OnCultureChanged;
@@ -331,11 +225,11 @@
         var asm = typeof(Settings).Assembly;
         var infoVersion = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         currentVersion = infoVersion ?? asm.GetName().Version?.ToString() ?? "1.0";
-        LoadPreferences();
         learningMode = await ProgressService.GetLearningModeAsync(ActiveUserId);
         coachAvailability = await CoachWorkspace.RefreshAvailabilityAsync();
-        await LoadVoicesAsync();
     }
+
+    private void OnSettingsScopeChanged(string? language) => settingsScope = language;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -440,96 +334,6 @@
             {
             }
         }
-    }
-
-    private void LoadPreferences()
-    {
-        quizDirection = QuizPrefs.DisplayDirection;
-        quizAutoplay = QuizPrefs.AutoPlayVocabAudio;
-        quizShowMnemonic = QuizPrefs.ShowMnemonicImage;
-        quizHideChoices = QuizPrefs.HideChoicesUntilRevealed;
-        hideReferenceTranslations = QuizPrefs.HideReferenceTranslationsUntilTapped;
-        quizUseTextPrompt = QuizPrefs.UseTextPrompt;
-        quizUseAudioPrompt = QuizPrefs.UseAudioPrompt;
-        quizUsePhotoPrompt = QuizPrefs.UsePhotoPrompt;
-        quizAutoAdvanceDuration = QuizPrefs.AutoAdvanceDuration / 1000.0;
-        selectedLanguage = "Korean";
-        selectedVoiceId = VoicePrefs.GetVoiceForLanguage(selectedLanguage) ?? "";
-    }
-
-    private async Task LoadVoicesAsync()
-    {
-        isLoadingVoices = true;
-        try
-        {
-            var voices = await VoiceDiscovery.GetVoicesForLanguageAsync(selectedLanguage);
-            availableVoices = voices.Select(v => new VoiceInfo(v.VoiceId, v.Name)).ToList();
-            if (!availableVoices.Any(v => v.Id == selectedVoiceId) && availableVoices.Any())
-                selectedVoiceId = availableVoices.First().Id;
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "The voices for {Language} could not be loaded.", selectedLanguage);
-        }
-        finally
-        {
-            isLoadingVoices = false;
-        }
-    }
-
-    private async Task OnLanguageChanged()
-    {
-        // Show this language's own stored voice, not the previous language's selection.
-        selectedVoiceId = VoicePrefs.GetVoiceForLanguage(selectedLanguage) ?? "";
-        await LoadVoicesAsync();
-    }
-
-    // Every control stores its own value as it changes, so leaving the page never drops a change
-    // the learner made. Save Preferences stays, writing them all again and confirming with a toast.
-    private void SavePreferences()
-    {
-        StoreModalities();
-        QuizPrefs.DisplayDirection = quizDirection;
-        QuizPrefs.AutoPlayVocabAudio = quizAutoplay;
-        QuizPrefs.ShowMnemonicImage = quizShowMnemonic;
-        QuizPrefs.HideChoicesUntilRevealed = quizHideChoices;
-        QuizPrefs.HideReferenceTranslationsUntilTapped = hideReferenceTranslations;
-        QuizPrefs.AutoAdvanceDuration = (int)(quizAutoAdvanceDuration * 1000);
-        VoicePrefs.SetVoiceForLanguage(selectedLanguage, selectedVoiceId);
-        Toast.ShowSuccess($"{Localize["Settings_PreferencesSaved"]}");
-    }
-
-    private void SetQuizDirection(string direction)
-    {
-        quizDirection = direction;
-        QuizPrefs.DisplayDirection = direction;
-    }
-
-    private void StoreAutoplay() => QuizPrefs.AutoPlayVocabAudio = quizAutoplay;
-
-    private void StoreShowMnemonic() => QuizPrefs.ShowMnemonicImage = quizShowMnemonic;
-
-    private void StoreHideChoices() => QuizPrefs.HideChoicesUntilRevealed = quizHideChoices;
-
-    private void StoreHideReferenceTranslations() =>
-        QuizPrefs.HideReferenceTranslationsUntilTapped = hideReferenceTranslations;
-
-    private void StoreAutoAdvance() => QuizPrefs.AutoAdvanceDuration = (int)(quizAutoAdvanceDuration * 1000);
-
-    private void StoreVoice() => VoicePrefs.SetVoiceForLanguage(selectedLanguage, selectedVoiceId);
-
-    // A quiz needs at least one way to show its prompt: with all three off, text goes back on.
-    private void StoreModalities()
-    {
-        if (!quizUseTextPrompt && !quizUseAudioPrompt && !quizUsePhotoPrompt)
-        {
-            quizUseTextPrompt = true;
-            Toast.ShowInfo($"{Localize["Settings_ModalityRequired"]}");
-        }
-
-        QuizPrefs.UseTextPrompt = quizUseTextPrompt;
-        QuizPrefs.UseAudioPrompt = quizUseAudioPrompt;
-        QuizPrefs.UsePhotoPrompt = quizUsePhotoPrompt;
     }
 
     private async Task HarvestExampleSentences()

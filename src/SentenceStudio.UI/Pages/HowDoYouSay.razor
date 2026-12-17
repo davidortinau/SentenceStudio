@@ -23,7 +23,8 @@
     {
         <div class="mb-3">
             <label class="form-label text-secondary-ss">@Localize["HowDoYouSay_Voice"]</label>
-            <select class="form-select form-control-ss" @onchange="OnVoiceChanged">
+            @* Rebuilt when a choice was not stored, so the picker goes back to the voice in use. *@
+            <select class="form-select form-control-ss" @key="voiceNotStored" @onchange="OnVoiceChanged">
                 @foreach (var voice in availableVoices)
                 {
                     <option value="@voice.VoiceId" selected="@(voice.VoiceId == selectedVoiceId)">
@@ -96,6 +97,7 @@ else if (history.Any())
     [Inject] private StreamHistoryRepository HistoryRepo { get; set; } = default!;
     [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Services.SpeechVoicePreferences VoicePrefs { get; set; } = default!;
+    [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Speech.IVoiceDiscoveryService VoiceDiscovery { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IFileSystemService FileSystemService { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IConnectivityService Connectivity { get; set; } = default!;
@@ -109,6 +111,8 @@ else if (history.Any())
     private string phrase = "";
     private string targetLanguage = "Korean";
     private string selectedVoiceId = "";
+    // Counts voice choices that were not stored; the picker's key.
+    private int voiceNotStored;
     private bool isBusy;
     private bool isLoadingHistory = true;
     private bool isAudioPlaying;
@@ -159,6 +163,8 @@ else if (history.Any())
         _useJsAudio = !AudioPlayerFactory.CanPlayLocally;
         var profile = await ProfileRepo.GetAsync();
         targetLanguage = profile?.TargetLanguage ?? "Korean";
+        // Before the voice is read: it is the learner's row for this language.
+        await DeviceSettings.ApplyAsync();
 
         await Task.WhenAll(
             LoadVoices(),
@@ -427,11 +433,19 @@ else if (history.Any())
         }
     }
 
-    private void OnVoiceChanged(ChangeEventArgs e)
+    // The voice chosen here is the language's voice everywhere, as it was when it was a preference.
+    private async Task OnVoiceChanged(ChangeEventArgs e)
     {
-        selectedVoiceId = e.Value?.ToString() ?? "";
-        if (!string.IsNullOrEmpty(selectedVoiceId))
-            VoicePrefs.SetVoiceForLanguage(targetLanguage, selectedVoiceId);
+        var chosen = e.Value?.ToString() ?? "";
+        if (string.IsNullOrEmpty(chosen) || chosen == selectedVoiceId)
+            return;
+        if (await DeviceSettings.SetVoiceAsync(targetLanguage, chosen))
+        {
+            selectedVoiceId = chosen;
+            return;
+        }
+        voiceNotStored++;
+        Toast.ShowError(Localize["LanguageSettings_SaveFailed"]);
     }
 
     private async Task HandleKeyDown(KeyboardEventArgs e)

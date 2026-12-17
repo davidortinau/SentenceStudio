@@ -17,6 +17,7 @@
 @inject ElevenLabsSpeechService SpeechService
 @inject StreamHistoryRepository StreamHistoryRepo
 @inject SentenceStudio.Services.SpeechVoicePreferences VoicePrefs
+@inject LearnerDeviceSettings DeviceSettings
 @inject SentenceStudio.Abstractions.IConnectivityService Connectivity
 @inject SentenceStudio.Abstractions.IFileSystemService FileSystemService
 @inject ToastService Toast
@@ -655,6 +656,9 @@
             Gate("NumberDrill_LoadFailed");
             return;
         }
+
+        // The voice is the learner's row for the language; the drill reads it from the preferences.
+        await DeviceSettings.ApplyAsync();
 
         activityTimerLease = ActivityTimer.StartSession("NumberDrill", PlanItemId, ResourceId, null);
         state = State.Setup;

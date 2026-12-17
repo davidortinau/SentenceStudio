@@ -747,6 +747,7 @@ else
     [Inject] private SentenceStudio.Abstractions.IConnectivityService Connectivity { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IFileSystemService FileSystemService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.VocabularyQuizPreferences QuizPrefs { get; set; } = default!;
+    [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
@@ -989,6 +990,10 @@ else
             RefuseLaunch(1);
             return;
         }
+
+        // The quiz and its voice read the preferences, which hold the learner's settings for
+        // the language being studied: bring them up to the learner's rows first.
+        await DeviceSettings.ApplyAsync();
 
         var routeValidation = await LaunchValidator.ValidateRouteAsync(
             userProfile.Id,

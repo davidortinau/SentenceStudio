@@ -5,6 +5,7 @@
 @inject VocabularyExampleGenerationService ExampleGen
 @inject ToastService Toast
 @inject VocabularyQuizPreferences Preferences
+@inject SentenceStudio.WebUI.Services.LearnerDeviceSettings DeviceSettings
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject ILogger<ReferenceSentencesSection> Logger
 
@@ -213,8 +214,12 @@
     private IEnumerable<ExampleSentence> OrderedSentences =>
         sentences.OrderByDescending(s => s.IsCore).ThenBy(s => s.CreatedAt);
 
-    protected override void OnInitialized() =>
+    protected override async Task OnInitializedAsync()
+    {
+        // The preference holds the learner's setting for the language being studied.
+        await DeviceSettings.ApplyAsync();
         hideTranslations = Preferences.HideReferenceTranslationsUntilTapped;
+    }
 
     protected override async Task OnParametersSetAsync()
     {

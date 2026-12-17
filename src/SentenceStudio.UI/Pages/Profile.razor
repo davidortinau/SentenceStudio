@@ -8,6 +8,7 @@
 @inject IJSRuntime JS
 @inject IAppState AppState
 @inject DisplayCultureApplier Culture
+@inject LearnerDeviceSettings DeviceSettings
 
 <PageHeader Title="@Localize["Profile_PageTitle"]" />
 
@@ -231,6 +232,10 @@ else
 
             await ProfileRepo.SaveAsync(profile);
             AppState.CurrentUserProfile = profile;
+
+            // The quiz and voice preferences hold the settings of the language being studied,
+            // which this save may have changed.
+            await DeviceSettings.ApplyAsync();
 
             // The coach's name follows the language being studied, so changing the target
             // language renames them. Applied from the profile in hand rather than re-read:
