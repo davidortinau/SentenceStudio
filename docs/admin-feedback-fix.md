@@ -699,9 +699,9 @@ outside Ailoha; `signin` already works around the one it meets.
 
 ## The SwiftUI runtime
 
-The native iOS app draws every screen through the package `Microsoft.SwiftUI.Next`. The version
+The native iOS app draws every screen through the package `Microsoft.SwiftUI`. The version
 it uses is pinned in `src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj`, and the
-package is committed with the app in `lib/swiftui-next`, which
+package is committed with the app in `lib/swiftui`, which
 `src/SentenceStudio.Native.iOS/NuGet.Config` names as its feed. Your worktree has it, so your
 builds restore it with nothing more. (Until 2026-12 the app drew through the older package
 `Microsoft.SwiftUI` 0.1.x, whose source sessions had in a clone at `~/sstudio/bridge` and

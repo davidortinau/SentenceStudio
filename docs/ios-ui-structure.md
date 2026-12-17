@@ -1,8 +1,8 @@
 # iOS head: where the code is
 
 The native iOS app is `src/SentenceStudio.Native.iOS/`. It draws with the
-`Microsoft.SwiftUI.Next` package (`lib/swiftui-next/`); "Next" is that library's name and
-appears nowhere in the app's own folders, namespaces or types.
+`Microsoft.SwiftUI` package (`lib/swiftui/`). The migration name "Next" appears nowhere in
+the app's or the package's folders, namespaces or types.
 
 ## Folders
 

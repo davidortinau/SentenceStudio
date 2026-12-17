@@ -1,6 +1,6 @@
 using SentenceStudio.Native.Features.Lookups;
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Common;
 using SentenceStudio.Data;
 using SentenceStudio.Native.iOS.Styling;
@@ -48,7 +48,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
 
         sections.Add(new Section(Prefix + ".list") { Children = [.. Results(state, browser, text)] });
 
-        var page = new Microsoft.SwiftUI.Next.Elements.List(Prefix + ".screen")
+        var page = new Microsoft.SwiftUI.Elements.List(Prefix + ".screen")
         {
             TitleDisplayMode = "inline",
             BackgroundLight = AppColors.Page.Light,
@@ -70,7 +70,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
             SearchChanged = browser.SearchField,
             SearchTokensChanged = ids => browser.KeepChips(ids.Length == 0 ? [] : ids.Split(';')),
             Children = [.. sections.SelectMany(section => section.Children)],
-        }.ListStyle(Microsoft.SwiftUI.Next.Elements.ListStyle.Plain)
+        }.ListStyle(Microsoft.SwiftUI.Elements.ListStyle.Plain)
             .NavigationTitle(text("Vocabulary_Title"));
         var toolbar = new List<Element> { page };
         toolbar.AddRange(ToolbarActions(state, browser, ready, text).Select((action, index) =>

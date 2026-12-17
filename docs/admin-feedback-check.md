@@ -910,8 +910,8 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     an issue the triage filed, the runner itself reads the codes of the reports it names
     (`sam-show`, at most five) and hands them to the session as a file.
   - **The SwiftUI runtime.** The native iOS app draws through the package
-    `Microsoft.SwiftUI.Next`, pinned in `src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj`
-    and committed with the app in `lib/swiftui-next` (the feed that
+    `Microsoft.SwiftUI`, pinned in `src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj`
+    and committed with the app in `lib/swiftui` (the feed that
     `src/SentenceStudio.Native.iOS/NuGet.Config` names). A session's worktree therefore has it,
     and the runner gives it nothing more. Before each session `next_ready` checks that the
     pinned version is in that folder; when it is not, or nothing is pinned, the session still

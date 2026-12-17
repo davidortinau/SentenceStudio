@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Plans;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Services.Progress;

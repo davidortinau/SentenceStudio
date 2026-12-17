@@ -15,13 +15,13 @@ public sealed class NativeStudyRecoveryContractTests
     [Fact]
     public void TheAppHearsWhenItComesBack_AndReloadsWhatTheTripAwayBroke()
     {
-        Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged);",
+        Assert.Contains("SwiftUIApplication.Run(root, controller.OnScenePhaseChanged);",
             Source("Program.cs"));
         var shell = Source("App/AppController.Shell.cs");
         var phase = SourceSlice.Between(shell, "internal void OnScenePhaseChanged(",
             "private void ReloadStudyIfDue()");
         // Only a real trip to the background counts, and the background sync wakes with it.
-        Assert.Contains("if (phase == NextScenePhase.Background)", phase);
+        Assert.Contains("if (phase == SwiftUIScenePhase.Background)", phase);
         Assert.Contains("_syncMonitor?.Nudge();", phase);
         // Armed only by a load that was running or had already failed: a healthy Study is
         // never reloaded behind the learner's back.

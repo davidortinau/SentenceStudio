@@ -1,5 +1,5 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Views.Account;

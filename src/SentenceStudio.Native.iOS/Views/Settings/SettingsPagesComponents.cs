@@ -1,5 +1,5 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Auth;
 using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Profile;
