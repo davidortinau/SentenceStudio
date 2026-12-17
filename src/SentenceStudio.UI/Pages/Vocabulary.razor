@@ -2197,17 +2197,6 @@ else
 
     // ===== POPULATE LEMMAS =====
 
-    private class LemmaResponse
-    {
-        public List<LemmaItem> Lemmas { get; set; } = new();
-    }
-
-    private class LemmaItem
-    {
-        public int Id { get; set; }
-        public string Lemma { get; set; } = "";
-    }
-
     private async Task PopulateLemmas()
     {
         showCleanupPanel = true;
@@ -2262,7 +2251,7 @@ Words:
 
 Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, ...]}}";
 
-                    var response = await AiSvc.SendPrompt<LemmaResponse>(prompt);
+                    var response = await AiSvc.SendPrompt<SentenceStudio.Services.DTOs.LemmaPopulationResponse>(prompt);
 
                     if (response?.Lemmas != null)
                     {
