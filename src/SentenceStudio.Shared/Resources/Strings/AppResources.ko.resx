@@ -8278,4 +8278,7 @@
   <data name="Vocabulary_OrphansAssigned" xml:space="preserve">
     <value>고아 단어 {0}개를 '{1}'에 할당했습니다</value>
   </data>
+  <data name="Vocabulary_OrphansAssignFailed" xml:space="preserve">
+    <value>고아 단어를 '{0}'에 할당하지 못했습니다. 아직 할당되지 않은 상태입니다.</value>
+  </data>
 </root>

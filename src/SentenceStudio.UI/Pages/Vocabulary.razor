@@ -2488,9 +2488,12 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
             }
 
             var orphanIds = orphanedWords.Select(w => w.Id).ToList();
-            await ResourceRepo.BulkAssociateWordsWithResourceAsync(generalResource.Id, orphanIds);
+            var assigned = await ResourceRepo.BulkAssociateWordsWithResourceAsync(generalResource.Id, orphanIds);
 
-            cleanupResults.Add(string.Format(Localize["Vocabulary_OrphansAssigned"], orphanIds.Count, generalResource.Title));
+            // false: the repository refused or failed the write, so the words are still orphaned.
+            cleanupResults.Add(assigned
+                ? string.Format(Localize["Vocabulary_OrphansAssigned"], orphanIds.Count, generalResource.Title)
+                : string.Format(Localize["Vocabulary_OrphansAssignFailed"], generalResource.Title));
 
             await LoadData();
         }

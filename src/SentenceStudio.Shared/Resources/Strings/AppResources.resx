@@ -8704,4 +8704,7 @@ For example: {0} ...</value>
   <data name="Vocabulary_OrphansAssigned" xml:space="preserve">
     <value>Assigned {0} orphaned word(s) to '{1}'</value>
   </data>
+  <data name="Vocabulary_OrphansAssignFailed" xml:space="preserve">
+    <value>Could not assign the orphaned words to '{0}'. They are still unassigned.</value>
+  </data>
 </root>
