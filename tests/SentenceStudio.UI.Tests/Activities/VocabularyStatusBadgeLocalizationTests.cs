@@ -427,6 +427,24 @@ public sealed class VocabularyStatusBadgeLocalizationTests
             text.Should().NotContain("Error: ");
     }
 
+    [Theory]
+    [InlineData("ko", "이번 검사에서 일치하는 중복 기록이 없습니다.", "중복 검색 중...", "오류: ")]
+    [InlineData("en", "No duplicate records matched this scan.", "Scanning for duplicates...", "Error: ")]
+    public async Task AFailedDuplicateScan_ShowsTheError_NotThatNoDuplicatesMatched(
+        string culture, string noMatches, string scanning, string error)
+    {
+        await using var fixture = await SeededFixtureAsync(culture, new ScriptedJsRuntime());
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        await BreakTheWordTableAsync(fixture);
+
+        await fixture.Renderer.InvokeAsync(page, "OpenDuplicateManagerAsync", null, null);
+
+        var text = fixture.Renderer.RenderedText(id);
+        text.Should().Contain(error);
+        text.Should().NotContain(noMatches);
+        text.Should().NotContain(scanning);
+    }
+
     /// <summary>A real storage failure: every later read or write of the words throws.</summary>
     private static async Task BreakTheWordTableAsync(ActivityPageFixture fixture)
     {
