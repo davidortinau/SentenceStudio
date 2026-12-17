@@ -14,7 +14,7 @@
         </p>
     }
 }
-else if (Overview.Own.Own(Scope, Name) is not null)
+else if (IsOwn ?? Overview.Own.Own(Scope, Name) is not null)
 {
     <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
         <span class="ss-caption1 fw-semibold" data-testid="@($"language-settings-{TestId}-own")">
@@ -33,6 +33,12 @@ else if (Overview.Own.Own(Scope, Name) is not null)
 
     /// <summary>The study language Settings shows; null is All languages.</summary>
     [Parameter] public string? Scope { get; set; }
+
+    /// <summary>
+    /// Whether the language shown holds its own value, for a setting whose stored value is read
+    /// into something else first (minutes); without it, a stored value of its own counts.
+    /// </summary>
+    [Parameter] public bool? IsOwn { get; set; }
 
     /// <summary>The setting's name in <see cref="LearnerSettings"/>.</summary>
     [Parameter, EditorRequired] public string Name { get; set; } = default!;

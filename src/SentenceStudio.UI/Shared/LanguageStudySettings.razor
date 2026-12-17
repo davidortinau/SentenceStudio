@@ -117,6 +117,7 @@
                     }
                 </select>
                 <LanguageSettingOwnership Overview="overview" Scope="@scope" Name="@LearnerSettings.SessionMinutes"
+                                          IsOwn="@(scope is not null && overview.For(scope).SessionMinutesIsOwn)"
                                           Label="@Localize["LanguageSettings_SessionLength"]" TestId="session-length"
                                           OnReset="() => ResetAsync(LearnerSettings.SessionMinutes)" />
             </div>
@@ -139,6 +140,7 @@
                         </div>
                     }
                     <LanguageSettingOwnership Overview="overview" Scope="@scope" Name="@LearnerSettings.DisplayLanguage"
+                                              IsOwn="@(scope is not null && overview.For(scope).DisplayLanguageIsOwn)"
                                               Label="@Localize["LanguageSettings_AppLanguage"]" TestId="app-language"
                                               OnReset="() => ResetAsync(LearnerSettings.DisplayLanguage)" />
                     @if (scope is null)
