@@ -75,9 +75,9 @@ asked for, beside or under the target text, never in its place.
 | RD-06 | Change the speed | The audio's rate changes; the value is kept for the next visit |
 | RD-07 | Tap a word of this resource (dotted underline) | Panel: the word, its meaning, the sentence it is in, Hear it, the word's stage |
 | RD-08 | Tap a word that is not the learner's | Panel offers Remember this word; after it the word shows its stage |
-| RD-09 | Tap EN on a line, then the header's Translations | That line's translation appears under it; the header shows or hides all; kept for the visit |
-| RD-10 | Window 640 points or wider (iPad, an opened foldable iPhone) | The panel is beside the text and never covers it; with no word chosen it shows a hint |
-| RD-11 | Narrower window (iPhone, a foldable's outer display) | The panel is a sheet as tall as its content; the chosen word stays in view above it; a word behind the sheet can be tapped |
+| RD-09 | Tap EN on a line, then the header's EN | That line's translation appears under it; the header shows or hides all; kept for the visit |
+| RD-10 | Window 700 points or wider (iPad, an opened foldable iPhone on its side) | The panel is beside the text and never covers it, the text with about 60% of the width on a phone; with no word chosen it shows a hint; one page colour behind header, text, player and panel |
+| RD-11 | Narrower window (iPhone, upright or on its side; a foldable's outer display; an opened foldable held upright) | Full-page reading; the panel is a sheet as tall as its content; the chosen word stays in view above it; a word behind the sheet can be tapped |
 | RD-12 | Smaller and larger text | 14 to 40 in steps of 2; kept for the next visit |
 | RD-13 | Open a text whose audio is still being made | "Preparing audio. You can read while it finishes." in the player; the text can be read and words tapped |
 | RD-14 | Dark theme, Korean interface, largest text size | Each of the above still readable; every control at least 44 points |
