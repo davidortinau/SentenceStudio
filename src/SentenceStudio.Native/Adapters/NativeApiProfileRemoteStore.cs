@@ -150,6 +150,53 @@ public sealed class NativeApiProfileRemoteStore(
     }
 
     /// <summary>
+    /// Saves one study setting for all languages through PUT /api/v1/profile/me/study-settings.
+    /// Refused here unless the token's owner is the expected owner.
+    /// </summary>
+    public async Task<NativeProfileRemoteOutcome> SaveStudySettingAsync(
+        string owner, int? preferredSessionMinutes, string? displayLanguage, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(owner) || (preferredSessionMinutes is null && displayLanguage is null))
+            return NativeProfileRemoteOutcome.Rejected;
+        var token = await auth.GetAccessTokenAsync([]);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!auth.IsSignedIn
+            || !string.Equals(NativeAuthPresenter.ParseOwnerClaim(token), owner, StringComparison.Ordinal))
+        {
+            logger.LogWarning("Study setting write refused an absent or mismatched token owner.");
+            return NativeProfileRemoteOutcome.Rejected;
+        }
+
+        var client = clients.CreateClient("AuthClient");
+        try
+        {
+            using var write = new HttpRequestMessage(HttpMethod.Put, "/api/v1/profile/me/study-settings")
+            {
+                Content = JsonContent.Create(new StudySettingsWrite(preferredSessionMinutes, displayLanguage),
+                    NativeJson.Info<StudySettingsWrite>(NativeJson.Web))
+            };
+            write.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await client.SendAsync(write, cancellationToken);
+            if (response.IsSuccessStatusCode)
+                return NativeProfileRemoteOutcome.Saved;
+            logger.LogWarning("Study setting write returned {Status}.", response.StatusCode);
+            return response.StatusCode is HttpStatusCode.ServiceUnavailable
+                or HttpStatusCode.GatewayTimeout or HttpStatusCode.BadGateway
+                ? NativeProfileRemoteOutcome.TransportFailure
+                : NativeProfileRemoteOutcome.Rejected;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            logger.LogWarning("Study setting write could not reach the API ({FailureType}).", ex.GetType().Name);
+            return NativeProfileRemoteOutcome.TransportFailure;
+        }
+    }
+
+    /// <summary>
     /// Saves the learner's own editable fields through PUT /api/v1/profile/me. The
     /// server takes the owner from the token, so the call is refused here unless the
     /// token's owner is the expected owner. Email and API keys are not sent.
@@ -194,13 +241,14 @@ public sealed class NativeApiProfileRemoteStore(
                     : NativeProfileRemoteOutcome.Rejected);
             }
             var saved = await response.Content.ReadFromJsonAsync(NativeJson.Info<SavedProfile>(NativeJson.Web), cancellationToken);
+            // A study setting that was not sent may be one the learner never chose (empty).
             if (saved is null || !string.Equals(saved.Id, owner, StringComparison.Ordinal)
                 || string.IsNullOrWhiteSpace(saved.DisplayName)
                 || string.IsNullOrWhiteSpace(saved.NativeLanguage)
                 || string.IsNullOrWhiteSpace(saved.TargetLanguage)
-                || string.IsNullOrWhiteSpace(saved.DisplayLanguage)
-                || string.IsNullOrWhiteSpace(saved.TargetCefrLevel)
-                || saved.PreferredSessionMinutes <= 0)
+                || (fields.DisplayLanguage is not null && string.IsNullOrWhiteSpace(saved.DisplayLanguage))
+                || (fields.TargetCefrLevel is not null && string.IsNullOrWhiteSpace(saved.TargetCefrLevel))
+                || (fields.PreferredSessionMinutes is not null && saved.PreferredSessionMinutes <= 0))
             {
                 logger.LogWarning("Profile write response did not echo the signed-in owner's fields.");
                 return new(NativeProfileRemoteOutcome.Rejected);
@@ -240,7 +288,9 @@ public sealed class NativeApiProfileRemoteStore(
 
     internal sealed record ProfileWrite(
         string DisplayName, string NativeLanguage, string TargetLanguage,
-        string DisplayLanguage, int PreferredSessionMinutes, string TargetCefrLevel);
+        string? DisplayLanguage, int? PreferredSessionMinutes, string? TargetCefrLevel);
+
+    internal sealed record StudySettingsWrite(int? PreferredSessionMinutes, string? DisplayLanguage);
 
     internal sealed record RemoteProfile(
         string Id, string? Email, string? OpenAiApiKey, string? ElevenLabsApiKey);

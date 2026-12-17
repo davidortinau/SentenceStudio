@@ -332,6 +332,7 @@ internal sealed class ProfileCoordinator : IDisposable
         DeviceUserScopeProvider.ScopeStamp stamp;
         long generation;
         ProfileDraft draft;
+        ProfileDraft read;
         bool revoked;
         bool invalid = false;
         bool started = false;
@@ -342,6 +343,7 @@ internal sealed class ProfileCoordinator : IDisposable
             stamp = _stamp;
             generation = _loadGeneration;
             draft = _draft;
+            read = _stored;
             if (!revoked && _phase == ProfilePhase.Ready
                 && IsCurrentOwnerLocked(owner, stamp))
             {
@@ -361,13 +363,16 @@ internal sealed class ProfileCoordinator : IDisposable
             return false;
         }
 
+        // The app language, the session length and the level are changed in Settings and by Sam
+        // too, also while this form is open. One the learner did not change here is not sent,
+        // so the server keeps what it holds, including "never chosen".
+        var fields = new NativeProfileFields(draft.Name.Trim(), draft.NativeLanguage, draft.TargetLanguage,
+            draft.DisplayLanguage == read.DisplayLanguage ? null : draft.DisplayLanguage,
+            draft.PreferredSessionMinutes == read.PreferredSessionMinutes ? null : draft.PreferredSessionMinutes,
+            draft.TargetCefrLevel == read.TargetCefrLevel ? null : draft.TargetCefrLevel);
         NativeProfileSaveResult remote;
         try
         {
-            draft = await WithSettingsAsStoredAsync(owner, draft, cancellationToken);
-            var fields = new NativeProfileFields(draft.Name.Trim(), draft.NativeLanguage,
-                draft.TargetLanguage, draft.DisplayLanguage, draft.PreferredSessionMinutes,
-                draft.TargetCefrLevel);
             remote = await _remote.SaveProfileAsync(owner, fields, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -406,9 +411,12 @@ internal sealed class ProfileCoordinator : IDisposable
         int local;
         try
         {
+            // Only what was sent is taken from the answer; the rest arrives by download.
             local = await _repository.SaveEditableProfileForOwnerAsync(owner, accepted.Name,
-                accepted.NativeLanguage, accepted.TargetLanguage, accepted.DisplayLanguage,
-                accepted.PreferredSessionMinutes, accepted.TargetCefrLevel,
+                accepted.NativeLanguage, accepted.TargetLanguage,
+                fields.DisplayLanguage is null ? null : accepted.DisplayLanguage,
+                fields.PreferredSessionMinutes is null ? null : accepted.PreferredSessionMinutes,
+                fields.TargetCefrLevel is null ? null : accepted.TargetCefrLevel,
                 cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -432,36 +440,12 @@ internal sealed class ProfileCoordinator : IDisposable
         }
 
         var savedDraft = new ProfileDraft(accepted.Name, remote.Email ?? draft.Email,
-            accepted.NativeLanguage, accepted.TargetLanguage, accepted.DisplayLanguage,
-            accepted.PreferredSessionMinutes, accepted.TargetCefrLevel);
+            accepted.NativeLanguage, accepted.TargetLanguage,
+            fields.DisplayLanguage is null ? draft.DisplayLanguage : accepted.DisplayLanguage ?? draft.DisplayLanguage,
+            fields.PreferredSessionMinutes is null ? draft.PreferredSessionMinutes : accepted.PreferredSessionMinutes ?? draft.PreferredSessionMinutes,
+            fields.TargetCefrLevel is null ? draft.TargetCefrLevel : accepted.TargetCefrLevel ?? draft.TargetCefrLevel);
         return FinishSave(owner, stamp, generation, ProfileSaveStatus.Saved, SavedKey,
             savedDraft);
-    }
-
-    /// <summary>
-    /// The session length, the app language and the level are also changed outside this form
-    /// (Settings by language, Sam) while it is open, and the profile API takes them with every
-    /// save. One the learner did not change here is sent as the device holds it now, not as it
-    /// was when the form was read.
-    /// </summary>
-    private async Task<ProfileDraft> WithSettingsAsStoredAsync(
-        string owner, ProfileDraft draft, CancellationToken cancellationToken)
-    {
-        ProfileDraft read;
-        lock (_gate)
-            read = _stored;
-        if (await _repository.GetByIdAsync(owner, cancellationToken) is not { } row)
-            return draft;
-        var now = ProfileDraft.FromProfile(row);
-        return draft with
-        {
-            DisplayLanguage = draft.DisplayLanguage == read.DisplayLanguage
-                ? now.DisplayLanguage : draft.DisplayLanguage,
-            PreferredSessionMinutes = draft.PreferredSessionMinutes == read.PreferredSessionMinutes
-                ? now.PreferredSessionMinutes : draft.PreferredSessionMinutes,
-            TargetCefrLevel = draft.TargetCefrLevel == read.TargetCefrLevel
-                ? now.TargetCefrLevel : draft.TargetCefrLevel,
-        };
     }
 
     /// <summary>

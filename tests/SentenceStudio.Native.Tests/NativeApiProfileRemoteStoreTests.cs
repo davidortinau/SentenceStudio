@@ -113,6 +113,87 @@ public sealed class NativeApiProfileRemoteStoreTests
         Assert.Equal(NativeProfileRemoteOutcome.TransportFailure, result.Outcome);
     }
 
+    /// <summary>The exact JSON a save without study settings sends; the API tests post the same text.</summary>
+    internal const string NameOnlyBody =
+        """{"displayName":"Renamed","nativeLanguage":"English","targetLanguage":"Korean","displayLanguage":null,"preferredSessionMinutes":null,"targetCefrLevel":null}""";
+
+    [Fact]
+    public async Task ProfileSaveWithoutStudySettings_SendsThemAsNull_AndTakesAnAnswerThatHoldsNone()
+    {
+        // The server's answer for a learner who never chose a display language or a level.
+        var handler = new Recorder(HttpStatusCode.OK, """
+            {"id":"owner-a","displayName":"Renamed","email":"a@example.invalid",
+             "nativeLanguage":"English","targetLanguage":"Korean","displayLanguage":"",
+             "targetCefrLevel":"","preferredSessionMinutes":20}
+            """);
+        var store = new NativeApiProfileRemoteStore(new Factory(handler),
+            new Auth(TokenFor("owner-a")), NullLogger<NativeApiProfileRemoteStore>.Instance);
+
+        var result = await store.SaveProfileAsync("owner-a",
+            new NativeProfileFields("Renamed", "English", "Korean", null, null, null), CancellationToken.None);
+
+        Assert.Equal(NativeProfileRemoteOutcome.Saved, result.Outcome);
+        Assert.Equal("Renamed", result.Saved!.Name);
+        Assert.Equal(NameOnlyBody, Assert.Single(handler.Requests).Body);
+    }
+
+    [Fact]
+    public async Task StudySettingSave_SendsTheOneSettingToItsOwnRoute()
+    {
+        var handler = new Recorder(HttpStatusCode.OK, "{}");
+        var store = new NativeApiProfileRemoteStore(new Factory(handler),
+            new Auth(TokenFor("owner-a")), NullLogger<NativeApiProfileRemoteStore>.Instance);
+
+        var minutes = await store.SaveStudySettingAsync("owner-a", 45, null, CancellationToken.None);
+        var display = await store.SaveStudySettingAsync("owner-a", null, "Target", CancellationToken.None);
+
+        Assert.Equal(NativeProfileRemoteOutcome.Saved, minutes);
+        Assert.Equal(NativeProfileRemoteOutcome.Saved, display);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Requests, request =>
+        {
+            Assert.Equal(HttpMethod.Put, request.Method);
+            Assert.Equal("/api/v1/profile/me/study-settings", request.Path);
+            Assert.Equal("Bearer", request.Scheme);
+            Assert.DoesNotContain("owner-a", request.Body);
+        });
+        Assert.Equal("""{"preferredSessionMinutes":45,"displayLanguage":null}""", handler.Requests[0].Body);
+        Assert.Equal("""{"preferredSessionMinutes":null,"displayLanguage":"Target"}""", handler.Requests[1].Body);
+    }
+
+    [Fact]
+    public async Task StudySettingSave_RefusesAMismatchedOwnerOrNothingToSave_WithoutARequest()
+    {
+        var handler = new Recorder(HttpStatusCode.OK, "{}");
+        var store = new NativeApiProfileRemoteStore(new Factory(handler),
+            new Auth(TokenFor("owner-b")), NullLogger<NativeApiProfileRemoteStore>.Instance);
+        var own = new NativeApiProfileRemoteStore(new Factory(handler),
+            new Auth(TokenFor("owner-a")), NullLogger<NativeApiProfileRemoteStore>.Instance);
+
+        Assert.Equal(NativeProfileRemoteOutcome.Rejected,
+            await store.SaveStudySettingAsync("owner-a", 45, null, CancellationToken.None));
+        Assert.Equal(NativeProfileRemoteOutcome.Rejected,
+            await own.SaveStudySettingAsync("", 45, null, CancellationToken.None));
+        Assert.Equal(NativeProfileRemoteOutcome.Rejected,
+            await own.SaveStudySettingAsync("owner-a", null, null, CancellationToken.None));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, false, NativeProfileRemoteOutcome.Rejected)]
+    [InlineData(HttpStatusCode.NotFound, false, NativeProfileRemoteOutcome.Rejected)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, false, NativeProfileRemoteOutcome.TransportFailure)]
+    [InlineData(HttpStatusCode.OK, true, NativeProfileRemoteOutcome.TransportFailure)]
+    public async Task StudySettingSaveFailuresAreHonest(
+        HttpStatusCode status, bool unreachable, NativeProfileRemoteOutcome expected)
+    {
+        var handler = new Recorder(status, "{}") { Throw = unreachable };
+        var store = new NativeApiProfileRemoteStore(new Factory(handler),
+            new Auth(TokenFor("owner-a")), NullLogger<NativeApiProfileRemoteStore>.Instance);
+
+        Assert.Equal(expected, await store.SaveStudySettingAsync("owner-a", 45, null, CancellationToken.None));
+    }
+
     private sealed record RecordedRequest(HttpMethod Method, string Path, string? Scheme, string? Body);
 
     private sealed class Recorder(HttpStatusCode status, string body) : HttpMessageHandler

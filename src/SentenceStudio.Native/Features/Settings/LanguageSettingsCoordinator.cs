@@ -72,6 +72,8 @@ internal readonly record struct LanguageSettingsSaveResult(bool Saved, bool AppL
 internal sealed class LanguageSettingsCoordinator : IDisposable
 {
     internal const string SaveFailedKey = "LanguageSettings_SaveFailed";
+    // The server holds the change and this device's copy could not be updated: not a failed save.
+    internal const string SavedNotHereKey = ProfileCoordinator.SaveLocalFailedKey;
     internal const string LoadFailedKey = "LanguageSettings_LoadFailed";
     internal const string SavingKey = "LanguageSettings_Saving";
 
@@ -373,6 +375,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
         Change change, CancellationToken cancellationToken)
     {
         var saved = false;
+        var savedAtServerOnly = false;
         try
         {
             if (!IsAllowed(overview, change))
@@ -383,8 +386,12 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
                 saved = await Task.Run(() => _repository.SetLanguageSettingAsync(
                     owner, change.Scope, change.Name, change.Value, cancellationToken), cancellationToken);
             else
-                saved = await Task.Run(() => SaveForAllLanguagesAsync(
+            {
+                var stored = await Task.Run(() => SaveForAllLanguagesAsync(
                     owner, stamp, overview, change, cancellationToken), cancellationToken);
+                saved = stored == AllLanguagesSave.Saved;
+                savedAtServerOnly = stored == AllLanguagesSave.AtServerOnly;
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -413,7 +420,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
             ShowLocked(after);
             if (!saved)
             {
-                _errorKey = SaveFailedKey;
+                _errorKey = savedAtServerOnly ? SavedNotHereKey : SaveFailedKey;
                 _errorSetting = change.Name;
             }
         }
@@ -444,35 +451,36 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
         return change.Name != LearnerSettings.DisplayLanguage || overview.AppLanguageIsAChoice(change.Scope);
     }
 
+    private enum AllLanguagesSave { NotSaved, Saved, AtServerOnly }
+
     /// <summary>
-    /// The value for all languages: the profile as the device holds it now with the one column
-    /// changed, to the server, then the device's row with exactly what the server stored.
+    /// The value for all languages is a profile column, which a device changes only through the
+    /// server: the one setting goes there alone, so nothing else the device holds about the
+    /// profile is sent, and then the device's row takes the same value.
     /// </summary>
-    private async Task<bool> SaveForAllLanguagesAsync(
+    private async Task<AllLanguagesSave> SaveForAllLanguagesAsync(
         string owner, DeviceUserScopeProvider.ScopeStamp stamp, LearnerSettingsOverview overview,
         Change change, CancellationToken cancellationToken)
     {
-        var profile = await _repository.GetByIdAsync(owner, cancellationToken);
-        if (profile is null)
+        // Sent even when the device already shows this value: its copy may be behind the server.
+        int? minutes = null;
+        string? display = null;
+        if (change.Name == LearnerSettings.SessionMinutes)
         {
-            _logger.LogWarning("A setting for all languages was not saved: the owner has no profile on this device.");
-            return false;
+            if (LearnerSettings.ParseMinutes(change.Value) is not { } parsed)
+                return AllLanguagesSave.NotSaved;
+            minutes = parsed;
         }
-        var stored = ProfileDraft.FromProfile(profile);
-        var held = new NativeProfileFields(stored.Name.Trim(), stored.NativeLanguage, stored.TargetLanguage,
-            stored.DisplayLanguage, stored.PreferredSessionMinutes, stored.TargetCefrLevel);
-        var fields = change.Name == LearnerSettings.SessionMinutes
-            ? held with { PreferredSessionMinutes = LearnerSettings.ParseMinutes(change.Value) ?? held.PreferredSessionMinutes }
-            : held with { DisplayLanguage = overview.ProfileDisplayLanguageFor(change.Value!) };
-        if (fields == held)
-            return true;
-
-        var remote = await _remote.SaveProfileAsync(owner, fields, cancellationToken);
-        if (remote.Outcome != NativeProfileRemoteOutcome.Saved || remote.Saved is not { } accepted)
+        else
         {
-            _logger.LogWarning("A setting for all languages was not accepted by the server ({Outcome}).",
-                remote.Outcome);
-            return false;
+            display = overview.ProfileDisplayLanguageFor(change.Value!);
+        }
+
+        var outcome = await _remote.SaveStudySettingAsync(owner, minutes, display, cancellationToken);
+        if (outcome != NativeProfileRemoteOutcome.Saved)
+        {
+            _logger.LogWarning("A setting for all languages was not accepted by the server ({Outcome}).", outcome);
+            return AllLanguagesSave.NotSaved;
         }
         // The owner may have changed while the request was in flight. The server holds the
         // change for the owner who made it; that owner's next download brings it to this device.
@@ -481,20 +489,18 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
             if (!IsCurrentLocked() || _owner != owner || _stamp != stamp)
             {
                 _logger.LogWarning("A setting for all languages was saved on the server after the owner changed; nothing was written here.");
-                return false;
+                return AllLanguagesSave.NotSaved;
             }
         }
-        var local = await _repository.SaveEditableProfileForOwnerAsync(owner, accepted.Name,
-            accepted.NativeLanguage, accepted.TargetLanguage, accepted.DisplayLanguage,
-            accepted.PreferredSessionMinutes, accepted.TargetCefrLevel, cancellationToken);
-        if (local < 0)
+        var local = minutes is { } length
+            ? await _repository.SavePreferredSessionMinutesAsync(owner, length, cancellationToken)
+            : await _repository.SaveDisplayLanguageAsync(owner, display!, cancellationToken);
+        if (!local)
         {
-            _logger.LogWarning(
-                "A setting for all languages was saved on the server but the device's row was not updated ({Result}).",
-                local);
-            return false;
+            _logger.LogWarning("A setting for all languages was saved on the server but the device's row was not updated.");
+            return AllLanguagesSave.AtServerOnly;
         }
-        return true;
+        return AllLanguagesSave.Saved;
     }
 
     private async Task<(LearnerSettingsOverview? Overview, bool Cancelled)> ReadAsync(

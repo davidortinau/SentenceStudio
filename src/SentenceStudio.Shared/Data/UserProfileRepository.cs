@@ -409,13 +409,14 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     /// Updates only the learner-editable profile fields (the web Profile page's name,
     /// languages, session length and level) on the exact owner's existing row. Email,
     /// API keys and every other column are left as stored, so this never overwrites a
-    /// concurrent change to them. Never creates a row. Returns the affected row count
+    /// concurrent change to them. A null display language, session length or level is left
+    /// as stored too: Settings and Sam change those. Never creates a row. Returns the affected row count
     /// (zero when nothing changed), <see cref="EditableProfileSaveMissing"/> when the
     /// owner's row does not exist, and -1 for an absent owner or invalid input.
     /// </summary>
     public async Task<int> SaveEditableProfileForOwnerAsync(
         string owner, string name, string nativeLanguage, string targetLanguage,
-        string displayLanguage, int preferredSessionMinutes, string targetCefrLevel,
+        string? displayLanguage, int? preferredSessionMinutes, string? targetCefrLevel,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(owner))
@@ -426,8 +427,8 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         if (string.IsNullOrWhiteSpace(name)
             || string.IsNullOrWhiteSpace(nativeLanguage)
             || string.IsNullOrWhiteSpace(targetLanguage)
-            || string.IsNullOrWhiteSpace(displayLanguage)
-            || string.IsNullOrWhiteSpace(targetCefrLevel)
+            || (displayLanguage is not null && string.IsNullOrWhiteSpace(displayLanguage))
+            || (targetCefrLevel is not null && string.IsNullOrWhiteSpace(targetCefrLevel))
             || preferredSessionMinutes <= 0)
         {
             _logger.LogWarning("SaveEditableProfileForOwnerAsync refused incomplete fields.");
@@ -443,9 +444,12 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         profile.Name = name;
         profile.NativeLanguage = nativeLanguage;
         profile.TargetLanguage = targetLanguage;
-        profile.DisplayLanguage = displayLanguage;
-        profile.PreferredSessionMinutes = preferredSessionMinutes;
-        profile.TargetCEFRLevel = targetCefrLevel;
+        if (displayLanguage is not null)
+            profile.DisplayLanguage = displayLanguage;
+        if (preferredSessionMinutes is { } minutes)
+            profile.PreferredSessionMinutes = minutes;
+        if (targetCefrLevel is not null)
+            profile.TargetCEFRLevel = targetCefrLevel;
         var affected = await db.SaveChangesAsync(cancellationToken);
         await AddFirstLevelAsync(db, owner, cancellationToken);
         return affected;

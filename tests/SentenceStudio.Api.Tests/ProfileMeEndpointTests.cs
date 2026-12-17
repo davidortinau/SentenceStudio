@@ -263,6 +263,139 @@ public sealed class ProfileMeEndpointTests : IClassFixture<ProfileSpeechApiFacto
             own.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task StudySettingsLeftOut_AreKeptAsStored_EvenWhenTheRowHoldsNone()
+    {
+        var owner = $"me-partial-{Guid.NewGuid():N}";
+        await SeedAsync(owner, sessionMinutes: 45, cefr: "B2");
+        // A learner who never chose a display language or a level.
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var row = await db.UserProfiles.SingleAsync(profile => profile.Id == owner);
+            row.DisplayLanguage = null;
+            row.TargetCEFRLevel = null;
+            await db.SaveChangesAsync();
+        }
+        using var client = ClientFor(owner);
+
+        using var response = await client.PutAsJsonAsync("/api/v1/profile/me",
+            new { DisplayName = "Renamed", NativeLanguage = "English", TargetLanguage = "Spanish" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var stored = await GetAsync(owner);
+        stored.Name.Should().Be("Renamed");
+        stored.TargetLanguage.Should().Be("Spanish");
+        stored.DisplayLanguage.Should().BeNull("a name change does not choose a display language");
+        stored.TargetCEFRLevel.Should().BeNull("a name change does not choose a level");
+        stored.PreferredSessionMinutes.Should().Be(45);
+        using var levels = _factory.Services.CreateScope();
+        (await levels.ServiceProvider.GetRequiredService<ApplicationDbContext>().LearnerSettings
+            .AnyAsync(setting => setting.UserProfileId == owner)).Should().BeFalse("no level was ever chosen");
+    }
+
+    [Fact]
+    public async Task StudySettings_WritesOnlyTheSettingSent_ForTheTokensOwner()
+    {
+        var owner = $"me-study-{Guid.NewGuid():N}";
+        var other = $"me-study-other-{Guid.NewGuid():N}";
+        await SeedAsync(owner, sessionMinutes: 20, cefr: "B1");
+        await SeedAsync(other, sessionMinutes: 20);
+        using var client = ClientFor(owner);
+
+        using (var minutes = await client.PutAsJsonAsync("/api/v1/profile/me/study-settings",
+                   new { PreferredSessionMinutes = 45 }))
+        {
+            minutes.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await minutes.Content.ReadFromJsonAsync<ProfileDto>(JsonOptions))!.PreferredSessionMinutes.Should().Be(45);
+        }
+        var afterMinutes = await GetAsync(owner);
+        afterMinutes.PreferredSessionMinutes.Should().Be(45);
+        afterMinutes.DisplayLanguage.Should().Be("English");
+        afterMinutes.Name.Should().Be($"Seed {owner}");
+        afterMinutes.TargetLanguage.Should().Be("Korean");
+        afterMinutes.TargetCEFRLevel.Should().Be("B1");
+
+        using (var display = await client.PutAsJsonAsync("/api/v1/profile/me/study-settings",
+                   new { DisplayLanguage = "Target" }))
+            display.StatusCode.Should().Be(HttpStatusCode.OK);
+        var afterDisplay = await GetAsync(owner);
+        afterDisplay.DisplayLanguage.Should().Be("Target");
+        afterDisplay.PreferredSessionMinutes.Should().Be(45);
+
+        var untouched = await GetAsync(other);
+        untouched.PreferredSessionMinutes.Should().Be(20);
+        untouched.DisplayLanguage.Should().Be("English");
+    }
+
+    // The exact bodies the native client sends (NativeApiProfileRemoteStoreTests pins the same text).
+    [Theory]
+    [InlineData("/api/v1/profile/me",
+        """{"displayName":"Renamed","nativeLanguage":"English","targetLanguage":"Korean","displayLanguage":null,"preferredSessionMinutes":null,"targetCefrLevel":null}""")]
+    [InlineData("/api/v1/profile/me/study-settings", """{"preferredSessionMinutes":45,"displayLanguage":null}""")]
+    [InlineData("/api/v1/profile/me/study-settings", """{"preferredSessionMinutes":null,"displayLanguage":"Target"}""")]
+    public async Task TheNativeClientsBodies_AreAccepted_AndExplicitNullsAreLeftAsStored(string route, string json)
+    {
+        var owner = $"me-native-{Guid.NewGuid():N}";
+        await SeedAsync(owner, sessionMinutes: 20, cefr: "B1");
+        using var client = ClientFor(owner);
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await client.PutAsync(route, content);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var stored = await GetAsync(owner);
+        stored.TargetCEFRLevel.Should().Be("B1");
+        stored.PreferredSessionMinutes.Should().Be(json.Contains("45") ? 45 : 20);
+        stored.DisplayLanguage.Should().Be(json.Contains("Target") ? "Target" : "English");
+    }
+
+    public static TheoryData<string, object> InvalidStudySettings() => new()
+    {
+        { "Body", new { } },
+        { "PreferredSessionMinutes", new { PreferredSessionMinutes = 25 } },
+        { "PreferredSessionMinutes", new { PreferredSessionMinutes = 0 } },
+        { "DisplayLanguage", new { DisplayLanguage = "French" } },
+        { "DisplayLanguage", new { DisplayLanguage = "" } },
+        // One bad value refuses the whole request: the good one is not saved either.
+        { "DisplayLanguage", new { PreferredSessionMinutes = 45, DisplayLanguage = "target" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidStudySettings))]
+    public async Task StudySettings_InvalidBody_Returns400_AndWritesNothing(string field, object body)
+    {
+        var owner = $"me-study-invalid-{Guid.NewGuid():N}";
+        await SeedAsync(owner);
+        using var client = ClientFor(owner);
+
+        using var response = await client.PutAsJsonAsync("/api/v1/profile/me/study-settings", body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ValidationShape>(JsonOptions))!.Errors.Should().ContainKey(field);
+        var stored = await GetAsync(owner);
+        stored.PreferredSessionMinutes.Should().Be(20);
+        stored.DisplayLanguage.Should().Be("English");
+    }
+
+    [Fact]
+    public async Task StudySettings_NoOwner_Or_NoRow_WritesNothing()
+    {
+        using (var anonymous = _factory.CreateClient())
+        using (var refused = await anonymous.PutAsJsonAsync("/api/v1/profile/me/study-settings",
+                   new { PreferredSessionMinutes = 45 }))
+            refused.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var orphan = $"me-study-orphan-{Guid.NewGuid():N}";
+        using var client = ClientFor(orphan);
+        using var missing = await client.PutAsJsonAsync("/api/v1/profile/me/study-settings",
+            new { PreferredSessionMinutes = 45 });
+        missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var scope = _factory.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserProfiles
+            .AnyAsync(profile => profile.Id == orphan)).Should().BeFalse();
+    }
+
     private HttpClient ClientFor(string owner)
     {
         var client = _factory.CreateClient();

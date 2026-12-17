@@ -63,8 +63,8 @@ public sealed class LanguageStudySettingsTests
         await using var fixture = await CreateAsync(("Korean", null));
         var (id, _) = await fixture.Renderer.RenderAsync<LanguageStudySettings>();
 
-        var act = () => fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-all");
-        await act.Should().ThrowAsync<InvalidOperationException>("one language needs no picker");
+        fixture.Renderer.RenderedText(id).Should().NotContain("All languages", "one language needs no picker")
+            .And.Contain("Session length");
 
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-session-length", "10");
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-current-level", "topik:2");
@@ -85,13 +85,19 @@ public sealed class LanguageStudySettingsTests
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-current-level", "topik:1");
         fixture.Navigation.Visited.Should().BeEmpty("a level does not move the app language");
 
-        // Korean is the language being studied, so its choice is the app's language now.
-        await fixture.Renderer.ChangeElementAsync(id, "language-settings-app-language-target", true);
+        try
+        {
+            // Korean is the language being studied, so its choice is the app's language now.
+            await fixture.Renderer.ChangeElementAsync(id, "language-settings-app-language-target", true);
 
-        (await OwnAsync(fixture, Owner, "Korean", LearnerSettings.DisplayLanguage)).Should().Be(LearnerSettings.DisplayTarget);
-        fixture.Navigation.Visited.Should().ContainSingle()
-            .Which.Should().StartWith("/account-action/SetCulture?culture=ko&");
-        fixture.Services.GetRequiredService<BlazorLocalizationService>().SetCulture(new System.Globalization.CultureInfo("en"));
+            (await OwnAsync(fixture, Owner, "Korean", LearnerSettings.DisplayLanguage)).Should().Be(LearnerSettings.DisplayTarget);
+            fixture.Navigation.Visited.Should().ContainSingle()
+                .Which.Should().StartWith("/account-action/SetCulture?culture=ko&");
+        }
+        finally
+        {
+            fixture.Services.GetRequiredService<BlazorLocalizationService>().SetCulture(new System.Globalization.CultureInfo("en"));
+        }
     }
 
     [Fact]

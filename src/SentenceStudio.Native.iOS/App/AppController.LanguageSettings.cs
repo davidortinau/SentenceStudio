@@ -44,7 +44,12 @@ internal sealed partial class AppController
     internal void RetryLanguageSettings() => OpenLanguageSettings();
 
     /// <summary>The picker: All languages (null or empty) or one study language.</summary>
-    internal void SelectLanguageSettingsScope(string? language) => _languageSettings?.SelectScope(language);
+    internal void SelectLanguageSettingsScope(string? language)
+    {
+        // A refused selection (a save is running) draws the picker again from what is shown.
+        if (_languageSettings?.SelectScope(language) != true)
+            Publish();
+    }
 
     internal void SetLanguageLevel(string name, string? stored) =>
         SaveLanguageSetting(settings => settings.SetLevelAsync(name, stored, _lifetime.Token));
@@ -60,7 +65,7 @@ internal sealed partial class AppController
 
     private void SaveLanguageSetting(Func<LanguageSettingsCoordinator, Task<LanguageSettingsSaveResult>> save)
     {
-        // Not while another action runs: a profile save sends the same columns.
+        // Not while another action runs: it may change the owner or the language being studied.
         if (_disposed || IsBusy || _languageSettings is not { } settings)
         {
             // The control the learner moved is drawn again from what is stored.

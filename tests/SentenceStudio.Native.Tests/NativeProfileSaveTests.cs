@@ -122,8 +122,8 @@ public sealed class NativeProfileSaveTests
         Assert.True(await coordinator.SaveAsync());
 
         var sent = Assert.Single(remote.Requests);
-        Assert.Equal(new NativeProfileFields("Renamed", "english", "Italian", "English", 25,
-            "Advanced"), sent.Fields);
+        // The study settings were not changed in the form, so they are not sent at all.
+        Assert.Equal(new NativeProfileFields("Renamed", "english", "Italian", null, null, null), sent.Fields);
         var stored = await fixture.GetAsync(OwnerA);
         Assert.Equal("Renamed", stored.Name);
         Assert.Equal("english", stored.NativeLanguage);

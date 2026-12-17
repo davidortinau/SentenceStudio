@@ -48,6 +48,7 @@ internal static class NativeJson
 [JsonSerializable(typeof(NativeApiProfileRemoteStore.OnboardingProfileWrite))]
 [JsonSerializable(typeof(NativeApiProfileRemoteStore.LearningModeWrite))]
 [JsonSerializable(typeof(NativeApiProfileRemoteStore.ProfileWrite))]
+[JsonSerializable(typeof(NativeApiProfileRemoteStore.StudySettingsWrite))]
 [JsonSerializable(typeof(SynthesizeTimestampedRequest))]
 [JsonSerializable(typeof(SynthesizeTimestampedResponse))]
 [JsonSerializable(typeof(NativeReadingAudioSource.CacheMeta))]

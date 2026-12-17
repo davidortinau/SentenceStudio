@@ -55,9 +55,9 @@ public sealed class NativeLanguageSettingsTests
         var result = await coordinator.SetSessionMinutesAsync(30);
 
         Assert.True(result.Saved);
-        var sent = Assert.Single(remote.Requests);
-        Assert.Equal(OwnerA, sent.Owner);
-        Assert.Equal(new NativeProfileFields("Owner A", "English", "Korean", "English", 30, "B1"), sent.Fields);
+        // The one setting goes to the server alone: nothing else of the profile is sent.
+        Assert.Equal((OwnerA, (int?)30, (string?)null), Assert.Single(remote.Settings));
+        Assert.Empty(remote.Requests);
         Assert.Equal(30, (await fixture.GetAsync(OwnerA)).PreferredSessionMinutes);
         Assert.Empty(await fixture.RowsAsync(OwnerA, LearnerSettings.SessionMinutes));
         view = LanguageSettingsView.From(coordinator.State.Overview!, coordinator.State.Scope, English);
@@ -193,11 +193,7 @@ public sealed class NativeLanguageSettingsTests
     public async Task TheValueForAllLanguagesGoesToTheServerFirst_ThenTheDevicesRow()
     {
         using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
-        var remote = new FakeRemote
-        {
-            // The device keeps exactly what the server stored.
-            Respond = (_, fields) => new(NativeProfileRemoteOutcome.Saved, fields with { Name = "Server Name" }),
-        };
+        var remote = new FakeRemote();
         using var coordinator = fixture.Coordinator(remote);
         Assert.True(await coordinator.OpenAsync(OwnerA));
 
@@ -205,11 +201,11 @@ public sealed class NativeLanguageSettingsTests
 
         Assert.True(result.Saved);
         Assert.False(result.AppLanguageMoved);
-        Assert.Equal(new NativeProfileFields("Owner A", "English", "Korean", "English", 10, "B1"),
-            Assert.Single(remote.Requests).Fields);
+        Assert.Equal((OwnerA, (int?)10, (string?)null), Assert.Single(remote.Settings));
         var stored = await fixture.GetAsync(OwnerA);
         Assert.Equal(10, stored.PreferredSessionMinutes);
-        Assert.Equal("Server Name", stored.Name);
+        Assert.Equal("Owner A", stored.Name);
+        Assert.Equal("English", stored.DisplayLanguage);
         Assert.Equal("a@example.invalid", stored.Email);
         Assert.Equal(10, coordinator.State.Overview!.ProfileSessionMinutes);
         Assert.Empty(await fixture.RowsAsync(OwnerA, LearnerSettings.SessionMinutes));
@@ -224,7 +220,7 @@ public sealed class NativeLanguageSettingsTests
         NativeProfileRemoteOutcome outcome)
     {
         using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
-        var remote = new FakeRemote { Respond = (_, _) => new(outcome) };
+        var remote = new FakeRemote { RespondSetting = () => outcome };
         using var coordinator = fixture.Coordinator(remote);
         Assert.True(await coordinator.OpenAsync(OwnerA));
 
@@ -248,7 +244,7 @@ public sealed class NativeLanguageSettingsTests
     public async Task AFailedRequestOrNoApi_IsAnHonestFailureWithoutALocalWrite()
     {
         using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
-        var remote = new FakeRemote { Respond = (_, _) => throw new HttpRequestException("offline") };
+        var remote = new FakeRemote { RespondSetting = () => throw new HttpRequestException("offline") };
         using var coordinator = fixture.Coordinator(remote);
         Assert.True(await coordinator.OpenAsync(OwnerA));
 
@@ -309,7 +305,7 @@ public sealed class NativeLanguageSettingsTests
         result = await coordinator.SetAppLanguageAsync(LearnerSettings.DisplayTarget);
         Assert.True(result.Saved);
         Assert.True(result.AppLanguageMoved);
-        Assert.Equal("Target", Assert.Single(remote.Requests).Fields.DisplayLanguage);
+        Assert.Equal((OwnerA, (int?)null, (string?)"Target"), Assert.Single(remote.Settings));
         Assert.Equal("Target", (await fixture.GetAsync(OwnerA)).DisplayLanguage);
         Assert.Equal("target",
             LanguageSettingsView.From(coordinator.State.Overview!, null, English).AppLanguage!.Selected);
@@ -317,7 +313,8 @@ public sealed class NativeLanguageSettingsTests
         Assert.True(result.Saved);
         Assert.Equal("English", (await fixture.GetAsync(OwnerA)).DisplayLanguage);
         Assert.False((await coordinator.SetAppLanguageAsync("Japanese")).Saved);
-        Assert.Equal(2, remote.Requests.Count);
+        Assert.Equal(2, remote.Settings.Count);
+        Assert.Empty(remote.Requests);
     }
 
     [Fact]
@@ -360,7 +357,7 @@ public sealed class NativeLanguageSettingsTests
         Assert.True((await first.WaitAsync(TimeSpan.FromSeconds(5))).Saved);
         Assert.True((await second.WaitAsync(TimeSpan.FromSeconds(5))).Saved);
         Assert.False(other.Saved);
-        Assert.Single(remote.Requests);
+        Assert.Single(remote.Settings);
         Assert.False(coordinator.State.IsSaving);
         Assert.Null(coordinator.State.SavingAtServer);
         Assert.Null(coordinator.State.ErrorKey);
@@ -438,7 +435,7 @@ public sealed class NativeLanguageSettingsTests
     }
 
     [Fact]
-    public async Task AProfileSaveSendsTheSettingsChangedOutsideItsFormAsTheDeviceHoldsThemNow()
+    public async Task AProfileSaveDoesNotSendTheStudySettingsItsFormDidNotChange()
     {
         using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
         var remote = new FakeRemote();
@@ -454,13 +451,56 @@ public sealed class NativeLanguageSettingsTests
         Assert.True(profile.SetName("Renamed"));
         Assert.True(await profile.SaveAsync());
 
-        Assert.Equal(new NativeProfileFields("Renamed", "English", "Korean", "Target", 45, "B1"),
-            remote.Requests[^1].Fields);
+        // Null is "leave as stored" at the server, whatever it holds by now.
+        Assert.Equal(new NativeProfileFields("Renamed", "English", "Korean", null, null, null),
+            Assert.Single(remote.Requests).Fields);
         var stored = await fixture.GetAsync(OwnerA);
         Assert.Equal("Renamed", stored.Name);
         Assert.Equal(45, stored.PreferredSessionMinutes);
         Assert.Equal("Target", stored.DisplayLanguage);
-        Assert.Equal(45, profile.State.Draft.PreferredSessionMinutes);
+        Assert.Equal("B1", stored.TargetCEFRLevel);
+    }
+
+    [Fact]
+    public async Task ALearnerWhoNeverChoseALevelOrAnAppLanguage_IsNotGivenOneBySavingSomethingElse()
+    {
+        using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
+        await fixture.ClearChoicesAsync(OwnerA);
+        var remote = new FakeRemote();
+        using var profile = new ProfileCoordinator(fixture.Repository, fixture.Scope,
+            NullLogger<ProfileCoordinator>.Instance, remote);
+        using var settings = fixture.Coordinator(remote);
+        Assert.True(await profile.OpenAsync(OwnerA));
+        Assert.True(await settings.OpenAsync(OwnerA));
+
+        Assert.True((await settings.SetSessionMinutesAsync(45)).Saved);
+        Assert.True(profile.SetName("Renamed"));
+        Assert.True(await profile.SaveAsync());
+
+        Assert.Equal((OwnerA, (int?)45, (string?)null), Assert.Single(remote.Settings));
+        Assert.Equal(new NativeProfileFields("Renamed", "English", "Korean", null, null, null),
+            Assert.Single(remote.Requests).Fields);
+        var stored = await fixture.GetAsync(OwnerA);
+        Assert.Null(stored.DisplayLanguage);
+        Assert.Null(stored.TargetCEFRLevel);
+        Assert.Empty(await fixture.RowsAsync(OwnerA, LearnerSettings.CurrentLevel));
+    }
+
+    [Fact]
+    public async Task SavedAtTheServerButNotOnThisDevice_SaysSo_NotThatTheSaveFailed()
+    {
+        using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
+        // The server takes the change; this device then has no row to put it in.
+        var remote = new FakeRemote { BeforeAnswer = () => fixture.RemoveProfileAsync(OwnerA) };
+        using var coordinator = fixture.Coordinator(remote);
+        Assert.True(await coordinator.OpenAsync(OwnerA));
+
+        var result = await coordinator.SetSessionMinutesAsync(45);
+
+        Assert.False(result.Saved);
+        Assert.Equal(LanguageSettingsCoordinator.SavedNotHereKey, coordinator.State.ErrorKey);
+        Assert.Equal("NativeProfile_SaveLocalFailed", coordinator.State.ErrorKey);
+        Assert.Equal(LearnerSettings.SessionMinutes, coordinator.State.ErrorSetting);
     }
 
     private sealed class FakeRemote : INativeProfileRemoteStore
@@ -471,7 +511,10 @@ public sealed class NativeLanguageSettingsTests
         internal bool Hold { get; init; }
         internal Func<string, NativeProfileFields, NativeProfileSaveResult> Respond { get; init; } =
             (_, fields) => new(NativeProfileRemoteOutcome.Saved, fields);
+        internal Func<NativeProfileRemoteOutcome> RespondSetting { get; init; } = () => NativeProfileRemoteOutcome.Saved;
+        internal Func<Task>? BeforeAnswer { get; init; }
         internal List<(string Owner, NativeProfileFields Fields)> Requests { get; } = [];
+        internal List<(string Owner, int? Minutes, string? DisplayLanguage)> Settings { get; } = [];
         internal Task Started => _started.Task;
         internal void Release() => _release.TrySetResult();
 
@@ -488,6 +531,19 @@ public sealed class NativeLanguageSettingsTests
             if (Hold)
                 await _release.Task.WaitAsync(cancellationToken);
             return Respond(owner, fields);
+        }
+
+        public async Task<NativeProfileRemoteOutcome> SaveStudySettingAsync(
+            string owner, int? preferredSessionMinutes, string? displayLanguage, CancellationToken cancellationToken)
+        {
+            lock (Settings)
+                Settings.Add((owner, preferredSessionMinutes, displayLanguage));
+            _started.TrySetResult();
+            if (Hold)
+                await _release.Task.WaitAsync(cancellationToken);
+            if (BeforeAnswer is not null)
+                await BeforeAnswer();
+            return RespondSetting();
         }
     }
 
@@ -543,6 +599,25 @@ public sealed class NativeLanguageSettingsTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             return await db.LearnerSettings.AsNoTracking()
                 .Where(row => row.UserProfileId == owner && (name == null || row.Name == name)).ToListAsync();
+        }
+
+        /// <summary>A learner who never chose an app language or a level.</summary>
+        internal async Task ClearChoicesAsync(string owner)
+        {
+            using var scope = _services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var profile = await db.UserProfiles.SingleAsync(row => row.Id == owner);
+            profile.DisplayLanguage = null;
+            profile.TargetCEFRLevel = null;
+            await db.SaveChangesAsync();
+        }
+
+        internal async Task RemoveProfileAsync(string owner)
+        {
+            using var scope = _services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.UserProfiles.Remove(await db.UserProfiles.SingleAsync(row => row.Id == owner));
+            await db.SaveChangesAsync();
         }
 
         internal void AssertUntouched(UserProfile stored, string name)

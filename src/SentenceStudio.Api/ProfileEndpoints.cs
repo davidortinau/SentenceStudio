@@ -51,15 +51,25 @@ public sealed record UpdateProfileRequest(
 /// <summary>
 /// Body for PUT /api/v1/profile/me: the learner-editable profile fields the
 /// web Profile page saves, without Email or API keys. The owner is never part
-/// of the body or route; it comes only from the token.
+/// of the body or route; it comes only from the token. The display language, the session
+/// length and the level are study settings (docs/settings-by-language.md) that Settings and Sam
+/// change too: one that is absent or null is left as stored, so a client that only edits the
+/// name or the languages never puts back an older value of them.
 /// </summary>
 public sealed record UpdateOwnProfileRequest(
     string? DisplayName,
     string? NativeLanguage,
     string? TargetLanguage,
     string? DisplayLanguage,
-    int PreferredSessionMinutes,
+    int? PreferredSessionMinutes,
     string? TargetCefrLevel);
+
+/// <summary>
+/// Body for PUT /api/v1/profile/me/study-settings: the session length or the display language
+/// for all languages (docs/settings-by-language.md), each written alone. At least one is
+/// required; an absent one is left as stored. The owner comes only from the token.
+/// </summary>
+public sealed record UpdateStudySettingsRequest(int? PreferredSessionMinutes, string? DisplayLanguage);
 
 public static class ProfileEndpoints
 {
@@ -75,6 +85,7 @@ public static class ProfileEndpoints
         // The literal "me" segment outranks the {profileId} parameter.
         group.MapPut("/me", UpdateOwnProfile);
         group.MapPut("/me/learning-mode", UpdateLearningMode);
+        group.MapPut("/me/study-settings", UpdateStudySettings);
         group.MapGet("/{profileId}", GetProfile);
         group.MapPut("/{profileId}", UpdateProfile);
 
@@ -217,8 +228,8 @@ public static class ProfileEndpoints
 
         var saved = await repository.SaveEditableProfileForOwnerAsync(
             owner, request.DisplayName!.Trim(), request.NativeLanguage!,
-            request.TargetLanguage!, request.DisplayLanguage!,
-            request.PreferredSessionMinutes, request.TargetCefrLevel!, cancellationToken);
+            request.TargetLanguage!, request.DisplayLanguage,
+            request.PreferredSessionMinutes, request.TargetCefrLevel, cancellationToken);
         if (saved == UserProfileRepository.EditableProfileSaveMissing)
         {
             logger.LogWarning("UpdateOwnProfile: profile {ProfileId} not found", owner);
@@ -267,18 +278,80 @@ public static class ProfileEndpoints
         if (!LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.Languages,
                 request.TargetLanguage, stored.TargetLanguage))
             errors[nameof(request.TargetLanguage)] = ["Target language is not a supported choice."];
-        if (!LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.DisplayLanguages,
+        // Null is "leave as stored"; an empty or unlisted value is still refused.
+        if (request.DisplayLanguage is not null
+            && !LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.DisplayLanguages,
                 request.DisplayLanguage, stored.DisplayLanguage))
-            errors[nameof(request.DisplayLanguage)] = ["Display language must be English, Korean or Target (same as the target language)."];
-        if (!LearnerProfileOptions.IsAcceptableSessionMinutes(
-                request.PreferredSessionMinutes, stored.PreferredSessionMinutes))
-            errors[nameof(request.PreferredSessionMinutes)] =
-                [$"Preferred session minutes must be one of {string.Join(", ", LearnerProfileOptions.SessionMinutes)}."];
-        if (!LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.CefrLevels,
+            errors[nameof(request.DisplayLanguage)] = [DisplayLanguageError];
+        if (request.PreferredSessionMinutes is { } minutes
+            && !LearnerProfileOptions.IsAcceptableSessionMinutes(minutes, stored.PreferredSessionMinutes))
+            errors[nameof(request.PreferredSessionMinutes)] = [SessionMinutesError];
+        if (request.TargetCefrLevel is not null
+            && !LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.CefrLevels,
                 request.TargetCefrLevel, stored.TargetCEFRLevel))
             errors[nameof(request.TargetCefrLevel)] = ["Target CEFR level must be A1 to C2."];
 
         return errors;
+    }
+
+    private const string DisplayLanguageError =
+        "Display language must be English, Korean or Target (same as the target language).";
+
+    private static readonly string SessionMinutesError =
+        $"Preferred session minutes must be one of {string.Join(", ", LearnerProfileOptions.SessionMinutes)}.";
+
+    /// <summary>
+    /// Saves the signed-in learner's session length or display language for all languages, each
+    /// as a single-column write, so no other profile field is sent or overwritten. The native
+    /// apps receive the profile by download only, so this is how their Settings change these
+    /// two; the change reaches every device with the profile.
+    /// </summary>
+    private static async Task<IResult> UpdateStudySettings(
+        [FromBody] UpdateStudySettingsRequest? request,
+        ClaimsPrincipal user,
+        [FromServices] UserProfileRepository repository,
+        [FromServices] ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        var logger = loggerFactory.CreateLogger("ProfileEndpoints");
+        var owner = user.FindFirstValue(AuthClaimTypes.UserProfileId);
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            logger.LogWarning("UpdateStudySettings: refused a token without an owner claim");
+            return Results.Unauthorized();
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        if (request is null || (request.PreferredSessionMinutes is null && request.DisplayLanguage is null))
+            errors["Body"] = ["A session length or a display language is required."];
+        if (request?.PreferredSessionMinutes is { } minutes
+            && !LearnerProfileOptions.SessionMinutes.Contains(minutes))
+            errors[nameof(request.PreferredSessionMinutes)] = [SessionMinutesError];
+        if (request?.DisplayLanguage is { } display
+            && !LearnerProfileOptions.DisplayLanguages.Contains(display, StringComparer.Ordinal))
+            errors[nameof(request.DisplayLanguage)] = [DisplayLanguageError];
+        if (errors.Count > 0)
+            return TypedResults.ValidationProblem(errors);
+
+        if (await repository.GetByIdAsync(owner, cancellationToken) is null)
+        {
+            logger.LogWarning("UpdateStudySettings: profile {ProfileId} not found", owner);
+            return Results.NotFound();
+        }
+        // Everything was checked before the first write, so a refusal never leaves one of two saved.
+        if ((request!.PreferredSessionMinutes is { } length
+                && !await repository.SavePreferredSessionMinutesAsync(owner, length, cancellationToken))
+            || (request.DisplayLanguage is { } language
+                && !await repository.SaveDisplayLanguageAsync(owner, language, cancellationToken)))
+        {
+            logger.LogError("UpdateStudySettings: save failed for profile {ProfileId}", owner);
+            return TypedResults.Problem(
+                title: "Save failed",
+                detail: "Unable to save the setting. Please try again.",
+                statusCode: StatusCodes.Status500InternalServerError);
+        }
+        var reloaded = await repository.GetByIdAsync(owner, cancellationToken);
+        return reloaded is null ? Results.NotFound() : Results.Ok(MapToDto(reloaded));
     }
 
     private static IResult? ResolveOwnership(string profileId, ClaimsPrincipal user)
