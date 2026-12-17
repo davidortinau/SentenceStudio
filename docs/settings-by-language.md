@@ -264,6 +264,16 @@ own quiz settings.
   which no screen sets and nothing reads.
 - A client from before this change ignores these rows (its list does not have their names) and
   keeps its own device values.
+- The server's sync does not check a row's name, so an API from before this change carries
+  these rows between devices. Sam does not read or change them.
+
+**Learning value.** No mode, prompt type, toggle or default is added or changed: a language's
+settings are one of the combinations a device could already hold, and the quiz reads them
+through the same preferences, so its own guards (the word's text is never hidden on a
+target-language prompt, a photo alone never stands for a word) apply as before. One combination
+is new: a language's own value and the value for all languages are chosen at different times,
+so together they can leave every prompt type off although each Settings screen keeps one on for
+the scope it shows. `LearnerQuizSettings.Resolve` shows the word as text then.
 
 ## The profile's old level
 
