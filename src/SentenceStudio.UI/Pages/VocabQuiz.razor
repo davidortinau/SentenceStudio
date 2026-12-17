@@ -1009,7 +1009,9 @@ else
 
         nativeLanguage = userProfile.NativeLanguage ?? "English";
         targetLanguage = userProfile.TargetLanguage ?? "Korean";
-        targetCefrLevel = userProfile.TargetCEFRLevel;
+        // The studied language's current level (docs/settings-by-language.md); none means
+        // sentences are neither chosen nor written by level.
+        targetCefrLevel = (await UserProfileRepo.GetLanguageSettingsAsync(activeUserId))?.Studied?.CurrentCefr;
         showTextWithPhoto = userProfile.VocabQuizShowTextWithPhoto;
 
         focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(FocusVocabularyIdsParam);

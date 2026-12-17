@@ -129,9 +129,12 @@ public class DeterministicPlanBuilder
         // below is in it (TargetLanguageScope). The due and unseen queues read it themselves.
         var language = TargetLanguageScope.Normalize(userProfile.TargetLanguage);
 
-        // AvailableMinutes clamps the planner budget. When absent, the profile
-        // preference is authoritative exactly as before.
-        var sessionMinutes = constraints?.AvailableMinutes ?? userProfile.PreferredSessionMinutes;
+        // AvailableMinutes clamps the planner budget. When absent, the session length is the
+        // studied language's own, or the profile's for all languages
+        // (docs/settings-by-language.md).
+        var sessionMinutes = constraints?.AvailableMinutes
+            ?? (await _userProfileRepo.GetLanguageSettingsAsync(scopedUserId, ct))?.Studied?.SessionMinutes
+            ?? userProfile.PreferredSessionMinutes;
         // Resolve the per-request/per-call IPlanDateContext through the service
         // provider so this Singleton builder doesn't capture a stale date
         // context across DST shifts or device-local timezone changes. The user

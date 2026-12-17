@@ -178,6 +178,14 @@ public sealed record LearnerLanguageSettings(
     }
 
     /// <summary>
+    /// The current level as a CEFR level (A1 to C2) for what is written or chosen by CEFR level;
+    /// null when the language has no current level. A TOPIK level is the CEFR level in the same
+    /// position.
+    /// </summary>
+    public string? CurrentCefr =>
+        CurrentLevel is { } level ? LanguageLevelScales.OnScale(level, LanguageLevelScales.Cefr)?.Level : null;
+
+    /// <summary>
     /// The interface culture for these settings: the chosen language's when the interface is
     /// translated into it, English otherwise.
     /// </summary>
@@ -188,4 +196,54 @@ public sealed record LearnerLanguageSettings(
             ? culture
             : LearnerProfileOptions.DefaultInterfaceCulture;
     }
+}
+
+/// <summary>
+/// What Settings and every reader need of one learner: the profile's languages and its values
+/// for all languages, and the learner's own per-language values.
+/// </summary>
+/// <param name="StudiedLanguage">The language being studied now; null when the profile has none.</param>
+/// <param name="Languages">Every language the learner studies, the one being studied included.</param>
+public sealed record LearnerSettingsOverview(
+    string? NativeLanguage, string? StudiedLanguage, IReadOnlyList<string> Languages,
+    string? ProfileDisplayLanguage, int ProfileSessionMinutes, LearnerSettingValues Own)
+{
+    /// <summary>The settings in effect for <paramref name="language"/>.</summary>
+    public LearnerLanguageSettings For(string language) =>
+        LearnerLanguageSettings.Resolve(Own, language, NativeLanguage, ProfileDisplayLanguage, ProfileSessionMinutes);
+
+    /// <summary>The settings in effect for the language being studied; null when there is none.</summary>
+    public LearnerLanguageSettings? Studied => StudiedLanguage is null ? null : For(StudiedLanguage);
+
+    /// <summary>
+    /// The interface culture now: the studied language's choice, or the profile's display
+    /// language when no language is being studied.
+    /// </summary>
+    public string InterfaceCulture =>
+        Studied?.InterfaceCulture(NativeLanguage)
+        ?? LearnerProfileOptions.DisplayCultureFor(ProfileDisplayLanguage, StudiedLanguage);
+
+    /// <summary>
+    /// The app-language choice for all languages: the studied language when the profile says
+    /// "Same as target language", the native language otherwise. (A profile that names one
+    /// studied language shows it for that language alone; see
+    /// <see cref="LearnerLanguageSettings.DisplayChoiceFromProfile"/>.)
+    /// </summary>
+    public string AllLanguagesDisplayChoice =>
+        string.Equals(ProfileDisplayLanguage?.Trim(), LearnerProfileOptions.DisplayLanguageSameAsTarget, StringComparison.Ordinal)
+            ? LearnerSettings.DisplayTarget : LearnerSettings.DisplayNative;
+
+    /// <summary>Whether the app is translated into <paramref name="language"/>.</summary>
+    public static bool AppIsTranslatedInto(string? language) =>
+        language is not null && LearnerProfileOptions.InterfaceCultures.ContainsKey(language.Trim());
+
+    /// <summary>
+    /// The profile's display language to store for the all-languages choice: "Same as target
+    /// language", or the native language where the app is translated into it (English otherwise).
+    /// </summary>
+    public string ProfileDisplayLanguageFor(string choice) =>
+        choice == LearnerSettings.DisplayTarget
+            ? LearnerProfileOptions.DisplayLanguageSameAsTarget
+            : LearnerProfileOptions.InterfaceCultures.Keys.FirstOrDefault(listed =>
+                string.Equals(listed, NativeLanguage?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "English";
 }

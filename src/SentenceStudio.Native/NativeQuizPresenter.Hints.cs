@@ -42,7 +42,7 @@ public sealed partial class NativeQuizPresenter
                 .GetRequiredService<ExampleSentenceRepository>()
                 .GetQuizHintsForWordsAsync(
                     _launch.UserId, _batch.Select(item => item.Word.Id),
-                    _profile.TargetCEFRLevel,
+                    _currentCefr,
                     VocabQuizSentenceHintPolicy.MaxHintsPerTurn,
                     cancellationToken);
             if (!HasOwner(_launch.UserId))
@@ -132,7 +132,7 @@ public sealed partial class NativeQuizPresenter
             launch = _launch;
             word = _round[_turnIndex].Word;
             language = word.Language ?? _profile.TargetLanguage;
-            cefrLevel = _profile.TargetCEFRLevel;
+            cefrLevel = _currentCefr;
         }
         finally
         {

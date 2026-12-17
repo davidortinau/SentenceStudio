@@ -96,6 +96,32 @@ public class DeterministicPlanBuilderConstraintsTests : IClassFixture<PlanGenera
     }
 
     [Fact]
+    public async Task TheStudiedLanguagesOwnSessionLength_ReplacesTheProfiles()
+    {
+        SeedAudioAndTranscriptResource(sessionMinutes: 45);
+        await _fixture.SeedOwnSessionMinutesAsync("Korean", 10);
+
+        var plan = await BuildAsync(constraints: null);
+
+        plan.Should().NotBeNull();
+        plan!.TotalMinutes.Should().BeLessThanOrEqualTo(10,
+            "Korean, the language being studied, has its own session length");
+    }
+
+    [Fact]
+    public async Task AnotherLanguagesOwnSessionLength_LeavesTheStudiedLanguageOnTheProfiles()
+    {
+        SeedAudioAndTranscriptResource(sessionMinutes: 45);
+        await _fixture.SeedOwnSessionMinutesAsync("Chinese", 10);
+
+        var plan = await BuildAsync(constraints: null);
+
+        plan.Should().NotBeNull();
+        plan!.TotalMinutes.Should().BeGreaterThan(10, "Chinese's session length is not Korean's");
+        plan.TotalMinutes.Should().BeLessThanOrEqualTo(45);
+    }
+
+    [Fact]
     public async Task AvailableMinutes_IsAuthoritativeAboveTheProfilePreference()
     {
         SeedAudioAndTranscriptResource(sessionMinutes: 10);

@@ -343,8 +343,22 @@ public class PlanGenerationTestFixture : IDisposable
         db.VocabularyWords.RemoveRange(db.VocabularyWords);
         db.LearningResources.RemoveRange(db.LearningResources);
         db.SkillProfiles.RemoveRange(db.SkillProfiles);
+        db.LearnerSettings.RemoveRange(db.LearnerSettings);
         db.UserProfiles.RemoveRange(db.UserProfiles);
         db.SaveChanges();
+    }
+
+    /// <summary>Gives a study language its own session length (docs/settings-by-language.md).</summary>
+    public async Task SeedOwnSessionMinutesAsync(string language, int minutes)
+    {
+        using var scope = ServiceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var saved = await LearnerSettingStore.SetAsync(
+            db, TestUserId, language, SentenceStudio.Contracts.Profiles.LearnerSettings.SessionMinutes,
+            minutes.ToString(System.Globalization.CultureInfo.InvariantCulture), DateTime.UtcNow,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        if (!saved)
+            throw new InvalidOperationException("The session length was not accepted.");
     }
 
     /// <summary>Creates a DeterministicPlanBuilder from a fresh scope.</summary>

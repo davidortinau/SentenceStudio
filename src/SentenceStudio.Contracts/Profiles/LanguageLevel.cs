@@ -59,6 +59,20 @@ public static class LanguageLevelScales
         _ => [],
     };
 
+    /// <summary>The levels a learner chooses from for <paramref name="language"/>, lowest first.</summary>
+    public static IReadOnlyList<LanguageLevel> LevelsFor(string? language)
+    {
+        var scale = ScaleFor(language);
+        return LevelsOf(scale).Select(level => new LanguageLevel(scale, level)).ToArray();
+    }
+
+    /// <summary>
+    /// A stored level as <paramref name="language"/> shows it: on the language's own scale,
+    /// whatever scale it was chosen on. Null for no level.
+    /// </summary>
+    public static LanguageLevel? ShownFor(LanguageLevel? level, string? language) =>
+        level is { } stored ? OnScale(stored, ScaleFor(language)) : null;
+
     /// <summary>
     /// The same level on another scale. TOPIK 1 to 6 and CEFR A1 to C2 correspond by position,
     /// which is approximate: one published linking study maps them so, and the exam's

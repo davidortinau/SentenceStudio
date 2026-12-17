@@ -604,6 +604,17 @@ if (!skipDatabaseInitialization)
             "Example sentence owners: {WithWords} stamped with their words, {AfterWords} stamped after",
             wordOwnership.SentencesStamped, sentenceOwners);
 
+        // The profile's one level becomes the studied language's current level, once per learner
+        // (docs/settings-by-language.md). Before provisioning: the first run's rows are touched
+        // below with the rest of the new table.
+        var firstLevels = await LearnerLevelBackfill.AddFirstLevelsAsync(
+            db, owner: null, DateTime.UtcNow, startupToken);
+        assertSession();
+        if (firstLevels > 0)
+            await db.SaveChangesAsync(startupToken);
+        assertSession();
+        app.Logger.LogInformation("Current levels taken from profiles: {Count}", firstLevels);
+
         // Seed Korean number content (NumberDrill activity — idempotent upsert by natural key)
         var numberSeeder = new SentenceStudio.Services.Numbers.NumberContentSeeder(
             db, scope.ServiceProvider.GetRequiredService<

@@ -141,6 +141,38 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
         }
     }
 
+    [ApplicationOperationPostgresFact]
+    public async Task TheProfilesLevel_BecomesTheStudiedLanguagesCurrentLevel_OncePerLearner()
+    {
+        await using var database = await ApplicationOperationPostgresHarness.CreateAsync("learner_level_backfill");
+        await using (var db = database.NewContext())
+        {
+            db.UserProfiles.AddRange(
+                new UserProfile { Id = "owner-a", Email = "a@example.test", TargetLanguage = "Korean", TargetCEFRLevel = "B1" },
+                new UserProfile { Id = "owner-b", Email = "b@example.test", TargetLanguage = "Chinese", TargetCEFRLevel = "A1" },
+                new UserProfile { Id = "owner-c", Email = "c@example.test", TargetLanguage = "Korean", TargetCEFRLevel = "" });
+            await db.SaveChangesAsync();
+            // B already chose a level for another language: B has been through this.
+            Assert.True(await LearnerSettingStore.SetAsync(
+                db, "owner-b", "Korean", LearnerSettings.CurrentLevel, "topik:2", Day, NullLogger.Instance));
+        }
+
+        await using (var db = database.NewContext())
+        {
+            Assert.Equal(1, await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner: null, Day.AddHours(1)));
+            await db.SaveChangesAsync();
+            Assert.Equal(0, await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner: null, Day.AddHours(2)));
+        }
+
+        await using var check = database.NewContext();
+        var rows = await check.LearnerSettings.AsNoTracking().OrderBy(row => row.UserProfileId).ToListAsync();
+        Assert.Equal(
+            new[] { ("owner-a", "Korean", "cefr:B1", Day.AddHours(1)), ("owner-b", "Korean", "topik:2", Day) },
+            rows.Select(row => (row.UserProfileId, row.Language, row.Value!, row.UpdatedAt)));
+        var a = await UserProfileRepository.GetLanguageSettingsAsync(check, "owner-a", NullLogger.Instance);
+        Assert.Equal("B1", a!.Studied!.CurrentCefr);
+    }
+
     private static SyncItem Setting(
         string id, string owner, string? value, DateTime changed,
         ChangeType changeType = ChangeType.Insert, string name = LearnerSettings.SessionMinutes) =>

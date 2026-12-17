@@ -63,6 +63,8 @@ public sealed partial class NativeQuizPresenter(
     private HashSet<string> _sessionWordIds = new(StringComparer.Ordinal);
     private string? _displayDirection;
     private UserProfile? _profile;
+    // The studied language's current level as a CEFR level; null when it has none.
+    private string? _currentCefr;
     private List<VocabularyQuizItem> _batch = [];
     private List<VocabularyQuizItem> _round = [];
     private List<VocabularyQuizItem> _roundArchive = [];
@@ -283,6 +285,8 @@ public sealed partial class NativeQuizPresenter(
             if (_profile is null || !HasOwner(launch.UserId))
                 return RefuseLaunch(_profile is null
                     ? "the owner has no profile" : "the active owner changed while the profile loaded");
+            _currentCefr = (await profiles.GetLanguageSettingsAsync(launch.UserId, cancellationToken))
+                ?.Studied?.CurrentCefr;
 
             // The quiz asks words of the learner's target language only (TargetLanguageScope),
             // whether the plan, a due-only review or Self study launched it.
@@ -779,6 +783,7 @@ public sealed partial class NativeQuizPresenter(
         _planItemRowId = null;
         _adHocPlanItemId = null;
         _profile = null;
+        _currentCefr = null;
         _resumable = null;
         _stored = null;
         _pending = null;
@@ -864,6 +869,7 @@ public sealed partial class NativeQuizPresenter(
         _planItemRowId = null;
         _adHocPlanItemId = null;
         _profile = null;
+        _currentCefr = null;
         _resumable = null;
         _batch.Clear();
         _round.Clear();
