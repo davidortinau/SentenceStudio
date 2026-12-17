@@ -103,6 +103,49 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task AQuizSettingForAllLanguages_AndAVoice_ReachOnlyTheOwnersDevices_AndAMovedValueLosesToAChosenOne()
+    {
+        var (owner, foreign) = await _fixture.SeedOwnersAsync();
+        var direction = SyncIds.LearnerSetting(owner, LearnerSettings.AllLanguages, LearnerSettings.QuizDirection);
+        var voice = SyncIds.LearnerSetting(owner, "Korean", LearnerSettings.Voice);
+        using var client = _fixture.CreateClient();
+
+        // Device A chose Mixed for all languages, and a Korean voice.
+        using (var a = await UploadFromStoreAsync(client, owner, Guid.NewGuid(),
+            Setting(direction, owner, LearnerSettings.QuizMixed, Day.AddHours(1),
+                name: LearnerSettings.QuizDirection, language: LearnerSettings.AllLanguages),
+            Setting(voice, owner, "KoreanVoice1", Day, name: LearnerSettings.Voice)))
+            Assert.Equal(HttpStatusCode.OK, a.StatusCode);
+
+        // Device B held another direction before the settings were rows. Its move is stamped at
+        // the start of time, so the value chosen on A stays and B is sent it.
+        var storeB = Guid.NewGuid();
+        using (var b = await UploadFromStoreAsync(client, owner, storeB,
+            Setting(direction, owner, LearnerSettings.QuizNativeToTarget, LearnerLevelBackfill.ChangedAt,
+                name: LearnerSettings.QuizDirection, language: LearnerSettings.AllLanguages)))
+            Assert.Equal(HttpStatusCode.OK, b.StatusCode);
+        Assert.Equal((LearnerSettings.QuizMixed, Day.AddHours(1)), await StoredAsync(direction));
+        var download = await DownloadAsync(client, owner, storeB);
+        Assert.Equal(LearnerSettings.QuizMixed, Value(download, direction));
+        Assert.Equal("KoreanVoice1", Value(download, voice));
+
+        await using var db = _fixture.NewContext();
+        var row = await db.LearnerSettings.AsNoTracking().SingleAsync(stored => stored.Id == direction);
+        Assert.Equal((owner, LearnerSettings.AllLanguages), (row.UserProfileId, row.Language));
+        var values = await LearnerSettingStore.LoadAsync(db, owner, NullLogger.Instance);
+        Assert.Equal(LearnerSettings.QuizMixed, LearnerQuizSettings.Resolve(values, "Spanish").Direction);
+        Assert.Equal("KoreanVoice1", values.Own("Korean", LearnerSettings.Voice));
+
+        // The other learner is sent neither row and keeps the defaults.
+        var foreignDownload = await DownloadAsync(client, foreign, Guid.NewGuid());
+        Assert.DoesNotContain(foreignDownload,
+            item => item.TableName == "LearnerSetting" && Id(item) is { } id && (id == direction || id == voice));
+        var foreignValues = await LearnerSettingStore.LoadAsync(db, foreign, NullLogger.Instance);
+        Assert.Equal(LearnerQuizSettings.Defaults, LearnerQuizSettings.Resolve(foreignValues, "Korean"));
+        Assert.Null(foreignValues.Own("Korean", LearnerSettings.Voice));
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task Migration_UpCreatesTheTable_DownDropsOnlyIt()
     {
         await using var database = await ApplicationOperationPostgresHarness.CreateAsync("learner_setting_migration");
@@ -175,10 +218,11 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
 
     private static SyncItem Setting(
         string id, string owner, string? value, DateTime changed,
-        ChangeType changeType = ChangeType.Insert, string name = LearnerSettings.SessionMinutes) =>
+        ChangeType changeType = ChangeType.Insert, string name = LearnerSettings.SessionMinutes,
+        string language = "Korean") =>
         new("LearnerSetting", changeType, new Dictionary<string, object?>
         {
-            ["Id"] = id, ["UserProfileId"] = owner, ["Language"] = "Korean", ["Name"] = name,
+            ["Id"] = id, ["UserProfileId"] = owner, ["Language"] = language, ["Name"] = name,
             ["Value"] = value, ["UpdatedAt"] = changed,
         });
 
