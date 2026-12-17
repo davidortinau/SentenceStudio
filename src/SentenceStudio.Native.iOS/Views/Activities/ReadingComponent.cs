@@ -325,25 +325,24 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
                 page,
                 BarItem(new ActionButton(NativeReadingAccess.Translations)
                 {
-                    Style = shown ? "borderedProminent" : string.Empty,
-                    // A label whose icon is the code: the toolbar rail of an opened foldable
-                    // iPhone on its side takes only items with an icon. The title is the code
-                    // too, because the bar shows a label's title when its icon is not an image;
-                    // the button's accessibility text names it.
-                    Children = [new Label(NativeReadingAccess.Translations + ".label")
+                    // The code drawn as an image: the toolbar rail of an opened foldable iPhone on
+                    // its side holds only plain bar buttons with an image, and a custom label
+                    // or a prominent style makes a button of its own in a bar across the top.
+                    // On, the code is cut out of a filled box; the accessibility text names it.
+                    // A new key for each state: the bar keeps the image it first drew for a label.
+                    Children = [new Label(NativeReadingAccess.Translations + (shown ? ".label.on" : ".label"))
                     {
                         Title = state.TranslationLanguageCode,
-                        Children = [new Microsoft.SwiftUI.Elements.Text(NativeReadingAccess.Translations + ".code")
+                        Children = [new TextImage(NativeReadingAccess.Translations + (shown ? ".code.on" : ".code"))
                         {
-                            Value = state.TranslationLanguageCode,
+                            Text = state.TranslationLanguageCode,
+                            Filled = shown,
                         }],
-                    }.LabelStyle(Microsoft.SwiftUI.Elements.LabelStyle.IconOnly)],
+                    }],
                     AccessibilityText = Text(NativeReadingText.Translations),
                     AccessibilitySelected = shown,
-                    TintLight = shown ? AppColors.Primary.Light : AppColors.PrimaryText.Light,
-                    TintDark = shown ? AppColors.Primary.Dark : AppColors.PrimaryText.Dark,
-                    ForegroundLight = shown ? AppColors.OnPrimary.Light : string.Empty,
-                    ForegroundDark = shown ? AppColors.OnPrimary.Dark : string.Empty,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
                     Action = () => Fire(_presenter.ToggleAllTranslationsAsync),
                 }),
                 BarItem(SizeButton(NativeReadingAccess.FontSmaller, "textformat.size.smaller",
