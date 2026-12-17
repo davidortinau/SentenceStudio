@@ -71,3 +71,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-17 04:20 UTC (10:20 PM CST Dec 16) `c4b98a137c2a37522ede5972c6ab317d59261e83` Reading and Study on an opened foldable iPhone: changes from the first look on the phone (phone `Duotopia`)
 - 2026-12-17 04:51 UTC (10:51 PM CST Dec 16) `f0e8e7c5d06e79016184dacd0b453c50323e757f` Reading: more room for the text; Study: two halves while a foldable iPhone is partly folded (phone `Duotopia`)
 - 2026-12-17 05:14 UTC (11:14 PM CST Dec 16) `f3b04ac54e3d97d5355d5c8cb5993b5209df4540` Reading: EN in the toolbar rail; the player folds to play/pause while scrolling on (phone `Duotopia`)
+- 2026-12-17 05:29 UTC (11:29 PM CST Dec 16) `d2e8a783ca8dd8dd78b3da674fde2ea18bebb115` Reading: EN joins the text-size and Sam buttons (phone `Duotopia`)
