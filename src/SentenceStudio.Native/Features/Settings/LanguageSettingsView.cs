@@ -44,6 +44,8 @@ internal sealed record LanguageSettingsView(
     internal const string AllLanguages = "";
 
     internal const string ScopeLabelKey = "LanguageSettings_ScopeLabel";
+    // The picker's segment for all languages is the short "All": three segments share a row.
+    internal const string AllKey = "LanguageSettings_All";
     internal const string EachLanguageKey = "LanguageSettings_EachLanguage";
     internal const string EachLanguageFooterKey = "LanguageSettings_EachLanguageFooter";
     internal const string StudyKey = "LanguageSettings_Study";
@@ -66,7 +68,7 @@ internal sealed record LanguageSettingsView(
 
         var scopes = overview.Languages.Count > 1
             ? overview.Languages.Select(language => new LanguageSettingsOption(language, LanguageName(language)))
-                .Prepend(new(AllLanguages, text("LanguageSettings_AllLanguages"))).ToArray()
+                .Prepend(new(AllLanguages, text(AllKey))).ToArray()
             : [];
         var settings = scope is null ? null : overview.For(scope);
 

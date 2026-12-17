@@ -164,16 +164,17 @@ The same rules on every client (`LearnerSettingsOverview`):
 (`src/SentenceStudio.Native/Features/Settings/`) hold the scope, the writes and the text for the
 native heads; a head draws the view and calls the coordinator. The iOS Settings list shows it
 above its pages (`Views/Settings/LanguageSettingsSections.cs`): a segmented picker, menu pickers
-for the settings, and a row per language with its level in All languages. Each control saves as
-it changes, one change at a time.
+for the settings, and a row per language with its level in All languages. The picker's first
+segment reads "All" ("전체", `LanguageSettings_All`) on the native heads, so three segments fit
+the iPad's Settings column; the hint under it and every other text say "All languages". Each
+control saves as it changes, one change at a time.
 
 The Android Settings list shows the same above its profile row
 (`AndroidSliceShell.LanguageSettings.Compose.cs`, wired in `AndroidSliceShell.LanguageSettings.cs`):
 Material 3 cards with a segmented row for the picker, a menu for each setting and a button per
 language in All languages. Where the row would cut a label it is a menu instead
 (`NativeAdaptiveLayout.SegmentLabelsFit`: five choices or more, the 360 dp list pane of a
-tablet, larger text; English "All languages" fits a 411 dp phone at the default text size and
-not a 393 dp one). The saving line and the error sit under the control they are about. The controls carry
+tablet, larger text). The saving line and the error sit under the control they are about. The controls carry
 the IDs of `NativeLanguageSettingsAccess`; a segment is `native.settings.language.scope.all` or
 `.scope.<language>`, a menu choice `<control>.option.<n>`. A confirmed Sync now in Settings reads
 the settings again. The Android Study header has no language switch yet, so the studied language

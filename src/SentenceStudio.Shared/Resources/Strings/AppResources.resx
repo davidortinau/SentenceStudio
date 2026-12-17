@@ -8799,6 +8799,10 @@ For example: {0} ...</value>
   <data name="LanguageSettings_ScopeLabel" xml:space="preserve">
     <value>Settings for</value>
   </data>
+  <data name="LanguageSettings_All" xml:space="preserve">
+    <value>All</value>
+    <comment>Native Settings: the picker's segment for all languages, short so three segments fit</comment>
+  </data>
   <data name="LanguageSettings_AllLanguages" xml:space="preserve">
     <value>All languages</value>
   </data>

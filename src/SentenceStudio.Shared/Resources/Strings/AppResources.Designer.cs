@@ -8608,6 +8608,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to All.
+        /// </summary>
+        internal static string LanguageSettings_All {
+            get {
+                return ResourceManager.GetString("LanguageSettings_All", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to All languages.
         /// </summary>
         internal static string LanguageSettings_AllLanguages {

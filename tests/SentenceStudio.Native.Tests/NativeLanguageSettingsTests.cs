@@ -77,7 +77,7 @@ public sealed class NativeLanguageSettingsTests
         var all = LanguageSettingsView.From(coordinator.State.Overview!, coordinator.State.Scope, English);
         Assert.Null(coordinator.State.Scope);
         Assert.Equal(["", "Korean", "Spanish"], all.Scopes.Select(option => option.Value));
-        Assert.Equal(["All languages", "Korean", "Spanish"], all.Scopes.Select(option => option.Title));
+        Assert.Equal(["All", "Korean", "Spanish"], all.Scopes.Select(option => option.Title));
         Assert.Equal("Applies to every language, unless a language has its own setting.", all.ScopeHint);
         Assert.Equal(["5 min", "10 min", "15 min", "20 min", "30 min", "45 min"],
             all.SessionLength.Options.Select(option => option.Title));

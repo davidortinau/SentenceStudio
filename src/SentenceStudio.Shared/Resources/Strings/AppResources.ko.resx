@@ -8371,6 +8371,10 @@
   <data name="LanguageSettings_ScopeLabel" xml:space="preserve">
     <value>설정 대상</value>
   </data>
+  <data name="LanguageSettings_All" xml:space="preserve">
+    <value>전체</value>
+    <comment>Native Settings: the picker's segment for all languages, short so three segments fit</comment>
+  </data>
   <data name="LanguageSettings_AllLanguages" xml:space="preserve">
     <value>모든 언어</value>
   </data>
