@@ -311,6 +311,7 @@ internal sealed partial class AppController : IDisposable
         finally
         {
             IsBusy = false;
+            ApplySentenceHintIfPending();
             Publish();
             LeaveQuizIfPending();
             LeaveActivityIfPending();

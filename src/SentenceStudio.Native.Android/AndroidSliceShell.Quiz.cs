@@ -170,10 +170,30 @@ internal sealed partial class AndroidSliceShell
 
     public void ToggleQuizSentenceHints()
     {
-        if (_quiz is null
+        if (_quiz is not { } quiz
             || !AndroidQuizTurnPolicy.CanToggleSentenceHints(Quiz, Busy.Value))
             return;
-        ApplyQuizState(_quiz.ToggleSentenceHints());
+        var state = quiz.ToggleSentenceHints();
+        ApplyQuizState(state);
+        // The word has no stored sentence: one is written beside the quiz, not as a busy
+        // action, so the learner can answer meanwhile. The presenter's StateChanged publishes
+        // the sentence or the failure.
+        if (state is { SentenceHintWriting: true, TurnId: { } turnId })
+            RunQuizSentenceHintAsync(quiz, turnId).Observe(ex =>
+                global::Android.Util.Log.Error("SentenceStudio.Native",
+                    $"Native Android quiz sample sentence request failed: {ex.GetType().Name}"));
+    }
+
+    private async Task RunQuizSentenceHintAsync(NativeQuizPresenter quiz, string turnId)
+    {
+        try
+        {
+            await quiz.WriteSentenceHintAsync(turnId, _lifetime.Token);
+        }
+        catch (OperationCanceledException) when (
+            _lifetime.IsCancellationRequested || _disposed || !ReferenceEquals(_quiz, quiz))
+        {
+        }
     }
 
     /// <summary>Issue 757: Show answers, or a tap on a hidden option, shows the options.</summary>

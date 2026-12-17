@@ -5330,6 +5330,12 @@
   <data name="VocabQuiz_SampleSentencesLabel" xml:space="preserve">
     <value>예문</value>
   </data>
+  <data name="VocabQuiz_SampleSentenceWriting" xml:space="preserve">
+    <value>예문을 만드는 중…</value>
+  </data>
+  <data name="VocabQuiz_SampleSentenceFailed" xml:space="preserve">
+    <value>예문을 만들지 못했습니다. 연결을 확인하고 다시 시도해 주세요.</value>
+  </data>
   <data name="Coach_Title" xml:space="preserve">
     <value>쌤</value>
   </data>

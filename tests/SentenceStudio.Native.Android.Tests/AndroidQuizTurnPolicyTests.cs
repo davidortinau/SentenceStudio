@@ -104,6 +104,9 @@ public sealed class AndroidQuizTurnPolicyTests
         Assert.False(AndroidQuizTurnPolicy.CanToggleSentenceHints(
             target with { CanShowSentenceHints = false }, false));
         Assert.False(AndroidQuizTurnPolicy.CanToggleSentenceHints(target, true));
+        // One request at a time while the word's sentence is being written.
+        Assert.False(AndroidQuizTurnPolicy.CanToggleSentenceHints(
+            target with { SentenceHintWriting = true }, false));
 
         Assert.True(AndroidQuizTurnPolicy.CanOpenDetails(target, false));
         Assert.False(AndroidQuizTurnPolicy.CanOpenDetails(
