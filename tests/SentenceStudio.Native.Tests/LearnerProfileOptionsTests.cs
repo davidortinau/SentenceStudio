@@ -93,7 +93,7 @@ public sealed class LearnerProfileOptionsTests
         {
             var file = culture == LearnerProfileOptions.DefaultInterfaceCulture
                 ? "AppResources.resx" : $"AppResources.{culture}.resx";
-            Assert.Contains("Profile_DisplayLanguage_SameAsTarget",
+            Assert.Contains("LanguageSettings_AppLanguageStudied",
                 Read($"src/SentenceStudio.Shared/Resources/Strings/{file}"));
         }
     }
@@ -109,24 +109,17 @@ public sealed class LearnerProfileOptionsTests
         Assert.Equal(accepted,
             LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.DisplayLanguages, submitted, stored));
 
-    [Theory]
-    [InlineData("src/SentenceStudio.Native.Android/AndroidSliceShell.Profile.Compose.cs")]
-    public void EveryDisplayLanguagePickerOffersSameAsTarget(string path)
-    {
-        var source = Read(path);
-        Assert.Contains("LearnerProfileOptions.DisplayLanguageSameAsTarget", source);
-        Assert.Contains("Profile_DisplayLanguage_SameAsTarget", source);
-    }
-
     /// <summary>
     /// The app language, the session length and the level are Settings by language
-    /// (docs/settings-by-language.md): on iOS they are on the Settings list, drawn from the
-    /// shared view, and the Profile page has no control for them.
+    /// (docs/settings-by-language.md): on each native head they are on the Settings list, drawn
+    /// from the shared view, and the Profile page has no control for them.
     /// </summary>
-    [Fact]
-    public void TheIosProfilePageHasNoControlForASettingByLanguage()
+    [Theory]
+    [InlineData("src/SentenceStudio.Native.iOS/Views/Settings/SettingsPagesComponents.cs")]
+    [InlineData("src/SentenceStudio.Native.Android/AndroidSliceShell.Profile.Compose.cs")]
+    public void NoNativeProfilePageHasAControlForASettingByLanguage(string path)
     {
-        var profile = Read("src/SentenceStudio.Native.iOS/Views/Settings/SettingsPagesComponents.cs");
+        var profile = Read(path);
         foreach (var gone in new[]
         {
             "Profile_DisplayLanguage", "Profile_SessionDuration", "Profile_TargetCEFRLevel",
@@ -136,11 +129,19 @@ public sealed class LearnerProfileOptionsTests
             Assert.DoesNotContain(gone, profile);
         Assert.Contains("native.profile.language.native", profile);
         Assert.Contains("native.profile.language.target", profile);
+    }
 
-        var settings = Read("src/SentenceStudio.Native.iOS/Views/Settings/LanguageSettingsSections.cs");
-        Assert.Contains("LanguageSettingsView.From(overview, state.Scope, text)", settings);
+    [Fact]
+    public void EveryNativeSettingsListDrawsTheSharedSettingsByLanguage()
+    {
+        Assert.Contains("LanguageSettingsView.From(overview, state.Scope, text)",
+            Read("src/SentenceStudio.Native.iOS/Views/Settings/LanguageSettingsSections.cs"));
         Assert.Contains(".. LanguageSettingsSections.Build(_controller),",
             Read("src/SentenceStudio.Native.iOS/App/AppRootComponent.cs"));
+        Assert.Contains("LanguageSettingsView.From(overview, state.Scope, Localize)",
+            Read("src/SentenceStudio.Native.Android/AndroidSliceShell.LanguageSettings.Compose.cs"));
+        Assert.Contains("foreach (var card in LanguageSettingsCards(palette))",
+            Read("src/SentenceStudio.Native.Android/AndroidSliceShell.SettingsPages.Compose.cs"));
     }
 
     [Theory]

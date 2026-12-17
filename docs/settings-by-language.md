@@ -167,6 +167,18 @@ above its pages (`Views/Settings/LanguageSettingsSections.cs`): a segmented pick
 for the settings, and a row per language with its level in All languages. Each control saves as
 it changes, one change at a time.
 
+The Android Settings list shows the same above its profile row
+(`AndroidSliceShell.LanguageSettings.Compose.cs`, wired in `AndroidSliceShell.LanguageSettings.cs`):
+Material 3 cards with a segmented row for the picker, a menu for each setting and a button per
+language in All languages. Where the row would cut a label it is a menu instead
+(`NativeAdaptiveLayout.SegmentLabelsFit`: five choices or more, the 360 dp list pane of a
+tablet, larger text; English "All languages" fits a 411 dp phone at the default text size and
+not a 393 dp one). The saving line and the error sit under the control they are about. The controls carry
+the IDs of `NativeLanguageSettingsAccess`; a segment is `native.settings.language.scope.all` or
+`.scope.<language>`, a menu choice `<control>.option.<n>`. A confirmed Sync now in Settings reads
+the settings again. The Android Study header has no language switch yet, so the studied language
+changes on the Profile page, whose save applies the app language and reads the settings again.
+
 - A language's own value, and a level, is a row written on the device, which syncs.
 - The value for all languages is a profile column, and native profile sync is download-only, so
   it goes to the server first, alone (`PUT /api/v1/profile/me/study-settings`, below), and the
@@ -175,8 +187,9 @@ it changes, one change at a time.
   device, it says so (`NativeProfile_SaveLocalFailed`) and the next download brings it.
 - A change that moves `InterfaceCulture` is applied at once, as is a switch of the study
   language in the Study header.
-- The iOS Profile page no longer has Display Language, Session Duration or Target CEFR Level,
-  and a Profile save (the Study header's language switch is one) does not send them.
+- The iOS and Android Profile pages no longer have Display Language, Session Duration or Target
+  CEFR Level, and a Profile save (the iOS Study header's language switch is one) does not send
+  them. Android was the last reader of their six `Profile_*` strings, which are removed.
 
 ### The profile API
 
@@ -238,9 +251,9 @@ Sam reads and writes the same values, for the language being studied, by the sig
 
 ## Still to do
 
-1. The Android Settings screen, whose Profile page still edits the three profile columns (it
-   reuses `LanguageSettingsCoordinator` and `LanguageSettingsView`).
-2. **Quiz and voice settings** move from device storage into rows, with rows for all languages.
+1. **Quiz and voice settings** move from device storage into rows, with rows for all languages.
+2. A language switch in the Android Study header, as iOS has (today the Profile page's target
+   language).
 
 ## Checks run
 
@@ -293,3 +306,18 @@ Sam reads and writes the same values, for the language being studied, by the sig
   the Study header's language; the session length for all languages on the server's profile
   row; the save failing with the API stopped and the stored value staying; a Profile name save
   keeping the session length; dark, light, an accessibility text size and Korean.
+- The Android Settings list on the session emulator (411 dp wide, Debug build, an isolated
+  stack, two study languages), driven by test tag: the picker and its hint; Korean at TOPIK 4
+  with a goal; Korean's own session length, "Only for Korean" and its reset; Spanish on the
+  shared value with CEFR levels and the fixed app language with its reason; the levels and the
+  "Korean uses its own setting" note in All languages; values kept across an app restart;
+  Korean's app language switching the whole app to Korean and its reset switching it back, the
+  app opening in Korean after a restart, and the Profile page's target language (Spanish, then
+  Korean) moving it; the session length for all languages on the server's profile row; in
+  airplane mode the saving line, then the error, the stored value kept and the server
+  unchanged, while a language's goal still saved on the device; a Profile name save keeping the
+  display language and session length; dark, light, 150% text (the picker as a menu in English,
+  segments in Korean) and Korean; roles, names and checked state read from the system
+  accessibility tree. Not run on a device: one study language (no picker), the tablet's two
+  panes, TalkBack itself. The Release build (R8) compiles and opens its sign-in screen; it
+  refuses the stack's HTTP API, so Settings was not reached in Release.

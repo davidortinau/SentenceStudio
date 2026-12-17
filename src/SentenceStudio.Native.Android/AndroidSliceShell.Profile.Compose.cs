@@ -1,7 +1,5 @@
-using System.Globalization;
 using AndroidX.Compose;
 using AndroidX.Compose.UI.Text.Input;
-using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Profile;
 using ComposeButton = AndroidX.Compose.Button;
 
@@ -87,36 +85,21 @@ internal sealed partial class AndroidSliceShell
                 value => ProfileEdit(profile.SetNativeLanguage(value)), editable, palette),
             MoreDropdown("profile.target", "native.profile.language.target",
                 Localize("Profile_TargetLanguage"), languages, draft.TargetLanguage,
-                value => ProfileEdit(profile.SetTargetLanguage(value)), editable, palette),
-            MoreDropdown("profile.display", "native.profile.language.display",
-                Localize("Profile_DisplayLanguage"),
-                [
-                    ("English", Localize("Profile_DisplayLanguage_English")),
-                    ("Korean", Localize("Profile_DisplayLanguage_Korean")),
-                    (LearnerProfileOptions.DisplayLanguageSameAsTarget,
-                        Localize("Profile_DisplayLanguage_SameAsTarget")),
-                ], draft.DisplayLanguage,
-                value => ProfileEdit(profile.SetDisplayLanguage(value)), editable, palette)));
-
-        viewport.Add(Card(palette, "native.profile.preferences",
-            ProfileHeading(Localize("Profile_LearningPreferences"), palette),
-            ProfileChoices(Localize("Profile_SessionDuration"),
-                NativeOnboardingOptions.SessionMinutes, draft.PreferredSessionMinutes,
-                minute => minute.ToString(CultureInfo.CurrentCulture),
-                minute => $"native.profile.minutes.{minute}",
-                minute => ProfileEdit(profile.SetSessionMinutes(minute)), palette, editable),
-            ProfileChoices(Localize("Profile_TargetCEFRLevel"),
-                NativeOnboardingOptions.CefrLevels, draft.TargetCefrLevel,
-                level => level, level => $"native.profile.level.{level}",
-                level => ProfileEdit(profile.SetTargetCefrLevel(level)), palette, editable)));
+                value => ProfileEdit(profile.SetTargetLanguage(value)), editable, palette)));
+        // The app language, the session length and the level are Settings by language, on the
+        // Settings list. Save still sends them as stored: the profile API takes them with every save.
 
         viewport.Add(Action(Localize("Profile_SaveProfile"), "native.profile.save",
             () => RunMore(async () =>
             {
-                // Beside the list the profile row stays in view: it follows the save.
+                // Beside the list the profile row and the settings by language stay in view:
+                // they follow the save (another target language is another studied language).
                 if (await profile.SaveAsync(_lifetime.Token))
+                {
                     await RefreshProfileSummaryAsync();
-            }), enabled: state.CanSave));
+                    Publish(OpenLanguageSettings);
+                }
+            }), enabled: state.CanSave && !IsLanguageSettingSaving));
         if (ProfileSaveMessage(state, palette) is { } saveStatus)
             viewport.Add(saveStatus);
 
@@ -199,70 +182,6 @@ internal sealed partial class AndroidSliceShell
             Placeholder = new Text(placeholder),
             VisualTransformation = new PasswordVisualTransformation('•'),
         };
-
-    /// <summary>Source button group: the selected option is primary, the rest secondary; phones stack.</summary>
-    private ComposableNode ProfileChoices<T>(string label, IReadOnlyList<T> options, T selected,
-        Func<T, string> display, Func<T, string> tag, Action<T> changed,
-        AndroidVisualPalette palette, bool enabled) where T : notnull
-    {
-        var phone = WindowWidthDp < 768;
-        var buttons = new List<ComposableNode>();
-        foreach (var option in options)
-        {
-            var value = option;
-            var isSelected = EqualityComparer<T>.Default.Equals(selected, value);
-            var text = display(value);
-            var modifier = (phone ? Modifier.FillMaxWidth() : Modifier.Weight(1f))
-                .HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .TestTag(tag(value))
-                .Semantics(semantics =>
-                {
-                    semantics.ContentDescription($"{label}: {text}");
-                    semantics.Selected(isSelected);
-                });
-            if (isSelected)
-            {
-                var primary = new ComposeButton(() => changed(value), enabled: enabled)
-                {
-                    Modifier = modifier,
-                    Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-                };
-                primary.Add(new Text(text));
-                buttons.Add(primary);
-            }
-            else
-            {
-                var secondary = new OutlinedButton(() => changed(value), enabled: enabled)
-                {
-                    Modifier = modifier,
-                    Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-                };
-                secondary.Add(new Text(text));
-                buttons.Add(secondary);
-            }
-        }
-        ComposableNode group;
-        if (phone)
-        {
-            var column = new Column(Arrangement.SpacedBy(8)) { Modifier.FillMaxWidth() };
-            foreach (var button in buttons)
-                column.Add(button);
-            group = column;
-        }
-        else
-        {
-            var row = new Row(Arrangement.SpacedBy(8)) { Modifier.FillMaxWidth() };
-            foreach (var button in buttons)
-                row.Add(button);
-            group = row;
-        }
-        return new Column(Arrangement.SpacedBy(6))
-        {
-            Modifier.FillMaxWidth(),
-            Caption(label, palette),
-            group,
-        };
-    }
 
     private ComposableNode ProfileDangerCard(ProfileCoordinator profile, AndroidVisualPalette palette)
     {

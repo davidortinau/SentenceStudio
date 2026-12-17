@@ -300,9 +300,10 @@ internal sealed partial class AndroidSliceShell
     // ---- Settings ----
 
     /// <summary>
-    /// Every Settings visit reads the profile row and what Sam remembers again. The owner's
-    /// settings stay open between visits (an unsaved quiz edit survives a tab switch) while
-    /// their owner is current; a refused open or an owner change is tried again next visit.
+    /// Every Settings visit reads the profile row, the settings by language and what Sam
+    /// remembers again. The owner's settings stay open between visits (an unsaved quiz edit
+    /// survives a tab switch) while their owner is current; a refused open or an owner change
+    /// is tried again next visit.
     /// </summary>
     private void OpenSettingsTab()
     {
@@ -310,6 +311,7 @@ internal sealed partial class AndroidSliceShell
             return;
         _ = RefreshProfileSummaryAsync();
         OpenSamSettings();
+        OpenLanguageSettings();
         var owner = MoreOwner();
         OpenLearningMode(owner);
         if (_settings is { } current)
