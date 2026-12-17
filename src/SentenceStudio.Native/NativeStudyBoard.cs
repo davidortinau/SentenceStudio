@@ -212,18 +212,7 @@ public static class NativeStudyBoard
     /// </summary>
     public static ImmutableArray<string> Languages(
         string? current, string? profileLanguages, IEnumerable<string> resourceLanguages)
-    {
-        var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrWhiteSpace(current))
-            wanted.Add(current.Trim());
-        foreach (var language in (profileLanguages ?? string.Empty).Split(',',
-                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            wanted.Add(language);
-        foreach (var language in resourceLanguages)
-            if (!string.IsNullOrWhiteSpace(language))
-                wanted.Add(language.Trim());
-        return [.. NativeOnboardingOptions.TargetLanguages.Where(wanted.Contains)];
-    }
+        => [.. LearnerProfileOptions.StudyLanguages(current, profileLanguages, resourceLanguages)];
 
     /// <summary>
     /// The resource key of a study language's name in the display language ("한국어" in

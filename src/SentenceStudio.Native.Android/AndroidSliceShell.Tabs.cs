@@ -367,6 +367,8 @@ internal sealed partial class AndroidSliceShell
         try
         {
             var profile = await Task.Run(() => repository.GetByIdAsync(owner, _lifetime.Token));
+            var languageSettings = profile is null ? null
+                : await Task.Run(() => repository.GetLanguageSettingsAsync(owner, _lifetime.Token));
             (string, string, string)? summary = profile is null ? null
                 : (profile.Name ?? string.Empty, profile.NativeLanguage ?? string.Empty,
                     profile.TargetLanguage ?? string.Empty);
@@ -376,7 +378,7 @@ internal sealed partial class AndroidSliceShell
                 if (request == _profileSummaryRequest && Auth.UserId == owner && HasDashboardOwner(owner))
                 {
                     _profileSummary = summary;
-                    LocaleProfileApplication.ApplyLocaleFromProfile(profile);
+                    LocaleProfileApplication.ApplyLocaleFromProfile(profile, settings: languageSettings);
                 }
             });
         }

@@ -63,6 +63,28 @@ public static class LearnerProfileOptions
     }
 
     /// <summary>
+    /// The languages a learner studies, in the app's own order: the one being studied now, the
+    /// profile's other target languages (comma-separated) and the languages the learner has
+    /// content in, each only when the app supports it. The Study header's switcher and Settings
+    /// both offer these.
+    /// </summary>
+    public static IReadOnlyList<string> StudyLanguages(
+        string? current, string? profileLanguages, IEnumerable<string?> contentLanguages)
+    {
+        ArgumentNullException.ThrowIfNull(contentLanguages);
+        var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(current))
+            wanted.Add(current.Trim());
+        foreach (var language in (profileLanguages ?? string.Empty).Split(',',
+                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            wanted.Add(language);
+        foreach (var language in contentLanguages)
+            if (!string.IsNullOrWhiteSpace(language))
+                wanted.Add(language.Trim());
+        return TargetLanguages.Where(wanted.Contains).ToArray();
+    }
+
+    /// <summary>
     /// The stored display language that makes the interface follow the target language
     /// ("Same as target language").
     /// </summary>

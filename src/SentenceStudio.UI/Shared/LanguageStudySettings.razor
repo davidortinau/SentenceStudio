@@ -1,0 +1,311 @@
+@* Settings by language (docs/settings-by-language.md): session length and app language have one
+   value for all languages that any language can replace with its own; a level belongs to one
+   language. Each control saves as it changes. *@
+@using System.Globalization
+@using SentenceStudio.Contracts.Profiles
+@inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
+@inject UserProfileRepository ProfileRepo
+@inject SentenceStudio.Abstractions.IPreferencesService Preferences
+@inject DisplayCultureApplier Culture
+@inject ToastService Toast
+@inject ILogger<LanguageStudySettings> Logger
+
+<div class="card card-ss p-4 mb-3" data-testid="language-settings">
+    <h5 class="ss-title3 mb-3">@Localize["Profile_LearningPreferences"]</h5>
+
+    @if (loadFailed)
+    {
+        <div class="alert alert-danger mb-0" role="alert" data-testid="language-settings-load-failed">
+            @Localize["LanguageSettings_LoadFailed"]
+        </div>
+    }
+    else if (overview is not null)
+    {
+        <fieldset class="mb-0" disabled="@isSaving">
+            @if (ShowPicker)
+            {
+                <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="@Localize["LanguageSettings_ScopeLabel"]">
+                    <button type="button" data-testid="language-settings-scope-all" aria-pressed="@Pressed(scope is null)"
+                            class="btn @(scope is null ? "btn-ss-primary" : "btn-ss-secondary")"
+                            @onclick="() => SelectScope(null)">
+                        @Localize["LanguageSettings_AllLanguages"]
+                    </button>
+                    @foreach (var language in overview.Languages)
+                    {
+                        var option = language;
+                        <button type="button" data-testid="@($"language-settings-scope-{Slug(option)}")"
+                                aria-pressed="@Pressed(scope == option)"
+                                class="btn @(scope == option ? "btn-ss-primary" : "btn-ss-secondary")"
+                                @onclick="() => SelectScope(option)">
+                            @Localize.LanguageName(option)
+                        </button>
+                    }
+                </div>
+                <p class="ss-caption1 text-secondary-ss mb-3" data-testid="language-settings-scope-hint">
+                    @(scope is null
+                        ? Localize["LanguageSettings_ScopeHintAll"]
+                        : Localize.Get("LanguageSettings_ScopeHintLanguage", Localize.LanguageName(scope)))
+                </p>
+            }
+
+            @if (scope is null)
+            {
+                @if (overview.Languages.Count > 0)
+                {
+                    <h6 class="ss-body2 text-secondary-ss mb-2">@Localize["LanguageSettings_EachLanguage"]</h6>
+                    <div class="list-group mb-1">
+                        @foreach (var language in overview.Languages)
+                        {
+                            var option = language;
+                            <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                                    data-testid="@($"language-settings-language-{Slug(option)}")"
+                                    @onclick="() => SelectScope(option)">
+                                <span>@Localize.LanguageName(option)</span>
+                                <span class="text-secondary-ss">@LevelTitle(overview.For(option).CurrentLevel, option)</span>
+                            </button>
+                        }
+                    </div>
+                    <p class="ss-caption1 text-secondary-ss mb-3">@Localize["LanguageSettings_EachLanguageFooter"]</p>
+                }
+            }
+            else
+            {
+                var settings = overview.For(scope);
+                <div class="mb-3">
+                    <label class="form-label ss-body2 text-secondary-ss" for="language-settings-current-level">@Localize["LanguageSettings_CurrentLevel"]</label>
+                    <select id="language-settings-current-level" data-testid="language-settings-current-level"
+                            class="form-select form-control-ss" value="@Stored(settings.CurrentLevel, scope)"
+                            @onchange="e => SetLevelAsync(LearnerSettings.CurrentLevel, e.Value?.ToString())">
+                        <option value="">@Localize["LanguageSettings_LevelNotSet"]</option>
+                        @foreach (var level in LanguageLevelScales.LevelsFor(scope))
+                        {
+                            <option value="@level.Stored">@LevelTitle(level, scope)</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label ss-body2 text-secondary-ss" for="language-settings-goal-level">@Localize["LanguageSettings_GoalLevel"]</label>
+                    <select id="language-settings-goal-level" data-testid="language-settings-goal-level"
+                            class="form-select form-control-ss" value="@Stored(settings.GoalLevel, scope)"
+                            @onchange="e => SetLevelAsync(LearnerSettings.GoalLevel, e.Value?.ToString())">
+                        <option value="">@Localize["LanguageSettings_GoalNone"]</option>
+                        @foreach (var level in LanguageLevelScales.LevelsFor(scope))
+                        {
+                            <option value="@level.Stored">@LevelTitle(level, scope)</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            @{
+                var minutes = scope is null ? overview.ProfileSessionMinutes : overview.For(scope).SessionMinutes;
+                var minutesAreOwn = scope is not null && overview.For(scope).SessionMinutesIsOwn;
+            }
+            <div class="mb-3">
+                <label class="form-label ss-body2 text-secondary-ss" for="language-settings-session-length">@Localize["LanguageSettings_SessionLength"]</label>
+                <select id="language-settings-session-length" data-testid="language-settings-session-length"
+                        class="form-select form-control-ss" value="@minutes.ToString(CultureInfo.InvariantCulture)"
+                        @onchange="e => SetMinutesAsync(e.Value?.ToString())">
+                    @foreach (var option in MinuteOptions(minutes))
+                    {
+                        <option value="@option.ToString(CultureInfo.InvariantCulture)">@Localize.Get("LanguageSettings_Minutes", option)</option>
+                    }
+                </select>
+                @if (minutesAreOwn)
+                {
+                    @OwnMarker(LearnerSettings.SessionMinutes, "LanguageSettings_SessionLength", "session-length")
+                }
+                else if (scope is null)
+                {
+                    @OwnNote(LearnerSettings.SessionMinutes, "session-length")
+                }
+            </div>
+
+            @{
+                var display = scope is null ? overview.AllLanguagesDisplayChoice : overview.For(scope).DisplayLanguage;
+                var displayIsOwn = scope is not null && overview.For(scope).DisplayLanguageIsOwn;
+                var translated = scope is null || LearnerSettingsOverview.AppIsTranslatedInto(scope);
+            }
+            <div class="mb-0" role="radiogroup" aria-labelledby="language-settings-app-language-label">
+                <div class="form-label ss-body2 text-secondary-ss" id="language-settings-app-language-label">@Localize["LanguageSettings_AppLanguage"]</div>
+                @if (translated)
+                {
+                    @foreach (var choice in new[] { LearnerSettings.DisplayNative, LearnerSettings.DisplayTarget })
+                    {
+                        var option = choice;
+                        var id = $"language-settings-app-language-{option}";
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="radio" name="language-settings-app-language" id="@id"
+                                   data-testid="@id" checked="@(display == option)" @onchange="() => SetDisplayAsync(option)" />
+                            <label class="form-check-label ss-body1" for="@id">@DisplayTitle(option)</label>
+                        </div>
+                    }
+                    @if (displayIsOwn)
+                    {
+                        @OwnMarker(LearnerSettings.DisplayLanguage, "LanguageSettings_AppLanguage", "app-language")
+                    }
+                    else if (scope is null)
+                    {
+                        @OwnNote(LearnerSettings.DisplayLanguage, "app-language")
+                        <p class="ss-caption1 text-secondary-ss mb-0">@Localize["LanguageSettings_AppLanguageFooter"]</p>
+                    }
+                }
+                else
+                {
+                    <div class="ss-body1" data-testid="language-settings-app-language-fixed">@DisplayTitle(LearnerSettings.DisplayNative)</div>
+                    <p class="ss-caption1 text-secondary-ss mb-0">
+                        @Localize.Get("LanguageSettings_AppLanguageNotTranslated", Localize.LanguageName(scope!))
+                    </p>
+                }
+            </div>
+        </fieldset>
+    }
+</div>
+
+@code {
+    private LearnerSettingsOverview? overview;
+    // The study language being edited; null is All languages.
+    private string? scope;
+    private bool loadFailed;
+    private bool isSaving;
+
+    private string Owner => Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+
+    private bool ShowPicker => overview is { Languages.Count: > 1 };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        // A learner with one language edits that language; the picker is for two or more.
+        if (overview is { Languages.Count: 1 })
+            scope = overview.Languages[0];
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            overview = await ProfileRepo.GetLanguageSettingsAsync(Owner);
+            loadFailed = overview is null;
+            if (scope is not null && overview?.Languages.Contains(scope) != true)
+                scope = null;
+        }
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        {
+            Logger.LogError(ex, "The per-language settings could not be read.");
+            loadFailed = true;
+        }
+    }
+
+    private void SelectScope(string? language) => scope = language;
+
+    // A language's own value: always with two or more languages, and with one language only
+    // while it already has one. Otherwise the value for all languages, which every client reads.
+    private bool WritesOwn(bool isOwn) => ShowPicker || isOwn;
+
+    private Task SetLevelAsync(string name, string? stored) =>
+        SaveAsync(() => ProfileRepo.SetLanguageSettingAsync(Owner, scope, name, string.IsNullOrEmpty(stored) ? null : stored));
+
+    private Task SetMinutesAsync(string? value)
+    {
+        if (overview is null || LearnerSettings.ParseMinutes(value) is not { } minutes)
+            return Task.CompletedTask;
+        return SaveAsync(() => scope is not null && WritesOwn(overview.For(scope).SessionMinutesIsOwn)
+            ? ProfileRepo.SetLanguageSettingAsync(Owner, scope, LearnerSettings.SessionMinutes, value)
+            : SaveProfileMinutesAsync(minutes));
+    }
+
+    // The profile save reports whether a row changed; an unchanged value is no failure.
+    private async Task<bool> SaveProfileMinutesAsync(int minutes) =>
+        await ProfileRepo.SavePreferredSessionMinutesAsync(Owner, minutes)
+        || (await ProfileRepo.GetLanguageSettingsAsync(Owner))?.ProfileSessionMinutes == minutes;
+
+    private Task SetDisplayAsync(string choice)
+    {
+        if (overview is null)
+            return Task.CompletedTask;
+        return SaveAsync(() => scope is not null && WritesOwn(overview.For(scope).DisplayLanguageIsOwn)
+            ? ProfileRepo.SetLanguageSettingAsync(Owner, scope, LearnerSettings.DisplayLanguage, choice)
+            : ProfileRepo.SaveDisplayLanguageAsync(Owner, overview.ProfileDisplayLanguageFor(choice)));
+    }
+
+    private Task ResetAsync(string name) =>
+        SaveAsync(() => ProfileRepo.SetLanguageSettingAsync(Owner, scope, name, null));
+
+    private async Task SaveAsync(Func<Task<bool>> save)
+    {
+        if (isSaving)
+            return;
+        isSaving = true;
+        try
+        {
+            if (!await save())
+                Toast.ShowError(Localize["LanguageSettings_SaveFailed"]);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        {
+            Logger.LogError(ex, "A per-language setting could not be saved.");
+            Toast.ShowError(Localize["LanguageSettings_SaveFailed"]);
+            await LoadAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+        // The app language follows the language being studied; a change to it shows at once.
+        if (overview is not null && overview.InterfaceCulture != Localize.Culture.TwoLetterISOLanguageName)
+            Culture.Apply(overview.InterfaceCulture, "/settings");
+    }
+
+    private string LevelTitle(LanguageLevel? level, string language) =>
+        LanguageLevelScales.ShownFor(level, language) is { } shown
+            ? shown.Scale == LanguageLevelScales.Topik
+                ? Localize.Get("LanguageSettings_TopikLevel", shown.Level)
+                : shown.Level
+            : Localize["LanguageSettings_LevelNotSet"];
+
+    // The select's value: the stored level on the language's own scale, or none.
+    private static string Stored(LanguageLevel? level, string language) =>
+        LanguageLevelScales.ShownFor(level, language)?.Stored ?? string.Empty;
+
+    private string DisplayTitle(string choice)
+    {
+        if (choice == LearnerSettings.DisplayTarget)
+            return scope is null ? Localize["LanguageSettings_AppLanguageStudied"] : Localize.LanguageName(scope);
+        var native = overview?.NativeLanguage;
+        return Localize.LanguageName(LearnerSettingsOverview.AppIsTranslatedInto(native) ? native!.Trim() : "English");
+    }
+
+    // The listed lengths, and the stored one when it is not among them.
+    private static IEnumerable<int> MinuteOptions(int stored) =>
+        LearnerProfileOptions.SessionMinutes.Contains(stored)
+            ? LearnerProfileOptions.SessionMinutes
+            : LearnerProfileOptions.SessionMinutes.Append(stored).Order();
+
+    private RenderFragment OwnMarker(string name, string labelKey, string testId) => @<div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+        <span class="ss-caption1 fw-semibold" data-testid="@($"language-settings-{testId}-own")">
+            @Localize.Get("LanguageSettings_OnlyFor", Localize.LanguageName(scope!))
+        </span>
+        <button type="button" class="btn btn-link btn-sm p-0" data-testid="@($"language-settings-{testId}-reset")"
+                aria-label="@Localize.Get("LanguageSettings_ResetAccessibility", Localize[labelKey])"
+                @onclick="() => ResetAsync(name)">
+            @Localize["LanguageSettings_ResetToAll"]
+        </button>
+    </div>;
+
+    private RenderFragment OwnNote(string name, string testId) => __builder =>
+    {
+        var own = overview!.Languages.Where(language => overview.Own.Own(language, name) is not null)
+            .Select(Localize.LanguageName).ToArray();
+        if (own.Length == 0)
+            return;
+        <p class="ss-caption1 text-secondary-ss mb-1" data-testid="@($"language-settings-{testId}-note")">
+            @Localize.Get(own.Length == 1 ? "LanguageSettings_UsesOwnOne" : "LanguageSettings_UsesOwnMany", string.Join(", ", own))
+        </p>
+    };
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private static string Slug(string language) => language.ToLowerInvariant().Replace(' ', '-');
+}

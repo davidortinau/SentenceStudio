@@ -8392,4 +8392,76 @@
   <data name="Vocabulary_OrphansAssignFailed" xml:space="preserve">
     <value>고아 단어를 '{0}'에 할당하지 못했습니다. 아직 할당되지 않은 상태입니다.</value>
   </data>
+  <data name="LanguageSettings_ScopeLabel" xml:space="preserve">
+    <value>설정 대상</value>
+  </data>
+  <data name="LanguageSettings_AllLanguages" xml:space="preserve">
+    <value>모든 언어</value>
+  </data>
+  <data name="LanguageSettings_ScopeHintAll" xml:space="preserve">
+    <value>자체 설정이 있는 언어를 제외한 모든 언어에 적용됩니다.</value>
+  </data>
+  <data name="LanguageSettings_ScopeHintLanguage" xml:space="preserve">
+    <value>여기서 바꾼 내용은 {0}에만 적용됩니다.</value>
+  </data>
+  <data name="LanguageSettings_EachLanguage" xml:space="preserve">
+    <value>언어별 설정</value>
+  </data>
+  <data name="LanguageSettings_EachLanguageFooter" xml:space="preserve">
+    <value>레벨은 언어마다 따로 설정합니다.</value>
+  </data>
+  <data name="LanguageSettings_SessionLength" xml:space="preserve">
+    <value>학습 시간</value>
+  </data>
+  <data name="LanguageSettings_Minutes" xml:space="preserve">
+    <value>{0}분</value>
+  </data>
+  <data name="LanguageSettings_AppLanguage" xml:space="preserve">
+    <value>앱 언어</value>
+  </data>
+  <data name="LanguageSettings_AppLanguageStudied" xml:space="preserve">
+    <value>학습 중인 언어</value>
+  </data>
+  <data name="LanguageSettings_AppLanguageFooter" xml:space="preserve">
+    <value>앱에 번역이 있는 학습 언어만 앱 언어로 표시됩니다.</value>
+  </data>
+  <data name="LanguageSettings_AppLanguageNotTranslated" xml:space="preserve">
+    <value>앱에 아직 {0} 번역이 없습니다.</value>
+  </data>
+  <data name="LanguageSettings_CurrentLevel" xml:space="preserve">
+    <value>현재 레벨</value>
+  </data>
+  <data name="LanguageSettings_GoalLevel" xml:space="preserve">
+    <value>목표</value>
+  </data>
+  <data name="LanguageSettings_LevelNotSet" xml:space="preserve">
+    <value>설정 안 함</value>
+  </data>
+  <data name="LanguageSettings_GoalNone" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="LanguageSettings_TopikLevel" xml:space="preserve">
+    <value>TOPIK {0}급</value>
+  </data>
+  <data name="LanguageSettings_OnlyFor" xml:space="preserve">
+    <value>{0}에만 적용</value>
+  </data>
+  <data name="LanguageSettings_ResetToAll" xml:space="preserve">
+    <value>모든 언어 설정으로 되돌리기</value>
+  </data>
+  <data name="LanguageSettings_ResetAccessibility" xml:space="preserve">
+    <value>{0}: 모든 언어 설정으로 되돌리기</value>
+  </data>
+  <data name="LanguageSettings_UsesOwnOne" xml:space="preserve">
+    <value>{0}에는 자체 설정이 적용됩니다.</value>
+  </data>
+  <data name="LanguageSettings_UsesOwnMany" xml:space="preserve">
+    <value>{0}에는 자체 설정이 적용됩니다.</value>
+  </data>
+  <data name="LanguageSettings_SaveFailed" xml:space="preserve">
+    <value>설정을 저장하지 못했습니다. 다시 시도하세요.</value>
+  </data>
+  <data name="LanguageSettings_LoadFailed" xml:space="preserve">
+    <value>설정을 불러오지 못했습니다. 다시 시도하세요.</value>
+  </data>
 </root>

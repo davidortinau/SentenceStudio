@@ -60,7 +60,8 @@ public sealed class LocalizationInitializer : IMauiInitializeService
                     activeId, profile.Id);
             }
 
-            LocaleProfileApplication.ApplyLocaleFromProfile(profile, logger);
+            var settings = Task.Run(async () => await repo.GetLanguageSettingsAsync(profile.Id)).GetAwaiter().GetResult();
+            LocaleProfileApplication.ApplyLocaleFromProfile(profile, logger, settings);
         }
         catch (Exception ex)
         {

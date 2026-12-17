@@ -46,17 +46,46 @@ public partial class UserProfileRepository
             return null;
 
         var studied = LearnerProfileOptions.NormalizeLanguage(profile.TargetLanguage);
-        var languages = (profile.TargetLanguages ?? string.Empty)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Append(studied)
-            .Select(LearnerProfileOptions.NormalizeLanguage)
-            .OfType<string>()
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
+        var languages = LearnerProfileOptions.StudyLanguages(
+            studied, profile.TargetLanguages,
+            await TargetLanguageScope.ContentLanguagesAsync(db, owner, cancellationToken));
         return new LearnerSettingsOverview(
             profile.NativeLanguage, studied, languages, profile.DisplayLanguage,
             profile.PreferredSessionMinutes,
             await LearnerSettingStore.LoadAsync(db, owner, logger, cancellationToken));
+    }
+
+    /// <summary>
+    /// Saves the app language for all languages alone (the profile's display language, a
+    /// single-column update) and starts a sync. False for an absent owner, an owner with no
+    /// profile or a value the profile does not list.
+    /// </summary>
+    public async Task<bool> SaveDisplayLanguageAsync(
+        string? owner, string displayLanguage, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(owner) || !LearnerProfileOptions.DisplayLanguages.Contains(displayLanguage))
+        {
+            _logger.LogWarning("The app language was not saved: no owner, or not a listed display language.");
+            return false;
+        }
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var profile = await db.UserProfiles.FirstOrDefaultAsync(row => row.Id == owner, cancellationToken);
+            if (profile is null)
+            {
+                _logger.LogWarning("The app language was not saved: the owner has no profile.");
+                return false;
+            }
+            if (profile.DisplayLanguage == displayLanguage)
+                return true;
+            profile.DisplayLanguage = displayLanguage;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        if (_syncService is { } sync)
+            sync.TriggerSyncAsync().Observe(error =>
+                _logger.LogWarning(error, "The sync after an app language change failed."));
+        return true;
     }
 
     /// <summary>

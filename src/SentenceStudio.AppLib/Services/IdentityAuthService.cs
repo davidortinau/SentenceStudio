@@ -991,7 +991,8 @@ public sealed partial class IdentityAuthService : IAuthService
         try
         {
             var profile = await _userProfileRepo.GetAsync();
-            LocaleProfileApplication.ApplyLocaleFromProfile(profile, _logger);
+            LocaleProfileApplication.ApplyLocaleFromProfile(profile, _logger,
+                profile is null ? null : await _userProfileRepo.GetLanguageSettingsAsync(profile.Id));
         }
         catch (Exception ex)
         {

@@ -8608,6 +8608,222 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to All languages.
+        /// </summary>
+        internal static string LanguageSettings_AllLanguages {
+            get {
+                return ResourceManager.GetString("LanguageSettings_AllLanguages", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to App language.
+        /// </summary>
+        internal static string LanguageSettings_AppLanguage {
+            get {
+                return ResourceManager.GetString("LanguageSettings_AppLanguage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The app shows a studied language only where it has that translation..
+        /// </summary>
+        internal static string LanguageSettings_AppLanguageFooter {
+            get {
+                return ResourceManager.GetString("LanguageSettings_AppLanguageFooter", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The app is not translated into {0} yet..
+        /// </summary>
+        internal static string LanguageSettings_AppLanguageNotTranslated {
+            get {
+                return ResourceManager.GetString("LanguageSettings_AppLanguageNotTranslated", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Language I study.
+        /// </summary>
+        internal static string LanguageSettings_AppLanguageStudied {
+            get {
+                return ResourceManager.GetString("LanguageSettings_AppLanguageStudied", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Current level.
+        /// </summary>
+        internal static string LanguageSettings_CurrentLevel {
+            get {
+                return ResourceManager.GetString("LanguageSettings_CurrentLevel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Each language.
+        /// </summary>
+        internal static string LanguageSettings_EachLanguage {
+            get {
+                return ResourceManager.GetString("LanguageSettings_EachLanguage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A level is always set for one language..
+        /// </summary>
+        internal static string LanguageSettings_EachLanguageFooter {
+            get {
+                return ResourceManager.GetString("LanguageSettings_EachLanguageFooter", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Goal.
+        /// </summary>
+        internal static string LanguageSettings_GoalLevel {
+            get {
+                return ResourceManager.GetString("LanguageSettings_GoalLevel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to None.
+        /// </summary>
+        internal static string LanguageSettings_GoalNone {
+            get {
+                return ResourceManager.GetString("LanguageSettings_GoalNone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not set.
+        /// </summary>
+        internal static string LanguageSettings_LevelNotSet {
+            get {
+                return ResourceManager.GetString("LanguageSettings_LevelNotSet", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The settings could not be read. Try again..
+        /// </summary>
+        internal static string LanguageSettings_LoadFailed {
+            get {
+                return ResourceManager.GetString("LanguageSettings_LoadFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} min.
+        /// </summary>
+        internal static string LanguageSettings_Minutes {
+            get {
+                return ResourceManager.GetString("LanguageSettings_Minutes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Only for {0}.
+        /// </summary>
+        internal static string LanguageSettings_OnlyFor {
+            get {
+                return ResourceManager.GetString("LanguageSettings_OnlyFor", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reset {0} to the All languages setting.
+        /// </summary>
+        internal static string LanguageSettings_ResetAccessibility {
+            get {
+                return ResourceManager.GetString("LanguageSettings_ResetAccessibility", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reset to All languages.
+        /// </summary>
+        internal static string LanguageSettings_ResetToAll {
+            get {
+                return ResourceManager.GetString("LanguageSettings_ResetToAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The setting could not be saved. Try again..
+        /// </summary>
+        internal static string LanguageSettings_SaveFailed {
+            get {
+                return ResourceManager.GetString("LanguageSettings_SaveFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Applies to every language, unless a language has its own setting..
+        /// </summary>
+        internal static string LanguageSettings_ScopeHintAll {
+            get {
+                return ResourceManager.GetString("LanguageSettings_ScopeHintAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Changes here apply to {0} only..
+        /// </summary>
+        internal static string LanguageSettings_ScopeHintLanguage {
+            get {
+                return ResourceManager.GetString("LanguageSettings_ScopeHintLanguage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Settings for.
+        /// </summary>
+        internal static string LanguageSettings_ScopeLabel {
+            get {
+                return ResourceManager.GetString("LanguageSettings_ScopeLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Session length.
+        /// </summary>
+        internal static string LanguageSettings_SessionLength {
+            get {
+                return ResourceManager.GetString("LanguageSettings_SessionLength", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to TOPIK {0}.
+        /// </summary>
+        internal static string LanguageSettings_TopikLevel {
+            get {
+                return ResourceManager.GetString("LanguageSettings_TopikLevel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} use their own setting..
+        /// </summary>
+        internal static string LanguageSettings_UsesOwnMany {
+            get {
+                return ResourceManager.GetString("LanguageSettings_UsesOwnMany", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} uses its own setting..
+        /// </summary>
+        internal static string LanguageSettings_UsesOwnOne {
+            get {
+                return ResourceManager.GetString("LanguageSettings_UsesOwnOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Learning.
         /// </summary>
         internal static string Learning {

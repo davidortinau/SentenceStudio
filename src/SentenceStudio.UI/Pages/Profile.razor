@@ -7,6 +7,7 @@
 @inject ToastService Toast
 @inject IJSRuntime JS
 @inject IAppState AppState
+@inject DisplayCultureApplier Culture
 
 <PageHeader Title="@Localize["Profile_PageTitle"]" />
 
@@ -57,45 +58,6 @@ else
             </select>
         </div>
 
-        <div class="mb-3">
-            <label for="profile-display-language" class="form-label ss-body2 text-secondary-ss">@Localize["Profile_DisplayLanguage"]</label>
-            <select id="profile-display-language" class="form-select form-control-ss" @bind="displayLanguage">
-                <option value="English">@Localize["Profile_DisplayLanguage_English"]</option>
-                <option value="Korean">@Localize["Profile_DisplayLanguage_Korean"]</option>
-                <option value="@SentenceStudio.Contracts.Profiles.LearnerProfileOptions.DisplayLanguageSameAsTarget">@Localize["Profile_DisplayLanguage_SameAsTarget"]</option>
-            </select>
-        </div>
-    </div>
-
-    @* Learning Preferences *@
-    <div class="card card-ss p-4 mb-3">
-        <h5 class="ss-title3 mb-3">@Localize["Profile_LearningPreferences"]</h5>
-
-        <div class="mb-3">
-            <label class="form-label ss-body2 text-secondary-ss">@Localize["Profile_SessionDuration"]</label>
-            <div class="d-flex flex-column flex-md-row gap-2" role="group">
-                @foreach (var min in sessionOptions)
-                {
-                    <button class="btn @(preferredSessionMinutes == min ? "btn-ss-primary" : "btn-ss-secondary")"
-                            @onclick="() => preferredSessionMinutes = min">
-                        @min
-                    </button>
-                }
-            </div>
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label ss-body2 text-secondary-ss">@Localize["Profile_TargetCEFRLevel"]</label>
-            <div class="d-flex flex-column flex-md-row gap-2" role="group">
-                @foreach (var level in cefrLevels)
-                {
-                    <button class="btn @(targetCEFRLevel == level ? "btn-ss-primary" : "btn-ss-secondary")"
-                            @onclick="() => targetCEFRLevel = level">
-                        @level
-                    </button>
-                }
-            </div>
-        </div>
     </div>
 
     @* Actions *@
@@ -199,9 +161,6 @@ else
     private string email = "";
     private string nativeLanguage = "English";
     private string targetLanguage = "Korean";
-    private string displayLanguage = "English";
-    private int preferredSessionMinutes = 15;
-    private string targetCEFRLevel = "A2";
     private bool showDeleteConfirm;
     private bool isDeleting;
 
@@ -217,8 +176,6 @@ else
 
     // One shared definition with native onboarding/profile and PUT /api/v1/profile/me.
     private readonly IReadOnlyList<string> languages = SentenceStudio.Contracts.Profiles.LearnerProfileOptions.Languages;
-    private readonly IReadOnlyList<int> sessionOptions = SentenceStudio.Contracts.Profiles.LearnerProfileOptions.SessionMinutes;
-    private readonly IReadOnlyList<string> cefrLevels = SentenceStudio.Contracts.Profiles.LearnerProfileOptions.CefrLevels;
 
     protected override async Task OnInitializedAsync()
     {
@@ -245,9 +202,6 @@ else
                 email = profile.Email ?? "";
                 nativeLanguage = profile.NativeLanguage ?? "English";
                 targetLanguage = profile.TargetLanguage ?? "Korean";
-                displayLanguage = profile.DisplayLanguage ?? "English";
-                preferredSessionMinutes = profile.PreferredSessionMinutes > 0 ? profile.PreferredSessionMinutes : 15;
-                targetCEFRLevel = profile.TargetCEFRLevel ?? "A2";
             }
             else
             {
@@ -274,9 +228,6 @@ else
             profile.Email = email;
             profile.NativeLanguage = nativeLanguage;
             profile.TargetLanguage = targetLanguage;
-            profile.DisplayLanguage = displayLanguage;
-            profile.PreferredSessionMinutes = preferredSessionMinutes;
-            profile.TargetCEFRLevel = targetCEFRLevel;
 
             await ProfileRepo.SaveAsync(profile);
             AppState.CurrentUserProfile = profile;
@@ -287,32 +238,14 @@ else
             Persona.ApplyStudyLanguage(profile.TargetLanguagesList.FirstOrDefault()
                 ?? profile.TargetLanguage);
 
-            // Apply the new display culture end-to-end.
-            var culture = profile.DisplayCulture;
-            var cultureInfo = new System.Globalization.CultureInfo(culture);
-
-            // 1) Flip this Blazor circuit's culture so subscribed components re-render now.
-            Localize.SetCulture(cultureInfo);
-
-            // 2) Persist the choice.
-            var baseUri = NavManager.BaseUri;
-            var isWeb = BlazorHostKind.IsWebHost(baseUri);
-            if (isWeb)
+            // The app language follows the language being studied (Settings), so a new target
+            // language can change it. On the web the page is left to write the culture cookie.
+            var culture = (await ProfileRepo.GetLanguageSettingsAsync(profile.Id))?.InterfaceCulture
+                ?? profile.DisplayCulture;
+            if (Culture.Apply(culture, "/profile"))
             {
-                // WebApp: Blazor Server circuits can't write cookies over WebSocket.
-                // Redirect through an account endpoint that writes .AspNetCore.Culture
-                // and sends us back, so subsequent requests restore the language.
                 Toast.ShowSuccess(Localize["Profile_Saved"]);
-                NavManager.NavigateTo(
-                    $"/account-action/SetCulture?culture={Uri.EscapeDataString(culture)}&returnUrl=/profile",
-                    forceLoad: true);
                 return;
-            }
-            else
-            {
-                // MAUI Blazor Hybrid: apply process-wide culture via the singleton so
-                // MauiReactor views and any non-Blazor surfaces update too.
-                SentenceStudio.LocalizationManager.Instance.SetCulture(cultureInfo);
             }
 
             Toast.ShowSuccess(Localize["Profile_Saved"]);

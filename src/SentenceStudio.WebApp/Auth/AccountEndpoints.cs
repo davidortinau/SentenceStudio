@@ -161,7 +161,12 @@ public static class AccountEndpoints
                 var profile = await db3.UserProfiles.FindAsync(user.UserProfileId);
                 if (profile?.DisplayLanguage is not null)
                 {
-                    var cultureCode = profile.DisplayCulture;
+                    // The studied language's app-language choice (docs/settings-by-language.md).
+                    var cultureCode = (await UserProfileRepository.GetLanguageSettingsAsync(
+                            db3, profile.Id,
+                            httpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("AutoSignIn")))
+                        ?.InterfaceCulture
+                        ?? profile.DisplayCulture;
                     if (SupportedCultures.Contains(cultureCode))
                     {
                         var cookieValue = CookieRequestCultureProvider.MakeCookieValue(

@@ -8820,4 +8820,76 @@ For example: {0} ...</value>
   <data name="Vocabulary_OrphansAssignFailed" xml:space="preserve">
     <value>Could not assign the orphaned words to '{0}'. They are still unassigned.</value>
   </data>
+  <data name="LanguageSettings_ScopeLabel" xml:space="preserve">
+    <value>Settings for</value>
+  </data>
+  <data name="LanguageSettings_AllLanguages" xml:space="preserve">
+    <value>All languages</value>
+  </data>
+  <data name="LanguageSettings_ScopeHintAll" xml:space="preserve">
+    <value>Applies to every language, unless a language has its own setting.</value>
+  </data>
+  <data name="LanguageSettings_ScopeHintLanguage" xml:space="preserve">
+    <value>Changes here apply to {0} only.</value>
+  </data>
+  <data name="LanguageSettings_EachLanguage" xml:space="preserve">
+    <value>Each language</value>
+  </data>
+  <data name="LanguageSettings_EachLanguageFooter" xml:space="preserve">
+    <value>A level is always set for one language.</value>
+  </data>
+  <data name="LanguageSettings_SessionLength" xml:space="preserve">
+    <value>Session length</value>
+  </data>
+  <data name="LanguageSettings_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="LanguageSettings_AppLanguage" xml:space="preserve">
+    <value>App language</value>
+  </data>
+  <data name="LanguageSettings_AppLanguageStudied" xml:space="preserve">
+    <value>Language I study</value>
+  </data>
+  <data name="LanguageSettings_AppLanguageFooter" xml:space="preserve">
+    <value>The app shows a studied language only where it has that translation.</value>
+  </data>
+  <data name="LanguageSettings_AppLanguageNotTranslated" xml:space="preserve">
+    <value>The app is not translated into {0} yet.</value>
+  </data>
+  <data name="LanguageSettings_CurrentLevel" xml:space="preserve">
+    <value>Current level</value>
+  </data>
+  <data name="LanguageSettings_GoalLevel" xml:space="preserve">
+    <value>Goal</value>
+  </data>
+  <data name="LanguageSettings_LevelNotSet" xml:space="preserve">
+    <value>Not set</value>
+  </data>
+  <data name="LanguageSettings_GoalNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="LanguageSettings_TopikLevel" xml:space="preserve">
+    <value>TOPIK {0}</value>
+  </data>
+  <data name="LanguageSettings_OnlyFor" xml:space="preserve">
+    <value>Only for {0}</value>
+  </data>
+  <data name="LanguageSettings_ResetToAll" xml:space="preserve">
+    <value>Reset to All languages</value>
+  </data>
+  <data name="LanguageSettings_ResetAccessibility" xml:space="preserve">
+    <value>Reset {0} to the All languages setting</value>
+  </data>
+  <data name="LanguageSettings_UsesOwnOne" xml:space="preserve">
+    <value>{0} uses its own setting.</value>
+  </data>
+  <data name="LanguageSettings_UsesOwnMany" xml:space="preserve">
+    <value>{0} use their own setting.</value>
+  </data>
+  <data name="LanguageSettings_SaveFailed" xml:space="preserve">
+    <value>The setting could not be saved. Try again.</value>
+  </data>
+  <data name="LanguageSettings_LoadFailed" xml:space="preserve">
+    <value>The settings could not be read. Try again.</value>
+  </data>
 </root>

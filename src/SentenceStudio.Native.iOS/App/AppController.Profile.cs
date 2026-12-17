@@ -3,6 +3,7 @@ using CoreFoundation;
 using Foundation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Native.Features.Profile;
 using SentenceStudio.Native.Features.Settings;
@@ -391,7 +392,11 @@ internal sealed partial class AppController
                 .GetByIdAsync(owner, _lifetime.Token);
             if (profile is null || Auth.UserId != owner)
                 return;
-            ApplyDisplayCulture(owner, profile);
+            var languageSettings = await _services.Provider.GetRequiredService<UserProfileRepository>()
+                .GetLanguageSettingsAsync(owner, _lifetime.Token);
+            if (Auth.UserId != owner)
+                return;
+            ApplyDisplayCulture(owner, profile, languageSettings);
             var summary = (owner, profile.Name ?? string.Empty,
                 profile.NativeLanguage ?? string.Empty, profile.TargetLanguage ?? string.Empty);
             if (_profileSummary == summary)
@@ -415,14 +420,14 @@ internal sealed partial class AppController
     /// (NativeSliceRegistration), so the shell applies it from its owner-checked read.
     /// The main thread's culture is the one the views read, so it is set there.
     /// </summary>
-    private void ApplyDisplayCulture(string owner, UserProfile profile)
+    private void ApplyDisplayCulture(string owner, UserProfile profile, LearnerSettingsOverview? languageSettings)
     {
         void Apply()
         {
             if (_disposed || Auth.UserId != owner)
                 return;
             var before = CultureInfo.CurrentUICulture.Name;
-            LocaleProfileApplication.ApplyLocaleFromProfile(profile, _logger);
+            LocaleProfileApplication.ApplyLocaleFromProfile(profile, _logger, languageSettings);
             if (CultureInfo.CurrentUICulture.Name != before)
                 NotifyChanged();
         }

@@ -203,7 +203,10 @@ public sealed record LearnerLanguageSettings(
 /// for all languages, and the learner's own per-language values.
 /// </summary>
 /// <param name="StudiedLanguage">The language being studied now; null when the profile has none.</param>
-/// <param name="Languages">Every language the learner studies, the one being studied included.</param>
+/// <param name="Languages">
+/// Every language the learner studies (<see cref="LearnerProfileOptions.StudyLanguages"/>), the
+/// one being studied included.
+/// </param>
 public sealed record LearnerSettingsOverview(
     string? NativeLanguage, string? StudiedLanguage, IReadOnlyList<string> Languages,
     string? ProfileDisplayLanguage, int ProfileSessionMinutes, LearnerSettingValues Own)

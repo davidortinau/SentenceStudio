@@ -96,6 +96,10 @@ public sealed class LearnerLevelBackfillTests : IDisposable
     {
         Profile("a", "Korean", "B1", targets: "Chinese, korean", display: "Korean", minutes: 20);
         Profile("b", "Chinese", "A1");
+        // The learner's own content adds its language; another learner's does not.
+        _db.LearningResources.AddRange(
+            new LearningResource { Id = "r-a", UserProfileId = "a", Title = "German text", Language = "German" },
+            new LearningResource { Id = "r-b", UserProfileId = "b", Title = "French text", Language = "French" });
         await _db.SaveChangesAsync();
         await BackfillAsync();
         Assert.True(await LearnerSettingStore.SetAsync(
@@ -105,7 +109,7 @@ public sealed class LearnerLevelBackfillTests : IDisposable
 
         Assert.NotNull(overview);
         Assert.Equal("Korean", overview.StudiedLanguage);
-        Assert.Equal(["Chinese", "Korean"], overview.Languages);
+        Assert.Equal(["Korean", "German", "Chinese"], overview.Languages);
         Assert.Equal(("B1", 20, "ko"), (overview.Studied!.CurrentCefr, overview.Studied.SessionMinutes, overview.InterfaceCulture));
         Assert.Equal(new LanguageLevel("topik", "3"),
             LanguageLevelScales.OnScale(overview.Studied.CurrentLevel!.Value, LanguageLevelScales.ScaleFor("Korean")));

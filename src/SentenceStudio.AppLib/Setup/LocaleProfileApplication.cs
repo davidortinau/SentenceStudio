@@ -1,6 +1,7 @@
 #nullable enable
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio;
@@ -9,7 +10,13 @@ public static class LocaleProfileApplication
 {
     private static readonly string[] SupportedCultures = { "en", "ko" };
 
-    public static void ApplyLocaleFromProfile(UserProfile? profile, ILogger? logger = null)
+    /// <summary>
+    /// Makes the learner's app language the interface culture. With <paramref name="settings"/>
+    /// it is the studied language's choice (docs/settings-by-language.md); without, the
+    /// profile's display language.
+    /// </summary>
+    public static void ApplyLocaleFromProfile(
+        UserProfile? profile, ILogger? logger = null, LearnerSettingsOverview? settings = null)
     {
         if (profile is null)
         {
@@ -17,7 +24,7 @@ public static class LocaleProfileApplication
             return;
         }
 
-        var culture = profile.DisplayCulture;
+        var culture = settings?.InterfaceCulture ?? profile.DisplayCulture;
         if (string.IsNullOrWhiteSpace(culture))
         {
             logger?.LogDebug("ApplyLocaleFromProfile: profile {ProfileId} has no DisplayLanguage; using OS culture {Culture}",
