@@ -152,9 +152,10 @@ public class ExampleSentenceRepository
     }
 
     /// <summary>
-    /// Returns target-language-only sentence hints for a bounded vocabulary batch.
-    /// Ownership is proven by an exact word/resource mapping to a learning resource
-    /// owned by the explicit user. Unlinked or ambiguously owned examples are omitted.
+    /// Returns target-language-only sentence hints for a bounded vocabulary batch: the explicit
+    /// user's own unflagged sentences on their own words, with or without a resource. Sentences
+    /// the learner kept come before saved AI suggestions
+    /// (<see cref="SaveGeneratedQuizHintAsync"/>).
     /// </summary>
     public async Task<IReadOnlyList<VocabQuizSentenceHint>> GetQuizHintsForWordsAsync(
         string userId,
@@ -208,19 +209,6 @@ public class ExampleSentenceRepository
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var ownedCandidates =
             from sentence in db.ExampleSentences.AsNoTracking()
-            join mapping in db.ResourceVocabularyMappings.AsNoTracking()
-                on new
-                {
-                    sentence.VocabularyWordId,
-                    ResourceId = sentence.LearningResourceId
-                }
-                equals new
-                {
-                    mapping.VocabularyWordId,
-                    ResourceId = (string?)mapping.ResourceId
-                }
-            join resource in db.LearningResources.AsNoTracking()
-                on mapping.ResourceId equals resource.Id
             where requestedWordIds.Contains(sentence.VocabularyWordId)
                 // The learner's own sentence on their own word (the one ownership rule).
                 && sentence.UserProfileId == normalizedUserId
@@ -228,11 +216,9 @@ public class ExampleSentenceRepository
                     && word.UserProfileId == normalizedUserId)
                 && sentence.TargetSentence.Trim() != string.Empty
                 && !sentence.IsFlagged
-                && (sentence.Status == ExampleSentenceStatus.Curated
-                    || sentence.Status == ExampleSentenceStatus.Verified)
             select new
             {
-                resource.UserProfileId,
+                sentence.UserProfileId,
                 ExampleSentenceId = sentence.Id,
                 sentence.VocabularyWordId,
                 sentence.TargetSentence,
@@ -295,6 +281,76 @@ public class ExampleSentenceRepository
                     candidate.TargetSentence.Trim())))
             .ToList();
     }
+
+    /// <summary>
+    /// Saves the sentence the Vocab Quiz had written for a word with none: on the explicit
+    /// user's own word, as an AI suggestion (<see cref="ExampleSentenceStatus.Suggested"/>), so
+    /// the next quiz reuses it and the word's page lists it. Returns it as a hint (target
+    /// language only); null, with nothing written, when the user or their word is not proven.
+    /// </summary>
+    public async Task<VocabQuizSentenceHint?> SaveGeneratedQuizHintAsync(
+        string userId,
+        ExampleSentence suggestion,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(suggestion);
+        ct.ThrowIfCancellationRequested();
+
+        var targetSentence = suggestion.TargetSentence?.Trim();
+        if (string.IsNullOrWhiteSpace(userId)
+            || string.IsNullOrWhiteSpace(suggestion.VocabularyWordId)
+            || string.IsNullOrEmpty(targetSentence))
+        {
+            _logger.LogWarning(
+                "SaveGeneratedQuizHintAsync called without a userId, a word or a sentence; nothing was written.");
+            return null;
+        }
+
+        var normalizedUserId = userId.Trim();
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var ownsWord = await db.VocabularyWords.AsNoTracking().AnyAsync(
+            word => word.Id == suggestion.VocabularyWordId
+                && word.UserProfileId == normalizedUserId,
+            ct);
+        if (!ownsWord)
+        {
+            _logger.LogWarning(
+                "SaveGeneratedQuizHintAsync called for a word the user does not own; nothing was written.");
+            return null;
+        }
+
+        var now = DateTime.UtcNow;
+        var nativeSentence = suggestion.NativeSentence?.Trim();
+        var sentence = new ExampleSentence
+        {
+            VocabularyWordId = suggestion.VocabularyWordId,
+            UserProfileId = normalizedUserId,
+            // A generated sentence longer than the column is cut, as a kept suggestion is.
+            TargetSentence = ClipToColumn(targetSentence),
+            NativeSentence = string.IsNullOrEmpty(nativeSentence) ? null : ClipToColumn(nativeSentence),
+            Source = ExampleSentenceSource.AiGenerated,
+            Status = ExampleSentenceStatus.Suggested,
+            Register = suggestion.Register,
+            DifficultyLevel = IsKnownDifficulty(suggestion.DifficultyLevel)
+                ? suggestion.DifficultyLevel
+                : null,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        db.ExampleSentences.Add(sentence);
+        await db.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Saved a generated quiz sample sentence {Id} for word {WordId}",
+            sentence.Id, sentence.VocabularyWordId);
+
+        return new VocabQuizSentenceHint(
+            sentence.Id, sentence.VocabularyWordId, sentence.TargetSentence);
+    }
+
+    private static string ClipToColumn(string text) =>
+        text.Length <= MaxSentenceLength ? text : text[..MaxSentenceLength];
 
     /// <summary>
     /// Create a new example sentence
@@ -672,18 +728,15 @@ public class ExampleSentenceRepository
         IEnumerable<QuizHintCandidate> candidates,
         int? targetDifficulty)
     {
-        IOrderedEnumerable<QuizHintCandidate> ranked;
+        var ranked = candidates
+            .OrderBy(candidate => candidate.Status == ExampleSentenceStatus.Suggested ? 1 : 0);
         if (targetDifficulty.HasValue)
         {
-            ranked = candidates
-                .OrderBy(candidate => IsKnownDifficulty(candidate.DifficultyLevel) ? 0 : 1)
+            ranked = ranked
+                .ThenBy(candidate => IsKnownDifficulty(candidate.DifficultyLevel) ? 0 : 1)
                 .ThenBy(candidate => IsKnownDifficulty(candidate.DifficultyLevel)
                     ? Math.Abs(candidate.DifficultyLevel!.Value - targetDifficulty.Value)
                     : int.MaxValue);
-        }
-        else
-        {
-            ranked = candidates.OrderBy(_ => 0);
         }
 
         return ranked

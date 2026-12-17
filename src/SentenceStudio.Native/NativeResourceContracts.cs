@@ -305,6 +305,17 @@ public interface INativeResourceStore
         throw new NotSupportedException("Example suggestions are not available from this store.");
 
     /// <summary>
+    /// The Vocab Quiz sample sentence for a word that has none: one AI sentence for the owner's
+    /// word, written for <paramref name="cefrLevel"/> when that is a CEFR level, saved on the
+    /// word as the owner's AI suggestion and returned as a hint (target language only). Throws
+    /// when the AI could not be asked or returned no usable sentence, or it was not saved.
+    /// </summary>
+    Task<VocabQuizSentenceHint> CreateOwnedQuizSentenceHintAsync(
+        string owner, string wordId, string targetLanguage, string? cefrLevel,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Quiz sample sentences are not available from this store.");
+
+    /// <summary>
     /// Check Translation (issue 495): asks the AI, as the owner, whether
     /// <paramref name="nativeTerm"/> translates <paramref name="targetTerm"/> (the terms as the
     /// editor shows them; nothing is saved), with the native language of the owner's profile

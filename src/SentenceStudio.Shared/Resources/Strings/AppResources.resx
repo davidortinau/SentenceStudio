@@ -5408,6 +5408,14 @@ For example: {0} ...</value>
     <value>Sample sentences</value>
     <comment>Section heading for the sample-sentence hint panel on the vocab quiz</comment>
   </data>
+  <data name="VocabQuiz_SampleSentenceWriting" xml:space="preserve">
+    <value>Writing a sample sentence…</value>
+    <comment>Status shown on the vocab quiz while a sample sentence is generated for a word that has none</comment>
+  </data>
+  <data name="VocabQuiz_SampleSentenceFailed" xml:space="preserve">
+    <value>Couldn't write a sample sentence. Check your connection and try again.</value>
+    <comment>Error shown on the vocab quiz when a sample sentence could not be generated or saved</comment>
+  </data>
   <data name="Coach_Title" xml:space="preserve">
     <value>Sam</value>
     <comment>Coach: overlay workspace heading. The coach is a person named Sam. Localize the name itself (ko uses the affectionate short form of 'teacher'), do not translate it as the role noun 'coach'.</comment>

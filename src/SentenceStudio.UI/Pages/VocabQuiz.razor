@@ -326,8 +326,17 @@ else if (currentItem != null)
                             aria-label="@SentenceHintToggleLabel"
                             aria-expanded="@SentenceHintAriaExpanded"
                             aria-controls="quiz-sentence-hint-panel"
-                            @onclick="ToggleSentenceHintPanel">
-                        <i class="bi @(sentenceHintExpanded ? "bi-chat-quote-fill" : "bi-chat-quote")" aria-hidden="true"></i>
+                            aria-busy="@(IsSentenceHintWriting ? "true" : "false")"
+                            disabled="@IsSentenceHintWriting"
+                            @onclick="ToggleSentenceHintPanelAsync">
+                        @if (IsSentenceHintWriting)
+                        {
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <i class="bi @(sentenceHintExpanded ? "bi-chat-quote-fill" : "bi-chat-quote")" aria-hidden="true"></i>
+                        }
                     </button>
                 }
             </div>
@@ -356,7 +365,31 @@ else if (currentItem != null)
                 </div>
             }
 
-            @if (sentenceHintExpanded && CurrentSentenceHints.Count > 0)
+            @if (IsSentenceHintWriting)
+            {
+                <div id="quiz-sentence-hint-panel"
+                     class="alert alert-info py-2 px-3 mb-3 mx-auto"
+                     style="max-width: 560px;"
+                     role="status">
+                    @Localize["VocabQuiz_SampleSentenceWriting"]
+                </div>
+            }
+            else if (IsSentenceHintFailed)
+            {
+                <div id="quiz-sentence-hint-panel"
+                     class="alert alert-warning py-2 px-3 mb-3 mx-auto d-flex align-items-center justify-content-between gap-3 text-start"
+                     style="max-width: 560px;"
+                     role="alert">
+                    <span>@Localize["VocabQuiz_SampleSentenceFailed"]</span>
+                    <button type="button"
+                            id="quiz-sentence-hint-retry"
+                            class="btn btn-sm btn-outline-secondary flex-shrink-0"
+                            @onclick="ToggleSentenceHintPanelAsync">
+                        @Localize["Common_Retry"]
+                    </button>
+                </div>
+            }
+            else if (sentenceHintExpanded && CurrentSentenceHints.Count > 0)
             {
                 <section id="quiz-sentence-hint-panel"
                          class="alert alert-info py-2 px-3 mb-3 mx-auto text-start"
@@ -725,6 +758,7 @@ else
     [Inject] private SentenceStudio.Services.Plans.IPlanDateContext PlanDateContext { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.PhotoViewerCoordinator PhotoViewer { get; set; } = default!;
     [Inject] private ExampleSentenceRepository ExampleSentenceRepo { get; set; } = default!;
+    [Inject] private VocabularyExampleGenerationService ExampleGeneration { get; set; } = default!;
     [Inject] private SentenceStudio.Services.LanguageSegmentation.LanguageSegmenterFactory LanguageSegmenters { get; set; } = default!;
 
     private const int BatchSize = VocabQuizSourcePolicy.BatchSize;
@@ -757,6 +791,9 @@ else
     private bool showTextWithPhoto;
     private bool isSavingTextToggle;
     private bool sentenceHintExpanded;
+    // Words whose sample sentence is being written, and the word whose last request failed.
+    private readonly HashSet<string> sentenceHintWritingWordIds = new(StringComparer.Ordinal);
+    private string? sentenceHintFailedWordId;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
     private CancellationTokenSource? activityTimerStartCts;
     private bool activityTimerStartInFlight;
@@ -882,9 +919,14 @@ else
         }
     }
 
-    private bool ShouldShowSentenceHintButton => VocabQuizSentenceHintPolicy.ShouldShowButton(
-        promptUsesNativeLanguage,
-        CurrentSentenceHints);
+    private bool ShouldShowSentenceHintButton => currentItem?.Word is not null
+        && VocabQuizSentenceHintPolicy.ShouldShowButton(promptUsesNativeLanguage);
+
+    private bool IsSentenceHintWriting => ShouldShowSentenceHintButton
+        && sentenceHintWritingWordIds.Contains(currentItem!.Word.Id);
+
+    private bool IsSentenceHintFailed => ShouldShowSentenceHintButton
+        && string.Equals(sentenceHintFailedWordId, currentItem!.Word.Id, StringComparison.Ordinal);
 
     private string SentenceHintToggleLabel => sentenceHintExpanded
         ? $"{Localize["VocabQuiz_HideSampleSentences"]}"
@@ -1894,12 +1936,86 @@ else
                 .SequenceEqual(wordIds, StringComparer.Ordinal);
     }
 
-    private void ToggleSentenceHintPanel()
+    /// <summary>
+    /// Shows or hides the word's stored sample sentences. A word with none has one written,
+    /// saved on the word as a suggestion and shown; a failed request is repeated.
+    /// </summary>
+    private async Task ToggleSentenceHintPanelAsync()
     {
-        sentenceHintExpanded = VocabQuizSentenceHintPolicy.GetExpandedState(
-            sentenceHintExpanded,
-            ShouldShowSentenceHintButton,
-            VocabQuizSentenceHintTransition.Toggle);
+        if (!ShouldShowSentenceHintButton || currentItem?.Word is not { } word)
+            return;
+
+        if (!VocabQuizSentenceHintPolicy.NeedsGeneration(promptUsesNativeLanguage, CurrentSentenceHints))
+        {
+            sentenceHintExpanded = VocabQuizSentenceHintPolicy.GetExpandedState(
+                sentenceHintExpanded,
+                isEligible: true,
+                VocabQuizSentenceHintTransition.Toggle);
+            return;
+        }
+
+        var userId = GetActiveUserId().Trim();
+        // One request per word; a second tap while it runs changes nothing.
+        if (string.IsNullOrWhiteSpace(userId) || !sentenceHintWritingWordIds.Add(word.Id))
+            return;
+
+        sentenceHintFailedWordId = null;
+        IReadOnlyList<VocabQuizSentenceHint> hints = Array.Empty<VocabQuizSentenceHint>();
+        try
+        {
+            // Read again first: the batch prefetch may have failed, or a sentence was added
+            // since, and a new one is never written on top of sentences the word has.
+            hints = await ExampleSentenceRepo.GetQuizHintsForWordsAsync(
+                userId,
+                new[] { word.Id },
+                targetCefrLevel,
+                VocabQuizSentenceHintPolicy.MaxHintsPerTurn);
+            if (hints.Count == 0)
+            {
+                var suggestions = await ExampleGeneration.GenerateSuggestionsAsync(
+                    word,
+                    nativeLanguage,
+                    word.Language ?? targetLanguage,
+                    count: 1,
+                    cefrLevel: targetCefrLevel);
+                if (suggestions.FirstOrDefault() is { } suggestion
+                    && string.Equals(GetActiveUserId().Trim(), userId, StringComparison.Ordinal)
+                    && await ExampleSentenceRepo.SaveGeneratedQuizHintAsync(userId, suggestion) is { } saved)
+                {
+                    hints = new[] { saved };
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            hints = Array.Empty<VocabQuizSentenceHint>();
+            Logger.LogError(ex, "Failed to write a Vocab Quiz sample sentence for word {WordId}", word.Id);
+        }
+        finally
+        {
+            sentenceHintWritingWordIds.Remove(word.Id);
+        }
+
+        if (!string.Equals(GetActiveUserId().Trim(), userId, StringComparison.Ordinal))
+            return;
+
+        var stillOnWord = !promptUsesNativeLanguage
+            && string.Equals(currentItem?.Word?.Id, word.Id, StringComparison.Ordinal);
+        if (hints.Count == 0)
+        {
+            if (stillOnWord)
+                sentenceHintFailedWordId = word.Id;
+            return;
+        }
+
+        // Replaced, never changed in place: the batch prefetch swaps this dictionary too.
+        sentenceHintsByWordId = new Dictionary<string, IReadOnlyList<VocabQuizSentenceHint>>(
+            sentenceHintsByWordId, StringComparer.Ordinal)
+        {
+            [word.Id] = hints
+        };
+        if (stillOnWord && !isSentenceShortcutMode && !isImageFullscreen)
+            sentenceHintExpanded = true;
     }
 
     private void ResetSentenceHintFeature(
@@ -1911,6 +2027,9 @@ else
             sentenceHintExpanded,
             ShouldShowSentenceHintButton,
             transition);
+        // A failure is shown for the question it happened on, through its feedback.
+        if (transition != VocabQuizSentenceHintTransition.AnswerFeedback)
+            sentenceHintFailedWordId = null;
 
         if (cancelPendingLoad)
             CancelSentenceHintLoad();

@@ -31,6 +31,8 @@ internal sealed class ScratchResourceAiGateway : IAiGatewayClient, IOwnerBoundNa
     public TaskCompletionSource<bool>? ClozeHang { get; set; }
     /// <summary>The reply to an example sentence prompt (source GeneratedExampleSentencesDto).</summary>
     public GeneratedExampleSentencesDto? ExampleResponse { get; set; }
+    /// <summary>Holds an example sentence reply until it is released.</summary>
+    public TaskCompletionSource? ExampleGate { get; set; }
     /// <summary>The reply to a duplicate resolution prompt (docs/duplicate-merge-ai-plan.md).</summary>
     public Func<string, DuplicateResolutionResponse?>? DuplicateResponder { get; set; }
     /// <summary>The reply to a translation check prompt (issue 495); a failure when set.</summary>
@@ -87,6 +89,8 @@ internal sealed class ScratchResourceAiGateway : IAiGatewayClient, IOwnerBoundNa
                 throw ClozeFailure;
             return (T?)(object?)ClozeResponder?.Invoke(prompt);
         }
+        if (typeof(T) == typeof(GeneratedExampleSentencesDto) && ExampleGate is { } exampleGate)
+            await exampleGate.Task.WaitAsync(cancellationToken);
         if (typeof(T) == typeof(GeneratedExampleSentencesDto))
             return (T?)(object?)ExampleResponse;
         if (typeof(T) == typeof(TranslationCheckDto) && TranslationCheckGate is { } checkGate)

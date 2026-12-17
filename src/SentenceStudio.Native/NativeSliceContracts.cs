@@ -481,8 +481,20 @@ public sealed record NativeQuizState(
     /// question or its feedback on screen, nothing open over it. The toolbar item shows only then.
     /// </summary>
     public bool CanMarkKnown { get; init; }
+    /// <summary>
+    /// The sample sentence button is offered: a target-language prompt. Its word may have no
+    /// stored sentence yet; then <see cref="NativeQuizPresenter.ToggleSentenceHints"/> asks for one.
+    /// </summary>
     public bool CanShowSentenceHints { get; init; }
     public bool SentenceHintsExpanded { get; init; }
+    /// <summary>
+    /// A sample sentence was asked for this question's word, which has none. The head calls
+    /// <see cref="NativeQuizPresenter.WriteSentenceHintAsync"/> with this TurnId once, and shows
+    /// the button as busy until the sentence or <see cref="SentenceHintFailed"/> arrives.
+    /// </summary>
+    public bool SentenceHintWriting { get; init; }
+    /// <summary>The sample sentence for this question could not be written or saved; the button asks again.</summary>
+    public bool SentenceHintFailed { get; init; }
     /// <summary>
     /// Issue 757: Hide answer choices is on and the learner has not shown this question's
     /// options yet. The head hides the options from sight and from assistive technology and

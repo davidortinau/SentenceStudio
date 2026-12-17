@@ -19,7 +19,8 @@ public sealed class VocabQuizSentenceHintPolicyTests
             prefetchedHints: hints);
 
         visible.Should().HaveCount(hintCount);
-        VocabQuizSentenceHintPolicy.ShouldShowButton(false, hints).Should().BeTrue();
+        VocabQuizSentenceHintPolicy.ShouldShowButton(false).Should().BeTrue();
+        VocabQuizSentenceHintPolicy.NeedsGeneration(false, hints).Should().BeFalse();
     }
 
     [Fact]
@@ -27,18 +28,29 @@ public sealed class VocabQuizSentenceHintPolicyTests
     {
         var hints = CreateHints(3);
 
-        VocabQuizSentenceHintPolicy.ShouldShowButton(true, hints).Should().BeFalse();
+        VocabQuizSentenceHintPolicy.ShouldShowButton(true).Should().BeFalse();
+        VocabQuizSentenceHintPolicy.NeedsGeneration(true, hints).Should().BeFalse();
         VocabQuizSentenceHintPolicy.GetHintsForTurn(true, hints).Should().BeEmpty();
     }
 
     [Fact]
-    public void TargetLanguagePrompt_WithoutHints_HidesButton()
+    public void TargetLanguagePrompt_WithoutHints_ShowsButtonAndAsksForASentence()
     {
-        VocabQuizSentenceHintPolicy.ShouldShowButton(
-                promptUsesNativeLanguage: false,
-                Array.Empty<VocabQuizSentenceHint>())
-            .Should()
-            .BeFalse();
+        VocabQuizSentenceHintPolicy.ShouldShowButton(promptUsesNativeLanguage: false)
+            .Should().BeTrue();
+        VocabQuizSentenceHintPolicy.NeedsGeneration(false, Array.Empty<VocabQuizSentenceHint>())
+            .Should().BeTrue();
+        VocabQuizSentenceHintPolicy.NeedsGeneration(false, null).Should().BeTrue();
+        VocabQuizSentenceHintPolicy.NeedsGeneration(
+                false, new[] { new VocabQuizSentenceHint("1", "word-a", "   ") })
+            .Should().BeTrue("a blank stored sentence is nothing to show");
+    }
+
+    [Fact]
+    public void NativeLanguagePrompt_WithoutHints_NeverAsksForASentence()
+    {
+        VocabQuizSentenceHintPolicy.NeedsGeneration(true, Array.Empty<VocabQuizSentenceHint>())
+            .Should().BeFalse();
     }
 
     [Fact]

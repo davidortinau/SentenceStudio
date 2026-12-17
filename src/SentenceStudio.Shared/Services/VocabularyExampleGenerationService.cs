@@ -30,11 +30,12 @@ public class VocabularyExampleGenerationService
         string nativeLanguage = "English",
         string targetLanguage = "Korean",
         int count = 3,
-        SpeechRegister targetRegister = SpeechRegister.Unspecified)
+        SpeechRegister targetRegister = SpeechRegister.Unspecified,
+        string? cefrLevel = null)
     {
         _logger.LogInformation("Generating {Count} example sentences for word: {Word}", count, word.TargetLanguageTerm);
 
-        var prompt = BuildPrompt(word, nativeLanguage, targetLanguage, count, targetRegister);
+        var prompt = BuildPrompt(word, nativeLanguage, targetLanguage, count, targetRegister, cefrLevel);
         
         try
         {
@@ -66,9 +67,10 @@ public class VocabularyExampleGenerationService
         string nativeLanguage = "English",
         string targetLanguage = "Korean",
         int count = 3,
-        SpeechRegister targetRegister = SpeechRegister.Unspecified)
+        SpeechRegister targetRegister = SpeechRegister.Unspecified,
+        string? cefrLevel = null)
     {
-        var dtos = await GenerateExampleSentencesAsync(word, nativeLanguage, targetLanguage, count, targetRegister);
+        var dtos = await GenerateExampleSentencesAsync(word, nativeLanguage, targetLanguage, count, targetRegister, cefrLevel);
         return ToSuggestions(word, dtos);
     }
 
@@ -98,8 +100,12 @@ public class VocabularyExampleGenerationService
             .ToList();
     }
 
-    /// <summary>The generation prompt for <paramref name="word"/> (its stored terms, lemma and tags).</summary>
-    public static string BuildPrompt(VocabularyWord word, string nativeLanguage, string targetLanguage, int count, SpeechRegister targetRegister)
+    /// <summary>
+    /// The generation prompt for <paramref name="word"/> (its stored terms, lemma and tags).
+    /// With a recognized <paramref name="cefrLevel"/> (A1 to C2) the sentences are written for
+    /// that level, as the Vocab Quiz asks for its sample sentence.
+    /// </summary>
+    public static string BuildPrompt(VocabularyWord word, string nativeLanguage, string targetLanguage, int count, SpeechRegister targetRegister, string? cefrLevel = null)
     {
         var promptParts = new List<string>
         {
@@ -128,6 +134,11 @@ public class VocabularyExampleGenerationService
             promptParts.Add($"Write all sentences in the {DescribeRegister(targetRegister)} Korean speech level, used consistently.");
         }
 
+        if (NormalizeCefrLevel(cefrLevel) is { } level)
+        {
+            promptParts.Add($"The learner reads {targetLanguage} at CEFR level {level}; keep the grammar and the other words at that level.");
+        }
+
         // Add generation guidelines
         promptParts.Add("\nGuidelines:");
         promptParts.Add($"- Create {count} diverse example sentences showing different usages");
@@ -143,6 +154,11 @@ public class VocabularyExampleGenerationService
 
         return string.Join(" ", promptParts);
     }
+
+    private static string? NormalizeCefrLevel(string? cefrLevel) =>
+        cefrLevel?.Trim().ToUpperInvariant() is "A1" or "A2" or "B1" or "B2" or "C1" or "C2"
+            ? cefrLevel.Trim().ToUpperInvariant()
+            : null;
 
     private static string DescribeRegister(SpeechRegister register) => register switch
     {
