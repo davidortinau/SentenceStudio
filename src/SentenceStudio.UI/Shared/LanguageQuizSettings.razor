@@ -1,27 +1,24 @@
-@* Quiz and voice settings by language (docs/settings-by-language.md, "Quiz and voice"): each quiz
-   setting has a value for all languages that a language can replace with its own; a voice
-   belongs to one language. The card shows the learner's rows for the language Settings is
-   showing, not the device's preferences, which hold the studied language's values. Each control
-   saves as it changes. *@
+@* The Quiz card (docs/settings-by-language.md, "Quiz and voice"): each quiz setting has a value
+   for all languages that a language can replace with its own. The card shows the learner's rows
+   for the language the Languages card is on, not the device's preferences, which hold the
+   studied language's values. Each control saves as it changes. *@
 @using System.Globalization
 @using SentenceStudio.Contracts.Profiles
 @implements IDisposable
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject UserProfileRepository ProfileRepo
 @inject LearnerDeviceSettings DeviceSettings
-@inject IVoiceDiscoveryService VoiceDiscovery
-@inject SpeechVoicePreferences VoicePrefs
 @inject ToastService Toast
-@inject ILogger<QuizVoiceSettings> Logger
+@inject ILogger<LanguageQuizSettings> Logger
 
 <div class="card card-ss p-4 mb-3" data-testid="language-settings-quiz">
-    <h5 class="ss-title3 mb-3">@Localize["Settings_VoiceQuizSection"]</h5>
+    <h5 class="ss-title3 mb-3">@Localize["Settings_Quiz"]</h5>
 
     @if (loadFailed)
     {
         <div class="alert alert-danger mb-0 d-flex flex-wrap align-items-center gap-2" role="alert" data-testid="language-settings-quiz-load-failed">
             <span>@Localize["LanguageSettings_LoadFailed"]</span>
-            <button type="button" class="btn btn-ss-secondary btn-sm" data-testid="language-settings-quiz-reload" @onclick="ReloadAsync">
+            <button type="button" class="btn btn-ss-secondary btn-sm" data-testid="language-settings-quiz-reload" @onclick="LoadAsync">
                 @Localize["Common_Refresh"]
             </button>
         </div>
@@ -30,10 +27,9 @@
     {
         var scope = ActiveScope;
         var quiz = LearnerQuizSettings.Resolve(overview.Own, scope);
-        var voiceFor = VoiceLanguage;
         var advanceSeconds = advancePreview ?? quiz.AdvanceMs / 1000.0;
         <div aria-busy="@(isSaving ? "true" : "false")">
-            @* The picker is in the card above; this says which language it is on. *@
+            @* The Language control is in the card above; this says which language it is on. *@
             @if (overview.Languages.Count > 1)
             {
                 <p class="ss-caption1 text-secondary-ss mb-3" data-testid="language-settings-quiz-scope-hint">
@@ -46,43 +42,6 @@
             @* Rebuilt when the scope changes or a change was not stored: a switch or slider the
                learner moved keeps its position otherwise, whatever is stored. *@
             <div @key="(scope, notStored)">
-                @* A voice belongs to one language: with the picker on a language that language's
-                   voice is shown; All languages, or a learner with no picker, asks which. *@
-                @if (PickedLanguage is null)
-                {
-                    <div class="mb-3">
-                        <label class="form-label ss-body2 text-secondary-ss" for="language">@Localize["Settings_LanguageLabel"]</label>
-                        <select id="language" class="form-select form-control-ss" value="@voiceLanguage"
-                                @onchange="e => SelectVoiceLanguageAsync(e.Value?.ToString())">
-                            @foreach (var language in VoiceLanguages)
-                            {
-                                <option value="@language">@Localize.LanguageName(language)</option>
-                            }
-                        </select>
-                    </div>
-                }
-
-                @if (voiceFor is not null)
-                {
-                    <div class="mb-3">
-                        <label class="form-label ss-body2 text-secondary-ss" for="voice">@Localize["Settings_VoiceLabel"]</label>
-                        @if (isLoadingVoices)
-                        {
-                            <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
-                        }
-                        else
-                        {
-                            <select id="voice" class="form-select form-control-ss" value="@ShownVoice(voiceFor)"
-                                    @onchange="e => SetVoiceAsync(e.Value?.ToString())">
-                                @foreach (var voice in availableVoices)
-                                {
-                                    <option value="@voice.VoiceId">@voice.Name</option>
-                                }
-                            </select>
-                        }
-                    </div>
-                }
-
                 <div class="mb-3">
                     <label class="form-label ss-body2 text-secondary-ss">@Localize["Settings_PromptLanguageLabel"]</label>
                     <div class="btn-group w-100" role="group">
@@ -138,10 +97,7 @@
 </div>
 
 @code {
-    // The languages the app has voices for, in the order the picker lists them.
-    private static readonly string[] VoiceLanguages = ["Korean", "English", "French", "German", "Spanish"];
-
-    /// <summary>The study language the page's picker is on; null is All languages.</summary>
+    /// <summary>The study language the page's Language control is on; null is All languages.</summary>
     [Parameter] public string? Scope { get; set; }
 
     private LearnerSettingsOverview? overview;
@@ -151,12 +107,6 @@
     private int notStored;
     // The seconds the slider is on while it is being moved; null shows the stored value.
     private double? advancePreview;
-    // The language whose voice All languages shows.
-    private string voiceLanguage = VoiceLanguages[0];
-    // The language availableVoices was read for.
-    private string? voicesFor;
-    private List<VoiceInfo> availableVoices = [];
-    private bool isLoadingVoices;
 
     // The picker is for two or more languages: a learner with one sees that language, and a
     // language the learner does not study is All languages.
@@ -166,35 +116,17 @@
         : Scope is not null && overview.Languages.Contains(Scope) ? Scope
         : null;
 
-    // The language the page's picker is on. A learner with one language has no picker and
-    // still sets the voice of any language (the native language's voice reads prompts too).
-    private string? PickedLanguage => overview is { Languages.Count: > 1 } ? ActiveScope : null;
-
-    // The language whose voice is shown; none for a picked language the app has no voices for.
-    private string? VoiceLanguage =>
-        PickedLanguage is { } picked ? VoiceLanguages.FirstOrDefault(language => language == picked) : voiceLanguage;
-
     protected override async Task OnInitializedAsync()
     {
         Localize.CultureChanged += OnCultureChanged;
         // The first apply moves what this device held into rows, which the card then shows.
         await DeviceSettings.ApplyAsync();
         await LoadAsync();
-        if (overview?.StudiedLanguage is { } studied && VoiceLanguages.Contains(studied))
-            voiceLanguage = studied;
     }
-
-    protected override Task OnParametersSetAsync() => EnsureVoicesAsync();
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
 
     public void Dispose() => Localize.CultureChanged -= OnCultureChanged;
-
-    private async Task ReloadAsync()
-    {
-        await LoadAsync();
-        await EnsureVoicesAsync();
-    }
 
     private async Task LoadAsync()
     {
@@ -205,64 +137,9 @@
         }
         catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
         {
-            Logger.LogError(ex, "The quiz and voice settings could not be read.");
+            Logger.LogError(ex, "The quiz settings could not be read.");
             loadFailed = true;
         }
-    }
-
-    // Reads the voices of the language shown, when it is not the one already read.
-    private async Task EnsureVoicesAsync()
-    {
-        var language = overview is null ? null : VoiceLanguage;
-        if (language == voicesFor)
-            return;
-        voicesFor = language;
-        availableVoices = [];
-        if (language is null)
-            return;
-        isLoadingVoices = true;
-        try
-        {
-            var voices = await VoiceDiscovery.GetVoicesForLanguageAsync(language);
-            // Another language was chosen while this list was on its way.
-            if (voicesFor == language)
-                availableVoices = voices;
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "The voices for {Language} could not be loaded.", language);
-        }
-        finally
-        {
-            if (voicesFor == language)
-                isLoadingVoices = false;
-        }
-    }
-
-    // The language's own voice, else the one speech uses for it; the first offered when that
-    // one is no longer offered, as speech falls back too.
-    private string ShownVoice(string language)
-    {
-        var stored = overview?.Own.Own(language, LearnerSettings.Voice) ?? VoicePrefs.GetVoiceForLanguage(language);
-        return availableVoices.Count == 0 || availableVoices.Any(voice => voice.VoiceId == stored)
-            ? stored
-            : availableVoices[0].VoiceId;
-    }
-
-    private async Task SelectVoiceLanguageAsync(string? language)
-    {
-        if (language is null || !VoiceLanguages.Contains(language))
-            return;
-        voiceLanguage = language;
-        await EnsureVoicesAsync();
-    }
-
-    private Task SetVoiceAsync(string? voiceId)
-    {
-        // The voice already shown is not a change.
-        if (VoiceLanguage is not { } language || string.IsNullOrEmpty(voiceId) || voiceId == ShownVoice(language))
-            return Task.CompletedTask;
-        return SaveAsync(() => DeviceSettings.SetVoiceAsync(language, voiceId));
     }
 
     private Task SetSwitchAsync(string name, bool on) =>
@@ -355,7 +232,7 @@
         {
             isSaving = false;
         }
-        await ReloadAsync();
+        await LoadAsync();
         if (!saved)
         {
             notStored++;

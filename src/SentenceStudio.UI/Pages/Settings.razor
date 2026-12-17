@@ -12,8 +12,6 @@
 
 <PageHeader Title='@Localize["Settings_Title"]' />
 
-<LanguageStudySettings ScopeChanged="OnSettingsScopeChanged" />
-
 @* Appearance *@
 <div class="card card-ss p-4 mb-3">
     <h5 class="ss-title3 mb-3">@Localize["Settings_AppearanceSection"]</h5>
@@ -65,8 +63,10 @@
     </div>
 </div>
 
-@* Voice & Quiz: follows the language picker of the card at the top of the page. *@
-<QuizVoiceSettings Scope="@settingsScope" />
+@* Languages, then Quiz, which follows the Languages card's Language control. *@
+<LanguageStudySettings ScopeChanged="OnSettingsScopeChanged" />
+
+<LanguageQuizSettings Scope="@settingsScope" />
 
 @* Learning mode (docs/known-words-plan.md): who decides that a word is Known. Changing it
    saves the setting only; no word or mark is rewritten. *@

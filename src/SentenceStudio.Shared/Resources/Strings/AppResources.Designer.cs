@@ -8860,6 +8860,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Voice for {0}.
+        /// </summary>
+        internal static string LanguageSettings_VoiceFor {
+            get {
+                return ResourceManager.GetString("LanguageSettings_VoiceFor", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Learning.
         /// </summary>
         internal static string Learning {
@@ -12883,15 +12892,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Learning Preferences.
-        /// </summary>
-        internal static string Profile_LearningPreferences {
-            get {
-                return ResourceManager.GetString("Profile_LearningPreferences", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Failed to load profile..
         /// </summary>
         internal static string Profile_LoadFailed {
@@ -15637,6 +15637,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Languages.
+        /// </summary>
+        internal static string Settings_Languages {
+            get {
+                return ResourceManager.GetString("Settings_Languages", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Last synced {0}.
         /// </summary>
         internal static string Settings_LastSynced {
@@ -15750,6 +15759,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Settings_PromptModalitiesLabel {
             get {
                 return ResourceManager.GetString("Settings_PromptModalitiesLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Quiz.
+        /// </summary>
+        internal static string Settings_Quiz {
+            get {
+                return ResourceManager.GetString("Settings_Quiz", resourceCulture);
             }
         }
 

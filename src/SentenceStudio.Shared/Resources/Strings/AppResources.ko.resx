@@ -593,10 +593,6 @@
     <value>학습 언어</value>
     <comment>Profile: Target language label</comment>
   </data>
-  <data name="Profile_LearningPreferences" xml:space="preserve">
-    <value>학습 환경설정</value>
-    <comment>Profile: Learning prefs section</comment>
-  </data>
   <data name="Profile_SaveProfile" xml:space="preserve">
     <value>프로필 저장</value>
     <comment>Profile: Save button</comment>
@@ -3378,6 +3374,14 @@
   </data>
   <data name="Settings_VoiceQuizSection" xml:space="preserve">
     <value>음성 및 퀴즈</value>
+    <comment>Section heading</comment>
+  </data>
+  <data name="Settings_Quiz" xml:space="preserve">
+    <value>퀴즈</value>
+    <comment>Section heading</comment>
+  </data>
+  <data name="Settings_Languages" xml:space="preserve">
+    <value>언어</value>
     <comment>Section heading</comment>
   </data>
   <data name="Settings_TargetLanguage" xml:space="preserve">
@@ -8366,6 +8370,10 @@
   </data>
   <data name="LanguageSettings_ScopeLabel" xml:space="preserve">
     <value>설정 대상</value>
+  </data>
+  <data name="LanguageSettings_VoiceFor" xml:space="preserve">
+    <value>{0} 음성</value>
+    <comment>Label of a voice picker; {0} is a language name</comment>
   </data>
   <data name="LanguageSettings_All" xml:space="preserve">
     <value>전체</value>

@@ -1,0 +1,92 @@
+@* The speech voice of one language (docs/settings-by-language.md, "Quiz and voice"): the
+   language's own row, else the voice speech uses for it. A choice is stored as it is made. *@
+@inject IVoiceDiscoveryService VoiceDiscovery
+@inject SpeechVoicePreferences VoicePrefs
+@inject ILogger<LanguageVoicePicker> Logger
+
+<div class="mt-3 mb-0">
+    <label class="form-label ss-body2 text-secondary-ss" for="@ElementId">@Label</label>
+    @if (isLoading)
+    {
+        <div class="spinner-border spinner-border-sm text-primary d-block" role="status"></div>
+    }
+    else
+    {
+        @* Rebuilt when a choice was not stored, so the picker goes back to the voice in use. *@
+        <select @key="notStored" id="@ElementId" data-testid="@ElementId" class="form-select form-control-ss"
+                value="@Shown" @onchange="e => ChooseAsync(e.Value?.ToString())">
+            @foreach (var voice in voices)
+            {
+                <option value="@voice.VoiceId">@voice.Name</option>
+            }
+        </select>
+    }
+</div>
+
+@code {
+    /// <summary>The language whose voice this is, as the voice lists name it ("Korean").</summary>
+    [Parameter, EditorRequired] public string Language { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = default!;
+
+    /// <summary>The voice the learner's row holds for the language; null when there is none.</summary>
+    [Parameter] public string? Stored { get; set; }
+
+    /// <summary>Stores a voice ID for the language; false when it was not stored.</summary>
+    [Parameter, EditorRequired] public Func<string, string, Task<bool>> Store { get; set; } = default!;
+
+    // The language the list was read for.
+    private string? voicesFor;
+    private List<VoiceInfo> voices = [];
+    private bool isLoading;
+    // Counts choices that were not stored; the select's key.
+    private int notStored;
+
+    private string ElementId => $"language-settings-voice-{Language.ToLowerInvariant().Replace(' ', '-')}";
+
+    // The stored voice, else the one speech uses for the language; the first offered when that
+    // one is no longer offered, as speech falls back too.
+    private string Shown
+    {
+        get
+        {
+            var stored = Stored ?? VoicePrefs.GetVoiceForLanguage(Language);
+            return voices.Count == 0 || voices.Any(voice => voice.VoiceId == stored) ? stored : voices[0].VoiceId;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var language = Language;
+        if (language == voicesFor)
+            return;
+        voicesFor = language;
+        voices = [];
+        isLoading = true;
+        try
+        {
+            var offered = await VoiceDiscovery.GetVoicesForLanguageAsync(language);
+            // Another language was given while this list was on its way.
+            if (voicesFor == language)
+                voices = offered;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The voices for {Language} could not be loaded.", language);
+        }
+        finally
+        {
+            if (voicesFor == language)
+                isLoading = false;
+        }
+    }
+
+    private async Task ChooseAsync(string? voiceId)
+    {
+        // The voice already shown is not a change.
+        if (string.IsNullOrEmpty(voiceId) || voiceId == Shown)
+            return;
+        if (!await Store(Language, voiceId))
+            notStored++;
+    }
+}

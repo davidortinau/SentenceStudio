@@ -1,5 +1,6 @@
-@* Settings by language (docs/settings-by-language.md): session length and app language have one
-   value for all languages that any language can replace with its own; a level belongs to one
+@* The Languages card (docs/settings-by-language.md): the page's one Language control, then the
+   settings it chooses between. Session length and app language have one value for all
+   languages that any language can replace with its own; a level and a voice belong to one
    language. Each control saves as it changes. *@
 @using System.Globalization
 @using SentenceStudio.Contracts.Profiles
@@ -7,11 +8,12 @@
 @inject UserProfileRepository ProfileRepo
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject DisplayCultureApplier Culture
+@inject LearnerDeviceSettings DeviceSettings
 @inject ToastService Toast
 @inject ILogger<LanguageStudySettings> Logger
 
 <div class="card card-ss p-4 mb-3" data-testid="language-settings">
-    <h5 class="ss-title3 mb-3">@Localize["Profile_LearningPreferences"]</h5>
+    <h5 class="ss-title3 mb-3">@Localize["Settings_Languages"]</h5>
 
     @if (loadFailed)
     {
@@ -27,22 +29,16 @@
         <div aria-busy="@Pressed(isSaving)">
             @if (ShowPicker)
             {
-                <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="@Localize["LanguageSettings_ScopeLabel"]">
-                    <button type="button" data-testid="language-settings-scope-all" aria-pressed="@Pressed(scope is null)"
-                            class="btn @(scope is null ? "btn-ss-primary" : "btn-ss-secondary")"
-                            @onclick="() => SelectScope(null)">
-                        @Localize["LanguageSettings_AllLanguages"]
-                    </button>
-                    @foreach (var language in overview.Languages)
-                    {
-                        var option = language;
-                        <button type="button" data-testid="@($"language-settings-scope-{Slug(option)}")"
-                                aria-pressed="@Pressed(scope == option)"
-                                class="btn @(scope == option ? "btn-ss-primary" : "btn-ss-secondary")"
-                                @onclick="() => SelectScope(option)">
-                            @Localize.LanguageName(option)
-                        </button>
-                    }
+                <div class="mb-2">
+                    <label class="form-label ss-body2 text-secondary-ss" for="language-settings-scope">@Localize["Settings_LanguageLabel"]</label>
+                    <select id="language-settings-scope" data-testid="language-settings-scope" class="form-select form-control-ss"
+                            value="@(scope ?? string.Empty)" @onchange="e => SelectScope(e.Value?.ToString())">
+                        <option value="" data-testid="language-settings-scope-all">@Localize["LanguageSettings_AllLanguages"]</option>
+                        @foreach (var language in overview.Languages)
+                        {
+                            <option value="@language" data-testid="@($"language-settings-scope-{Slug(language)}")">@Localize.LanguageName(language)</option>
+                        }
+                    </select>
                 </div>
                 <p class="ss-caption1 text-secondary-ss mb-3" data-testid="language-settings-scope-hint">
                     @(scope is null
@@ -170,6 +166,21 @@
                 </div>
             }
             </div>
+
+            @* A voice belongs to one language: the language shown has its own; All languages
+               shows the native language's, which reads the quiz's native-language prompts; a
+               learner with no Language control sees both. Outside the block above, so a change
+               elsewhere that was not stored does not read the voice lists again. *@
+            @foreach (var language in VoiceLanguagesShown)
+            {
+                var voiceOf = language;
+                <LanguageVoicePicker @key="voiceOf" Language="@voiceOf"
+                                     Label="@(ShowPicker && scope is not null
+                                         ? Localize["Settings_VoiceLabel"]
+                                         : Localize.Get("LanguageSettings_VoiceFor", Localize.LanguageName(voiceOf)))"
+                                     Stored="@overview.Own.Own(voiceOf, LearnerSettings.Voice)"
+                                     Store="StoreVoiceAsync" />
+            }
         </div>
     }
 </div>
@@ -189,12 +200,34 @@
     // Counts changes that were not stored; part of the controls' key.
     private int notStored;
 
+    // The languages the app has voice lists for.
+    private static readonly string[] VoiceLanguages = ["Korean", "English", "French", "German", "Spanish"];
+
     private string Owner => Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
 
     private bool ShowPicker => overview is { Languages.Count: > 1 };
 
+    // The voices this card shows: the study language chosen, the native language in All
+    // languages, both for a learner with one study language; none the app has no list for.
+    private IEnumerable<string> VoiceLanguagesShown
+    {
+        get
+        {
+            if (overview is null)
+                return [];
+            var native = overview.NativeLanguage?.Trim();
+            string?[] shown = ShowPicker ? [scope ?? native] : [scope, native];
+            return shown
+                .Select(language => VoiceLanguages.FirstOrDefault(
+                    offered => string.Equals(offered, language, StringComparison.OrdinalIgnoreCase)))
+                .OfType<string>().Distinct();
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        // The first apply moves the voices this device held into rows, which the card shows.
+        await DeviceSettings.ApplyAsync();
         await LoadAsync();
         // A learner with one language edits that language; the picker is for two or more.
         if (overview is { Languages.Count: 1 })
@@ -219,6 +252,8 @@
 
     private async Task SelectScope(string? language)
     {
+        // The select's first option, All languages, has no value; a language is one the learner studies.
+        language = string.IsNullOrEmpty(language) ? null : overview?.Languages.FirstOrDefault(studied => studied == language);
         if (scope == language)
             return;
         scope = language;
@@ -249,13 +284,23 @@
     private Task ResetAsync(string name) =>
         SaveAsync(() => ProfileRepo.SetLanguageSettingAsync(Owner, scope, name, null));
 
-    private async Task SaveAsync(Func<Task<bool>> save)
+    private async Task<bool> StoreVoiceAsync(string language, string voiceId)
+    {
+        var saved = await SaveAsync(() => DeviceSettings.SetVoiceAsync(language, voiceId));
+        // The picker's event draws the picker, not this card, which holds what was stored.
+        StateHasChanged();
+        return saved;
+    }
+
+    // False when the change was not stored: said to the learner, unless another change was
+    // still being stored.
+    private async Task<bool> SaveAsync(Func<Task<bool>> save)
     {
         if (isSaving)
         {
             // A change made while another is being stored is not taken; its control goes back.
             notStored++;
-            return;
+            return false;
         }
         isSaving = true;
         var cultureBefore = overview?.InterfaceCulture;
@@ -277,12 +322,13 @@
         {
             notStored++;
             Toast.ShowError(Localize["LanguageSettings_SaveFailed"]);
-            return;
+            return false;
         }
         // The app language follows the language being studied: when this change moved it, show
         // it at once. (A page already in another language than the resolved one is left alone.)
         if (overview is not null && cultureBefore is not null && overview.InterfaceCulture != cultureBefore)
             Culture.Apply(overview.InterfaceCulture, "/settings");
+        return true;
     }
 
     private string LevelTitle(LanguageLevel? level, string language) =>
