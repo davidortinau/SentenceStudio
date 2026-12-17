@@ -8,25 +8,21 @@ namespace SentenceStudio.Native.Features.Profile;
 
 internal enum ProfilePhase { Closed, Loading, Ready, Missing, LoadError, Blocked }
 
-internal sealed record ProfileDraft(
-    string Name, string Email, string NativeLanguage, string TargetLanguage,
-    string DisplayLanguage, int PreferredSessionMinutes, string TargetCefrLevel)
+/// <summary>
+/// What the Profile form edits. The app language, the session length and the level are study
+/// settings (docs/settings-by-language.md): Settings changes them, and a Profile save never
+/// sends them.
+/// </summary>
+internal sealed record ProfileDraft(string Name, string Email, string NativeLanguage, string TargetLanguage)
 {
-    internal static ProfileDraft Empty { get; } =
-        new("", "", "English", "Korean", "English", 15, "A2");
+    internal static ProfileDraft Empty { get; } = new("", "", "English", "Korean");
 
     internal static ProfileDraft FromProfile(UserProfile profile) =>
         new(profile.Name ?? "", profile.Email ?? "",
             string.IsNullOrWhiteSpace(profile.NativeLanguage)
                 ? "English" : profile.NativeLanguage,
             string.IsNullOrWhiteSpace(profile.TargetLanguage)
-                ? "Korean" : profile.TargetLanguage,
-            string.IsNullOrWhiteSpace(profile.DisplayLanguage)
-                ? "English" : profile.DisplayLanguage,
-            profile.PreferredSessionMinutes > 0
-                ? profile.PreferredSessionMinutes : 15,
-            string.IsNullOrWhiteSpace(profile.TargetCEFRLevel)
-                ? "A2" : profile.TargetCEFRLevel);
+                ? "Korean" : profile.TargetLanguage);
 }
 
 internal enum ProfileSaveStatus { Idle, Saving, Saved, Failed }
@@ -237,18 +233,6 @@ internal sealed class ProfileCoordinator : IDisposable
         NativeOnboardingOptions.TargetLanguages.Contains(value)
         && Edit(draft => draft with { TargetLanguage = value });
 
-    internal bool SetDisplayLanguage(string value) =>
-        NativeOnboardingOptions.DisplayLanguages.Contains(value)
-        && Edit(draft => draft with { DisplayLanguage = value });
-
-    internal bool SetSessionMinutes(int value) =>
-        NativeOnboardingOptions.SessionMinutes.Contains(value)
-        && Edit(draft => draft with { PreferredSessionMinutes = value });
-
-    internal bool SetTargetCefrLevel(string value) =>
-        NativeOnboardingOptions.CefrLevels.Contains(value)
-        && Edit(draft => draft with { TargetCefrLevel = value });
-
     internal void RequestDelete()
     {
         bool changed;
@@ -332,7 +316,6 @@ internal sealed class ProfileCoordinator : IDisposable
         DeviceUserScopeProvider.ScopeStamp stamp;
         long generation;
         ProfileDraft draft;
-        ProfileDraft read;
         bool revoked;
         bool invalid = false;
         bool started = false;
@@ -343,7 +326,6 @@ internal sealed class ProfileCoordinator : IDisposable
             stamp = _stamp;
             generation = _loadGeneration;
             draft = _draft;
-            read = _stored;
             if (!revoked && _phase == ProfilePhase.Ready
                 && IsCurrentOwnerLocked(owner, stamp))
             {
@@ -363,13 +345,7 @@ internal sealed class ProfileCoordinator : IDisposable
             return false;
         }
 
-        // The app language, the session length and the level are changed in Settings and by Sam
-        // too, also while this form is open. One the learner did not change here is not sent,
-        // so the server keeps what it holds, including "never chosen".
-        var fields = new NativeProfileFields(draft.Name.Trim(), draft.NativeLanguage, draft.TargetLanguage,
-            draft.DisplayLanguage == read.DisplayLanguage ? null : draft.DisplayLanguage,
-            draft.PreferredSessionMinutes == read.PreferredSessionMinutes ? null : draft.PreferredSessionMinutes,
-            draft.TargetCefrLevel == read.TargetCefrLevel ? null : draft.TargetCefrLevel);
+        var fields = new NativeProfileFields(draft.Name.Trim(), draft.NativeLanguage, draft.TargetLanguage);
         NativeProfileSaveResult remote;
         try
         {
@@ -411,12 +387,10 @@ internal sealed class ProfileCoordinator : IDisposable
         int local;
         try
         {
-            // Only what was sent is taken from the answer; the rest arrives by download.
+            // The study settings were not sent, so the device's copy of them is left as it is.
             local = await _repository.SaveEditableProfileForOwnerAsync(owner, accepted.Name,
                 accepted.NativeLanguage, accepted.TargetLanguage,
-                fields.DisplayLanguage is null ? null : accepted.DisplayLanguage,
-                fields.PreferredSessionMinutes is null ? null : accepted.PreferredSessionMinutes,
-                fields.TargetCefrLevel is null ? null : accepted.TargetCefrLevel,
+                displayLanguage: null, preferredSessionMinutes: null, targetCefrLevel: null,
                 cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -440,10 +414,7 @@ internal sealed class ProfileCoordinator : IDisposable
         }
 
         var savedDraft = new ProfileDraft(accepted.Name, remote.Email ?? draft.Email,
-            accepted.NativeLanguage, accepted.TargetLanguage,
-            fields.DisplayLanguage is null ? draft.DisplayLanguage : accepted.DisplayLanguage ?? draft.DisplayLanguage,
-            fields.PreferredSessionMinutes is null ? draft.PreferredSessionMinutes : accepted.PreferredSessionMinutes ?? draft.PreferredSessionMinutes,
-            fields.TargetCefrLevel is null ? draft.TargetCefrLevel : accepted.TargetCefrLevel ?? draft.TargetCefrLevel);
+            accepted.NativeLanguage, accepted.TargetLanguage);
         return FinishSave(owner, stamp, generation, ProfileSaveStatus.Saved, SavedKey,
             savedDraft);
     }
@@ -462,13 +433,7 @@ internal sealed class ProfileCoordinator : IDisposable
             && LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.Languages,
                 draft.NativeLanguage, stored.NativeLanguage)
             && LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.Languages,
-                draft.TargetLanguage, stored.TargetLanguage)
-            && LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.DisplayLanguages,
-                draft.DisplayLanguage, stored.DisplayLanguage)
-            && LearnerProfileOptions.IsAcceptableSessionMinutes(
-                draft.PreferredSessionMinutes, stored.PreferredSessionMinutes)
-            && LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.CefrLevels,
-                draft.TargetCefrLevel, stored.TargetCefrLevel);
+                draft.TargetLanguage, stored.TargetLanguage);
     }
 
     private bool IsSaveCurrent(

@@ -338,7 +338,7 @@ public static class ProfileEndpoints
             logger.LogWarning("UpdateStudySettings: profile {ProfileId} not found", owner);
             return Results.NotFound();
         }
-        // Everything was checked before the first write, so a refusal never leaves one of two saved.
+        // Everything is validated before the first write, so a refused value never leaves the other saved.
         if ((request!.PreferredSessionMinutes is { } length
                 && !await repository.SavePreferredSessionMinutesAsync(owner, length, cancellationToken))
             || (request.DisplayLanguage is { } language

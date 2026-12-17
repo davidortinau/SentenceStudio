@@ -331,10 +331,13 @@ public sealed class ProfileMeEndpointTests : IClassFixture<ProfileSpeechApiFacto
     // The exact bodies the native client sends (NativeApiProfileRemoteStoreTests pins the same text).
     [Theory]
     [InlineData("/api/v1/profile/me",
+        """{"displayName":"Renamed","nativeLanguage":"English","targetLanguage":"Korean"}""")]
+    // What the build before sent, and what any client may send: explicit nulls.
+    [InlineData("/api/v1/profile/me",
         """{"displayName":"Renamed","nativeLanguage":"English","targetLanguage":"Korean","displayLanguage":null,"preferredSessionMinutes":null,"targetCefrLevel":null}""")]
     [InlineData("/api/v1/profile/me/study-settings", """{"preferredSessionMinutes":45,"displayLanguage":null}""")]
     [InlineData("/api/v1/profile/me/study-settings", """{"preferredSessionMinutes":null,"displayLanguage":"Target"}""")]
-    public async Task TheNativeClientsBodies_AreAccepted_AndExplicitNullsAreLeftAsStored(string route, string json)
+    public async Task TheNativeClientsBodies_AreAccepted_AndWhatTheyLeaveOutIsLeftAsStored(string route, string json)
     {
         var owner = $"me-native-{Guid.NewGuid():N}";
         await SeedAsync(owner, sessionMinutes: 20, cefr: "B1");

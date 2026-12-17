@@ -330,13 +330,11 @@ internal sealed class UnavailableNativeQuizMedia : INativeQuizMedia
 public enum NativeProfileRemoteOutcome { Saved, Rejected, TransportFailure, Unavailable }
 
 /// <summary>
-/// The learner-editable profile fields (web Profile page minus email and keys). The display
-/// language, the session length and the level are study settings that Settings and Sam change
-/// too: null means "not part of this save", and the server leaves that one as stored.
+/// The profile fields the native Profile form saves. The display language, the session length
+/// and the level are not among them: they are study settings (docs/settings-by-language.md),
+/// and the server leaves each as stored when a save does not carry it.
 /// </summary>
-public sealed record NativeProfileFields(
-    string Name, string NativeLanguage, string TargetLanguage, string? DisplayLanguage,
-    int? PreferredSessionMinutes, string? TargetCefrLevel);
+public sealed record NativeProfileFields(string Name, string NativeLanguage, string TargetLanguage);
 
 /// <summary>
 /// A profile save's outcome. <see cref="Saved"/> carries the values the server
@@ -370,7 +368,8 @@ public interface INativeProfileRemoteStore
     /// <summary>
     /// Saves the signed-in learner's session length or display language for all languages, the
     /// one given and nothing else (PUT /api/v1/profile/me/study-settings,
-    /// docs/settings-by-language.md). Saved means the server stored exactly the value sent.
+    /// docs/settings-by-language.md). Saved means the server accepted the request, and it
+    /// accepts one only by storing the value sent.
     /// </summary>
     Task<NativeProfileRemoteOutcome> SaveStudySettingAsync(
         string owner, int? preferredSessionMinutes, string? displayLanguage, CancellationToken cancellationToken) =>

@@ -184,28 +184,36 @@ changes on the Profile page, whose save applies the app language and reads the s
   it goes to the server first, alone (`PUT /api/v1/profile/me/study-settings`, below), and the
   device's row then takes the same value. Offline or refused, the control keeps the stored value
   and `LanguageSettings_SaveFailed` shows above its section; saved at the server but not on the
-  device, it says so (`NativeProfile_SaveLocalFailed`) and the next download brings it.
+  device, it says so (`LanguageSettings_SavedNotHere`) and the next download brings it.
 - A change that moves `InterfaceCulture` is applied at once, as is a switch of the study
   language in the Study header.
 - The iOS and Android Profile pages no longer have Display Language, Session Duration or Target
-  CEFR Level, and a Profile save (the iOS Study header's language switch is one) does not send
-  them. Android was the last reader of their six `Profile_*` strings, which are removed.
+  CEFR Level, and the Profile form (`ProfileDraft`, `NativeProfileFields`) no longer holds them:
+  a Profile save (the iOS Study header's language switch is one) sends the name, the native
+  language and the studied language, and nothing else. Android was the last reader of their six
+  `Profile_*` strings, which are removed.
 
 ### The profile API
 
-A device's copy of the profile can be behind the server, so no native save sends a profile
-value the learner did not just change:
+A device's copy of the profile can be behind the server, so no native save sends a study
+setting the learner did not just change:
 
 - `PUT /api/v1/profile/me/study-settings`, body `{ "preferredSessionMinutes": 45 }` or
   `{ "displayLanguage": "Target" }` (or both): each is written alone, to the token owner's
   row. A session length must be one of the listed lengths, a display language `English`,
   `Korean` or `Target`; one bad value refuses the whole request. Answers the profile.
 - `PUT /api/v1/profile/me`: `displayLanguage`, `preferredSessionMinutes` and `targetCefrLevel`
-  may be null or absent, which leaves each as stored, "never chosen" included. A client from
-  before this change sends all three and is handled as before.
+  may be null or absent, which leaves each as stored, "never chosen" included. The native
+  heads leave all three out. A client from before this change sends all three and is handled
+  as before.
 
-The API must be deployed before a native build that uses either: an older API refuses the null
-fields and has no study-settings route, and the app then shows the save as failed.
+A Profile save still sends the name and both languages from the device's copy, as it did before
+this work, so a save from a device that has not yet downloaded a rename made elsewhere puts the
+old name back (`docs/native-review-backlog.md`).
+
+The API must be deployed before a native build that uses either: an older API refuses a profile
+save without the three fields and has no study-settings route, and the app then shows the save
+as failed.
 
 ## The profile's old level
 
@@ -292,12 +300,13 @@ Sam reads and writes the same values, for the language being studied, by the sig
   own session length and its reset; the value for all languages sent to the server and then
   stored; a refused, failed or absent server leaving the stored value and the error; the app
   language as a choice or fixed; a double tap as one store; an owner change during the request;
-  an absent owner; a Profile save that sends no study setting its form did not change; a learner
-  who never chose a level or an app language not given one by another save; and a change the
-  server took that the device could not store.
+  an absent owner; a Profile save that sends no study setting and leaves the device's copy of
+  them alone; a learner who never chose a level or an app language not given one by another
+  save; and a change the server took that the device could not store, whether its write
+  answered no or failed.
 - `ProfileMeEndpointTests` and `NativeApiProfileRemoteStoreTests`: the study-settings route
   writes only what was sent, for the token's owner; absent or null study fields on the profile
-  save are left as stored; the exact JSON the native client sends is the JSON the API accepts.
+  save are left as stored, on SQLite and on PostgreSQL with two owners; the exact JSON the native client sends is the JSON the API accepts.
 - The iOS Settings list on iPad and iPhone simulators against an isolated stack (two study
   languages): the picker; Korean at TOPIK 4 with a goal; Korean's own session length, "Only for
   Korean" and its reset; Spanish on the shared value with CEFR levels and a fixed app language;

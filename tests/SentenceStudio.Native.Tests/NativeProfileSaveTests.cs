@@ -33,16 +33,12 @@ public sealed class NativeProfileSaveTests
         Assert.True(coordinator.SetName("  Draft Name  "));
         Assert.True(coordinator.SetNativeLanguage("Japanese"));
         Assert.True(coordinator.SetTargetLanguage("French"));
-        Assert.True(coordinator.SetDisplayLanguage("Korean"));
-        Assert.True(coordinator.SetSessionMinutes(45));
-        Assert.True(coordinator.SetTargetCefrLevel("C1"));
 
         Assert.True(await coordinator.SaveAsync());
 
         var sent = Assert.Single(remote.Requests);
         Assert.Equal(OwnerA, sent.Owner);
-        Assert.Equal(new NativeProfileFields("Draft Name", "Japanese", "French", "Korean", 45, "C1"),
-            sent.Fields);
+        Assert.Equal(new NativeProfileFields("Draft Name", "Japanese", "French"), sent.Fields);
         var state = coordinator.State;
         Assert.Equal(ProfileSaveStatus.Saved, state.SaveStatus);
         Assert.Equal("Profile_Saved", state.SaveMessageKey);
@@ -52,37 +48,30 @@ public sealed class NativeProfileSaveTests
         Assert.Equal("Server Name", stored.Name);
         Assert.Equal("Japanese", stored.NativeLanguage);
         Assert.Equal("French", stored.TargetLanguage);
-        Assert.Equal("Korean", stored.DisplayLanguage);
-        Assert.Equal(45, stored.PreferredSessionMinutes);
-        Assert.Equal("C1", stored.TargetCEFRLevel);
+        // The study settings are not the Profile form's: the device's copy keeps what it held.
+        Assert.Equal("English", stored.DisplayLanguage);
+        Assert.Equal(20, stored.PreferredSessionMinutes);
+        Assert.Equal("B1", stored.TargetCEFRLevel);
         Assert.Equal("a@example.invalid", stored.Email);
         Assert.Equal("sk-a-local", stored.OpenAI_APIKey);
         fixture.AssertUntouched(await fixture.GetAsync(OwnerB), "Owner B");
     }
 
     [Fact]
-    public async Task SameAsTargetLanguageIsSaved_AndTheInterfaceFollowsTheTarget()
+    public async Task ALearnerWhoseAppFollowsTheStudiedLanguage_KeepsThatWhenTheTargetChanges()
     {
         using var fixture = await Fixture.CreateAsync();
+        Assert.True(await fixture.Repository.SaveDisplayLanguageAsync(OwnerA, "Target"));
         var remote = new FakeRemote();
         using var coordinator = fixture.Coordinator(remote);
         Assert.True(await coordinator.OpenAsync(OwnerA));
-        Assert.True(coordinator.SetTargetLanguage("Korean"));
-        Assert.True(coordinator.SetDisplayLanguage("Target"));
-        Assert.False(coordinator.SetDisplayLanguage("Japanese"));
-
-        Assert.True(await coordinator.SaveAsync());
-
-        var sent = Assert.Single(remote.Requests);
-        Assert.Equal("Target", sent.Fields.DisplayLanguage);
-        var stored = await fixture.GetAsync(OwnerA);
-        Assert.Equal("Target", stored.DisplayLanguage);
-        Assert.Equal("ko", stored.DisplayCulture);
+        Assert.Equal("ko", (await fixture.GetAsync(OwnerA)).DisplayCulture);
 
         // The Study header's language switch saves only the target; the interface follows it.
         Assert.True(coordinator.SetTargetLanguage("German"));
         Assert.True(await coordinator.SaveAsync());
-        stored = await fixture.GetAsync(OwnerA);
+        Assert.Equal(new NativeProfileFields("Owner A", "English", "German"), Assert.Single(remote.Requests).Fields);
+        var stored = await fixture.GetAsync(OwnerA);
         Assert.Equal("Target", stored.DisplayLanguage);
         Assert.Equal("en", stored.DisplayCulture);
         fixture.AssertUntouched(await fixture.GetAsync(OwnerB), "Owner B");
@@ -122,8 +111,7 @@ public sealed class NativeProfileSaveTests
         Assert.True(await coordinator.SaveAsync());
 
         var sent = Assert.Single(remote.Requests);
-        // The study settings were not changed in the form, so they are not sent at all.
-        Assert.Equal(new NativeProfileFields("Renamed", "english", "Italian", null, null, null), sent.Fields);
+        Assert.Equal(new NativeProfileFields("Renamed", "english", "Italian"), sent.Fields);
         var stored = await fixture.GetAsync(OwnerA);
         Assert.Equal("Renamed", stored.Name);
         Assert.Equal("english", stored.NativeLanguage);
@@ -144,16 +132,12 @@ public sealed class NativeProfileSaveTests
 
         // The pickers only apply listed choices; a changed value must be listed.
         Assert.False(coordinator.SetTargetLanguage("Portuguese"));
-        Assert.False(coordinator.SetSessionMinutes(35));
-        Assert.False(coordinator.SetTargetCefrLevel("Expert"));
         Assert.Equal("Italian", coordinator.State.Draft.TargetLanguage);
 
         var stored = coordinator.State.Draft;
         Assert.True(ProfileCoordinator.IsSavable(stored with { Name = "Renamed" }, stored));
         Assert.False(ProfileCoordinator.IsSavable(stored with { TargetLanguage = "Portuguese" }, stored));
         Assert.False(ProfileCoordinator.IsSavable(stored with { NativeLanguage = "ENGLISH" }, stored));
-        Assert.False(ProfileCoordinator.IsSavable(stored with { PreferredSessionMinutes = 35 }, stored));
-        Assert.False(ProfileCoordinator.IsSavable(stored with { TargetCefrLevel = "Expert" }, stored));
         Assert.True(ProfileCoordinator.IsSavable(stored with { TargetLanguage = "Korean" }, stored));
         Assert.Empty(remote.Requests);
     }
@@ -398,8 +382,10 @@ public sealed class NativeProfileSaveTests
             return fixture;
         }
 
+        internal UserProfileRepository Repository => _services.GetRequiredService<UserProfileRepository>();
+
         internal ProfileCoordinator Coordinator(INativeProfileRemoteStore? remote) =>
-            new(_services.GetRequiredService<UserProfileRepository>(), Scope,
+            new(Repository, Scope,
                 NullLogger<ProfileCoordinator>.Instance, remote);
 
         internal async Task<UserProfile> GetAsync(string id) =>

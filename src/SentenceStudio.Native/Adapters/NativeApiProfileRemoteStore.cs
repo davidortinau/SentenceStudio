@@ -224,10 +224,7 @@ public sealed class NativeApiProfileRemoteStore(
                 Content = JsonContent.Create(new ProfileWrite(
                     DisplayName: fields.Name,
                     NativeLanguage: fields.NativeLanguage,
-                    TargetLanguage: fields.TargetLanguage,
-                    DisplayLanguage: fields.DisplayLanguage,
-                    PreferredSessionMinutes: fields.PreferredSessionMinutes,
-                    TargetCefrLevel: fields.TargetCefrLevel),
+                    TargetLanguage: fields.TargetLanguage),
                     NativeJson.Info<ProfileWrite>(NativeJson.Web))
             };
             write.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -241,22 +238,18 @@ public sealed class NativeApiProfileRemoteStore(
                     : NativeProfileRemoteOutcome.Rejected);
             }
             var saved = await response.Content.ReadFromJsonAsync(NativeJson.Info<SavedProfile>(NativeJson.Web), cancellationToken);
-            // A study setting that was not sent may be one the learner never chose (empty).
+            // The answer's study settings are not read: they were not sent, and a learner who
+            // never chose one has it empty.
             if (saved is null || !string.Equals(saved.Id, owner, StringComparison.Ordinal)
                 || string.IsNullOrWhiteSpace(saved.DisplayName)
                 || string.IsNullOrWhiteSpace(saved.NativeLanguage)
-                || string.IsNullOrWhiteSpace(saved.TargetLanguage)
-                || (fields.DisplayLanguage is not null && string.IsNullOrWhiteSpace(saved.DisplayLanguage))
-                || (fields.TargetCefrLevel is not null && string.IsNullOrWhiteSpace(saved.TargetCefrLevel))
-                || (fields.PreferredSessionMinutes is not null && saved.PreferredSessionMinutes <= 0))
+                || string.IsNullOrWhiteSpace(saved.TargetLanguage))
             {
                 logger.LogWarning("Profile write response did not echo the signed-in owner's fields.");
                 return new(NativeProfileRemoteOutcome.Rejected);
             }
             return new(NativeProfileRemoteOutcome.Saved,
-                new NativeProfileFields(saved.DisplayName, saved.NativeLanguage,
-                    saved.TargetLanguage, saved.DisplayLanguage,
-                    saved.PreferredSessionMinutes, saved.TargetCefrLevel),
+                new NativeProfileFields(saved.DisplayName, saved.NativeLanguage, saved.TargetLanguage),
                 saved.Email);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -286,9 +279,7 @@ public sealed class NativeApiProfileRemoteStore(
 
     internal sealed record LearningModeWrite(string LearningMode);
 
-    internal sealed record ProfileWrite(
-        string DisplayName, string NativeLanguage, string TargetLanguage,
-        string? DisplayLanguage, int? PreferredSessionMinutes, string? TargetCefrLevel);
+    internal sealed record ProfileWrite(string DisplayName, string NativeLanguage, string TargetLanguage);
 
     internal sealed record StudySettingsWrite(int? PreferredSessionMinutes, string? DisplayLanguage);
 

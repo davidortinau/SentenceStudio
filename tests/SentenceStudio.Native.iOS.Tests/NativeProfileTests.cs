@@ -41,17 +41,11 @@ public sealed class NativeProfileTests
         Assert.Equal(ProfilePhase.Ready, coordinator.State.Phase);
         Assert.Equal("Original", coordinator.State.Draft.Name);
         Assert.Equal("a@example.invalid", coordinator.State.Draft.Email);
-        Assert.Equal("Korean", coordinator.State.Draft.DisplayLanguage);
-        Assert.Equal(20, coordinator.State.Draft.PreferredSessionMinutes);
-        Assert.Equal("B1", coordinator.State.Draft.TargetCefrLevel);
+        Assert.Equal("Korean", coordinator.State.Draft.TargetLanguage);
 
         Assert.True(coordinator.SetName("Discarded name"));
-        Assert.True(coordinator.SetSessionMinutes(45));
         Assert.True(coordinator.SetNativeLanguage("Japanese"));
         Assert.True(coordinator.SetTargetLanguage("French"));
-        Assert.True(coordinator.SetDisplayLanguage("English"));
-        Assert.True(coordinator.SetTargetCefrLevel("C2"));
-        Assert.False(coordinator.SetSessionMinutes(99));
         Assert.False(coordinator.SetNativeLanguage("not a source language"));
         coordinator.RequestDelete();
         Assert.True(coordinator.State.ShowDeleteConfirmation);
@@ -73,7 +67,7 @@ public sealed class NativeProfileTests
 
         Assert.True(await coordinator.OpenAsync(OwnerA));
         Assert.Equal("Original", coordinator.State.Draft.Name);
-        Assert.Equal(20, coordinator.State.Draft.PreferredSessionMinutes);
+        Assert.Equal("Korean", coordinator.State.Draft.TargetLanguage);
     }
 
     [Fact]

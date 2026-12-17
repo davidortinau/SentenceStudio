@@ -32,8 +32,7 @@ public sealed class NativeApiProfileRemoteStoreTests
         Assert.Equal(1, handler.Calls);
     }
 
-    private static readonly NativeProfileFields Fields =
-        new("Saved Name", "Japanese", "French", "Korean", 45, "C1");
+    private static readonly NativeProfileFields Fields = new("Saved Name", "Japanese", "French");
 
     [Fact]
     public async Task ProfileSaveSendsOnlyEditableFieldsToMe_AndReturnsTheServerValues()
@@ -58,8 +57,7 @@ public sealed class NativeApiProfileRemoteStoreTests
         using var body = System.Text.Json.JsonDocument.Parse(request.Body!);
         var names = body.RootElement.EnumerateObject()
             .Select(p => p.Name.ToLowerInvariant()).Order().ToArray();
-        Assert.Equal(new[] { "displaylanguage", "displayname", "nativelanguage",
-            "preferredsessionminutes", "targetcefrlevel", "targetlanguage" }, names);
+        Assert.Equal(new[] { "displayname", "nativelanguage", "targetlanguage" }, names);
         Assert.DoesNotContain("owner-a", request.Body);
     }
 
@@ -113,12 +111,12 @@ public sealed class NativeApiProfileRemoteStoreTests
         Assert.Equal(NativeProfileRemoteOutcome.TransportFailure, result.Outcome);
     }
 
-    /// <summary>The exact JSON a save without study settings sends; the API tests post the same text.</summary>
-    internal const string NameOnlyBody =
-        """{"displayName":"Renamed","nativeLanguage":"English","targetLanguage":"Korean","displayLanguage":null,"preferredSessionMinutes":null,"targetCefrLevel":null}""";
+    /// <summary>The exact JSON a profile save sends, with no study setting in it; the API tests post the same text.</summary>
+    internal const string ProfileBody =
+        """{"displayName":"Renamed","nativeLanguage":"English","targetLanguage":"Korean"}""";
 
     [Fact]
-    public async Task ProfileSaveWithoutStudySettings_SendsThemAsNull_AndTakesAnAnswerThatHoldsNone()
+    public async Task ProfileSave_SendsNoStudySetting_AndTakesAnAnswerThatHoldsNone()
     {
         // The server's answer for a learner who never chose a display language or a level.
         var handler = new Recorder(HttpStatusCode.OK, """
@@ -130,11 +128,11 @@ public sealed class NativeApiProfileRemoteStoreTests
             new Auth(TokenFor("owner-a")), NullLogger<NativeApiProfileRemoteStore>.Instance);
 
         var result = await store.SaveProfileAsync("owner-a",
-            new NativeProfileFields("Renamed", "English", "Korean", null, null, null), CancellationToken.None);
+            new NativeProfileFields("Renamed", "English", "Korean"), CancellationToken.None);
 
         Assert.Equal(NativeProfileRemoteOutcome.Saved, result.Outcome);
         Assert.Equal("Renamed", result.Saved!.Name);
-        Assert.Equal(NameOnlyBody, Assert.Single(handler.Requests).Body);
+        Assert.Equal(ProfileBody, Assert.Single(handler.Requests).Body);
     }
 
     [Fact]

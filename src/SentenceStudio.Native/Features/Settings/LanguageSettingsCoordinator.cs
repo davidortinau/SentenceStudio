@@ -73,7 +73,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
 {
     internal const string SaveFailedKey = "LanguageSettings_SaveFailed";
     // The server holds the change and this device's copy could not be updated: not a failed save.
-    internal const string SavedNotHereKey = ProfileCoordinator.SaveLocalFailedKey;
+    internal const string SavedNotHereKey = "LanguageSettings_SavedNotHere";
     internal const string LoadFailedKey = "LanguageSettings_LoadFailed";
     internal const string SavingKey = "LanguageSettings_Saving";
 
@@ -492,9 +492,18 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
                 return AllLanguagesSave.NotSaved;
             }
         }
-        var local = minutes is { } length
-            ? await _repository.SavePreferredSessionMinutesAsync(owner, length, cancellationToken)
-            : await _repository.SaveDisplayLanguageAsync(owner, display!, cancellationToken);
+        bool local;
+        try
+        {
+            local = minutes is { } length
+                ? await _repository.SavePreferredSessionMinutesAsync(owner, length, cancellationToken)
+                : await _repository.SaveDisplayLanguageAsync(owner, display!, cancellationToken);
+        }
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        {
+            _logger.LogError(ex, "A setting for all languages was saved on the server but the device's row could not be written.");
+            return AllLanguagesSave.AtServerOnly;
+        }
         if (!local)
         {
             _logger.LogWarning("A setting for all languages was saved on the server but the device's row was not updated.");

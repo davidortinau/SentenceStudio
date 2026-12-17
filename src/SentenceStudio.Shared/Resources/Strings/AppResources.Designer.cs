@@ -8752,6 +8752,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The setting was saved to your account, but this device could not update its copy. It will update at the next sync..
+        /// </summary>
+        internal static string LanguageSettings_SavedNotHere {
+            get {
+                return ResourceManager.GetString("LanguageSettings_SavedNotHere", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The setting could not be saved. Try again..
         /// </summary>
         internal static string LanguageSettings_SaveFailed {

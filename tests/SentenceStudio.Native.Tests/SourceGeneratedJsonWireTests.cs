@@ -83,10 +83,9 @@ public sealed class SourceGeneratedJsonWireTests
         var profile = new
         {
             DisplayName = "Name", NativeLanguage = "English", TargetLanguage = "Korean",
-            DisplayLanguage = "English", PreferredSessionMinutes = 20, TargetCefrLevel = "B1"
         };
         Assert.Equal(JsonWireSample.Reflection(profile, profile.GetType(), JsonSerializerOptions.Web),
-            JsonSerializer.Serialize(new NativeApiProfileRemoteStore.ProfileWrite("Name", "English", "Korean", "English", 20, "B1"),
+            JsonSerializer.Serialize(new NativeApiProfileRemoteStore.ProfileWrite("Name", "English", "Korean"),
                 NativeJson.Info<NativeApiProfileRemoteStore.ProfileWrite>(NativeJson.Web)));
     }
 

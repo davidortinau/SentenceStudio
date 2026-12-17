@@ -451,8 +451,8 @@ public sealed class NativeLanguageSettingsTests
         Assert.True(profile.SetName("Renamed"));
         Assert.True(await profile.SaveAsync());
 
-        // Null is "leave as stored" at the server, whatever it holds by now.
-        Assert.Equal(new NativeProfileFields("Renamed", "English", "Korean", null, null, null),
+        // The profile request has no study settings, so the server keeps what it holds by now.
+        Assert.Equal(new NativeProfileFields("Renamed", "English", "Korean"),
             Assert.Single(remote.Requests).Fields);
         var stored = await fixture.GetAsync(OwnerA);
         Assert.Equal("Renamed", stored.Name);
@@ -478,7 +478,7 @@ public sealed class NativeLanguageSettingsTests
         Assert.True(await profile.SaveAsync());
 
         Assert.Equal((OwnerA, (int?)45, (string?)null), Assert.Single(remote.Settings));
-        Assert.Equal(new NativeProfileFields("Renamed", "English", "Korean", null, null, null),
+        Assert.Equal(new NativeProfileFields("Renamed", "English", "Korean"),
             Assert.Single(remote.Requests).Fields);
         var stored = await fixture.GetAsync(OwnerA);
         Assert.Null(stored.DisplayLanguage);
@@ -499,8 +499,25 @@ public sealed class NativeLanguageSettingsTests
 
         Assert.False(result.Saved);
         Assert.Equal(LanguageSettingsCoordinator.SavedNotHereKey, coordinator.State.ErrorKey);
-        Assert.Equal("NativeProfile_SaveLocalFailed", coordinator.State.ErrorKey);
+        Assert.Equal("LanguageSettings_SavedNotHere", coordinator.State.ErrorKey);
         Assert.Equal(LearnerSettings.SessionMinutes, coordinator.State.ErrorSetting);
+    }
+
+    [Fact]
+    public async Task SavedAtTheServer_WhenTheDevicesWriteFails_SaysSoToo()
+    {
+        using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
+        // The server takes the change; this device's database then refuses the write.
+        var remote = new FakeRemote { BeforeAnswer = () => fixture.MakeProfileWritesFailAsync() };
+        using var coordinator = fixture.Coordinator(remote);
+        Assert.True(await coordinator.OpenAsync(OwnerA));
+
+        var result = await coordinator.SetAppLanguageAsync(LearnerSettings.DisplayTarget);
+
+        Assert.False(result.Saved);
+        Assert.Equal((OwnerA, (int?)null, (string?)"Target"), Assert.Single(remote.Settings));
+        Assert.Equal("LanguageSettings_SavedNotHere", coordinator.State.ErrorKey);
+        Assert.Equal(LearnerSettings.DisplayLanguage, coordinator.State.ErrorSetting);
     }
 
     private sealed class FakeRemote : INativeProfileRemoteStore
@@ -610,6 +627,14 @@ public sealed class NativeLanguageSettingsTests
             profile.DisplayLanguage = null;
             profile.TargetCEFRLevel = null;
             await db.SaveChangesAsync();
+        }
+
+        internal async Task MakeProfileWritesFailAsync()
+        {
+            using var scope = _services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.ExecuteSqlRawAsync(
+                """CREATE TRIGGER profile_writes_fail BEFORE UPDATE ON "UserProfile" BEGIN SELECT RAISE(ABORT, 'no write'); END;""");
         }
 
         internal async Task RemoveProfileAsync(string owner)

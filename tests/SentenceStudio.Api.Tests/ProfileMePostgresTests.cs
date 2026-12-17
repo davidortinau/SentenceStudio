@@ -77,6 +77,44 @@ public sealed class ProfileMePostgresTests : IClassFixture<ProfileMePostgresFixt
         Assert.Equal(SentenceStudio.Shared.Models.LearningMode.PracticeLed, (await _fixture.GetAsync(a)).LearningMode);
     }
 
+    // docs/settings-by-language.md: a study setting for all languages is written alone, for the
+    // token's owner, and a profile save that leaves the study settings out keeps them.
+    [ApplicationOperationPostgresFact]
+    public async Task StudySettings_AreSavedOneAtATimeForTheTokenOwnerOnly_AndAProfileSaveWithoutThemKeepsThem()
+    {
+        var (a, b) = await _fixture.SeedOwnersAsync();
+        var seeded = await _fixture.GetAsync(a);
+        using var client = _fixture.ClientFor(a);
+
+        using (var minutes = await client.PutAsJsonAsync("/api/v1/profile/me/study-settings", new { PreferredSessionMinutes = 45 }))
+            Assert.Equal(HttpStatusCode.OK, minutes.StatusCode);
+        var afterMinutes = await _fixture.GetAsync(a);
+        Assert.Equal(45, afterMinutes.PreferredSessionMinutes);
+        Assert.Equal(seeded.DisplayLanguage, afterMinutes.DisplayLanguage);
+        Assert.Equal(seeded.TargetCEFRLevel, afterMinutes.TargetCEFRLevel);
+        Assert.Equal(seeded.Name, afterMinutes.Name);
+
+        using (var display = await client.PutAsJsonAsync("/api/v1/profile/me/study-settings", new { DisplayLanguage = "Target" }))
+            Assert.Equal(HttpStatusCode.OK, display.StatusCode);
+        using (var refused = await client.PutAsJsonAsync("/api/v1/profile/me/study-settings", new { PreferredSessionMinutes = 25 }))
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        using (var anonymous = _fixture.CreateClient())
+        using (var noOwner = await anonymous.PutAsJsonAsync("/api/v1/profile/me/study-settings", new { PreferredSessionMinutes = 10 }))
+            Assert.Equal(HttpStatusCode.Unauthorized, noOwner.StatusCode);
+
+        // The body the native Profile form sends: no study setting in it.
+        using (var renamed = await client.PutAsJsonAsync("/api/v1/profile/me",
+                   new { DisplayName = "A renamed", NativeLanguage = seeded.NativeLanguage, TargetLanguage = seeded.TargetLanguage }))
+            Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+
+        var storedA = await _fixture.GetAsync(a);
+        Assert.Equal("A renamed", storedA.Name);
+        Assert.Equal(45, storedA.PreferredSessionMinutes);
+        Assert.Equal("Target", storedA.DisplayLanguage);
+        Assert.Equal(seeded.TargetCEFRLevel, storedA.TargetCEFRLevel);
+        _fixture.AssertSeeded(await _fixture.GetAsync(b), b);
+    }
+
     [ApplicationOperationPostgresFact]
     public async Task OwnerBToken_CannotChangeOwnerA()
     {

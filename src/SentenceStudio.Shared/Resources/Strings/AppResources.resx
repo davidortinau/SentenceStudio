@@ -8868,6 +8868,10 @@ For example: {0} ...</value>
   <data name="LanguageSettings_SaveFailed" xml:space="preserve">
     <value>The setting could not be saved. Try again.</value>
   </data>
+  <data name="LanguageSettings_SavedNotHere" xml:space="preserve">
+    <value>The setting was saved to your account, but this device could not update its copy. It will update at the next sync.</value>
+    <comment>Native Settings: server saved, local row not updated</comment>
+  </data>
   <data name="LanguageSettings_Saving" xml:space="preserve">
     <value>Saving...</value>
   </data>
