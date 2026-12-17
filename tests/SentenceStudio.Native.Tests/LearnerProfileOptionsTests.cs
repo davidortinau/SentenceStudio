@@ -110,13 +110,37 @@ public sealed class LearnerProfileOptionsTests
             LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.DisplayLanguages, submitted, stored));
 
     [Theory]
-    [InlineData("src/SentenceStudio.Native.iOS/Views/Settings/SettingsPagesComponents.cs")]
     [InlineData("src/SentenceStudio.Native.Android/AndroidSliceShell.Profile.Compose.cs")]
     public void EveryDisplayLanguagePickerOffersSameAsTarget(string path)
     {
         var source = Read(path);
         Assert.Contains("LearnerProfileOptions.DisplayLanguageSameAsTarget", source);
         Assert.Contains("Profile_DisplayLanguage_SameAsTarget", source);
+    }
+
+    /// <summary>
+    /// The app language, the session length and the level are Settings by language
+    /// (docs/settings-by-language.md): on iOS they are on the Settings list, drawn from the
+    /// shared view, and the Profile page has no control for them.
+    /// </summary>
+    [Fact]
+    public void TheIosProfilePageHasNoControlForASettingByLanguage()
+    {
+        var profile = Read("src/SentenceStudio.Native.iOS/Views/Settings/SettingsPagesComponents.cs");
+        foreach (var gone in new[]
+        {
+            "Profile_DisplayLanguage", "Profile_SessionDuration", "Profile_TargetCEFRLevel",
+            "native.profile.language.display", "native.profile.minutes", "native.profile.level",
+            "SetDisplayLanguage", "SetSessionMinutes", "SetTargetCefrLevel",
+        })
+            Assert.DoesNotContain(gone, profile);
+        Assert.Contains("native.profile.language.native", profile);
+        Assert.Contains("native.profile.language.target", profile);
+
+        var settings = Read("src/SentenceStudio.Native.iOS/Views/Settings/LanguageSettingsSections.cs");
+        Assert.Contains("LanguageSettingsView.From(overview, state.Scope, text)", settings);
+        Assert.Contains(".. LanguageSettingsSections.Build(_controller),",
+            Read("src/SentenceStudio.Native.iOS/App/AppRootComponent.cs"));
     }
 
     [Theory]

@@ -8838,6 +8838,9 @@ For example: {0} ...</value>
   <data name="LanguageSettings_EachLanguageFooter" xml:space="preserve">
     <value>A level is always set for one language.</value>
   </data>
+  <data name="LanguageSettings_Study" xml:space="preserve">
+    <value>Study</value>
+  </data>
   <data name="LanguageSettings_SessionLength" xml:space="preserve">
     <value>Session length</value>
   </data>
@@ -8888,6 +8891,9 @@ For example: {0} ...</value>
   </data>
   <data name="LanguageSettings_SaveFailed" xml:space="preserve">
     <value>The setting could not be saved. Try again.</value>
+  </data>
+  <data name="LanguageSettings_Saving" xml:space="preserve">
+    <value>Saving...</value>
   </data>
   <data name="LanguageSettings_LoadFailed" xml:space="preserve">
     <value>The settings could not be read. Try again.</value>

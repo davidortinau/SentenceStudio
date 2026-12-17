@@ -158,6 +158,27 @@ The same rules on every client (`LearnerSettingsOverview`):
   so it is shown as fixed, with the reason.
 - Levels are chosen on the language's scale and shown on it whatever scale they were stored on.
 
+### Native heads
+
+`LanguageSettingsCoordinator` and `LanguageSettingsView`
+(`src/SentenceStudio.Native/Features/Settings/`) hold the scope, the writes and the text for the
+native heads; a head draws the view and calls the coordinator. The iOS Settings list shows it
+above its pages (`Views/Settings/LanguageSettingsSections.cs`): a segmented picker, menu pickers
+for the settings, and a row per language with its level in All languages. Each control saves as
+it changes, one change at a time.
+
+- A language's own value, and a level, is a row written on the device, which syncs.
+- The value for all languages is a profile column, and native profile sync is download-only, so
+  it goes to `PUT /api/v1/profile/me` first and the device's row is updated with what the server
+  stored. Offline or refused, the control keeps the stored value and
+  `LanguageSettings_SaveFailed` shows above its section.
+- A change that moves `InterfaceCulture` is applied at once, as is a switch of the study
+  language in the Study header.
+- The iOS Profile page no longer has Display Language, Session Duration or Target CEFR Level.
+  Its save sends those three as the device holds them at that moment
+  (`ProfileCoordinator.WithSettingsAsStoredAsync`), so a page left open never puts back a value
+  that Settings changed meanwhile.
+
 ## The profile's old level
 
 Before this, the profile held one level (`TargetCEFRLevel`). It becomes the current level of the
@@ -202,8 +223,8 @@ Sam reads and writes the same values, for the language being studied, by the sig
 
 ## Still to do
 
-1. The native Settings screens (iOS, Android), whose Profile pages still edit the three profile
-   columns.
+1. The Android Settings screen, whose Profile page still edits the three profile columns (it
+   reuses `LanguageSettingsCoordinator` and `LanguageSettingsView`).
 2. **Quiz and voice settings** move from device storage into rows, with rows for all languages.
 
 ## Checks run
@@ -234,3 +255,17 @@ Sam reads and writes the same values, for the language being studied, by the sig
   Korean display): the picker, TOPIK and CEFR levels, a language's own session length and its
   reset, the app language following the studied language, values kept across a reload; and an
   API restart giving two untouched learners their first level.
+- `NativeLanguageSettingsTests` (real SQLite, a stand-in for the profile API): one language
+  without a picker, two with one; TOPIK and CEFR levels as a language's own rows; a language's
+  own session length and its reset; the value for all languages sent to the server and then
+  stored; a refused, failed or absent server leaving the stored value and the error; the app
+  language as a choice or fixed; a double tap as one store; an owner change during the request;
+  an absent owner; and a Profile save that keeps a value Settings changed meanwhile.
+- The iOS Settings list on iPad and iPhone simulators against an isolated stack (two study
+  languages): the picker; Korean at TOPIK 4 with a goal; Korean's own session length, "Only for
+  Korean" and its reset; Spanish on the shared value with CEFR levels and a fixed app language;
+  the notes in All languages; values kept across an app restart and brought back by sync after
+  a reinstall; Korean's app language switching the whole app to Korean and back, and following
+  the Study header's language; the session length for all languages on the server's profile
+  row; the save failing with the API stopped and the stored value staying; a Profile name save
+  keeping the session length; dark, light, an accessibility text size and Korean.

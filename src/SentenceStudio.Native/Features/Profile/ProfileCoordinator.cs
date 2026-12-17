@@ -361,12 +361,13 @@ internal sealed class ProfileCoordinator : IDisposable
             return false;
         }
 
-        var fields = new NativeProfileFields(draft.Name.Trim(), draft.NativeLanguage,
-            draft.TargetLanguage, draft.DisplayLanguage, draft.PreferredSessionMinutes,
-            draft.TargetCefrLevel);
         NativeProfileSaveResult remote;
         try
         {
+            draft = await WithSettingsAsStoredAsync(owner, draft, cancellationToken);
+            var fields = new NativeProfileFields(draft.Name.Trim(), draft.NativeLanguage,
+                draft.TargetLanguage, draft.DisplayLanguage, draft.PreferredSessionMinutes,
+                draft.TargetCefrLevel);
             remote = await _remote.SaveProfileAsync(owner, fields, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -435,6 +436,32 @@ internal sealed class ProfileCoordinator : IDisposable
             accepted.PreferredSessionMinutes, accepted.TargetCefrLevel);
         return FinishSave(owner, stamp, generation, ProfileSaveStatus.Saved, SavedKey,
             savedDraft);
+    }
+
+    /// <summary>
+    /// The session length, the app language and the level are also changed outside this form
+    /// (Settings by language, Sam) while it is open, and the profile API takes them with every
+    /// save. One the learner did not change here is sent as the device holds it now, not as it
+    /// was when the form was read.
+    /// </summary>
+    private async Task<ProfileDraft> WithSettingsAsStoredAsync(
+        string owner, ProfileDraft draft, CancellationToken cancellationToken)
+    {
+        ProfileDraft read;
+        lock (_gate)
+            read = _stored;
+        if (await _repository.GetByIdAsync(owner, cancellationToken) is not { } row)
+            return draft;
+        var now = ProfileDraft.FromProfile(row);
+        return draft with
+        {
+            DisplayLanguage = draft.DisplayLanguage == read.DisplayLanguage
+                ? now.DisplayLanguage : draft.DisplayLanguage,
+            PreferredSessionMinutes = draft.PreferredSessionMinutes == read.PreferredSessionMinutes
+                ? now.PreferredSessionMinutes : draft.PreferredSessionMinutes,
+            TargetCefrLevel = draft.TargetCefrLevel == read.TargetCefrLevel
+                ? now.TargetCefrLevel : draft.TargetCefrLevel,
+        };
     }
 
     /// <summary>

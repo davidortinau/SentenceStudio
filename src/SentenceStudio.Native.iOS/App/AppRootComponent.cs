@@ -1029,6 +1029,8 @@ internal sealed class AppRootComponent : Component, IDisposable
                     Title = text("Settings_Title"),
                     Children =
                     [
+                        // Settings by language: the scope picker and its settings, above the pages.
+                        .. LanguageSettingsSections.Build(_controller),
                         new Section("native.settings.profile.section")
                         {
                             Children = [ProfileRow()],

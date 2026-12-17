@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Auth;
-using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Profile;
 using SentenceStudio.Native.Features.Settings;
 using SentenceStudio.Native.iOS.Styling;
@@ -170,44 +169,10 @@ internal sealed class ProfileComponent(AppController controller) : Component
                     draft.NativeLanguage, value => controller.EditProfile(profile => profile.SetNativeLanguage(value))),
                 Choice("native.profile.language.target", editable, text("Profile_TargetLanguage"), languages,
                     draft.TargetLanguage, value => controller.EditProfile(profile => profile.SetTargetLanguage(value))),
-                Choice("native.profile.language.display", editable, text("Profile_DisplayLanguage"),
-                    [
-                        new PickerOption { Value = "English", Title = text("Profile_DisplayLanguage_English") },
-                        new PickerOption { Value = "Korean", Title = text("Profile_DisplayLanguage_Korean") },
-                        new PickerOption
-                        {
-                            Value = LearnerProfileOptions.DisplayLanguageSameAsTarget,
-                            Title = text("Profile_DisplayLanguage_SameAsTarget"),
-                        },
-                    ], draft.DisplayLanguage,
-                    value => controller.EditProfile(profile => profile.SetDisplayLanguage(value))),
             ],
         });
-        sections.Add(new Section("native.profile.preferences")
-        {
-            HeaderColorLight = AppColors.Text.Light,
-            HeaderColorDark = AppColors.Text.Dark,
-            Title = text("Profile_LearningPreferences"),
-            Children =
-            [
-                Choice("native.profile.minutes", editable, text("Profile_SessionDuration"),
-                    [.. NativeOnboardingOptions.SessionMinutes.Select(minute => new PickerOption
-                    {
-                        Value = minute.ToString(CultureInfo.InvariantCulture),
-                        Title = minute.ToString(CultureInfo.CurrentCulture),
-                    })],
-                    draft.PreferredSessionMinutes.ToString(CultureInfo.InvariantCulture),
-                    value =>
-                    {
-                        if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minute))
-                            controller.EditProfile(profile => profile.SetSessionMinutes(minute));
-                    }),
-                Choice("native.profile.level", editable, text("Profile_TargetCEFRLevel"),
-                    [.. NativeOnboardingOptions.CefrLevels.Select(level => new PickerOption { Value = level, Title = level })],
-                    draft.TargetCefrLevel,
-                    value => controller.EditProfile(profile => profile.SetTargetCefrLevel(value))),
-            ],
-        });
+        // The app language, the session length and the level are Settings by language, on the
+        // Settings list. Save still sends them as stored: the profile API takes them with every save.
 
         // Source Profile.razor Change Password: the three secure fields, the rules under the new
         // password once it is typed, and the button while the form is valid.
@@ -284,7 +249,7 @@ internal sealed class ProfileComponent(AppController controller) : Component
                     {
                         Title = text("Common_Save"),
                         AccessibilityText = text("Profile_SaveProfile"),
-                        IsEnabled = state.CanSave && !controller.IsBusy,
+                        IsEnabled = state.CanSave && !controller.IsBusy && !controller.IsLanguageSettingSaving,
                         Action = controller.SaveProfile,
                     }],
                 },
