@@ -449,10 +449,6 @@
     <value>모르는 단어</value>
     <comment>[002-vocab-search] Status filter option for unknown words</comment>
   </data>
-  <data name="SavePreferences" xml:space="preserve">
-    <value>설정 저장</value>
-    <comment>[001-vocab-quiz-preferences] Button text to save preference changes</comment>
-  </data>
   <data name="MinimalPairsCorrect" xml:space="preserve">
     <value>정답!</value>
     <comment>[003-minimal-pairs] Feedback for correct answer</comment>
