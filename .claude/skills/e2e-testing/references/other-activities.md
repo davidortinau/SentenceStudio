@@ -67,7 +67,7 @@ asked for, beside or under the target text, never in its place.
 
 | Case | Action | Verify |
 |------|--------|--------|
-| RD-01 | Open the dialogue | The title and its line and word counts first in the text, scrolling away with it; section labels, each speaker's name in its own column; no translation shown; the player at the bottom with the text scrolling behind it, the last line reachable above it |
+| RD-01 | Open the dialogue | The title and its line and word counts first in the text, scrolling away with it; section labels, each speaker's name in its own column; no translation shown; the player at the bottom with the text scrolling behind it, the last line reachable above it; scrolling on by hand leaves only play/pause at the leading edge, scrolling back (or reaching the top) brings the whole player back |
 | RD-02 | Open the prose text | Paragraphs with a play mark each; a quote-only paragraph is indented |
 | RD-03 | Tap play (`native.reading.play`) | The line being spoken is marked, the text scrolls to it, the count (`native.reading.progress`) follows |
 | RD-04 | Tap a speaker's name (`native.reading.block.<n>.label`) | Playback starts at that line |

@@ -40,6 +40,8 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
     private long _toastClosedId;
     private double _sheetHeight;
     private double _playerHeight;
+    // The person is scrolling on through the text: the player is only its play button.
+    private bool _playerCollapsed;
     private double _columnHeight;
     private string _scrollTarget = string.Empty;
     private int _followedUnit = -1;
@@ -213,7 +215,13 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
             BackgroundLight = AppColors.Page.Light,
             BackgroundDark = AppColors.Page.Dark,
             Children = [.. items],
-        }.SafeAreaInset(VerticalEdge.Bottom, 0, [.. bottom]);
+        }.OnScrollDirectionChange(towardEnd =>
+        {
+            if (towardEnd == _playerCollapsed)
+                return;
+            _playerCollapsed = towardEnd;
+            _host.Publish();
+        }).SafeAreaInset(VerticalEdge.Bottom, 0, [.. bottom]);
         // The header and the player have no fill of their own: the page colour is behind the whole
         // screen, under the bars and the safe areas too.
         var page = AppColors.Page.ToColor();
@@ -318,7 +326,18 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
                 BarItem(new ActionButton(NativeReadingAccess.Translations)
                 {
                     Style = shown ? "borderedProminent" : string.Empty,
-                    Title = state.TranslationLanguageCode,
+                    // A label whose icon is the code: the toolbar rail of an opened foldable
+                    // iPhone on its side takes only items with an icon. The title is the code
+                    // too, because the bar shows a label's title when its icon is not an image;
+                    // the button's accessibility text names it.
+                    Children = [new Label(NativeReadingAccess.Translations + ".label")
+                    {
+                        Title = state.TranslationLanguageCode,
+                        Children = [new Microsoft.SwiftUI.Elements.Text(NativeReadingAccess.Translations + ".code")
+                        {
+                            Value = state.TranslationLanguageCode,
+                        }],
+                    }.LabelStyle(Microsoft.SwiftUI.Elements.LabelStyle.IconOnly)],
                     AccessibilityText = Text(NativeReadingText.Translations),
                     AccessibilitySelected = shown,
                     TintLight = shown ? AppColors.Primary.Light : AppColors.PrimaryText.Light,
@@ -392,6 +411,21 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
                 AccessibilityHidden = true,
             }).Frame(minWidth: BorderedLabelWidth)],
         };
+        if (_playerCollapsed)
+            return ControlSized(new Surface(NativeReadingAccess.Player)
+            {
+                Axis = "horizontal",
+                PaddingTop = 6,
+                PaddingBottom = 6,
+                PaddingLeading = 6,
+                PaddingTrailing = 6,
+                CornerRadius = 28,
+                FillLight = AppColors.Card.Light,
+                FillDark = AppColors.Card.Dark,
+                Children = [playButton],
+            }, style).Padding(new EdgeInsets(4, gutter, 0, gutter))
+                .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+                .OnGeometryChange(size => Measured(ref _playerHeight, size.Height));
         var row = new List<Element>
         {
             IconButton(NativeReadingAccess.Previous, "backward.end.fill", Text(NativeReadingText.PreviousLine),
