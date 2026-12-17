@@ -69,3 +69,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-15 23:31 UTC (5:31 PM CST Dec 15) `aa3e6dc8b37ebac0a204cd5e0833f4833fad44ee` Android Sync now: a timed-out sync ends the Syncing state (phone `Duotopia`)
 - 2026-12-17 03:43 UTC (9:43 PM CST Dec 16) `30604a61b71d82cfe8f0c74dd742849721b843f8` Reading: acceptance cases for the native iOS screen (phone `Duotopia`)
 - 2026-12-17 04:20 UTC (10:20 PM CST Dec 16) `c4b98a137c2a37522ede5972c6ab317d59261e83` Reading and Study on an opened foldable iPhone: changes from the first look on the phone (phone `Duotopia`)
+- 2026-12-17 04:51 UTC (10:51 PM CST Dec 16) `f0e8e7c5d06e79016184dacd0b453c50323e757f` Reading: more room for the text; Study: two halves while a foldable iPhone is partly folded (phone `Duotopia`)
