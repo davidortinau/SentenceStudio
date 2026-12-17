@@ -208,8 +208,8 @@ Sam reads and writes the same values, for the language being studied, by the sig
   is still answered in their native language, as before; once a language holds its own choice
   Sam follows the app, which shows English for a native language it is not translated into.
   The settings card's own text is English, as it was.
-- **Level** (`propose_preference_change`, setting `cefr_level`): writes `level.current` for the
-  studied language. A CEFR level is stored as `cefr:<level>` for any language; for Korean a TOPIK
+- **Level** (`propose_preference_change`, setting `cefr_level`; the Captain approved Sam changing
+  it on 2026-12-17, Squad decision 3b354d1b): writes `level.current` for the studied language. A CEFR level is stored as `cefr:<level>` for any language; for Korean a TOPIK
   level ("TOPIK 3", "3", "3급") is stored as `topik:<n>`, and for another language it is refused.
 - **Session length** (`session_minutes`): goes where `WritesOwn(studied language,
   session.minutes)` says, the studied language's own value or the profile's, and resizes today's
@@ -251,6 +251,10 @@ Sam reads and writes the same values, for the language being studied, by the sig
   and `CoachReplyLanguageTests` (real SQLite), `CoachWriteDomainsPostgresTests` and
   `CoachVocabularyAlreadyLinkedUndoPostgresTests` (PostgreSQL 17, through the approval ledger),
   `CoachToolBehaviorCharacterizationTests` for the read tools. Not yet run against a live model.
+- `LanguageStudySettingsTests` (the web card rendered with real SQLite): a change made looking
+  at one language of several is that language's own and a reset takes it away; a change in All
+  languages, or with one study language, is the profile's value; the app language is applied
+  only when the change moved it; a refused value is said; the other learner is untouched.
 - The web Settings card in a browser on an isolated stack (two study languages, English and
   Korean display): the picker, TOPIK and CEFR levels, a language's own session length and its
   reset, the app language following the studied language, values kept across a reload; and an
