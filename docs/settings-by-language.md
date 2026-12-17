@@ -402,13 +402,32 @@ Sam reads and writes the same values, for the language being studied, by the sig
 
 ## Web and MAUI: quiz and voice (step 3)
 
-The shared Razor UI (`src/SentenceStudio.UI`), which the web app and the MAUI apps run.
+The shared Razor UI (`src/SentenceStudio.UI`), which the web app and the MAUI apps run. Its
+Settings page is one page of cards: Appearance, then **Languages**, then **Quiz**, then the rest.
 
-**The card.** `Shared/QuizVoiceSettings.razor` is the Voice & Quiz card on the Settings page. It
-follows the page's one language picker (`LanguageStudySettings` raises `ScopeChanged`,
-`Pages/Settings.razor` passes the language on as `Scope`) and says under its title which
-language it is on. It shows the learner's rows for that language
-(`GetLanguageSettingsAsync`, `LearnerQuizSettings.Resolve`), not the device's preferences.
+**The Languages card.** `Shared/LanguageStudySettings.razor` (title `Settings_Languages`) holds
+the page's one Language control, the settings of step 2 and the voice.
+
+- The Language control is a select labelled "Language": "All languages", then each study
+  language. It shows only with two or more study languages, with the scope hint under it. The
+  card raises `ScopeChanged`, and `Pages/Settings.razor` passes the language on to the Quiz card
+  as `Scope`.
+- Voice is one control with no language to pick (`Shared/LanguageVoicePicker.razor`):
+  - a study language is chosen: that language's voice, labelled "Voice";
+  - All languages: the voice of the learner's native language, labelled "Voice for English"
+    (`LanguageSettings_VoiceFor`), because the quiz speaks native-language prompts with it;
+  - a learner with one study language, who has no Language control: both, each labelled with
+    its language;
+  - no control for a language the app has no voice list for (the lists: Korean, English,
+    French, German, Spanish).
+  A choice is stored as it is made, through `LearnerDeviceSettings.SetVoiceAsync`. The voice
+  already shown stores nothing. A choice that was refused or failed shows the page's error
+  toast and the picker goes back to the voice in use.
+
+**The Quiz card.** `Shared/LanguageQuizSettings.razor` (title `Settings_Quiz`) holds the quiz
+settings only and follows the Languages card's Language control, saying under its title which
+language it is on. It shows the learner's rows for that language (`GetLanguageSettingsAsync`,
+`LearnerQuizSettings.Resolve`), not the device's preferences.
 
 - Each quiz control stores as it changes; the slider stores when it is let go, and its label
   follows while it moves. A choice of the value already shown stores nothing. A change that was
@@ -416,37 +435,43 @@ language it is on. It shows the learner's rows for that language
 - Looking at one language of several: a value of its own is marked "Only for Korean" with
   "Reset to All languages"; in All languages a setting some language holds for itself has the
   "Korean uses its own setting." note. The marker and the note are
-  `Shared/LanguageSettingOwnership.razor`, which the card above uses too.
+  `Shared/LanguageSettingOwnership.razor`, which the Languages card uses too.
 - At least one prompt type stays on, judged on the values in effect for the language shown:
   turning the last one off shows the notice and puts text back on (text first, then the other,
   so the rows never hold all three off).
-- Voice: with the picker on a language the card shows that language's voice and no language
-  picker (and no voice control for a study language the app has no voices for). In All
-  languages, and for a learner with one study language, it keeps the language picker and the
-  voice picker, opening on the language being studied when the list has it.
-- Save Preferences is gone from this page: it only wrote the quiz and voice preferences again.
-  The resource key `SavePreferences` (no prefix) had no other reader and is removed;
-  `Settings_SavePreferences` stays for the native apps.
 - No control for `quiz.choices.reveal.ms`.
 
-**Automation IDs.** The card is `language-settings-quiz`; its scope line
-`language-settings-quiz-scope-hint`; a failed load `language-settings-quiz-load-failed` with
-`language-settings-quiz-reload`. Per setting, `language-settings-<x>-own`, `-reset` and `-note`
-with `<x>` one of `quiz-direction`, `quiz-autoplay`, `quiz-mnemonic`, `quiz-choices-hidden`,
-`reference-translations-hidden`, `quiz-prompt-text`, `quiz-prompt-audio`, `quiz-prompt-photo`,
-`quiz-advance`. The controls keep their element ids (`language`, `voice`, `dirForward`,
-`dirReverse`, `dirMixed`, `autoplay`, `showMnemonic`, `hideQuizChoices`,
-`hideReferenceTranslations`, `useTextPrompt`, `useAudioPrompt`, `usePhotoPrompt`,
-`autoAdvance`).
+Save Preferences is gone from this page: it only wrote the quiz and voice preferences again.
+Two resource keys lost their last reader and are removed: `SavePreferences` (no prefix) and
+`Profile_LearningPreferences` (the Languages card's earlier title). `Settings_SavePreferences`
+and `Settings_VoiceQuizSection` stay for the native apps. The Profile page keeps its target
+language field: the web and MAUI apps have no other way to change the language being studied.
+
+**Automation IDs.**
+
+- Languages card: `language-settings`; the Language control `language-settings-scope` (a
+  select; its options keep `language-settings-scope-all` and `language-settings-scope-<language>`);
+  the hint `language-settings-scope-hint`; a voice `language-settings-voice-<language>` (the
+  select's id and `data-testid`, as in `language-settings-voice-korean`); the step 2 controls as
+  before.
+- Quiz card: `language-settings-quiz`; its scope line `language-settings-quiz-scope-hint`; a
+  failed load `language-settings-quiz-load-failed` with `language-settings-quiz-reload`. Per
+  setting, `language-settings-<x>-own`, `-reset` and `-note` with `<x>` one of `quiz-direction`,
+  `quiz-autoplay`, `quiz-mnemonic`, `quiz-choices-hidden`, `reference-translations-hidden`,
+  `quiz-prompt-text`, `quiz-prompt-audio`, `quiz-prompt-photo`, `quiz-advance`. The controls
+  keep their element ids (`dirForward`, `dirReverse`, `dirMixed`, `autoplay`, `showMnemonic`,
+  `hideQuizChoices`, `hideReferenceTranslations`, `useTextPrompt`, `useAudioPrompt`,
+  `usePhotoPrompt`, `autoAdvance`). The ids `language` and `voice` are gone.
 
 **One way in.** `Services/LearnerDeviceSettings.cs` (scoped) is what the shared pages call. It
 names the signed-in learner from the preference store on every call and goes through
 `DeviceStudySettings`; with no learner it does nothing. A failed apply or save is logged and
 answers false, so a page still opens on the values the device held. No shared page writes a quiz
-or voice preference itself (`QuizVoiceSettingsTests.NoSharedPageWritesAQuizOrVoicePreferenceItself`
-reads the sources). The writers that were rerouted: the Settings page's per-control stores and
-its Save Preferences, and the voice picker on How Do You Say (`SetVoiceAsync` for the language
-being studied; a refusal is said and the picker goes back).
+or voice preference itself
+(`LanguageQuizSettingsTests.NoSharedPageWritesAQuizOrVoicePreferenceItself` reads the sources).
+The writers that were rerouted: the Settings page's per-control stores and its Save
+Preferences, and the voice picker on How Do You Say (`SetVoiceAsync` for the language being
+studied; a refusal is said and the picker goes back).
 
 **Where the rows are applied.** A page that reads these preferences awaits
 `LearnerDeviceSettings.ApplyAsync()` before its first read:
@@ -456,7 +481,7 @@ being studied; a refusal is said and the picker goes back).
 | `Pages/VocabQuiz.razor` | the quiz settings and the voice |
 | `Components/ReferenceSentencesSection.razor` (the word editor) | hidden reference translations |
 | `Pages/HowDoYouSay.razor`, `Pages/Conversation.razor`, `Pages/Shadowing.razor`, `Pages/NumberDrill.razor` | the voice |
-| `Shared/QuizVoiceSettings.razor` | the first apply's move, before the rows are shown |
+| `Shared/LanguageStudySettings.razor`, `Shared/LanguageQuizSettings.razor` | the first apply's move, before the rows are shown |
 
 and `Pages/Profile.razor` applies after a save, which is where the web and MAUI apps change the
 language being studied. That covers the four cases: the first read of a web circuit or a MAUI
@@ -467,12 +492,18 @@ with nothing changed reads the learner's settings once and writes nothing.
 
 **Checks run.**
 
-- `QuizVoiceSettingsTests`, `SettingsVoiceAndQuizStoredAsMadeTests` (the real Settings page on
-  SQLite with two learners): a language's own value and its reset with the other learner's rows
-  untouched; All languages writing the row for all languages and showing the note; one study
-  language with no picker; the value already shown stored nowhere; a voice per language; the
-  voice picker opening on the studied language; a refused value said and the control back on the
-  stored value; a studied-language change on the Profile page changing what the quiz reads.
+- `SettingsLanguagesCardTests` (the real Settings page on SQLite with two learners): the cards
+  in the order Appearance, Languages, Quiz; the Language control as a select that both cards
+  follow, moved by a language in the All languages list too, and not taking a language the
+  learner does not study; a chosen study language's voice; the native language's voice in All
+  languages, named; both for a learner with one study language; no control for a language
+  without a voice list; the voice already shown stored nowhere; a refused voice said and the
+  picker back on the voice in use; the other learner's rows untouched.
+- `LanguageQuizSettingsTests`, `SettingsVoiceAndQuizStoredAsMadeTests`: a language's own quiz
+  value and its reset; All languages writing the row for all languages and showing the note;
+  one study language with no Language control; the value already shown stored nowhere; a
+  refused value said and the control back on the stored value; a studied-language change on the
+  Profile page changing what the quiz reads; the first apply's move of the voices a device held.
 - `VocabQuizHiddenChoicesTests`, `ReferenceSentenceTranslationHidingTests`,
   `HowDoYouSayPageTests`: a row stored elsewhere is what the quiz and the word editor show when
   they open, for the language being studied and that learner only; the How Do You Say voice is
@@ -481,13 +512,13 @@ with nothing changed reads the learner's settings once and writes nothing.
   each learner's own web preferences into their own rows, once; a change is the signed-in
   learner's row; with no learner nothing is applied or stored.
 - In Chromium against an isolated stack (`scripts/session-stack.sh`, two study languages), with
-  the stack's `LearnerSetting` rows read after each step: the one picker driving both cards;
-  Korean's own prompt language and hidden choices with "Only for Korean", Spanish following All
-  languages, the notes in All languages; autoplay and a 4.5 second auto-advance as rows for all
-  languages; a 17 second auto-advance refused, said and the slider back; a voice stored as
-  Korean's row and another as English's; everything kept across a reload; the Korean quiz
-  opening with an English prompt and its choices hidden, then, after the Profile page changed
-  the studied language, the Spanish quiz opening with a Spanish prompt and its choices shown,
-  and back; the reset stored as Korean's row with no value; the card in Korean; no console or
-  page errors. The stack has no speech provider, so no voice was heard.
+  the stack's `LearnerSetting` rows read after each step: the card order; the select driving
+  both cards; "Voice for English" in All languages stored as English's `voice` row and Korean's
+  voice as Korean's; Korean's own quiz setting with "Only for Korean" and the note in All
+  languages; a voice the app does not offer refused, said and the picker back; everything kept
+  across a reload; a learner with one study language seeing both voices and no Language
+  control; the page in Korean; no console or page errors. Before the regrouping, on the same
+  kind of stack: the quiz opening on Korean's own settings, then on Spanish's after the Profile
+  page changed the studied language, and back. The stack has no speech provider, so no voice
+  was heard.
 - Not run: the MAUI apps on a device.
