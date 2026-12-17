@@ -1,4 +1,4 @@
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native.iOS.Styling;
 

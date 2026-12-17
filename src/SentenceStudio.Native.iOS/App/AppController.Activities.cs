@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.iOS.App;

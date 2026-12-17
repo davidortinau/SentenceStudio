@@ -1083,20 +1083,20 @@ drop_clone; echo "note=$KEPT_NOTE"
 
 
 class NextPackageTests(RunnerTestCase):
-    """next_ready: the Microsoft.SwiftUI.Next version the native iOS app pins is in the package
+    """next_ready: the Microsoft.SwiftUI version the native iOS app pins is in the package
     folder committed with the app, or the summary says it is not."""
 
     def note(self, pinned, packages=()):
         root = self.root / "checkout"
         head = root / "src/SentenceStudio.Native.iOS"
         head.mkdir(parents=True, exist_ok=True)
-        pin = f'    <PackageVersion Include="Microsoft.SwiftUI.Next" Version="{pinned}" />\n' if pinned else ""
+        pin = f'    <PackageVersion Include="Microsoft.SwiftUI" Version="{pinned}" />\n' if pinned else ""
         (head / "SentenceStudio.Native.iOS.csproj").write_text(f"<Project>\n  <ItemGroup>\n{pin}  </ItemGroup>\n</Project>\n",
                                                                encoding="utf-8")
-        feed = root / "lib/swiftui-next"
+        feed = root / "lib/swiftui"
         feed.mkdir(parents=True, exist_ok=True)
         for version in packages:
-            (feed / f"Microsoft.SwiftUI.Next.{version}.nupkg").write_bytes(b"")
+            (feed / f"Microsoft.SwiftUI.{version}.nupkg").write_bytes(b"")
         done = self.bash(f"""ROOT={root}
 {self.step('PACKAGE_NOTE=""')}
 next_ready; echo "code=$?"; echo "note=$PACKAGE_NOTE"
@@ -1110,16 +1110,17 @@ next_ready; echo "code=$?"; echo "note=$PACKAGE_NOTE"
     def test_a_pinned_version_missing_from_the_folder_is_said_and_fails_no_session(self):
         said = self.note("0.2.0-next.2", ["0.2.0-next.1"])
         self.assertTrue(said.startswith("code=0\n"), said)
-        self.assertIn("Microsoft.SwiftUI.Next 0.2.0-next.2, which the native iOS app pins, is not in lib/swiftui-next", said)
+        self.assertIn("Microsoft.SwiftUI 0.2.0-next.2, which the native iOS app pins, is not in lib/swiftui", said)
 
     def test_no_pin_is_said(self):
-        self.assertIn("pins no Microsoft.SwiftUI.Next version", self.note(None))
+        self.assertIn("pins no Microsoft.SwiftUI version", self.note(None))
 
     def test_the_checkout_pins_a_version_it_has(self):
         csproj = (SCRIPTS.parent / "src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj").read_text(encoding="utf-8")
-        pinned = re.search(r'<PackageVersion Include="Microsoft\.SwiftUI\.Next" Version="([^"]+)"', csproj).group(1)
-        self.assertTrue((SCRIPTS.parent / f"lib/swiftui-next/Microsoft.SwiftUI.Next.{pinned}.nupkg").is_file(), pinned)
-        self.assertNotIn('Include="Microsoft.SwiftUI"', csproj)
+        pinned = re.search(r'<PackageVersion Include="Microsoft\.SwiftUI" Version="([^"]+)"', csproj).group(1)
+        self.assertTrue((SCRIPTS.parent / f"lib/swiftui/Microsoft.SwiftUI.{pinned}.nupkg").is_file(), pinned)
+        # 0.1.x was the node bridge that had this package ID before.
+        self.assertFalse(pinned.startswith("0.1."), pinned)
 
 
 if __name__ == "__main__":

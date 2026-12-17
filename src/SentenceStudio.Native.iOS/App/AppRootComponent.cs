@@ -1,4 +1,4 @@
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 
@@ -189,7 +189,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             Selection = _controller.SelectedTab,
             Style = "tabBarOnly",
             // Source ApplicationScene.cs:319-322: the tab bar shrinks on scroll down on iPhone only.
-            MinimizeBehavior = NativeDeviceIdiom.IsPhone ? "onScrollDown" : NextDefaults.TabsMinimizeBehavior,
+            MinimizeBehavior = NativeDeviceIdiom.IsPhone ? "onScrollDown" : SwiftUIDefaults.TabsMinimizeBehavior,
             Changed = SelectTab,
             Children =
             [

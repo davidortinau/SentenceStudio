@@ -1,5 +1,5 @@
 using CoreFoundation;
-using Microsoft.SwiftUI.Next;
+using Microsoft.SwiftUI;
 using SentenceStudio.Native.iOS.Platform;
 
 namespace SentenceStudio.Native.iOS;
@@ -17,7 +17,7 @@ public static class Program
         {
             var root = scene.Root;
             DispatchQueue.MainQueue.DispatchAsync(controller.Start);
-            NextApplication.Run(root, controller.OnScenePhaseChanged);
+            SwiftUIApplication.Run(root, controller.OnScenePhaseChanged);
         }
         finally
         {

@@ -1,6 +1,6 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native.iOS.Styling;
 

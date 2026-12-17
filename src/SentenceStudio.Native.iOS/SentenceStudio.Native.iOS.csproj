@@ -101,8 +101,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Microsoft.SwiftUI.Next" Version="0.2.0-next.20261208.46" />
-    <PackageReference Include="Microsoft.SwiftUI.Next" />
+    <PackageVersion Include="Microsoft.SwiftUI" Version="0.2.0-local.20261216.2" />
+    <PackageReference Include="Microsoft.SwiftUI" />
     <PackageReference Include="Microsoft.Maui.Essentials" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Http" />

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using CoreFoundation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.SwiftUI.Next;
+using Microsoft.SwiftUI;
 using SentenceStudio.Native.iOS.Platform;
 
 namespace SentenceStudio.Native.iOS.App;
@@ -22,7 +22,7 @@ internal sealed partial class AppController
     private static readonly TimeSpan SecondReloadDelay = TimeSpan.FromSeconds(4);
 
     private NativeSyncMonitor? _syncMonitor;
-    private NextScenePhase _scenePhase = NextScenePhase.Active;
+    private SwiftUIScenePhase _scenePhase = SwiftUIScenePhase.Active;
     private bool _awayFromForeground;
     private bool _studyReloadArmed;
     private long _leftForegroundAt;
@@ -58,12 +58,12 @@ internal sealed partial class AppController
         _syncMonitor = provider.GetRequiredService<NativeSyncMonitor>();
 
     /// <summary>The scene's phase, from SwiftUI, on the main thread.</summary>
-    internal void OnScenePhaseChanged(NextScenePhase phase)
+    internal void OnScenePhaseChanged(SwiftUIScenePhase phase)
     {
         if (_disposed)
             return;
         _scenePhase = phase;
-        if (phase == NextScenePhase.Background)
+        if (phase == SwiftUIScenePhase.Background)
         {
             if (!_awayFromForeground)
             {
@@ -77,7 +77,7 @@ internal sealed partial class AppController
             _awayFromForeground = true;
             return;
         }
-        if (phase != NextScenePhase.Active || !_awayFromForeground)
+        if (phase != SwiftUIScenePhase.Active || !_awayFromForeground)
             return;
         _awayFromForeground = false;
         _logger?.LogInformation(
@@ -102,7 +102,7 @@ internal sealed partial class AppController
     private void ReloadStudyIfDue()
     {
         if (!_studyReloadArmed || _disposed || _dashboard is null
-            || _scenePhase != NextScenePhase.Active)
+            || _scenePhase != SwiftUIScenePhase.Active)
             return;
         if (!IsOnStudyPage)
         {
@@ -134,7 +134,7 @@ internal sealed partial class AppController
         DispatchQueue.MainQueue.DispatchAfter(new DispatchTime(DispatchTime.Now, SecondReloadDelay), () =>
         {
             if (_disposed || IsBusy || _dashboard is null
-                || _scenePhase != NextScenePhase.Active
+                || _scenePhase != SwiftUIScenePhase.Active
                 || !IsOnStudyPage
                 || SelectedTab != StudyTab
                 || Dashboard.Phase != NativePhase.Error)

@@ -1209,8 +1209,8 @@ session_ready() {
   SESSION_READY=yes
 }
 
-# The native iOS app draws through Microsoft.SwiftUI.Next, at the version its project file pins,
-# from the package folder committed with the app (lib/swiftui-next, named by the head's own
+# The native iOS app draws through Microsoft.SwiftUI, at the version its project file pins,
+# from the package folder committed with the app (lib/swiftui, named by the head's own
 # NuGet.Config). A session's worktree has that folder, so its builds need nothing from here; this
 # says in the run's summary when the pinned version is not in the folder, because then no build
 # of the app can restore it. No session fails over it.
@@ -1218,12 +1218,12 @@ PACKAGE_NOTE=""
 next_ready() {
   local pinned
   PACKAGE_NOTE=""
-  pinned="$(sed -n 's/.*<PackageVersion Include="Microsoft\.SwiftUI\.Next" Version="\([A-Za-z0-9.-]*\)".*/\1/p' \
+  pinned="$(sed -n 's/.*<PackageVersion Include="Microsoft\.SwiftUI" Version="\([A-Za-z0-9.-]*\)".*/\1/p' \
     "$ROOT/src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj" 2>/dev/null | head -1)"
   if [ -z "$pinned" ]; then
-    PACKAGE_NOTE="The native iOS project file pins no Microsoft.SwiftUI.Next version, so sessions cannot build the app."
-  elif [ ! -f "$ROOT/lib/swiftui-next/Microsoft.SwiftUI.Next.$pinned.nupkg" ]; then
-    PACKAGE_NOTE="Microsoft.SwiftUI.Next $pinned, which the native iOS app pins, is not in lib/swiftui-next, so sessions cannot build the app."
+    PACKAGE_NOTE="The native iOS project file pins no Microsoft.SwiftUI version, so sessions cannot build the app."
+  elif [ ! -f "$ROOT/lib/swiftui/Microsoft.SwiftUI.$pinned.nupkg" ]; then
+    PACKAGE_NOTE="Microsoft.SwiftUI $pinned, which the native iOS app pins, is not in lib/swiftui, so sessions cannot build the app."
   fi
   return 0
 }

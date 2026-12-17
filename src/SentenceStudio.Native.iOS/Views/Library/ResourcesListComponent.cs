@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 
@@ -34,7 +34,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
             or NativeResourceListPhase.NoMatches;
         var rows = Sections(state, resources, text).SelectMany(section => section.Children).ToArray();
         var asList = state.ViewMode == NativeResourceViewMode.List;
-        Element page = asList ? new Microsoft.SwiftUI.Next.Elements.List(Prefix + ".screen")
+        Element page = asList ? new Microsoft.SwiftUI.Elements.List(Prefix + ".screen")
         {
             TitleDisplayMode = "inline",
             BackgroundLight = AppColors.Page.Light,
@@ -54,7 +54,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
             SearchChanged = resources.Search,
             SearchTokensChanged = ids => resources.KeepFilterTokens(ids.Length == 0 ? [] : ids.Split(';')),
             Children = rows,
-        }.ListStyle(Microsoft.SwiftUI.Next.Elements.ListStyle.Plain)
+        }.ListStyle(Microsoft.SwiftUI.Elements.ListStyle.Plain)
         : new Scroll(Prefix + ".screen")
         {
             Title = text("Resources_Title"),
