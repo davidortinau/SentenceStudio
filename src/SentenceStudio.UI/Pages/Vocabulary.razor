@@ -441,7 +441,10 @@ else
                     @* docs/duplicate-merge-plan.md: one Merge for every safe group; only the groups that
                        would lose something (review) or cannot merge are listed. *@
                     <div class="mb-3">
-                        <p class="mb-2" id="vocabulary-duplicates-status">@cleanupStatus</p>
+                        @if (!duplicateScanFailed)
+                        {
+                            <p class="mb-2" id="vocabulary-duplicates-status">@cleanupStatus</p>
+                        }
                         @if (!string.IsNullOrWhiteSpace(duplicateFocusLabel))
                         {
                             <div class="small text-secondary-ss mb-2">
@@ -497,13 +500,14 @@ else
                         </div>
                     }
 
-                    @if (!isCleanupRunning && duplicateGroups.Count == 0)
+                    @* A failed scan has no groups either, but the error line says so; "no matches" is only for a scan that finished. *@
+                    @if (!isCleanupRunning && !duplicateScanFailed && duplicateGroups.Count == 0)
                     {
                         <div class="alert alert-secondary py-2 mb-0">
                             @Localize["Vocabulary_DuplicatesNoMatches"]
                         </div>
                     }
-                    else if (!isCleanupRunning)
+                    else if (!isCleanupRunning && !duplicateScanFailed)
                     {
                         var reviewGroups = ReviewDuplicateGroups;
                         var blockedGroups = BlockedDuplicateGroups;
@@ -874,6 +878,7 @@ else
     private bool isCleanupRunning;
     private string cleanupTitle = "";
     private string cleanupStatus = "";
+    private bool duplicateScanFailed;
     private int cleanupProgress;
     private int cleanupTotal;
     private List<VocabularyDuplicateGroup> duplicateGroups = new();
@@ -1754,6 +1759,7 @@ else
         showCleanupPanel = true;
         showDuplicatePanel = true;
         isCleanupRunning = true;
+        duplicateScanFailed = false;
         duplicateGroups.Clear();
         duplicateTotalGroupCount = 0;
         duplicateExtraRecordCount = 0;
@@ -1791,6 +1797,7 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error finding duplicates");
+            duplicateScanFailed = true;
             cleanupResults.Add(string.Format(Localize["Vocabulary_CleanupError"], ex.Message));
         }
         finally
