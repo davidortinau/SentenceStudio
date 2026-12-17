@@ -4,7 +4,7 @@ namespace SentenceStudio.Shared.Models;
 /// One setting a learner holds for one study language (docs/settings-by-language.md): the
 /// setting's name (<see cref="SentenceStudio.Contracts.Profiles.LearnerSettings"/>), the
 /// language it is for and its value. Owner-scoped and synced to the owner's devices. Its ID
-/// comes from owner, language and name (<see cref="Services.SyncIds.LearnerSetting"/>), so
+/// comes from owner, language and name (<c>SyncIds.LearnerSetting</c>), so
 /// changing the same setting on two devices changes one row, and the copy changed last wins.
 /// Rows are never deleted: a language that goes back to the all-languages value keeps its row
 /// with a null value.

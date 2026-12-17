@@ -71,8 +71,8 @@ public sealed class LocalizationInitializer : IMauiInitializeService
     // This runs before the database is migrated. On the first launch of a build that adds the
     // per-language table the read fails, and the profile's value for all languages is shown
     // until sign-in restore applies the studied language's choice.
-    private static SentenceStudio.Contracts.Profiles.LearnerSettingsOverview? ReadLanguageSettings(
-        UserProfileRepository repo, string owner, ILogger? logger)
+    private static SentenceStudio.Contracts.Profiles.LearnerSettingsOverview ReadLanguageSettings(
+        UserProfileRepository repo, string owner, ILogger logger)
     {
         try
         {
