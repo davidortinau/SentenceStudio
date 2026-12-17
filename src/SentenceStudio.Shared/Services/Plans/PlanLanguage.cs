@@ -17,14 +17,8 @@ public static class PlanLanguage
     /// spelling when it is one of the app's languages ("korean" is "Korean"), so a difference in
     /// letter case never splits a day's plan; null when blank.
     /// </summary>
-    public static string? Normalize(string? targetLanguage)
-    {
-        if (string.IsNullOrWhiteSpace(targetLanguage))
-            return null;
-        var trimmed = targetLanguage.Trim();
-        return SentenceStudio.Contracts.Profiles.LearnerProfileOptions.TargetLanguages
-            .FirstOrDefault(known => string.Equals(known, trimmed, StringComparison.OrdinalIgnoreCase)) ?? trimmed;
-    }
+    public static string? Normalize(string? targetLanguage) =>
+        SentenceStudio.Contracts.Profiles.LearnerProfileOptions.NormalizeLanguage(targetLanguage);
 
     /// <summary>The owner's current target language, as plans are keyed. Null with no owner or none set.</summary>
     public static async Task<string?> CurrentAsync(ApplicationDbContext db, string? userId, CancellationToken ct = default)

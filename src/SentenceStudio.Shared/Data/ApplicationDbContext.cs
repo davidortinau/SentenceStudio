@@ -491,6 +491,12 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<VocabularyStageChange>().Property(e => e.ToStage).HasConversion<string>();
         modelBuilder.Entity<VocabularyStageChange>().HasIndex(nameof(VocabularyStageChange.UserProfileId), nameof(VocabularyStageChange.ChangedAt));
 
+        // Settings by language (docs/settings-by-language.md): one row per owner, study language
+        // and setting name (SyncIds.LearnerSetting). Owner-scoped and synced.
+        modelBuilder.Entity<LearnerSetting>().ToTable("LearnerSetting").HasKey(e => e.Id);
+        modelBuilder.Entity<LearnerSetting>().Property(e => e.Id).ValueGeneratedNever();
+        modelBuilder.Entity<LearnerSetting>().HasIndex(nameof(LearnerSetting.UserProfileId), nameof(LearnerSetting.UpdatedAt));
+
         // Ignore entities that shouldn't be in the database
         modelBuilder.Ignore<Reply>();
         modelBuilder.Ignore<GrammarNotes>();
@@ -553,5 +559,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SelfStudyRecent> SelfStudyRecents => Set<SelfStudyRecent>();
 
     public DbSet<VocabularyStageChange> VocabularyStageChanges => Set<VocabularyStageChange>();
+
+    public DbSet<LearnerSetting> LearnerSettings => Set<LearnerSetting>();
 
 }

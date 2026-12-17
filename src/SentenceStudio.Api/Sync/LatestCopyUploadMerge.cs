@@ -96,6 +96,7 @@ internal static class LatestCopyUploadMerge
     [
         (NumberMasteryUploadMerge.Table, NumberMasteryUploadMerge.OwnerColumn),
         (SelfStudyRecentUploadMerge.Table, SelfStudyRecentUploadMerge.OwnerColumn),
+        (LearnerSettingUploadMerge.Table, LearnerSettingUploadMerge.OwnerColumn),
         (ActivitySessionUploadMerge.Table, ActivitySessionUploadMerge.OwnerColumn),
         (VocabularyLookupUploadMerge.Table, VocabularyLookupUploadMerge.OwnerColumn),
     ];

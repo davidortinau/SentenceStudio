@@ -13,8 +13,8 @@ PROJECT="$REPO_ROOT/src/SentenceStudio.MacOS/SentenceStudio.MacOS.csproj"
 SHARED_PROJECT="$REPO_ROOT/src/SentenceStudio.Shared/SentenceStudio.Shared.csproj"
 APP_LIB_PROJECT="$REPO_ROOT/src/SentenceStudio.AppLib/SentenceStudio.AppLib.csproj"
 MIGRATIONS_DIR="$REPO_ROOT/src/SentenceStudio.Shared/Migrations/Sqlite"
-EXPECTED_SCHEMA_MIGRATION="20261215190000_AddPlanLanguage"
-EXPECTED_PREVIOUS_MIGRATION="20261215180000_AddStudyDashboardTables"
+EXPECTED_SCHEMA_MIGRATION="20261217140000_AddLearnerSetting"
+EXPECTED_PREVIOUS_MIGRATION="20261215190000_AddPlanLanguage"
 PRODUCTION_BUNDLE_ID="com.simplyprofound.sentencestudio"
 WAIT_TIMEOUT="${MIGRATION_VALIDATION_WAIT_TIMEOUT:-90}"
 SIGNAL_TIMEOUT="${MIGRATION_VALIDATION_SIGNAL_TIMEOUT:-60}"
@@ -1128,20 +1128,42 @@ for table in ("DailyPlan", "DailyPlanCompletion"):
         for row in connection.execute(f'PRAGMA table_info("{table}")')
         if row[1] == "Language"
     ]
-    if phase == "previous":
-        if language:
-            errors.append(f"{table}.Language: column exists before its migration")
-    elif language != [("TEXT", 0)]:
+    # Plan language (20261215190000) is now before both migrations of the checked transition.
+    if language != [("TEXT", 0)]:
         errors.append(f"{table}.Language: type/nullability contract mismatch")
 plan_indexes = {
     row[1]: (row[2], tuple(column[2] for column in connection.execute(f'PRAGMA index_info("{row[1]}")')))
     for row in connection.execute('PRAGMA index_list("DailyPlan")')
     if not row[1].startswith("sqlite_autoindex")
 }
-expected_plan_index = ("IX_DailyPlan_UserProfileId_Date", (1, ("UserProfileId", "Date"))) if phase == "previous" \
-    else ("IX_DailyPlan_UserProfileId_Date_Language", (1, ("UserProfileId", "Date", "Language")))
+expected_plan_index = ("IX_DailyPlan_UserProfileId_Date_Language", (1, ("UserProfileId", "Date", "Language")))
 if plan_indexes.get(expected_plan_index[0]) != expected_plan_index[1]:
-    errors.append("DailyPlan: unique owner/date(/language) index contract mismatch")
+    errors.append("DailyPlan: unique owner/date/language index contract mismatch")
+
+# Settings by language (docs/settings-by-language.md, 20261217140000): one owner-scoped table
+# with a text ID, no foreign key and an owner + time index; absent before it.
+setting_columns = [
+    (row[1], row[2].upper(), row[3], row[5])
+    for row in connection.execute('PRAGMA table_info("LearnerSetting")')
+]
+if phase == "previous":
+    if setting_columns:
+        errors.append("LearnerSetting: table exists before its migration")
+else:
+    if setting_columns != [
+            ("Id", "TEXT", 1, 1), ("UserProfileId", "TEXT", 1, 0), ("Language", "TEXT", 1, 0),
+            ("Name", "TEXT", 1, 0), ("Value", "TEXT", 0, 0), ("UpdatedAt", "TEXT", 1, 0)]:
+        errors.append("LearnerSetting: column/type/nullability/PK contract mismatch")
+    if list(connection.execute('PRAGMA foreign_key_list("LearnerSetting")')):
+        errors.append("LearnerSetting: unexpected foreign key")
+    setting_indexes = [
+        (row[1], row[2], row[4],
+         tuple(column[2] for column in connection.execute(f'PRAGMA index_info("{row[1]}")')))
+        for row in connection.execute('PRAGMA index_list("LearnerSetting")')
+        if not row[1].startswith("sqlite_autoindex")
+    ]
+    if setting_indexes != [("IX_LearnerSetting_UserProfileId_UpdatedAt", 0, 0, ("UserProfileId", "UpdatedAt"))]:
+        errors.append("LearnerSetting: owner index contract mismatch")
 launch_index = connection.execute(
     "SELECT sql FROM sqlite_master WHERE type = 'index' "
     "AND name = 'IX_ActivitySession_UserId_LaunchContextKey'").fetchone()

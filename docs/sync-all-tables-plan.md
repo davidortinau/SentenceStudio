@@ -565,6 +565,14 @@ API refuses uploads containing it.
 deletes and the deletion log cover `VocabularyLookup` like every synced table.
 
 
+## Settings by language (2026-12-17)
+
+One new owner-scoped, synced table, `LearnerSetting` (migration
+`20261217140000_AddLearnerSetting`, both providers hand-written; the Captain approved the schema
+change on 2026-12-17). One row per learner, study language and setting name, with an ID every
+client builds the same way; the copy changed last wins, and rows are never deleted. The whole
+contract, with the ID's test vectors, is in `docs/settings-by-language.md`.
+
 ## Study dashboard (2026-12-15)
 
 Captain, 2026-12-15, approving the Study dashboard redesign's schema change ("Recent

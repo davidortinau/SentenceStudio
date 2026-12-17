@@ -62,7 +62,9 @@ public static class SharedSyncRegistration
             // Study dashboard redesign (migration 20261215180000): Recent Self study combinations
             // and word stage changes.
             .Table<SelfStudyRecent>("SelfStudyRecent", syncDirection: SyncDirection.UploadAndDownload)
-            .Table<VocabularyStageChange>("VocabularyStageChange", syncDirection: SyncDirection.UploadAndDownload);
+            .Table<VocabularyStageChange>("VocabularyStageChange", syncDirection: SyncDirection.UploadAndDownload)
+            // Settings by language (docs/settings-by-language.md, migration 20261217140000).
+            .Table<LearnerSetting>("LearnerSetting", syncDirection: SyncDirection.UploadAndDownload);
     }
 
 #if !IOS && !ANDROID && !MACCATALYST && !MACOS
@@ -111,7 +113,9 @@ public static class SharedSyncRegistration
             // Study dashboard redesign (migration 20261215180000): Recent Self study combinations
             // and word stage changes.
             .Table<SelfStudyRecent>("SelfStudyRecent", syncDirection: SyncDirection.UploadAndDownload)
-            .Table<VocabularyStageChange>("VocabularyStageChange", syncDirection: SyncDirection.UploadAndDownload);
+            .Table<VocabularyStageChange>("VocabularyStageChange", syncDirection: SyncDirection.UploadAndDownload)
+            // Settings by language (docs/settings-by-language.md, migration 20261217140000).
+            .Table<LearnerSetting>("LearnerSetting", syncDirection: SyncDirection.UploadAndDownload);
     }
 #endif
 }

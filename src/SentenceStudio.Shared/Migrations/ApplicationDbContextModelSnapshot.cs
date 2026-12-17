@@ -1285,6 +1285,36 @@ namespace SentenceStudio.Shared.Migrations
                     b.ToTable("GradeResponse", (string)null);
                 });
 
+            modelBuilder.Entity("SentenceStudio.Shared.Models.LearnerSetting", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserProfileId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserProfileId", "UpdatedAt");
+
+                    b.ToTable("LearnerSetting", (string)null);
+                });
+
             modelBuilder.Entity("SentenceStudio.Shared.Models.LearningResource", b =>
                 {
                     b.Property<string>("Id")

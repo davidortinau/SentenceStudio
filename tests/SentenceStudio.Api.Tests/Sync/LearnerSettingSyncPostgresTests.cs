@@ -1,0 +1,176 @@
+using System.Net;
+using System.Net.Http.Json;
+using CoreSync;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Api.Tests.AppOperations;
+using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Data;
+using SentenceStudio.Services;
+using SentenceStudio.Shared.Models;
+
+namespace SentenceStudio.Api.Tests.Sync;
+
+/// <summary>
+/// Settings by language (docs/settings-by-language.md) through the real API sync endpoints on
+/// disposable PostgreSQL: a language's setting reaches the owner's other device, two devices'
+/// copies of one setting keep the one changed last (a reset included), and another learner never
+/// receives, changes or plants a row.
+/// </summary>
+public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerSyncPostgresFixture>
+{
+    private static readonly DateTime Day = new(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
+    private readonly NativeOwnerSyncPostgresFixture _fixture;
+
+    public LearnerSettingSyncPostgresTests(NativeOwnerSyncPostgresFixture fixture) => _fixture = fixture;
+
+    [ApplicationOperationPostgresFact]
+    public async Task ASetting_ReachesTheOwnersOtherDevice_AndTheCopyChangedLastWins()
+    {
+        var (owner, _) = await _fixture.SeedOwnersAsync();
+        var id = SyncIds.LearnerSetting(owner, "Korean", LearnerSettings.SessionMinutes);
+        using var client = _fixture.CreateClient();
+        var storeB = Guid.NewGuid();
+        var initial = await _fixture.StartDownloadAsync(client, owner, storeId: storeB);
+        using (var saved = await _fixture.SaveVersionAsync(client, owner, storeB, initial.SourceAnchor.Version))
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        // Device A gives Korean 30 minutes at 11:00.
+        using (var a = await UploadFromStoreAsync(client, owner, Guid.NewGuid(), Setting(id, owner, "30", Day.AddHours(2))))
+            Assert.Equal(HttpStatusCode.OK, a.StatusCode);
+        var toB = await DownloadAsync(client, owner, storeB);
+        Assert.Contains(toB, item => item.TableName == "LearnerSetting" && Id(item) == id);
+
+        // Device C chose 45 at 10:00, offline, and syncs later: the copy changed last stays.
+        using (var c = await UploadFromStoreAsync(client, owner, Guid.NewGuid(), Setting(id, owner, "45", Day.AddHours(1))))
+            Assert.Equal(HttpStatusCode.OK, c.StatusCode);
+        Assert.Equal(("30", Day.AddHours(2)), await StoredAsync(id));
+
+        // Reset to the all-languages value at 12:00 on C: the newer copy, with no value, replaces it.
+        using (var reset = await UploadFromStoreAsync(client, owner, Guid.NewGuid(),
+            Setting(id, owner, null, Day.AddHours(3), ChangeType.Update)))
+            Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        Assert.Equal(((string?)null, Day.AddHours(3)), await StoredAsync(id));
+        await using var db = _fixture.NewContext();
+        Assert.Null((await LearnerSettingStore.LoadAsync(db, owner)).Own("Korean", LearnerSettings.SessionMinutes));
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task AnotherLearner_NeverReceivesChangesOrPlantsTheRows()
+    {
+        var (owner, foreign) = await _fixture.SeedOwnersAsync();
+        var id = SyncIds.LearnerSetting(owner, "Korean", LearnerSettings.CurrentLevel);
+        await using (var db = _fixture.NewContext())
+            Assert.True(await LearnerSettingStore.SetAsync(
+                db, owner, "Korean", LearnerSettings.CurrentLevel, "topik:3", Day, NullLogger.Instance));
+        using var client = _fixture.CreateClient();
+
+        var foreignDownload = await DownloadAsync(client, foreign, Guid.NewGuid());
+        Assert.DoesNotContain(foreignDownload, item => item.TableName == "LearnerSetting" && Id(item) == id);
+        var ownerDownload = await DownloadAsync(client, owner, Guid.NewGuid());
+        Assert.Contains(ownerDownload, item => item.TableName == "LearnerSetting" && Id(item) == id);
+
+        // Overwriting the owner's row (claiming it as the foreign learner's) is never applied.
+        foreach (var changeType in new[] { ChangeType.Insert, ChangeType.Update })
+        {
+            using var stolen = await UploadFromStoreAsync(client, foreign, Guid.NewGuid(),
+                Setting(id, foreign, "topik:6", Day.AddDays(1), changeType, LearnerSettings.CurrentLevel));
+            Assert.Equal(HttpStatusCode.OK, stolen.StatusCode);
+        }
+        // Writing a row in the owner's name is refused.
+        using (var named = await UploadFromStoreAsync(client, foreign, Guid.NewGuid(),
+            Setting("planted-" + Guid.NewGuid().ToString("N"), owner, "topik:6", Day, name: LearnerSettings.CurrentLevel)))
+            Assert.Equal(HttpStatusCode.Forbidden, named.StatusCode);
+        // A row with no owner is left out and stays on the device.
+        var ownerless = "ownerless-" + Guid.NewGuid().ToString("N");
+        using (var unowned = await UploadFromStoreAsync(client, owner, Guid.NewGuid(),
+            Setting(ownerless, string.Empty, "topik:6", Day, name: LearnerSettings.CurrentLevel)))
+            Assert.Equal(HttpStatusCode.OK, unowned.StatusCode);
+
+        await using var check = _fixture.NewContext();
+        var stored = await check.LearnerSettings.AsNoTracking().SingleAsync(row => row.Id == id);
+        Assert.Equal((owner, "topik:3", Day), (stored.UserProfileId, stored.Value, stored.UpdatedAt));
+        Assert.False(await check.LearnerSettings.AnyAsync(row => row.Id == ownerless || row.Id.StartsWith("planted-")));
+        Assert.Null((await LearnerSettingStore.LoadAsync(check, foreign)).Own("Korean", LearnerSettings.CurrentLevel));
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task Migration_UpCreatesTheTable_DownDropsOnlyIt()
+    {
+        await using var database = await ApplicationOperationPostgresHarness.CreateAsync("learner_setting_migration");
+        await using (var db = database.NewContext())
+        {
+            Assert.Contains("20261217140000_AddLearnerSetting", await db.Database.GetAppliedMigrationsAsync());
+            db.UserProfiles.Add(new UserProfile { Id = "owner-a", Email = "a@example.test", PreferredSessionMinutes = 30 });
+            await db.SaveChangesAsync();
+            Assert.True(await LearnerSettingStore.SetAsync(
+                db, "owner-a", "Korean", LearnerSettings.DisplayLanguage, LearnerSettings.DisplayTarget, Day, NullLogger.Instance));
+        }
+        await using (var reread = database.NewContext())
+        {
+            var row = await reread.LearnerSettings.AsNoTracking().SingleAsync();
+            Assert.Equal(("owner-a", "Korean", "display.language", "target", DateTimeKind.Utc),
+                (row.UserProfileId, row.Language, row.Name, row.Value, row.UpdatedAt.Kind));
+        }
+
+        await using (var down = database.NewContext())
+            await down.GetService<IMigrator>().MigrateAsync("20261215190000_AddPlanLanguage");
+        await using (var check = database.NewContext())
+        {
+            var connection = check.Database.GetDbConnection();
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT to_regclass('\"LearnerSetting\"') IS NULL";
+            Assert.Equal(true, await command.ExecuteScalarAsync());
+            Assert.Equal(30, (await check.UserProfiles.SingleAsync()).PreferredSessionMinutes);
+        }
+
+        await using (var up = database.NewContext())
+        {
+            await up.Database.MigrateAsync();
+            Assert.Empty(await up.Database.GetPendingMigrationsAsync());
+            Assert.Equal(0, await up.LearnerSettings.CountAsync());
+        }
+    }
+
+    private static SyncItem Setting(
+        string id, string owner, string? value, DateTime changed,
+        ChangeType changeType = ChangeType.Insert, string name = LearnerSettings.SessionMinutes) =>
+        new("LearnerSetting", changeType, new Dictionary<string, object?>
+        {
+            ["Id"] = id, ["UserProfileId"] = owner, ["Language"] = "Korean", ["Name"] = name,
+            ["Value"] = value, ["UpdatedAt"] = changed,
+        });
+
+    private async Task<HttpResponseMessage> UploadFromStoreAsync(
+        HttpClient client, string owner, Guid storeId, params SyncItem[] items)
+    {
+        var sessionId = Guid.NewGuid();
+        using (var begin = await _fixture.BeginUploadAsync(client, owner, sessionId, storeId, items.Length))
+            Assert.Equal(HttpStatusCode.OK, begin.StatusCode);
+        using (var chunk = await _fixture.UploadChunkAsync(client, owner, sessionId, items))
+            Assert.Equal(HttpStatusCode.OK, chunk.StatusCode);
+        return await _fixture.CompleteUploadAsync(client, owner, sessionId);
+    }
+
+    private async Task<SyncItem[]> DownloadAsync(HttpClient client, string owner, Guid storeId)
+    {
+        var session = await _fixture.StartDownloadAsync(client, owner, storeId: storeId);
+        using var chunk = await _fixture.GetAsync(client,
+            $"/api/sync-agent/changes-bulk-item/{session.SessionId}/0/5000", owner);
+        Assert.Equal(HttpStatusCode.OK, chunk.StatusCode);
+        return await chunk.Content.ReadFromJsonAsync<SyncItem[]>() ?? [];
+    }
+
+    private async Task<(string? Value, DateTime UpdatedAt)> StoredAsync(string id)
+    {
+        await using var db = _fixture.NewContext();
+        var row = await db.LearnerSettings.AsNoTracking().SingleAsync(stored => stored.Id == id);
+        return (row.Value, row.UpdatedAt);
+    }
+
+    private static string? Id(SyncItem item) =>
+        item.Values.TryGetValue("Id", out var value) ? value.Value?.ToString() : null;
+}

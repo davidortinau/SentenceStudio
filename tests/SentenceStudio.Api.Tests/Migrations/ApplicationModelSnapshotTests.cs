@@ -26,6 +26,8 @@ public sealed class ApplicationModelSnapshotTests
         "VocabularyDuplicateDecision",
         // Study dashboard redesign (2026-12-15).
         "SelfStudyRecent", "VocabularyStageChange",
+        // Settings by language (docs/settings-by-language.md).
+        "LearnerSetting",
     ];
 
     [Fact]
@@ -40,6 +42,7 @@ public sealed class ApplicationModelSnapshotTests
         Assert.Contains("20261104153858_AddVocabularyLookup", db.Database.GetMigrations());
         Assert.Contains("20261114203658_AddVocabularyDuplicateDecision", db.Database.GetMigrations());
         Assert.Contains("20261215180000_AddStudyDashboardTables", db.Database.GetMigrations());
+        Assert.Contains("20261217140000_AddLearnerSetting", db.Database.GetMigrations());
 
         var snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(
             db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model, designTime: true);

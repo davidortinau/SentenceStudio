@@ -1,0 +1,183 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+
+namespace SentenceStudio.Contracts.Profiles;
+
+/// <summary>
+/// The settings a learner can hold for one study language (docs/settings-by-language.md): the
+/// one list of their names and allowed values, for every client and the API. A setting either
+/// belongs to one language only (level), or has a value for all languages that a language can
+/// replace with its own (session length, app language).
+/// </summary>
+public static class LearnerSettings
+{
+    /// <summary>The <c>Language</c> of a row that holds a value for all languages.</summary>
+    public const string AllLanguages = "";
+
+    /// <summary>The level the learner says they are at, a <see cref="LanguageLevel"/>.</summary>
+    public const string CurrentLevel = "level.current";
+
+    /// <summary>The level the learner is working towards, a <see cref="LanguageLevel"/>.</summary>
+    public const string GoalLevel = "level.goal";
+
+    /// <summary>Session length in minutes, one of <see cref="LearnerProfileOptions.SessionMinutes"/>.</summary>
+    public const string SessionMinutes = "session.minutes";
+
+    /// <summary>The app's language while studying: <see cref="DisplayNative"/> or <see cref="DisplayTarget"/>.</summary>
+    public const string DisplayLanguage = "display.language";
+
+    /// <summary>The app is shown in the learner's native language.</summary>
+    public const string DisplayNative = "native";
+
+    /// <summary>The app is shown in the language being studied.</summary>
+    public const string DisplayTarget = "target";
+
+    /// <summary>Every setting, by name.</summary>
+    public static IReadOnlyDictionary<string, LearnerSettingDefinition> Definitions { get; } =
+        new ReadOnlyDictionary<string, LearnerSettingDefinition>(new[]
+        {
+            new LearnerSettingDefinition(CurrentLevel, LearnerSettingAllLanguages.None,
+                value => LanguageLevel.TryParse(value, out _)),
+            new LearnerSettingDefinition(GoalLevel, LearnerSettingAllLanguages.None,
+                value => LanguageLevel.TryParse(value, out _)),
+            new LearnerSettingDefinition(SessionMinutes, LearnerSettingAllLanguages.ProfileColumn,
+                value => ParseMinutes(value) is { } minutes && LearnerProfileOptions.SessionMinutes.Contains(minutes)),
+            new LearnerSettingDefinition(DisplayLanguage, LearnerSettingAllLanguages.ProfileColumn,
+                value => value is DisplayNative or DisplayTarget),
+        }.ToDictionary(definition => definition.Name, StringComparer.Ordinal));
+
+    /// <summary>
+    /// Whether a row may hold <paramref name="value"/> for <paramref name="name"/> in
+    /// <paramref name="language"/> (normalized, or <see cref="AllLanguages"/>). A null value is
+    /// always allowed for a listed setting: it means the language has no value of its own. A
+    /// row for all languages is allowed only for a setting whose all-languages value lives in
+    /// the table.
+    /// </summary>
+    public static bool IsAcceptable(string? name, string? language, string? value)
+    {
+        if (name is null || language is null || !Definitions.TryGetValue(name, out var definition))
+            return false;
+        if (language.Length == 0 && definition.AllLanguages != LearnerSettingAllLanguages.Row)
+            return false;
+        return value is null || definition.IsValue(value);
+    }
+
+    /// <summary>A stored session length, or null when it is not a whole number.</summary>
+    public static int? ParseMinutes(string? value) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) ? minutes : null;
+}
+
+/// <summary>Where a setting's value for all languages is kept.</summary>
+public enum LearnerSettingAllLanguages
+{
+    /// <summary>The setting belongs to one language; it has no value for all languages.</summary>
+    None,
+
+    /// <summary>
+    /// A column of the learner's profile (session length, app language), which clients that
+    /// predate per-language settings keep reading and writing.
+    /// </summary>
+    ProfileColumn,
+
+    /// <summary>A row whose language is <see cref="LearnerSettings.AllLanguages"/>.</summary>
+    Row,
+}
+
+/// <summary>One setting: its name, where its all-languages value lives and what it may hold.</summary>
+public sealed record LearnerSettingDefinition(
+    string Name, LearnerSettingAllLanguages AllLanguages, Func<string, bool> IsValue);
+
+/// <summary>
+/// One learner's own per-language values, as loaded from their rows. A value that is null (the
+/// language was reset to the all-languages value) reads as absent.
+/// </summary>
+public sealed class LearnerSettingValues
+{
+    private readonly Dictionary<(string Language, string Name), string> _values;
+
+    /// <summary>No values: an absent learner, or one who has set nothing.</summary>
+    public static LearnerSettingValues Empty { get; } = new([]);
+
+    /// <param name="rows">The learner's rows; a null or unlisted value is skipped.</param>
+    public LearnerSettingValues(IEnumerable<(string Language, string Name, string? Value)> rows)
+    {
+        _values = [];
+        foreach (var (language, name, value) in rows)
+        {
+            var key = language.Length == 0 ? language : LearnerProfileOptions.NormalizeLanguage(language);
+            if (key is not null && value is not null && LearnerSettings.IsAcceptable(name, key, value))
+                _values[(key, name)] = value;
+        }
+    }
+
+    /// <summary>The value <paramref name="language"/> holds for itself, or null.</summary>
+    public string? Own(string? language, string name) =>
+        LearnerProfileOptions.NormalizeLanguage(language) is { } key && _values.TryGetValue((key, name), out var value)
+            ? value : null;
+
+    /// <summary>The languages that hold their own value for a setting, in ordinal order.</summary>
+    public IReadOnlyList<string> LanguagesWithOwn(string name) =>
+        _values.Keys.Where(key => key.Name == name && key.Language.Length > 0)
+            .Select(key => key.Language).Order(StringComparer.Ordinal).ToArray();
+}
+
+/// <summary>
+/// The settings in effect for one study language: the language's own value where it has one,
+/// otherwise the value for all languages. The <c>IsOwn</c> flags say which, so Settings can mark
+/// a row "Only for Korean".
+/// </summary>
+public sealed record LearnerLanguageSettings(
+    string Language,
+    int SessionMinutes, bool SessionMinutesIsOwn,
+    string DisplayLanguage, bool DisplayLanguageIsOwn,
+    LanguageLevel? CurrentLevel, LanguageLevel? GoalLevel)
+{
+    /// <summary>
+    /// Resolves <paramref name="language"/>'s settings from the learner's own values and the
+    /// profile columns that hold the values for all languages.
+    /// </summary>
+    public static LearnerLanguageSettings Resolve(
+        LearnerSettingValues own, string language,
+        string? nativeLanguage, string? profileDisplayLanguage, int profileSessionMinutes)
+    {
+        ArgumentNullException.ThrowIfNull(own);
+        var key = LearnerProfileOptions.NormalizeLanguage(language)
+            ?? throw new ArgumentException("Settings are resolved for a study language.", nameof(language));
+        var minutes = LearnerSettings.ParseMinutes(own.Own(key, LearnerSettings.SessionMinutes));
+        var display = own.Own(key, LearnerSettings.DisplayLanguage);
+        return new LearnerLanguageSettings(
+            key,
+            minutes ?? profileSessionMinutes, minutes is not null,
+            display ?? DisplayChoiceFromProfile(profileDisplayLanguage, nativeLanguage, key), display is not null,
+            LanguageLevel.TryParse(own.Own(key, LearnerSettings.CurrentLevel), out var current) ? current : null,
+            LanguageLevel.TryParse(own.Own(key, LearnerSettings.GoalLevel), out var goal) ? goal : null);
+    }
+
+    /// <summary>
+    /// The profile's display language as the two-way choice. "Same as target language" is the
+    /// target. A named language is the target only while that language is being studied and is
+    /// not the learner's native language; anything else, including none, is the native language.
+    /// </summary>
+    public static string DisplayChoiceFromProfile(string? profileDisplayLanguage, string? nativeLanguage, string language)
+    {
+        var stored = profileDisplayLanguage?.Trim();
+        if (string.Equals(stored, LearnerProfileOptions.DisplayLanguageSameAsTarget, StringComparison.Ordinal))
+            return LearnerSettings.DisplayTarget;
+        return string.Equals(stored, language, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(stored, nativeLanguage?.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? LearnerSettings.DisplayTarget
+            : LearnerSettings.DisplayNative;
+    }
+
+    /// <summary>
+    /// The interface culture for these settings: the chosen language's when the interface is
+    /// translated into it, English otherwise.
+    /// </summary>
+    public string InterfaceCulture(string? nativeLanguage)
+    {
+        var shown = DisplayLanguage == LearnerSettings.DisplayTarget ? Language : nativeLanguage?.Trim();
+        return shown is not null && LearnerProfileOptions.InterfaceCultures.TryGetValue(shown, out var culture)
+            ? culture
+            : LearnerProfileOptions.DefaultInterfaceCulture;
+    }
+}

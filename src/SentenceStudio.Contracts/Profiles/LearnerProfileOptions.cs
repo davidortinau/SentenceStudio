@@ -49,6 +49,20 @@ public static class LearnerProfileOptions
         language is not null && LanguageNameKeys.TryGetValue(language.Trim(), out var key) ? key : null;
 
     /// <summary>
+    /// A language as rows keyed by language store it: trimmed, and in the listed spelling when
+    /// it is one of <see cref="Languages"/> whatever its casing ("korean" is "Korean"), so a
+    /// difference in letter case never splits a learner's rows; null when blank.
+    /// </summary>
+    public static string? NormalizeLanguage(string? language)
+    {
+        var trimmed = language?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return null;
+        return Languages.FirstOrDefault(listed =>
+            string.Equals(listed, trimmed, StringComparison.OrdinalIgnoreCase)) ?? trimmed;
+    }
+
+    /// <summary>
     /// The stored display language that makes the interface follow the target language
     /// ("Same as target language").
     /// </summary>

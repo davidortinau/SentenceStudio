@@ -202,6 +202,22 @@ public static class SyncIds
             .Order(StringComparer.Ordinal));
 
     /// <summary>
+    /// One setting row per learner, study language and setting name (docs/settings-by-language.md).
+    /// "ls:" and the first 16 bytes, as lower-case hex, of the SHA-256 of the UTF-8 text
+    /// <c>owner U+001F language U+001F name</c>, where language is
+    /// <see cref="SentenceStudio.Contracts.Profiles.LearnerProfileOptions.NormalizeLanguage"/>'s
+    /// spelling, or empty for all languages. Every client (including the Flutter port) must
+    /// build it the same way.
+    /// </summary>
+    public static string LearnerSetting(string userId, string? language, string name)
+    {
+        Require(userId, nameof(userId));
+        Require(name, nameof(name));
+        return HashedId("ls:", userId,
+            SentenceStudio.Contracts.Profiles.LearnerProfileOptions.NormalizeLanguage(language) ?? string.Empty, name);
+    }
+
+    /// <summary>
     /// <paramref name="prefix"/> and the first 16 bytes, as lower-case hex, of the SHA-256 of the
     /// UTF-8 text of <paramref name="parts"/> joined with U+001F.
     /// </summary>

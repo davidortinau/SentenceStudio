@@ -28,6 +28,7 @@ public sealed class SqliteMigrationApplicationTests
     private const string LearningModeMigration = "20261114233928_AddUserProfileLearningMode";
     private const string StudyDashboardMigration = "20261215180000_AddStudyDashboardTables";
     private const string PlanLanguageMigration = "20261215190000_AddPlanLanguage";
+    private const string LearnerSettingMigration = "20261217140000_AddLearnerSetting";
 
     [Fact]
     public async Task FreshDatabase_AppliesEveryDiscoveredMigration()
@@ -970,9 +971,8 @@ public sealed class SqliteMigrationApplicationTests
 
         await using (var upgraded = CreateContext(scratch.ConnectionString))
         {
-            await upgraded.Database.MigrateAsync();
+            await upgraded.GetService<IMigrator>().MigrateAsync(PlanLanguageMigration);
             Assert.Equal(PlanLanguageMigration, (await upgraded.Database.GetAppliedMigrationsAsync()).Last());
-            Assert.False(upgraded.Database.HasPendingModelChanges());
             Assert.Equal("Korean", (await upgraded.DailyPlans.SingleAsync()).Language);
             Assert.Equal("Korean", (await upgraded.DailyPlanCompletions.SingleAsync(row => row.Id == "row-plan")).Language);
             Assert.Null((await upgraded.DailyPlanCompletions.SingleAsync(row => row.Id == "row-adhoc")).Language);
@@ -999,6 +999,47 @@ public sealed class SqliteMigrationApplicationTests
             "SELECT (SELECT count(*) FROM pragma_table_info('DailyPlan') WHERE name = 'Language')"
             + " || ',' || (SELECT count(*) FROM \"DailyPlan\") || ',' || (SELECT count(*) FROM \"DailyPlanCompletion\")";
         Assert.Equal("0,2,2", Convert.ToString(await command.ExecuteScalarAsync()));
+    }
+
+    [Fact]
+    public async Task AddLearnerSetting_AddsAnEmptyTableKeepsEveryRow_AndStoresASetting()
+    {
+        using var scratch = new ScratchDatabase();
+        await using (var previous = CreateContext(scratch.ConnectionString))
+        {
+            await previous.GetService<IMigrator>().MigrateAsync(PlanLanguageMigration);
+            await previous.Database.ExecuteSqlRawAsync(
+                "INSERT INTO \"UserProfile\" (\"Id\", \"Name\", \"NativeLanguage\", \"TargetLanguage\", \"DisplayLanguage\", \"PreferredSessionMinutes\", \"TargetCEFRLevel\", \"VocabQuizShowTextWithPhoto\", \"CreatedAt\", \"LearningMode\") VALUES ('owner-a', 'A', 'English', 'Korean', 'Target', 30, 'B1', 0, '2026-11-01 00:00:00', 'LearnerLed')");
+        }
+
+        await using (var upgraded = CreateContext(scratch.ConnectionString))
+        {
+            await upgraded.Database.MigrateAsync();
+            Assert.Equal(LearnerSettingMigration, (await upgraded.Database.GetAppliedMigrationsAsync()).Last());
+            Assert.False(upgraded.Database.HasPendingModelChanges());
+            Assert.Empty(await upgraded.LearnerSettings.ToListAsync());
+            // The profile's columns are untouched: they stay the values for all languages.
+            var profile = await upgraded.UserProfiles.SingleAsync();
+            Assert.Equal(("Target", 30, "B1"), (profile.DisplayLanguage, profile.PreferredSessionMinutes, profile.TargetCEFRLevel));
+
+            Assert.True(await LearnerSettingStore.SetAsync(upgraded, "owner-a", "Korean",
+                "level.current", "topik:3",
+                new DateTime(2026, 12, 17, 18, 0, 0, DateTimeKind.Utc),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
+            var row = await upgraded.LearnerSettings.AsNoTracking().SingleAsync();
+            Assert.Equal(("owner-a", "Korean", "level.current", "topik:3", DateTimeKind.Utc),
+                (row.UserProfileId, row.Language, row.Name, row.Value, row.UpdatedAt.Kind));
+        }
+
+        await using (var downgraded = CreateContext(scratch.ConnectionString))
+            await downgraded.GetService<IMigrator>().MigrateAsync(PlanLanguageMigration);
+        await using var connection = new SqliteConnection(scratch.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT (SELECT count(*) FROM sqlite_master WHERE name = 'LearnerSetting')"
+            + " || ',' || (SELECT count(*) FROM \"UserProfile\")";
+        Assert.Equal("0,1", Convert.ToString(await command.ExecuteScalarAsync()));
     }
 
     private static ApplicationDbContext CreateContext(string connectionString) =>
