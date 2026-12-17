@@ -7133,6 +7133,105 @@
   <data name="Reading_FontSize" xml:space="preserve">
     <value>글꼴 크기</value>
   </data>
+  <data name="Reading_AudioPreparing" xml:space="preserve">
+    <value>오디오를 준비하는 중입니다. 준비되는 동안 읽을 수 있습니다.</value>
+  </data>
+  <data name="Reading_PreviousLine" xml:space="preserve">
+    <value>이전 줄</value>
+  </data>
+  <data name="Reading_NextLine" xml:space="preserve">
+    <value>다음 줄</value>
+  </data>
+  <data name="Reading_ModeContinuous" xml:space="preserve">
+    <value>연속 재생</value>
+  </data>
+  <data name="Reading_ModeLineByLine" xml:space="preserve">
+    <value>한 줄씩</value>
+  </data>
+  <data name="Reading_PlaybackMode" xml:space="preserve">
+    <value>재생 방식</value>
+  </data>
+  <data name="Reading_Translations" xml:space="preserve">
+    <value>번역</value>
+  </data>
+  <data name="Reading_ShowTranslation" xml:space="preserve">
+    <value>번역 보기</value>
+  </data>
+  <data name="Reading_HideTranslation" xml:space="preserve">
+    <value>번역 숨기기</value>
+  </data>
+  <data name="Reading_Translating" xml:space="preserve">
+    <value>번역하는 중...</value>
+  </data>
+  <data name="Reading_LineTranslationUnavailable" xml:space="preserve">
+    <value>번역을 사용할 수 없습니다</value>
+  </data>
+  <data name="Reading_TextSmaller" xml:space="preserve">
+    <value>글자 작게</value>
+  </data>
+  <data name="Reading_TextLarger" xml:space="preserve">
+    <value>글자 크게</value>
+  </data>
+  <data name="Reading_PlayFromHere" xml:space="preserve">
+    <value>여기부터 재생</value>
+  </data>
+  <data name="Reading_PanelHintDialogue" xml:space="preserve">
+    <value>단어를 탭하면 여기에 뜻이 표시됩니다. 말하는 사람의 이름을 탭하면 그 줄부터 재생합니다.</value>
+  </data>
+  <data name="Reading_PanelHintProse" xml:space="preserve">
+    <value>단어를 탭하면 여기에 뜻이 표시됩니다. 문단의 재생 표시를 탭하면 거기부터 재생합니다.</value>
+  </data>
+  <data name="Reading_LookedUpThisSession" xml:space="preserve">
+    <value>이번에 찾아본 단어</value>
+  </data>
+  <data name="Reading_NothingYet" xml:space="preserve">
+    <value>아직 없습니다</value>
+  </data>
+  <data name="Reading_InThisText" xml:space="preserve">
+    <value>이 글에서</value>
+  </data>
+  <data name="Reading_HearIt" xml:space="preserve">
+    <value>듣기</value>
+  </data>
+  <data name="Reading_CouldNotPlayWord" xml:space="preserve">
+    <value>단어를 재생할 수 없습니다.</value>
+  </data>
+  <data name="Reading_StageNew" xml:space="preserve">
+    <value>내 단어 · 신규</value>
+  </data>
+  <data name="Reading_StageLearning" xml:space="preserve">
+    <value>내 단어 · 학습 중</value>
+  </data>
+  <data name="Reading_StageKnown" xml:space="preserve">
+    <value>내 단어 · 알고 있음</value>
+  </data>
+  <data name="Reading_SceneCount" xml:space="preserve">
+    <value>장면 {0}개</value>
+  </data>
+  <data name="Reading_SceneCountOne" xml:space="preserve">
+    <value>장면 1개</value>
+  </data>
+  <data name="Reading_LineCount" xml:space="preserve">
+    <value>{0}줄</value>
+  </data>
+  <data name="Reading_LineCountOne" xml:space="preserve">
+    <value>1줄</value>
+  </data>
+  <data name="Reading_SentenceCount" xml:space="preserve">
+    <value>문장 {0}개</value>
+  </data>
+  <data name="Reading_SentenceCountOne" xml:space="preserve">
+    <value>문장 1개</value>
+  </data>
+  <data name="Reading_YourWordCount" xml:space="preserve">
+    <value>내 단어 {0}개</value>
+  </data>
+  <data name="Reading_YourWordCountOne" xml:space="preserve">
+    <value>내 단어 1개</value>
+  </data>
+  <data name="Reading_UnitPosition" xml:space="preserve">
+    <value>{1}개 중 {0}번째</value>
+  </data>
   <data name="NativeShadowing_Play" xml:space="preserve">
     <value>재생</value>
   </data>

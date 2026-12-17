@@ -596,6 +596,9 @@ internal sealed class StyledText(string key)
     public string ColorDark { get; init; } = string.Empty;
     public string SpeechLanguage { get; init; } = string.Empty;
     public bool Underline { get; init; }
+
+    /// <summary>A dotted underline in this colour: a mark on the word that is not a link's line.</summary>
+    public ColorPair? DottedUnderline { get; init; }
     public bool Strikethrough { get; init; }
     public int LineLimit { get; init; }
     public string AccessibilityText { get; init; } = string.Empty;
@@ -619,7 +622,9 @@ internal sealed class StyledText(string key)
         }
         if (Strikethrough)
             e = e.Strikethrough();
-        if (Underline)
+        if (DottedUnderline is { } dotted)
+            e = e.Underline(true, LinePattern.Dot, dotted.ToColor());
+        else if (Underline)
             e = e.Underline();
         if (Size > 0 && LineHeight > 0)
             e = e.LineHeight(Microsoft.SwiftUI.Elements.LineHeight.Multiple(LineHeight));

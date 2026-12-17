@@ -12874,6 +12874,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Preparing audio. You can read while it finishes..
+        /// </summary>
+        internal static string Reading_AudioPreparing {
+            get {
+                return ResourceManager.GetString("Reading_AudioPreparing", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Processing timestamps....
         /// </summary>
         internal static string Reading_AudioProcessing {
@@ -12888,6 +12897,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Reading_AudioStillLoading {
             get {
                 return ResourceManager.GetString("Reading_AudioStillLoading", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Could not play the word..
+        /// </summary>
+        internal static string Reading_CouldNotPlayWord {
+            get {
+                return ResourceManager.GetString("Reading_CouldNotPlayWord", resourceCulture);
             }
         }
 
@@ -12919,6 +12937,33 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Hear it.
+        /// </summary>
+        internal static string Reading_HearIt {
+            get {
+                return ResourceManager.GetString("Reading_HearIt", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hide translation.
+        /// </summary>
+        internal static string Reading_HideTranslation {
+            get {
+                return ResourceManager.GetString("Reading_HideTranslation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to In this text.
+        /// </summary>
+        internal static string Reading_InThisText {
+            get {
+                return ResourceManager.GetString("Reading_InThisText", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to In your vocabulary.
         /// </summary>
         internal static string Reading_InYourVocab {
@@ -12946,6 +12991,33 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} lines.
+        /// </summary>
+        internal static string Reading_LineCount {
+            get {
+                return ResourceManager.GetString("Reading_LineCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 line.
+        /// </summary>
+        internal static string Reading_LineCountOne {
+            get {
+                return ResourceManager.GetString("Reading_LineCountOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Translation unavailable.
+        /// </summary>
+        internal static string Reading_LineTranslationUnavailable {
+            get {
+                return ResourceManager.GetString("Reading_LineTranslationUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Loading passage....
         /// </summary>
         internal static string Reading_LoadingPassage {
@@ -12955,11 +13027,47 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Looked up this session.
+        /// </summary>
+        internal static string Reading_LookedUpThisSession {
+            get {
+                return ResourceManager.GetString("Reading_LookedUpThisSession", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Looking up definition....
         /// </summary>
         internal static string Reading_LookingUpDef {
             get {
                 return ResourceManager.GetString("Reading_LookingUpDef", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Continuous.
+        /// </summary>
+        internal static string Reading_ModeContinuous {
+            get {
+                return ResourceManager.GetString("Reading_ModeContinuous", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Line by line.
+        /// </summary>
+        internal static string Reading_ModeLineByLine {
+            get {
+                return ResourceManager.GetString("Reading_ModeLineByLine", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next line.
+        /// </summary>
+        internal static string Reading_NextLine {
+            get {
+                return ResourceManager.GetString("Reading_NextLine", resourceCulture);
             }
         }
 
@@ -12991,11 +13099,38 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Nothing yet.
+        /// </summary>
+        internal static string Reading_NothingYet {
+            get {
+                return ResourceManager.GetString("Reading_NothingYet", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Resource has no transcript..
         /// </summary>
         internal static string Reading_NoTranscript {
             get {
                 return ResourceManager.GetString("Reading_NoTranscript", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap any word to see its meaning here. Tap a speaker&apos;s name to play from that line..
+        /// </summary>
+        internal static string Reading_PanelHintDialogue {
+            get {
+                return ResourceManager.GetString("Reading_PanelHintDialogue", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap any word to see its meaning here. Tap a paragraph&apos;s play mark to play from there..
+        /// </summary>
+        internal static string Reading_PanelHintProse {
+            get {
+                return ResourceManager.GetString("Reading_PanelHintProse", resourceCulture);
             }
         }
 
@@ -13018,6 +13153,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Playback mode.
+        /// </summary>
+        internal static string Reading_PlaybackMode {
+            get {
+                return ResourceManager.GetString("Reading_PlaybackMode", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Playback speed.
         /// </summary>
         internal static string Reading_PlaybackSpeed {
@@ -13027,11 +13171,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Play from here.
+        /// </summary>
+        internal static string Reading_PlayFromHere {
+            get {
+                return ResourceManager.GetString("Reading_PlayFromHere", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Play from this sentence.
         /// </summary>
         internal static string Reading_PlayFromSentence {
             get {
                 return ResourceManager.GetString("Reading_PlayFromSentence", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Previous line.
+        /// </summary>
+        internal static string Reading_PreviousLine {
+            get {
+                return ResourceManager.GetString("Reading_PreviousLine", resourceCulture);
             }
         }
 
@@ -13072,6 +13234,114 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} scenes.
+        /// </summary>
+        internal static string Reading_SceneCount {
+            get {
+                return ResourceManager.GetString("Reading_SceneCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 scene.
+        /// </summary>
+        internal static string Reading_SceneCountOne {
+            get {
+                return ResourceManager.GetString("Reading_SceneCountOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} sentences.
+        /// </summary>
+        internal static string Reading_SentenceCount {
+            get {
+                return ResourceManager.GetString("Reading_SentenceCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 sentence.
+        /// </summary>
+        internal static string Reading_SentenceCountOne {
+            get {
+                return ResourceManager.GetString("Reading_SentenceCountOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show translation.
+        /// </summary>
+        internal static string Reading_ShowTranslation {
+            get {
+                return ResourceManager.GetString("Reading_ShowTranslation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Yours · Known.
+        /// </summary>
+        internal static string Reading_StageKnown {
+            get {
+                return ResourceManager.GetString("Reading_StageKnown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Yours · Learning.
+        /// </summary>
+        internal static string Reading_StageLearning {
+            get {
+                return ResourceManager.GetString("Reading_StageLearning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Yours · New.
+        /// </summary>
+        internal static string Reading_StageNew {
+            get {
+                return ResourceManager.GetString("Reading_StageNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Larger text.
+        /// </summary>
+        internal static string Reading_TextLarger {
+            get {
+                return ResourceManager.GetString("Reading_TextLarger", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Smaller text.
+        /// </summary>
+        internal static string Reading_TextSmaller {
+            get {
+                return ResourceManager.GetString("Reading_TextSmaller", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Translating....
+        /// </summary>
+        internal static string Reading_Translating {
+            get {
+                return ResourceManager.GetString("Reading_Translating", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Translations.
+        /// </summary>
+        internal static string Reading_Translations {
+            get {
+                return ResourceManager.GetString("Reading_Translations", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to (translation unavailable).
         /// </summary>
         internal static string Reading_TranslationUnavailable {
@@ -13081,11 +13351,38 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} of {1}.
+        /// </summary>
+        internal static string Reading_UnitPosition {
+            get {
+                return ResourceManager.GetString("Reading_UnitPosition", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to &apos;{0}&apos; saved to vocabulary!.
         /// </summary>
         internal static string Reading_WordSaved {
             get {
                 return ResourceManager.GetString("Reading_WordSaved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} of your words.
+        /// </summary>
+        internal static string Reading_YourWordCount {
+            get {
+                return ResourceManager.GetString("Reading_YourWordCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 of your words.
+        /// </summary>
+        internal static string Reading_YourWordCountOne {
+            get {
+                return ResourceManager.GetString("Reading_YourWordCountOne", resourceCulture);
             }
         }
 

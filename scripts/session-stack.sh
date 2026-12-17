@@ -15,6 +15,8 @@
 #                            shows, and target-language scoping has two languages to tell apart
 #       many                 basic, and 30 Korean lists of 100 words (3,000 words, ten answered
 #                            in each list): screens that do work per word, at the Captain's scale
+#       reading              basic, and three texts for the Reading activity: a story in scenes
+#                            with speakers, a talk in paragraphs, and one unbroken run of sentences
 #   scripts/session-stack.sh display-language [en|ko]
 #                                              sets e2e@test.local's display language (its
 #                                              profile), which the web app and the iOS app show;
@@ -216,7 +218,7 @@ sign_in() {
 # Sample data for e2e@test.local, through the API of this stack and nothing else.
 seed() {
   local set="${1:-basic}" result
-  case "$set" in basic|languages|many) ;; *) stop "there is no set \"$set\": basic, languages or many." ;; esac
+  case "$set" in basic|languages|many|reading) ;; *) stop "there is no set \"$set\": basic, languages, many or reading." ;; esac
   stack_api; sign_in
   [ "$set" = many ] && say "adding 3,000 words (a few seconds)"
   result="$(curl -sS --max-time 600 -X POST -H "Authorization: Bearer $TOKEN" \

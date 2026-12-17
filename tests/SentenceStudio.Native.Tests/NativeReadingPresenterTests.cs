@@ -182,7 +182,7 @@ public sealed class NativeReadingPresenterTests
         var tokens = state.Sentences.SelectMany(sentence => sentence.Tokens).ToList();
 
         state = await reading.TapWordAsync(tokens.Single(token => token.IsVocabulary).Id);
-        Assert.Equal(new NativeReadingWordPanel("날씨가", "weather", false, true, false), state.WordPanel);
+        AssertOwnedWord("날씨가", "weather", state.WordPanel);
         Assert.False(state.WordPanel!.CanSave);
         Assert.Equal(0, ai.Calls);
 
@@ -461,7 +461,7 @@ public sealed class NativeReadingPresenterTests
 
         state = await reading.TapWordAsync(token.Id);
 
-        Assert.Equal(new NativeReadingWordPanel("날씨가", "weather", false, true, false), state.WordPanel);
+        AssertOwnedWord("날씨가", "weather", state.WordPanel);
         Assert.Equal(0, ai.Calls);
 
         using var after = fixture.Scope();
@@ -506,7 +506,7 @@ public sealed class NativeReadingPresenterTests
 
         state = await reading.TapWordAsync(token.Id);
 
-        Assert.Equal(new NativeReadingWordPanel("날씨가", "weather", false, true, false), state.WordPanel);
+        AssertOwnedWord("날씨가", "weather", state.WordPanel);
         Assert.Equal(0, ai.Calls);
 
         using var after = fixture.Scope();
@@ -585,7 +585,7 @@ public sealed class NativeReadingPresenterTests
 
         state = await reading.TapWordAsync(token.Id);
 
-        Assert.Equal(new NativeReadingWordPanel("날씨가", "weather", false, true, false), state.WordPanel);
+        AssertOwnedWord("날씨가", "weather", state.WordPanel);
         Assert.Equal(0, ai.Calls);
     }
 
@@ -640,7 +640,7 @@ public sealed class NativeReadingPresenterTests
         state = await reading.TapWordAsync(token.Id);
 
         var cleanMeaning = paddedFirst ? "the second word's" : "weather";
-        Assert.Equal(new NativeReadingWordPanel("날씨가", cleanMeaning, false, true, false), state.WordPanel);
+        AssertOwnedWord("날씨가", cleanMeaning, state.WordPanel);
         Assert.Equal(0, ai.Calls);
     }
 
@@ -771,6 +771,16 @@ public sealed class NativeReadingPresenterTests
         Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
             .UserActivities.AnyAsync(row => row.UserProfileId == owner
                 && row.Input!.StartsWith("Dictionary lookup")));
+    }
+
+    /// <summary>The panel of a word that is the learner's: its term and meaning, nothing pending.</summary>
+    private static void AssertOwnedWord(string word, string definition, NativeReadingWordPanel? panel)
+    {
+        Assert.NotNull(panel);
+        Assert.Equal((word, definition), (panel.Word, panel.Definition));
+        Assert.True(panel.IsInVocabulary);
+        Assert.False(panel.IsTranslating);
+        Assert.False(panel.IsSaving);
     }
 
     private static NativeReadingPresenter Presenter(NativeSliceFixture fixture,

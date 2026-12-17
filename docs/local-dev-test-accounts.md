@@ -43,7 +43,10 @@ six words (two wrong), so Today's Plan, the vocabulary and progress screens, and
 content. `seed languages` adds a Spanish skill and resource of ten words and puts Spanish among
 the profile's study languages (the Study language toggle, target-language scoping); `seed many`
 adds 30 Korean lists of 100 words, ten answered in each (3,000 words, for screens that work per
-word). It goes through `POST /api/v1/dev/sample-data?set=basic|languages|many`
+word); `seed reading` adds three texts for the Reading activity, one of each shape a transcript
+takes ("A camera under the chair": scenes with speakers; "Starting again": paragraphs, a line
+break inside a sentence and a quoted line; "A walk by the river": ten sentences with no breaks).
+It goes through `POST /api/v1/dev/sample-data?set=basic|languages|many|reading`
 (`src/SentenceStudio.Api/Dev/DevSampleDataEndpoints.cs`), which writes through the repositories
 as the signed-in learner. The route exists only in Development with `DevSampleData:Enabled`, serves
 only the fixture accounts above, and adds nothing on a second run. The script refuses any API
