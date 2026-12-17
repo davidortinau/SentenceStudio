@@ -13,17 +13,27 @@ namespace SentenceStudio.Data;
 /// </summary>
 public static class LearnerSettingStore
 {
-    /// <summary>The owner's own values; none for an absent owner.</summary>
+    /// <summary>
+    /// The owner's own values; none for an absent owner. Only the row with the contract's ID for
+    /// its language and name counts, so a language and name have one value whatever else a
+    /// client uploaded.
+    /// </summary>
     public static async Task<LearnerSettingValues> LoadAsync(
-        ApplicationDbContext db, string? owner, CancellationToken cancellationToken = default)
+        ApplicationDbContext db, string? owner, ILogger logger, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(owner))
+        {
+            logger.LogWarning("Per-language settings were not read: no owner.");
             return LearnerSettingValues.Empty;
+        }
         var rows = await db.LearnerSettings.AsNoTracking()
             .Where(row => row.UserProfileId == owner)
-            .Select(row => new { row.Language, row.Name, row.Value })
+            .Select(row => new { row.Id, row.Language, row.Name, row.Value })
             .ToListAsync(cancellationToken);
-        return new LearnerSettingValues(rows.Select(row => (row.Language, row.Name, row.Value)));
+        return new LearnerSettingValues(rows
+            .Where(row => !string.IsNullOrWhiteSpace(row.Name)
+                && row.Id == SyncIds.LearnerSetting(owner, row.Language, row.Name))
+            .Select(row => (row.Language, row.Name, row.Value)));
     }
 
     /// <summary>
@@ -53,11 +63,13 @@ public static class LearnerSettingStore
         var changedAt = UtcInstantModelConfiguration.ToUtcInstant(changedAtUtc);
         var row = await db.LearnerSettings.SingleOrDefaultAsync(
             stored => stored.Id == id && stored.UserProfileId == owner, cancellationToken);
+        // A context that already tracked the row returns that copy, which a sync may have replaced.
+        if (row is not null)
+            await db.Entry(row).ReloadAsync(cancellationToken);
         if (row is null)
         {
-            // Nothing to take away: a language with no row already uses the all-languages value.
-            if (value is null)
-                return true;
+            // Taking a value away writes a row too: another device may hold a value this one has
+            // not downloaded, and only a row carries the reset to it.
             db.LearnerSettings.Add(new LearnerSetting
             {
                 Id = id, UserProfileId = owner, Language = key!, Name = name, Value = value, UpdatedAt = changedAt,

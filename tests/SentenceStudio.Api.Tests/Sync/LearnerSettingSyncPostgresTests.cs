@@ -40,21 +40,26 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
         // Device A gives Korean 30 minutes at 11:00.
         using (var a = await UploadFromStoreAsync(client, owner, Guid.NewGuid(), Setting(id, owner, "30", Day.AddHours(2))))
             Assert.Equal(HttpStatusCode.OK, a.StatusCode);
-        var toB = await DownloadAsync(client, owner, storeB);
-        Assert.Contains(toB, item => item.TableName == "LearnerSetting" && Id(item) == id);
+        Assert.Equal("30", Value(await DownloadAsync(client, owner, storeB), id));
 
-        // Device C chose 45 at 10:00, offline, and syncs later: the copy changed last stays.
-        using (var c = await UploadFromStoreAsync(client, owner, Guid.NewGuid(), Setting(id, owner, "45", Day.AddHours(1))))
+        // Device C chose 45 at 10:00, offline, and syncs later: the copy changed last stays, and
+        // C is sent it.
+        var storeC = Guid.NewGuid();
+        using (var c = await UploadFromStoreAsync(client, owner, storeC, Setting(id, owner, "45", Day.AddHours(1))))
             Assert.Equal(HttpStatusCode.OK, c.StatusCode);
         Assert.Equal(("30", Day.AddHours(2)), await StoredAsync(id));
+        Assert.Equal("30", Value(await DownloadAsync(client, owner, storeC), id));
 
-        // Reset to the all-languages value at 12:00 on C: the newer copy, with no value, replaces it.
-        using (var reset = await UploadFromStoreAsync(client, owner, Guid.NewGuid(),
+        // Reset to the all-languages value at 12:00 on C: the newer copy, with no value, replaces
+        // it and reaches B.
+        using (var reset = await UploadFromStoreAsync(client, owner, storeC,
             Setting(id, owner, null, Day.AddHours(3), ChangeType.Update)))
             Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         Assert.Equal(((string?)null, Day.AddHours(3)), await StoredAsync(id));
+        Assert.Null(Value(await DownloadAsync(client, owner, storeB), id));
         await using var db = _fixture.NewContext();
-        Assert.Null((await LearnerSettingStore.LoadAsync(db, owner)).Own("Korean", LearnerSettings.SessionMinutes));
+        Assert.Null((await LearnerSettingStore.LoadAsync(db, owner, NullLogger.Instance))
+            .Own("Korean", LearnerSettings.SessionMinutes));
     }
 
     [ApplicationOperationPostgresFact]
@@ -93,7 +98,8 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
         var stored = await check.LearnerSettings.AsNoTracking().SingleAsync(row => row.Id == id);
         Assert.Equal((owner, "topik:3", Day), (stored.UserProfileId, stored.Value, stored.UpdatedAt));
         Assert.False(await check.LearnerSettings.AnyAsync(row => row.Id == ownerless || row.Id.StartsWith("planted-")));
-        Assert.Null((await LearnerSettingStore.LoadAsync(check, foreign)).Own("Korean", LearnerSettings.CurrentLevel));
+        Assert.Null((await LearnerSettingStore.LoadAsync(check, foreign, NullLogger.Instance))
+            .Own("Korean", LearnerSettings.CurrentLevel));
     }
 
     [ApplicationOperationPostgresFact]
@@ -169,6 +175,18 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
         await using var db = _fixture.NewContext();
         var row = await db.LearnerSettings.AsNoTracking().SingleAsync(stored => stored.Id == id);
         return (row.Value, row.UpdatedAt);
+    }
+
+    /// <summary>
+    /// The value a download carries for the row, which it may list more than once; fails when
+    /// the row is not in it or its entries disagree.
+    /// </summary>
+    private static string? Value(SyncItem[] items, string id)
+    {
+        var changes = items.Where(item => item.TableName == "LearnerSetting" && Id(item) == id).ToArray();
+        Assert.NotEmpty(changes);
+        Assert.All(changes, change => Assert.NotEqual(ChangeType.Delete, change.ChangeType));
+        return Assert.Single(changes.Select(change => change.Values["Value"].Value?.ToString()).Distinct());
     }
 
     private static string? Id(SyncItem item) =>

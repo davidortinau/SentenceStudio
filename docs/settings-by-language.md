@@ -40,13 +40,17 @@ languages whatever its casing, so "korean" is "Korean" (`LearnerProfileOptions.N
 the same rule plans use).
 
 **Rows are never deleted.** Taking a language's own value away sets `Value` to null and moves
-`UpdatedAt`, so the reset reaches the learner's other devices like any change. A language with
-no row, or a row with a null value, uses the value for all languages.
+`UpdatedAt`, so the reset reaches the learner's other devices like any change. A device with no
+row for the setting writes one with a null value, because another device may hold a value it has
+not downloaded. A language with no row, or a row with a null value, uses the value for all
+languages.
 
 **Two devices, one setting.** The copy with the later `UpdatedAt` wins, on upload and on the
 server (`LearnerSettingUploadMerge`), not whichever arrives last. A client that changes a row
 whose stored `UpdatedAt` is ahead of its own clock stamps the change one millisecond after the
-stored value, so the newer choice is not handed back as the older one.
+stored value, so the newer choice is not handed back as the older one. Until real time passes
+such a stamp, two devices that both change the row are ordered by how many changes each made,
+not by which was later.
 
 ### Row ID
 
@@ -65,14 +69,16 @@ vectors, checked in `LearnerSettingStoreTests.RowIdsMatchTheWrittenContract`:
 
 ## The settings
 
-The list is `LearnerSettings.Definitions` in `src/SentenceStudio.Contracts/Profiles/`. A row
-with a name, language or value the list does not allow is not written, and is ignored when read.
+The list is `LearnerSettings.Definitions` in `src/SentenceStudio.Contracts/Profiles/`. A client
+does not write a name, language or value the list does not allow. Sync stores whatever rows an
+owner uploads, so a reader counts a row only when its ID is the contract's ID for its language
+and name and the list allows its value; any other row is ignored.
 
 | Name | Value | Value for all languages |
 |---|---|---|
 | `level.current` | A level, `scale:level` | None: one language only |
 | `level.goal` | A level, `scale:level` | None: one language only |
-| `session.minutes` | `5`, `10`, `15`, `20`, `30` or `45` | The profile's `PreferredSessionMinutes` |
+| `session.minutes` | `5`, `10`, `15`, `20`, `30` or `45`, written exactly so | The profile's `PreferredSessionMinutes` |
 | `display.language` | `native` or `target` | The profile's `DisplayLanguage`, read as below |
 
 For session length and app language the value for all languages stays in the profile's column,
@@ -112,7 +118,9 @@ The profile's `DisplayLanguage` is the choice for all languages, read this way
 | Anything else, or none | `native` |
 
 So a profile set to Korean shows Korean while studying Korean and the native language while
-studying Chinese.
+studying Chinese. A display language that is neither the native language nor the one being
+studied (a Korean speaker who reads the app in English while studying Japanese) has no place in
+the two-way choice and becomes `native`.
 
 ## Reading and writing
 
@@ -138,13 +146,15 @@ client does not read that edit.
 
 ## Checks run
 
-- `LearnerSettingStoreTests` (31 cases, real SQLite): a language's own value, a reset, the
-  clock rule, two learners kept apart, an absent owner, every refusal in the list, the ID
-  vectors, the scales and the profile's display language.
+- `LearnerSettingStoreTests` (35 cases, real SQLite): a language's own value, a reset, the
+  clock rule, a change made after a sync replaced the row, rows the contract does not describe,
+  two learners kept apart, an absent owner, every refusal in the list, the ID vectors, the
+  scales and the profile's display language.
 - `SqliteMigrationApplicationTests.AddLearnerSetting_AddsAnEmptyTableKeepsEveryRow_AndStoresASetting`
   against the compiled iOS and Android models (`scripts/validate-mobile-migrations.sh
   --validate-native-sqlite-only`): up from the previous migration with a profile row kept, a
   setting stored, and down again.
 - `LearnerSettingSyncPostgresTests` (PostgreSQL 17, through the API's sync endpoints): a
-  setting reaches the owner's other device, the later copy wins and a reset syncs; another
+  setting reaches the owner's other device with its value, the later copy wins and is sent to
+  the device that lost, and a reset reaches the other device; another
   learner never receives, overwrites or plants a row; the migration up, down and up again.

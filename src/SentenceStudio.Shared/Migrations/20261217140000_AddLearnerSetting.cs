@@ -6,9 +6,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace SentenceStudio.Shared.Migrations;
 
 /// <summary>
-/// Settings by language (schema change approved by the Captain;
-/// docs/settings-by-language.md): one row per learner, study language and setting name. One new,
-/// empty, owner-scoped table; no existing row is touched.
+/// Settings by language (docs/settings-by-language.md): one row per learner, study language and
+/// setting name. One new, empty, owner-scoped table; no existing row is touched.
 /// </summary>
 public partial class AddLearnerSetting : Migration
 {

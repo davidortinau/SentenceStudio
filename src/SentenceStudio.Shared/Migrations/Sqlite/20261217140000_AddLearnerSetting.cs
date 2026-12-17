@@ -9,9 +9,9 @@ namespace SentenceStudio.Shared.Migrations.Sqlite;
 
 /// <summary>
 /// Hand-written SQLite twin of the PostgreSQL migration with the same id: settings by language
-/// (schema change approved by the Captain; docs/settings-by-language.md). One new, empty,
-/// owner-scoped table; no existing row is touched. The inline attributes are mandatory: without
-/// [Migration], EF never applies it on devices.
+/// (docs/settings-by-language.md). One new, empty, owner-scoped table; no existing row is
+/// touched. The inline attributes are mandatory: without [Migration], EF never applies it on
+/// devices.
 /// </summary>
 [DbContext(typeof(ApplicationDbContext))]
 [Migration("20261217140000_AddLearnerSetting")]

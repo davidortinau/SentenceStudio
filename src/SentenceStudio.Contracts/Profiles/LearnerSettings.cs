@@ -62,9 +62,13 @@ public static class LearnerSettings
         return value is null || definition.IsValue(value);
     }
 
-    /// <summary>A stored session length, or null when it is not a whole number.</summary>
+    /// <summary>
+    /// A stored session length, or null when it is not a whole number written plainly ("30",
+    /// never "030"): every client compares the stored text.
+    /// </summary>
     public static int? ParseMinutes(string? value) =>
-        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) ? minutes : null;
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes)
+        && minutes.ToString(CultureInfo.InvariantCulture) == value ? minutes : null;
 }
 
 /// <summary>Where a setting's value for all languages is kept.</summary>
@@ -104,16 +108,20 @@ public sealed class LearnerSettingValues
         _values = [];
         foreach (var (language, name, value) in rows)
         {
-            var key = language.Length == 0 ? language : LearnerProfileOptions.NormalizeLanguage(language);
-            if (key is not null && value is not null && LearnerSettings.IsAcceptable(name, key, value))
+            if (Key(language) is { } key && value is not null && LearnerSettings.IsAcceptable(name, key, value))
                 _values[(key, name)] = value;
         }
     }
 
-    /// <summary>The value <paramref name="language"/> holds for itself, or null.</summary>
+    /// <summary>
+    /// The value <paramref name="language"/> holds for itself, or null. Pass
+    /// <see cref="LearnerSettings.AllLanguages"/> for a setting whose all-languages value is a row.
+    /// </summary>
     public string? Own(string? language, string name) =>
-        LearnerProfileOptions.NormalizeLanguage(language) is { } key && _values.TryGetValue((key, name), out var value)
-            ? value : null;
+        Key(language) is { } key && _values.TryGetValue((key, name), out var value) ? value : null;
+
+    private static string? Key(string? language) =>
+        language is { Length: 0 } ? language : LearnerProfileOptions.NormalizeLanguage(language);
 
     /// <summary>The languages that hold their own value for a setting, in ordinal order.</summary>
     public IReadOnlyList<string> LanguagesWithOwn(string name) =>

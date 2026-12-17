@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
+using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.UnitTests.Data;
 
@@ -40,13 +41,16 @@ public sealed class LearnerSettingStoreTests : IDisposable
     private Task<bool> SetAsync(string? owner, string? language, string name, string? value, DateTime? at = null) =>
         LearnerSettingStore.SetAsync(_db, owner, language, name, value, at ?? Noon, NullLogger.Instance);
 
+    private Task<LearnerSettingValues> LoadAsync(string? owner) =>
+        LearnerSettingStore.LoadAsync(_db, owner, NullLogger.Instance);
+
     [Fact]
     public async Task ALanguageKeepsItsOwnValue_AndAnotherLanguageIsUntouched()
     {
         Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.CurrentLevel, "topik:3"));
         Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.SessionMinutes, "30"));
 
-        var values = await LearnerSettingStore.LoadAsync(_db, OwnerA);
+        var values = await LoadAsync(OwnerA);
         Assert.Equal("topik:3", values.Own("Korean", LearnerSettings.CurrentLevel));
         Assert.Null(values.Own("Chinese", LearnerSettings.CurrentLevel));
         Assert.Equal(["Korean"], values.LanguagesWithOwn(LearnerSettings.SessionMinutes));
@@ -75,13 +79,13 @@ public sealed class LearnerSettingStoreTests : IDisposable
     {
         Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.SessionMinutes, "45"));
         Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.SessionMinutes, null, Noon.AddMinutes(5)));
-        // Taking away a value that was never set writes nothing.
+        // A value this device never held may be on another one: the reset is a row all the same.
         Assert.True(await SetAsync(OwnerA, "Chinese", LearnerSettings.SessionMinutes, null));
 
-        var row = await _db.LearnerSettings.AsNoTracking().SingleAsync();
-        Assert.Null(row.Value);
-        Assert.Equal(Noon.AddMinutes(5), row.UpdatedAt);
-        var values = await LearnerSettingStore.LoadAsync(_db, OwnerA);
+        var rows = await _db.LearnerSettings.AsNoTracking().OrderBy(row => row.Language).ToListAsync();
+        Assert.Equal(new[] { ("Chinese", (string?)null, Noon), ("Korean", null, Noon.AddMinutes(5)) },
+            rows.Select(row => (row.Language, row.Value, row.UpdatedAt)));
+        var values = await LoadAsync(OwnerA);
         Assert.Null(values.Own("Korean", LearnerSettings.SessionMinutes));
         Assert.Empty(values.LanguagesWithOwn(LearnerSettings.SessionMinutes));
         Assert.Equal(20, LearnerLanguageSettings.Resolve(values, "Korean", "English", null, 20).SessionMinutes);
@@ -99,14 +103,66 @@ public sealed class LearnerSettingStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AChangeAfterASyncReplacedTheRow_IsComparedWithTheStoredRow()
+    {
+        // A long-lived context (a web circuit) has the row tracked when a sync replaces it.
+        Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.SessionMinutes, "10"));
+        var id = SyncIds.LearnerSetting(OwnerA, "Korean", LearnerSettings.SessionMinutes);
+        await using (var sync = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_connection).Options))
+        {
+            var synced = await sync.LearnerSettings.SingleAsync(row => row.Id == id);
+            (synced.Value, synced.UpdatedAt) = ("20", Noon.AddHours(2));
+            await sync.SaveChangesAsync();
+        }
+
+        Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.SessionMinutes, "10", Noon.AddHours(1)));
+
+        var row = await _db.LearnerSettings.AsNoTracking().SingleAsync();
+        Assert.Equal("10", row.Value);
+        Assert.True(row.UpdatedAt > Noon.AddHours(2));
+    }
+
+    [Fact]
+    public async Task RowsTheContractDoesNotDescribe_AreIgnoredWhenRead()
+    {
+        Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.SessionMinutes, null, Noon.AddHours(1)));
+        LearnerSetting Row(string id, string language, string name, string? value) => new()
+        {
+            Id = id, UserProfileId = OwnerA, Language = language, Name = name, Value = value, UpdatedAt = Noon,
+        };
+        _db.LearnerSettings.AddRange(
+            // Another spelling under an ID of its own never stands in for the reset row.
+            Row("other-client-1", "korean", LearnerSettings.SessionMinutes, "45"),
+            Row("other-client-2", "Korean", LearnerSettings.SessionMinutes, "30"),
+            // The contract's ID, with a name or a value the list does not have.
+            Row(SyncIds.LearnerSetting(OwnerA, "Korean", "quiz.unknown"), "Korean", "quiz.unknown", "true"),
+            Row(SyncIds.LearnerSetting(OwnerA, "Korean", LearnerSettings.CurrentLevel), "Korean", LearnerSettings.CurrentLevel, "B1"),
+            Row(SyncIds.LearnerSetting(OwnerA, "Chinese", LearnerSettings.SessionMinutes), "Chinese", LearnerSettings.SessionMinutes, "030"),
+            Row(SyncIds.LearnerSetting(OwnerA, "", LearnerSettings.SessionMinutes), "", LearnerSettings.SessionMinutes, "30"),
+            Row("blank-name", "Korean", " ", "30"),
+            // The contract's ID with the language spelled another way is the same row.
+            Row(SyncIds.LearnerSetting(OwnerA, "German", LearnerSettings.SessionMinutes), " german ", LearnerSettings.SessionMinutes, "45"));
+        await _db.SaveChangesAsync();
+
+        var values = await LoadAsync(OwnerA);
+
+        Assert.Equal(["German"], values.LanguagesWithOwn(LearnerSettings.SessionMinutes));
+        Assert.Equal("45", values.Own("German", LearnerSettings.SessionMinutes));
+        Assert.Null(values.Own("Korean", LearnerSettings.SessionMinutes));
+        Assert.Null(values.Own("Korean", LearnerSettings.CurrentLevel));
+        Assert.Null(values.Own(LearnerSettings.AllLanguages, LearnerSettings.SessionMinutes));
+    }
+
+    [Fact]
     public async Task TwoLearners_NeverSeeOrChangeEachOthersSettings()
     {
         Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.CurrentLevel, "topik:5"));
         Assert.True(await SetAsync(OwnerB, "Korean", LearnerSettings.CurrentLevel, "topik:1"));
         Assert.True(await SetAsync(OwnerB, "Korean", LearnerSettings.CurrentLevel, null, Noon.AddMinutes(1)));
 
-        Assert.Equal("topik:5", (await LearnerSettingStore.LoadAsync(_db, OwnerA)).Own("Korean", LearnerSettings.CurrentLevel));
-        Assert.Null((await LearnerSettingStore.LoadAsync(_db, OwnerB)).Own("Korean", LearnerSettings.CurrentLevel));
+        Assert.Equal("topik:5", (await LoadAsync(OwnerA)).Own("Korean", LearnerSettings.CurrentLevel));
+        Assert.Null((await LoadAsync(OwnerB)).Own("Korean", LearnerSettings.CurrentLevel));
         Assert.Equal(2, await _db.LearnerSettings.CountAsync());
         Assert.NotEqual(
             SyncIds.LearnerSetting(OwnerA, "Korean", LearnerSettings.CurrentLevel),
@@ -122,7 +178,7 @@ public sealed class LearnerSettingStoreTests : IDisposable
         Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.CurrentLevel, "topik:5"));
 
         Assert.False(await SetAsync(owner, "Korean", LearnerSettings.CurrentLevel, "topik:1"));
-        Assert.Null((await LearnerSettingStore.LoadAsync(_db, owner)).Own("Korean", LearnerSettings.CurrentLevel));
+        Assert.Null((await LoadAsync(owner)).Own("Korean", LearnerSettings.CurrentLevel));
         Assert.Equal(1, await _db.LearnerSettings.CountAsync());
     }
 
@@ -133,6 +189,7 @@ public sealed class LearnerSettingStoreTests : IDisposable
     [InlineData("Korean", LearnerSettings.CurrentLevel, "hsk:3")]
     [InlineData("Korean", LearnerSettings.SessionMinutes, "25")]
     [InlineData("Korean", LearnerSettings.SessionMinutes, "twenty")]
+    [InlineData("Korean", LearnerSettings.SessionMinutes, "030")]   // one spelling per value
     [InlineData("Korean", LearnerSettings.DisplayLanguage, "Korean")]
     [InlineData(null, LearnerSettings.SessionMinutes, "30")]
     [InlineData(" ", LearnerSettings.SessionMinutes, "30")]
@@ -186,6 +243,8 @@ public sealed class LearnerSettingStoreTests : IDisposable
     [InlineData("Korean", "Korean", "Korean", LearnerSettings.DisplayNative, "ko")]
     [InlineData(null, "English", "Korean", LearnerSettings.DisplayNative, "en")]
     [InlineData("English", "French", "Korean", LearnerSettings.DisplayNative, "en")]    // no French translation
+    // A display language that is neither native nor studied has no place in the two-way choice.
+    [InlineData("English", "Korean", "Japanese", LearnerSettings.DisplayNative, "ko")]
     public void TheProfilesDisplayLanguage_IsTheAllLanguagesChoice(
         string? profileDisplay, string native, string studied, string choice, string culture)
     {
@@ -199,7 +258,7 @@ public sealed class LearnerSettingStoreTests : IDisposable
     public async Task ALanguagesOwnDisplayChoice_ReplacesTheProfiles()
     {
         Assert.True(await SetAsync(OwnerA, "Korean", LearnerSettings.DisplayLanguage, LearnerSettings.DisplayTarget));
-        var values = await LearnerSettingStore.LoadAsync(_db, OwnerA);
+        var values = await LoadAsync(OwnerA);
 
         var korean = LearnerLanguageSettings.Resolve(values, "Korean", "English", "English", 20);
         var chinese = LearnerLanguageSettings.Resolve(values, "Chinese", "English", "English", 20);
