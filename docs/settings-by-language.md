@@ -309,7 +309,8 @@ Sam reads and writes the same values, for the language being studied, by the sig
   answered no or failed.
 - `ProfileMeEndpointTests` and `NativeApiProfileRemoteStoreTests`: the study-settings route
   writes only what was sent, for the token's owner; absent or null study fields on the profile
-  save are left as stored, on SQLite and on PostgreSQL with two owners; the exact JSON the native client sends is the JSON the API accepts.
+  save are left as stored, on SQLite and on PostgreSQL with two owners; the exact JSON the
+  native client sends is the JSON the API accepts.
 - The iOS Settings list on iPad and iPhone simulators against an isolated stack (two study
   languages): the picker; Korean at TOPIK 4 with a goal; Korean's own session length, "Only for
   Korean" and its reset; Spanish on the shared value with CEFR levels and a fixed app language;
@@ -333,3 +334,10 @@ Sam reads and writes the same values, for the language being studied, by the sig
   accessibility tree. Not run on a device: one study language (no picker), the tablet's two
   panes, TalkBack itself. The Release build (R8) compiles and opens its sign-in screen; it
   refuses the stack's HTTP API, so Settings was not reached in Release.
+- Both native apps again on the final code, against one isolated stack with the server's rows
+  read after each step (iPad simulator, then the session emulator signed in to the same
+  learner): the choice a menu already shows, tapped for a language that follows All languages,
+  stored no row; a language's own session length stored one row; the session length for all
+  languages changed only that profile column, with a display language and a level the learner
+  never chose still empty; a Profile name save, and on iOS the Study header's language switch,
+  changed only the name or the studied language.
