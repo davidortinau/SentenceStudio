@@ -593,10 +593,6 @@
     <value>학습 언어</value>
     <comment>Profile: Target language label</comment>
   </data>
-  <data name="Profile_LearningPreferences" xml:space="preserve">
-    <value>학습 환경설정</value>
-    <comment>Profile: Learning prefs section</comment>
-  </data>
   <data name="Profile_SaveProfile" xml:space="preserve">
     <value>프로필 저장</value>
     <comment>Profile: Save button</comment>

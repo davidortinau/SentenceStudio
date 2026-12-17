@@ -12892,15 +12892,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Learning Preferences.
-        /// </summary>
-        internal static string Profile_LearningPreferences {
-            get {
-                return ResourceManager.GetString("Profile_LearningPreferences", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Failed to load profile..
         /// </summary>
         internal static string Profile_LoadFailed {
