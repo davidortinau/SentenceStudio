@@ -1,5 +1,6 @@
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Theme;
+using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Styling;
@@ -12,7 +13,8 @@ internal enum AppTextTone { Body, Secondary, Tertiary, Primary, OnPrimary, Succe
 /// The released SourceUiStyle roles on Next: the theme root and the type roles, from the same
 /// ThemeAppearance and Typography tables (docs/swiftui-next/visual-system.md).
 /// </summary>
-internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth, int dynamicType)
+internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth, int dynamicType,
+    double viewportHeight = 0)
 {
     // SwiftUI DynamicTypeSize names in order; the index matches LayoutMetrics.DynamicTypeScale.
     private static readonly string[] DynamicTypeNames =
@@ -28,6 +30,11 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     internal ThemeAppearance Appearance => appearance;
     internal AppearanceSelection Selection => appearance.Selection;
     internal double ViewportWidth => viewportWidth;
+    internal double ViewportHeight => viewportHeight;
+
+    /// <summary>A phone whose window is wider than it is tall: held on its side.</summary>
+    internal bool IsPhoneOnItsSide =>
+        NativeDeviceIdiom.IsPhone && viewportHeight > 0 && viewportWidth > viewportHeight;
 
     /// <summary>The system text size index (3 is the default, "large").</summary>
     internal int DynamicType => dynamicType;
@@ -43,14 +50,14 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         LayoutMetrics.DynamicTypeScale(dynamicType) * appearance.Selection.FontScale;
 
     /// <summary>Source SourceUiStyle.Page and ApplicationScene: tint, text and page colours, the mode and the app text size.</summary>
-    internal Element Root(Element child, Action<double> widthChanged)
+    internal Element Root(Element child, Action<double, double> sizeChanged)
     {
         var root = child
             .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
             .ForegroundStyle(AppColors.Text.ToColor())
             .Tint(AppColors.PrimaryText.ToColor())
             .Background(AppColors.Page.ToColor())
-            .OnGeometryChange(size => widthChanged(size.Width));
+            .OnGeometryChange(size => sizeChanged(size.Width, size.Height));
         // Source SourceUiStyle.TextScale: plain text and system controls take the theme face at
         // the system text size times the app's text size; the default face at scale 1 keeps
         // SwiftUI's own body font.

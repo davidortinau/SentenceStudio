@@ -23,9 +23,16 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
     /// <summary>The longest comfortable line of the text column.</summary>
     private const double ColumnMaxWidth = 760;
     private const double PanelWidth = 300;
-    // The window width from which the panel is beside the text: the text keeps 340 points. An
-    // opened foldable iPhone is 669 wide, its outer display 466.
-    private const double SideBySideMinWidth = 640;
+    // The window from which the panel is beside the text. An opened foldable iPhone on its side
+    // is 951 by 669; upright it is 669 wide and reads full page with the sheet. A phone with no
+    // open hinge is at most 440 tall on its side, and a split arrangement shows only its primary
+    // part there, so it keeps the sheet too.
+    private const double SideBySideMinWidth = 700;
+    private const double SideBySidePhoneMinHeight = 500;
+    // The text's share of a side-by-side arrangement: the least, the preferred and the greatest.
+    private const double TextMinShare = 0.5;
+    private const double TextShare = 0.6;
+    private const double TextMaxShare = 0.7;
 
     private readonly ActivityHost _host;
     private readonly NativeReadingPresenter _presenter;
@@ -94,7 +101,8 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
         var ready = state.Phase == NativePhase.Ready;
         // The window's own width, not the size class: no split view is on screen here to report
         // one, and the width follows a fold, a rotation and a resized iPad window.
-        var regular = style.ViewportWidth >= SideBySideMinWidth;
+        var regular = style.ViewportWidth >= SideBySideMinWidth
+            && (!NativeDeviceIdiom.IsPhone || style.ViewportHeight >= SideBySidePhoneMinHeight);
         var page = ready ? Reader(state, style, regular) : Status(state, style);
         var toast = NativeMessages.LatestToast(state.Notice) is { } latest && latest.Id > _toastClosedId
             ? latest : null;
@@ -207,24 +215,36 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
             Spacing = 0,
             Children = [.. column],
         };
+        // The header and the player have no fill of their own: the page colour is behind the whole
+        // screen, under the bars and the safe areas too.
+        var page = AppColors.Page.ToColor();
         if (!regular)
-            return primary.OnGeometryChange(size => Measured(ref _columnHeight, size.Height));
-        var panel = SidePanel(state, style, gutter);
-        // A foldable iPhone, opened: the system places the text and the panel on the two sides of
-        // the hinge, however the phone is held.
+            return primary.OnGeometryChange(size => Measured(ref _columnHeight, size.Height)).Background(page);
+        // An opened foldable iPhone on its side: the system places the text and the panel, the
+        // text with the larger share.
         if (NativeDeviceIdiom.IsPhone)
             return new ArrangementView("native.reading.arrangement")
             {
                 Style = "split",
-                Children = [primary, panel],
-            };
+                Children =
+                [
+                    primary.Background(page).SplitArrangementLayoutRatio(
+                        minHorizontal: TextMinShare, idealHorizontal: TextShare, maxHorizontal: TextMaxShare),
+                    SidePanel(state, style, gutter, leading: gutter).Background(page),
+                ],
+            }.Background(page);
         // An iPad has no hinge, and the system would stack the two when it is upright.
         return new HStack("native.reading.arrangement")
         {
             Alignment = VerticalAlignment.Top,
             Spacing = 0,
-            Children = [primary.Frame(maxWidth: ColumnMaxWidth), panel.Frame(width: PanelWidth)],
-        }.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
+            Children =
+            [
+                primary.Frame(maxWidth: ColumnMaxWidth),
+                SidePanel(state, style, gutter, leading: 0).Frame(width: PanelWidth),
+            ],
+        }.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top)
+            .Background(page);
     }
 
     /// <summary>
@@ -282,7 +302,7 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
         Element translations = new ActionButton(NativeReadingAccess.Translations)
         {
             Style = shown ? "borderedProminent" : "bordered",
-            Title = regular ? Text(NativeReadingText.Translations) : state.TranslationLanguageCode,
+            Title = state.TranslationLanguageCode,
             AccessibilityText = Text(NativeReadingText.Translations),
             AccessibilitySelected = shown,
             MinHeight = BorderedLabelHeight,
@@ -527,7 +547,7 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
     /// text size: the bars cannot wrap, and the text itself has its own size control.
     /// </summary>
     private static AppStyle ControlStyle(AppStyle style) => style.DynamicType > LargestStandardTextSize
-        ? new AppStyle(style.Appearance, style.ViewportWidth, LargestStandardTextSize) : style;
+        ? new AppStyle(style.Appearance, style.ViewportWidth, LargestStandardTextSize, style.ViewportHeight) : style;
 
     /// <summary>The same limit for a system control, which follows the system text size by itself.</summary>
     private static Element ControlSized(Element element, AppStyle style) =>

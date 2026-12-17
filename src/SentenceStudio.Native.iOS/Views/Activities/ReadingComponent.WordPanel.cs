@@ -10,7 +10,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 internal sealed partial class ReadingComponent
 {
     // The second column at regular width. It scrolls on its own and never covers the text.
-    private Element SidePanel(NativeReadingState state, AppStyle style, double gutter)
+    private Element SidePanel(NativeReadingState state, AppStyle style, double gutter, double leading)
     {
         var rows = new List<Element>
         {
@@ -60,6 +60,7 @@ internal sealed partial class ReadingComponent
                 FlexibleWidth = true,
                 PaddingTop = 8,
                 PaddingBottom = 16,
+                PaddingLeading = leading,
                 PaddingTrailing = gutter,
                 Children = [.. rows],
             }],

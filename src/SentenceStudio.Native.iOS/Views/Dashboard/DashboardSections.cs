@@ -22,7 +22,9 @@ internal static class DashboardSections
     internal static Scroll Page(AppController controller, string title) => new(NativeAccess.Plan)
     {
         TitleDisplayMode = "inline",
-        Title = title,
+        // A phone on its side is short: without a title the bar takes no room (its buttons are
+        // at the side there), and the page starts at the top.
+        Title = controller.Style.IsPhoneOnItsSide ? string.Empty : title,
         Spacing = LayoutMetrics.PageGap,
         Padding = LayoutMetrics.PageGutter(controller.Style.ViewportWidth),
         BackgroundLight = AppColors.Page.Light,

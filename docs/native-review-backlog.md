@@ -527,7 +527,7 @@ Captain's request:
 ## Reading redesign (iOS, review of the `reading-redesign` working tree, 2026-12-16)
 
 - `src/SentenceStudio.Native.iOS/Views/Activities/ReadingComponent.cs` (the sheet's `Dismissed`): the text behind the word sheet takes taps, so a word tapped while the sheet is being swiped away could be closed by that swipe's report when it arrives. Not reproduced in two tries on the iPhone Duo simulator (the tapped word stayed open). If it is seen, the report needs to say which presentation it ends.
-- `src/SentenceStudio.Native.iOS/Views/Activities/ReadingComponent.cs` (`Reader`): when the window crosses 640 points during a visit (a fold, a rotation) the passage moves between the column and the arrangement; whether it keeps its scroll position was not checked.
+- `src/SentenceStudio.Native.iOS/Views/Activities/ReadingComponent.cs` (`Reader`): when the window crosses 700 points during a visit (a fold, a rotation) the passage moves between the column and the arrangement; whether it keeps its scroll position was not checked.
 - `src/SentenceStudio.AppLib/Services/TimestampedAudioManager.cs` (`LoadAudioAsync`): audio with no character times throws an index error, which Reading shows as its audio error. A message that says the audio has no timings would be clearer.
 
 ## Sam plan builder (review 2026-11-17, branch `feat/sam-plan-builder`)

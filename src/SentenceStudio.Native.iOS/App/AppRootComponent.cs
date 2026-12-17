@@ -96,7 +96,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     protected override Element Body()
     {
         _controller.ChangeDynamicType(DynamicTypeName(EnvironmentValue(EnvironmentValues.DynamicTypeSize)));
-        return _controller.Style.Root(Content(), _controller.ChangeViewportWidth);
+        return _controller.Style.Root(Content(), _controller.ChangeViewportSize);
     }
 
     private static string DynamicTypeName(DynamicTypeSize size) => size switch
