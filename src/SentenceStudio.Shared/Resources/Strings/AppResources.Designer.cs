@@ -8761,6 +8761,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Saving....
+        /// </summary>
+        internal static string LanguageSettings_Saving {
+            get {
+                return ResourceManager.GetString("LanguageSettings_Saving", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Applies to every language, unless a language has its own setting..
         /// </summary>
         internal static string LanguageSettings_ScopeHintAll {
@@ -8793,6 +8802,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string LanguageSettings_SessionLength {
             get {
                 return ResourceManager.GetString("LanguageSettings_SessionLength", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Study.
+        /// </summary>
+        internal static string LanguageSettings_Study {
+            get {
+                return ResourceManager.GetString("LanguageSettings_Study", resourceCulture);
             }
         }
 

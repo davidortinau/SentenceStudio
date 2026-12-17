@@ -76,13 +76,16 @@ internal sealed partial class AppController
 
     internal void SaveProfile()
     {
-        if (_profile is not { IsOpen: true, State.CanSave: true } profile)
+        if (_profile is not { IsOpen: true, State.CanSave: true } profile || IsLanguageSettingSaving)
             return;
         Run(async () =>
         {
-            // The Settings profile row follows a save.
+            // The Settings profile row and the per-language settings follow a save.
             if (await profile.SaveAsync(_lifetime.Token))
+            {
                 await RefreshProfileSummaryAsync();
+                OpenLanguageSettings();
+            }
         });
     }
 
@@ -372,11 +375,15 @@ internal sealed partial class AppController
         Publish();
     }
 
-    /// <summary>Each visit to Settings reads the row again, and an open, unedited Profile.</summary>
+    /// <summary>
+    /// Each visit to Settings reads the row again, the per-language settings, and an open,
+    /// unedited Profile.
+    /// </summary>
     private void OnSettingsSelected()
     {
         RefreshProfileSummaryAsync().Observe(error =>
             _logger?.LogWarning(error, "The Settings profile row could not read the profile."));
+        OpenLanguageSettings();
         if (_profile is { IsOpen: true, HasUnsavedChanges: false } profile && !IsBusy)
             Run(() => profile.ReloadAsync(_lifetime.Token));
     }
@@ -451,6 +458,9 @@ internal sealed partial class AppController
         IsWhatsNewPresented = false;
         AboutNoticeKey = null;
         if (force)
+        {
             _profileSummary = null;
+            CloseLanguageSettings();
+        }
     }
 }
