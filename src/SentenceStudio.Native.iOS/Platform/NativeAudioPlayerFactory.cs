@@ -29,6 +29,8 @@ public sealed class NativeAudioPlayerFactory : IAudioPlayerFactory
             data.Dispose();
             return null;
         }
+        // Before PrepareToPlay: AVAudioPlayer applies a rate only when this was set first.
+        player.EnableRate = true;
         player.PrepareToPlay();
         return new Player(player, data);
     }
@@ -81,6 +83,14 @@ public sealed class NativeAudioPlayerFactory : IAudioPlayerFactory
         {
             if (!_disposed)
                 _player.CurrentTime = Math.Clamp(seconds, 0, _player.Duration);
+        }
+
+        public bool TrySetPlaybackRate(double rate)
+        {
+            if (_disposed || !double.IsFinite(rate) || rate < 0.5 || rate > 2.0)
+                return false;
+            _player.Rate = (float)rate;
+            return true;
         }
 
         public void Dispose()

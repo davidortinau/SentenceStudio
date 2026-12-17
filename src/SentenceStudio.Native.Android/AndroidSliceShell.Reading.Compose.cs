@@ -203,6 +203,18 @@ internal sealed partial class AndroidSliceShell
                     lead = string.Empty;
                     continue;
                 }
+                if (token.IsMarker)
+                {
+                    // A section title or a speaker's name: plain text of its own, not part of
+                    // the word that follows it.
+                    if (lead.Length > 0)
+                        chunks.Add((null, lead, true));
+                    lead = string.Empty;
+                    if (chunks.Count > 0)
+                        chunks[^1] = (chunks[^1].Word, chunks[^1].Text, true);
+                    chunks.Add((null, token.Text.Trim(), true));
+                    continue;
+                }
                 var rest = token.Text;
                 if (chunks.Count > 0 && !chunks[^1].Space && lead.Length == 0
                     && !char.IsWhiteSpace(rest[0]))

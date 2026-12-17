@@ -7560,6 +7560,105 @@ For example: {0} ...</value>
   <data name="Reading_FontSize" xml:space="preserve">
     <value>Font size</value>
   </data>
+  <data name="Reading_AudioPreparing" xml:space="preserve">
+    <value>Preparing audio. You can read while it finishes.</value>
+  </data>
+  <data name="Reading_PreviousLine" xml:space="preserve">
+    <value>Previous line</value>
+  </data>
+  <data name="Reading_NextLine" xml:space="preserve">
+    <value>Next line</value>
+  </data>
+  <data name="Reading_ModeContinuous" xml:space="preserve">
+    <value>Continuous</value>
+  </data>
+  <data name="Reading_ModeLineByLine" xml:space="preserve">
+    <value>Line by line</value>
+  </data>
+  <data name="Reading_PlaybackMode" xml:space="preserve">
+    <value>Playback mode</value>
+  </data>
+  <data name="Reading_Translations" xml:space="preserve">
+    <value>Translations</value>
+  </data>
+  <data name="Reading_ShowTranslation" xml:space="preserve">
+    <value>Show translation</value>
+  </data>
+  <data name="Reading_HideTranslation" xml:space="preserve">
+    <value>Hide translation</value>
+  </data>
+  <data name="Reading_Translating" xml:space="preserve">
+    <value>Translating...</value>
+  </data>
+  <data name="Reading_LineTranslationUnavailable" xml:space="preserve">
+    <value>Translation unavailable</value>
+  </data>
+  <data name="Reading_TextSmaller" xml:space="preserve">
+    <value>Smaller text</value>
+  </data>
+  <data name="Reading_TextLarger" xml:space="preserve">
+    <value>Larger text</value>
+  </data>
+  <data name="Reading_PlayFromHere" xml:space="preserve">
+    <value>Play from here</value>
+  </data>
+  <data name="Reading_PanelHintDialogue" xml:space="preserve">
+    <value>Tap any word to see its meaning here. Tap a speaker's name to play from that line.</value>
+  </data>
+  <data name="Reading_PanelHintProse" xml:space="preserve">
+    <value>Tap any word to see its meaning here. Tap a paragraph's play mark to play from there.</value>
+  </data>
+  <data name="Reading_LookedUpThisSession" xml:space="preserve">
+    <value>Looked up this session</value>
+  </data>
+  <data name="Reading_NothingYet" xml:space="preserve">
+    <value>Nothing yet</value>
+  </data>
+  <data name="Reading_InThisText" xml:space="preserve">
+    <value>In this text</value>
+  </data>
+  <data name="Reading_HearIt" xml:space="preserve">
+    <value>Hear it</value>
+  </data>
+  <data name="Reading_CouldNotPlayWord" xml:space="preserve">
+    <value>Could not play the word.</value>
+  </data>
+  <data name="Reading_StageNew" xml:space="preserve">
+    <value>Yours · New</value>
+  </data>
+  <data name="Reading_StageLearning" xml:space="preserve">
+    <value>Yours · Learning</value>
+  </data>
+  <data name="Reading_StageKnown" xml:space="preserve">
+    <value>Yours · Known</value>
+  </data>
+  <data name="Reading_SceneCount" xml:space="preserve">
+    <value>{0} scenes</value>
+  </data>
+  <data name="Reading_SceneCountOne" xml:space="preserve">
+    <value>1 scene</value>
+  </data>
+  <data name="Reading_LineCount" xml:space="preserve">
+    <value>{0} lines</value>
+  </data>
+  <data name="Reading_LineCountOne" xml:space="preserve">
+    <value>1 line</value>
+  </data>
+  <data name="Reading_SentenceCount" xml:space="preserve">
+    <value>{0} sentences</value>
+  </data>
+  <data name="Reading_SentenceCountOne" xml:space="preserve">
+    <value>1 sentence</value>
+  </data>
+  <data name="Reading_YourWordCount" xml:space="preserve">
+    <value>{0} of your words</value>
+  </data>
+  <data name="Reading_YourWordCountOne" xml:space="preserve">
+    <value>1 of your words</value>
+  </data>
+  <data name="Reading_UnitPosition" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
   <data name="NativeShadowing_Play" xml:space="preserve">
     <value>Play</value>
   </data>

@@ -10,7 +10,7 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Api.Dev;
 
 /// <summary>
-/// <c>POST /api/v1/dev/sample-data?set=basic|languages|many</c>: gives the signed-in local test
+/// <c>POST /api/v1/dev/sample-data?set=basic|languages|many|reading</c>: gives the signed-in local test
 /// account a named data set so a session stack can reach the screens that need vocabulary and
 /// history. <c>scripts/session-stack.sh seed [set]</c> calls it.
 /// </summary>
@@ -20,8 +20,10 @@ namespace SentenceStudio.Api.Dev;
 /// answers. <c>languages</c> adds a Spanish skill and resource of ten words and puts Spanish
 /// among the profile's study languages, so the study-language toggle and target-language
 /// scoping have two languages to show. <c>many</c> adds 30 Korean lists of 100 words (3,000
-/// words, ten answered in each list), for screens that do work per word.
-/// <c>languages</c> and <c>many</c> include <c>basic</c>.
+/// words, ten answered in each list), for screens that do work per word. <c>reading</c> adds
+/// three texts for the Reading activity, one of each shape a transcript takes: scenes with
+/// speakers, paragraphs, and one unbroken run of sentences.
+/// <c>languages</c>, <c>many</c> and <c>reading</c> include <c>basic</c>.
 /// </para>
 /// <para>
 /// Mapped only in Development with <c>DevSampleData:Enabled</c> on, which only the session stack
@@ -44,7 +46,11 @@ public static class DevSampleDataEndpoints
     /// <summary>Tags each list of the <c>many</c> set.</summary>
     public const string ManyTag = "session-stack-many";
 
+    /// <summary>Tags each text of the <c>reading</c> set.</summary>
+    public const string ReadingTag = "session-stack-reading";
+
     public const string BasicSet = "basic";
+    public const string ReadingSet = "reading";
     public const string LanguagesSet = "languages";
     public const string ManySet = "many";
 
@@ -92,6 +98,47 @@ public static class DevSampleDataEndpoints
         "Customer: One cake, please. How much is it?\n" +
         "Staff: It's ten thousand won. Enjoy.";
 
+    // A story in scenes: "##" opens a scene and a name with a colon opens a speaker's line.
+    internal const string StoryTitle = "A camera under the chair";
+    internal const string StoryTranscript =
+        "##Scene 1 · At the café\n" +
+        "민지: 저기요, 혹시 이 카메라 주인이세요?\n" +
+        "준호: 아, 네! 제 거예요. 정말 감사합니다.\n" +
+        "민지: 의자 밑에 있었어요. 사진 찍는 거 좋아하세요?\n" +
+        "준호: 네, 주말마다 사진을 찍으러 다녀요.\n" +
+        "민지: 저도요. 오늘은 날씨가 좋아서 나왔어요.\n" +
+        "준호: 그럼 같이 한 장 찍을까요?\n" +
+        "\n" +
+        "##Scene 2 · Looking at the photo\n" +
+        "민지: 와, 잘 나왔네요. 저한테도 보내 주세요.\n" +
+        "준호: 물론이죠. 번호 좀 알려 주시겠어요?\n" +
+        "민지: 여기요. 다음 주말에도 같이 찍어요.\n" +
+        "준호: 좋아요. 그때 봐요!";
+
+    // A talk in paragraphs: a blank line ends a paragraph, a single line break inside a sentence
+    // does not, and one paragraph is only a quoted line.
+    internal const string TalkTitle = "Starting again";
+    internal const string TalkTranscript =
+        "자, 오늘은 새해 계획에 대해서 이야기해 볼게요. 여러분은 올해 어떤 계획을 세우셨어요?\n" +
+        "\n" +
+        "저는 매일 아침 30분씩 걷기로 했어요. 그런데 솔직히 말하면, 일주일쯤 지나니까 벌써\n" +
+        "귀찮아지더라고요. 비가 오는 날에는 더 나가기 싫었어요.\n" +
+        "\n" +
+        "“오늘 하루쯤은 쉬어도 괜찮겠지?”\n" +
+        "\n" +
+        "이런 생각이 들면 저는 그냥 쉬어요. 대신 다음 날 다시 시작해요. 계획은 완벽하게 지키는 것보다 " +
+        "다시 시작하는 것이 더 중요하다고 생각해요. 여러분도 포기하지 말고 다시 시작해 보세요. " +
+        "그럼 다음 시간에 또 만나요.";
+
+    // One run of sentences with no paragraph breaks, speakers or scenes.
+    internal const string RunTitle = "A walk by the river";
+    internal const string RunTranscript =
+        "저는 주말에 강을 따라 걷는 것을 좋아해요. 아침 일찍 나가면 사람이 별로 없어요. " +
+        "강 옆에는 큰 나무가 많이 있어요. 가끔 새들이 노래하는 소리도 들려요. " +
+        "걷다가 힘들면 벤치에 앉아서 쉬어요. 그때 마시는 물은 정말 시원해요. " +
+        "집에 돌아오는 길에는 빵집에 들러요. 갓 구운 빵 냄새가 참 좋아요. " +
+        "이렇게 걷고 나면 기분이 좋아져요. 다음 주에도 또 걸을 거예요.";
+
     private const string SpanishTranscript =
         "Cliente: Hola. Un café caliente, por favor.\n" +
         "Camarero: Claro. ¿Quiere pedir pan o pastel también?\n" +
@@ -130,9 +177,9 @@ public static class DevSampleDataEndpoints
     {
         var logger = loggerFactory.CreateLogger(typeof(DevSampleDataEndpoints));
         var name = string.IsNullOrWhiteSpace(set) ? BasicSet : set.Trim().ToLowerInvariant();
-        if (name is not (BasicSet or LanguagesSet or ManySet))
+        if (name is not (BasicSet or LanguagesSet or ManySet or ReadingSet))
         {
-            return Results.Problem($"There is no sample-data set \"{set}\": the sets are basic, languages and many.",
+            return Results.Problem($"There is no sample-data set \"{set}\": the sets are basic, languages, many and reading.",
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
@@ -190,6 +237,36 @@ public static class DevSampleDataEndpoints
                         Language = "Korean"
                     },
                     lists, answersPerList: ManyAnswersPerList));
+            }
+
+            if (name == ReadingSet)
+            {
+                parts.Add(await seeder.ListAsync("reading", "Korean", ReadingTag,
+                    new SkillProfile
+                    {
+                        Title = "Reading practice",
+                        Description = "Three texts for the Reading activity (session stack sample data).",
+                        Language = "Korean"
+                    },
+                    [
+                        (StoryTitle,
+                            [("카메라", "camera"), ("정말", "really"), ("사진", "photo"), ("주말마다", "every weekend"),
+                                ("날씨가", "the weather"), ("같이", "together")],
+                            StoryTranscript, null),
+                        (TalkTitle,
+                            [("새해", "New Year"), ("계획에", "about a plan"), ("매일", "every day"),
+                                ("솔직히", "honestly"), ("생각이", "a thought"), ("대신", "instead")],
+                            TalkTranscript, null),
+                        (RunTitle,
+                            [("주말에", "on the weekend"), ("나무가", "trees"), ("가끔", "sometimes"),
+                                ("벤치에", "on a bench")],
+                            RunTranscript, null),
+                    ],
+                    answersPerList: 3,
+                    mediaTypes: new Dictionary<string, string>
+                    {
+                        [StoryTitle] = "Other", [TalkTitle] = "Podcast", [RunTitle] = "Article",
+                    }));
             }
         }
         catch (SampleDataException failure)
@@ -279,7 +356,7 @@ public static class DevSampleDataEndpoints
         public async Task<DevSampleDataPart> ListAsync(
             string part, string language, string tag, SkillProfile skill,
             IReadOnlyList<(string Title, (string Target, string Native)[] Words, string? Transcript, string? Translation)> lists,
-            int answersPerList)
+            int answersPerList, IReadOnlyDictionary<string, string>? mediaTypes = null)
         {
             var existing = (await resources.GetAllResourcesLightweightAsync(userProfileId: ownerId))
                 .Where(resource => resource.Tags?.Contains(tag, StringComparison.Ordinal) == true)
@@ -309,7 +386,7 @@ public static class DevSampleDataEndpoints
                 {
                     Title = list.Title,
                     Description = "Session stack sample data.",
-                    MediaType = "Vocabulary List",
+                    MediaType = mediaTypes?.GetValueOrDefault(list.Title) ?? "Vocabulary List",
                     Language = language,
                     Transcript = list.Transcript,
                     Translation = list.Translation,

@@ -150,6 +150,40 @@ public sealed class DevSampleDataEndpointsTests : IClassFixture<JwtBearerApiFact
         (await CountsAsync(host.Services, profileId)).Should().Be((2, 1 + lists, 10 + words, 6 + answers));
     }
 
+    [Fact]
+    public async Task TheReadingSet_AddsThreeTextsOfDifferentShapes_Once()
+    {
+        await using var factory = new JwtBearerApiFactory();
+        var host = Enabled(factory);
+        var (userId, profileId) = await CreateAccountAsync(host.Services, "e2e@test.local");
+        var client = Client(host, userId, profileId);
+
+        var first = await client.PostAsync(DevSampleDataEndpoints.Route + "?set=reading", content: null);
+
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await CountsAsync(host.Services, profileId)).Should().Be((2, 4, 26, 15));
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var texts = await db.LearningResources
+                .Where(row => row.UserProfileId == profileId && row.Tags!.Contains(DevSampleDataEndpoints.ReadingTag))
+                .ToDictionaryAsync(row => row.Title!, row => (row.MediaType, row.Transcript));
+            texts.Keys.Should().BeEquivalentTo(DevSampleDataEndpoints.StoryTitle,
+                DevSampleDataEndpoints.TalkTitle, DevSampleDataEndpoints.RunTitle);
+            texts[DevSampleDataEndpoints.StoryTitle].Transcript.Should().StartWith("##Scene 1")
+                .And.Contain("\n민지: ").And.Contain("\n\n##Scene 2");
+            texts[DevSampleDataEndpoints.TalkTitle].MediaType.Should().Be("Podcast");
+            texts[DevSampleDataEndpoints.TalkTitle].Transcript.Should().Contain("\n\n“")
+                .And.Contain("벌써\n귀찮아지더라고요", "a sentence is broken across two lines");
+            texts[DevSampleDataEndpoints.RunTitle].Transcript.Should().NotContain("\n");
+        }
+
+        var second = await client.PostAsync(DevSampleDataEndpoints.Route + "?set=reading", content: null);
+
+        (await second.Content.ReadFromJsonAsync<DevSampleDataResult>())!.AlreadyPresent.Should().BeTrue();
+        (await CountsAsync(host.Services, profileId)).Should().Be((2, 4, 26, 15));
+    }
+
     private static WebApplicationFactory<Program> Enabled(WebApplicationFactory<Program> factory) =>
         factory.WithWebHostBuilder(builder => builder.UseSetting(DevSampleDataEndpoints.SettingKey, "true"));
 
