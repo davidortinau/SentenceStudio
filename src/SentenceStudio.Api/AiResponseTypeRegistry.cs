@@ -35,6 +35,7 @@ internal static class AiResponseTypeRegistry
             typeof(VocabularyExtractionResponse),
             typeof(WordAssociationGradeResponse),
             typeof(GeneratedExampleSentencesDto),
+            typeof(LemmaPopulationResponse),
             typeof(TranslationCheckDto),
         };
 
