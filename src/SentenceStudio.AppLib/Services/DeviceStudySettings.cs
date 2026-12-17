@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts.Profiles;
@@ -28,8 +29,9 @@ public sealed class DeviceStudySettings
     private readonly SpeechVoicePreferences _voices;
     private readonly IPreferencesService _preferences;
     private readonly ILogger<DeviceStudySettings> _logger;
-    // One at a time: a change and a sync's apply must not interleave their writes.
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    // One at a time for a learner: a change and a sync's apply must not interleave their
+    // writes. Per learner, because the web serves every learner from this one instance.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
 
     public DeviceStudySettings(
         UserProfileRepository profiles, VocabularyQuizPreferences quiz, SpeechVoicePreferences voices,
@@ -50,14 +52,15 @@ public sealed class DeviceStudySettings
     /// </summary>
     public async Task<bool> ApplyAsync(string? owner, CancellationToken cancellationToken = default)
     {
-        await _gate.WaitAsync(cancellationToken);
+        var gate = Gate(owner);
+        await gate.WaitAsync(cancellationToken);
         try
         {
             return await ApplyLockedAsync(owner, cancellationToken) is not null;
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 
@@ -75,7 +78,8 @@ public sealed class DeviceStudySettings
             _logger.LogWarning("A quiz setting was not saved: {Name} is not one.", name);
             return false;
         }
-        await _gate.WaitAsync(cancellationToken);
+        var gate = Gate(owner);
+        await gate.WaitAsync(cancellationToken);
         try
         {
             if (await ApplyLockedAsync(owner, cancellationToken) is not { } overview)
@@ -93,7 +97,7 @@ public sealed class DeviceStudySettings
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 
@@ -104,7 +108,8 @@ public sealed class DeviceStudySettings
     public async Task<bool> SetVoiceAsync(
         string? owner, string language, string? voiceId, CancellationToken cancellationToken = default)
     {
-        await _gate.WaitAsync(cancellationToken);
+        var gate = Gate(owner);
+        await gate.WaitAsync(cancellationToken);
         try
         {
             if (await ApplyLockedAsync(owner, cancellationToken) is null)
@@ -116,9 +121,11 @@ public sealed class DeviceStudySettings
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
+
+    private SemaphoreSlim Gate(string? owner) => _gates.GetOrAdd(owner ?? string.Empty, _ => new SemaphoreSlim(1, 1));
 
     private async Task<LearnerSettingsOverview?> ApplyLockedAsync(string? owner, CancellationToken cancellationToken)
     {
