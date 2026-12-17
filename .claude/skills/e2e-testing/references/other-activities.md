@@ -67,7 +67,7 @@ asked for, beside or under the target text, never in its place.
 
 | Case | Action | Verify |
 |------|--------|--------|
-| RD-01 | Open the dialogue | Section labels, each speaker's name in its own column, the header's line and word counts; no translation shown |
+| RD-01 | Open the dialogue | The title and its line and word counts first in the text, scrolling away with it; section labels, each speaker's name in its own column; no translation shown; the player at the bottom with the text scrolling behind it, the last line reachable above it |
 | RD-02 | Open the prose text | Paragraphs with a play mark each; a quote-only paragraph is indented |
 | RD-03 | Tap play (`native.reading.play`) | The line being spoken is marked, the text scrolls to it, the count (`native.reading.progress`) follows |
 | RD-04 | Tap a speaker's name (`native.reading.block.<n>.label`) | Playback starts at that line |
@@ -75,11 +75,12 @@ asked for, beside or under the target text, never in its place.
 | RD-06 | Change the speed | The audio's rate changes; the value is kept for the next visit |
 | RD-07 | Tap a word of this resource (dotted underline) | Panel: the word, its meaning, the sentence it is in, Hear it, the word's stage |
 | RD-08 | Tap a word that is not the learner's | Panel offers Remember this word; after it the word shows its stage |
-| RD-09 | Tap EN on a line, then the header's EN | That line's translation appears under it; the header shows or hides all; kept for the visit |
+| RD-09 | Tap EN on a line, then EN in the toolbar | That line's translation appears under it; the header shows or hides all; kept for the visit |
 | RD-10 | Window 700 points or wider (iPad, an opened foldable iPhone on its side) | The panel is beside the text and never covers it, the text with about 60% of the width on a phone; with no word chosen it shows a hint; one page colour behind header, text, player and panel |
 | RD-11 | Narrower window (iPhone, upright or on its side; a foldable's outer display; an opened foldable held upright) | Full-page reading; the panel is a sheet as tall as its content; the chosen word stays in view above it; a word behind the sheet can be tapped |
-| RD-12 | Smaller and larger text | 14 to 40 in steps of 2; kept for the next visit |
+| RD-12 | Smaller and larger text (toolbar) | 14 to 40 in steps of 2; kept for the next visit |
 | RD-13 | Open a text whose audio is still being made | "Preparing audio. You can read while it finishes." in the player; the text can be read and words tapped |
+| RD-15 | Study on an opened foldable iPhone, then partly fold it | The page splits in two equal halves: the header and focus cards, and Activities; flat or closed again, one page |
 | RD-14 | Dark theme, Korean interface, largest text size | Each of the above still readable; every control at least 44 points |
 
 ## 3. Scene Description (`/scene`)

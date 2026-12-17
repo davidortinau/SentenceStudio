@@ -44,6 +44,23 @@ internal sealed partial class AppController
         DispatchQueue.MainQueue.DispatchAsync(Publish);
     }
 
+    /// <summary>
+    /// A foldable iPhone's hinge as the system last reported it: "closed", "partiallyOpen",
+    /// "fullyOpen", or empty before any report and on a device without a hinge.
+    /// </summary>
+    internal string HingeStatus { get; private set; } = string.Empty;
+
+    /// <summary>A foldable iPhone that is being folded or unfolded: neither flat nor closed.</summary>
+    internal bool IsHingePartlyOpen => HingeStatus == "partiallyOpen";
+
+    internal void ChangeHinge(string status)
+    {
+        if (status == HingeStatus)
+            return;
+        HingeStatus = status;
+        Publish();
+    }
+
     internal void ChangeViewportSize(double width, double height)
     {
         if (width <= 0)

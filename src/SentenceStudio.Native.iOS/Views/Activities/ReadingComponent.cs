@@ -103,7 +103,7 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
         // one, and the width follows a fold, a rotation and a resized iPad window.
         var regular = style.ViewportWidth >= SideBySideMinWidth
             && (!NativeDeviceIdiom.IsPhone || style.ViewportHeight >= SideBySidePhoneMinHeight);
-        var page = ready ? Reader(state, style, regular) : Status(state, style);
+        var page = ready ? WithToolbar(Reader(state, style, regular), state) : Status(state, style);
         var toast = NativeMessages.LatestToast(state.Notice) is { } latest && latest.Id > _toastClosedId
             ? latest : null;
         return new Sheet("native.reading.sheet")
@@ -176,16 +176,32 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
         var lazy = state.Sentences.Sum(sentence => sentence.Tokens.Length) > LazyTokenCount;
         var sheetShown = !regular && state.WordPanel is not null;
         Follow(state, sheetShown, lazy);
-        var column = new List<Element> { Header(state, style, regular, gutter) };
-        // Errors and warnings are banners under the header; success and info are the toast.
+        // The title and the notices scroll away with the text; the text runs under the bar.
+        var items = new List<Element> { Header(state, style, regular, gutter) };
+        // Errors and warnings are banners under the title; success and info are the toast.
         if (ActivityParts.Banners("native.message.banner", NativeReadingAccess.Notice,
                 NativeMessages.Banners(state.Notice), style) is { } banner)
-            column.Add(banner.Padding(new EdgeInsets(0, gutter, 8, gutter)));
-        column.Add(new Scroll(NativeReadingAccess.Screen)
+            items.Add(banner.Padding(new EdgeInsets(0, gutter, 8, gutter)));
+        items.AddRange(Blocks(state, style, gutter));
+        // The player sits over the bottom of the text, which scrolls behind it; the text's
+        // safe area ends at the player's top, so its last line can still be scrolled above it.
+        var bottom = new List<Element>();
+        // The sheet covers the bottom of the screen: the text's safe area ends at the sheet's top
+        // edge while it is up, so a word scrolled to the middle is in view above it.
+        if (sheetShown && _sheetHeight > _playerHeight)
+        {
+            // At most half the screen, so a tall sheet (large text) leaves some of the passage.
+            var reserve = _sheetHeight - _playerHeight;
+            if (_columnHeight > 0)
+                reserve = Math.Min(reserve, _columnHeight / 2);
+            bottom.Add(new Spacer("native.reading.sheet.reserve").Frame(height: reserve));
+        }
+        bottom.Add(Player(state, style, gutter, regular));
+        Element primary = new Scroll(NativeReadingAccess.Screen)
         {
             TitleDisplayMode = "inline",
             TabBarHidden = true,
-            // The header under the bar carries the text's own title.
+            // The text's own title is the first thing in the content, so it scrolls away.
             Title = string.Empty,
             Padding = 0,
             Spacing = 0,
@@ -196,25 +212,8 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
             ContentIdentifier = NativeReadingAccess.Passage,
             BackgroundLight = AppColors.Page.Light,
             BackgroundDark = AppColors.Page.Dark,
-            Children = Blocks(state, style, gutter),
-        });
-        // The sheet covers the bottom of the column: the passage ends at the sheet's top edge
-        // while it is up, so a word scrolled to the middle is in view above it.
-        if (sheetShown && _sheetHeight > _playerHeight)
-        {
-            // At most half the column, so a tall sheet (large text) leaves some of the passage.
-            var reserve = _sheetHeight - _playerHeight;
-            if (_columnHeight > 0)
-                reserve = Math.Min(reserve, _columnHeight / 2);
-            column.Add(new Spacer("native.reading.sheet.reserve").Frame(height: reserve));
-        }
-        column.Add(Player(state, style, gutter, regular));
-        Element primary = new VStack("native.reading.column")
-        {
-            Alignment = HorizontalAlignment.Leading,
-            Spacing = 0,
-            Children = [.. column],
-        };
+            Children = [.. items],
+        }.SafeAreaInset(VerticalEdge.Bottom, 0, [.. bottom]);
         // The header and the player have no fill of their own: the page colour is behind the whole
         // screen, under the bars and the safe areas too.
         var page = AppColors.Page.ToColor();
@@ -290,92 +289,67 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
     }
 
     // The title with what the text is: its kind, its length and how many of the learner's words
-    // it has. At compact width the title has its own line and the controls sit under it.
+    // it has. It is the first thing in the scrolled content.
     private Element Header(NativeReadingState state, AppStyle style, bool regular, double gutter)
     {
         var title = style.Text(NativeReadingAccess.Title, state.ResourceTitle ?? Text(NativeReadingText.Title),
             TextRole.Title2, heading: true, lineLimit: 2);
         var subtitle = style.Text(NativeReadingAccess.Subtitle, Subtitle(state, regular), TextRole.Caption1,
             AppTextTone.Secondary, lineLimit: 3);
-        var large = style.DynamicType > LargestStandardTextSize;
-        var shown = state.AllTranslationsShown;
-        Element translations = new ActionButton(NativeReadingAccess.Translations)
+        return new VStack("native.reading.header")
         {
-            Style = shown ? "borderedProminent" : "bordered",
-            Title = state.TranslationLanguageCode,
-            AccessibilityText = Text(NativeReadingText.Translations),
-            AccessibilitySelected = shown,
-            MinHeight = BorderedLabelHeight,
-            TintLight = shown ? AppColors.Primary.Light : AppColors.PrimaryText.Light,
-            TintDark = shown ? AppColors.Primary.Dark : AppColors.PrimaryText.Dark,
-            ForegroundLight = shown ? AppColors.OnPrimary.Light : string.Empty,
-            ForegroundDark = shown ? AppColors.OnPrimary.Dark : string.Empty,
-            Action = () => Fire(_presenter.ToggleAllTranslationsAsync),
-        };
-        var controls = ControlSized(new HStack("native.reading.header.controls")
-        {
-            Spacing = 8,
-            Children =
-            [
-                translations,
-                SizeButton(NativeReadingAccess.FontSmaller, "textformat.size.smaller", NativeReadingText.TextSmaller,
-                    -1, state.CanStepFontDown),
-                SizeButton(NativeReadingAccess.FontLarger, "textformat.size.larger", NativeReadingText.TextLarger,
-                    1, state.CanStepFontUp),
-            ],
-        }, style);
-        Element header = regular
-            ? new HStack("native.reading.header")
-            {
-                Alignment = VerticalAlignment.Top,
-                Spacing = 12,
-                Children =
-                [
-                    new VStack("native.reading.header.titles")
-                    {
-                        Alignment = HorizontalAlignment.Leading,
-                        Spacing = 2,
-                        Children = [title, subtitle],
-                    }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
-                    controls,
-                ],
-            }
-            : new VStack("native.reading.header")
-            {
-                Alignment = HorizontalAlignment.Leading,
-                Spacing = 4,
-                // At an accessibility text size the controls have a row of their own.
-                Children = large
-                    ? [title, subtitle, controls]
-                    :
-                    [
-                        title,
-                        new HStack("native.reading.header.row")
-                        {
-                            Spacing = 8,
-                            Children =
-                            [
-                                ((Element)subtitle).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
-                                controls,
-                            ],
-                        },
-                    ],
-            };
-        return header.Padding(new EdgeInsets(8, gutter + InsetInBlock, 8, gutter + InsetInBlock));
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 2,
+            Children = [title, subtitle],
+        }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+            .Padding(new EdgeInsets(8, gutter + InsetInBlock, 8, gutter + InsetInBlock));
     }
 
-    private Element SizeButton(string id, string symbol, string labelKey, int direction, bool enabled) =>
-        new ActionButton(id)
+    // Show or hide every line's translation, and smaller or larger text, in the bar; Sam's
+    // entry follows them.
+    private Element WithToolbar(Element page, NativeReadingState state)
+    {
+        var shown = state.AllTranslationsShown;
+        return new Toolbar("native.reading.toolbar")
         {
-            Style = "bordered",
+            Children =
+            [
+                page,
+                BarItem(new ActionButton(NativeReadingAccess.Translations)
+                {
+                    Style = shown ? "borderedProminent" : string.Empty,
+                    Title = state.TranslationLanguageCode,
+                    AccessibilityText = Text(NativeReadingText.Translations),
+                    AccessibilitySelected = shown,
+                    TintLight = shown ? AppColors.Primary.Light : AppColors.PrimaryText.Light,
+                    TintDark = shown ? AppColors.Primary.Dark : AppColors.PrimaryText.Dark,
+                    ForegroundLight = shown ? AppColors.OnPrimary.Light : string.Empty,
+                    ForegroundDark = shown ? AppColors.OnPrimary.Dark : string.Empty,
+                    Action = () => Fire(_presenter.ToggleAllTranslationsAsync),
+                }),
+                BarItem(SizeButton(NativeReadingAccess.FontSmaller, "textformat.size.smaller",
+                    NativeReadingText.TextSmaller, -1, state.CanStepFontDown)),
+                BarItem(SizeButton(NativeReadingAccess.FontLarger, "textformat.size.larger",
+                    NativeReadingText.TextLarger, 1, state.CanStepFontUp)),
+            ],
+        };
+    }
+
+    private static ToolbarItem BarItem(ActionButton button) => new(button.Key + ".item")
+    {
+        Placement = "primaryAction",
+        Children = [button],
+    };
+
+    private ActionButton SizeButton(string id, string symbol, string labelKey, int direction, bool enabled) =>
+        new(id)
+        {
+            Title = Text(labelKey),
+            Symbol = symbol,
             IsEnabled = enabled,
-            AccessibilityText = Text(labelKey),
-            MinHeight = BorderedLabelHeight,
             TintLight = AppColors.PrimaryText.Light,
             TintDark = AppColors.PrimaryText.Dark,
             Action = () => Fire(token => _presenter.StepFontSizeAsync(direction, token)),
-            Children = [((Element)new AppSymbol(id + ".symbol") { Name = symbol, AccessibilityHidden = true })
-                .Frame(minWidth: BorderedLabelWidth)],
         };
 
     private static string Subtitle(NativeReadingState state, bool regular)
@@ -468,7 +442,8 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
             FillDark = AppColors.Card.Dark,
             Children = [.. row],
         };
-        return ControlSized(bar, style).Padding(new EdgeInsets(8, gutter, 8, gutter))
+        // Close to the bottom edge: the text above it scrolls behind it.
+        return ControlSized(bar, style).Padding(new EdgeInsets(4, gutter, 0, gutter))
             .OnGeometryChange(size => Measured(ref _playerHeight, size.Height));
     }
 

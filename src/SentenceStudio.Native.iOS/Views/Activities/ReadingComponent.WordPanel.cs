@@ -133,7 +133,10 @@ internal sealed partial class ReadingComponent
                 PaddingTrailing = 8,
                 Children = [.. WordRows(panel, state, style, stacked: false)],
             }).OnGeometryChange(size => Measured(ref _sheetHeight, size.Height))],
-        }).PresentationBackgroundInteraction(PresentationBackgroundInteraction.Enabled);
+        }).PresentationBackgroundInteraction(PresentationBackgroundInteraction.Enabled)
+            // A phone on its side has a compact height, where a sheet would otherwise cover the
+            // whole screen and hide the text the word is in.
+            .PresentationCompactAdaptation(PresentationAdaptation.None);
 
     private static string Meaning(string definition) =>
         definition == NativeReadingPresenter.TranslationUnavailableMarker
