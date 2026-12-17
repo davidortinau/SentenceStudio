@@ -269,8 +269,8 @@ own quiz settings.
 
 **Learning value.** No mode, prompt type, toggle or default is added or changed: a language's
 settings are one of the combinations a device could already hold, and the quiz reads them
-through the same preferences, so its own guards (the word's text is never hidden on a
-target-language prompt, a photo alone never stands for a word) apply as before. One combination
+through the same preferences, so its own guards (`NativeQuizModality`, and the prompt rules in
+`VocabQuiz.razor`) apply as before. One combination
 is new: a language's own value and the value for all languages are chosen at different times,
 so together they can leave every prompt type off although each Settings screen keeps one on for
 the scope it shows. `LearnerQuizSettings.Resolve` shows the word as text then.
