@@ -61,6 +61,32 @@ public sealed class VocabQuizHiddenChoicesTests
         OptionButtons(page).Should().NotBeEmpty().And.OnlyContain(b => !b.Contains("disabled"));
     }
 
+    // The setting is the learner's row (docs/settings-by-language.md): the quiz reads the value
+    // of the language being studied when it opens, whichever device stored it, and another
+    // language's own value is not this quiz's.
+    [Theory]
+    [InlineData("Korean", true)]
+    [InlineData("Spanish", false)]
+    public async Task ALanguagesOwnSetting_StoredElsewhere_IsReadWhenTheQuizOpens_ForTheLanguageBeingStudied(
+        string language, bool hidden)
+    {
+        await using var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync(
+            // As a sync or the server's database delivers it: the row alone, no preference written.
+            beforeRender: h => h.Services.GetRequiredService<SentenceStudio.Data.UserProfileRepository>()
+                .SetLanguageSettingAsync(ActivityPageHarness.OwnerA, language,
+                    SentenceStudio.Contracts.Profiles.LearnerSettings.QuizChoicesHidden,
+                    SentenceStudio.Contracts.Profiles.LearnerSettings.Yes)
+                .GetAwaiter().GetResult().Should().BeTrue());
+
+        await StartMultipleChoiceTurnAsync(harness);
+
+        harness.Services.GetRequiredService<VocabularyQuizPreferences>().HideChoicesUntilRevealed.Should().Be(hidden);
+        if (hidden)
+            Group(harness.Html()).Should().Contain("quiz-choices-hidden", "Korean is the language being studied");
+        else
+            Group(harness.Html()).Should().NotContain("quiz-choices-hidden", "Spanish's own value is not Korean's");
+    }
+
     private static async Task StartMultipleChoiceTurnAsync(ActivityPageHarness harness)
     {
         harness.Get<VocabularyQuizItem>("currentItem").PendingRecognitionCheck = true;

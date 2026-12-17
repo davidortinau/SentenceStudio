@@ -1,0 +1,54 @@
+@* Under a setting in Settings (docs/settings-by-language.md): "Only for Korean" with its reset
+   when the language shown holds its own value; in All languages, the languages that do. *@
+@using SentenceStudio.Contracts.Profiles
+@inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
+
+@if (Scope is null)
+{
+    var own = Overview.Languages.Where(language => Overview.Own.Own(language, Name) is not null)
+        .Select(Localize.LanguageName).ToArray();
+    @if (own.Length > 0)
+    {
+        <p class="ss-caption1 text-secondary-ss mb-1" data-testid="@($"language-settings-{TestId}-note")">
+            @Localize.Get(own.Length == 1 ? "LanguageSettings_UsesOwnOne" : "LanguageSettings_UsesOwnMany", string.Join(", ", own))
+        </p>
+    }
+}
+else if (IsOwn ?? Overview.Own.Own(Scope, Name) is not null)
+{
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+        <span class="ss-caption1 fw-semibold" data-testid="@($"language-settings-{TestId}-own")">
+            @Localize.Get("LanguageSettings_OnlyFor", Localize.LanguageName(Scope))
+        </span>
+        <button type="button" class="btn btn-link btn-sm p-0" data-testid="@($"language-settings-{TestId}-reset")"
+                aria-label="@Localize.Get("LanguageSettings_ResetAccessibility", Label)"
+                @onclick="OnReset">
+            @Localize["LanguageSettings_ResetToAll"]
+        </button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public LearnerSettingsOverview Overview { get; set; } = default!;
+
+    /// <summary>The study language Settings shows; null is All languages.</summary>
+    [Parameter] public string? Scope { get; set; }
+
+    /// <summary>
+    /// Whether the language shown holds its own value, for a setting whose stored value is read
+    /// into something else first (minutes); without it, a stored value of its own counts.
+    /// </summary>
+    [Parameter] public bool? IsOwn { get; set; }
+
+    /// <summary>The setting's name in <see cref="LearnerSettings"/>.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = default!;
+
+    /// <summary>The setting's label as shown, for the reset button's accessible name.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = default!;
+
+    /// <summary>The middle of the automation IDs: language-settings-{TestId}-own, -reset and -note.</summary>
+    [Parameter, EditorRequired] public string TestId { get; set; } = default!;
+
+    /// <summary>Takes the language's own value away.</summary>
+    [Parameter] public EventCallback OnReset { get; set; }
+}

@@ -15288,15 +15288,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Save Preferences.
-        /// </summary>
-        internal static string SavePreferences {
-            get {
-                return ResourceManager.GetString("SavePreferences", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to What should I call this scenario?.
         /// </summary>
         internal static string ScenarioAskName {
