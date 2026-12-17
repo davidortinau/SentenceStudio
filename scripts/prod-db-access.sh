@@ -10,7 +10,7 @@
 #   scripts/prod-db-access.sh backup   open, dump, verify, record row counts, close
 #
 # While open, $STATE/pg.env holds PGHOST/PGUSER/PGPASSWORD (mode 600) for
-#   docker run --rm --env-file "$STATE/pg.env" postgres:16 psql -d sentencestudio ...
+#   podman run --rm --env-file "$STATE/pg.env" postgres:16 psql -d sentencestudio ...
 # Never print it or put the password on a command line. Queries are read-only unless the
 # Captain has approved a write.
 #
@@ -23,6 +23,8 @@ RG=rg-sstudio-prod-biz
 SERVER=db-rsn72awybem6s
 VAULT=dbkv-rsn72awybem6s
 PG=postgres:16
+# The container CLI follows the runtime Aspire uses (ASPIRE_CONTAINER_RUNTIME); CONTAINER_CLI overrides.
+CONTAINER_CLI="${CONTAINER_CLI:-${ASPIRE_CONTAINER_RUNTIME:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}}"
 STATE="$HOME/.sstudio-prod-db-access"
 # Newer az CLIs (2.92 on Lilliput) name the server --server-name and the rule --name; older
 # ones used --name for the server and --rule-name for the rule. Read once, by the commands that
@@ -119,10 +121,10 @@ backup() {
   set +e
   (
     set -e
-    docker run --rm --env-file "$STATE/pg.env" -v "$dir":/out "$PG" \
+    "$CONTAINER_CLI" run --rm --env-file "$STATE/pg.env" -v "$dir":/out "$PG" \
       pg_dump -d sentencestudio -Fc -f /out/sentencestudio.dump
-    docker run --rm -v "$dir":/in "$PG" pg_restore -l /in/sentencestudio.dump > "$dir/toc.txt"
-    docker run --rm --env-file "$STATE/pg.env" "$PG" psql -d sentencestudio -At -c \
+    "$CONTAINER_CLI" run --rm -v "$dir":/in "$PG" pg_restore -l /in/sentencestudio.dump > "$dir/toc.txt"
+    "$CONTAINER_CLI" run --rm --env-file "$STATE/pg.env" "$PG" psql -d sentencestudio -At -c \
       'select (select count(*) from "VocabularyWord"), (select count(*) from "VocabularyProgress"), (select count(*) from "UserProfile")' \
       > "$dir/row-counts.txt"
   )

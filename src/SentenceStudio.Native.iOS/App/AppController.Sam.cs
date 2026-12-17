@@ -507,6 +507,7 @@ internal sealed partial class AppController
         _sam?.ClearForAccountBoundary();
         ResetSamSlot();
         ResetNoticesForAccountBoundary();
+        ResetSettingsSyncForAccountBoundary();
     }
 
     private void ReleaseSam()

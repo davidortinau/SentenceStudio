@@ -495,6 +495,9 @@ internal sealed class TestNavigationManager : NavigationManager
     public List<string> Visited { get; } = new();
 
     protected override void NavigateToCore(string uri, bool forceLoad) => Visited.Add(uri);
+
+    // NavigateTo(uri, replace: true) arrives here, as the vocabulary page's address sync does.
+    protected override void NavigateToCore(string uri, NavigationOptions options) => Visited.Add(uri);
 }
 
 /// <summary>A stand-in for a service the tested path must never call.</summary>

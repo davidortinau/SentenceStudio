@@ -13,15 +13,15 @@ public sealed class AndroidDashboardContractTests
         var shell = Source("AndroidSliceShell.cs");
 
         Assert.Contains("new TopAppBar", visual);
-        // Tab shell trial: Study's header has History, Regenerate and Refresh (no More menu);
-        // Sign out is the Settings tab's last row.
+        // Study's header has History and Regenerate (no More menu, no Refresh: the Captain moved
+        // the forced sync to Settings' Sync now); Sign out is the Settings tab's last row.
         var header = SourceSlice.From(visual, "private ComposableNode DashboardAppBar(");
         header = SourceSlice.Until(header, "\n    }\n");
         Assert.DoesNotContain("PopupMenu(", header);
         Assert.True(header.IndexOf("\"native.study.history\"", StringComparison.Ordinal)
             < header.IndexOf("\"native.dashboard.regenerate\"", StringComparison.Ordinal));
-        Assert.True(header.IndexOf("\"native.dashboard.regenerate\"", StringComparison.Ordinal)
-            < header.IndexOf("\"native.dashboard.refresh\"", StringComparison.Ordinal));
+        Assert.DoesNotContain("native.dashboard.refresh", visual);
+        Assert.DoesNotContain("Common_Refresh", header);
         Assert.Contains("RegeneratePlan,", header);
         Assert.Contains("new OutlinedButton(SignOut,", Source("AndroidSliceShell.Tabs.Compose.cs"));
         Assert.Contains("_dashboard.RegenerateAsync(cancellationToken)", shell);
@@ -218,6 +218,27 @@ public sealed class AndroidDashboardContractTests
             matching);
         Assert.Contains("Modifier.Weight(1f).FillMaxHeight(1f).HeightIn(min: 44)", matching);
         Assert.Contains(".Alpha(tile.IsMatched ? 0.3f : 1f)", matching);
+    }
+
+    [Fact]
+    public void ReturningFromAnActivityOrTheQuizKeepsTheLoadedStudyBoard()
+    {
+        // Issue 847: LoadAsync clears the cards to a loading indicator; every passive return
+        // goes through ReturnAsync, which keeps the same owner's loaded board.
+        var activityBack = Source("AndroidSliceShell.Activities.cs");
+        var quiz = Source("AndroidSliceShell.Quiz.cs");
+        var shell = Source("AndroidSliceShell.cs");
+
+        Assert.Contains("ReleaseActivity();" + Environment.NewLine
+            + "        Publish(() => Destination = NativeDestination.Dashboard);" + Environment.NewLine
+            + "        if (_dashboard is not null)" + Environment.NewLine
+            + "            await _dashboard.ReturnAsync(cancellationToken);", activityBack);
+        Assert.Contains("Destination = NativeDestination.Dashboard;" + Environment.NewLine
+            + "            });" + Environment.NewLine
+            + "            if (_dashboard is not null)" + Environment.NewLine
+            + "                await _dashboard.ReturnAsync(cancellationToken);", quiz);
+        Assert.Contains("state.Phase == NativePhase.Ready && _dashboard is not null)" + Environment.NewLine
+            + "            await _dashboard.ReturnAsync(cancellationToken);", shell);
     }
 
     private static string Source(string name)

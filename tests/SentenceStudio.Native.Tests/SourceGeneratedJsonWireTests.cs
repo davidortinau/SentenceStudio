@@ -185,7 +185,9 @@ public sealed class SourceGeneratedJsonWireTests
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src"));
         var call = new Regex(@"\b(?:SendPrompt\w*|SendMessages\w*)<\s*([\w.]+)\s*>\s*\(");
-        var requested = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+        // Razor pages ask the gateway too (Populate Lemmas did, with a type private to the page).
+        var requested = Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+            .Where(path => path.EndsWith(".cs") || path.EndsWith(".razor"))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .SelectMany(path => call.Matches(File.ReadAllText(path)).Select(match => match.Groups[1].Value))
             .Select(name => name.Split('.')[^1])

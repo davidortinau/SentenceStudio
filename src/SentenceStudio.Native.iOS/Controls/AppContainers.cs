@@ -1,6 +1,6 @@
 using CoreFoundation;
 using CoreGraphics;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 
 namespace SentenceStudio.Native.iOS.Controls;
 
@@ -402,7 +402,7 @@ internal sealed record AppUnderLayout : Layout
 /// <summary>
 /// The shadowing waveform: one rounded bar per height, played bars in the played colour, and a tap
 /// on a bar seeks to its middle. The released app took the tap location and offered an adjustable
-/// action; SwiftUI Next has neither, so a bar is the seek target and VoiceOver reads label and value.
+/// action; Microsoft.SwiftUI has neither, so a bar is the seek target and VoiceOver reads label and value.
 /// </summary>
 internal sealed class AppWaveform(string key) : AppContainer(key)
 {

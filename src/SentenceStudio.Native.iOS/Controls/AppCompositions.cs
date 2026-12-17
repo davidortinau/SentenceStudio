@@ -1,5 +1,5 @@
 using SentenceStudio.Native.iOS.Styling;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 
 namespace SentenceStudio.Native.iOS.Controls;
 
@@ -276,7 +276,7 @@ internal sealed class Surface(string key) : AppBox(key)
         {
             e = e.NavigationTitle(Title);
             if (TitleDisplayMode == "inline")
-                e = e.ToolbarTitleDisplayMode(Microsoft.SwiftUI.Next.Elements.ToolbarTitleDisplayMode.Inline);
+                e = e.ToolbarTitleDisplayMode(Microsoft.SwiftUI.Elements.ToolbarTitleDisplayMode.Inline);
             if (fill is { } page)
                 e = e.Background(page);
         }
@@ -370,7 +370,7 @@ internal sealed class ActionButton(string key) : AppBox(key)
         {
             e = e.Font(AppFont.Face(FontName, FontSize, FontWeight));
             if (LineHeight > 0)
-                e = e.LineHeight(Microsoft.SwiftUI.Next.Elements.LineHeight.Multiple(LineHeight));
+                e = e.LineHeight(Microsoft.SwiftUI.Elements.LineHeight.Multiple(LineHeight));
         }
         return e;
     }
@@ -440,7 +440,7 @@ internal sealed class ActionButton(string key) : AppBox(key)
                 DoubleTapped = DoubleTapped,
             };
             if (Title.Length == 0 && Symbol.Length > 0)
-                button = button.LabelStyle(Microsoft.SwiftUI.Next.Elements.LabelStyle.IconOnly);
+                button = button.LabelStyle(Microsoft.SwiftUI.Elements.LabelStyle.IconOnly);
         }
         button = ApplyLabelEnvironment(button);
         // NativeForm.Prominent sets OnPrimary foreground in both enabled and disabled states. Other
@@ -526,9 +526,9 @@ internal sealed class ActionButton(string key) : AppBox(key)
 
     internal static ImageScale? ParseImageScale(string value) => value switch
     {
-        "small" => Microsoft.SwiftUI.Next.Elements.ImageScale.Small,
-        "medium" => Microsoft.SwiftUI.Next.Elements.ImageScale.Medium,
-        "large" => Microsoft.SwiftUI.Next.Elements.ImageScale.Large,
+        "small" => Microsoft.SwiftUI.Elements.ImageScale.Small,
+        "medium" => Microsoft.SwiftUI.Elements.ImageScale.Medium,
+        "large" => Microsoft.SwiftUI.Elements.ImageScale.Large,
         _ => null,
     };
 }
@@ -596,6 +596,9 @@ internal sealed class StyledText(string key)
     public string ColorDark { get; init; } = string.Empty;
     public string SpeechLanguage { get; init; } = string.Empty;
     public bool Underline { get; init; }
+
+    /// <summary>A dotted underline in this colour: a mark on the word that is not a link's line.</summary>
+    public ColorPair? DottedUnderline { get; init; }
     public bool Strikethrough { get; init; }
     public int LineLimit { get; init; }
     public string AccessibilityText { get; init; } = string.Empty;
@@ -619,10 +622,12 @@ internal sealed class StyledText(string key)
         }
         if (Strikethrough)
             e = e.Strikethrough();
-        if (Underline)
+        if (DottedUnderline is { } dotted)
+            e = e.Underline(true, LinePattern.Dot, dotted.ToColor());
+        else if (Underline)
             e = e.Underline();
         if (Size > 0 && LineHeight > 0)
-            e = e.LineHeight(Microsoft.SwiftUI.Next.Elements.LineHeight.Multiple(LineHeight));
+            e = e.LineHeight(Microsoft.SwiftUI.Elements.LineHeight.Multiple(LineHeight));
         if (AppPalette.Resolve(ColorLight, ColorDark) is { } color)
             e = e.ForegroundStyle(color);
         if (LineLimit > 0)

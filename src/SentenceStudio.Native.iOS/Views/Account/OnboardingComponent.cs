@@ -1,5 +1,5 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Views.Account;
@@ -296,7 +296,7 @@ internal sealed class OnboardingComponent(AppController controller) : Component
             var id = $"native.onboarding.{kind}.{language}";
             var row = new List<Element>
             {
-                style.Text(id + ".title", language, TextRole.Body1),
+                style.Text(id + ".title", AppController.LanguageName(language), TextRole.Body1),
                 new Spacer(id + ".spacer"),
                 // Released Choice keeps the checkmark in every row (.hidden when not chosen), so
                 // each row has the checkmark height.
@@ -312,7 +312,7 @@ internal sealed class OnboardingComponent(AppController controller) : Component
             };
             return (Element)new ActionButton(id)
             {
-                AccessibilityText = language,
+                AccessibilityText = AppController.LanguageName(language),
                 AccessibilitySelected = selected == language,
                 // Released OnboardingView.Choice: a default Form button, so the whole row takes a
                 // tap, with Text ink (SecondaryText when disabled).

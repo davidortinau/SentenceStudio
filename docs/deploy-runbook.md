@@ -618,11 +618,11 @@ az postgres flexible-server firewall-rule create -g $RG --name $SERVER --subscri
   --rule-name $RULE --start-ip-address $MYIP --end-ip-address $MYIP
 
 # 3. Dump (custom format for pg_restore) and verify.
-docker run --rm --env-file $BACKUP/pg.env -v $BACKUP:/out $PG \
+podman run --rm --env-file $BACKUP/pg.env -v $BACKUP:/out $PG \
   pg_dump -d sentencestudio -Fc -f /out/sentencestudio.dump
-docker run --rm -v $BACKUP:/in $PG pg_restore -l /in/sentencestudio.dump | grep -c 'TABLE DATA'
+podman run --rm -v $BACKUP:/in $PG pg_restore -l /in/sentencestudio.dump | grep -c 'TABLE DATA'
 # Record key row counts to compare against the restored copy in 4c.
-docker run --rm --env-file $BACKUP/pg.env $PG psql -d sentencestudio -At -c \
+podman run --rm --env-file $BACKUP/pg.env $PG psql -d sentencestudio -At -c \
   'select (select count(*) from "VocabularyWord"), (select count(*) from "VocabularyProgress"), (select count(*) from "UserProfile")' \
   | tee $BACKUP/row-counts.txt
 rm $BACKUP/pg.env
@@ -728,17 +728,17 @@ migrations to it, exactly as the API will (same shell as Step 1, so `$BACKUP` an
 `$PG` are set):
 
 ```bash
-docker run -d --name ss-migration-rehearsal -e POSTGRES_PASSWORD=rehearsal \
+podman run -d --name ss-migration-rehearsal -e POSTGRES_PASSWORD=rehearsal \
   -p 127.0.0.1:55433:5432 $PG
-docker cp $BACKUP/sentencestudio.dump ss-migration-rehearsal:/tmp/prod.dump
-docker exec ss-migration-rehearsal sh -c 'createdb -U postgres sentencestudio && \
+podman cp $BACKUP/sentencestudio.dump ss-migration-rehearsal:/tmp/prod.dump
+podman exec ss-migration-rehearsal sh -c 'createdb -U postgres sentencestudio && \
   pg_restore -U postgres -d sentencestudio --no-owner --no-privileges /tmp/prod.dump'
 dotnet ef database update --project src/SentenceStudio.Shared/SentenceStudio.Shared.csproj \
   --startup-project src/SentenceStudio.Shared/SentenceStudio.Shared.csproj --framework net10.0 \
   --connection "Host=127.0.0.1;Port=55433;Database=sentencestudio;Username=postgres;Password=rehearsal"
-docker exec ss-migration-rehearsal psql -U postgres -d sentencestudio -At -c \
+podman exec ss-migration-rehearsal psql -U postgres -d sentencestudio -At -c \
   'select (select count(*) from "VocabularyWord"), (select count(*) from "VocabularyProgress"), (select count(*) from "UserProfile")'
-docker rm -f -v ss-migration-rehearsal   # the copy holds production data
+podman rm -f -v ss-migration-rehearsal   # the copy holds production data
 ```
 
 **Pass condition:** every pending migration logs `Applying migration ...` followed by

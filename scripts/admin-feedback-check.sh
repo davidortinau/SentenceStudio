@@ -140,6 +140,9 @@ FIX_EFFORT=high
 # Most fixes take 10 to 15 minutes (Captain, 2026-11-19); one that runs longer is going wrong.
 # The session aims at 15 and is stopped at 30.
 FIX_LIMIT=1800
+# The longest a session sent back by the runs gate may take to finish what it left out
+# (runs_gate). Once per pass.
+GATE_LIMIT=900
 # The session does not wait for its checks (they take 25 to 45 minutes here); the runner does,
 # after the session, and writes them into the summary.
 CHECKS_WAIT=3000
@@ -190,7 +193,7 @@ finish() {
     [ -n "${FEEDBACK_CHECK_UPDATE:-}" ] && echo "$FEEDBACK_CHECK_UPDATE"
   } >> "$RUN"
   cp "$RUN" "$OUT/latest.md"
-  printf '%s  %s\n' "$STAMP" "$(grep -E '^(RELEASE|MERGED|NEXT|SETTLED|RERUN|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|CHECKS|MAIN CI):' "$RUN" | tr '\n' ' ' | cut -c1-600)" >> "$OUT/history.log"
+  printf '%s  %s\n' "$STAMP" "$(grep -E '^(RELEASE|MERGED|NEXT|SETTLED|RERUN|REVIEW|RESULT|FIX RESULT|PROOF|DIFF|RUNS|CHECKS|MAIN CI):' "$RUN" | tr '\n' ' ' | cut -c1-600)" >> "$OUT/history.log"
   # A run that fails before status is defined (a missing script) cannot write the status issue.
   declare -F status >/dev/null && { stop_keeping_status; status; }
   [ "$NOTIFY" = yes ] && notify "$(grep -E '^(RELEASE|MERGED|NEXT|RESULT|FIX RESULT):|^MAIN CI: red|^CHECKS: .* [1-9][0-9]* failed' "$RUN" | cut -c1-110 | tr '\n' ' ' | cut -c1-220)"
@@ -215,7 +218,7 @@ LOCK="$OUT/.lock"
 BUSY=0; [ "$MODE" = --pass ] && BUSY=10
 lock_is_dead() {
   local holder said
-  [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ] && return 0
+  [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(((RELEASE_LIMIT + TRIAGE_LIMIT + FIX_LIMIT + GATE_LIMIT + 2 * PROOF_LIMIT + CHECKS_WAIT) / 60 + 25)) 2>/dev/null)" ] && return 0
   holder="$(cat "$LOCK/holder" 2>/dev/null)"
   # No process id yet: a run on its way in.
   case "$holder" in ""|*[!0-9]*) return 1 ;; esac
@@ -248,6 +251,7 @@ cd "$ROOT" || fail "The checkout at $ROOT is not there."
 for needed in scripts/admin-api.sh scripts/admin-feedback-issue.sh scripts/admin-feedback-pr.py \
               scripts/admin-feedback-agent-token.py scripts/admin-feedback-verify.py \
               scripts/admin-feedback-usage.py scripts/session-ailoha.sh scripts/session-clean.sh \
+              scripts/admin-feedback-runs.py \
               scripts/admin-feedback-next.py docs/admin-feedback-check.md \
               scripts/admin-feedback-merge.py scripts/admin-feedback-release.sh \
               docs/admin-feedback-fix.md docs/admin-api.md; do
@@ -1205,8 +1209,8 @@ session_ready() {
   SESSION_READY=yes
 }
 
-# The native iOS app draws through Microsoft.SwiftUI.Next, at the version its project file pins,
-# from the package folder committed with the app (lib/swiftui-next, named by the head's own
+# The native iOS app draws through Microsoft.SwiftUI, at the version its project file pins,
+# from the package folder committed with the app (lib/swiftui, named by the head's own
 # NuGet.Config). A session's worktree has that folder, so its builds need nothing from here; this
 # says in the run's summary when the pinned version is not in the folder, because then no build
 # of the app can restore it. No session fails over it.
@@ -1214,12 +1218,12 @@ PACKAGE_NOTE=""
 next_ready() {
   local pinned
   PACKAGE_NOTE=""
-  pinned="$(sed -n 's/.*<PackageVersion Include="Microsoft\.SwiftUI\.Next" Version="\([A-Za-z0-9.-]*\)".*/\1/p' \
+  pinned="$(sed -n 's/.*<PackageVersion Include="Microsoft\.SwiftUI" Version="\([A-Za-z0-9.-]*\)".*/\1/p' \
     "$ROOT/src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj" 2>/dev/null | head -1)"
   if [ -z "$pinned" ]; then
-    PACKAGE_NOTE="The native iOS project file pins no Microsoft.SwiftUI.Next version, so sessions cannot build the app."
-  elif [ ! -f "$ROOT/lib/swiftui-next/Microsoft.SwiftUI.Next.$pinned.nupkg" ]; then
-    PACKAGE_NOTE="Microsoft.SwiftUI.Next $pinned, which the native iOS app pins, is not in lib/swiftui-next, so sessions cannot build the app."
+    PACKAGE_NOTE="The native iOS project file pins no Microsoft.SwiftUI version, so sessions cannot build the app."
+  elif [ ! -f "$ROOT/lib/swiftui/Microsoft.SwiftUI.$pinned.nupkg" ]; then
+    PACKAGE_NOTE="Microsoft.SwiftUI $pinned, which the native iOS app pins, is not in lib/swiftui, so sessions cannot build the app."
   fi
   return 0
 }
@@ -1299,7 +1303,9 @@ export GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$na
 # Its own Docker and the PostgreSQL server in it (start_session_docker), once they are up.
 # The runner hands over no connection string when there is no Docker to start.
 if [ -n "$database" ]; then
-  export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+  # Colima speaks Docker's API: Aspire and the scripts use the docker command, whatever runtime
+  # the Captain's own account is set to.
+  export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock" ASPIRE_CONTAINER_RUNTIME=docker
   export COACH_PG_TEST_CONNECTION="$database" APP_OPERATION_PG_TEST_CONNECTION="$database"
 fi
 exec perl -e 'alarm shift; exec @ARGV or exit 127' "$limit" "$@"
@@ -1396,14 +1402,16 @@ hit_limit() {
 
 # One fix session in its worktree, as the session's user and the app. The caller has run
 # agent_login just before, so that a failure there leaves the work waiting. $1 the worktree,
-# $2 reply, $3 errors, $4 usage record, $5 prompt.
+# $2 reply, $3 errors, $4 usage record, $5 prompt, $6 its time limit (FIX_LIMIT when not
+# given), $7 the id of a session to resume (runs_gate) instead of starting a new one.
 fix_session() {
+  local limit="${6:-$FIX_LIMIT}" resume="${7:-}"
   ( # The token is renewed every 20 minutes by the clock, which a sleeping Mac does not stop,
     # and two minutes after a renewal that failed, which goes in the summary. The renewal
     # stops when the token file is gone (the trap below removes it, however the session ends)
     # and in any case after the longest a session may run. Its sleep is killed with it, so
     # nothing is left behind.
-    ( renew=$(( $(date +%s) + 1200 )); stop=$(( $(date +%s) + FIX_LIMIT + 600 )); nap=""
+    ( renew=$(( $(date +%s) + 1200 )); stop=$(( $(date +%s) + limit + 600 )); nap=""
       trap '[ -n "$nap" ] && kill "$nap" 2>/dev/null; exit 0' TERM
       while [ "$(date +%s)" -lt "$stop" ]; do
         sleep 60 & nap=$!; wait "$nap"; nap=""
@@ -1420,7 +1428,7 @@ fix_session() {
     trap 'kill "$refresher" 2>/dev/null; wait "$refresher" 2>/dev/null; agent_logout' EXIT
     trap 'exit 143' TERM HUP INT
     SESSION_LAUNCH=run_as_session SESSION_TREE="$1"
-    session "$FIX_LIMIT" "$2" "$3" "$4" -p "$5" \
+    session "$limit" "$2" "$3" "$4" -p "$5" ${resume:+--resume "$resume"} \
       --model "$FIX_MODEL" --effort "$FIX_EFFORT" \
       --add-dir "$SESSION_FIX" \
       --dangerously-skip-permissions \
@@ -1566,6 +1574,107 @@ DIFF: not read (the runner's check did not answer)"
     printf '%s\n' "**What the runner checked**" "" "The runner's own check of the proof and the diff did not answer, so neither was checked." > "$5"
   fi
   rm -f "$OUT/state/verify.err"
+}
+
+# The runs gate (Captain, 2026-12-15: about 8% of the check's pull requests were recommended
+# for merging on the reviewer's first read, and 34 of 77 first "Fix first" reviews since
+# 2026-11-28 asked only for a run of the app that was missing or partial). After a session
+# ends with a pull request, and before anything reads what it left, the runner reads the
+# session's run record against the pull request's head (scripts/admin-feedback-runs.py): a run
+# of the app on every client the change needs, in Korean when it changes the app's text, and
+# the session's own review of its diff (scripts/session-review.sh) with no must-fix item left.
+# What is missing sends the same session back once, resumed with all it knew, under
+# GATE_LIMIT; then the record is read again. Whatever it shows then is said in the summary
+# (RUNS) and on the pull request, and the reviewer is asked all the same: the pull request is
+# never held for it. It comes before record_next, verify_pr and stop_session_processes, so
+# the session's Docker, stack and simulator are still up, a follow-up pass's pull request is
+# still a draft, and the list, the proof and the commits the runner reads are the ones the
+# session ended with.
+RUNS_LINE="" RUNS_MISSING="" RUNS_SENT_BACK=""
+GATE_RECORD="" GATE_WALL=0 GATE_RESULT=""
+# The record read for the head of branch $1 in worktree $2: the line into RUNS_LINE, what is
+# missing (a line each) into the file $3.
+runs_check() {
+  local head err="$OUT/state/runs.err"
+  : > "$3"
+  git -C "$ROOT" fetch -q origin 2>/dev/null
+  # The session's clone has to hold the head the record is read against.
+  sgit fetch -q origin 2>/dev/null
+  head="$(git -C "$ROOT" rev-parse --verify -q "origin/$1" 2>/dev/null)"
+  case "$head" in
+    ""|*[!0-9a-f]*) RUNS_LINE="RUNS: not checked (the branch $1 could not be read from GitHub)"; return 0 ;;
+  esac
+  RUNS_LINE="$(run_here 300 python3 -I "$ROOT/scripts/admin-feedback-runs.py" check --as "$SESSION_USER" \
+      --tree "$2" --head "$head" --base origin/main --missing "$3" --line 2> "$err" | grep -m1 '^RUNS: ')"
+  [ -n "$RUNS_LINE" ] \
+    || RUNS_LINE="RUNS: not checked (the runner's check did not answer: $(tail -1 "$err" 2>/dev/null | cut -c1-200))"
+  rm -f "$err"
+}
+# $1 the pull request's number, $2 the issue, $3 the branch, $4 the worktree, $5 the session's
+# usage record, which holds the id it is resumed by.
+runs_gate() {
+  local missing="$OUT/state/runs-missing-$STAMP.txt" id prompt started code
+  local reply="$OUT/fix/issue-$2-gate-result-$STAMP.md" errors="$OUT/fix/issue-$2-gate-$STAMP.err"
+  RUNS_LINE="" RUNS_MISSING="" RUNS_SENT_BACK="" GATE_RECORD="" GATE_WALL=0 GATE_RESULT=""
+  runs_check "$3" "$4" "$missing"
+  RUNS_MISSING="$(cat "$missing" 2>/dev/null)"
+  case "$RUNS_LINE" in "RUNS: incomplete"*) ;; *) rm -f "$missing"; return 0 ;; esac
+  id="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("session_id") or "")' "$5" 2>/dev/null)"
+  case "$id" in
+    ""|*[!0-9A-Za-z-]*)
+      RUNS_SENT_BACK="The session was not sent back for it: its id was not recorded."
+      rm -f "$missing"; return 0 ;;
+  esac
+  if ! agent_login; then
+    RUNS_SENT_BACK="The session was not sent back for it: there was no GitHub token for the fix sessions' app."
+    { echo "The runs gate could not send the session back: no GitHub token for the fix sessions' app ($AGENT_ERROR)."; echo; } >> "$RUN"
+    rm -f "$missing"; return 0
+  fi
+  prompt="The runner read your run record (session-runs.jsonl in this worktree's git folder) and your self-review against the head of pull request #$1 on GitHub, and this is missing for that commit:
+
+$RUNS_MISSING
+
+Do it now. Run the app where it is named, as the section \"Running the app\" of $SHARED/docs/admin-feedback-fix.md says, and take the screenshots; where this stack cannot do the case, record a skip with its reason (scripts/session-runs.sh skip <client> \"<reason>\") instead. A run or a review counts only when it was of exactly the src/ you push, so run scripts/session-review.sh with your description file again after your last change to src/, and fix what it says must be fixed. Put the screenshots in the pull request's Evidence (scripts/pr-evidence.sh), bring its \"App run:\" line up to date, then commit and push to $3. Do nothing else. You have $((GATE_LIMIT / 60)) minutes; the session is stopped then. Your final reply follows the same rules as before: its first line is exactly one of \"RESULT: pr <address>\", \"RESULT: stuck\" or \"RESULT: failed\"."
+  GATE_RECORD="$OUT/fix/issue-$2-gate-usage-$STAMP.json"
+  started=$(date +%s)
+  fix_session "$4" "$reply" "$errors" "$GATE_RECORD" "$prompt" "$GATE_LIMIT" "$id"
+  code=$?
+  GATE_WALL=$(( $(date +%s) - started ))
+  GATE_RESULT="$(head -1 "$reply" 2>/dev/null | cut -c1-200)"
+  # Said on the pull request in the runner's own words: what the session replied goes only into
+  # the summary (the caller adds GATE_RESULT there).
+  if hit_limit "$reply" "$GATE_RECORD"; then
+    RUNS_SENT_BACK="The session was sent back for it and did nothing: the model's usage limit was reached."
+    GATE_RESULT="$LIMIT_LINE"
+  elif [ "$code" -ne 0 ] || [ -z "$GATE_RESULT" ]; then
+    RUNS_SENT_BACK="The session was sent back for it once and did not finish (code $code; 142 is the $GATE_LIMIT second limit)."
+  else
+    RUNS_SENT_BACK="The session was sent back for it once."
+  fi
+  [ -s "$errors" ] || rm -f "$errors"
+  runs_check "$3" "$4" "$missing"
+  RUNS_MISSING="$(cat "$missing" 2>/dev/null)"
+  rm -f "$missing"
+}
+# What the gate found, for the runner's comment on the pull request ($checked), which the
+# reviewer reads. Only the runner's own words: nothing a session wrote.
+runs_said() {
+  [ -n "$RUNS_LINE" ] || return 0
+  echo
+  case "$RUNS_LINE" in
+    "RUNS: incomplete"*)
+      echo "**App runs and self-review: incomplete at the head.** ${RUNS_SENT_BACK:+$RUNS_SENT_BACK }Still missing:"
+      echo
+      printf '%s\n' "$RUNS_MISSING" ;;
+    *) echo "**App runs and self-review:** ${RUNS_LINE#RUNS: }.${RUNS_SENT_BACK:+ $RUNS_SENT_BACK}" ;;
+  esac
+}
+# The same for the run's summary: the RUNS line first, on a line of its own.
+runs_summary() {
+  [ -n "$RUNS_LINE" ] || return 0
+  echo "$RUNS_LINE"
+  [ -z "$RUNS_SENT_BACK" ] || echo "$RUNS_SENT_BACK${GATE_RESULT:+ Its reply: $GATE_RESULT}"
+  echo
 }
 
 # Says on the pull request that these requests have had their pass, so they are not taken again.
@@ -1839,7 +1948,7 @@ follow_up_stage() {
   there "$reports" && codes=" The codes of the reports the issue names are in the file $reports: the output of scripts/admin-api.sh sam-show, which you cannot run here."
   local task; task="$(pass_task "$asked")"
   local rule; rule="$(swiftui_rule stuck)"
-  local prompt="Continue your work on pull request #$pr of $REPO ($url), which resolves issue #$issue. $task First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main, and the ones in this worktree are this branch's, which may be older or changed by it), including the section \"A follow-up pass\" of the second: together they are your instructions.$rules You are in your own git worktree on the branch $branch, at the pull request's head. Add to the activity log in the file $log, under the heading already written for this pass; do not rewrite what earlier passes logged.$codes Deliver by pushing to the same branch and updating the pull request, as those instructions say. The pull request is a draft while you work, so that it cannot be merged under you; leave it one, the runner makes it ready again. What this pull request leaves for later is the list in the file $next, as earlier passes left it: bring it up to date before your final reply, as the section \"Next\" says. The proof of the fix is in the file $proof (the section \"The proof\" of those instructions; there is none yet if the file is missing): write it, or bring it up to date, before your final reply. The runner runs it with and without the fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: stuck\" or \"RESULT: failed\".$rule"
+  local prompt="Continue your work on pull request #$pr of $REPO ($url), which resolves issue #$issue. $task First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main, and the ones in this worktree are this branch's, which may be older or changed by it), including the section \"A follow-up pass\" of the second: together they are your instructions.$rules You are in your own git worktree on the branch $branch, at the pull request's head. Add to the activity log in the file $log, under the heading already written for this pass; do not rewrite what earlier passes logged.$codes Deliver by pushing to the same branch and updating the pull request, as those instructions say. The pull request is a draft while you work, so that it cannot be merged under you; leave it one, the runner makes it ready again. What this pull request leaves for later is the list in the file $next, as earlier passes left it: bring it up to date before your final reply, as the section \"Next\" says. The proof of the fix is in the file $proof (the section \"The proof\" of those instructions; there is none yet if the file is missing): write it, or bring it up to date, before your final reply. The runner runs it with and without the fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes, or 20 when the change needs the app run on two clients; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: stuck\" or \"RESULT: failed\".$rule"
 
   start_session_docker
   started=$(date +%s)
@@ -1866,6 +1975,12 @@ follow_up_stage() {
     [ -s "$errors" ] || rm -f "$errors"
     return 0
   fi
+  # Before anything reads what the session left, and while the pull request is still a draft:
+  # the gate may send the session back to finish its runs (runs_gate).
+  RUNS_LINE="" RUNS_SENT_BACK="" GATE_RECORD=""
+  case "$finished $result_line" in
+    "yes RESULT: pr"*) runs_gate "$pr" "$issue" "$branch" "$tree" "$record" ;;
+  esac
   # What the pull request leaves for later is posted before it can be merged again. A pass
   # that did not end with the pull request brought up to date may have done part of the list
   # and not said so: that list no longer counts until a pass records it again.
@@ -1879,7 +1994,8 @@ follow_up_stage() {
   ready_again
   VERDICT=""
   case "$finished $result_line" in
-    "yes RESULT: pr"*) verify_pr "$pr" "$issue" "$branch" "$tree" "$checked" "$verdicts" ;;
+    "yes RESULT: pr"*) verify_pr "$pr" "$issue" "$branch" "$tree" "$checked" "$verdicts"
+                       runs_said >> "$checked" ;;
   esac
   stop_session_processes
   [ -s "$errors" ] || rm -f "$errors"
@@ -1897,6 +2013,7 @@ follow_up_stage() {
     fi
     echo
     [ -n "$VERDICT" ] && { echo "$VERDICT"; echo; }
+    runs_summary
     echo "$docker_state"
     [ -n "$PACKAGE_NOTE" ] && echo "$PACKAGE_NOTE"
     leave_tree "$branch" "$tree"
@@ -1906,6 +2023,7 @@ follow_up_stage() {
   } >> "$RUN"
 
   record_usage "$record" "fix follow-up" "$issue" "$FIX_MODEL" "$FIX_EFFORT" "$wall" "${result_line:-RESULT: failed}" "$verdicts"
+  [ -z "$GATE_RECORD" ] || record_usage "$GATE_RECORD" "fix gate" "$issue" "$FIX_MODEL" "$FIX_EFFORT" "$GATE_WALL" "${GATE_RESULT:-RESULT: failed}"
   [ -z "$MODEL_NOTE" ] || { echo "$MODEL_NOTE"; echo; } >> "$RUN"
 
   local rounds_note=""
@@ -1932,6 +2050,7 @@ follow_up_stage() {
     [ -n "$next_stale" ] && { echo "$next_stale"; echo; }
     [ -s "$checked" ] && { cat "$checked"; echo; }
     [ -s "$record" ] && python3 -I "$ROOT/scripts/admin-feedback-usage.py" markdown "$record"
+    [ -n "$GATE_RECORD" ] && [ -s "$GATE_RECORD" ] && { echo; python3 -I "$ROOT/scripts/admin-feedback-usage.py" markdown "$GATE_RECORD"; }
   } > "$closing"
   answer_requests "$pr" "$ids" "$closing"
   rm -f "$closing" "$checked" "$verdicts" "$INFLIGHT"
@@ -2050,7 +2169,7 @@ fix_stage() {
   there "$reports" && codes=" The codes of the reports the issue names are in the file $reports: the output of scripts/admin-api.sh sam-show, which you cannot run here."
 
   local rule; rule="$(swiftui_rule diagnosed)"
-  local prompt="Work GitHub issue #$issue of $REPO to a resolution, as far as you can go. $origin First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main): together they are your instructions, including how far to go and where you must stop. You are in your own git worktree on the branch $branch, made from origin/main. Keep your activity log, as you go, in the file $log.$codes Deliver through a pull request as those instructions say. The appetite is $APPETITE (the section \"How wide to go\"). When you open one, write what it leaves for later to the file $next, as the section \"Next\" says, and write the proof of your fix to the file $proof before your final reply, as the section \"The proof\" of those instructions says: the runner runs it with and without your fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: diagnosed\", \"RESULT: stuck\" or \"RESULT: failed\".$rule"
+  local prompt="Work GitHub issue #$issue of $REPO to a resolution, as far as you can go. $origin First read the files $SHARED/AGENTS.md and $SHARED/docs/admin-feedback-fix.md (read them at those paths: they are the copies on main): together they are your instructions, including how far to go and where you must stop. You are in your own git worktree on the branch $branch, made from origin/main. Keep your activity log, as you go, in the file $log.$codes Deliver through a pull request as those instructions say. The appetite is $APPETITE (the section \"How wide to go\"). When you open one, write what it leaves for later to the file $next, as the section \"Next\" says, and write the proof of your fix to the file $proof before your final reply, as the section \"The proof\" of those instructions says: the runner runs it with and without your fix after you finish and says the result on the pull request. Do not wait for the checks: the runner reads them after you finish. Aim to finish within 15 minutes, or 20 when the change needs the app run on two clients; the session is stopped at 30. Your final reply's first line must be exactly one of \"RESULT: pr <address>\", \"RESULT: diagnosed\", \"RESULT: stuck\" or \"RESULT: failed\".$rule"
 
   start_session_docker
   started=$(date +%s)
@@ -2072,9 +2191,14 @@ fix_stage() {
     return
   fi
   local pr; pr="$(printf '%s' "$result_line" | sed -n 's|^RESULT: pr \(https://github.com/'"$REPO"'/pull/[0-9][0-9]*\).*|\1|p')"
+  # Before anything reads what the session left: the gate may send it back to finish its runs
+  # (runs_gate).
+  RUNS_LINE="" RUNS_SENT_BACK="" GATE_RECORD=""
+  [ $code -eq 0 ] && [ -n "$pr" ] && runs_gate "${pr##*/}" "$issue" "$branch" "$tree" "$record"
   VERDICT=""
   [ $code -eq 0 ] && [ -n "$pr" ] && record_next "${pr##*/}" "$issue" "$next"
-  [ $code -eq 0 ] && [ -n "$pr" ] && verify_pr "${pr##*/}" "$issue" "$branch" "$tree" "$checked" "$verdicts"
+  [ $code -eq 0 ] && [ -n "$pr" ] && verify_pr "${pr##*/}" "$issue" "$branch" "$tree" "$checked" "$verdicts" \
+    && runs_said >> "$checked"
   stop_session_processes
   # It has had its go, whatever came of it: it is not picked again until someone asks.
   gh issue edit "$issue" --repo "$REPO" --add-label feedback-attempted >/dev/null 2>&1 || true
@@ -2096,6 +2220,7 @@ fix_stage() {
     fi
     echo
     [ -n "$VERDICT" ] && { echo "$VERDICT"; echo; }
+    runs_summary
     echo "$docker_state"
     [ -n "$PACKAGE_NOTE" ] && echo "$PACKAGE_NOTE"
     leave_tree "$branch" "$tree"
@@ -2104,6 +2229,7 @@ fix_stage() {
   } >> "$RUN"
 
   record_usage "$record" fix "$issue" "$FIX_MODEL" "$FIX_EFFORT" "$wall" "${result_line:-RESULT: failed}" "$verdicts"
+  [ -z "$GATE_RECORD" ] || record_usage "$GATE_RECORD" "fix gate" "$issue" "$FIX_MODEL" "$FIX_EFFORT" "$GATE_WALL" "${GATE_RESULT:-RESULT: failed}"
   [ -z "$MODEL_NOTE" ] || { echo "$MODEL_NOTE"; echo; } >> "$RUN"
 
   # The pull request carries what the runner checked and what the work cost, beside its
@@ -2112,6 +2238,7 @@ fix_stage() {
     if [ -s "$checked" ] || [ -s "$record" ]; then
       { [ -s "$checked" ] && { cat "$checked"; echo; }
         [ -s "$record" ] && python3 -I "$ROOT/scripts/admin-feedback-usage.py" markdown "$record"
+        [ -n "$GATE_RECORD" ] && [ -s "$GATE_RECORD" ] && { echo; python3 -I "$ROOT/scripts/admin-feedback-usage.py" markdown "$GATE_RECORD"; }
         true
       } | gh pr comment "$pr" --body-file - >/dev/null 2>&1 \
         || echo "What the runner checked and the usage could not be posted on $pr; they are in this summary and in usage.jsonl." >> "$RUN"

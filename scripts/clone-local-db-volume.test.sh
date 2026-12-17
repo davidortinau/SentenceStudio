@@ -49,6 +49,8 @@ STUB
 chmod +x "$STUB_DIR/docker"
 
 export PATH="$STUB_DIR:$PATH"
+# Pin the script to the stub, whatever runtime this machine's Aspire uses.
+export CONTAINER_CLI=docker
 export STUB_CALLS="$STUB_DIR/calls.log"
 
 # Runs the subject and asserts on exit status plus an expected fragment of its output.

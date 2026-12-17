@@ -25,7 +25,10 @@ public class VocabularyQuizPreferences
     private const string KEY_HIDE_CHOICES_UNTIL_REVEALED = "vocab_quiz_hide_choices_until_revealed";
     private const string KEY_HIDE_CHOICES_REVEAL_DELAY = "vocab_quiz_hide_choices_reveal_delay";
     // Keeps the vocab_quiz_ prefix: the web adapter stores only prefixed keys per learner.
-    public const string KEY_HIDE_REFERENCE_TRANSLATIONS = "vocab_quiz_hide_reference_translations";
+    private const string KEY_HIDE_REFERENCE_TRANSLATIONS = HideReferenceTranslationsKey;
+
+    /// <summary>The stored key, for a head that holds only the preferences service (the native word editor).</summary>
+    public const string HideReferenceTranslationsKey = "vocab_quiz_hide_reference_translations";
 
     // Default values
     private const string DEFAULT_DISPLAY_DIRECTION = "TargetToNative";

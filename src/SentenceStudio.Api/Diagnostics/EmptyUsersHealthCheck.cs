@@ -170,7 +170,7 @@ public static class EmptyUsersDetector
             If you expected existing user data, check:
               1. Are you running the right AppHost worktree?
               2. Did `aspire run` re-provision a volume?
-              3. Run `docker volume ls | grep sentencestudio` to see all volumes.
+              3. Run `podman volume ls | grep sentencestudio` to see all volumes.
             ============================================================
             """;
     }

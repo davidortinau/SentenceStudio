@@ -25,7 +25,7 @@ namespace SentenceStudio.Native;
 /// no longer active; the source's unowned, inverted "translation cache" word
 /// (TranslationService.TranslateAsync) is not written.
 /// </summary>
-public sealed class NativeReadingPresenter(
+public sealed partial class NativeReadingPresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
     LearningResourceRepository resources,
@@ -36,7 +36,10 @@ public sealed class NativeReadingPresenter(
     NativePendingWrites pendingWrites,
     ILoggerFactory loggers,
     IOwnerBoundNativeAiGateway? ai = null,
-    VocabularyLookupRepository? lookups = null) : IDisposable
+    VocabularyLookupRepository? lookups = null,
+    VocabularyProgressRepository? progress = null,
+    UserProfileRepository? profiles = null,
+    INativeQuizMedia? media = null) : IDisposable
 {
     public const int DefaultFontSize = 20;
     public const int MinimumFontSize = 14;
@@ -44,6 +47,10 @@ public sealed class NativeReadingPresenter(
     public const string FontSizeKey = "ReadingActivity_FontSize";
     public const string PlaybackSpeedKey = "ReadingActivity_PlaybackSpeed";
     public const string JumpHintKey = "ReadingActivity_HasShownJumpHint";
+    public const string LineByLineKey = "ReadingActivity_LineByLine";
+    public const int FontSizeStep = 2;
+    /// <summary>How many recent lookups the word panel lists.</summary>
+    public const int MaximumLookups = 4;
     /// <summary>Source sentinel for a failed lookup; heads show it localized.</summary>
     public const string TranslationUnavailableMarker = "(translation unavailable)";
     public static ImmutableArray<float> PlaybackSpeeds { get; } = [0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f];
@@ -60,15 +67,35 @@ public sealed class NativeReadingPresenter(
     private LearningResource? _resource;
     private List<VocabularyWord> _vocabulary = [];
     private HashSet<string> _focusIds = new(StringComparer.Ordinal);
+    private NativeReadingLayout _layout = NativeReadingLayout.Empty;
+    private NativeReadingTiming? _timing;
     private List<string> _sentenceTexts = [];
     private ImmutableArray<NativeReadingSentence> _sentences = [];
+    private ImmutableArray<NativeReadingBlock> _blocks = [];
+    private bool _blocksStale = true;
+    private int _vocabularyWordCount;
+    private string _nativeLanguage = "English";
+    private string? _passageLanguageTag;
     private NativePhase _phase = NativePhase.Idle;
     private NativeDestination _destination = NativeDestination.Activity;
     private string? _errorKey;
     private NativeMessage? _notice;
     private NativeReadingWordPanel? _panel;
     private long _lookup;
+    // _current is the sentence being spoken; _unit the reading unit (a speaker's line, a prose
+    // sentence) the player counts and steps by.
     private int _current = -1;
+    private int _unit = -1;
+    // A section title is being spoken: no unit is shown as current, and _unit stays on the line
+    // before it so that the commands step from there.
+    private bool _betweenUnits;
+    private NativeReadingPlaybackMode _mode;
+    // Line by line: the line was said and playback stopped in the pause after it.
+    private bool _lineEnded;
+    // After a seek, a progress tick read before it still carries the old time; ticks are
+    // ignored until one is near the target (or a few have passed, for a player that lands wide).
+    private double? _seekTarget;
+    private int _seekSkips;
     private bool _generating;
     private string? _audioStatusKey;
     private string? _audioStatusDetail;
@@ -118,6 +145,8 @@ public sealed class NativeReadingPresenter(
             _launch = launch;
             _fontSize = ClampFontSize((int)preferences.Get(FontSizeKey, (double)DefaultFontSize));
             _speed = preferences.Get(PlaybackSpeedKey, 1.0f);
+            _mode = preferences.Get(LineByLineKey, false)
+                ? NativeReadingPlaybackMode.LineByLine : NativeReadingPlaybackMode.Continuous;
             _hasShownJumpHint = preferences.Get(JumpHintKey, false);
             SetPhase(NativePhase.Loading);
             if (launch.Route != NativeActivityCatalog.Reading
@@ -176,16 +205,25 @@ public sealed class NativeReadingPresenter(
                 SetPhase(NativePhase.Error, NativeReadingText.NoTranscript);
                 return false;
             }
-            var sentences = SentenceTimingCalculator.SplitIntoSentences(resource.Transcript)
-                .Where(sentence => sentence != "PARAGRAPH_BREAK").ToList();
-            if (sentences.Count == 0)
+            var layout = NativeReadingLayout.Parse(resource.Transcript);
+            if (layout.Sentences.Length == 0)
             {
                 SetPhase(NativePhase.Empty, NativeReadingText.NoContent);
                 return false;
             }
+            var nativeLanguage = await NativeLanguageAsync(userId, cancellationToken);
+            if (!owner.IsActive(userId))
+            {
+                Refuse();
+                return false;
+            }
             lock (_sync)
             {
-                _sentenceTexts = sentences;
+                _layout = layout;
+                _nativeLanguage = nativeLanguage;
+                _sentenceTexts = layout.Sentences.Select(sentence => sentence.Text).ToList();
+                _sentenceTranslations = new string?[layout.Sentences.Length];
+                _translatable = layout.Blocks.Count(block => block.SentenceCount > 0);
                 RebuildTokens();
                 _phase = NativePhase.Ready;
                 _errorKey = null;
@@ -239,16 +277,12 @@ public sealed class NativeReadingPresenter(
                     return;
                 }
                 _audio = manager;
-                manager.SentenceChanged += OnSentenceChanged;
+                // The lines and paragraphs are timed here from the audio's characters; the
+                // manager's own sentence list still has the markers in it and is not used.
+                _timing = NativeReadingTiming.Build(_layout, audio.FullTranscript, audio.Characters);
                 manager.ProgressUpdated += OnProgressUpdated;
                 manager.PlaybackEnded += OnPlaybackEnded;
-                var audioSentences = manager.GetSentences()
-                    .Where(sentence => sentence != "PARAGRAPH_BREAK").ToList();
-                if (audioSentences.Count > 0 && !audioSentences.SequenceEqual(_sentenceTexts))
-                {
-                    _sentenceTexts = audioSentences;
-                    RebuildTokens();
-                }
+                manager.TrySetPlaybackRate(_speed);
                 _duration = audio.Duration;
                 _audioLoaded = true;
                 _generating = false;
@@ -300,31 +334,66 @@ public sealed class NativeReadingPresenter(
         Publish();
     }
 
-    private void OnSentenceChanged(object? sender, int index)
-    {
-        lock (_sync)
-        {
-            if (!ReferenceEquals(sender, _audio) || _exited || index == _current
-                || index < 0 || index >= _sentenceTexts.Count)
-                return;
-            _current = index;
-        }
-        Publish();
-    }
-
     private void OnProgressUpdated(object? sender, double time)
     {
         bool changed;
         lock (_sync)
         {
-            if (!ReferenceEquals(sender, _audio) || _exited)
+            if (!ReferenceEquals(sender, _audio) || _exited || _timing is null || !_playing)
                 return;
+            if (_seekTarget is { } target)
+            {
+                if ((time < target - 0.05 || time > target + 0.5) && ++_seekSkips <= 5)
+                    return;
+                // The tick that ends the wait may still have been read before the seek, with a
+                // time that happens to be near the target. The seek already set the unit, so
+                // this tick decides nothing: a short line is not ended by it.
+                _seekTarget = null;
+                _time = time;
+                return;
+            }
             // The display shows whole seconds: publish only when that changes.
             changed = Math.Floor(time) != Math.Floor(_time);
             _time = time;
+            if (_mode == NativeReadingPlaybackMode.LineByLine && _timing.HasTimes
+                && _unit >= 0 && time >= _timing.EndOf(_unit))
+            {
+                // Paused here, under the lock: a command that starts the next line must find
+                // the player already paused, or its Play would be undone by this one.
+                _audio?.Pause();
+                _playing = false;
+                _lineEnded = true;
+                changed = true;
+            }
+            else
+            {
+                var spoken = _timing.UnitAt(time);
+                var between = spoken < 0;
+                var unit = between ? _unit : spoken;
+                var sentence = between ? -1 : SentenceIn(unit, _timing.SentenceAt(time));
+                if (unit != _unit || sentence != _current || between != _betweenUnits)
+                {
+                    _unit = unit;
+                    _current = sentence;
+                    _betweenUnits = between;
+                    changed = true;
+                }
+            }
         }
         if (changed)
             Publish();
+    }
+
+    /// <summary>
+    /// The unit's sentence nearest <paramref name="sentence"/>: while a speaker's name is spoken
+    /// the sentence found by time is still the line before.
+    /// </summary>
+    private int SentenceIn(int unit, int sentence)
+    {
+        if (unit < 0 || unit >= _layout.Units.Length || _layout.Units[unit].SentenceCount == 0)
+            return -1;
+        var first = _layout.Units[unit].FirstSentence;
+        return Math.Clamp(sentence, first, first + _layout.Units[unit].SentenceCount - 1);
     }
 
     private void OnPlaybackEnded(object? sender, EventArgs e)
@@ -334,44 +403,63 @@ public sealed class NativeReadingPresenter(
             if (!ReferenceEquals(sender, _audio))
                 return;
             _playing = false;
+            _lineEnded = false;
             _current = -1;
+            _unit = -1;
+            _betweenUnits = false;
         }
         Publish();
     }
 
+    /// <summary>Seeks to the unit and plays it. Called with the gate held.</summary>
+    private void PlayUnit(TimestampedAudioManager audio, int unit)
+    {
+        double start;
+        lock (_sync)
+        {
+            start = _timing!.StartOf(unit);
+            _unit = unit;
+            _current = SentenceIn(unit, _layout.Units[unit].FirstSentence);
+            _lineEnded = false;
+            _betweenUnits = false;
+            _seekTarget = start;
+            _seekSkips = 0;
+            _playing = true;
+        }
+        audio.TrySetPlaybackRate(_speed);
+        audio.PlayFromTime(start);
+    }
+
     public Task<NativeReadingState> TogglePlaybackAsync(CancellationToken cancellationToken = default) =>
-        CommandAsync(async () =>
+        CommandAsync(() =>
         {
             TimestampedAudioManager audio;
+            int start;
             lock (_sync)
             {
                 if (_generating)
                 {
                     _notice = NativeMessage.Error(NativeReadingText.AudioStillLoading);
-                    return;
+                    return Task.CompletedTask;
                 }
-                if (!_audioLoaded || _audio is null)
+                if (!_audioLoaded || _audio is null || _timing is null || _timing.UnitCount == 0)
                 {
                     _notice = NativeMessage.Error(NativeReadingText.NoAudio);
-                    return;
+                    return Task.CompletedTask;
                 }
                 audio = _audio;
                 if (_playing)
                 {
                     audio.Pause();
                     _playing = false;
-                    return;
+                    return Task.CompletedTask;
                 }
+                // After a line that was said to its end (or during the section title that
+                // follows it), Play goes on to the next one; after the last, back to the first.
+                start = _lineEnded || _betweenUnits ? (_unit + 1) % _timing.UnitCount : Math.Max(_unit, 0);
             }
-            int start;
-            lock (_sync)
-                start = _current >= 0 ? _current : 0;
-            await audio.PlayFromSentenceAsync(start);
-            lock (_sync)
-            {
-                _playing = true;
-                _current = start;
-            }
+            PlayUnit(audio, start);
+            return Task.CompletedTask;
         }, cancellationToken);
 
     public Task<NativeReadingState> PreviousSentenceAsync(CancellationToken cancellationToken = default) =>
@@ -380,50 +468,114 @@ public sealed class NativeReadingPresenter(
     public Task<NativeReadingState> NextSentenceAsync(CancellationToken cancellationToken = default) =>
         MoveAsync(1, cancellationToken);
 
+    /// <summary>Previous or next reading unit: a speaker's line in dialogue, a sentence in prose.</summary>
     private Task<NativeReadingState> MoveAsync(int delta, CancellationToken cancellationToken) =>
-        CommandAsync(async () =>
+        CommandAsync(() =>
         {
             TimestampedAudioManager? audio;
             int target;
             lock (_sync)
             {
-                if (_audio is null || !_audioLoaded)
-                    return;
-                target = _current + delta;
-                if (delta < 0 ? _current <= 0 : _current >= _sentenceTexts.Count - 1)
-                    return;
-                _current = target;
-                audio = _playing ? _audio : null;
+                if (_audio is null || !_audioLoaded || _timing is null || !_timing.HasTimes)
+                    return Task.CompletedTask;
+                if ((_lineEnded || _betweenUnits) && delta < 0 && _unit >= 0)
+                {
+                    // After a line was said (line by line, or while the next section's title is
+                    // spoken), Previous says that line again.
+                    audio = _audio;
+                    target = _unit;
+                }
+                else
+                {
+                    if (delta < 0 ? _unit <= 0 : _unit >= _timing.UnitCount - 1)
+                        return Task.CompletedTask;
+                    target = _unit + delta;
+                    _unit = target;
+                    _current = SentenceIn(target, _layout.Units[target].FirstSentence);
+                    _lineEnded = false;
+                    _betweenUnits = false;
+                    audio = _playing ? _audio : null;
+                }
             }
             if (audio is not null)
-                await audio.PlayFromSentenceAsync(target);
+                PlayUnit(audio, target);
+            return Task.CompletedTask;
         }, cancellationToken);
 
     /// <summary>
-    /// Source double-click on a sentence: play from it, with a one-time hint.
+    /// Source double-click on a sentence: play from it, with a one-time hint. In dialogue the
+    /// sentence's line plays from its start.
     /// </summary>
     public Task<NativeReadingState> JumpToSentenceAsync(int sentenceIndex, CancellationToken cancellationToken = default) =>
-        CommandAsync(async () =>
+        CommandAsync(() =>
         {
             TimestampedAudioManager audio;
+            int unit;
             lock (_sync)
             {
-                if (_audio is null || !_audioLoaded
-                    || sentenceIndex < 0 || sentenceIndex >= _sentenceTexts.Count)
-                    return;
+                if (_audio is null || !_audioLoaded || _timing is null
+                    || sentenceIndex < 0 || sentenceIndex >= _layout.Sentences.Length)
+                    return Task.CompletedTask;
                 if (!_hasShownJumpHint)
                 {
                     _notice = NativeMessage.Success(NativeReadingText.JumpHint);
                     _hasShownJumpHint = true;
                     preferences.Set(JumpHintKey, true);
                 }
-                _current = sentenceIndex;
+                unit = _layout.Sentences[sentenceIndex].Unit;
                 audio = _audio;
             }
-            await audio.PlayFromSentenceAsync(sentenceIndex);
+            PlayUnit(audio, unit);
             lock (_sync)
-                _playing = true;
+                _current = sentenceIndex;
+            return Task.CompletedTask;
         }, cancellationToken);
+
+    /// <summary>A speaker's name or a paragraph's play mark: play from the block's first unit.</summary>
+    public Task<NativeReadingState> PlayFromBlockAsync(int blockIndex, CancellationToken cancellationToken = default) =>
+        CommandAsync(() =>
+        {
+            TimestampedAudioManager audio;
+            int unit;
+            lock (_sync)
+            {
+                if (blockIndex < 0 || blockIndex >= _layout.Blocks.Length
+                    || _layout.Blocks[blockIndex].UnitCount == 0)
+                    return Task.CompletedTask;
+                if (_generating)
+                {
+                    _notice = NativeMessage.Error(NativeReadingText.AudioStillLoading);
+                    return Task.CompletedTask;
+                }
+                if (_audio is null || !_audioLoaded || _timing is null)
+                {
+                    _notice = NativeMessage.Error(NativeReadingText.NoAudio);
+                    return Task.CompletedTask;
+                }
+                unit = _layout.Blocks[blockIndex].FirstUnit;
+                audio = _audio;
+            }
+            PlayUnit(audio, unit);
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    /// <summary>Continuous, or line by line (pause after each line). Remembered like the speed.</summary>
+    public Task<NativeReadingState> SetPlaybackModeAsync(
+        NativeReadingPlaybackMode mode, CancellationToken cancellationToken = default) =>
+        CommandAsync(() =>
+        {
+            lock (_sync)
+            {
+                // A line that has ended stays ended: Play goes on to the next one in either mode.
+                _mode = mode;
+            }
+            preferences.Set(LineByLineKey, mode == NativeReadingPlaybackMode.LineByLine);
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    /// <summary>The header's smaller and larger buttons: one step of the stored size.</summary>
+    public Task<NativeReadingState> StepFontSizeAsync(int direction, CancellationToken cancellationToken = default) =>
+        SetFontSizeAsync(_fontSize + Math.Sign(direction) * FontSizeStep, cancellationToken);
 
     /// <summary>Source font slider: 14..40 step 2, persisted as a double.</summary>
     public Task<NativeReadingState> SetFontSizeAsync(int size, CancellationToken cancellationToken = default) =>
@@ -436,16 +588,21 @@ public sealed class NativeReadingPresenter(
         }, cancellationToken);
 
     /// <summary>
-    /// Source speed select. The source persists the value but never applies it
-    /// to playback (activities.md 19.5); native keeps that behavior.
+    /// The speed menu. The value is remembered and applied to the audio, now and when it loads
+    /// (the source remembered it but never applied it, activities.md 19.5).
     /// </summary>
     public Task<NativeReadingState> SetPlaybackSpeedAsync(float speed, CancellationToken cancellationToken = default) =>
         CommandAsync(() =>
         {
             if (!PlaybackSpeeds.Contains(speed))
                 return Task.CompletedTask;
+            TimestampedAudioManager? audio;
             lock (_sync)
+            {
                 _speed = speed;
+                audio = _audio;
+            }
+            audio?.TrySetPlaybackRate(speed);
             preferences.Set(PlaybackSpeedKey, speed);
             return Task.CompletedTask;
         }, cancellationToken);
@@ -469,7 +626,7 @@ public sealed class NativeReadingPresenter(
     {
         string userId;
         string cleanWord;
-        string? context;
+        string? context = null;
         long lookup;
         await _gate.WaitAsync(cancellationToken);
         try
@@ -480,39 +637,61 @@ public sealed class NativeReadingPresenter(
                 .FirstOrDefault(item => item.Id == tokenId);
             if (_phase != NativePhase.Ready || token is null || !token.IsWord)
                 return State;
-            VocabularyWord? local;
+            string? ownedWordId = null;
             lock (_sync)
             {
+                cleanWord = token.Text.Trim().TrimEnd(TrailingPunctuation);
+                lookup = ++_lookup;
                 if (token.IsVocabulary && token.VocabularyWordId is { } wordId
                     && _vocabulary.FirstOrDefault(word => word.Id == wordId) is { } vocabularyWord)
                 {
-                    _lookup++;
-                    _panel = new(NativeShownTerm.Of(vocabularyWord.TargetLanguageTerm),
+                    _panel = Panel(token, NativeShownTerm.Of(vocabularyWord.TargetLanguageTerm),
                         NativeShownTerm.Of(vocabularyWord.NativeLanguageTerm),
-                        IsTranslating: false, IsInVocabulary: true, IsSaving: false);
-                    return PublishState();
+                        translating: false, inVocabulary: true);
+                    ownedWordId = vocabularyWord.Id;
                 }
-                cleanWord = token.Text.Trim().TrimEnd(TrailingPunctuation);
-                // The word whose stored term is the tapped word, as before; only when there is
-                // none, the one whose term equals it without the white space it may be stored
-                // with (issue 482). As in RebuildTokens, a word stored clean keeps its place.
-                local = _vocabulary.FirstOrDefault(word =>
-                        string.Equals(word.TargetLanguageTerm, cleanWord, StringComparison.OrdinalIgnoreCase))
-                    ?? _vocabulary.FirstOrDefault(word =>
-                        string.Equals(NativeShownTerm.Of(word.TargetLanguageTerm), cleanWord,
-                            StringComparison.OrdinalIgnoreCase));
-                lookup = ++_lookup;
-                if (local is not null && !string.IsNullOrEmpty(local.NativeLanguageTerm))
+                else
                 {
-                    _panel = new(cleanWord, NativeShownTerm.Of(local.NativeLanguageTerm), false, true, false);
-                    return PublishState();
+                    // The word whose stored term is the tapped word, as before; only when there is
+                    // none, the one whose term equals it without the white space it may be stored
+                    // with (issue 482). As in RebuildTokens, a word stored clean keeps its place.
+                    var local = _vocabulary.FirstOrDefault(word =>
+                            string.Equals(word.TargetLanguageTerm, cleanWord, StringComparison.OrdinalIgnoreCase))
+                        ?? _vocabulary.FirstOrDefault(word =>
+                            string.Equals(NativeShownTerm.Of(word.TargetLanguageTerm), cleanWord,
+                                StringComparison.OrdinalIgnoreCase));
+                    if (local is not null && !string.IsNullOrEmpty(local.NativeLanguageTerm))
+                    {
+                        _panel = Panel(token, cleanWord, NativeShownTerm.Of(local.NativeLanguageTerm),
+                            translating: false, inVocabulary: true);
+                        ownedWordId = local.Id;
+                    }
                 }
-                // Source context: the current sentence, when one is selected.
-                context = _current >= 0 && _current < _sentenceTexts.Count
-                    ? _sentenceTexts[_current] : null;
-                _panel = new(cleanWord, string.Empty, IsTranslating: true, false, false);
+                if (ownedWordId is not null)
+                    Remember(_panel!);
+                else
+                {
+                    // Source context: the current sentence, when one is selected.
+                    context = _current >= 0 && _current < _sentenceTexts.Count
+                        ? _sentenceTexts[_current] : null;
+                    _panel = Panel(token, cleanWord, string.Empty, translating: true, inVocabulary: false);
+                }
             }
             Publish();
+            if (ownedWordId is not null)
+            {
+                // The stage is read after the meaning is on screen, so it never delays it.
+                var stage = await StageAsync(userId, ownedWordId, cancellationToken);
+                lock (_sync)
+                {
+                    if (lookup == _lookup && _panel is not null && stage is not null)
+                    {
+                        _panel = _panel with { Stage = stage };
+                        Remember(_panel);
+                    }
+                }
+                return PublishState();
+            }
         }
         finally
         {
@@ -552,7 +731,11 @@ public sealed class NativeReadingPresenter(
             // without the white space it was stored with (issue 356). The lookup history
             // below trims what it records for itself (VocabularyLookupRepository.RecordAsync).
             if (show)
+            {
                 _panel = _panel! with { Definition = NativeShownTerm.Of(definition), IsTranslating = false };
+                if (definition != TranslationUnavailableMarker)
+                    Remember(_panel);
+            }
         }
         if (show)
             Publish();
@@ -705,8 +888,16 @@ public sealed class NativeReadingPresenter(
                     if (reloaded?.Vocabulary is { } vocabulary)
                         _vocabulary = vocabulary.ToList();
                     RebuildTokens();
+                    // A word saved just now has not been practised; one the resource already had
+                    // keeps whatever stage it has, which is not read here.
                     _panel = _panel is null ? null
-                        : _panel with { IsSaving = false, IsInVocabulary = true };
+                        : _panel with
+                        {
+                            IsSaving = false, IsInVocabulary = true,
+                            Stage = alreadyPresent ? null : VocabularyStage.New,
+                        };
+                    if (_panel is not null)
+                        Remember(_panel);
                     _notice = alreadyPresent
                         ? NativeMessage.Info(NativeReadingText.AlreadyInResource, resource.Title ?? string.Empty)
                         : NativeMessage.Success(NativeReadingText.WordSaved, panel.Word);
@@ -758,6 +949,7 @@ public sealed class NativeReadingPresenter(
                     _playing = false;
                     resource = _resource;
                 }
+                media?.StopPlayback();
                 string? errorKey = null;
                 try
                 {
@@ -868,20 +1060,42 @@ public sealed class NativeReadingPresenter(
                 byTerm.TryAdd(term, word);
         }
         var id = 0;
+        var owned = new HashSet<string>(StringComparer.Ordinal);
         var sentences = ImmutableArray.CreateBuilder<NativeReadingSentence>(_sentenceTexts.Count);
+        var lead = new StringBuilder();
+        var block = -1;
         for (var index = 0; index < _sentenceTexts.Count; index++)
         {
+            var place = _layout.Sentences[index];
             var tokens = ImmutableArray.CreateBuilder<NativeReadingToken>();
+            // The section titles and the speaker's name that lead this sentence, as one marker.
+            while (block < place.Block)
+            {
+                var entry = _layout.Blocks[++block];
+                if (entry.Kind == NativeReadingBlockKind.Section)
+                    lead.Append(entry.Label).Append(' ');
+                else if (entry.Kind == NativeReadingBlockKind.Dialogue)
+                    lead.Append(entry.Label).Append(": ");
+            }
+            if (lead.Length > 0)
+            {
+                tokens.Add(new(id++, index, lead.ToString(), false, false, false, null, IsMarker: true));
+                lead.Clear();
+            }
             foreach (var text in Tokenize(_sentenceTexts[index]))
             {
                 var isWord = !string.IsNullOrWhiteSpace(text) && text.Any(char.IsLetterOrDigit);
                 var vocabulary = isWord && byTerm.TryGetValue(text.Trim(), out var word) ? word : null;
+                if (vocabulary is not null)
+                    owned.Add(vocabulary.Id);
                 tokens.Add(new(id++, index, text, isWord, vocabulary is not null,
                     vocabulary is not null && _focusIds.Contains(vocabulary.Id), vocabulary?.Id));
             }
-            sentences.Add(new(index, _sentenceTexts[index], tokens.ToImmutable()));
+            sentences.Add(new(index, _sentenceTexts[index], tokens.ToImmutable(), place.Block, place.Unit));
         }
         _sentences = sentences.ToImmutable();
+        _vocabularyWordCount = owned.Count;
+        _blocksStale = true;
     }
 
     /// <summary>Source InteractiveText.TokenizeSentence: word runs (letters, digits, apostrophes) and the text between them.</summary>
@@ -978,13 +1192,23 @@ public sealed class NativeReadingPresenter(
         NativeReadingState state;
         lock (_sync)
         {
+            // "In this text" gains its translation when the learner asks for that line's.
+            var panel = _panel is { ContextSentence: >= 0 } shown
+                && shown.ContextSentence < _sentenceTranslations.Length
+                && _sentenceTranslations[shown.ContextSentence] is { } translated
+                    ? shown with { ContextTranslation = translated } : _panel;
             _state = new(
                 _phase, _destination, _resource?.Title, _sentences, _current,
                 _generating, _audioStatusKey, _audioStatusDetail, _audioProgress,
                 _audioLoaded, _playing, _time, _duration, _fontSize, _speed,
-                _panel, _notice, _errorKey,
+                panel, _notice, _errorKey,
                 _launch is not null && pendingWrites.IsPending(_launch.UserId),
-                PassageLanguageTag(_resource?.Language, _resource?.Transcript));
+                _passageLanguageTag ??= PassageLanguageTag(_resource?.Language, _resource?.Transcript),
+                Blocks(), _betweenUnits ? -1 : _unit, _layout.Units.Length, _mode,
+                _translatable > 0 && _visibleTranslations.Count == _translatable,
+                LanguageCode(_nativeLanguage), _resource?.MediaType, _vocabularyWordCount,
+                [.. _recentLookups.Select(entry => new NativeReadingLookup(entry.Word, entry.Definition))],
+                _unit);
             state = State;
         }
         // Once Back has begun, background audio and lookups publish nothing;
@@ -1011,7 +1235,6 @@ public sealed class NativeReadingPresenter(
 
         if (audio is not null)
         {
-            audio.SentenceChanged -= OnSentenceChanged;
             audio.ProgressUpdated -= OnProgressUpdated;
             audio.PlaybackEnded -= OnPlaybackEnded;
             audio.Stop();

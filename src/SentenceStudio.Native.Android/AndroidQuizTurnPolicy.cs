@@ -65,7 +65,9 @@ internal static class AndroidQuizTurnPolicy
         && state.Overlay == NativeQuizOverlay.None
         && state.Sentence is null
         && state.Prompt is { IsTargetLanguagePrompt: true }
-        && state.CanShowSentenceHints;
+        && state.CanShowSentenceHints
+        // One request at a time: the button is busy while the word's sentence is written.
+        && !state.SentenceHintWriting;
 
     public static bool CanOpenDetails(NativeQuizState state, bool busy) =>
         !busy

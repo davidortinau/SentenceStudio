@@ -84,7 +84,7 @@ internal sealed partial class AndroidSliceShell
         foreach (var sentence in examples.Sentences)
             items.Add(examples.EditingId == sentence.Id
                 ? EditedExample(vocabulary, sentence, examples, locked, busy, palette)
-                : ExampleSentence(vocabulary, sentence, examples.ShowsTranslation(sentence), busy, palette));
+                : ExampleSentence(vocabulary, sentence, busy, examples.IsTranslationHidden(sentence.Id), palette));
         return Card(palette, "native.vocabulary.edit.examples", items.ToArray());
     }
 
@@ -137,7 +137,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>A saved sentence: its text and translation, its badges, and its actions menu.</summary>
     private ComposableNode ExampleSentence(VocabularyBrowser vocabulary, NativeVocabularyExample sentence,
-        bool showTranslation, bool busy, AndroidVisualPalette palette)
+        bool busy, bool translationHidden, AndroidVisualPalette palette)
     {
         var id = $"native.vocabulary.edit.example.{sentence.Id}";
         var sentenceId = sentence.Id;
@@ -148,22 +148,21 @@ internal sealed partial class AndroidSliceShell
         };
         if (!string.IsNullOrWhiteSpace(sentence.NativeSentence))
         {
-            // Source ReferenceSentencesSection: with the setting on, a Show translation button
-            // stands in for the translation until tapped (issue 782).
-            if (showTranslation)
-                text.Add(Body(sentence.NativeSentence, palette, secondary: true,
-                    modifier: Modifier.TestTag($"{id}.native")));
-            else
+            // Issue 782: with the setting on, a button stands in for the translation until tapped.
+            if (translationHidden)
             {
                 var showLabel = Localize("RefSentences_ShowTranslation");
-                var reveal = new TextButton(() => vocabulary.RevealExampleTranslation(sentenceId), enabled: true)
+                text.Add(new TextButton(() => vocabulary.RevealTranslation(sentenceId))
                 {
-                    Modifier = Modifier.TestTag($"{id}.reveal")
+                    Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
+                        .TestTag($"{id}.show-translation")
                         .Semantics(semantics => semantics.ContentDescription(showLabel)),
-                };
-                reveal.Add(new Text(showLabel) { Color = palette.Primary });
-                text.Add(reveal);
+                    new Text(showLabel),
+                });
             }
+            else
+                text.Add(Body(sentence.NativeSentence, palette, secondary: true,
+                    modifier: Modifier.TestTag($"{id}.native")));
         }
 
         var menuKey = $"vocabulary.example.{sentence.Id}";

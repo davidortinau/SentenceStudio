@@ -38,14 +38,14 @@ public sealed class NativeHeadContractTests
             reference => reference.Attribute("Include")?.Value
                 == "../SentenceStudio.Shared/SentenceStudio.Shared.csproj");
         Assert.Contains(project.Descendants("PackageReference"),
-            reference => reference.Attribute("Include")?.Value == "Microsoft.SwiftUI.Next");
-        Assert.DoesNotContain(project.Descendants("PackageReference"),
             reference => reference.Attribute("Include")?.Value == "Microsoft.SwiftUI");
         Assert.Contains(project.Descendants("PackageReference"),
             reference => reference.Attribute("Include")?.Value == "Microsoft.Maui.Essentials");
         Assert.Equal("true", project.Descendants("UseMauiEssentials").Single().Value);
         var bridge = BridgeVersion(project);
         Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$", bridge);
+        // 0.1.x was the node bridge that had this package ID before.
+        Assert.DoesNotMatch(@"^0\.1\.", bridge);
         // The old-bridge UI sources are deleted, not excluded from the build.
         var head = HeadPath;
         Assert.DoesNotContain(Directory.EnumerateFiles(Path.Combine(head, "App"), "*.cs"),
@@ -118,8 +118,7 @@ public sealed class NativeHeadContractTests
         Assert.DoesNotContain("Preferences.Default.Clear(", preferences);
 
         var program = File.ReadAllText(Path.Combine(HeadPath, "Program.cs"));
-        Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged)", program);
-        Assert.DoesNotContain("SwiftUIApplication", program);
+        Assert.Contains("SwiftUIApplication.Run(root, controller.OnScenePhaseChanged)", program);
         Assert.DoesNotContain("Platform.Init(", program);
         Assert.DoesNotContain("SceneDelegate", program);
 
@@ -190,21 +189,21 @@ public sealed class NativeHeadContractTests
     }
 
     [Fact]
-    public void SwiftUiNextPreview_UsesTheWorktreeOwnedFeed()
+    public void SwiftUiPackage_UsesTheWorktreeOwnedFeed()
     {
         var config = XDocument.Load(Path.Combine(HeadPath, "NuGet.Config"));
         var source = Assert.Single(config.Descendants("packageSources")
             .Descendants("add"));
-        Assert.Equal("swiftui-next-preview", source.Attribute("key")?.Value);
+        Assert.Equal("swiftui-local", source.Attribute("key")?.Value);
         var feed = source.Attribute("value")!.Value;
         Assert.False(Path.IsPathRooted(feed));
-        Assert.Equal(Path.GetFullPath(Path.Combine(HeadPath, "../../lib/swiftui-next")),
+        Assert.Equal(Path.GetFullPath(Path.Combine(HeadPath, "../../lib/swiftui")),
             Path.GetFullPath(Path.Combine(HeadPath, feed)));
         Assert.True(Directory.Exists(Path.Combine(HeadPath, feed)));
 
         var mapping = Assert.Single(config.Descendants("packageSource"));
-        Assert.Equal("swiftui-next-preview", mapping.Attribute("key")?.Value);
-        Assert.Equal("Microsoft.SwiftUI.Next",
+        Assert.Equal("swiftui-local", mapping.Attribute("key")?.Value);
+        Assert.Equal("Microsoft.SwiftUI",
             Assert.Single(mapping.Descendants("package")).Attribute("pattern")?.Value);
     }
 
@@ -226,7 +225,7 @@ public sealed class NativeHeadContractTests
 
     private static string BridgeVersion(XDocument project) =>
         project.Descendants("PackageVersion")
-            .Single(item => item.Attribute("Include")?.Value == "Microsoft.SwiftUI.Next")
+            .Single(item => item.Attribute("Include")?.Value == "Microsoft.SwiftUI")
             .Attribute("Version")?.Value ?? string.Empty;
 
     private static string CurrentFile([CallerFilePath] string file = "") => file;

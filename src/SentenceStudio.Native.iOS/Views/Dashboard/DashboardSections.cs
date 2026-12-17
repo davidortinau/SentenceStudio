@@ -1,5 +1,5 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Services.Progress;
@@ -19,10 +19,48 @@ internal static class DashboardSections
     /// The Study page: source DashboardView draws the plan as cards in a scroll view on the
     /// page colour, not as a grouped list. The page ID is the source's NativeAccess.Plan.
     /// </summary>
-    internal static Scroll Page(AppController controller, string title) => new(NativeAccess.Plan)
+    internal static Element Page(AppController controller, string title)
+    {
+        // A foldable iPhone partly folded: the system puts the two halves of the page on the two
+        // sides of the hinge, each scrolling on its own.
+        if (controller.IsHingePartlyOpen && !controller.Dashboard.IsNewUser)
+            return Halves(controller, title);
+        return Whole(controller, title);
+    }
+
+    private static Element Halves(AppController controller, string title)
+    {
+        var style = controller.Style;
+        var (focus, activities) = StudyBoardComponent.Halves(controller);
+        return new ArrangementView(NativeAccess.Plan + ".halves")
+        {
+            Style = "split",
+            Children =
+            [
+                Half(NativeAccess.Plan, style.IsPhoneOnItsSide ? string.Empty : title, focus, style)
+                    .SplitArrangementLayoutRatio(0.5),
+                Half(NativeAccess.Plan + ".second", string.Empty, [activities], style),
+            ],
+        }.Background(AppColors.Page.ToColor());
+    }
+
+    private static Scroll Half(string key, string title, IEnumerable<Element> items, AppStyle style) => new(key)
     {
         TitleDisplayMode = "inline",
         Title = title,
+        Spacing = LayoutMetrics.PageGap,
+        Padding = LayoutMetrics.PhoneGutter,
+        BackgroundLight = AppColors.Page.Light,
+        BackgroundDark = AppColors.Page.Dark,
+        Children = [.. items],
+    };
+
+    private static Scroll Whole(AppController controller, string title) => new(NativeAccess.Plan)
+    {
+        TitleDisplayMode = "inline",
+        // A phone on its side is short: without a title the bar takes no room (its buttons are
+        // at the side there), and the page starts at the top.
+        Title = controller.Style.IsPhoneOnItsSide ? string.Empty : title,
         Spacing = LayoutMetrics.PageGap,
         Padding = LayoutMetrics.PageGutter(controller.Style.ViewportWidth),
         BackgroundLight = AppColors.Page.Light,

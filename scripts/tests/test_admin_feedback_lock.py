@@ -28,7 +28,7 @@ class RunLockTests(unittest.TestCase):
         """Runs the script's lock lines as a run in `mode` would, then `then` while it holds the lock."""
         harness = f"""set -uo pipefail
 OUT={self.out}; MODE={mode}; RUN={self.out}/run.md; : > "$RUN"
-RELEASE_LIMIT=6600; TRIAGE_LIMIT=1500; FIX_LIMIT=1800; PROOF_LIMIT=900; CHECKS_WAIT=3000
+RELEASE_LIMIT=6600; TRIAGE_LIMIT=1500; FIX_LIMIT=1800; GATE_LIMIT=900; PROOF_LIMIT=900; CHECKS_WAIT=3000
 {self.block}
 {then}
 """
@@ -81,8 +81,8 @@ RELEASE_LIMIT=6600; TRIAGE_LIMIT=1500; FIX_LIMIT=1800; PROOF_LIMIT=900; CHECKS_W
         self.assertTrue((self.lock / "holder").exists())
 
     def test_a_lock_older_than_a_run_can_be_is_taken_whoever_holds_it(self):
-        # (6600 + 1500 + 1800 + 2 * 900 + 3000) / 60 + 25 minutes is the longest a run may take.
-        longest = (6600 + 1500 + 1800 + 2 * 900 + 3000) + 25 * 60
+        # (6600 + 1500 + 1800 + 900 + 2 * 900 + 3000) / 60 + 25 minutes is the longest a run may take.
+        longest = (6600 + 1500 + 1800 + 900 + 2 * 900 + 3000) + 25 * 60
         for holder in (None, self.process("admin-feedback-check.sh")):
             with self.subTest(holder=holder):
                 self.held_by(holder)

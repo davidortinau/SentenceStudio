@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Native.iOS.Styling;
 
@@ -61,6 +61,32 @@ internal static class StudyBoardComponent
             Children = [.. focus],
         };
         yield return activities;
+    }
+
+    /// <summary>
+    /// The page in two halves for a partly folded foldable iPhone: the header and the focus
+    /// column, and the Activities card.
+    /// </summary>
+    internal static (IEnumerable<Element> Focus, Element Activities) Halves(AppController controller)
+    {
+        // On its side each half has half the window's width, and the tile grid takes its columns
+        // from the width; upright the halves are one above the other, each as wide as the window.
+        var whole = controller.Style;
+        var style = whole.ViewportWidth > whole.ViewportHeight
+            ? new AppStyle(whole.Appearance, whole.ViewportWidth / 2, whole.DynamicType, whole.ViewportHeight)
+            : whole;
+        var state = controller.Dashboard;
+        Element[] focus =
+        [
+            Header(controller, style, state),
+            new Surface(Prefix + ".focus")
+            {
+                Spacing = LayoutMetrics.PageGap,
+                FlexibleWidth = true,
+                Children = [.. FocusColumn(controller, style, state)],
+            },
+        ];
+        return (focus, ActivitiesCard(controller, style, state));
     }
 
     // Header: the language, a one-line progress summary, and today's summary on the right.
@@ -137,17 +163,19 @@ internal static class StudyBoardComponent
     }
 
     // The language heading; with more than one language to study it is a menu that switches.
+    // Large title, as in the design: it heads the whole board.
     private static Element Language(AppController controller, AppStyle style, NativeDashboardState state)
     {
         var current = state.TargetLanguage ?? string.Empty;
-        var heading = style.Text(Prefix + ".language", current, TextRole.Title2, heading: true);
+        var name = AppController.LanguageName(current);
+        var heading = style.Text(Prefix + ".language", name, TextRole.LargeTitle, heading: true);
         if (state.StudyLanguages.Length < 2)
             return heading;
         return new Menu(Prefix + ".language.menu")
         {
-            Title = current,
+            Title = name,
             IsEnabled = !controller.IsBusy,
-            AccessibilityText = $"{current}, {Text("Study_SwitchLanguage")}",
+            AccessibilityText = $"{name}, {Text("Study_SwitchLanguage")}",
             Label =
             [
                 new HStack(Prefix + ".language.label")
@@ -170,7 +198,7 @@ internal static class StudyBoardComponent
                     Options = [.. state.StudyLanguages.Select(language => new PickerOption
                     {
                         Value = language,
-                        Title = language,
+                        Title = AppController.LanguageName(language),
                     })],
                     Changed = controller.SwitchStudyLanguage,
                 },

@@ -48,7 +48,9 @@ if [ "$TARGET" = prod ] && [ "$MODE" != list ] && [ "$YES" != 1 ]; then
   exit 1
 fi
 
-PATH="$HOME/.docker/bin:$PATH"
+PATH="/opt/podman/bin:$HOME/.docker/bin:$PATH"
+# The container CLI follows the runtime Aspire uses (ASPIRE_CONTAINER_RUNTIME); CONTAINER_CLI overrides.
+CONTAINER_CLI="${CONTAINER_CLI:-${ASPIRE_CONTAINER_RUNTIME:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}}"
 PROD_STATE="$HOME/.sstudio-prod-db-access"
 
 # Runs psql against the chosen database with the SQL on stdin. Credentials stay in the
@@ -57,20 +59,20 @@ run_psql() {
   if [ "$TARGET" = prod ]; then
     [ -f "$PROD_STATE/pg.env" ] || {
       echo "STOP: production access is not open. With the Captain's go: scripts/prod-db-access.sh open"; exit 1; }
-    docker run --rm -i --env-file "$PROD_STATE/pg.env" postgres:16 \
+    "$CONTAINER_CLI" run --rm -i --env-file "$PROD_STATE/pg.env" postgres:16 \
       psql -X -q -At -v ON_ERROR_STOP=1 -d sentencestudio "$@"
   else
-    docker exec -i "$CONTAINER" sh -c \
+    "$CONTAINER_CLI" exec -i "$CONTAINER" sh -c \
       'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -q -At -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "${POSTGRES_USER:-postgres}" -d sentencestudio "$@"' \
       psql "$@"
   fi
 }
 
 if [ "$TARGET" = local ] && [ -z "$CONTAINER" ]; then
-  FOUND=$(docker ps --format '{{.Names}}' | grep -E '^db-' || true)
+  FOUND=$("$CONTAINER_CLI" ps --format '{{.Names}}' | grep -E '^db-' || true)
   if [ "$(printf '%s\n' "$FOUND" | grep -c .)" != 1 ]; then
     echo "STOP: expected one running local database container named db-*; found: ${FOUND:-none}."
-    echo "Name it with --container <name> (docker ps)."
+    echo "Name it with --container <name> ($CONTAINER_CLI ps)."
     exit 1
   fi
   CONTAINER="$FOUND"

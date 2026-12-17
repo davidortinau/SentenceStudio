@@ -106,15 +106,17 @@ public sealed class VocabularyWordCleanupTests
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(UserA);
         fixture.Activate(UserA);
-        using var browser = Create(fixture);
+        using var browser = Create(fixture, new ScratchQuizMedia { PhotoAvailable = true });
         Assert.True(await browser.OpenAsync(UserA));
         var first = fixture.WordId(UserA, 1);
         var second = fixture.WordId(UserA, 2);
         await browser.OpenWordAsync(first);
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
         Assert.False(browser.HasUnsavedEdits);
 
         // Unchanged: another word opens.
         await browser.OpenWordAsync(second);
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
         Assert.Equal(second, browser.EditState.Detail!.Word.Id);
 
         browser.ChangeDraft(nameof(NativeVocabularyEditDraft.NativeTerm), "edited meaning");
@@ -130,6 +132,7 @@ public sealed class VocabularyWordCleanupTests
         Assert.False(browser.HasUnsavedEdits);
         await browser.OpenWordAsync(first);
         Assert.Equal(first, browser.EditState.Detail!.Word.Id);
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
     }
 
     [Fact]
@@ -1953,9 +1956,10 @@ public sealed class VocabularyWordCleanupTests
             VocabularyEncodingBadge.Colors(VocabularyEncodingTone.Basic, seoul, seoul.Body).Fill);
     }
 
-    private static VocabularyBrowser Create(NativeSliceFixture fixture) =>
+    private static VocabularyBrowser Create(
+        NativeSliceFixture fixture, ScratchQuizMedia? media = null) =>
         new(fixture.Provider.GetRequiredService<INativeResourceStore>(),
-            fixture.UserScope, fixture.Preferences, new ScratchQuizMedia(),
+            fixture.UserScope, fixture.Preferences, media ?? new ScratchQuizMedia(),
             NullLogger<VocabularyBrowser>.Instance, key => key);
 
     private sealed record WordRows(

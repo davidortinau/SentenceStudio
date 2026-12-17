@@ -74,8 +74,9 @@ fi
   || { echo "FAIL: $APP is not $BUNDLE"; exit 1; }
 # With --no-build the app is whatever the output folder holds, and it can hold one from before
 # the app changed runtimes, with this same bundle ID.
-[ ! -e "$APP/Frameworks/MicrosoftSwiftUIShim.framework" ] \
-  || { echo "FAIL: $APP was built on the old SwiftUI runtime; run again without --no-build"; exit 1; }
+if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1; then
+  echo "FAIL: $APP was built on the old SwiftUI runtime; run again without --no-build"; exit 1
+fi
 echo "app: $APP (built $(stat -f '%Sm' "$APP/SentenceStudio.Native.iOS.dll"), commit $(git -C "$ROOT" rev-parse --short HEAD))"
 
 # A short query first: it wakes the tunnel that the longer install needs.

@@ -1,5 +1,5 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Shared.Models;
@@ -59,7 +59,7 @@ internal sealed class SkillsListComponent(AppController controller) : Component
             });
 
         sections.Add(new Section("native.skills") { Children = [.. Rows(state, skills, text)] });
-        var page = new Microsoft.SwiftUI.Next.Elements.List("native.skills.screen")
+        var page = new Microsoft.SwiftUI.Elements.List("native.skills.screen")
         {
             TitleDisplayMode = "inline",
             BackgroundLight = AppColors.Page.Light,
@@ -77,7 +77,7 @@ internal sealed class SkillsListComponent(AppController controller) : Component
             SearchPrompt = text("Common_Search"),
             SearchChanged = skills.SetSearch,
             Children = [.. sections.SelectMany(section => section.Children)],
-        }.ListStyle(Microsoft.SwiftUI.Next.Elements.ListStyle.Plain)
+        }.ListStyle(Microsoft.SwiftUI.Elements.ListStyle.Plain)
             .NavigationTitle(text("Skills_Title"));
         // Source SkillsView: the same plain Add (+) as every browse page; new skills are
         // active, so Add belongs to Skill Profiles, not the archive.

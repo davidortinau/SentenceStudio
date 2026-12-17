@@ -143,7 +143,113 @@ public sealed class ExampleSentenceRepositoryQuizHintTests : IDisposable
 
         var results = await _repo.GetQuizHintsForWordsAsync(UserA, new[] { "word-a" }, null);
 
-        results.Select(hint => hint.TargetSentence).Should().Equal("verified", "curated");
+        results.Select(hint => hint.TargetSentence).Should().Equal("verified", "curated", "suggested");
+    }
+
+    [Fact]
+    public async Task GetQuizHintsForWordsAsync_ReturnsOwnSentenceWithoutAResource()
+    {
+        SeedOwnedWord("word-a", ResourceA);
+        SeedExample("word-a", null, "written on the word's page", id: "unlinked", owner: UserA);
+        SeedExample("word-a", null, "another learner's", owner: UserB);
+        SaveAndResetQueryCounter();
+
+        var results = await _repo.GetQuizHintsForWordsAsync(UserA, new[] { "word-a" }, "B1");
+
+        results.Should().ContainSingle()
+            .Which.Should().BeEquivalentTo(
+                new VocabQuizSentenceHint("unlinked", "word-a", "written on the word's page"));
+    }
+
+    [Fact]
+    public async Task GetQuizHintsForWordsAsync_RanksKeptSentencesBeforeSuggestions()
+    {
+        SeedOwnedWord("word-a", ResourceA);
+        SeedExample("word-a", ResourceA, "suggested at level", difficulty: 3,
+            status: ExampleSentenceStatus.Suggested);
+        SeedExample("word-a", ResourceA, "kept far from level", difficulty: 5);
+        SaveAndResetQueryCounter();
+
+        var results = await _repo.GetQuizHintsForWordsAsync(UserA, new[] { "word-a" }, "B1");
+
+        results.Select(hint => hint.TargetSentence)
+            .Should().Equal("kept far from level", "suggested at level");
+    }
+
+    [Fact]
+    public async Task SaveGeneratedQuizHintAsync_SavesASuggestionTheNextQuizReuses()
+    {
+        SeedOwnedWord("word-a", ResourceA);
+        SaveAndResetQueryCounter();
+
+        var saved = await _repo.SaveGeneratedQuizHintAsync(UserA, new ExampleSentence
+        {
+            VocabularyWordId = "word-a",
+            TargetSentence = "  물 한 병 주세요.  ",
+            NativeSentence = " A bottle of water, please. ",
+            Register = SpeechRegister.InformalPolite,
+            DifficultyLevel = 9,
+            // Whatever the draft says, the saved row is the learner's unreviewed AI suggestion.
+            Status = ExampleSentenceStatus.Verified,
+            Source = ExampleSentenceSource.UserAuthored,
+            IsCore = true,
+            UserProfileId = UserB
+        });
+
+        saved.Should().NotBeNull();
+        saved!.TargetSentence.Should().Be("물 한 병 주세요.");
+        _db.ChangeTracker.Clear();
+        var row = _db.ExampleSentences.Single(sentence => sentence.Id == saved.ExampleSentenceId);
+        row.UserProfileId.Should().Be(UserA);
+        row.Status.Should().Be(ExampleSentenceStatus.Suggested);
+        row.Source.Should().Be(ExampleSentenceSource.AiGenerated);
+        row.IsCore.Should().BeFalse();
+        row.LearningResourceId.Should().BeNull();
+        row.NativeSentence.Should().Be("A bottle of water, please.");
+        row.Register.Should().Be(SpeechRegister.InformalPolite);
+        row.DifficultyLevel.Should().BeNull();
+
+        var hints = await _repo.GetQuizHintsForWordsAsync(UserA, new[] { "word-a" }, "B1");
+        hints.Should().ContainSingle().Which.Should().BeEquivalentTo(saved);
+    }
+
+    [Fact]
+    public async Task SaveGeneratedQuizHintAsync_CutsASentenceLongerThanTheColumn()
+    {
+        SeedOwnedWord("word-a", ResourceA);
+        SaveAndResetQueryCounter();
+
+        var saved = await _repo.SaveGeneratedQuizHintAsync(UserA, new ExampleSentence
+        {
+            VocabularyWordId = "word-a",
+            TargetSentence = new string('가', 600)
+        });
+
+        saved!.TargetSentence.Should().HaveLength(500);
+    }
+
+    [Theory]
+    [InlineData("", "word-a", "문장")]
+    [InlineData(UserA, "foreign-word", "문장")]
+    [InlineData(UserA, "missing-word", "문장")]
+    [InlineData(UserA, "word-a", "   ")]
+    public async Task SaveGeneratedQuizHintAsync_WithoutAProvenOwnerWordOrSentence_WritesNothing(
+        string userId, string wordId, string targetSentence)
+    {
+        SeedOwnedWord("word-a", ResourceA);
+        SeedOwnedWord("foreign-word", ResourceB);
+        SaveAndResetQueryCounter();
+
+        var saved = await _repo.SaveGeneratedQuizHintAsync(userId, new ExampleSentence
+        {
+            VocabularyWordId = wordId,
+            TargetSentence = targetSentence
+        });
+
+        saved.Should().BeNull();
+        _db.ExampleSentences.Should().BeEmpty();
+        _logs.HasWarningContaining("SaveGeneratedQuizHintAsync", "nothing was written")
+            .Should().BeTrue();
     }
 
     [Theory]
@@ -460,7 +566,8 @@ public sealed class ExampleSentenceRepositoryQuizHintTests : IDisposable
         bool core = false,
         ExampleSentenceStatus status = ExampleSentenceStatus.Curated,
         bool flagged = false,
-        DateTime? createdAt = null)
+        DateTime? createdAt = null,
+        string? owner = null)
     {
         _db.ExampleSentences.Add(new ExampleSentence
         {
@@ -468,7 +575,7 @@ public sealed class ExampleSentenceRepositoryQuizHintTests : IDisposable
             VocabularyWordId = wordId,
             LearningResourceId = resourceId,
             // A sentence is its resource owner's; one with no resource is recorded to no one.
-            UserProfileId = OwnerOf(resourceId),
+            UserProfileId = owner ?? OwnerOf(resourceId),
             TargetSentence = targetSentence,
             DifficultyLevel = difficulty,
             IsCore = core,

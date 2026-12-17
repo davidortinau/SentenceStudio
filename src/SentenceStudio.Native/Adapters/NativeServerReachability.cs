@@ -37,6 +37,13 @@ public sealed class NativeServerReachability(TimeProvider time, TimeSpan window)
 
     public void RecordResponse() =>
         Interlocked.Exchange(ref _failedAt, long.MinValue);
+
+    /// <summary>
+    /// The learner asked to try again (issue 856): the next blocking step reaches the server
+    /// instead of repeating the remembered failure. A new failure opens the window again.
+    /// </summary>
+    public void Forget() =>
+        Interlocked.Exchange(ref _failedAt, long.MinValue);
 }
 
 /// <summary>

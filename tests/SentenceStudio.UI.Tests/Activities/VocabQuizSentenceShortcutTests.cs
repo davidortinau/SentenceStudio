@@ -856,6 +856,7 @@ public sealed class VocabQuizSentenceShortcutTests
         services.AddSingleton(new PhotoViewerCoordinator(
             ThrowingStub<IPhotoViewerService>.Create(), NullLogger<PhotoViewerCoordinator>.Instance));
         services.AddScoped<ExampleSentenceRepository>();
+        services.AddSingleton<VocabularyExampleGenerationService>();
         services.AddSingleton<LanguageSegmenterFactory>();
         services.AddSingleton<IActivityTimerService>(new LeasingTimer());
     }

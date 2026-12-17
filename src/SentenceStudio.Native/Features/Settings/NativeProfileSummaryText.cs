@@ -4,8 +4,8 @@ namespace SentenceStudio.Native.Features.Settings;
 internal static class NativeProfileSummaryText
 {
     /// <summary>
-    /// "Native → Target" with each language named in the UI language (the native heads'
-    /// five supported names; any other is shown as stored). One language alone is shown
+    /// "Native → Target" with each language named in the UI language (every language a profile
+    /// can choose; any other is shown as stored). One language alone is shown
     /// alone; none gives null.
     /// </summary>
     internal static string? LanguagePair(string native, string target, Func<string, string> text)

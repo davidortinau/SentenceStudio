@@ -284,6 +284,20 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Fact]
+    public void SyncNow_IsInSettings_AndStudyHasNoRefresh()
+    {
+        var app = Source("App/AppRootComponent.cs");
+        var toolbar = SourceSlice.Between(app, "private Toolbar StudyToolbar(", "private static ToolbarItem StudyToolbarItem(");
+        Assert.DoesNotContain("refresh", toolbar, StringComparison.OrdinalIgnoreCase);
+        var sidebar = SourceSlice.Between(app, ".. CoachSection(),", "NavRow(\"native.settings.row.about\"");
+        Assert.Contains("SyncNowRow()", sidebar);
+        var controller = Source("App/AppController.SyncNow.cs");
+        Assert.Contains("monitor.SyncNowAsync(_lifetime.Token)", controller);
+        Assert.Contains("OnSamPlanChanged();", controller);
+        Assert.Contains("ResetSettingsSyncForAccountBoundary();", Source("App/AppController.Sam.cs"));
+    }
+
+    [Fact]
     public void SettingsRows_StayEnabled_AndOpenOnlyWhenLibraryNavigationIsNotBlocked()
     {
         var app = Source("App/AppRootComponent.cs");
@@ -363,7 +377,7 @@ public sealed class NativeAccountSettingsContractTests
     public void TabBar_MinimizesOnScrollDownOnPhoneOnly()
     {
         var app = Source("App/AppRootComponent.cs");
-        Assert.Contains("MinimizeBehavior = NativeDeviceIdiom.IsPhone ? \"onScrollDown\" : NextDefaults.TabsMinimizeBehavior,", app);
+        Assert.Contains("MinimizeBehavior = NativeDeviceIdiom.IsPhone ? \"onScrollDown\" : SwiftUIDefaults.TabsMinimizeBehavior,", app);
         Assert.DoesNotContain("MinimizeBehavior = \"onScrollDown\",", app);
     }
 
@@ -575,7 +589,7 @@ public sealed class NativeAccountSettingsContractTests
         {
             var source = File.ReadAllText(file);
             Assert.DoesNotContain("NextRoles", source);
-            Assert.DoesNotMatch(@"\bnew Theme\b|\bTheme Root\(|\bMicrosoft\.SwiftUI\.Next\.Theme\b", source);
+            Assert.DoesNotMatch(@"\bnew Theme\b|\bTheme Root\(|\bMicrosoft\.SwiftUI\.Theme\b", source);
             Assert.DoesNotMatch("\"@[a-z][a-z-]*\"", source);
         }
     }

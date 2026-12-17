@@ -1,5 +1,5 @@
 using CoreGraphics;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 
 namespace SentenceStudio.Native.iOS.Controls;
 

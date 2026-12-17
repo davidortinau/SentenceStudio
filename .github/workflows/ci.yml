@@ -64,6 +64,8 @@ jobs:
         run: bash scripts/validate-local-db-volume.sh
       - name: Guard tests (docker/dotnet stubbed, no containers started)
         run: bash scripts/validate-local-db-volume.test.sh
+      - name: Session stack teardown keeps others' volumes (stubbed, no containers)
+        run: bash scripts/session-stack.test.sh
       - name: Validate Azurite persistence (Data Protection key ring)
         # Sibling guard: an anonymous Azurite volume permanently orphans every
         # encrypted Coach payload written before an AppHost restart.

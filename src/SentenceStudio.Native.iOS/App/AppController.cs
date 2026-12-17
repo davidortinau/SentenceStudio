@@ -50,6 +50,11 @@ internal sealed partial class AppController : IDisposable
     internal static string Text(string key) =>
         NativeLocalizedText.Get(key, CultureInfo.CurrentUICulture);
 
+    // Profiles store language names in English ("Korean"); the learner reads them in the
+    // display language. A name the app does not list is shown as stored.
+    internal static string LanguageName(string language) =>
+        NativeStudyBoard.LanguageNameKey(language) is { } key ? Text(key) : language;
+
     internal void Start()
     {
         if (_started || _disposed)
@@ -311,6 +316,7 @@ internal sealed partial class AppController : IDisposable
         finally
         {
             IsBusy = false;
+            ApplySentenceHintIfPending();
             Publish();
             LeaveQuizIfPending();
             LeaveActivityIfPending();

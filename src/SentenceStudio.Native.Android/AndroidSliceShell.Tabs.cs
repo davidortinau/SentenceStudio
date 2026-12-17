@@ -350,7 +350,13 @@ internal sealed partial class AndroidSliceShell
         _ = _learningMode.OpenAsync(owner);
     }
 
-    /// <summary>The name and languages on the Settings profile row, read for the signed-in owner only.</summary>
+    /// <summary>
+    /// The name and languages on the Settings profile row, read for the signed-in owner only.
+    /// The same read applies the owner's display language (issue 855), as iOS does in its
+    /// RefreshProfileSummaryAsync: at sign-in and restore, on each Settings visit and after a
+    /// Profile save. It is set on the main thread, whose culture Localize reads, and the
+    /// publish redraws every screen in it.
+    /// </summary>
     private async Task RefreshProfileSummaryAsync()
     {
         if (_scope is null || _preview || Auth is not { Phase: NativePhase.Ready, UserId: { Length: > 0 } owner }
@@ -368,7 +374,10 @@ internal sealed partial class AndroidSliceShell
             {
                 // Only the newest read decides the row (a later Settings visit or Profile close).
                 if (request == _profileSummaryRequest && Auth.UserId == owner && HasDashboardOwner(owner))
+                {
                     _profileSummary = summary;
+                    LocaleProfileApplication.ApplyLocaleFromProfile(profile);
+                }
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)

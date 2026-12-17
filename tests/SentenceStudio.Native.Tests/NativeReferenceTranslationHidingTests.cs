@@ -1,78 +1,61 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Native.Features.Vocabulary;
+using SentenceStudio.Services.DTOs;
 
 namespace SentenceStudio.Native.Tests;
 
 /// <summary>
-/// Issue 848: the native word editor hides each reference sentence's translation until tapped
-/// when the learner's setting is on (the web and MAUI have it since issue 782), and native
-/// Settings saves that setting.
+/// Issue 848: with "hide reference sentence translations" on, a sentence the learner adds or
+/// keeps from the suggestions shows its translation at once, as the web's
+/// ReferenceSentencesSection does (AddManualAsync and KeepAsync add it to revealedIds); the
+/// sentences already there stay hidden, and editing one does not reveal it.
 /// </summary>
 public sealed class NativeReferenceTranslationHidingTests
 {
     private const string A = NativeSliceFixture.UserA;
 
     [Fact]
-    public void Setting_IsSavedAndReadBack_OffByDefault()
+    public async Task AddedAndKeptSentences_ShowTheirTranslation_OthersStayHidden()
     {
-        using var fixture = new NativeSliceFixture();
-        fixture.Activate(A);
-        var settings = fixture.Provider.GetRequiredService<NativeQuizSettings>();
-        var first = settings.Read(A)!;
-        Assert.False(first.HideReferenceTranslationsUntilTapped);
-
-        var saved = settings.Save(A, first with { HideReferenceTranslationsUntilTapped = true });
-        Assert.NotNull(saved);
-        Assert.Null(saved.ErrorKey);
-        Assert.True(saved.HideReferenceTranslationsUntilTapped);
-        // The same preference the web and MAUI word editors read.
-        Assert.True(fixture.QuizPreferences.HideReferenceTranslationsUntilTapped);
-
-        fixture.Restart();
-        fixture.Activate(A);
-        Assert.True(fixture.Provider.GetRequiredService<NativeQuizSettings>()
-            .Read(A)!.HideReferenceTranslationsUntilTapped);
-    }
-
-    [Fact]
-    public async Task WordEditor_HidesTranslationsUntilTapped_AndHidesThemAgainNextOpen()
-    {
-        using var fixture = new NativeSliceFixture();
+        using var fixture = new NativeSliceFixture(resourceAiEnabled: true);
         await fixture.SeedAsync(A);
         fixture.Activate(A);
+        fixture.QuizPreferences.HideReferenceTranslationsUntilTapped = true;
+        fixture.ResourceAi.ExampleResponse = new GeneratedExampleSentencesDto
+        {
+            Sentences = [new() { TargetSentence = "물 한 병 주세요.", NativeSentence = "A bottle of water, please." }]
+        };
         using var browser = Create(fixture);
         Assert.True(await browser.OpenAsync(A));
-        var wordId = fixture.WordId(A, 0);
-        await browser.OpenWordAsync(wordId);
-        // A sentence the learner adds is read in full: its translation shows.
+        await browser.OpenWordAsync(fixture.WordId(A, 0));
+
         browser.ChangeNewExample(VocabularyExampleField.Target, "병을 열어요.");
         browser.ChangeNewExample(VocabularyExampleField.Native, "I open the bottle.");
         await browser.AddExampleAsync();
-        var sentence = Assert.Single(browser.EditState.Examples!.Sentences);
-        Assert.True(browser.EditState.Examples!.ShowsTranslation(sentence));
-        browser.CloseWord();
+        var added = Assert.Single(browser.EditState.Examples!.Sentences).Id;
+        Assert.False(browser.EditState.Examples!.IsTranslationHidden(added));
 
-        // Setting off: every translation shows.
-        await browser.OpenWordAsync(wordId);
-        Assert.True(browser.EditState.Examples!.ShowsTranslation(sentence));
+        // On the next open it is hidden like any other sentence.
         browser.CloseWord();
+        await VocabularyBrowserTests.UntilAsync(
+            () => !browser.ListState.Loading, "the list's reload after Close");
+        await browser.OpenWordAsync(fixture.WordId(A, 0));
+        Assert.True(browser.EditState.Examples!.IsTranslationHidden(added));
 
-        fixture.QuizPreferences.HideReferenceTranslationsUntilTapped = true;
-        await browser.OpenWordAsync(wordId);
+        await browser.GenerateExamplesAsync();
+        await browser.KeepSuggestionAsync(Assert.Single(browser.EditState.Examples!.Suggestions).Key);
         var examples = browser.EditState.Examples!;
-        Assert.True(examples.HideTranslations);
-        Assert.False(examples.ShowsTranslation(sentence));
+        var kept = Assert.Single(examples.Sentences, sentence => sentence.Id != added).Id;
+        Assert.False(examples.IsTranslationHidden(kept));
+        Assert.True(examples.IsTranslationHidden(added));
 
-        browser.RevealExampleTranslation("not-a-sentence");
-        Assert.False(browser.EditState.Examples!.ShowsTranslation(sentence));
-        browser.RevealExampleTranslation(sentence.Id);
-        Assert.True(browser.EditState.Examples!.ShowsTranslation(sentence));
-
-        // The next open of the word starts hidden again (source: read once per open).
-        browser.CloseWord();
-        await browser.OpenWordAsync(wordId);
-        Assert.False(browser.EditState.Examples!.ShowsTranslation(sentence));
+        // Saving an edit of a hidden sentence leaves it hidden (source SaveEditAsync).
+        browser.StartEditExample(added);
+        browser.ChangeEditedExample(VocabularyExampleField.Native, "I open a bottle.");
+        await browser.SaveEditedExampleAsync();
+        Assert.True(browser.EditState.Examples!.IsTranslationHidden(added));
+        fixture.ResourceAi.ExampleResponse = null;
     }
 
     private static VocabularyBrowser Create(NativeSliceFixture fixture) =>

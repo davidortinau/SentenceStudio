@@ -1,5 +1,5 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Shared.Models;
 
@@ -428,8 +428,9 @@ internal sealed class QuizComponent(AppController controller) : Component
         if (prompt.IsTargetLanguagePrompt && state.CanShowSentenceHints && open)
             actions.Add(PromptCircle("native.quiz.hints.toggle",
                 state.SentenceHintsExpanded ? "text.quote" : "quote.bubble",
-                Text(state.SentenceHintsExpanded ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"),
-                controller.ToggleQuizSentenceHints, !busy));
+                Text(state.SentenceHintWriting ? "VocabQuiz_SampleSentenceWriting"
+                    : state.SentenceHintsExpanded ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"),
+                controller.ToggleQuizSentenceHints, !busy && !state.SentenceHintWriting));
         if (actions.Count > 0)
             items.Add(new Surface("native.quiz.prompt.actions.frame")
             {
@@ -463,7 +464,42 @@ internal sealed class QuizComponent(AppController controller) : Component
             }, 0));
             controller.QuizPhotoShown(turnId);
         }
-        if (state.SentenceHintsExpanded && !state.SentenceHints.IsDefaultOrEmpty)
+        if (state.SentenceHintWriting && open)
+        {
+            var ink = style.AlertColors(NativeMessageKind.Info).Text;
+            items.Add(Centered("native.quiz.hints.writing.frame", style.AlertPanel("native.quiz.hints.writing",
+                [
+                    new Surface("native.quiz.hints.writing.row")
+                    {
+                        Axis = "horizontal",
+                        Spacing = LayoutMetrics.ItemGap,
+                        Alignment = "center",
+                        Children =
+                        [
+                            new Progress("native.quiz.hints.writing.spinner")
+                            {
+                                Title = string.Empty,
+                                AccessibilityText = Text("VocabQuiz_SampleSentenceWriting"),
+                            },
+                            style.Text("native.quiz.hints.writing.text", Text("VocabQuiz_SampleSentenceWriting"),
+                                TextRole.Body2, color: ink),
+                        ],
+                    },
+                ], NativeMessageKind.Info, compact: true), 560));
+        }
+        else if (state.SentenceHintFailed && open)
+        {
+            var ink = style.AlertColors(NativeMessageKind.Warning).Text;
+            items.Add(Centered("native.quiz.hints.failed.frame", style.AlertPanel("native.quiz.hints.failed",
+                [
+                    style.Text("native.quiz.hints.failed.text", Text("VocabQuiz_SampleSentenceFailed"),
+                        TextRole.Body2, color: ink),
+                    style.Button("native.quiz.hints.retry", Text(NativeText.Retry),
+                        controller.ToggleQuizSentenceHints, AppButtonRole.Secondary, enabled: !busy,
+                        compact: true),
+                ], NativeMessageKind.Warning, compact: true, spacing: LayoutMetrics.ItemGap), 560));
+        }
+        else if (state.SentenceHintsExpanded && !state.SentenceHints.IsDefaultOrEmpty)
         {
             var ink = style.AlertColors(NativeMessageKind.Info).Text;
             var hints = new List<Element>

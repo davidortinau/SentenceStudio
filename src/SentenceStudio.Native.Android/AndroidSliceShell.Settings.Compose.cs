@@ -76,7 +76,6 @@ internal sealed partial class AndroidSliceShell
             "native.settings.quiz.hide-choices", quiz.HideChoices,
             value => EditQuizSettings(draft => draft with { HideChoices = value }),
             enabled, palette));
-        // Source Settings.razor: the word editor's reference sentences (issue 782).
         rows.Add(SettingSwitch(Localize("Settings_HideReferenceTranslations"),
             "native.settings.quiz.hide-reference-translations", quiz.HideReferenceTranslations,
             value => EditQuizSettings(draft => draft with { HideReferenceTranslations = value }),
@@ -184,6 +183,12 @@ internal sealed partial class AndroidSliceShell
         "Spanish" => "NativeVocabQuiz_Language_Spanish",
         _ => throw new ArgumentOutOfRangeException(nameof(language))
     };
+
+    // A stored language name ("Korean") in the display language; one the app does not list is
+    // shown as stored. Selection values stay the stored names.
+    private static string LanguageName(string language) =>
+        SentenceStudio.Contracts.Profiles.LearnerProfileOptions.LanguageNameKey(language) is { } key
+            ? Localize(key) : language;
 
     // ------------------------------------------------------------ More screen controls
 

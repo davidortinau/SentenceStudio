@@ -10,7 +10,7 @@
 # Incremental builds have shipped stale copies of two generated outputs, so this script
 # moves both aside before every build (they are regenerated):
 #   obj/<cfg>/net11.0-ios/<rid>/R2R                            (an old AppLib, 2026-11-06)
-#   obj/<cfg>/net11.0-ios/<rid>/Microsoft.SwiftUI.Next.resources.zip (a stale runtime)
+#   obj/<cfg>/net11.0-ios/<rid>/Microsoft.SwiftUI.resources.zip (a stale runtime)
 # After the build it checks the bundle ID, the API URL, that no SentenceStudio assembly
 # in the .app is older than its own project's output, that the app's shim code matches
 # the package's, and for Release that no Ailoha files are present.
@@ -44,17 +44,21 @@ APP=$HEAD_DIR/bin/$CFG/net11.0-ios/$RID/SentenceStudio.Native.iOS.app
 ASIDE="${TMPDIR:-/tmp}/sstudio-stale-ios-outputs/$(date +%Y%m%d-%H%M%S)-$CFG-$RID"
 LOG="${TMPDIR:-/tmp}/sstudio-ios-build-$CFG-$RID.log"
 
-for stale in "$OBJ/R2R" "$OBJ/Microsoft.SwiftUI.Next.resources.zip"; do
+for stale in "$OBJ/R2R" "$OBJ/Microsoft.SwiftUI.resources.zip"; do
   if [ -e "$stale" ]; then
     mkdir -p "$ASIDE"
     mv "$stale" "$ASIDE/"
   fi
 done
-# An app built here before the app changed runtimes (this folder then went unused) would be
-# built into, and scripts/ios-phone.sh --no-build would install it. It goes aside whole.
-if [ -e "$APP/Frameworks/MicrosoftSwiftUIShim.framework" ]; then
+# An app built here on an earlier SwiftUI runtime (the 0.1.x bridge, or this one before its
+# rename) would be built into, keeping that runtime's framework beside the current one, and
+# scripts/ios-phone.sh --no-build would install it. It goes aside whole.
+if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1; then
   mkdir -p "$ASIDE"
   mv "$APP" "$ASIDE/"
+  # Its signing stamps go too: with them the libraries copied into the new folder stay
+  # unsigned, and the app is killed as it starts.
+  if [ -e "$OBJ/codesign" ]; then mv "$OBJ/codesign" "$ASIDE/"; fi
 fi
 [ -d "$ASIDE" ] && echo "moved stale outputs to $ASIDE"
 
@@ -111,20 +115,21 @@ else
 fi
 rm -f "$MARK"
 
-APP_SHIM="$APP/Frameworks/MicrosoftSwiftUINext.framework/MicrosoftSwiftUINext"
+APP_SHIM="$APP/Frameworks/MicrosoftSwiftUI.framework/MicrosoftSwiftUI"
 if [ "$SLICE" = simulator ]; then SLICE_DIR='*simulator*'; else SLICE_DIR='ios-arm64'; fi
-PKG_SHIM=$(find "$OBJ/Microsoft.SwiftUI.Next.resources.zip" -path "*/$SLICE_DIR/*" \
-  -name MicrosoftSwiftUINext -type f 2>/dev/null | head -1)
+PKG_SHIM=$(find "$OBJ/Microsoft.SwiftUI.resources.zip" -path "*/$SLICE_DIR/*" \
+  -name MicrosoftSwiftUI -type f 2>/dev/null | head -1)
 text_md5() { otool -arch arm64 -s __TEXT __text "$1" | tail -n +3 | md5; }
 if [ -n "$PKG_SHIM" ] && [ -f "$APP_SHIM" ] && [ "$(text_md5 "$APP_SHIM")" = "$(text_md5 "$PKG_SHIM")" ]; then
-  ok "SwiftUI Next runtime matches the package"
+  ok "Microsoft.SwiftUI runtime matches the package"
 else
-  fail "SwiftUI Next runtime in the app differs from the package (or one is missing)"
+  fail "Microsoft.SwiftUI runtime in the app differs from the package (or one is missing)"
 fi
-if [ -e "$APP/Microsoft.SwiftUI.dll" ] || [ -e "$APP/Frameworks/MicrosoftSwiftUIShim.framework" ]; then
-  fail "old SwiftUI runtime is present in the Next-only app"
+# Any other framework named like the package's is an earlier runtime.
+if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1; then
+  fail "an earlier SwiftUI runtime is present in the app"
 else
-  ok "no old SwiftUI runtime"
+  ok "no earlier SwiftUI runtime"
 fi
 
 if [ "$CFG" = Release ]; then

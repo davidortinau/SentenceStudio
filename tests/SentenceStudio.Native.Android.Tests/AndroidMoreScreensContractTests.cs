@@ -43,7 +43,12 @@ public sealed class AndroidMoreScreensContractTests
         var pages = Source("AndroidSliceShell.SettingsPages.Compose.cs");
         AssertInOrder(pages, "SettingsProfileRow(palette,", "\"native.settings.row.appearance\"",
             "\"native.settings.row.voice-quiz\"", "\"native.settings.row.learning-mode\"",
-            "\"native.settings.row.coach\"", "\"native.settings.row.about\"");
+            "\"native.settings.row.coach\"", "SyncNowRow(palette)", "\"native.settings.row.about\"");
+        // Settings' Sync now runs the monitor's sync and loads Study again after a confirmed one.
+        var syncNow = Source("AndroidSliceShell.SyncNow.cs");
+        Assert.Contains("monitor.SyncNowAsync(cancellationToken)", syncNow);
+        Assert.Contains("await dashboard.RefreshAsync(cancellationToken)", syncNow);
+        Assert.Contains("ResetSettingsSyncForAccountBoundary();", Source("AndroidSliceShell.Sam.cs"));
         // Sign out is at the bottom of Profile (Captain 2026-11-15), also when it cannot load;
         // only the Debug preview, which has no Profile, keeps its exit in the list.
         Assert.Equal(2, Source("AndroidSliceShell.Profile.Compose.cs")

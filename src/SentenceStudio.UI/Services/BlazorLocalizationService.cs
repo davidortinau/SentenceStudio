@@ -26,6 +26,15 @@ public class BlazorLocalizationService
 
     public string this[string key] => Get(key);
 
+    /// <summary>
+    /// A stored language name ("Korean") in the display language; a name the app does not list
+    /// is shown as stored. The stored value is never translated.
+    /// </summary>
+    public string LanguageName(string language)
+        => SentenceStudio.Contracts.Profiles.LearnerProfileOptions.LanguageNameKey(language) is { } key
+            ? Get(key)
+            : language;
+
     public string Get(string key)
         => SentenceStudio.LocalizationManager.Instance.GetString(key, _culture);
 

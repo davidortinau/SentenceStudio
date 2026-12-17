@@ -157,8 +157,7 @@ public sealed class NativeQuizSettings(
             && stored.UsePhotoPrompt == requested.UsePhotoPrompt
             && stored.HideChoicesUntilRevealed == requested.HideChoicesUntilRevealed
             && stored.HideChoicesRevealDelayMs == requested.HideChoicesRevealDelayMs
-            && stored.HideReferenceTranslationsUntilTapped
-                == requested.HideReferenceTranslationsUntilTapped
+            && stored.HideReferenceTranslationsUntilTapped == requested.HideReferenceTranslationsUntilTapped
             && stored.AutoAdvanceDurationMs == requested.AutoAdvanceDurationMs
             && stored.VoiceId == requested.VoiceId
             ? stored : stored with { ErrorKey = NativeText.SaveFailed };

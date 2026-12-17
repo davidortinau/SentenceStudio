@@ -95,7 +95,17 @@ public sealed partial class NativeDashboardPresenter(
         LoadCoreAsync(generateIfMissing: true, synchronize: false, cancellationToken);
 
     public Task<NativeDashboardState> RefreshAsync(CancellationToken cancellationToken = default) =>
-        LoadCoreAsync(generateIfMissing: true, synchronize: true, cancellationToken);
+        LoadCoreAsync(generateIfMissing: true, synchronize: true, cancellationToken,
+            keepLoadedBoard: true);
+
+    /// <summary>
+    /// Comes back to Study from an activity or the quiz: the same local read as
+    /// <see cref="LoadAsync"/> (no sync), but the board this owner already has loaded stays on
+    /// screen until the new read replaces it.
+    /// </summary>
+    public Task<NativeDashboardState> ReturnAsync(CancellationToken cancellationToken = default) =>
+        LoadCoreAsync(generateIfMissing: true, synchronize: false, cancellationToken,
+            keepLoadedBoard: true);
 
     /// <summary>
     /// Reads the Vocabulary counts again and nothing else (no plan, no sync): the learner comes
@@ -410,7 +420,8 @@ public sealed partial class NativeDashboardPresenter(
     }
 
     private async Task<NativeDashboardState> LoadCoreAsync(
-        bool generateIfMissing, bool synchronize, CancellationToken cancellationToken)
+        bool generateIfMissing, bool synchronize, CancellationToken cancellationToken,
+        bool keepLoadedBoard = false)
     {
         if (!TryCurrentUser(out var owner))
         {
@@ -421,10 +432,16 @@ public sealed partial class NativeDashboardPresenter(
         EnsureMode(owner);
         var pendingSync = State.Phase == NativePhase.Idle
             || State.HasPendingSync || pendingWrites.IsPending(owner);
-        SetState(new(NativePhase.Loading, HasPendingSync: pendingSync)
-        {
-            StatisticsLoading = true
-        }, owner);
+        // A return (from an activity or the quiz) or a refresh leaves the board this owner
+        // already has on screen until the new read replaces it. A first load, a load after a
+        // failure, and the learner's own Generate or language change show the loading state.
+        var keepBoard = keepLoadedBoard && _stateOwner == owner
+            && _state.Phase is NativePhase.Ready or NativePhase.Empty or NativePhase.PendingSync;
+        if (!keepBoard)
+            SetState(new(NativePhase.Loading, HasPendingSync: pendingSync)
+            {
+                StatisticsLoading = true
+            }, owner);
         try
         {
             var syncOutcome = NativeSyncOutcome.Unconfirmed;
@@ -495,7 +512,9 @@ public sealed partial class NativeDashboardPresenter(
             await LoadStudyDayAsync(lease.Database, owner, lease.DayStartUtc, cancellationToken);
             // Publish the statistics now: the source renders them as soon as they load,
             // while the plan (and its create-if-absent) is still loading.
-            SetState(new(NativePhase.Loading, HasPendingSync: pendingSync), owner);
+            SetState(keepBoard
+                ? _state with { VocabSummary = _vocabSummary, HasPendingSync = pendingSync }
+                : new(NativePhase.Loading, HasPendingSync: pendingSync), owner);
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
             // With both focuses on screen (the one not in use collapsed) the Self study choices

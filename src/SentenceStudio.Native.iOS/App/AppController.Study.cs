@@ -16,6 +16,8 @@ internal sealed partial class AppController
     private NativeQuizLaunch? _quizLaunch;
     private CancellationTokenSource? _autoAdvance;
     private CancellationTokenSource? _autoPlay;
+    // A sample sentence arrived while a command was running (ApplySentenceHintIfPending).
+    private bool _sentenceHintResultPending;
     private string? _autoPlayTurnId;
     private CancellationTokenSource? _choicesReveal;
     private string? _choicesRevealTurnId;
@@ -138,25 +140,12 @@ internal sealed partial class AppController
         });
     }
 
-    /// <summary>Source DashboardView Refresh: the toolbar shows a spinner while it runs.</summary>
-    internal bool IsDashboardRefreshing { get; private set; }
-
+    /// <summary>Loads Study again with a sync: the automatic reload after the app returns.</summary>
     internal void RefreshDashboard()
     {
         if (_disposed || IsBusy || _dashboard is null)
             return;
-        IsDashboardRefreshing = true;
-        Run(async () =>
-        {
-            try
-            {
-                Dashboard = await _dashboard.RefreshAsync(_lifetime.Token);
-            }
-            finally
-            {
-                IsDashboardRefreshing = false;
-            }
-        });
+        Run(async () => Dashboard = await _dashboard.RefreshAsync(_lifetime.Token));
     }
 
     /// <summary>Source CanRegeneratePlan: Today's Plan, ready, and not busy.</summary>
@@ -377,11 +366,62 @@ internal sealed partial class AppController
         _choicesRevealTurnId = null;
     }
 
-        internal void ToggleQuizSentenceHints()
+    internal void ToggleQuizSentenceHints()
     {
-        if (Quiz is not { CanShowSentenceHints: true })
+        if (_quiz is not { } quiz || Quiz is not { CanShowSentenceHints: true })
             return;
+        var wasWriting = Quiz.SentenceHintWriting;
         SetQuizOverlay(presenter => presenter.ToggleSentenceHints());
+        // The word has no stored sentence: one is written beside the quiz, not as a busy
+        // action, so the learner can answer meanwhile.
+        if (!wasWriting && Quiz is { SentenceHintWriting: true, TurnId: { } turn })
+            RunSentenceHintAsync(quiz, turn).Observe(error =>
+                _logger?.LogError(error, "NEXT_QUIZ sample sentence request failed."));
+    }
+
+    private async Task RunSentenceHintAsync(NativeQuizPresenter quiz, string turnId)
+    {
+        try
+        {
+            var state = await quiz.WriteSentenceHintAsync(turnId, _lifetime.Token);
+            if (_disposed || !ReferenceEquals(_quiz, quiz))
+                return;
+            if (IsBusy)
+            {
+                // The command running now may hand back a state from before this result.
+                _sentenceHintResultPending = true;
+                return;
+            }
+            if (!ReferenceEquals(quiz.State, state))
+                return;
+            Quiz = state;
+            Publish();
+        }
+        catch (OperationCanceledException) when (
+            _lifetime.IsCancellationRequested || _disposed || !ReferenceEquals(_quiz, quiz))
+        {
+        }
+    }
+
+    /// <summary>
+    /// After a command: the sample sentence that arrived while it ran, for the question still
+    /// on screen. Only the sentence fields are taken from the presenter.
+    /// </summary>
+    private void ApplySentenceHintIfPending()
+    {
+        if (!_sentenceHintResultPending)
+            return;
+        _sentenceHintResultPending = false;
+        if (_quiz?.State is not { } current || Quiz is not { } shown
+            || current.TurnId != shown.TurnId || current.Phase != shown.Phase)
+            return;
+        Quiz = shown with
+        {
+            SentenceHints = current.SentenceHints,
+            SentenceHintsExpanded = current.SentenceHintsExpanded,
+            SentenceHintWriting = current.SentenceHintWriting,
+            SentenceHintFailed = current.SentenceHintFailed,
+        };
     }
 
     internal void NextQuizTurn()

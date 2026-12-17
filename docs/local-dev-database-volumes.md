@@ -78,9 +78,9 @@ scripts/validate-local-db-volume.sh --runtime \
 The runtime check reads the expected volume from `LocalDb__DataVolume` or user-secrets when you do
 not pass `--expect-volume`, and it **fails on any `*.apphost-*-db-data` name** — an auto-named
 volume is by itself the signature of this bug. Set `PGPASSWORD` to enable `--expect-account`.
-Both modes are read-only: `docker inspect` and `SELECT` only.
+Both modes are read-only: `podman inspect` and `SELECT` only.
 
-Guard tests: `scripts/validate-local-db-volume.test.sh` (stubs `docker` and `dotnet`, safe to run
+Guard tests: `scripts/validate-local-db-volume.test.sh` (pins `CONTAINER_CLI` to a stub `docker` and stubs `dotnet`, safe to run
 while a stack is live).
 
 ## Agent and E2E runs must not touch the human's stack
@@ -165,7 +165,7 @@ export PGPASSWORD=$(dotnet user-secrets list --project src/SentenceStudio.AppHos
   | awk -F' = ' '/^Parameters:dbPassword/{print $2}')
 ```
 
-List candidate sources with `docker volume ls | grep sentencestudio`. Pick one deliberately; the
+List candidate sources with `podman volume ls | grep sentencestudio`. Pick one deliberately; the
 script never guesses, and no source volume name is committed to this repository.
 
 ## `LocalDb:DataVolume`
@@ -189,13 +189,13 @@ These are refusals, not warnings. The script exits non-zero and changes nothing:
   `--mode dump` for a logical copy from the running server.
 - `--mode dump` with nothing running on the source.
 
-On failure, a partially written destination is **left in place** and the exact `docker volume rm`
+On failure, a partially written destination is **left in place** and the exact `podman volume rm`
 command is printed. Removing a volume is always the operator's decision, never the script's.
 
 The source volume is only ever mounted read-only (`copy`) or read through a running server
 (`dump`). Nothing is dropped, truncated, deleted, or reset in either volume.
 
-Guard tests: `scripts/clone-local-db-volume.test.sh` — it stubs `docker`, so it is safe to run
+Guard tests: `scripts/clone-local-db-volume.test.sh` — it pins `CONTAINER_CLI` to a stub, so it is safe to run
 while a stack is live.
 
 ## Modes
@@ -255,8 +255,35 @@ restarts without being recreated. The validation script `scripts/validate-azurit
 enforces both the named volume and persistent lifetime statically.
 
 ```bash
-docker volume ls | grep azurite   # should show sentencestudio-local-azurite-data
+podman volume ls | grep azurite   # should show sentencestudio-local-azurite-data
 ```
+
+## Moving volumes from Docker Desktop to Podman
+
+Volumes do not move between runtimes: an AppHost started on Podman with a volume name that exists
+only in Docker Desktop gets a new, empty volume of that name. Before switching, copy each volume
+you keep (the database and `sentencestudio-local-azurite-data`), with nothing running on it and
+both runtimes up:
+
+```bash
+(
+  set -euo pipefail
+  V=<volume-name>
+  docker volume inspect "$V" >/dev/null || { echo "STOP: Docker has no volume $V"; exit 1; }
+  ! podman volume exists "$V" || { echo "STOP: Podman already has $V; nothing was copied"; exit 1; }
+  podman volume create "$V" >/dev/null
+  docker run --rm -v "$V":/from:ro alpine tar -C /from --numeric-owner -cf - . \
+    | podman run --rm -i -v "$V":/to alpine tar -C /to --numeric-owner -xpf - \
+    || { echo "FAILED: the copy did not finish; the partial Podman volume $V is left for you to inspect"; exit 1; }
+  echo "copied $V"
+)
+```
+
+It never writes into a volume Podman already has: a Podman volume of that name stops it before
+anything is copied, and the Docker volume is only read. The Docker copy stays as it was. Remove it, or Docker Desktop, only after the stack has run on the
+Podman copy and `scripts/validate-local-db-volume.sh --runtime --expect-account <email>` passes.
+Checked on 2026-12-16 with a scratch PostgreSQL 17 volume (Docker 29.9.3 to Podman 6.2.1): the
+table and its Korean text read back.
 
 ## Related
 

@@ -1,5 +1,5 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Auth;
 using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Profile;
@@ -158,7 +158,7 @@ internal sealed class ProfileComponent(AppController controller) : Component
         });
 
         var languages = NativeOnboardingOptions.NativeLanguages
-            .Select(language => new PickerOption { Value = language, Title = language }).ToArray();
+            .Select(language => new PickerOption { Value = language, Title = AppController.LanguageName(language) }).ToArray();
         sections.Add(new Section("native.profile.languages")
         {
             HeaderColorLight = AppColors.Text.Light,

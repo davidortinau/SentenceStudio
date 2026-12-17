@@ -1134,7 +1134,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Dashboard: empty vocab state</comment>
   </data>
   <data name="NativeDashboard_NumbersUnavailable" xml:space="preserve">
-    <value>Number mastery could not be loaded. Try refreshing.</value>
+    <value>Number mastery could not be loaded. Use Sync now in Settings to load it again.</value>
   </data>
   <data name="NativeDashboard_ActivityNotAvailable" xml:space="preserve">
     <value>This activity is not available yet.</value>
@@ -3583,6 +3583,14 @@ For example: {0} ...</value>
     <value>Current word</value>
     <comment>Badge text</comment>
   </data>
+  <data name="Vocabulary_DuplicatesFocusedBadge" xml:space="preserve">
+    <value>Focused</value>
+    <comment>Duplicate panel: badge on the group the learner came from</comment>
+  </data>
+  <data name="Vocabulary_DuplicatesNoMatches" xml:space="preserve">
+    <value>No duplicate records matched this scan.</value>
+    <comment>Duplicate panel: shown when the scan finds no groups</comment>
+  </data>
   <data name="Vocabulary_DuplicatesEdit" xml:space="preserve">
     <value>Edit</value>
     <comment>Button text</comment>
@@ -5400,6 +5408,14 @@ For example: {0} ...</value>
     <value>Sample sentences</value>
     <comment>Section heading for the sample-sentence hint panel on the vocab quiz</comment>
   </data>
+  <data name="VocabQuiz_SampleSentenceWriting" xml:space="preserve">
+    <value>Writing a sample sentence…</value>
+    <comment>Status shown on the vocab quiz while a sample sentence is generated for a word that has none</comment>
+  </data>
+  <data name="VocabQuiz_SampleSentenceFailed" xml:space="preserve">
+    <value>Couldn't write a sample sentence. Check your connection and try again.</value>
+    <comment>Error shown on the vocab quiz when a sample sentence could not be generated or saved</comment>
+  </data>
   <data name="Coach_Title" xml:space="preserve">
     <value>Sam</value>
     <comment>Coach: overlay workspace heading. The coach is a person named Sam. Localize the name itself (ko uses the affectionate short form of 'teacher'), do not translate it as the role noun 'coach'.</comment>
@@ -7067,7 +7083,7 @@ For example: {0} ...</value>
     <value>This version of the app can’t describe how Sam handled a verification issue with this answer.</value>
   </data>
   <data name="Native_SyncPending" xml:space="preserve">
-    <value>Sync is pending. Check your connection and refresh.</value>
+    <value>Sync is pending. Check your connection and try again.</value>
   </data>
   <data name="NativeNotice_SyncWaitingTitle" xml:space="preserve">
     <value>Changes waiting to sync</value>
@@ -7139,7 +7155,7 @@ For example: {0} ...</value>
     <value>Preview plan vocabulary</value>
   </data>
   <data name="NativeDashboard_VocabUnavailable" xml:space="preserve">
-    <value>Vocabulary statistics could not be loaded. Try refreshing.</value>
+    <value>Vocabulary statistics could not be loaded. Use Sync now in Settings to load them again.</value>
   </data>
   <data name="NativeVocabQuiz_UseInSentence" xml:space="preserve">
     <value>Use in a sentence</value>
@@ -7182,6 +7198,12 @@ For example: {0} ...</value>
   </data>
   <data name="NativeVocabQuiz_Language_Spanish" xml:space="preserve">
     <value>Spanish</value>
+  </data>
+  <data name="NativeVocabQuiz_Language_Japanese" xml:space="preserve">
+    <value>Japanese</value>
+  </data>
+  <data name="NativeVocabQuiz_Language_Chinese" xml:space="preserve">
+    <value>Chinese</value>
   </data>
   <data name="NativeVocabQuiz_Details_TotalAttempts" xml:space="preserve">
     <value>Total attempts</value>
@@ -7551,6 +7573,105 @@ For example: {0} ...</value>
   </data>
   <data name="Reading_FontSize" xml:space="preserve">
     <value>Font size</value>
+  </data>
+  <data name="Reading_AudioPreparing" xml:space="preserve">
+    <value>Preparing audio. You can read while it finishes.</value>
+  </data>
+  <data name="Reading_PreviousLine" xml:space="preserve">
+    <value>Previous line</value>
+  </data>
+  <data name="Reading_NextLine" xml:space="preserve">
+    <value>Next line</value>
+  </data>
+  <data name="Reading_ModeContinuous" xml:space="preserve">
+    <value>Continuous</value>
+  </data>
+  <data name="Reading_ModeLineByLine" xml:space="preserve">
+    <value>Line by line</value>
+  </data>
+  <data name="Reading_PlaybackMode" xml:space="preserve">
+    <value>Playback mode</value>
+  </data>
+  <data name="Reading_Translations" xml:space="preserve">
+    <value>Translations</value>
+  </data>
+  <data name="Reading_ShowTranslation" xml:space="preserve">
+    <value>Show translation</value>
+  </data>
+  <data name="Reading_HideTranslation" xml:space="preserve">
+    <value>Hide translation</value>
+  </data>
+  <data name="Reading_Translating" xml:space="preserve">
+    <value>Translating...</value>
+  </data>
+  <data name="Reading_LineTranslationUnavailable" xml:space="preserve">
+    <value>Translation unavailable</value>
+  </data>
+  <data name="Reading_TextSmaller" xml:space="preserve">
+    <value>Smaller text</value>
+  </data>
+  <data name="Reading_TextLarger" xml:space="preserve">
+    <value>Larger text</value>
+  </data>
+  <data name="Reading_PlayFromHere" xml:space="preserve">
+    <value>Play from here</value>
+  </data>
+  <data name="Reading_PanelHintDialogue" xml:space="preserve">
+    <value>Tap any word to see its meaning here. Tap a speaker's name to play from that line.</value>
+  </data>
+  <data name="Reading_PanelHintProse" xml:space="preserve">
+    <value>Tap any word to see its meaning here. Tap a paragraph's play mark to play from there.</value>
+  </data>
+  <data name="Reading_LookedUpThisSession" xml:space="preserve">
+    <value>Looked up this session</value>
+  </data>
+  <data name="Reading_NothingYet" xml:space="preserve">
+    <value>Nothing yet</value>
+  </data>
+  <data name="Reading_InThisText" xml:space="preserve">
+    <value>In this text</value>
+  </data>
+  <data name="Reading_HearIt" xml:space="preserve">
+    <value>Hear it</value>
+  </data>
+  <data name="Reading_CouldNotPlayWord" xml:space="preserve">
+    <value>Could not play the word.</value>
+  </data>
+  <data name="Reading_StageNew" xml:space="preserve">
+    <value>Yours · New</value>
+  </data>
+  <data name="Reading_StageLearning" xml:space="preserve">
+    <value>Yours · Learning</value>
+  </data>
+  <data name="Reading_StageKnown" xml:space="preserve">
+    <value>Yours · Known</value>
+  </data>
+  <data name="Reading_SceneCount" xml:space="preserve">
+    <value>{0} scenes</value>
+  </data>
+  <data name="Reading_SceneCountOne" xml:space="preserve">
+    <value>1 scene</value>
+  </data>
+  <data name="Reading_LineCount" xml:space="preserve">
+    <value>{0} lines</value>
+  </data>
+  <data name="Reading_LineCountOne" xml:space="preserve">
+    <value>1 line</value>
+  </data>
+  <data name="Reading_SentenceCount" xml:space="preserve">
+    <value>{0} sentences</value>
+  </data>
+  <data name="Reading_SentenceCountOne" xml:space="preserve">
+    <value>1 sentence</value>
+  </data>
+  <data name="Reading_YourWordCount" xml:space="preserve">
+    <value>{0} of your words</value>
+  </data>
+  <data name="Reading_YourWordCountOne" xml:space="preserve">
+    <value>1 of your words</value>
+  </data>
+  <data name="Reading_UnitPosition" xml:space="preserve">
+    <value>{0} of {1}</value>
   </data>
   <data name="NativeShadowing_Play" xml:space="preserve">
     <value>Play</value>
@@ -8647,5 +8768,56 @@ For example: {0} ...</value>
   </data>
   <data name="Study_UsedDaysAgo" xml:space="preserve">
     <value>{0} days ago</value>
+  </data>
+  <data name="Settings_LastSynced" xml:space="preserve">
+    <value>Last synced {0}</value>
+  </data>
+  <data name="Vocabulary_DuplicatesLoadingMore" xml:space="preserve">
+    <value>Loading more duplicate groups...</value>
+  </data>
+  <data name="Vocabulary_DuplicatesLoadMoreError" xml:space="preserve">
+    <value>Error loading more duplicate groups: {0}</value>
+  </data>
+  <data name="Vocabulary_DuplicatesMergingGroup" xml:space="preserve">
+    <value>Merging group: {0}...</value>
+  </data>
+  <data name="Vocabulary_DuplicatesMergedGroup" xml:space="preserve">
+    <value>Merged '{0}': kept 1, removed {1}</value>
+  </data>
+  <data name="Vocabulary_DuplicatesMergedToast" xml:space="preserve">
+    <value>Merged {0} duplicate record(s) for '{1}'.</value>
+  </data>
+  <data name="Vocabulary_DuplicatesMergeGroupError" xml:space="preserve">
+    <value>Error merging '{0}': {1}</value>
+  </data>
+  <data name="Vocabulary_LemmasProcessing" xml:space="preserve">
+    <value>Processing {0} words missing lemmas...</value>
+  </data>
+  <data name="Vocabulary_LemmasAllPresent" xml:space="preserve">
+    <value>All words already have lemmas.</value>
+  </data>
+  <data name="Vocabulary_LemmasBatch" xml:space="preserve">
+    <value>Processing batch {0} of {1}...</value>
+  </data>
+  <data name="Vocabulary_LemmasBatchError" xml:space="preserve">
+    <value>Batch error: {0}</value>
+  </data>
+  <data name="Vocabulary_LemmasComplete" xml:space="preserve">
+    <value>Lemma population complete: updated {0} of {1} words</value>
+  </data>
+  <data name="Vocabulary_OrphansFinding" xml:space="preserve">
+    <value>Finding orphaned words...</value>
+  </data>
+  <data name="Vocabulary_OrphansNone" xml:space="preserve">
+    <value>No orphaned words found.</value>
+  </data>
+  <data name="Vocabulary_OrphansAssigning" xml:space="preserve">
+    <value>Assigning {0} orphaned words...</value>
+  </data>
+  <data name="Vocabulary_OrphansAssigned" xml:space="preserve">
+    <value>Assigned {0} orphaned word(s) to '{1}'</value>
+  </data>
+  <data name="Vocabulary_OrphansAssignFailed" xml:space="preserve">
+    <value>Could not assign the orphaned words to '{0}'. They are still unassigned.</value>
   </data>
 </root>

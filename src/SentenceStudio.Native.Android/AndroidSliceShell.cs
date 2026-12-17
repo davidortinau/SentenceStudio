@@ -656,6 +656,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             if (_dashboard is not null)
                 await _dashboard.LoadAfterSignInAsync(cancellationToken);
             Post(RefreshSamAvailability);
+            // The owner's display language applies at sign-in and restore (issue 855).
+            await RefreshProfileSummaryAsync();
         }
         else if (state.Phase == NativePhase.Ready
             && state.Destination == NativeDestination.Onboarding)
@@ -674,7 +676,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         ApplyQuizState(state);
         if (state.Destination == NativeDestination.TodaysPlan
             && state.Phase == NativePhase.Ready && _dashboard is not null)
-            await _dashboard.LoadAsync(cancellationToken);
+            await _dashboard.ReturnAsync(cancellationToken);
     }
 
     private void ApplyQuizState(NativeQuizState state)

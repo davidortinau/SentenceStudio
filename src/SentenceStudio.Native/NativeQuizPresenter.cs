@@ -842,7 +842,9 @@ public sealed partial class NativeQuizPresenter(
                 && value.Destination == NativeDestination.VocabularyQuiz
                 && value.Phase is NativePhase.Ready or NativePhase.Feedback
                 && value.TurnId == _turnId && _turnIndex < _round.Count
-                && value.Overlay == NativeQuizOverlay.None && value.Sentence is null
+                && value.Overlay == NativeQuizOverlay.None && value.Sentence is null,
+            SentenceHintWriting = SentenceHintMarks(value, _sentenceHintWritingTurnId),
+            SentenceHintFailed = SentenceHintMarks(value, _sentenceHintFailedTurnId)
         };
         StateChanged?.Invoke(State);
         return State;

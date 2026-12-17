@@ -511,6 +511,37 @@ right). Like
 the reviewer's block and label, this is a convenience written with his login, not a guard: a
 session's App can edit a description or a label.
 
+## The runs gate
+
+Before the reviewer is asked (Captain, 2026-12-15): about 8% of the check's pull requests were
+recommended for merging on the reviewer's first read, and 34 of the 77 first "Fix first"
+reviews from 2026-11-28 on asked only for a run of the app that was missing or partial (iOS
+run when Android had changed too, Korean never set, the screen not reached).
+
+- **What a session records.** The session scripts write each screenshot of the app, and each
+  deliberate skip with its reason, to `session-runs.jsonl` in the worktree's git folder, with
+  the tree id of `src/` that was built (`scripts/session-src-tree.sh`).
+  `scripts/session-review.sh`, which a session runs before it pushes, adds its self-review
+  there: a fresh Claude (Opus, at most $3 and ten minutes, read-only tools, hooks off) reads
+  the change with the GitHub reviewer's rubric, taken from `.github/workflows/pr-review.md` on
+  main, and `docs/app-run-acceptance.md`.
+- **What the runner reads** (`runs_gate`, `scripts/admin-feedback-runs.py`). When a session or
+  a follow-up pass ends with `RESULT: pr`, and before the list, the proof and the end of the
+  session's processes, the runner reads the record, as the session's user, against the pull
+  request's head on GitHub. An entry counts only when its `src/` tree is the head's. A change
+  needs a run (or a skip) on each client `docs/app-run-acceptance.md` names for it, in Korean
+  on each when it changes `AppResources`, and any change under `src/` needs a self-review
+  with no must-fix item.
+- **Sent back once.** When something is missing, the same session is resumed
+  (`claude --resume`, its id from the usage record) with the list, at most 15 minutes
+  (`GATE_LIMIT`), its Docker and simulator still up and a follow-up pass's pull request still
+  a draft. Its usage is recorded as the stage `fix gate`, which does not count toward the
+  daily cap. Then the record is read again.
+- **Never held.** Whatever it shows then is the `RUNS:` line of the summary (`complete`,
+  `incomplete (<what>)`, `not needed` or `not checked (<why>)`, also in `history.log`) and a
+  paragraph in the runner's comment on the pull request, which the reviewer reads. The
+  reviewer is asked either way.
+
 ## The review
 
 A review agent on GitHub reads each pull request and recommends what to do with it:
@@ -879,8 +910,8 @@ A review agent on GitHub reads each pull request and recommends what to do with 
     an issue the triage filed, the runner itself reads the codes of the reports it names
     (`sam-show`, at most five) and hands them to the session as a file.
   - **The SwiftUI runtime.** The native iOS app draws through the package
-    `Microsoft.SwiftUI.Next`, pinned in `src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj`
-    and committed with the app in `lib/swiftui-next` (the feed that
+    `Microsoft.SwiftUI`, pinned in `src/SentenceStudio.Native.iOS/SentenceStudio.Native.iOS.csproj`
+    and committed with the app in `lib/swiftui` (the feed that
     `src/SentenceStudio.Native.iOS/NuGet.Config` names). A session's worktree therefore has it,
     and the runner gives it nothing more. Before each session `next_ready` checks that the
     pinned version is in that folder; when it is not, or nothing is pinned, the session still

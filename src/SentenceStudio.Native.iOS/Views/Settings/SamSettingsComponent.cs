@@ -1,5 +1,5 @@
 using System.Globalization;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.LearnerMemory;
 using SentenceStudio.Native.iOS.Styling;
 

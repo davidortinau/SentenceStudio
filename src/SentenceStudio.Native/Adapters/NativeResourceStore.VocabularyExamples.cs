@@ -109,8 +109,49 @@ public sealed partial class NativeResourceStore
             return NativeExampleSentenceStatus.Saved;
         });
 
-    public async Task<IReadOnlyList<NativeExampleSentenceDraft>> SuggestOwnedExamplesAsync(
+    public Task<IReadOnlyList<NativeExampleSentenceDraft>> SuggestOwnedExamplesAsync(
         string owner, string wordId, string targetLanguage, int count,
+        CancellationToken cancellationToken) =>
+        SuggestOwnedExamplesAsync(owner, wordId, targetLanguage, count, cefrLevel: null,
+            cancellationToken);
+
+    public async Task<VocabQuizSentenceHint> CreateOwnedQuizSentenceHintAsync(
+        string owner, string wordId, string targetLanguage, string? cefrLevel,
+        CancellationToken cancellationToken)
+    {
+        var drafts = await SuggestOwnedExamplesAsync(
+            owner, wordId, targetLanguage, count: 1, cefrLevel, cancellationToken);
+        if (drafts.Count == 0 || Cleaned(drafts[0]) is not { } clean)
+            throw new InvalidOperationException("The AI returned no usable sample sentence.");
+        ExampleSentence? saved = null;
+        var result = await WriteOwnedExampleAsync(owner, wordId, cancellationToken, (db, _) =>
+        {
+            var now = DateTime.UtcNow;
+            saved = new ExampleSentence
+            {
+                VocabularyWordId = wordId,
+                UserProfileId = owner,
+                TargetSentence = clean.TargetSentence,
+                NativeSentence = clean.NativeSentence,
+                Register = clean.Register,
+                DifficultyLevel = clean.DifficultyLevel,
+                Source = ExampleSentenceSource.AiGenerated,
+                // Not curated: the learner has not reviewed it.
+                Status = ExampleSentenceStatus.Suggested,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            db.ExampleSentences.Add(saved);
+            return NativeExampleSentenceStatus.Saved;
+        });
+        if (saved is null || result.Status is not (NativeExampleSentenceStatus.Saved
+                or NativeExampleSentenceStatus.SavedSyncUnconfirmed))
+            throw new InvalidOperationException("The sample sentence was not saved.");
+        return new VocabQuizSentenceHint(saved.Id, wordId, saved.TargetSentence);
+    }
+
+    private async Task<IReadOnlyList<NativeExampleSentenceDraft>> SuggestOwnedExamplesAsync(
+        string owner, string wordId, string targetLanguage, int count, string? cefrLevel,
         CancellationToken cancellationToken)
     {
         if (!IsActiveOwner(owner))
@@ -126,7 +167,7 @@ public sealed partial class NativeResourceStore
         var nativeLanguage = await OwnerNativeLanguageAsync(db, owner, cancellationToken);
         // The source's prompt, sent as the owner through the gateway (no key on the device).
         var prompt = VocabularyExampleGenerationService.BuildPrompt(
-            word, nativeLanguage, targetLanguage, count, SpeechRegister.Unspecified);
+            word, nativeLanguage, targetLanguage, count, SpeechRegister.Unspecified, cefrLevel);
         var reply = await gateway.SendPromptAsync<GeneratedExampleSentencesDto>(
             owner, prompt, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();

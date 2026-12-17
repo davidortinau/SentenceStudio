@@ -179,8 +179,10 @@ internal sealed partial class AndroidSliceShell
         if (prompt.IsTargetLanguagePrompt && state.CanShowSentenceHints
             && state.Phase is NativePhase.Ready or NativePhase.Feedback)
         {
-            toggles.Add(QuizToggleButton(Localize(state.SentenceHintsExpanded
-                    ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"),
+            toggles.Add(QuizToggleButton(Localize(state.SentenceHintWriting
+                    ? "VocabQuiz_SampleSentenceWriting"
+                    : state.SentenceHintsExpanded
+                        ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"),
                 "native.quiz.hints.toggle", ToggleQuizSentenceHints,
                 AndroidQuizTurnPolicy.CanToggleSentenceHints(state, Busy.Value)));
             toggleCount++;
@@ -276,11 +278,14 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>Source sample-sentence panel: target-language sentences only, on target-prompt turns.</summary>
-    private static ComposableNode? RenderSentenceHints(
+    private ComposableNode? RenderSentenceHints(
         NativeQuizState state, NativeQuizPrompt prompt, AndroidVisualPalette palette)
     {
-        if (!prompt.IsTargetLanguagePrompt || !state.SentenceHintsExpanded
-            || state.SentenceHints.IsDefaultOrEmpty)
+        if (!prompt.IsTargetLanguagePrompt)
+            return null;
+        if (state.SentenceHintFailed)
+            return RenderSentenceHintFailure(state, palette);
+        if (!state.SentenceHintsExpanded || state.SentenceHints.IsDefaultOrEmpty)
             return null;
         var label = Localize("VocabQuiz_SampleSentencesLabel");
         var heading = Body(label, palette,
@@ -300,6 +305,31 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.FillMaxWidth()
                 .Border(1, palette.Border, AndroidVisualTheme.ControlRadius)
                 .TestTag("native.quiz.hints.panel"),
+            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Color = palette.Elevated,
+        };
+        panel.Add(content);
+        return panel;
+    }
+
+    /// <summary>The word's sample sentence could not be written: the reason and Retry.</summary>
+    private ComposableNode RenderSentenceHintFailure(
+        NativeQuizState state, AndroidVisualPalette palette)
+    {
+        var content = new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier = Modifier.FillMaxWidth().Padding(12),
+        };
+        content.Add(Body(Localize("VocabQuiz_SampleSentenceFailed"), palette,
+            modifier: Modifier.FillMaxWidth().TestTag("native.quiz.hints.failed.text")));
+        content.Add(QuizToggleButton(Localize("Common_Retry"), "native.quiz.hints.retry",
+            ToggleQuizSentenceHints,
+            AndroidQuizTurnPolicy.CanToggleSentenceHints(state, Busy.Value)));
+        var panel = new Surface
+        {
+            Modifier = Modifier.FillMaxWidth()
+                .Border(1, palette.Border, AndroidVisualTheme.ControlRadius)
+                .TestTag("native.quiz.hints.failed"),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             Color = palette.Elevated,
         };

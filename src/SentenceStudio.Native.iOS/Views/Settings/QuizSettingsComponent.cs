@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Microsoft.SwiftUI.Next;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Views.Settings;
@@ -175,7 +175,6 @@ internal sealed class QuizSettingsComponent(
                     },
                 ],
             });
-        // Source Settings.razor: the word editor's reference sentences (issue 782).
         voice.Add(Switch("hide-reference-translations", "Settings_HideReferenceTranslations",
             quiz.HideReferenceTranslations,
             value => draft => draft with { HideReferenceTranslations = value }));

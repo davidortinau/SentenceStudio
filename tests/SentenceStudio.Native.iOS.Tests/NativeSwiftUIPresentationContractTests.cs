@@ -12,10 +12,10 @@ public sealed class NativeSwiftUIPresentationContractTests
         var controller = Source("App/AppController.cs");
         var manifest = Source("Info.plist");
 
-        Assert.Contains("NextApplication.Run(root, controller.OnScenePhaseChanged)", program);
+        Assert.Contains("SwiftUIApplication.Run(root, controller.OnScenePhaseChanged)", program);
         Assert.Contains("DispatchQueue.MainQueue.DispatchAsync(controller.Start)", program);
         Assert.Contains("new AppRootComponent(controller)", program);
-        Assert.Contains("Style.Root(Content(), _controller.ChangeViewportWidth)", scene);
+        Assert.Contains("Style.Root(Content(), _controller.ChangeViewportSize)", scene);
         Assert.Contains("VStack Content() => new(\"native.app.root\")", scene);
         Assert.Contains("NativeServices.Create()", controller);
         Assert.Contains("await _auth.RestoreAsync(_lifetime.Token)", controller);

@@ -408,7 +408,7 @@ public sealed partial class NativeQuizPresenter
                     ? word.MnemonicImageUri : null)
         {
             SentenceHints = _sentenceHintsExpanded ? hints : [],
-            CanShowSentenceHints = !hints.IsDefaultOrEmpty,
+            CanShowSentenceHints = VocabQuizSentenceHintPolicy.ShouldShowButton(_promptUsesNative),
             SentenceHintsExpanded = _sentenceHintsExpanded,
             CanPlayAnswerAudio = _answerAudioAvailable,
             HeardAnswerChoiceIndices =

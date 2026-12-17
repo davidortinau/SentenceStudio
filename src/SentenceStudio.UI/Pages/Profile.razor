@@ -42,7 +42,7 @@ else
             <select class="form-select form-control-ss" @bind="nativeLanguage">
                 @foreach (var lang in languages)
                 {
-                    <option value="@lang">@lang</option>
+                    <option value="@lang">@Localize.LanguageName(lang)</option>
                 }
             </select>
         </div>
@@ -52,7 +52,7 @@ else
             <select class="form-select form-control-ss" @bind="targetLanguage">
                 @foreach (var lang in languages)
                 {
-                    <option value="@lang">@lang</option>
+                    <option value="@lang">@Localize.LanguageName(lang)</option>
                 }
             </select>
         </div>

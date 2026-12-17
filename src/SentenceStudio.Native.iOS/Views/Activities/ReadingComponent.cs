@@ -1,22 +1,51 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.SwiftUI.Next.Elements;
+using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
 
 namespace SentenceStudio.Native.iOS.Views.Activities;
 
-// The Reading page. Texts and automation IDs match the old head's ReadingScreen.
-// The passage wraps in one Flow on a Scroll and the transport footer is pinned in a BottomInset,
-// as in the source. Waits for Next runtime (each part has an interim form here):
-// - the viewport width for the wide-screen font size slider (not shown, as on a phone).
-internal sealed class ReadingComponent : Component, IActivityPage
+/// <summary>
+/// The Reading page. The header, the passage and the player share one column; the word panel is
+/// a second column at regular width and a sheet sized to its content at compact width.
+/// ReadingComponent.Passage.cs draws the blocks, ReadingComponent.WordPanel.cs the panel.
+/// </summary>
+internal sealed partial class ReadingComponent : Component, IActivityPage
 {
-    private static readonly char[] Whitespace = [' ', '\t', '\n', '\r', '\u00A0', '\u3000'];
+    /// <summary>Above this many tokens the blocks are drawn as they scroll in.</summary>
+    private const int LazyTokenCount = 1500;
+    private const double TouchTarget = LayoutMetrics.MinimumTouchHeight;
+    /// <summary>A system bordered button pads its label 7 points above and below.</summary>
+    private const double BorderedLabelHeight = TouchTarget - 14;
+    /// <summary>And 12 points on each side (measured: an 11.5-point symbol gave a 35.5-point button).</summary>
+    private const double BorderedLabelWidth = TouchTarget - 24;
+    /// <summary>The longest comfortable line of the text column.</summary>
+    private const double ColumnMaxWidth = 760;
+    private const double PanelWidth = 300;
+    // The window from which the panel is beside the text. An opened foldable iPhone on its side
+    // is 951 by 669; upright it is 669 wide and reads full page with the sheet. A phone with no
+    // open hinge is at most 440 tall on its side, and a split arrangement shows only its primary
+    // part there, so it keeps the sheet too.
+    private const double SideBySideMinWidth = 700;
+    private const double SideBySidePhoneMinHeight = 500;
+    // The text's share of a side-by-side arrangement: the least, the preferred and the greatest.
+    private const double TextMinShare = 0.5;
+    private const double TextShare = 0.6;
+    private const double TextMaxShare = 0.7;
+
     private readonly ActivityHost _host;
     private readonly NativeReadingPresenter _presenter;
     private NativeReadingState _state = new(NativePhase.Loading);
     private long _toastClosedId;
+    private double _sheetHeight;
+    private double _playerHeight;
+    // The person is scrolling on through the text: the player is only its play button.
+    private bool _playerCollapsed;
+    private double _columnHeight;
+    private string _scrollTarget = string.Empty;
+    private int _followedUnit = -1;
+    private int _followedToken = -1;
 
     internal ReadingComponent(ActivityHost host)
     {
@@ -36,6 +65,9 @@ internal sealed class ReadingComponent : Component, IActivityPage
         _state = await _presenter.ExitAsync(cancellationToken);
 
     private static string Text(string key) => AppController.Text(key);
+
+    private static string Count(int count, string oneKey, string manyKey) => count == 1
+        ? Text(oneKey) : string.Format(CultureInfo.CurrentCulture, Text(manyKey), count);
 
     private void OnStateChanged(NativeReadingState state)
     {
@@ -58,7 +90,7 @@ internal sealed class ReadingComponent : Component, IActivityPage
         }
         catch (Exception ex)
         {
-            _host.Logger?.LogError(ex, "Next Reading action failed.");
+            _host.Logger?.LogError(ex, "Reading action failed.");
             _state = _state with { Notice = NativeMessage.Error(NativeText.UnexpectedError) };
         }
         _host.Publish();
@@ -68,82 +100,20 @@ internal sealed class ReadingComponent : Component, IActivityPage
     {
         var state = _state;
         var style = _host.Style();
-        var items = new List<Element>();
-        switch (state.Phase)
-        {
-            case NativePhase.Idle:
-            case NativePhase.Loading:
-                items.Add(new Progress(NativeReadingAccess.Loading) { Title = string.Empty,
-                    AccessibilityText = Text(NativeReadingText.LoadingPassage) });
-                items.Add(style.Text("native.reading.loading.text", Text(NativeReadingText.LoadingPassage),
-                    TextRole.Body1, AppTextTone.Secondary));
-                break;
-            case NativePhase.Ready:
-                if (state.ResourceTitle is { Length: > 0 } title)
-                    items.Add(style.Text(NativeReadingAccess.Title, title, TextRole.Title2, heading: true));
-                // Source: errors and warnings are inline banners; success and info are the toast.
-                if (ActivityParts.Banners("native.message.banner", NativeReadingAccess.Notice,
-                        NativeMessages.Banners(state.Notice), style) is { } banner)
-                    items.Add(banner);
-                if (AudioStatus(state, style) is { } audio)
-                    items.Add(audio);
-                items.Add(Passage(state, style));
-                break;
-            default:
-                // Error, Empty and Blocked offer only Go Back (source error/empty states).
-                var empty = state.Phase == NativePhase.Empty;
-                if (!empty)
-                    items.Add(AppStyle.Glyph("native.reading.warning", "exclamationmark.triangle", AppColors.Warning, imageScale: AppStyle.SourceImageScale));
-                items.Add(style.Text(empty ? NativeReadingAccess.Empty : NativeReadingAccess.Error,
-                    Text(state.ErrorKey ?? NativeReadingText.NoContent), TextRole.Body1, AppTextTone.Secondary));
-                items.Add(style.Button(NativeReadingAccess.GoBack, Text(NativeReadingText.GoBack), _host.Exit,
-                    AppButtonRole.Secondary));
-                break;
-        }
-        var scroll = new Scroll(NativeReadingAccess.Screen)
-        {
-            TitleDisplayMode = "inline",
-            TabBarHidden = true,
-            Title = Text(NativeReadingText.Title),
-            Padding = 0,
-            // Source: the current sentence scrolls into view (block: center), animated.
-            ScrollTarget = state.Phase == NativePhase.Ready ? state.CurrentSentenceAnchorId ?? string.Empty : string.Empty,
-            ScrollAnchor = "center",
-            ScrollAnimated = true,
-            BackgroundLight = AppColors.Page.Light,
-            BackgroundDark = AppColors.Page.Dark,
-            Children = [new Surface("native.reading.content")
-            {
-                Spacing = LayoutMetrics.PageGap,
-                FlexibleWidth = true,
-                PaddingTop = 16,
-                PaddingLeading = LayoutMetrics.PhoneGutter,
-                PaddingTrailing = LayoutMetrics.PhoneGutter,
-                PaddingBottom = 16,
-                Children = [.. items],
-            }],
-        };
-        // Source: Views.BottomInset(scroll, Footer) once the passage has sentences. The root stays
-        // the same BottomInset on every path; only then is the footer pinned.
-        var footer = state.Phase == NativePhase.Ready && state.SentenceCount > 0;
-        var page = new AppBottomInset("native.reading.inset")
-        {
-            Spacing = 0,
-            // Source returns style.Page(scroll) without the footer, so only the footer path shows Track.
-            BackgroundLight = footer ? AppColors.Track.Light : AppColors.Page.Light,
-            BackgroundDark = footer ? AppColors.Track.Dark : AppColors.Page.Dark,
-            Children = footer ? [scroll, Footer(state)] : [scroll],
-        };
+        var ready = state.Phase == NativePhase.Ready;
+        // The window's own width, not the size class: no split view is on screen here to report
+        // one, and the width follows a fold, a rotation and a resized iPad window.
+        var regular = style.ViewportWidth >= SideBySideMinWidth
+            && (!NativeDeviceIdiom.IsPhone || style.ViewportHeight >= SideBySidePhoneMinHeight);
+        var page = ready ? WithToolbar(Reader(state, style, regular), state) : Status(state, style);
         var toast = NativeMessages.LatestToast(state.Notice) is { } latest && latest.Id > _toastClosedId
             ? latest : null;
-        // Source offcanvas-bottom: the word sheet at 0.45 of the height; a swipe down closes it.
-        // One detent, so the source sheet showed no drag indicator.
         return new Sheet("native.reading.sheet")
         {
-            Destination = state.Phase == NativePhase.Ready && state.WordPanel is { } panel
-                ? WordPanel(panel, style) : null,
-            Detents = "fraction:0.45",
-            DragIndicator = "hidden",
+            Destination = ready && !regular && state.WordPanel is { } panel ? WordSheet(panel, state, style) : null,
+            // The sheet is as tall as its content, measured once it is drawn.
+            Detents = FormattableString.Invariant($"height:{(_sheetHeight > 0 ? _sheetHeight : 280)}"),
+            DragIndicator = "visible",
             Dismissed = reason =>
             {
                 if (!DismissReason.ByApp(reason) && _state.WordPanel is not null)
@@ -159,362 +129,467 @@ internal sealed class ReadingComponent : Component, IActivityPage
         };
     }
 
-    // Source AudioStatus: Body2 secondary text; while generating, the .audio-gen-banner (spinner,
-    // status and a 4-point determinate bar) on a primary tint at the theme radius.
-    private static Element? AudioStatus(NativeReadingState state, AppStyle style)
+    /// <summary>Loading, and the states that offer only Go Back.</summary>
+    private Element Status(NativeReadingState state, AppStyle style)
     {
-        if (state.AudioStatusKey is not { } key)
-            return null;
-        var message = state.AudioStatusDetail is { } detail
-            ? string.Format(CultureInfo.CurrentCulture, Text(key), detail) : Text(key);
-        if (!state.IsGeneratingAudio)
-            return style.Text(NativeReadingAccess.AudioStatus, message, TextRole.Body2, AppTextTone.Secondary);
-        var appearance = style.Appearance;
-        var rows = new List<Element> { style.Text(NativeReadingAccess.AudioStatus, message, TextRole.Body2) };
-        if (state.AudioProgress > 0)
-            // Source ReadingScreen.cs:209: a 4 pt bar.
-            rows.Add(AppStyle.Bar("native.reading.audio.progress", state.AudioProgress, 1, 4,
-                completion: false, message));
-        var fill = Mix(appearance.Primary, appearance.BodyBackground, 0.1);
-        var border = Mix(appearance.Primary, appearance.BodyBackground, 0.3);
-        return new Surface(NativeReadingAccess.AudioBanner)
+        var items = new List<Element>();
+        if (state.Phase is NativePhase.Idle or NativePhase.Loading)
         {
-            Axis = "horizontal",
-            Spacing = 12,
-            FlexibleWidth = true,
-            PaddingTop = 12,
-            PaddingBottom = 12,
-            PaddingLeading = 16,
-            PaddingTrailing = 16,
-            CornerRadius = appearance.BootstrapRadius,
-            FillLight = fill.Light,
-            FillDark = fill.Dark,
-            BorderLight = border.Light,
-            BorderDark = border.Dark,
-            BorderWidth = 1,
-            Children =
-            [
-                new Progress("native.reading.audio.spinner") { Title = string.Empty, AccessibilityText = message },
-                new Surface("native.reading.audio.rows") { Spacing = 4, FlexibleWidth = true, Children = [.. rows] },
-            ],
-        };
-    }
-
-    // Source footer: icon-only Previous, Play/Pause on the primary fill and Next, the counter,
-    // the time (trailing) and the speed menu, padded 8 and the gutter on the secondary surface
-    // under a divider.
-    private Surface Footer(NativeReadingState state)
-    {
-        var style = _host.Style();
-        var play = Text(state.IsPlaying ? NativeReadingText.Pause : NativeReadingText.Play);
-        var row = new List<Element>
+            items.Add(new Progress(NativeReadingAccess.Loading) { Title = string.Empty,
+                AccessibilityText = Text(NativeReadingText.LoadingPassage) });
+            items.Add(style.Text("native.reading.loading.text", Text(NativeReadingText.LoadingPassage),
+                TextRole.Body1, AppTextTone.Secondary));
+        }
+        else
         {
-            Icon("backward.end.fill", NativeReadingText.PreviousSentence, NativeReadingAccess.Previous,
-                () => Fire(_presenter.PreviousSentenceAsync), state.CanNavigate),
-            style.Button(NativeReadingAccess.PlayPause, string.Empty, () => Fire(_presenter.TogglePlaybackAsync),
-                enabled: state.CanTogglePlayback, symbol: state.IsPlaying ? "pause.fill" : "play.fill",
-                compact: true, accessibilityText: play, imageScale: AppStyle.SourceImageScale,
-                verticalPadding: 6, minHeight: 0),
-            Icon("forward.end.fill", NativeReadingText.NextSentence, NativeReadingAccess.Next,
-                () => Fire(_presenter.NextSentenceAsync), state.CanNavigate),
-            new Surface("native.reading.counter.frame")
-            {
-                FixedWidth = true,
-                Children = [style.Text(NativeReadingAccess.SentenceCounter, state.SentenceCounter,
-                    TextRole.Caption1, AppTextTone.Secondary, lineLimit: 1)],
-            },
-            new Surface("native.reading.time.frame")
-            {
-                FlexibleWidth = true,
-                FrameAlignment = "trailing",
-                Children = state.IsAudioLoaded
-                    ? [style.Text(NativeReadingAccess.Time, state.TimeDisplay, TextRole.Caption1,
-                        AppTextTone.Secondary, lineLimit: 1)]
-                    : [],
-            },
-            new Picker(NativeReadingAccess.Speed)
-            {
-                SystemFont = true,
-                Style = "menu",
-                FixedWidth = true,
-                Title = Text(NativeReadingText.PlaybackSpeed),
-                Options = [.. NativeReadingPresenter.PlaybackSpeeds.Select(speed => new PickerOption
-                {
-                    Value = SpeedValue(speed),
-                    Title = speed.ToString("0.0#", CultureInfo.CurrentCulture) + "\u00d7",
-                })],
-                Selection = SpeedValue(NativeReadingPresenter.PlaybackSpeeds.Contains(state.PlaybackSpeed)
-                    ? state.PlaybackSpeed : 1.0f),
-                Changed = value =>
-                {
-                    if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var speed)
-                        && speed != _state.PlaybackSpeed)
-                        Fire(token => _presenter.SetPlaybackSpeedAsync(speed, token));
-                },
-            },
-        };
-        return new Surface(NativeReadingAccess.Footer)
+            var empty = state.Phase == NativePhase.Empty;
+            if (!empty)
+                items.Add(AppStyle.Glyph("native.reading.warning", "exclamationmark.triangle", AppColors.Warning,
+                    imageScale: AppStyle.SourceImageScale));
+            items.Add(style.Text(empty ? NativeReadingAccess.Empty : NativeReadingAccess.Error,
+                Text(state.ErrorKey ?? NativeReadingText.NoContent), TextRole.Body1, AppTextTone.Secondary));
+            items.Add(style.Button(NativeReadingAccess.GoBack, Text(NativeReadingText.GoBack), _host.Exit,
+                AppButtonRole.Secondary));
+        }
+        return new Scroll(NativeReadingAccess.Screen)
         {
-            FlexibleWidth = true,
-            Children =
-            [
-                // Source Views.Divider(): the system divider colour.
-                new Divider("native.reading.footer.divider"),
-                new Surface("native.reading.footer.row")
-                {
-                    Axis = "horizontal",
-                    Spacing = 4,
-                    FlexibleWidth = true,
-                    PaddingTop = 8,
-                    PaddingBottom = 8,
-                    PaddingLeading = LayoutMetrics.PhoneGutter,
-                    PaddingTrailing = LayoutMetrics.PhoneGutter,
-                    Children = [.. row],
-                },
-            ],
-        };
-    }
-
-    // Source Icon: a plain button with the symbol padded 6 and the label for VoiceOver.
-    private ActionButton Icon(string symbol, string labelKey, string id, Action action, bool enabled) => new(id)
-    {
-        Style = "plain",
-        IsEnabled = enabled,
-        AccessibilityText = Text(labelKey),
-        Action = action,
-        PaddingTop = 6,
-        PaddingBottom = 6,
-        PaddingLeading = 6,
-        PaddingTrailing = 6,
-        Children = [new AppSymbol(id + ".symbol") { Name = symbol, ImageScale = AppStyle.SourceImageScale }],
-    };
-
-    private static string SpeedValue(float speed) => speed.ToString("0.0#", CultureInfo.InvariantCulture);
-
-    // Source RenderSheet: the word (Title2 heading) and a close icon, the definition (Body1) or
-    // "Looking up", then the "In your vocab" badge, "Saving" or "Remember this word".
-    private Element WordPanel(NativeReadingWordPanel panel, AppStyle style)
-    {
-        var appearance = style.Appearance;
-        var rows = new List<Element>
-        {
-            new HStack("native.reading.word.header")
-            {
-                Children =
-                [
-                    style.Text(NativeReadingAccess.WordPanelWord, panel.Word, TextRole.Title2, heading: true),
-                    new Spacer("native.reading.word.header.gap"),
-                    new ActionButton(NativeReadingAccess.WordPanelClose)
-                    {
-                        Style = "plain",
-                        AccessibilityText = Text(NativeReadingText.Close),
-                        Action = () => Fire(_presenter.CloseWordPanelAsync),
-                        PaddingTop = 8,
-                        PaddingBottom = 8,
-                        PaddingLeading = 8,
-                        PaddingTrailing = 8,
-                        Children = [new AppSymbol(NativeReadingAccess.WordPanelClose + ".symbol") { Name = "xmark", ImageScale = AppStyle.SourceImageScale }],
-                    },
-                ],
-            },
-        };
-        if (panel.IsTranslating)
-            rows.Add(new Surface(NativeReadingAccess.WordPanelLookingUp)
-            {
-                Axis = "horizontal",
-                Spacing = 8,
-                Children =
-                [
-                    new Progress("native.reading.word.looking.spinner")
-                    {
-                        Title = string.Empty,
-                        AccessibilityText = Text(NativeReadingText.LookingUp),
-                    },
-                    style.Text("native.reading.word.looking.text", Text(NativeReadingText.LookingUp),
-                        TextRole.Body2, AppTextTone.Secondary),
-                ],
-            });
-        else if (!string.IsNullOrEmpty(panel.Definition))
-            rows.Add(style.Text(NativeReadingAccess.WordPanelDefinition,
-                panel.Definition == NativeReadingPresenter.TranslationUnavailableMarker
-                    ? Text(NativeReadingText.TranslationUnavailable) : panel.Definition,
-                TextRole.Body1));
-        if (panel.IsInVocabulary)
-            rows.Add(new Surface(NativeReadingAccess.WordPanelInVocabulary)
-            {
-                Axis = "horizontal",
-                Spacing = 4,
-                PaddingTop = 4,
-                PaddingBottom = 4,
-                PaddingLeading = 8,
-                PaddingTrailing = 8,
-                CornerRadius = appearance.BootstrapRadius,
-                FillLight = AppColors.Success.Light,
-                FillDark = AppColors.Success.Dark,
-                AccessibilityText = Text(NativeReadingText.InYourVocab),
-                Children =
-                [
-                    new AppSymbol("native.reading.word.vocab.symbol")
-                    {
-                        Name = "checkmark.circle",
-                        ColorLight = "#FFFFFF",
-                        ColorDark = "#FFFFFF",
-                        ImageScale = AppStyle.SourceImageScale,
-                    },
-                    style.Text("native.reading.word.vocab.text", Text(NativeReadingText.InYourVocab),
-                        TextRole.Badge, color: new ColorPair("#FFFFFF", "#FFFFFF")),
-                ],
-            });
-        else if (panel.IsSaving)
-            rows.Add(new Surface(NativeReadingAccess.WordPanelSaving)
-            {
-                Axis = "horizontal",
-                Spacing = 8,
-                Children =
-                [
-                    new Progress("native.reading.word.saving.spinner")
-                    {
-                        Title = string.Empty,
-                        AccessibilityText = Text(NativeReadingText.Saving),
-                    },
-                    style.Text("native.reading.word.saving.text", Text(NativeReadingText.Saving), TextRole.Body2),
-                ],
-            });
-        else if (panel.CanSave)
-            rows.Add(style.Button(NativeReadingAccess.WordPanelSave, Text(NativeReadingText.RememberThisWord),
-                () => Fire(_presenter.SaveWordAsync)));
-        return new Scroll(NativeReadingAccess.WordPanel)
-        {
+            TitleDisplayMode = "inline",
+            TabBarHidden = true,
+            Title = Text(NativeReadingText.Title),
             Padding = 0,
             BackgroundLight = AppColors.Page.Light,
             BackgroundDark = AppColors.Page.Dark,
-            Children = [new Surface("native.reading.word.rows")
+            Children = [new Surface("native.reading.content")
             {
-                Spacing = 8,
+                Spacing = LayoutMetrics.PageGap,
                 FlexibleWidth = true,
                 PaddingTop = 16,
-                PaddingBottom = 16,
                 PaddingLeading = LayoutMetrics.PhoneGutter,
                 PaddingTrailing = LayoutMetrics.PhoneGutter,
-                Children = [.. rows],
+                PaddingBottom = 16,
+                Children = [.. items],
             }],
         };
     }
 
-    // Source InteractiveText: every token in reading order in one wrapping group with no gap.
-    // Each word button carries the punctuation after it and a trailing gap for a following
-    // space; punctuation before a word (an opening quote) leads it.
-    private Element Passage(NativeReadingState state, AppStyle style)
+    private Element Reader(NativeReadingState state, AppStyle style, bool regular)
     {
-        var pendingLead = string.Empty;
-        var chunks = new List<(NativeReadingToken? Word, string Text, bool Space)>();
-        foreach (var sentence in state.Sentences)
+        var gutter = LayoutMetrics.PageGutter(style.ViewportWidth);
+        var lazy = state.Sentences.Sum(sentence => sentence.Tokens.Length) > LazyTokenCount;
+        var sheetShown = !regular && state.WordPanel is not null;
+        Follow(state, sheetShown, lazy);
+        // The title and the notices scroll away with the text; the text runs under the bar.
+        var items = new List<Element> { Header(state, style, regular, gutter) };
+        // Errors and warnings are banners under the title; success and info are the toast.
+        if (ActivityParts.Banners("native.message.banner", NativeReadingAccess.Notice,
+                NativeMessages.Banners(state.Notice), style) is { } banner)
+            items.Add(banner.Padding(new EdgeInsets(0, gutter, 8, gutter)));
+        items.AddRange(Blocks(state, style, gutter));
+        // The player sits over the bottom of the text, which scrolls behind it; the text's
+        // safe area ends at the player's top, so its last line can still be scrolled above it.
+        var bottom = new List<Element>();
+        // The sheet covers the bottom of the screen: the text's safe area ends at the sheet's top
+        // edge while it is up, so a word scrolled to the middle is in view above it.
+        if (sheetShown && _sheetHeight > _playerHeight)
         {
-            foreach (var token in sentence.Tokens)
-            {
-                if (token.IsWord)
-                {
-                    chunks.Add((token, pendingLead + token.Text, false));
-                    pendingLead = string.Empty;
-                    continue;
-                }
-                var rest = token.Text;
-                if (rest.Length > 0 && chunks.Count > 0 && !chunks[^1].Space && pendingLead.Length == 0
-                    && !char.IsWhiteSpace(rest[0]))
-                {
-                    var split = rest.IndexOfAny(Whitespace);
-                    var attached = split < 0 ? rest : rest[..split];
-                    chunks[^1] = (chunks[^1].Word, chunks[^1].Text + attached, false);
-                    rest = split < 0 ? string.Empty : rest[split..];
-                }
-                if (rest.IndexOfAny(Whitespace) >= 0 && chunks.Count > 0 && pendingLead.Length == 0)
-                    chunks[^1] = (chunks[^1].Word, chunks[^1].Text, true);
-                pendingLead += string.Concat(rest.Where(character => !char.IsWhiteSpace(character)));
-            }
-            // Source .sentence { margin-right: 0.25em }.
-            if (chunks.Count > 0)
-                chunks[^1] = (chunks[^1].Word, chunks[^1].Text, true);
+            // At most half the screen, so a tall sheet (large text) leaves some of the passage.
+            var reserve = _sheetHeight - _playerHeight;
+            if (_columnHeight > 0)
+                reserve = Math.Min(reserve, _columnHeight / 2);
+            bottom.Add(new Spacer("native.reading.sheet.reserve").Frame(height: reserve));
         }
-        if (pendingLead.Length > 0)
-            chunks.Add((null, pendingLead, false));
-        if (chunks.Count == 0)
-            return style.Text(NativeReadingAccess.Passage, Text(NativeReadingText.NoContent), TextRole.Body1);
-
-        var appearance = style.Appearance;
-        var size = (double)state.FontSize;
-        var selected = Mix(appearance.Primary, appearance.BodyBackground, 0.1);
-        var speech = state.PassageLanguageTag ?? string.Empty;
-        var words = new List<Element>(chunks.Count);
-        var index = 0;
-        foreach (var (word, label, space) in chunks)
+        bottom.Add(Player(state, style, gutter, regular));
+        Element primary = new Scroll(NativeReadingAccess.Screen)
         {
-            var key = word?.AccessibilityId ?? $"native.reading.trail.{index}";
-            index++;
-            var vocabulary = word?.IsVocabulary == true;
-            var weight = vocabulary ? 600 : 400;
-            var color = vocabulary ? appearance.Primary : appearance.Text;
-            var current = word is not null && word.SentenceIndex == state.CurrentSentenceIndex;
-            // .sentence--selected tints the whole sentence, gaps included.
-            var wrapper = new Surface(key + ".wrap")
+            TitleDisplayMode = "inline",
+            TabBarHidden = true,
+            // The text's own title is the first thing in the content, so it scrolls away.
+            Title = string.Empty,
+            Padding = 0,
+            Spacing = 0,
+            Lazy = lazy,
+            ScrollTarget = _scrollTarget,
+            ScrollAnchor = "center",
+            ScrollAnimated = true,
+            ContentIdentifier = NativeReadingAccess.Passage,
+            BackgroundLight = AppColors.Page.Light,
+            BackgroundDark = AppColors.Page.Dark,
+            Children = [.. items],
+        }.OnScrollDirectionChange(towardEnd =>
+        {
+            if (towardEnd == _playerCollapsed)
+                return;
+            _playerCollapsed = towardEnd;
+            _host.Publish();
+        }).SafeAreaInset(VerticalEdge.Bottom, 0, [.. bottom]);
+        // The header and the player have no fill of their own: the page colour is behind the whole
+        // screen, under the bars and the safe areas too.
+        var page = AppColors.Page.ToColor();
+        if (!regular)
+            return primary.OnGeometryChange(size => Measured(ref _columnHeight, size.Height)).Background(page);
+        // An opened foldable iPhone on its side: the system places the text and the panel, the
+        // text with the larger share.
+        if (NativeDeviceIdiom.IsPhone)
+            return new ArrangementView("native.reading.arrangement")
             {
-                PaddingTrailing = space ? size * 0.15 : 0,
-                CornerRadius = current ? 3 : 0,
-                FillLight = current ? selected.Light : string.Empty,
-                FillDark = current ? selected.Dark : string.Empty,
-                Children = [new Surface(key + ".pad")
-                {
-                    PaddingTop = size * 0.25,
-                    PaddingBottom = size * 0.25,
-                    PaddingLeading = 2,
-                    PaddingTrailing = 2,
-                    Children = [new StyledText(key + ".label")
-                    {
-                        Value = label,
-                        Size = size,
-                        Weight = appearance.FontWeight(weight),
-                        LineHeight = 1.0,
-                        FontName = appearance.FontPostScriptName(weight) ?? string.Empty,
-                        ColorLight = color.Light,
-                        ColorDark = color.Dark,
-                        Underline = vocabulary,
-                        SpeechLanguage = word is null ? string.Empty : speech,
-                    }],
-                }],
-            };
-            if (word is null)
-            {
-                words.Add(new ActionButton(key) { Style = "plain", IsEnabled = false, Children = [wrapper] });
-                continue;
-            }
-            var tokenId = word.Id;
-            var sentenceIndex = word.SentenceIndex;
-            words.Add(new ActionButton(key)
-            {
-                Style = "plain",
-                AccessibilityText = vocabulary ? $"{word.Text}, {Text(NativeReadingText.InYourVocab)}" : word.Text,
-                AccessibilitySelected = current,
-                SpeechLanguage = speech,
-                Action = () => Fire(token => _presenter.TapWordAsync(tokenId, token)),
-                // Source InteractiveText: a double tap plays from the sentence (needs loaded audio).
-                DoubleTapEnabled = state.CanNavigate,
-                DoubleTapActionName = state.CanNavigate ? Text(NativeReadingText.PlayFromSentence) : string.Empty,
-                DoubleTapped = _ => Fire(token => _presenter.JumpToSentenceAsync(sentenceIndex, token)),
-                Children = [wrapper],
-            });
-        }
-        return AppFlowLayout.Make(NativeReadingAccess.Passage, 0, 0, [.. words]);
+                Style = "split",
+                Children =
+                [
+                    primary.Background(page).SplitArrangementLayoutRatio(
+                        minHorizontal: TextMinShare, idealHorizontal: TextShare, maxHorizontal: TextMaxShare),
+                    SidePanel(state, style, gutter, leading: gutter).Background(page),
+                ],
+            }.Background(page);
+        // An iPad has no hinge, and the system would stack the two when it is upright.
+        return new HStack("native.reading.arrangement")
+        {
+            Alignment = VerticalAlignment.Top,
+            Spacing = 0,
+            Children =
+            [
+                primary.Frame(maxWidth: ColumnMaxWidth),
+                SidePanel(state, style, gutter, leading: 0).Frame(width: PanelWidth),
+            ],
+        }.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top)
+            .Background(page);
     }
 
-    private static ColorPair Mix(ColorPair top, ColorPair bottom, double alpha) =>
-        new(MixHex(top.Light, bottom.Light, alpha), MixHex(top.Dark, bottom.Dark, alpha));
-
-    private static string MixHex(string top, string bottom, double alpha)
+    /// <summary>
+    /// Moves the scroll target when the current unit changes, and at compact width when a word is
+    /// chosen. It stays put otherwise, so closing the panel or a redraw does not pull the text
+    /// back to the line being played.
+    /// </summary>
+    private void Follow(NativeReadingState state, bool sheetShown, bool lazy)
     {
-        static int Channel(string hex, int index) =>
-            int.Parse(hex.AsSpan(1 + index * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-        var channels = Enumerable.Range(0, 3).Select(index =>
-            (int)Math.Round(Channel(top, index) * alpha + Channel(bottom, index) * (1 - alpha)));
-        return "#" + string.Concat(channels.Select(value => value.ToString("X2", CultureInfo.InvariantCulture)));
+        if (state.CurrentUnitIndex != _followedUnit)
+        {
+            _followedUnit = state.CurrentUnitIndex;
+            if (UnitAnchor(state, lazy) is { } anchor)
+                _scrollTarget = anchor;
+        }
+        var token = sheetShown ? state.WordPanel!.TokenId : -1;
+        if (token == _followedToken)
+            return;
+        _followedToken = token;
+        if (token >= 0)
+            _scrollTarget = $"{NativeReadingAccess.Word}.{token}";
+    }
+
+    /// <summary>
+    /// A speaker's line is scrolled to as a whole. A sentence is scrolled to by its first word,
+    /// except the first of a paragraph drawn lazily: the paragraph may not be drawn yet, and only
+    /// the paragraph itself can then be found.
+    /// </summary>
+    private static string? UnitAnchor(NativeReadingState state, bool lazy)
+    {
+        var unit = state.CurrentUnitIndex;
+        if (unit < 0 || state.Blocks.IsDefaultOrEmpty)
+            return null;
+        foreach (var block in state.Blocks)
+        {
+            if (unit < block.FirstUnit || unit >= block.FirstUnit + block.UnitCount)
+                continue;
+            return block.Kind == NativeReadingBlockKind.Dialogue || (lazy && unit == block.FirstUnit)
+                ? block.AccessibilityId
+                : state.CurrentUnitAnchorId ?? block.AccessibilityId;
+        }
+        return null;
+    }
+
+    // The title with what the text is: its kind, its length and how many of the learner's words
+    // it has. It is the first thing in the scrolled content.
+    private Element Header(NativeReadingState state, AppStyle style, bool regular, double gutter)
+    {
+        var title = style.Text(NativeReadingAccess.Title, state.ResourceTitle ?? Text(NativeReadingText.Title),
+            TextRole.Title2, heading: true, lineLimit: 2);
+        var subtitle = style.Text(NativeReadingAccess.Subtitle, Subtitle(state, regular), TextRole.Caption1,
+            AppTextTone.Secondary, lineLimit: 3);
+        return new VStack("native.reading.header")
+        {
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 2,
+            Children = [title, subtitle],
+        }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+            .Padding(new EdgeInsets(8, gutter + InsetInBlock, 8, gutter + InsetInBlock));
+    }
+
+    // Show or hide every line's translation, and smaller or larger text, in the bar; Sam's
+    // entry follows them.
+    private Element WithToolbar(Element page, NativeReadingState state)
+    {
+        var shown = state.AllTranslationsShown;
+        return new Toolbar("native.reading.toolbar")
+        {
+            Children =
+            [
+                page,
+                BarItem(new ActionButton(NativeReadingAccess.Translations)
+                {
+                    // The code drawn as an image: the toolbar rail of an opened foldable iPhone on
+                    // its side holds only plain bar buttons with an image, and a custom label
+                    // or a prominent style makes a button of its own in a bar across the top.
+                    // On, the code is cut out of a filled box; the accessibility text names it.
+                    // A new key for each state: the bar keeps the image it first drew for a label.
+                    Children = [new Label(NativeReadingAccess.Translations + (shown ? ".label.on" : ".label"))
+                    {
+                        Title = state.TranslationLanguageCode,
+                        Children = [new TextImage(NativeReadingAccess.Translations + (shown ? ".code.on" : ".code"))
+                        {
+                            Text = state.TranslationLanguageCode,
+                            Filled = shown,
+                        }],
+                    }],
+                    AccessibilityText = Text(NativeReadingText.Translations),
+                    AccessibilitySelected = shown,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
+                    Action = () => Fire(_presenter.ToggleAllTranslationsAsync),
+                }),
+                BarItem(SizeButton(NativeReadingAccess.FontSmaller, "textformat.size.smaller",
+                    NativeReadingText.TextSmaller, -1, state.CanStepFontDown)),
+                BarItem(SizeButton(NativeReadingAccess.FontLarger, "textformat.size.larger",
+                    NativeReadingText.TextLarger, 1, state.CanStepFontUp)),
+            ],
+        };
+    }
+
+    private static ToolbarItem BarItem(ActionButton button) => new(button.Key + ".item")
+    {
+        Placement = "primaryAction",
+        Children = [button],
+    };
+
+    private ActionButton SizeButton(string id, string symbol, string labelKey, int direction, bool enabled) =>
+        new(id)
+        {
+            Title = Text(labelKey),
+            Symbol = symbol,
+            IsEnabled = enabled,
+            TintLight = AppColors.PrimaryText.Light,
+            TintDark = AppColors.PrimaryText.Dark,
+            Action = () => Fire(token => _presenter.StepFontSizeAsync(direction, token)),
+        };
+
+    private static string Subtitle(NativeReadingState state, bool regular)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(state.ResourceKind))
+            parts.Add(state.ResourceKind);
+        if (regular && state.SectionCount > 0)
+            parts.Add(Count(state.SectionCount, NativeReadingText.SceneCountOne, NativeReadingText.SceneCount));
+        parts.Add(state.HasDialogue
+            ? Count(state.UnitCount, NativeReadingText.LineCountOne, NativeReadingText.LineCount)
+            : Count(state.SentenceCount, NativeReadingText.SentenceCountOne, NativeReadingText.SentenceCount));
+        if (state.VocabularyWordCount > 0)
+            parts.Add(Count(state.VocabularyWordCount, NativeReadingText.YourWordCountOne,
+                NativeReadingText.YourWordCount));
+        return string.Join(" · ", parts);
+    }
+
+    // One bar under the text: previous line, play or pause, next line, the position as a count
+    // and a track, the mode and the speed. While the audio is prepared the count and track give
+    // way to a message, so nothing above the bar moves when the audio is ready.
+    private Element Player(NativeReadingState state, AppStyle style, double gutter, bool regular)
+    {
+        var play = Text(state.IsPlaying ? NativeReadingText.Pause : NativeReadingText.Play);
+        Element playButton = new ActionButton(NativeReadingAccess.PlayPause)
+        {
+            Style = "borderedProminent",
+            IsEnabled = state.IsAudioLoaded,
+            AccessibilityText = play,
+            MinHeight = BorderedLabelHeight,
+            TintLight = AppColors.Primary.Light,
+            TintDark = AppColors.Primary.Dark,
+            Action = () => Fire(_presenter.TogglePlaybackAsync),
+            // The system capsule around a label this wide is a 44-point circle.
+            Children = [((Element)new AppSymbol(NativeReadingAccess.PlayPause + ".symbol")
+            {
+                Name = state.IsPlaying ? "pause.fill" : "play.fill",
+                ColorLight = AppColors.OnPrimary.Light,
+                ColorDark = AppColors.OnPrimary.Dark,
+                AccessibilityHidden = true,
+            }).Frame(minWidth: BorderedLabelWidth)],
+        };
+        if (_playerCollapsed)
+            return ControlSized(new Surface(NativeReadingAccess.Player)
+            {
+                Axis = "horizontal",
+                PaddingTop = 6,
+                PaddingBottom = 6,
+                PaddingLeading = 6,
+                PaddingTrailing = 6,
+                CornerRadius = 28,
+                FillLight = AppColors.Card.Light,
+                FillDark = AppColors.Card.Dark,
+                Children = [playButton],
+            }, style).Padding(new EdgeInsets(4, gutter, 0, gutter))
+                .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+                .OnGeometryChange(size => Measured(ref _playerHeight, size.Height));
+        var row = new List<Element>
+        {
+            IconButton(NativeReadingAccess.Previous, "backward.end.fill", Text(NativeReadingText.PreviousLine),
+                () => Fire(_presenter.PreviousSentenceAsync), state.CanNavigate),
+            playButton,
+            IconButton(NativeReadingAccess.Next, "forward.end.fill", Text(NativeReadingText.NextLine),
+                () => Fire(_presenter.NextSentenceAsync), state.CanNavigate),
+        };
+        row.AddRange(Position(state, ControlStyle(style)));
+        row.Add(MenuPicker(NativeReadingAccess.Mode, Text(NativeReadingText.PlaybackMode),
+            [
+                new PickerOption { Value = nameof(NativeReadingPlaybackMode.Continuous),
+                    Title = Text(NativeReadingText.ModeContinuous) },
+                new PickerOption { Value = nameof(NativeReadingPlaybackMode.LineByLine),
+                    Title = Text(NativeReadingText.ModeLineByLine) },
+            ],
+            state.PlaybackMode.ToString(),
+            value =>
+            {
+                if (Enum.TryParse<NativeReadingPlaybackMode>(value, out var mode) && mode != _state.PlaybackMode)
+                    Fire(token => _presenter.SetPlaybackModeAsync(mode, token));
+            }, compact: !regular, pill: true));
+        row.Add(MenuPicker(NativeReadingAccess.Speed, Text(NativeReadingText.PlaybackSpeed),
+            [.. NativeReadingPresenter.PlaybackSpeeds.Select(speed => new PickerOption
+            {
+                Value = SpeedValue(speed),
+                Title = speed.ToString("0.0#", CultureInfo.CurrentCulture) + "×",
+            })],
+            SpeedValue(NativeReadingPresenter.PlaybackSpeeds.Contains(state.PlaybackSpeed) ? state.PlaybackSpeed : 1.0f),
+            value =>
+            {
+                if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var speed)
+                    && speed != _state.PlaybackSpeed)
+                    Fire(token => _presenter.SetPlaybackSpeedAsync(speed, token));
+            }, compact: !regular));
+        Element bar = new Surface(NativeReadingAccess.Player)
+        {
+            Axis = "horizontal",
+            // On a narrow display the 44-point controls sit edge to edge, which leaves the track some room.
+            Spacing = regular ? 4 : 0,
+            FlexibleWidth = true,
+            PaddingTop = 6,
+            PaddingBottom = 6,
+            PaddingLeading = regular ? 8 : 6,
+            PaddingTrailing = regular ? 8 : 6,
+            CornerRadius = 28,
+            FillLight = AppColors.Card.Light,
+            FillDark = AppColors.Card.Dark,
+            Children = [.. row],
+        };
+        // Close to the bottom edge: the text above it scrolls behind it.
+        return ControlSized(bar, style).Padding(new EdgeInsets(4, gutter, 0, gutter))
+            .OnGeometryChange(size => Measured(ref _playerHeight, size.Height));
+    }
+
+    private IEnumerable<Element> Position(NativeReadingState state, AppStyle style)
+    {
+        if (state.IsAudioLoaded)
+        {
+            var spoken = state.PositionUnitIndex >= 0
+                ? string.Format(CultureInfo.CurrentCulture, Text(NativeReadingText.UnitPosition),
+                    state.PositionUnitIndex + 1, state.UnitCount)
+                : state.UnitCounter;
+            yield return ((Element)style.Text(NativeReadingAccess.UnitCounter, state.UnitCounter, TextRole.Caption1,
+                AppTextTone.Secondary, lineLimit: 1, accessibilityText: spoken))
+                .FixedSize().Padding(new EdgeInsets(0, 4, 0, 4));
+            yield return ((Element)AppStyle.Bar(NativeReadingAccess.Progress, Math.Max(state.PositionUnitIndex + 1, 0),
+                Math.Max(state.UnitCount, 1), 4, completion: true, spoken))
+                .Frame(minWidth: 16, maxWidth: double.PositiveInfinity);
+            yield break;
+        }
+        // Preparing, or the reason there is no audio; Play is off in both.
+        var message = state.IsGeneratingAudio ? Text(NativeReadingText.AudioPreparing)
+            : state.AudioStatusKey is { } key
+                ? state.AudioStatusDetail is { } detail
+                    ? string.Format(CultureInfo.CurrentCulture, Text(key), detail) : Text(key)
+                : string.Empty;
+        yield return ((Element)style.Text(
+                state.IsGeneratingAudio ? NativeReadingAccess.AudioPreparing : NativeReadingAccess.AudioStatus,
+                message, TextRole.Caption1, AppTextTone.Secondary, lineLimit: 3))
+            .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+            .Padding(new EdgeInsets(0, 4, 0, 4));
+    }
+
+    private static Element MenuPicker(string id, string title, PickerOption[] options, string selection,
+        Action<string> changed, bool compact, bool pill = false)
+    {
+        var chosen = options.FirstOrDefault(option => option.Value == selection)?.Title ?? string.Empty;
+        Element label = new StyledText(id + ".value")
+        {
+            Value = chosen,
+            Size = compact ? 13 : 15,
+            Weight = 600,
+            LineLimit = 1,
+            ColorLight = AppColors.Text.Light,
+            ColorDark = AppColors.Text.Dark,
+        };
+        label = pill
+            ? label.Padding(new EdgeInsets(6, compact ? 8 : 10, 6, compact ? 8 : 10))
+                .Background(Shape.Capsule.Fill(AppColors.Page.ToColor()))
+            : label.Padding(new EdgeInsets(0, 6, 0, 6));
+        // A system menu holding an inline picker: the label can then be a full 44 points tall,
+        // which the menu picker's own label is not.
+        return new Menu(id)
+        {
+            Title = title,
+            AccessibilityText = $"{title}, {chosen}",
+            Label = [label.Frame(minWidth: TouchTarget, minHeight: TouchTarget).ContentShape(Shape.Rectangle)],
+            Children =
+            [
+                new Picker(id + ".options")
+                {
+                    Style = "inline",
+                    Title = title,
+                    Options = options,
+                    Selection = selection,
+                    Changed = changed,
+                },
+            ],
+        }.FixedSize();
+    }
+
+    /// <summary>The index of the largest text size that is not an accessibility size ("xxxLarge").</summary>
+    private const int LargestStandardTextSize = 6;
+
+    /// <summary>
+    /// The style for the controls around the text. They stop growing at the largest standard
+    /// text size: the bars cannot wrap, and the text itself has its own size control.
+    /// </summary>
+    private static AppStyle ControlStyle(AppStyle style) => style.DynamicType > LargestStandardTextSize
+        ? new AppStyle(style.Appearance, style.ViewportWidth, LargestStandardTextSize, style.ViewportHeight) : style;
+
+    /// <summary>The same limit for a system control, which follows the system text size by itself.</summary>
+    private static Element ControlSized(Element element, AppStyle style) =>
+        style.DynamicType > LargestStandardTextSize ? element.DynamicTypeSize(DynamicTypeSize.XxxLarge) : element;
+
+    /// <summary>A plain symbol button whose whole 44-point square takes the tap.</summary>
+    private static Element IconButton(string id, string symbol, string label, Action action, bool enabled = true,
+        ColorPair? color = null, string imageScale = "") => new ActionButton(id)
+    {
+        Style = "plain",
+        IsEnabled = enabled,
+        AccessibilityText = label,
+        Action = action,
+        Children = [((Element)new AppSymbol(id + ".symbol")
+        {
+            Name = symbol,
+            ColorLight = color?.Light ?? string.Empty,
+            ColorDark = color?.Dark ?? string.Empty,
+            ImageScale = imageScale,
+            Opacity = enabled ? 1 : 0.4,
+            AccessibilityHidden = true,
+        }).Frame(minWidth: TouchTarget, minHeight: TouchTarget).ContentShape(Shape.Rectangle)],
+    };
+
+    private static string SpeedValue(float speed) => speed.ToString("0.0#", CultureInfo.InvariantCulture);
+
+    /// <summary>Keeps a measured height and redraws when it changed by a point or more.</summary>
+    private void Measured(ref double field, double value)
+    {
+        value = Math.Ceiling(value);
+        if (Math.Abs(value - field) < 1)
+            return;
+        field = value;
+        _host.Publish();
     }
 
     public void Dispose()

@@ -40,10 +40,19 @@ public static class VocabQuizSentenceHintPolicy
             .ToArray();
     }
 
-    public static bool ShouldShowButton(
+    /// <summary>
+    /// The sample sentence button is offered on every target-language prompt: a word with no
+    /// stored sentence gets one written on request (<see cref="NeedsGeneration"/>).
+    /// </summary>
+    public static bool ShouldShowButton(bool promptUsesNativeLanguage)
+        => !promptUsesNativeLanguage;
+
+    /// <summary>True when a target-language prompt's word has no stored sentence to show.</summary>
+    public static bool NeedsGeneration(
         bool promptUsesNativeLanguage,
         IReadOnlyList<VocabQuizSentenceHint>? prefetchedHints)
-        => GetHintsForTurn(promptUsesNativeLanguage, prefetchedHints).Count > 0;
+        => !promptUsesNativeLanguage
+            && GetHintsForTurn(promptUsesNativeLanguage, prefetchedHints).Count == 0;
 
     public static bool GetExpandedState(
         bool isExpanded,

@@ -400,6 +400,23 @@ public class TimestampedAudioManager : IDisposable
     }
 
     /// <summary>
+    /// Seeks to <paramref name="seconds"/> and plays from there. For a caller that keeps its own
+    /// map of the transcript (Reading's lines and paragraphs) and follows
+    /// <see cref="ProgressUpdated"/>.
+    /// </summary>
+    public void PlayFromTime(double seconds)
+    {
+        if (_player == null)
+            return;
+        _player.Seek(Math.Max(0, seconds));
+        if (!IsPlaying)
+            Play();
+    }
+
+    /// <summary>Plays at <paramref name="rate"/> times normal speed; false when the player cannot.</summary>
+    public bool TrySetPlaybackRate(double rate) => _player?.TrySetPlaybackRate(rate) ?? false;
+
+    /// <summary>
     /// Seeks to the next sentence using real-time calculation
     /// </summary>
     public Task NextSentenceAsync()

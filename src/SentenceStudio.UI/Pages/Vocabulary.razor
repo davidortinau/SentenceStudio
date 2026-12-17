@@ -54,7 +54,7 @@ else
         <span class="badge bg-primary rounded-pill flex-shrink-0">@string.Format(Localize["Vocabulary_StatsLearning"], statLearning)</span>
         <span class="badge bg-success rounded-pill flex-shrink-0">@string.Format(Localize["Vocabulary_StatsKnown"], statKnown)</span>
         <div class="ms-auto d-flex gap-2 flex-shrink-0">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Sort">
+            <div class="btn-group btn-group-sm" role="group" aria-label="@Localize["Vocabulary_SortLabel"]">
                 <button class="btn @(sortField == "added" ? "btn-secondary" : "btn-outline-secondary")" @onclick='() => SetSort("added")' title="@Localize["Vocabulary_SortAddedTooltip"]">
                     @Localize["Vocabulary_SortAdded"]@if (sortField == "added")
                     {<i class="bi @(sortDescending ? "bi-arrow-down" : "bi-arrow-up") ms-1"></i>}
@@ -289,7 +289,7 @@ else
                     <span class="badge bg-primary ms-2">@ActiveFilterCount</span>
                 }
             </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="@Localize["Common_Close"]"></button>
         </div>
         <div class="offcanvas-body">
             <div class="d-flex flex-column gap-3">
@@ -441,11 +441,14 @@ else
                     @* docs/duplicate-merge-plan.md: one Merge for every safe group; only the groups that
                        would lose something (review) or cannot merge are listed. *@
                     <div class="mb-3">
-                        <p class="mb-2" id="vocabulary-duplicates-status">@cleanupStatus</p>
+                        @if (!duplicateScanFailed)
+                        {
+                            <p class="mb-2" id="vocabulary-duplicates-status">@cleanupStatus</p>
+                        }
                         @if (!string.IsNullOrWhiteSpace(duplicateFocusLabel))
                         {
                             <div class="small text-secondary-ss mb-2">
-                                Focused on <strong>@duplicateFocusLabel</strong> so you can manage this word's copies faster.
+                                @((MarkupString)string.Format(Localize["Vocabulary_DuplicatesFocused"], $"<strong>{System.Net.WebUtility.HtmlEncode(duplicateFocusLabel)}</strong>"))
                             </div>
                         }
                         @if (!isCleanupRunning && DuplicateMergeAllCopyCount > 0)
@@ -497,13 +500,14 @@ else
                         </div>
                     }
 
-                    @if (!isCleanupRunning && duplicateGroups.Count == 0)
+                    @* A failed scan has no groups either, but the error line says so; "no matches" is only for a scan that finished. *@
+                    @if (!isCleanupRunning && !duplicateScanFailed && duplicateGroups.Count == 0)
                     {
                         <div class="alert alert-secondary py-2 mb-0">
-                            No duplicate records matched this scan.
+                            @Localize["Vocabulary_DuplicatesNoMatches"]
                         </div>
                     }
-                    else if (!isCleanupRunning)
+                    else if (!isCleanupRunning && !duplicateScanFailed)
                     {
                         var reviewGroups = ReviewDuplicateGroups;
                         var blockedGroups = BlockedDuplicateGroups;
@@ -522,7 +526,7 @@ else
                                             </div>
                                             @if (IsFocusedDuplicateGroup(group))
                                             {
-                                                <span class="badge bg-primary">Focused</span>
+                                                <span class="badge bg-primary">@Localize["Vocabulary_DuplicatesFocusedBadge"]</span>
                                             }
                                         </div>
                                         <div class="small fw-semibold text-warning-emphasis mt-1">
@@ -564,7 +568,7 @@ else
                                                         }
                                                         @if (wordInfo.Word.Id == focusedDuplicateWordId)
                                                         {
-                                                            <span class="badge bg-primary">Current word</span>
+                                                            <span class="badge bg-primary">@Localize["Vocabulary_DuplicatesCurrentWord"]</span>
                                                         }
                                                     </div>
                                                     <div class="small text-secondary-ss mt-1" style="white-space: pre-line;">
@@ -634,7 +638,7 @@ else
                         {
                             <div class="text-center mt-2">
                                 <button class="btn btn-sm btn-outline-secondary" @onclick="ShowMoreDuplicates" disabled="@isCleanupRunning">
-                                    Show more (@RemainingDuplicateGroupCount remaining)
+                                    @string.Format(Localize["Vocabulary_DuplicatesShowMore"], RemainingDuplicateGroupCount)
                                 </button>
                             </div>
                         }
@@ -874,6 +878,7 @@ else
     private bool isCleanupRunning;
     private string cleanupTitle = "";
     private string cleanupStatus = "";
+    private bool duplicateScanFailed;
     private int cleanupProgress;
     private int cleanupTotal;
     private List<VocabularyDuplicateGroup> duplicateGroups = new();
@@ -1124,6 +1129,7 @@ else
         showAutocomplete = false;
         parsedQuery = SearchParser.Parse(searchQuery);
         ApplyFilters();
+        SyncUrlWithFilters();
     }
 
     private void RemoveFilter(FilterToken filter)
@@ -1132,6 +1138,7 @@ else
         parsedQuery = SearchParser.Parse(searchQuery);
         showAutocomplete = false;
         ApplyFilters();
+        SyncUrlWithFilters();
     }
 
     private void OnAssociationDropdown(ChangeEventArgs e) => OnDropdownChanged("association", e);
@@ -1257,6 +1264,7 @@ else
         parsedQuery = null;
         showAutocomplete = false;
         ApplyFilters();
+        SyncUrlWithFilters();
     }
 
     private static string TruncateTitle(string? title, int maxLen) =>
@@ -1727,7 +1735,7 @@ else
             return;
 
         isCleanupRunning = true;
-        cleanupStatus = "Loading more duplicate groups...";
+        cleanupStatus = Localize["Vocabulary_DuplicatesLoadingMore"];
         StateHasChanged();
 
         try
@@ -1737,7 +1745,7 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error loading more duplicate groups");
-            cleanupResults.Add($"Error loading more duplicate groups: {ex.Message}");
+            cleanupResults.Add(string.Format(Localize["Vocabulary_DuplicatesLoadMoreError"], ex.Message));
         }
         finally
         {
@@ -1751,6 +1759,7 @@ else
         showCleanupPanel = true;
         showDuplicatePanel = true;
         isCleanupRunning = true;
+        duplicateScanFailed = false;
         duplicateGroups.Clear();
         duplicateTotalGroupCount = 0;
         duplicateExtraRecordCount = 0;
@@ -1768,11 +1777,11 @@ else
         duplicateFocusNormalizedTerm = VocabularyDuplicatePolicy.NormalizeTargetTerm(focusTerm);
         focusedDuplicateWordId = string.IsNullOrWhiteSpace(focusWordId) ? null : focusWordId;
         cleanupTitle = string.IsNullOrWhiteSpace(duplicateFocusLabel)
-            ? "Find Duplicates"
-            : $"Find Duplicates for “{duplicateFocusLabel}”";
+            ? Localize["Vocabulary_FindDuplicates"]
+            : string.Format(Localize["Vocabulary_DuplicatesFor"], duplicateFocusLabel);
         cleanupStatus = string.IsNullOrWhiteSpace(duplicateFocusLabel)
-            ? "Scanning for duplicates..."
-            : $"Scanning for duplicates matching “{duplicateFocusLabel}”...";
+            ? Localize["Vocabulary_DuplicatesScanning"]
+            : string.Format(Localize["Vocabulary_DuplicatesScanningForTerm"], duplicateFocusLabel);
         cleanupResults.Clear();
         StateHasChanged();
 
@@ -1788,7 +1797,8 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error finding duplicates");
-            cleanupResults.Add($"Error: {ex.Message}");
+            duplicateScanFailed = true;
+            cleanupResults.Add(string.Format(Localize["Vocabulary_CleanupError"], ex.Message));
         }
         finally
         {
@@ -1824,7 +1834,7 @@ else
         }
 
         isCleanupRunning = true;
-        cleanupStatus = $"Merging group: {group.NormalizedTerm}...";
+        cleanupStatus = string.Format(Localize["Vocabulary_DuplicatesMergingGroup"], group.NormalizedTerm);
         StateHasChanged();
 
         try
@@ -1842,17 +1852,17 @@ else
                 // What is left of the group starts with every copy chosen.
                 excludedDuplicateWordIds.ExceptWith(group.Words.Select(w => w.Word.Id));
                 chosenDuplicateKeepers.Remove(group.NormalizedTerm);
-                cleanupResults.Add($"Merged '{group.DisplayTerm}': kept 1, removed {result.Deleted}");
+                cleanupResults.Add(string.Format(Localize["Vocabulary_DuplicatesMergedGroup"], group.DisplayTerm, result.Deleted));
                 CacheService.InvalidateVocabSummary();
                 await LoadData();
-                Toast.ShowSuccess($"Merged {result.Deleted} duplicate record(s) for '{group.DisplayTerm}'.");
+                Toast.ShowSuccess(string.Format(Localize["Vocabulary_DuplicatesMergedToast"], result.Deleted, group.DisplayTerm));
             }
             await LoadDuplicateGroupsAsync(append: false);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error merging duplicate group {Term}", group.NormalizedTerm);
-            cleanupResults.Add($"Error merging '{group.DisplayTerm}': {ex.Message}");
+            cleanupResults.Add(string.Format(Localize["Vocabulary_DuplicatesMergeGroupError"], group.DisplayTerm, ex.Message));
         }
         finally
         {
@@ -2194,23 +2204,12 @@ else
 
     // ===== POPULATE LEMMAS =====
 
-    private class LemmaResponse
-    {
-        public List<LemmaItem> Lemmas { get; set; } = new();
-    }
-
-    private class LemmaItem
-    {
-        public int Id { get; set; }
-        public string Lemma { get; set; } = "";
-    }
-
     private async Task PopulateLemmas()
     {
         showCleanupPanel = true;
         showDuplicatePanel = false;
         isCleanupRunning = true;
-        cleanupTitle = "Populate Lemmas";
+        cleanupTitle = Localize["Vocabulary_PopulateLemmas"];
         cleanupResults.Clear();
         StateHasChanged();
 
@@ -2223,12 +2222,12 @@ else
 
             cleanupTotal = wordsNeedingLemma.Count;
             cleanupProgress = 0;
-            cleanupStatus = $"Processing {cleanupTotal} words missing lemmas...";
+            cleanupStatus = string.Format(Localize["Vocabulary_LemmasProcessing"], cleanupTotal);
             StateHasChanged();
 
             if (cleanupTotal == 0)
             {
-                cleanupResults.Add("All words already have lemmas.");
+                cleanupResults.Add(Localize["Vocabulary_LemmasAllPresent"]);
                 isCleanupRunning = false;
                 StateHasChanged();
                 return;
@@ -2244,7 +2243,7 @@ else
 
             foreach (var batch in batches)
             {
-                cleanupStatus = $"Processing batch {cleanupProgress / batchSize + 1} of {batches.Count}...";
+                cleanupStatus = string.Format(Localize["Vocabulary_LemmasBatch"], cleanupProgress / batchSize + 1, batches.Count);
                 StateHasChanged();
 
                 try
@@ -2259,7 +2258,7 @@ Words:
 
 Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, ...]}}";
 
-                    var response = await AiSvc.SendPrompt<LemmaResponse>(prompt);
+                    var response = await AiSvc.SendPrompt<SentenceStudio.Services.DTOs.LemmaPopulationResponse>(prompt);
 
                     if (response?.Lemmas != null)
                     {
@@ -2283,7 +2282,7 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
                 catch (Exception ex)
                 {
                     Logger.LogError(ex, "Error processing lemma batch");
-                    cleanupResults.Add($"Batch error: {ex.Message}");
+                    cleanupResults.Add(string.Format(Localize["Vocabulary_LemmasBatchError"], ex.Message));
                 }
 
                 cleanupProgress += batch.Count;
@@ -2292,14 +2291,14 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
                 await Task.Delay(500);
             }
 
-            cleanupResults.Add($"Lemma population complete: updated {updated} of {cleanupTotal} words");
+            cleanupResults.Add(string.Format(Localize["Vocabulary_LemmasComplete"], updated, cleanupTotal));
 
             await LoadData();
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error populating lemmas");
-            cleanupResults.Add($"Error: {ex.Message}");
+            cleanupResults.Add(string.Format(Localize["Vocabulary_CleanupError"], ex.Message));
         }
         finally
         {
@@ -2444,9 +2443,9 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
         showCleanupPanel = true;
         showDuplicatePanel = false;
         isCleanupRunning = true;
-        cleanupTitle = "Assign Orphaned Words";
+        cleanupTitle = Localize["Vocabulary_AssignOrphanedWords"];
         cleanupResults.Clear();
-        cleanupStatus = "Finding orphaned words...";
+        cleanupStatus = Localize["Vocabulary_OrphansFinding"];
         StateHasChanged();
 
         try
@@ -2455,13 +2454,13 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
 
             if (!orphanedWords.Any())
             {
-                cleanupResults.Add("No orphaned words found.");
+                cleanupResults.Add(Localize["Vocabulary_OrphansNone"]);
                 isCleanupRunning = false;
                 StateHasChanged();
                 return;
             }
 
-            cleanupStatus = $"Assigning {orphanedWords.Count} orphaned words...";
+            cleanupStatus = string.Format(Localize["Vocabulary_OrphansAssigning"], orphanedWords.Count);
             StateHasChanged();
 
             var allResources = availableResources;
@@ -2485,16 +2484,19 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
             }
 
             var orphanIds = orphanedWords.Select(w => w.Id).ToList();
-            await ResourceRepo.BulkAssociateWordsWithResourceAsync(generalResource.Id, orphanIds);
+            var assigned = await ResourceRepo.BulkAssociateWordsWithResourceAsync(generalResource.Id, orphanIds);
 
-            cleanupResults.Add($"Assigned {orphanIds.Count} orphaned word(s) to 'General Vocabulary'");
+            // false: the repository refused or failed the write, so the words are still orphaned.
+            cleanupResults.Add(assigned
+                ? string.Format(Localize["Vocabulary_OrphansAssigned"], orphanIds.Count, generalResource.Title)
+                : string.Format(Localize["Vocabulary_OrphansAssignFailed"], generalResource.Title));
 
             await LoadData();
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error assigning orphaned words");
-            cleanupResults.Add($"Error: {ex.Message}");
+            cleanupResults.Add(string.Format(Localize["Vocabulary_CleanupError"], ex.Message));
         }
         finally
         {
@@ -2585,10 +2587,10 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
 
         // Safe groups merge together and are not listed, so a count of the loaded ones would mislead.
         cleanupStatus = duplicateTotalGroupCount > 0
-            ? $"Found {duplicateTotalGroupCount} group(s) of duplicate words with {duplicateExtraRecordCount} extra record(s)."
+            ? string.Format(Localize["Vocabulary_DuplicatesFoundCount"], duplicateTotalGroupCount, duplicateExtraRecordCount)
             : string.IsNullOrWhiteSpace(duplicateFocusLabel)
-                ? "No duplicates found."
-                : $"No duplicates found for '{duplicateFocusLabel}'.";
+                ? Localize["Vocabulary_DuplicatesNone"]
+                : string.Format(Localize["Vocabulary_DuplicatesNoneForTerm"], duplicateFocusLabel);
     }
 
     private bool IsFocusedDuplicateGroup(VocabularyDuplicateGroup group) =>

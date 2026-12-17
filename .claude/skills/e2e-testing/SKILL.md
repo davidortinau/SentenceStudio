@@ -183,9 +183,10 @@ Three levels of verification, use all that apply:
 predates the Postgres setup and reading it will show you data that no longer drives the app.
 
 ```bash
-CID=$(docker ps --filter 'name=^db-' --format '{{.Names}}' | head -1)
-PW=$(docker exec "$CID" printenv POSTGRES_PASSWORD)
-docker exec -e PGPASSWORD="$PW" "$CID" psql -U dbadmin -d sentencestudio \
+RT="${ASPIRE_CONTAINER_RUNTIME:-docker}"   # podman on the Captain's Mac
+CID=$($RT ps --filter 'name=^db-' --format '{{.Names}}' | head -1)
+PW=$($RT exec "$CID" printenv POSTGRES_PASSWORD)
+$RT exec -e PGPASSWORD="$PW" "$CID" psql -U dbadmin -d sentencestudio \
   -c 'SELECT "Id","Status" FROM "ActivitySession" ORDER BY "Id" DESC LIMIT 5;'
 ```
 

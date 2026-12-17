@@ -10,7 +10,8 @@ events hold what a learner wrote.
   admin-feedback-usage.py filter --reply FILE --record FILE
       Reads a `claude -p --output-format stream-json --verbose` stream on stdin. Writes the
       session's final reply to --reply and its usage record (JSON) to --record. Exit 0 when the
-      session ended in success, 1 otherwise.
+      session ended in success, 1 otherwise. The record keeps the session's id, so that the
+      runner can resume a fix session it sends back (admin-feedback-check.sh, runs_gate).
   admin-feedback-usage.py transcript SESSION.jsonl --record FILE
       The same record from a saved session transcript, for a session that was not run through
       `filter`. A transcript carries no cost, so the cost is left out.
@@ -99,6 +100,7 @@ class Usage:
         self.message_usage = {}
         self.models = Counter()
         self.mcp_servers = []
+        self.session_id = None
         self.result = None
         self.reply = None
         self.first_time = None
@@ -143,6 +145,8 @@ class Usage:
         self.stamp(event)
         if kind == "system" and event.get("subtype") == "init":
             self.mcp_servers = [s.get("name") for s in event.get("mcp_servers") or [] if isinstance(s, dict)]
+            if isinstance(event.get("session_id"), str) and re.fullmatch(r"[0-9A-Za-z-]{8,64}", event["session_id"]):
+                self.session_id = event["session_id"]
         elif kind == "assistant":
             self.assistant(event)
         elif kind == "result":
@@ -199,6 +203,7 @@ class Usage:
             "mcp_servers": self.mcp_servers,
             "mcp_tools": mcp_tools,
             "permission_denials": len((self.result or {}).get("permission_denials") or []),
+            "session_id": self.session_id,
         }
 
 

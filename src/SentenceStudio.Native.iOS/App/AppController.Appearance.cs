@@ -11,6 +11,7 @@ internal sealed partial class AppController
 {
     private AppStyle? _style;
     private double _viewportWidth = 390;
+    private double _viewportHeight;
     private int _dynamicType = 3;
 
     internal ThemeAppearance Appearance { get; private set; } =
@@ -18,7 +19,7 @@ internal sealed partial class AppController
 
     internal NativeSettingsPage? SettingsPage { get; private set; }
 
-    internal AppStyle Style => _style ??= new(Appearance, _viewportWidth, _dynamicType);
+    internal AppStyle Style => _style ??= new(Appearance, _viewportWidth, _dynamicType, _viewportHeight);
 
     internal void OpenAppearance() => OpenSettingsPage(NativeSettingsPage.Appearance);
 
@@ -43,11 +44,35 @@ internal sealed partial class AppController
         DispatchQueue.MainQueue.DispatchAsync(Publish);
     }
 
-    internal void ChangeViewportWidth(double width)
+    /// <summary>
+    /// A foldable iPhone's hinge as the system last reported it: "closed", "partiallyOpen",
+    /// "fullyOpen", or empty before any report and on a device without a hinge.
+    /// </summary>
+    internal string HingeStatus { get; private set; } = string.Empty;
+
+    /// <summary>A foldable iPhone that is being folded or unfolded: neither flat nor closed.</summary>
+    internal bool IsHingePartlyOpen => HingeStatus == "partiallyOpen";
+
+    internal void ChangeHinge(string status)
     {
-        if (width <= 0 || Math.Abs(width - _viewportWidth) < 0.5)
+        if (status == HingeStatus)
+            return;
+        HingeStatus = status;
+        Publish();
+    }
+
+    internal void ChangeViewportSize(double width, double height)
+    {
+        if (width <= 0)
+            return;
+        // The keyboard takes height from the window and gives it back, while only a turn, a fold
+        // or a resized window changes the width: the height is the tallest seen at this width.
+        var widthChanged = Math.Abs(width - _viewportWidth) >= 0.5;
+        var tallest = widthChanged ? height : Math.Max(_viewportHeight, height);
+        if (!widthChanged && Math.Abs(tallest - _viewportHeight) < 0.5)
             return;
         _viewportWidth = width;
+        _viewportHeight = tallest;
         _style = null;
         Publish();
     }
