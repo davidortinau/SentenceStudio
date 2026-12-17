@@ -106,15 +106,20 @@ public sealed class SourceGeneratedJsonWireTests
         var characters = TimestampedSpeech.ToCharacters([("가", 0.25, 0.5), ("b", 0.5, 0.75)]);
         var oldMeta = new { Characters = characters, Duration = 0.75, Transcript = "가b" };
         var oldJson = JsonWireSample.Reflection(oldMeta, oldMeta.GetType(), JsonSerializerOptions.Default);
+        var currentMeta = new { Characters = characters, Duration = 0.75, Transcript = "가b", SpokenLinesOnly = true };
+        var currentJson = JsonWireSample.Reflection(currentMeta, currentMeta.GetType(), JsonSerializerOptions.Default);
         var json = NativeJson.Serialize(new NativeReadingAudioSource.CacheMeta
         {
             Characters = NativeReadingAudioSource.CacheMeta.ToCache(characters),
             Duration = 0.75,
-            Transcript = "가b"
+            Transcript = "가b",
+            SpokenLinesOnly = true
         }, NativeJson.Default);
-        Assert.Equal(oldJson, json);
+        Assert.Equal(currentJson, json);
 
         var read = NativeJson.Deserialize<NativeReadingAudioSource.CacheMeta>(oldJson, NativeJson.Default)!;
+        // A file from before issue 873 was made while titles and names were spoken.
+        Assert.False(read.SpokenLinesOnly);
         var restored = NativeReadingAudioSource.CacheMeta.FromCache(read.Characters);
         Assert.Equal("가", restored[0].Character);
         Assert.Equal(0.25, restored[0].StartTime);

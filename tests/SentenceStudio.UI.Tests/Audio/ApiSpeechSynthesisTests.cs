@@ -320,6 +320,28 @@ public sealed class ApiSpeechSynthesisTests : IDisposable
         result.AudioData.ToArray().Should().Equal(Clip);
     }
 
+    [Fact]
+    public async Task A_reading_clip_cached_when_titles_and_names_were_spoken_is_made_again()
+    {
+        var resource = Resource(Owner);
+        var name = Path.Combine(_appData.FullName, $"timestamped_{resource.Id}_jiyoung_1.0");
+        await File.WriteAllBytesAsync(name + ".mp3", [1, 2, 3]);
+        // What the service wrote before the API stopped speaking script marks (issue 873).
+        var fingerprint = SentenceStudio.Services.Speech.TimestampedSpeech.TranscriptSha256(resource.Transcript!);
+        await File.WriteAllTextAsync(name + ".json",
+            $$"""{"Characters":[],"Duration":"00:00:01","TranscriptSha256":"{{fingerprint}}"}""");
+        _api.Characters = [new() { Char = "가", StartMs = 0, EndMs = 250 }];
+
+        var result = await Speech.GenerateTimestampedAudioAsync(resource);
+
+        _api.Requests.Should().ContainSingle();
+        result.AudioData.ToArray().Should().Equal(Clip);
+
+        // The new clip is kept and used from then on.
+        await Speech.GenerateTimestampedAudioAsync(resource);
+        _api.Requests.Should().ContainSingle();
+    }
+
     [Theory]
     [InlineData(false, true, true)]  // an older server sends no fingerprint
     [InlineData(true, false, true)]  // the API used its default voice

@@ -1228,19 +1228,23 @@ app.MapPost("/api/v1/speech/synthesize-timestamped", async (
         {
             // The owner check above runs first; the cache key is the transcript text and voice
             // settings only, so learners with the same transcript share one stored clip.
-            var spec = SpeechClipSpec.ForTimestamped(voiceId, stability, similarityBoost, speed, resource.Transcript);
+            // Only the lines are spoken: a "##" section title and a "Name:" speaker prefix are not.
+            // The timings come back for every transcript character, so clients align them as before.
+            var spoken = SentenceStudio.Services.Speech.SpokenTranscript.From(resource.Transcript);
+            var spec = SpeechClipSpec.ForTimestamped(voiceId, stability, similarityBoost, speed, spoken.Text);
             var clip = await clipCache.GetOrGenerateTimestampedAsync(spec, provider, cancellationToken);
+            var characters = spoken.ToTranscriptTimings(clip.Characters);
             var base64 = Convert.ToBase64String(clip.Audio);
 
             logger.LogInformation(
                 "synthesize-timestamped: resource {ResourceId} user {UserProfileId} voice {VoiceId} chars {CharCount} duration {Duration:F2}s",
-                request.ResourceId, userProfileId, voiceId, clip.Characters.Count, clip.DurationSeconds);
+                request.ResourceId, userProfileId, voiceId, characters.Count, clip.DurationSeconds);
 
             return Results.Ok(new SynthesizeTimestampedResponse
             {
                 AudioUrl = $"data:audio/mpeg;base64,{base64}",
                 DurationSeconds = clip.DurationSeconds,
-                Characters = clip.Characters.ToList(),
+                Characters = characters.ToList(),
                 VoiceId = voiceId,
                 VoiceSubstituted = voice.Substituted,
                 // Clients check that their copy of the transcript is the one these timings belong to.

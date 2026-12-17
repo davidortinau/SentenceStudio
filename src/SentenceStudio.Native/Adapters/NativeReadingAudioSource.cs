@@ -161,7 +161,9 @@ public sealed class NativeReadingAudioSource(
                 await File.ReadAllTextAsync(metaPath, cancellationToken), NativeJson.Default);
             var bytes = await File.ReadAllBytesAsync(audioPath, cancellationToken);
             // A transcript edit invalidates the cached timings.
-            if (meta is null || meta.Transcript != transcript || bytes.Length == 0)
+            // A clip made before the API stopped speaking section titles and speaker names
+            // (issue 873) is made again once.
+            if (meta is null || meta.Transcript != transcript || !meta.SpokenLinesOnly || bytes.Length == 0)
                 return null;
             return new TimestampedAudio
             {
@@ -189,7 +191,8 @@ public sealed class NativeReadingAudioSource(
             {
                 Characters = CacheMeta.ToCache(audio.Characters),
                 Duration = audio.Duration,
-                Transcript = audio.FullTranscript
+                Transcript = audio.FullTranscript,
+                SpokenLinesOnly = true
             }, NativeJson.Default), cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -204,6 +207,7 @@ public sealed class NativeReadingAudioSource(
         public CachedCharacter[]? Characters { get; set; }
         public double Duration { get; set; }
         public string Transcript { get; set; } = string.Empty;
+        public bool SpokenLinesOnly { get; set; }
 
         internal static CachedCharacter[] ToCache(TimestampedTranscriptCharacter[]? characters) =>
             (characters ?? []).Select(c => new CachedCharacter

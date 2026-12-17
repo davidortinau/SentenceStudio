@@ -188,7 +188,8 @@ public class ElevenLabsSpeechService
                 var metaJson = await File.ReadAllTextAsync(cacheMetaPath, cancellationToken);
                 var meta = JsonSerializer.Deserialize<ReadingAudioMeta>(metaJson);
 
-                if (meta is not null && string.Equals(meta.TranscriptSha256, transcriptSha256, StringComparison.Ordinal))
+                if (meta is not null && meta.SpokenLinesOnly
+                    && string.Equals(meta.TranscriptSha256, transcriptSha256, StringComparison.Ordinal))
                 {
                     var audioData = await File.ReadAllBytesAsync(cacheFilePath, cancellationToken);
                     if (audioData.Length > 0)
@@ -283,7 +284,8 @@ public class ElevenLabsSpeechService
             {
                 Characters = result.Characters,
                 Duration = result.Duration,
-                TranscriptSha256 = transcriptSha256
+                TranscriptSha256 = transcriptSha256,
+                SpokenLinesOnly = true
             });
             await File.WriteAllTextAsync(cacheMetaPath, metaJson, cancellationToken);
 
@@ -332,6 +334,12 @@ public class ElevenLabsSpeechService
 
         /// <summary>The transcript fingerprint the clip was made from (TimestampedSpeech.TranscriptSha256).</summary>
         public string? TranscriptSha256 { get; set; }
+
+        /// <summary>
+        /// False for a clip made before the API stopped speaking section titles and speaker names
+        /// (issue 873): such a clip is made again once.
+        /// </summary>
+        public bool SpokenLinesOnly { get; set; }
     }
 
     private static object DescribeStatus(HttpRequestException ex) =>

@@ -182,6 +182,33 @@ public sealed class SpeechSynthesisCacheEndpointTests : IClassFixture<SpeechCach
     }
 
     [Fact]
+    public async Task Timestamped_audio_speaks_only_the_lines_of_a_script()
+    {
+        var owner = $"speech-script-{Guid.NewGuid():N}";
+        var transcript = "## Scene 1 · At the café\n민지: 안녕하세요.\n준호: 네, 안녕하세요.\n민지: 커피 주세요.";
+        var resourceId = await SeedResourceAsync(owner, transcript);
+
+        var response = await SynthesizeTimestampedAsync(ClientFor(owner), resourceId);
+
+        // The speech service hears neither the section title nor the speakers' names.
+        _factory.Provider.Requests.Single().Text.Should().Be("안녕하세요.\n네, 안녕하세요.\n커피 주세요.");
+
+        // The timings still cover the transcript every client shows, one character each.
+        string.Concat(response.Characters.Select(c => c.Char)).Should().Be(transcript);
+        var title = transcript.IndexOf('\n');
+        var secondName = transcript.IndexOf("준호", StringComparison.Ordinal);
+        var secondLine = transcript.IndexOf("네,", StringComparison.Ordinal);
+        response.Characters.Take(title + 1).Should().OnlyContain(c => c.EndMs == c.StartMs,
+            "a title that is not spoken takes no time");
+        response.Characters.Skip(secondName).Take(secondLine - secondName).Should().OnlyContain(
+            c => c.EndMs == c.StartMs && c.StartMs == response.Characters[secondLine].StartMs,
+            "a name that is not spoken sits where its line starts");
+        response.Characters[secondLine].EndMs.Should().BeGreaterThan(response.Characters[secondLine].StartMs);
+        response.TranscriptSha256.Should().Be(
+            SentenceStudio.Services.Speech.TimestampedSpeech.TranscriptSha256(transcript));
+    }
+
+    [Fact]
     public async Task Timestamped_owner_check_runs_before_the_cache()
     {
         var owner = $"speech-owner-{Guid.NewGuid():N}";
