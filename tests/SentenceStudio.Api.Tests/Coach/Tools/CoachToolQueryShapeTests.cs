@@ -101,7 +101,14 @@ public class CoachToolQueryShapeTests
         await fixture.LearnerSettingsSummaryTool.GetAsync();
         await fixture.CurrentProfileSummaryTool.GetAsync();
 
-        AssertNoneMention(fixture.Commands.CommandTexts, ["Email", "OpenAI_APIKey", "Name"]);
+        AssertNoneMention(fixture.Commands.CommandTexts, ["Email", "OpenAI_APIKey"]);
+        // The learner's name is the profile's Name. A per-language setting row has a Name of its
+        // own, which is the setting's name ("level.current"), so the rule is about profile reads.
+        var profileReads = fixture.Commands.CommandTexts
+            .Where(statement => statement.Contains("FROM \"UserProfile\"", StringComparison.Ordinal))
+            .ToList();
+        profileReads.Should().NotBeEmpty();
+        AssertNoneMention(profileReads, ["Name"]);
     }
 
     [Fact]

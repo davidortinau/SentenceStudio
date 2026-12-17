@@ -567,7 +567,7 @@ public sealed class CoachToolRegistry : ICoachToolRegistry
         {
             Name = CoachToolNames.ProposePreferenceChange,
             ResultType = typeof(CoachWriteProposalResult),
-            // Soft while session length is the only reachable setting (see the handler's RiskClass).
+            // Soft while session length and level are the reachable settings (see the handler's RiskClass).
             RiskClass = CoachToolRiskClass.WriteSoft,
             EffectClass = CoachCapabilityEffectClass.LearnerData,
             Reversal = CoachCapabilityReversal.LedgerUndo,
@@ -577,7 +577,7 @@ public sealed class CoachToolRegistry : ICoachToolRegistry
             RequiredStage = CoachCapabilityStage.Semantic,
             EmbargoScope = CoachEmbargoScope.ToolResult,
             RequiredFeatures = ["SamOverlay", "SamReadTools", "SamWriteTools"],
-            Description = "Proposes changing one of the learner's own settings. Only session_minutes, the length Today's Plan is made for from now on (5, 10, 15, 20, 30 or 45), can be changed here; approving it also resizes today's plan, keeping its words and resource, and one undo reverts both. Use it when the learner wants a different plan length from now on, not just today (that is a plan change). Every other setting is declined: tell the learner to change it in the app's own settings screen. Cannot reach the email address, the account, or any stored key."
+            Description = "Proposes changing one of the learner's own study settings, for the language they are studying. session_minutes is the length Today's Plan is made for from now on (5, 10, 15, 20, 30 or 45); approving it also resizes today's plan, keeping its words and resource, and one undo reverts both. Use it when the learner wants a different plan length from now on, not just today (that is a plan change). cefr_level is the level the learner says they are at now (A1 to C2, or TOPIK 1 to TOPIK 6 for Korean); use it when they tell you their level or ask you to set it. The proposal says when the change is for that language alone and not for all their languages. Every other setting is declined: tell the learner to change it in the app's own settings screen. Cannot reach the email address, the account, or any stored key."
         });
         Register(new CoachToolRegistration
         {

@@ -25,8 +25,8 @@ public sealed class LearnerProfileSummaryTool : CoachToolBase
     public override string ToolName => CoachToolNames.GetLearnerProfileSummary;
 
     /// <summary>
-    /// Returns the languages, the display language, the preferred session length,
-    /// and the level of the learner.
+    /// Returns the languages of the learner, and the app language, session length and levels
+    /// in effect for the language being studied.
     /// </summary>
     public async Task<LearnerProfileSummary> GetAsync(CancellationToken ct = default)
     {
@@ -45,6 +45,8 @@ public sealed class LearnerProfileSummaryTool : CoachToolBase
             targetLanguages = [row.TargetLanguage];
         }
 
+        var settings = await ReadSettingsAsync(userProfileId, ct);
+
         var daysSinceStart = row.CreatedAt == default
             ? 0
             : Math.Max(0, (int)(_dates.UtcNow.Date - row.CreatedAt.ToUniversalTime().Date).TotalDays);
@@ -53,13 +55,12 @@ public sealed class LearnerProfileSummaryTool : CoachToolBase
             TargetLanguage: SanitizeMetadata(row.TargetLanguage, 40),
             TargetLanguages: targetLanguages,
             NativeLanguage: SanitizeMetadata(row.NativeLanguage, 40),
-            DisplayLanguage: string.IsNullOrWhiteSpace(row.DisplayLanguage)
-                ? null
-                : SanitizeMetadata(row.DisplayLanguage, 40),
-            PreferredSessionMinutes: row.PreferredSessionMinutes,
-            TargetLevel: string.IsNullOrWhiteSpace(row.TargetCefrLevel)
-                ? null
-                : SanitizeMetadata(row.TargetCefrLevel, 20),
+            DisplayLanguage: settings.AppLanguage,
+            DisplayLanguageOnlyForTargetLanguage: settings.AppLanguageIsOwn,
+            PreferredSessionMinutes: settings.SessionMinutes,
+            SessionMinutesOnlyForTargetLanguage: settings.SessionMinutesIsOwn,
+            CurrentLevel: settings.CurrentLevel,
+            TargetLevel: settings.GoalLevel,
             DaysSinceStart: daysSinceStart,
             Scope: new CoachResultScope
             {
@@ -82,6 +83,26 @@ public sealed class LearnerProfileSummaryTool : CoachToolBase
         try
         {
             return await _profiles.GetProfileFactsAsync(userProfileId, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw DataAccessFailure(ex);
+        }
+    }
+
+    private async Task<CoachStudySettings> ReadSettingsAsync(string userProfileId, CancellationToken ct)
+    {
+        try
+        {
+            return await ReadStudySettingsAsync(_profiles, userProfileId, ct);
+        }
+        catch (CoachToolException)
+        {
+            throw;
         }
         catch (OperationCanceledException)
         {

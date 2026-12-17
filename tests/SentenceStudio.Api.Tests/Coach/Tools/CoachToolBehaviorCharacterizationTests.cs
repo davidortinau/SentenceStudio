@@ -1,3 +1,4 @@
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Api.Coach.Tools;
 
 namespace SentenceStudio.Api.Tests.Coach.Tools;
@@ -393,9 +394,12 @@ public class CoachToolBehaviorCharacterizationTests
         summary.TargetLanguage.Should().Be("Korean");
         summary.TargetLanguages.Should().Equal("Korean", "Spanish");
         summary.NativeLanguage.Should().Be("English");
-        summary.DisplayLanguage.Should().Be("en");
+        summary.DisplayLanguage.Should().Be("English", "the app is shown in the learner's own language");
+        summary.DisplayLanguageOnlyForTargetLanguage.Should().BeFalse();
         summary.PreferredSessionMinutes.Should().Be(20);
-        summary.TargetLevel.Should().Be("B1");
+        summary.SessionMinutesOnlyForTargetLanguage.Should().BeFalse();
+        summary.CurrentLevel.Should().BeNull("the profile's old level column is not a level any more");
+        summary.TargetLevel.Should().BeNull();
         summary.DaysSinceStart.Should().Be(100);
     }
 
@@ -409,8 +413,112 @@ public class CoachToolBehaviorCharacterizationTests
 
         settings.TargetLanguage.Should().Be("Korean");
         settings.NativeLanguage.Should().Be("English");
-        settings.DisplayLanguage.Should().Be("en");
+        settings.DisplayLanguage.Should().Be("English");
         settings.PreferredSessionMinutes.Should().Be(20);
-        settings.TargetLevel.Should().Be("B1");
+        settings.AllLanguagesSessionMinutes.Should().Be(20);
+        settings.CurrentLevel.Should().BeNull();
+        settings.TargetLevel.Should().BeNull();
+    }
+
+    /// <summary>
+    /// Settings by language (docs/settings-by-language.md): each read tool reports what is in
+    /// effect for the language being studied, a level on that language's scale, and whether a
+    /// value is the language's own.
+    /// </summary>
+    [Fact]
+    public async Task The_settings_in_effect_are_those_of_the_language_being_studied()
+    {
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA);
+        // Stored on CEFR, as the profile's old level was moved; Korean shows it on TOPIK.
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Korean", LearnerSettings.CurrentLevel, "cefr:B1");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Korean", LearnerSettings.GoalLevel, "topik:5");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Korean", LearnerSettings.SessionMinutes, "45");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Korean", LearnerSettings.DisplayLanguage, LearnerSettings.DisplayTarget);
+        // Another language's values are not the studied language's.
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Spanish", LearnerSettings.CurrentLevel, "cefr:A2");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Spanish", LearnerSettings.SessionMinutes, "5");
+
+        var settings = await fixture.LearnerSettingsSummaryTool.GetAsync();
+        var overview = await fixture.CurrentProfileSummaryTool.GetAsync();
+        var planner = await fixture.ProfileTool.GetAsync();
+
+        settings.CurrentLevel.Should().Be("TOPIK 3");
+        settings.TargetLevel.Should().Be("TOPIK 5");
+        settings.PreferredSessionMinutes.Should().Be(45);
+        settings.SessionMinutesOnlyForTargetLanguage.Should().BeTrue();
+        settings.AllLanguagesSessionMinutes.Should().Be(20);
+        settings.DisplayLanguage.Should().Be("Korean", "Korean's own choice shows the app in the language studied");
+        settings.DisplayLanguageOnlyForTargetLanguage.Should().BeTrue();
+
+        (overview.CurrentLevel, overview.TargetLevel, overview.PreferredSessionMinutes,
+                overview.SessionMinutesOnlyForTargetLanguage, overview.DisplayLanguage,
+                overview.DisplayLanguageOnlyForTargetLanguage)
+            .Should().Be(("TOPIK 3", "TOPIK 5", 45, true, "Korean", true));
+        (planner.CurrentLevel, planner.TargetLevel, planner.PreferredSessionMinutes,
+                planner.SessionMinutesOnlyForTargetLanguage, planner.DisplayLanguage,
+                planner.DisplayLanguageOnlyForTargetLanguage)
+            .Should().Be(("TOPIK 3", "TOPIK 5", 45, true, "Korean", true));
+    }
+
+    [Fact]
+    public async Task A_language_other_than_korean_shows_its_level_on_cefr()
+    {
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA, targetLanguage: "Spanish");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Spanish", LearnerSettings.CurrentLevel, "cefr:A2");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Korean", LearnerSettings.CurrentLevel, "topik:6");
+
+        var settings = await fixture.LearnerSettingsSummaryTool.GetAsync();
+
+        settings.CurrentLevel.Should().Be("A2");
+        settings.TargetLevel.Should().BeNull("no goal is set, and Korean's level is not Spanish's");
+        settings.PreferredSessionMinutes.Should().Be(20);
+        settings.SessionMinutesOnlyForTargetLanguage.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_level_is_shown_on_the_languages_scale_whatever_scale_it_was_stored_on()
+    {
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA, targetLanguage: "Spanish");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Spanish", LearnerSettings.CurrentLevel, "topik:4");
+
+        (await fixture.LearnerSettingsSummaryTool.GetAsync()).CurrentLevel.Should().Be("B2");
+    }
+
+    [Fact]
+    public async Task A_learner_studying_no_language_has_the_values_for_all_languages_and_no_level()
+    {
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA, targetLanguage: "");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Korean", LearnerSettings.CurrentLevel, "topik:6");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserA, "Korean", LearnerSettings.SessionMinutes, "45");
+
+        var settings = await fixture.LearnerSettingsSummaryTool.GetAsync();
+
+        settings.CurrentLevel.Should().BeNull();
+        settings.TargetLevel.Should().BeNull();
+        settings.PreferredSessionMinutes.Should().Be(20);
+        settings.SessionMinutesOnlyForTargetLanguage.Should().BeFalse();
+        settings.DisplayLanguage.Should().Be("English");
+    }
+
+    [Fact]
+    public async Task Another_learners_own_values_are_never_reported()
+    {
+        using var fixture = new CoachToolTestFixture();
+        fixture.SeedProfile(CoachToolTestFixture.UserA);
+        fixture.SeedProfile(CoachToolTestFixture.UserB, email: "other@example.com", preferredMinutes: 30);
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserB, "Korean", LearnerSettings.CurrentLevel, "topik:6");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserB, "Korean", LearnerSettings.SessionMinutes, "45");
+        fixture.SeedLanguageSetting(CoachToolTestFixture.UserB, "Korean", LearnerSettings.DisplayLanguage, LearnerSettings.DisplayTarget);
+
+        var settings = await fixture.LearnerSettingsSummaryTool.GetAsync();
+
+        settings.CurrentLevel.Should().BeNull();
+        settings.PreferredSessionMinutes.Should().Be(20);
+        settings.SessionMinutesOnlyForTargetLanguage.Should().BeFalse();
+        settings.DisplayLanguage.Should().Be("English");
     }
 }

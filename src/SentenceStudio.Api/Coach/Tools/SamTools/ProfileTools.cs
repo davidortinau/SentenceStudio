@@ -73,16 +73,18 @@ public sealed class CurrentProfileSummaryTool : CoachToolBase
             // restating the predicate here.
             var skillCount = await _skills.CountActiveSkillsAsync(userId, ct);
             var resourceCount = await _resources.CountResourcesAsync(userId, ct);
+            var settings = await ReadStudySettingsAsync(_profiles, userId, ct);
 
             return new CurrentProfileSummary(
                 TargetLanguage: SanitizeMetadata(profile.TargetLanguage, 40),
                 TargetLanguages: targetLanguages,
                 NativeLanguage: SanitizeMetadata(profile.NativeLanguage, 40),
-                DisplayLanguage: string.IsNullOrWhiteSpace(profile.DisplayLanguage)
-                    ? null : SanitizeMetadata(profile.DisplayLanguage, 40),
-                PreferredSessionMinutes: profile.PreferredSessionMinutes,
-                TargetLevel: string.IsNullOrWhiteSpace(profile.TargetCefrLevel)
-                    ? null : SanitizeMetadata(profile.TargetCefrLevel, 20),
+                DisplayLanguage: settings.AppLanguage,
+                DisplayLanguageOnlyForTargetLanguage: settings.AppLanguageIsOwn,
+                PreferredSessionMinutes: settings.SessionMinutes,
+                SessionMinutesOnlyForTargetLanguage: settings.SessionMinutesIsOwn,
+                CurrentLevel: settings.CurrentLevel,
+                TargetLevel: settings.GoalLevel,
                 DaysSinceStart: daysSince,
                 TrackedWordCount: wordCount,
                 TotalWordCount: counts.DashboardTotal,
@@ -165,14 +167,18 @@ public sealed class LearnerSettingsSummaryTool : CoachToolBase
             if (row is null)
                 throw new CoachToolException(CoachToolFailureKind.ProfileMissing, ToolName, "No profile found.");
 
+            var settings = await ReadStudySettingsAsync(_profiles, userId, ct);
+
             return new LearnerSettingsSummary(
                 TargetLanguage: SanitizeMetadata(row.TargetLanguage, 40),
                 NativeLanguage: SanitizeMetadata(row.NativeLanguage, 40),
-                DisplayLanguage: string.IsNullOrWhiteSpace(row.DisplayLanguage)
-                    ? null : SanitizeMetadata(row.DisplayLanguage, 40),
-                PreferredSessionMinutes: row.PreferredSessionMinutes,
-                TargetLevel: string.IsNullOrWhiteSpace(row.TargetCefrLevel)
-                    ? null : SanitizeMetadata(row.TargetCefrLevel, 20),
+                DisplayLanguage: settings.AppLanguage,
+                DisplayLanguageOnlyForTargetLanguage: settings.AppLanguageIsOwn,
+                PreferredSessionMinutes: settings.SessionMinutes,
+                SessionMinutesOnlyForTargetLanguage: settings.SessionMinutesIsOwn,
+                AllLanguagesSessionMinutes: settings.AllLanguagesSessionMinutes,
+                CurrentLevel: settings.CurrentLevel,
+                TargetLevel: settings.GoalLevel,
                 Scope: new CoachResultScope
                 {
                     Coverage = CoachScopeCoverage.SettingsSnapshot,

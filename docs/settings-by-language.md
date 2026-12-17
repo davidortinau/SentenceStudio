@@ -171,10 +171,39 @@ copy, so a level the learner chose anywhere wins the sync over it.
 A client from before this change still edits the profile's level column; newer clients no
 longer read it.
 
+## Sam
+
+Sam reads and writes the same values, for the language being studied, by the signed-in owner.
+
+- **Reads.** The three settings tools (`get_learner_settings_summary`,
+  `get_current_profile_summary`, `get_learner_profile_summary`) report what is in effect: the app
+  language by name, the session length, the current level and the goal on the language's scale
+  ("TOPIK 3" for Korean whatever scale it was stored on, "B1" otherwise; null when none is set),
+  and whether the session length and app language are the language's own
+  (`CoachStudySettings`). The result's `TargetLevel` is the goal; `CurrentLevel` is new.
+- **Reply language.** Sam's own copy, and the receipts that are translated (adding and removing
+  a word), use `InterfaceCulture` (`CoachLanguageResolver`,
+  `CoachWriteOwnership.InterfaceCultureAsync`). A learner with no app language chosen anywhere
+  is still answered in their native language, as before; once a language holds its own choice
+  Sam follows the app, which shows English for a native language it is not translated into.
+  The settings card's own text is English, as it was.
+- **Level** (`propose_preference_change`, setting `cefr_level`): writes `level.current` for the
+  studied language. A CEFR level is stored as `cefr:<level>` for any language; for Korean a TOPIK
+  level ("TOPIK 3", "3", "3급") is stored as `topik:<n>`, and for another language it is refused.
+- **Session length** (`session_minutes`): goes where `WritesOwn(studied language,
+  session.minutes)` says, the studied language's own value or the profile's, and resizes today's
+  plan as before. Only the six listed lengths are accepted for either store.
+- The card names the language when the change is that language's alone. The approval carries
+  the language and the store its card named and is refused, with nothing written, when either
+  changed before it was accepted; a card from before a language could hold its own value
+  named the profile's. Undo puts back what that store held (no own value again when the
+  language had none) and leaves a value the learner changed since.
+- Sam does not change the app language or the goal level; both are declined as before.
+
 ## Still to do
 
 1. The native Settings screens (iOS, Android), whose Profile pages still edit the three profile
-   columns, and Sam's tools, which still read and write the profile's level and session length.
+   columns.
 2. **Quiz and voice settings** move from device storage into rows, with rows for all languages.
 
 ## Checks run
@@ -197,6 +226,10 @@ longer read it.
   the device that lost, and a reset reaches the other device; another learner never receives,
   overwrites or plants a row; the migration up, down and up again; the old level moves once per
   learner.
+- Sam, with no model call: `CoachLevelChangeHandlerTests`, `CoachSessionMinutesHandlerTests`
+  and `CoachReplyLanguageTests` (real SQLite), `CoachWriteDomainsPostgresTests` and
+  `CoachVocabularyAlreadyLinkedUndoPostgresTests` (PostgreSQL 17, through the approval ledger),
+  `CoachToolBehaviorCharacterizationTests` for the read tools. Not yet run against a live model.
 - The web Settings card in a browser on an isolated stack (two study languages, English and
   Korean display): the picker, TOPIK and CEFR levels, a language's own session length and its
   reset, the app language following the studied language, values kept across a reload; and an

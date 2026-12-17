@@ -15,9 +15,10 @@ public static class CoachWritePlanEffect
     /// reloading the plan each time would be wasted work on a page the learner is using.
     /// </remarks>
     /// <remarks>
-    /// A setting change counts too: the one setting Sam may change is the session length, and it
-    /// revises today's plan in the same approval (and its undo puts the plan back). On a day the
-    /// plan was not resized this reloads an unchanged plan, which is wasted work but never wrong.
+    /// A setting change counts too: a new session length revises today's plan in the same
+    /// approval (and its undo puts the plan back). A setting change that did not resize the plan
+    /// (a day without one, or a new level) reloads an unchanged plan, which is wasted work but
+    /// never wrong.
     /// </remarks>
     public static bool ReplacedPlan(CoachWriteOperationDto? before, CoachWriteOperationDto? now) =>
         now is { ChangeKind: CoachWriteChangeKind.PlanRegenerate or CoachWriteChangeKind.SettingChange }

@@ -8,6 +8,7 @@ using SentenceStudio.Api.Coach.Operations.Handlers;
 using SentenceStudio.Api.Coach.Persistence;
 using SentenceStudio.Api.Coach.Tools;
 using SentenceStudio.Api.Tests.Coach.Postgres;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
 
@@ -101,13 +102,27 @@ public sealed class CoachVocabularyAlreadyLinkedUndoPostgresTests : IAsyncLifeti
             db, _harness.ContentProtector, handlers, new FakeUserScope(Owner), _harness.Time);
     }
 
+    /// <summary>
+    /// The receipt is in the language the app shows (docs/settings-by-language.md). "Own" rows
+    /// give Korean, the language studied, its own app-language choice over the profile's.
+    /// </summary>
     [PostgresTheory]
-    [InlineData("English", "en")]
-    [InlineData("Korean", "ko")]
+    [InlineData("English", null, "en")]
+    [InlineData("Korean", null, "ko")]
+    [InlineData("English", LearnerSettings.DisplayTarget, "ko")]
+    [InlineData("Korean", LearnerSettings.DisplayTarget, "ko")]
     public async Task Undo_keeps_the_link_and_the_operations_own_receipt_says_nothing_changed(
-        string displayLanguage, string cultureName)
+        string displayLanguage, string? koreansOwnChoice, string cultureName)
     {
         await SeedAlreadyLinkedAsync(displayLanguage);
+        if (koreansOwnChoice is not null)
+        {
+            await using var settings = _harness.NewApplicationContext();
+            (await LearnerSettingStore.SetAsync(
+                settings, Owner, "Korean", LearnerSettings.DisplayLanguage, koreansOwnChoice,
+                DateTime.UtcNow, NullLogger.Instance)).Should().BeTrue();
+        }
+
         await using var appDb = _harness.NewApplicationContext();
         await using var db = _harness.NewContext();
         var ledger = NewLedger(db, appDb);

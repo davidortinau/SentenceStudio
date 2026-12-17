@@ -410,6 +410,19 @@ internal sealed class CoachToolTestFixture : IDisposable
         Db.SaveChanges();
     }
 
+    /// <summary>
+    /// Gives a study language its own value for a setting (docs/settings-by-language.md), through
+    /// the store every client writes with.
+    /// </summary>
+    public void SeedLanguageSetting(string userProfileId, string language, string name, string value)
+    {
+        var saved = LearnerSettingStore.SetAsync(
+                Db, userProfileId, language, name, value, Now, NullLogger.Instance)
+            .GetAwaiter().GetResult();
+        if (!saved)
+            throw new InvalidOperationException($"The settings list does not allow {name} = {value} for {language}.");
+    }
+
     public LearningResource SeedResource(
         string userProfileId,
         string title = "Travel phrases",
