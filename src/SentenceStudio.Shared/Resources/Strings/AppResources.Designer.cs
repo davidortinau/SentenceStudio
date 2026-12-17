@@ -11137,6 +11137,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Chinese.
+        /// </summary>
+        internal static string NativeVocabQuiz_Language_Chinese {
+            get {
+                return ResourceManager.GetString("NativeVocabQuiz_Language_Chinese", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to English.
         /// </summary>
         internal static string NativeVocabQuiz_Language_English {
@@ -11160,6 +11169,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeVocabQuiz_Language_German {
             get {
                 return ResourceManager.GetString("NativeVocabQuiz_Language_German", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Japanese.
+        /// </summary>
+        internal static string NativeVocabQuiz_Language_Japanese {
+            get {
+                return ResourceManager.GetString("NativeVocabQuiz_Language_Japanese", resourceCulture);
             }
         }
 

@@ -35,7 +35,7 @@
                     {
                         <button class="btn @(nativeLanguage == lang ? "btn-ss-primary" : "btn-ss-secondary") btn-lg"
                                 @onclick="() => { nativeLanguage = lang; NextStep(); }">
-                            @lang
+                            @Localize.LanguageName(lang)
                         </button>
                     }
                 </div>
@@ -51,7 +51,7 @@
                     {
                         <button class="btn @(targetLanguage == lang ? "btn-ss-primary" : "btn-ss-secondary") btn-lg"
                                 @onclick="() => { targetLanguage = lang; NextStep(); }">
-                            @lang
+                            @Localize.LanguageName(lang)
                         </button>
                     }
                 </div>

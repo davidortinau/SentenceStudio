@@ -25,6 +25,30 @@ public static class LearnerProfileOptions
         ["Korean", .. Languages.Where(language => language != "Korean")]);
 
     /// <summary>
+    /// The resource key of a language's name in the display language ("한국어" in Korean). Every
+    /// choice in <see cref="Languages"/> has one; each is written out so the resource guards see
+    /// the reader.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> LanguageNameKeys =
+        new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Korean"] = "NativeVocabQuiz_Language_Korean",
+            ["English"] = "NativeVocabQuiz_Language_English",
+            ["French"] = "NativeVocabQuiz_Language_French",
+            ["German"] = "NativeVocabQuiz_Language_German",
+            ["Spanish"] = "NativeVocabQuiz_Language_Spanish",
+            ["Japanese"] = "NativeVocabQuiz_Language_Japanese",
+            ["Chinese"] = "NativeVocabQuiz_Language_Chinese",
+        });
+
+    /// <summary>
+    /// The resource key naming a stored language in the display language, or null for a name
+    /// the app does not list, which is then shown as stored. The stored value never changes.
+    /// </summary>
+    public static string? LanguageNameKey(string? language) =>
+        language is not null && LanguageNameKeys.TryGetValue(language.Trim(), out var key) ? key : null;
+
+    /// <summary>
     /// The stored display language that makes the interface follow the target language
     /// ("Same as target language").
     /// </summary>

@@ -167,14 +167,15 @@ internal static class StudyBoardComponent
     private static Element Language(AppController controller, AppStyle style, NativeDashboardState state)
     {
         var current = state.TargetLanguage ?? string.Empty;
-        var heading = style.Text(Prefix + ".language", current, TextRole.LargeTitle, heading: true);
+        var name = AppController.LanguageName(current);
+        var heading = style.Text(Prefix + ".language", name, TextRole.LargeTitle, heading: true);
         if (state.StudyLanguages.Length < 2)
             return heading;
         return new Menu(Prefix + ".language.menu")
         {
-            Title = current,
+            Title = name,
             IsEnabled = !controller.IsBusy,
-            AccessibilityText = $"{current}, {Text("Study_SwitchLanguage")}",
+            AccessibilityText = $"{name}, {Text("Study_SwitchLanguage")}",
             Label =
             [
                 new HStack(Prefix + ".language.label")
@@ -197,7 +198,7 @@ internal static class StudyBoardComponent
                     Options = [.. state.StudyLanguages.Select(language => new PickerOption
                     {
                         Value = language,
-                        Title = language,
+                        Title = AppController.LanguageName(language),
                     })],
                     Changed = controller.SwitchStudyLanguage,
                 },

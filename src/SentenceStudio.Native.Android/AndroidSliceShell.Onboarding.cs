@@ -227,7 +227,7 @@ internal sealed partial class AndroidSliceShell
                 foreach (var language in OnboardingLanguages)
                 {
                     var selection = language;
-                    content.Add(OnboardingOption(selection,
+                    content.Add(OnboardingOption(LanguageName(selection),
                         NativeLanguage.Value == selection,
                         $"native.auth.onboarding.native.{selection}",
                         () =>
@@ -242,7 +242,7 @@ internal sealed partial class AndroidSliceShell
                 foreach (var language in TargetLanguages)
                 {
                     var selection = language;
-                    content.Add(OnboardingOption(selection,
+                    content.Add(OnboardingOption(LanguageName(selection),
                         TargetLanguage.Value == selection,
                         $"native.auth.onboarding.target.{selection}",
                         () =>
@@ -420,9 +420,12 @@ internal sealed partial class AndroidSliceShell
             button.Add(new Text(label));
             return button;
         }
+        // Without an explicit Shape this OutlinedButton throws a ClassCastException inside
+        // Material's Button when composed, which ends the app at the language steps.
         var outlined = new OutlinedButton(command, enabled: !Busy.Value)
         {
-            Modifier = modifier
+            Modifier = modifier,
+            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
         };
         outlined.Add(new Text(label));
         return outlined;

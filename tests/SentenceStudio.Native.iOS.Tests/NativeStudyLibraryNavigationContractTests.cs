@@ -99,7 +99,8 @@ public sealed class NativeStudyLibraryNavigationContractTests
         var board = Source("Views/Dashboard/StudyBoardComponent.cs");
 
         // The design heads Study with the language as a bold large title (issue 850).
-        Assert.Contains("style.Text(Prefix + \".language\", current, TextRole.LargeTitle, heading: true)", board);
+        Assert.Contains("var name = AppController.LanguageName(current);", board);
+        Assert.Contains("style.Text(Prefix + \".language\", name, TextRole.LargeTitle, heading: true)", board);
         var largeTitle = Typography.For(TextRole.LargeTitle, 820, 1);
         Assert.Equal(34, largeTitle.Size);
         Assert.Equal(700, largeTitle.Weight);
