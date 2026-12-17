@@ -63,6 +63,32 @@ internal static class StudyBoardComponent
         yield return activities;
     }
 
+    /// <summary>
+    /// The page in two halves for a partly folded foldable iPhone: the header and the focus
+    /// column, and the Activities card.
+    /// </summary>
+    internal static (IEnumerable<Element> Focus, Element Activities) Halves(AppController controller)
+    {
+        // On its side each half has half the window's width, and the tile grid takes its columns
+        // from the width; upright the halves are one above the other, each as wide as the window.
+        var whole = controller.Style;
+        var style = whole.ViewportWidth > whole.ViewportHeight
+            ? new AppStyle(whole.Appearance, whole.ViewportWidth / 2, whole.DynamicType, whole.ViewportHeight)
+            : whole;
+        var state = controller.Dashboard;
+        Element[] focus =
+        [
+            Header(controller, style, state),
+            new Surface(Prefix + ".focus")
+            {
+                Spacing = LayoutMetrics.PageGap,
+                FlexibleWidth = true,
+                Children = [.. FocusColumn(controller, style, state)],
+            },
+        ];
+        return (focus, ActivitiesCard(controller, style, state));
+    }
+
     // Header: the language, a one-line progress summary, and today's summary on the right.
     private static Surface Header(AppController controller, AppStyle style, NativeDashboardState state)
     {
