@@ -7,6 +7,7 @@ using Microsoft.JSInterop;
 using SentenceStudio.Data;
 using SentenceStudio.Models;
 using SentenceStudio.Services;
+using SentenceStudio.Services.DTOs;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.WebUI.Services;
 using VocabularyPage = SentenceStudio.WebUI.Pages.Vocabulary;
@@ -278,6 +279,28 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         await fixture.Renderer.InvokeAsync(page, "PopulateLemmas");
         fixture.Renderer.RenderedText(id).Should().Contain("Populate Lemmas")
             .And.Contain("Lemma population complete: updated 0 of 3 words");
+    }
+
+    /// <summary>Issue 876: Populate Lemmas could not read the AI's answer, so no word was updated.</summary>
+    [Fact]
+    public async Task PopulateLemmas_StoresTheLemmasTheAiAnswers()
+    {
+        await using var fixture = await SeededFixtureAsync("en");
+        fixture.Ai.Respond = type => type == typeof(LemmaPopulationResponse)
+            ? new LemmaPopulationResponse
+            {
+                Lemmas = [new() { Id = 1, Lemma = "lemma-a" }, new() { Id = 2, Lemma = "lemma-b" }, new() { Id = 3, Lemma = "lemma-c" }]
+            }
+            : null;
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+
+        await fixture.Renderer.InvokeAsync(page, "PopulateLemmas");
+
+        fixture.Renderer.RenderedText(id).Should().Contain("Lemma population complete: updated 3 of 3 words");
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.VocabularyWords.Select(w => w.Lemma).ToListAsync())
+            .Should().BeEquivalentTo("lemma-a", "lemma-b", "lemma-c");
     }
 
     [Fact]
