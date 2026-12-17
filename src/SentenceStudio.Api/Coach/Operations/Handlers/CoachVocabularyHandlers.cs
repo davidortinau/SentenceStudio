@@ -232,9 +232,8 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
         // and removing the link would take away what they had before.
         if (!prior.LinkCreated)
         {
-            var profile = await _ownership.FindProfileAsync(userProfileId, cancellationToken)
+            var culture = await _ownership.InterfaceCultureAsync(userProfileId, cancellationToken)
                 .ConfigureAwait(false);
-            var culture = System.Globalization.CultureInfo.GetCultureInfo(profile?.DisplayCulture ?? "en");
             return new CoachWriteExecution(
                 string.Format(
                     culture,
@@ -681,8 +680,7 @@ public sealed class CoachVocabularyRemovalHandler : CoachWriteHandlerBase<CoachV
             }
         }
 
-        var profile = await _ownership.FindProfileAsync(userProfileId, cancellationToken).ConfigureAwait(false);
-        var culture = System.Globalization.CultureInfo.GetCultureInfo(profile?.DisplayCulture ?? "en");
+        var culture = await _ownership.InterfaceCultureAsync(userProfileId, cancellationToken).ConfigureAwait(false);
         string Text(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
         return new CoachWriteExecution(
             string.Format(culture, Text(owned.Count > 0

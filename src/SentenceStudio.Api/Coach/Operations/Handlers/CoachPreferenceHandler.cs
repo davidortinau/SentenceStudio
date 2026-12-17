@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Api.Coach.Tools;
@@ -18,19 +20,34 @@ namespace SentenceStudio.Api.Coach.Operations.Handlers;
 /// </remarks>
 public sealed record CoachPreferenceChangeArgs(
     [property: Description(
-        "Which setting to change. Only session_minutes (the length Today's Plan is made for, from "
-        + "now on) can be changed here; it also resizes today's plan to match, keeping its words "
-        + "and resource. Any other setting is declined: tell the learner to change it in the "
-        + "app's own settings screen.")]
+        "Which setting to change, for the language the learner is studying. session_minutes: the "
+        + "length Today's Plan is made for, from now on; it also resizes today's plan to match, "
+        + "keeping its words and resource. cefr_level: the level the learner says they are at now. "
+        + "Any other setting is declined: tell the learner to change it in the app's own settings "
+        + "screen.")]
     string Setting,
-    [property: Description("The new value, as text. For session_minutes one of 5, 10, 15, 20, 30 or 45.")]
-    string Value);
+    [property: Description(
+        "The new value, as text. For session_minutes one of 5, 10, 15, 20, 30 or 45. For cefr_level "
+        + "one of A1, A2, B1, B2, C1 or C2; when the learner studies Korean, also a TOPIK level, "
+        + "TOPIK 1 to TOPIK 6.")]
+    string Value,
+    [property: Description("Leave empty. The application fills in the study language the change is for.")]
+    string? Language = null,
+    [property: Description("Leave empty. The application fills in whether the change is for that language alone.")]
+    string? Scope = null);
 
 /// <summary>The single setting an update replaced, and today's plan as it was before it.</summary>
+/// <param name="Value">What the store that was written held before; null when it held nothing.</param>
 /// <param name="PlanBefore">Today's plan before the session length resized it; null when it was not resized.</param>
 /// <param name="PlanAfterVersion">The plan version the resize produced, so undo can tell whether the plan changed since.</param>
+/// <param name="Language">
+/// The study language whose own value was written (docs/settings-by-language.md); null when the
+/// profile's value, the one for all languages, was.
+/// </param>
+/// <param name="Written">The stored text the change wrote, so undo can tell whether it was changed again since.</param>
 public sealed record CoachPreferencePriorState(
-    string Setting, string? Value, PlanSnapshot? PlanBefore = null, string? PlanAfterVersion = null);
+    string Setting, string? Value, PlanSnapshot? PlanBefore = null, string? PlanAfterVersion = null,
+    string? Language = null, string? Written = null);
 
 /// <summary>
 /// Changes one learner-owned setting.
@@ -42,11 +59,15 @@ public sealed record CoachPreferencePriorState(
 /// the switch, so there is no argument that reaches them.
 /// </para>
 /// <para>
-/// The list is currently empty, which is what RFC §6.5 specifies for V1: no setting ships as
-/// changeable by the coach until Captain approves that specific setting. The tool stays
-/// registered and refuses, rather than being removed, so a model that asks gets a stable, typed
-/// "not available" instead of an unknown-tool error, and so the approved-field machinery below
-/// stays reviewed and tested against the day a field is approved.
+/// RFC §6.5: no setting is changeable by the coach until that specific setting is approved. A
+/// setting that is not approved is refused with a stable, typed "not available", and its
+/// normalizer, applier and label stay reviewed and tested against the day it is approved.
+/// </para>
+/// <para>
+/// Session length and level are study settings a language can hold for itself
+/// (docs/settings-by-language.md). Both are read and written for the language the learner is
+/// studying, in the store a change made in Settings would go to; the card names the language
+/// when the change is that language's alone.
 /// </para>
 /// <para>
 /// Two of the candidate settings would be protected rather than soft if approved. Changing the
@@ -66,18 +87,22 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
 
     private const int ValueMaxLength = 60;
 
+    /// <summary>The change is the studied language's own value.</summary>
+    private const string ScopeLanguage = "language";
+
+    /// <summary>The change is the profile's value, the one for all languages.</summary>
+    private const string ScopeAll = "all";
+
     /// <summary>
-    /// The settings the coach may change. Empty until Captain approves a specific setting.
+    /// The settings the coach may change: the session length and the learner's current level.
     /// </summary>
     /// <remarks>
     /// <para>
     /// RFC §6.5: "V1 allowed fields: empty set until Captain approves specific fields. Unknown
-    /// field → validation error, no mutation." An empty allow-list is the strongest form of that
-    /// rule — there is no name the model can send that reaches a write, so the refusal cannot be
-    /// wrong about which settings are safe.
+    /// field → validation error, no mutation." A name that is not listed here reaches no write.
     /// </para>
     /// <para>
-    /// It also keeps <see cref="QuizShowTextWithPhoto"/> unreachable. That setting decides whether
+    /// That keeps <see cref="QuizShowTextWithPhoto"/> unreachable. That setting decides whether
     /// a quiz can hide the target-language term next to a photo, which is a product-pedagogy
     /// question the Learning Value Gate has to answer before anything — least of all a model — can
     /// flip it on a learner's behalf.
@@ -88,7 +113,7 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
     /// is a one-line change that a reviewer can read in full.
     /// </para>
     /// </remarks>
-    private static readonly string[] SettableNames = [SessionMinutes];
+    private static readonly string[] SettableNames = [SessionMinutes, CefrLevel];
 
     /// <summary>
     /// The candidate settings, in the order RFC §6.5 lists them. Not settable — see
@@ -115,7 +140,11 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
     /// </remarks>
     private static readonly string[] ProtectedNames = [TargetLanguage, NativeLanguage];
 
-    private static readonly string[] CefrLevels = ["A1", "A2", "B1", "B2", "C1", "C2"];
+    // A level as the learner or the model writes it, or as it is stored: "B1", "cefr:B1",
+    // "TOPIK 3", "topik:3", "3급". "TOPIK I" and "TOPIK II" are the exam's papers, not levels.
+    private static readonly Regex LevelPattern = new(
+        @"^(?:(?<scale>cefr|topik|토픽)\s*:?\s*)?(?:level\s*)?(?<level>[A-C][12]|[1-6])\s*급?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private readonly UserProfileRepository _profiles;
     private readonly CoachWriteOwnership _ownership;
@@ -138,9 +167,9 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
     /// Classified by the most consequential setting the tool can reach.
     /// </summary>
     /// <remarks>
-    /// The risk class is per tool, not per call. Session length is the only reachable setting, and
-    /// it is a one-tap change in the profile screen that one undo reverses, so the tool is soft
-    /// (one approval). Approving a language would reach a
+    /// The risk class is per tool, not per call. Session length and level are the reachable
+    /// settings, and each is a one-tap change in Settings that one undo reverses, so the tool is
+    /// soft (one approval). Approving the target or native language would reach a
     /// broad-consequence setting and makes the tool protected again; the guard test pins that.
     /// </remarks>
     public override CoachToolRiskClass RiskClass =>
@@ -161,49 +190,86 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
     protected override async Task<CoachWritePreview> PrepareAsync(
         string userProfileId, CoachPreferenceChangeArgs args, CancellationToken cancellationToken)
     {
-        var (profile, setting, value, current) = await ValidateAsync(userProfileId, args, cancellationToken)
-            .ConfigureAwait(false);
+        var change = await ValidateAsync(userProfileId, args, cancellationToken).ConfigureAwait(false);
 
-        var lines = new List<string> { $"{Label(setting)}: {Display(current)} \u2192 {Display(value)}" };
-        if (ProtectedNames.Contains(setting, StringComparer.Ordinal))
+        var lines = ChangeLines(change);
+        if (ProtectedNames.Contains(change.Setting, StringComparer.Ordinal))
         {
             lines.Add("This changes what future practice and plans are generated in.");
         }
-        if (setting == SessionMinutes)
+        if (change.Setting == SessionMinutes)
         {
-            lines.Add($"Today\u2019s Plan is resized to {value} minutes too, keeping its words and resource.");
+            lines.Add($"Today\u2019s Plan is resized to {change.Value} minutes too, keeping its words and resource.");
         }
 
+        // The language and the store are the application's, whatever the model sent: the learner
+        // approves this language and this store, and the approval is checked against them.
         return new CoachWritePreview(
-            $"Change {Label(setting).ToLowerInvariant()} to {Display(value)}",
+            $"Change {Subject(change.Setting, change.OwnLanguage)} to {change.After}",
             lines,
-            profile.Id,
-            Canonical(new CoachPreferenceChangeArgs(setting, value)));
+            change.Profile.Id,
+            Canonical(new CoachPreferenceChangeArgs(
+                change.Setting, change.Value, change.OwnLanguage,
+                change.OwnLanguage is null ? ScopeAll : ScopeLanguage)));
     }
 
     protected override async Task<CoachWriteExecution> ExecuteAsync(
         string userProfileId, CoachPreferenceChangeArgs args, CancellationToken cancellationToken)
     {
-        var (profile, setting, value, current) = await ValidateAsync(userProfileId, args, cancellationToken)
-            .ConfigureAwait(false);
+        var change = await ValidateAsync(userProfileId, args, cancellationToken).ConfigureAwait(false);
 
-        await ApplyAsync(profile, setting, value).ConfigureAwait(false);
+        // An approval is for the language and the store its card named. A learner who has since
+        // switched language, or given the language its own value in Settings, approved something
+        // this would no longer do; nothing is written and they can ask again. A card that named
+        // no store was made when the profile's value was the only one, and named that.
+        if ((args.Scope ?? ScopeAll) != (change.OwnLanguage is null ? ScopeAll : ScopeLanguage)
+            || !string.Equals(args.Language, change.OwnLanguage, StringComparison.Ordinal))
+        {
+            throw InvalidArgument(
+                "The language being studied, or where this setting is kept, changed since this was offered. Ask again.");
+        }
 
-        var lines = new List<string> { $"{Label(setting)}: {Display(current)} \u2192 {Display(value)}" };
+        await ApplyAsync(change, cancellationToken).ConfigureAwait(false);
+
+        var lines = ChangeLines(change);
         PlanSnapshot? planBefore = null;
         string? planAfter = null;
-        if (setting == SessionMinutes)
-            (planBefore, planAfter) = await ResizeTodaysPlanAsync(int.Parse(value), lines, cancellationToken)
+        if (change.Setting == SessionMinutes)
+            (planBefore, planAfter) = await ResizeTodaysPlanAsync(int.Parse(change.Value), lines, cancellationToken)
                 .ConfigureAwait(false);
 
         return new CoachWriteExecution(
-            $"Changed {Label(setting).ToLowerInvariant()} to {Display(value)}",
+            $"Changed {Subject(change.Setting, change.OwnLanguage)} to {change.After}",
             lines,
-            profile.Id,
-            Canonical(new CoachPreferencePriorState(setting, current, planBefore, planAfter)));
+            change.Profile.Id,
+            Canonical(new CoachPreferencePriorState(
+                change.Setting, change.StoreBefore, planBefore, planAfter, change.OwnLanguage, change.Stored)));
     }
 
-    private async Task<(UserProfile Profile, string Setting, string Value, string? Current)> ValidateAsync(
+    /// <summary>One validated change: what is written, where, and how the card words it.</summary>
+    /// <param name="Value">The normalized value, as the arguments carry it.</param>
+    /// <param name="Stored">The text the store receives.</param>
+    /// <param name="OwnLanguage">
+    /// The study language whose own value is written; null when the profile's value, the one for
+    /// all languages, is.
+    /// </param>
+    /// <param name="StoreBefore">What that store holds now; null when it holds nothing.</param>
+    /// <param name="Before">The value in effect now, as shown.</param>
+    /// <param name="After">The value in effect after the change, as shown.</param>
+    /// <param name="ScopeLine">What the change leaves alone, when it is one language's own.</param>
+    private sealed record Change(
+        UserProfile Profile, string Setting, string Value, string Stored, string? OwnLanguage,
+        string? StoreBefore, string Before, string After, string? ScopeLine);
+
+    private static List<string> ChangeLines(Change change)
+    {
+        var lines = new List<string> { $"{Heading(change.Setting, change.OwnLanguage)}: {change.Before} \u2192 {change.After}" };
+        if (change.ScopeLine is not null)
+            lines.Add(change.ScopeLine);
+        return lines;
+    }
+
+    private async Task<Change> ValidateAsync(
         string userProfileId, CoachPreferenceChangeArgs args, CancellationToken cancellationToken)
     {
         var setting = Clean(args.Setting, 40).ToLowerInvariant();
@@ -234,27 +300,122 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
             throw InvalidArgument("A setting needs a value.");
         }
 
-        var (normalized, current) = Normalize(profile, setting, value);
+        return setting switch
+        {
+            SessionMinutes => SessionLength(
+                profile, await StudySettingsAsync(profile.Id, cancellationToken).ConfigureAwait(false), value),
+            CefrLevel => CurrentLevel(
+                profile, await StudySettingsAsync(profile.Id, cancellationToken).ConfigureAwait(false), value),
+            _ => ProfileColumn(profile, setting, value)
+        };
+    }
+
+    // The one read of the learner's per-language settings, by the owner the ledger resolved.
+    private async Task<LearnerSettingsOverview> StudySettingsAsync(string owner, CancellationToken cancellationToken) =>
+        await _profiles.GetLanguageSettingsAsync(owner, cancellationToken).ConfigureAwait(false)
+        ?? throw NotFoundOrNotOwned();
+
+    /// <summary>
+    /// The session length Today's Plan is made for: the studied language's own value when that
+    /// is where a change made in Settings would go, otherwise the profile's value for all
+    /// languages (<see cref="LearnerSettingsOverview.WritesOwn"/>).
+    /// </summary>
+    private Change SessionLength(UserProfile profile, LearnerSettingsOverview overview, string value)
+    {
+        var minutes = Minutes(value);
+        var inEffect = Text(overview.Studied?.SessionMinutes ?? overview.ProfileSessionMinutes);
+        if (inEffect == minutes)
+        {
+            throw InvalidArgument("That setting is already set to that value.");
+        }
+
+        var language = overview.WritesOwn(overview.StudiedLanguage, LearnerSettings.SessionMinutes)
+            ? overview.StudiedLanguage
+            : null;
+        return new Change(
+            profile, SessionMinutes, minutes, minutes, language,
+            StoredNow(overview, SessionMinutes, language), inEffect, minutes,
+            language is null
+                ? null
+                : $"Only for {Shown(language)}. All languages stays at {overview.ProfileSessionMinutes} minutes.");
+    }
+
+    /// <summary>
+    /// The level the learner says they are at in the language being studied. A level belongs to
+    /// one language and has no value for all languages.
+    /// </summary>
+    private Change CurrentLevel(UserProfile profile, LearnerSettingsOverview overview, string value)
+    {
+        if (overview.StudiedLanguage is not { } language || overview.Studied is not { } studied)
+        {
+            throw InvalidArgument("A level belongs to a language, and the learner is studying none.");
+        }
+
+        var level = Level(value, language);
+        // Settings shows a level on the language's own scale, so two levels it would show as the
+        // same one are the same setting.
+        var shown = LanguageLevelScales.ShownFor(level, language);
+        if (LanguageLevelScales.ShownFor(studied.CurrentLevel, language) == shown)
+        {
+            throw InvalidArgument("That setting is already set to that value.");
+        }
+
+        var after = CoachStudySettings.LevelText(level);
+        if (shown is { } onScale && onScale != level)
+        {
+            after = $"{after} (shown as {CoachStudySettings.LevelText(onScale)})";
+        }
+
+        return new Change(
+            profile, CefrLevel, level.Stored, level.Stored, language,
+            StoredNow(overview, CefrLevel, language),
+            Display(CoachStudySettings.LevelText(studied.CurrentLevel, language)), after, ScopeLine: null);
+    }
+
+    /// <summary>A candidate setting kept in a profile column. None is approved for change.</summary>
+    private Change ProfileColumn(UserProfile profile, string setting, string value)
+    {
+        var (normalized, current) = setting switch
+        {
+            TargetLanguage => (Language(value), profile.TargetLanguage),
+            NativeLanguage => (Language(value), profile.NativeLanguage),
+            DisplayLanguage => (Language(value), profile.DisplayLanguage),
+            QuizShowTextWithPhoto => (Boolean(value),
+                profile.VocabQuizShowTextWithPhoto ? "true" : "false"),
+            _ => throw InvalidArgument("That setting cannot be changed here.")
+        };
         if (string.Equals(current ?? string.Empty, normalized, StringComparison.Ordinal))
         {
             throw InvalidArgument("That setting is already set to that value.");
         }
 
-        return (profile, setting, normalized, current);
+        return new Change(
+            profile, setting, normalized, normalized, OwnLanguage: null, current, Display(current), normalized,
+            ScopeLine: null);
     }
 
-    private (string Value, string? Current) Normalize(UserProfile profile, string setting, string value) =>
-        setting switch
+    /// <summary>
+    /// What the store a change writes holds now: a language's own value, or the profile's value
+    /// for all languages. Null when it holds nothing, or the setting has no such store.
+    /// </summary>
+    private static string? StoredNow(LearnerSettingsOverview overview, string setting, string? ownLanguage) =>
+        (setting, ownLanguage) switch
         {
-            TargetLanguage => (Language(value), profile.TargetLanguage),
-            NativeLanguage => (Language(value), profile.NativeLanguage),
-            DisplayLanguage => (Language(value), profile.DisplayLanguage),
-            SessionMinutes => (Minutes(value), profile.PreferredSessionMinutes.ToString()),
-            CefrLevel => (Cefr(value), profile.TargetCEFRLevel),
-            QuizShowTextWithPhoto => (Boolean(value),
-                profile.VocabQuizShowTextWithPhoto ? "true" : "false"),
-            _ => throw InvalidArgument("That setting cannot be changed here.")
+            (SessionMinutes, null) => Text(overview.ProfileSessionMinutes),
+            (SessionMinutes, { } language) => overview.Own.Own(language, LearnerSettings.SessionMinutes),
+            (CefrLevel, { } language) => overview.Own.Own(language, LearnerSettings.CurrentLevel),
+            _ => null
         };
+
+    /// <summary>The name a language's own value is stored under; null for a setting with no such store.</summary>
+    private static string? OwnValueName(string setting) => setting switch
+    {
+        SessionMinutes => LearnerSettings.SessionMinutes,
+        CefrLevel => LearnerSettings.CurrentLevel,
+        _ => null
+    };
+
+    private static string Text(int minutes) => minutes.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// "From now on" includes today: today's plan is resized to the new length the way "I have 45
@@ -300,7 +461,31 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
         return (result.Before, result.AfterPlanVersion);
     }
 
-    private async Task ApplyAsync(UserProfile profile, string setting, string value)
+    private async Task ApplyAsync(Change change, CancellationToken cancellationToken)
+    {
+        if (change.OwnLanguage is null)
+        {
+            await ApplyToProfileAsync(change.Profile, change.Setting, change.Stored).ConfigureAwait(false);
+            return;
+        }
+
+        await SetOwnValueAsync(change.Profile.Id, change.OwnLanguage, change.Setting, change.Stored, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Gives a study language its own value, or with a null value takes it away.</summary>
+    private async Task SetOwnValueAsync(
+        string owner, string language, string setting, string? value, CancellationToken cancellationToken)
+    {
+        if (OwnValueName(setting) is not { } name
+            || !await _profiles.SetLanguageSettingAsync(owner, language, name, value, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw DataAccessFailure(new InvalidOperationException("The setting was not saved."));
+        }
+    }
+
+    private async Task ApplyToProfileAsync(UserProfile profile, string setting, string value)
     {
         // The narrow setters are preferred where they exist: they issue a single-property update
         // and cannot clobber a concurrent change to an unrelated column, which the whole-entity
@@ -338,12 +523,6 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
             case DisplayLanguage:
                 profile.DisplayLanguage = value;
                 break;
-            case SessionMinutes:
-                profile.PreferredSessionMinutes = int.Parse(value);
-                break;
-            case CefrLevel:
-                profile.TargetCEFRLevel = value;
-                break;
             default:
                 throw InvalidArgument("That setting cannot be changed here.");
         }
@@ -371,25 +550,16 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
         var profile = await _ownership.FindProfileAsync(userProfileId, cancellationToken)
             .ConfigureAwait(false) ?? throw NotFoundOrNotOwned();
 
-        var restored = prior.Value ?? string.Empty;
-        if (restored.Length == 0)
+        var (restored, note) = prior.Language is { } language
+            ? await RestoreOwnValueAsync(profile, prior, language, cancellationToken).ConfigureAwait(false)
+            : await RestoreProfileValueAsync(profile, prior, args, cancellationToken).ConfigureAwait(false);
+
+        var lines = new List<string> { $"{Heading(prior.Setting, prior.Language)}: {restored}" };
+        if (note is not null)
         {
-            throw InvalidArgument("The previous setting was empty and cannot be restored.");
+            lines.Add(note);
         }
 
-        // The learner's own later change wins, for the setting as for the plan: undo restores the
-        // old length only while the setting still holds the value this change set.
-        // Read directly, not through Normalize: the old value may be a length the options list no
-        // longer offers, and it must still be restorable.
-        if (prior.Setting == SessionMinutes
-            && !string.Equals(profile.PreferredSessionMinutes.ToString(), Clean(args.Value, ValueMaxLength), StringComparison.Ordinal))
-        {
-            throw InvalidArgument("The session length was changed again since, so it was left as it is.");
-        }
-
-        await ApplyAsync(profile, prior.Setting, restored).ConfigureAwait(false);
-
-        var lines = new List<string> { $"{Label(prior.Setting)}: {Display(restored)}" };
         // Today's plan goes back as well, unless the learner changed it again since; then their
         // later change stands and the receipt says so. The setting is already restored, so a plan
         // that cannot be put back is reported, not turned into a failed undo.
@@ -417,10 +587,83 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
         }
 
         return new CoachWriteExecution(
-            $"Put {Label(prior.Setting).ToLowerInvariant()} back to {Display(restored)}",
+            $"Put {Subject(prior.Setting, prior.Language)} back to {restored}",
             lines,
             profile.Id,
             PriorStateJson: null);
+    }
+
+    /// <summary>
+    /// Puts a study language's own value back as it was, which for a language that had none takes
+    /// the value away again. Returns the value then in effect, as shown, and what else the
+    /// learner should know.
+    /// </summary>
+    private async Task<(string Restored, string? Note)> RestoreOwnValueAsync(
+        UserProfile profile, CoachPreferencePriorState prior, string language, CancellationToken cancellationToken)
+    {
+        // The learner's own later change wins: undo restores the old value only while the
+        // language still holds the value this change gave it.
+        var now = await StudySettingsAsync(profile.Id, cancellationToken).ConfigureAwait(false);
+        if (!string.Equals(StoredNow(now, prior.Setting, language), prior.Written, StringComparison.Ordinal))
+        {
+            throw InvalidArgument(
+                $"The {Label(prior.Setting).ToLowerInvariant()} was changed again since, so it was left as it is.");
+        }
+
+        await SetOwnValueAsync(profile.Id, language, prior.Setting, prior.Value, cancellationToken)
+            .ConfigureAwait(false);
+
+        // A language with no value of its own uses the one for all languages, as it is now.
+        if (prior.Setting == SessionMinutes)
+        {
+            return prior.Value is null
+                ? (Text(now.ProfileSessionMinutes), $"{Shown(language)} uses the length for all languages again.")
+                : (prior.Value, null);
+        }
+
+        var level = LanguageLevel.TryParse(prior.Value, out var parsed) ? parsed : (LanguageLevel?)null;
+        return (Display(CoachStudySettings.LevelText(level, language)), null);
+    }
+
+    /// <summary>
+    /// Puts the profile's value, the one for all languages, back as it was. Returns it, as shown,
+    /// and what else the learner should know.
+    /// </summary>
+    private async Task<(string Restored, string? Note)> RestoreProfileValueAsync(
+        UserProfile profile, CoachPreferencePriorState prior, CoachPreferenceChangeArgs args,
+        CancellationToken cancellationToken)
+    {
+        var restored = prior.Value ?? string.Empty;
+        if (restored.Length == 0)
+        {
+            throw InvalidArgument("The previous setting was empty and cannot be restored.");
+        }
+
+        if (prior.Setting != SessionMinutes)
+        {
+            await ApplyToProfileAsync(profile, prior.Setting, restored).ConfigureAwait(false);
+            return (Display(restored), null);
+        }
+
+        // The learner's own later change wins, for the setting as for the plan: undo restores the
+        // old length only while the setting still holds the value this change set.
+        // The stored value is read, not normalized: the old value may be a length the options
+        // list no longer offers, and it must still be restorable.
+        var now = await StudySettingsAsync(profile.Id, cancellationToken).ConfigureAwait(false);
+        if (!string.Equals(
+                StoredNow(now, SessionMinutes, ownLanguage: null),
+                prior.Written ?? Clean(args.Value, ValueMaxLength), StringComparison.Ordinal))
+        {
+            throw InvalidArgument("The session length was changed again since, so it was left as it is.");
+        }
+
+        await ApplyToProfileAsync(profile, SessionMinutes, restored).ConfigureAwait(false);
+
+        // The length for all languages is not the plan's when the language studied has since
+        // been given its own.
+        return (Display(restored), now.Studied is { SessionMinutesIsOwn: true } studied
+            ? $"{Shown(studied.Language)} keeps its own length of {studied.SessionMinutes} minutes."
+            : null);
     }
 
     private string Language(string value)
@@ -452,15 +695,29 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
         return minutes.ToString();
     }
 
-    private string Cefr(string value)
+    /// <summary>
+    /// Reads a level for <paramref name="language"/>. A CEFR level is a level in any language; a
+    /// TOPIK level is a level in Korean only, and a bare number is one only there.
+    /// </summary>
+    private LanguageLevel Level(string value, string language)
     {
-        var upper = value.ToUpperInvariant();
-        if (!CefrLevels.Contains(upper, StringComparer.Ordinal))
+        var korean = LanguageLevelScales.ScaleFor(language) == LanguageLevelScales.Topik;
+        var match = LevelPattern.Match(value);
+        var text = match.Groups["level"].Value.ToUpperInvariant();
+        var named = match.Groups["scale"].Value.ToLowerInvariant();
+        // A number is a TOPIK level and a letter with a number a CEFR level; a scale that was
+        // named must be that one.
+        var scale = match.Success && char.IsDigit(text[0]) ? LanguageLevelScales.Topik : LanguageLevelScales.Cefr;
+        var scaleFits = named.Length == 0 || (named == LanguageLevelScales.Cefr) == (scale == LanguageLevelScales.Cefr);
+        if (!match.Success || !scaleFits || (scale == LanguageLevelScales.Topik && !korean))
         {
-            throw InvalidArgument($"A level must be one of: {string.Join(", ", CefrLevels)}.");
+            var cefr = string.Join(", ", LearnerProfileOptions.CefrLevels);
+            throw InvalidArgument(korean
+                ? $"A level for Korean is TOPIK 1 to TOPIK 6, or one of: {cefr}."
+                : $"A level must be one of: {cefr}. TOPIK levels are for Korean.");
         }
 
-        return upper;
+        return new LanguageLevel(scale, text);
     }
 
     private string Boolean(string value) => value.ToLowerInvariant() switch
@@ -476,10 +733,23 @@ public sealed class CoachPreferenceChangeHandler : CoachWriteHandlerBase<CoachPr
         NativeLanguage => "Own language",
         DisplayLanguage => "App language",
         SessionMinutes => "Session length",
-        CefrLevel => "Target level",
+        CefrLevel => "Current level",
         QuizShowTextWithPhoto => "Show text with photos",
         _ => setting
     };
+
+    /// <summary>"Session length", or "Session length (Korean)" for a language's own value.</summary>
+    private static string Heading(string setting, string? ownLanguage) =>
+        ownLanguage is null ? Label(setting) : $"{Label(setting)} ({Shown(ownLanguage)})";
+
+    /// <summary>"session length", or "session length for Korean" for a language's own value.</summary>
+    private static string Subject(string setting, string? ownLanguage) =>
+        ownLanguage is null
+            ? Label(setting).ToLowerInvariant()
+            : $"{Label(setting).ToLowerInvariant()} for {Shown(ownLanguage)}";
+
+    // A study language is the learner's own profile text; a card shows it cleaned like any other.
+    private static string Shown(string language) => Clean(language, 40);
 
     private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "(not set)" : value;
 }

@@ -1,4 +1,8 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
 
@@ -27,10 +31,25 @@ namespace SentenceStudio.Api.Coach.Operations;
 public sealed class CoachWriteOwnership
 {
     private readonly ApplicationDbContext _db;
+    private readonly ILogger<CoachWriteOwnership> _logger;
 
-    public CoachWriteOwnership(ApplicationDbContext db)
+    public CoachWriteOwnership(ApplicationDbContext db, ILogger<CoachWriteOwnership>? logger = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _logger = logger ?? NullLogger<CoachWriteOwnership>.Instance;
+    }
+
+    /// <summary>
+    /// The culture the app shows the learner now (docs/settings-by-language.md), for the text of
+    /// a receipt: the app language of the language being studied, its own choice or the one for
+    /// all languages. English for no learner or a learner with no profile.
+    /// </summary>
+    public async Task<CultureInfo> InterfaceCultureAsync(string userProfileId, CancellationToken cancellationToken)
+    {
+        var overview = await UserProfileRepository
+            .GetLanguageSettingsAsync(_db, userProfileId, _logger, cancellationToken)
+            .ConfigureAwait(false);
+        return CultureInfo.GetCultureInfo(overview?.InterfaceCulture ?? LearnerProfileOptions.DefaultInterfaceCulture);
     }
 
     /// <summary>Loads a resource the learner owns, or null.</summary>

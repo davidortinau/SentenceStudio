@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Contracts.Coach;
-using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Services.Plans;
 
@@ -92,39 +92,40 @@ public sealed class CoachLanguageResolver : ICoachLanguageResolver
 
     private readonly ApplicationDbContext _db;
     private readonly IUserScopeProvider _userScope;
+    private readonly ILogger<CoachLanguageResolver> _logger;
 
-    public CoachLanguageResolver(ApplicationDbContext db, IUserScopeProvider userScope)
+    public CoachLanguageResolver(
+        ApplicationDbContext db, IUserScopeProvider userScope, ILogger<CoachLanguageResolver>? logger = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _userScope = userScope ?? throw new ArgumentNullException(nameof(userScope));
+        _logger = logger ?? NullLogger<CoachLanguageResolver>.Instance;
     }
 
     public async Task<CoachLanguageProfile> ResolveAsync(CancellationToken cancellationToken = default)
     {
-        var userProfileId = _userScope.UserProfileId;
-
-        var row = await _db.UserProfiles
-            .AsNoTracking()
-            .Where(p => p.Id == userProfileId)
-            .Select(p => new { p.TargetLanguage, p.NativeLanguage, p.DisplayLanguage })
-            .FirstOrDefaultAsync(cancellationToken)
+        // The one read of the learner's languages and per-language settings, by the trusted
+        // owner: no owner or no profile reads nothing and gets the fallback.
+        var overview = await UserProfileRepository
+            .GetLanguageSettingsAsync(_db, _userScope.UserProfileId, _logger, cancellationToken)
             .ConfigureAwait(false);
 
-        if (row is null)
+        if (overview is null)
         {
             return CoachLanguageProfile.Default;
         }
 
-        var target = ToTag(row.TargetLanguage, CoachLanguageProfile.Default.TargetLanguageTag);
-        var native = ToTag(row.NativeLanguage, CoachLanguageProfile.Default.NativeLanguageTag);
+        var target = ToTag(overview.StudiedLanguage, CoachLanguageProfile.Default.TargetLanguageTag);
+        var native = ToTag(overview.NativeLanguage, CoachLanguageProfile.Default.NativeLanguageTag);
 
-        // The explanation follows the display language when one is set, and the learner's first
-        // language otherwise — never the language being studied.
-        // "Same as target language" is the interface language the learner sees, not a name.
-        var display = string.Equals(row.DisplayLanguage,
-                LearnerProfileOptions.DisplayLanguageSameAsTarget, StringComparison.Ordinal)
-            ? ToTag(LearnerProfileOptions.DisplayCultureFor(row.DisplayLanguage, row.TargetLanguage), native)
-            : ToTag(row.DisplayLanguage, native);
+        // The explanation is in the language the app shows now (docs/settings-by-language.md):
+        // the app language of the language being studied, its own choice or the one for all
+        // languages. A learner who has chosen neither is answered in their first language,
+        // which the app itself may not be translated into. Never the language being studied
+        // unless the learner chose to see the app in it.
+        var chose = overview.Studied is { DisplayLanguageIsOwn: true }
+            || !string.IsNullOrWhiteSpace(overview.ProfileDisplayLanguage);
+        var display = chose ? ToTag(overview.InterfaceCulture, native) : native;
 
         return new CoachLanguageProfile(target, display, native);
     }

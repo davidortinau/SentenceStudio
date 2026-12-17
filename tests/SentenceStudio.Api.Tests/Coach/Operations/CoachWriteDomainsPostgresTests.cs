@@ -8,6 +8,7 @@ using SentenceStudio.Api.Coach.Operations.Handlers;
 using SentenceStudio.Api.Coach.Persistence;
 using SentenceStudio.Api.Coach.Tools;
 using SentenceStudio.Api.Tests.Coach.Postgres;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -115,7 +116,7 @@ public sealed class CoachWriteDomainsPostgresTests : IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
-    private async Task SeedProfileAsync(string userProfileId)
+    private async Task SeedProfileAsync(string userProfileId, string? studies = null)
     {
         await using var db = NewAppContext();
         db.UserProfiles.Add(new UserProfile
@@ -124,11 +125,17 @@ public sealed class CoachWriteDomainsPostgresTests : IAsyncLifetime
             Name = "Seeded",
             NativeLanguage = "English",
             TargetLanguage = "Korean",
+            TargetLanguages = studies,
             PreferredSessionMinutes = 15
         });
 
         await db.SaveChangesAsync();
     }
+
+    private UserProfileRepository Profiles => new(_appServices, NullLogger<UserProfileRepository>.Instance);
+
+    private async Task<LearnerSettingsOverview> SettingsOfAsync(string userProfileId) =>
+        (await Profiles.GetLanguageSettingsAsync(userProfileId))!;
 
     private static string Json<T>(T value) =>
         System.Text.Json.JsonSerializer.Serialize(value, CoachNormalizedJson.Options);
@@ -317,15 +324,135 @@ public sealed class CoachWriteDomainsPostgresTests : IAsyncLifetime
     // ------------------------------------------------------------------ settings
 
     /// <summary>
-    /// Only the session length is approved for change, and only to a length the profile screen
-    /// offers, so every other candidate is refused and nothing is written.
+    /// "Set my level to TOPIK 3", through the ledger on real storage: one approval stores the
+    /// current level of the language the learner studies (docs/settings-by-language.md), which is
+    /// the level the quiz reads, and one undo takes it away again. The other learner, who studies
+    /// the same language, keeps their own.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_level_change_is_stored_for_the_studied_language_of_this_learner_alone()
+    {
+        await SeedProfileAsync(Owner, studies: "Korean,Spanish");
+        await SeedProfileAsync(Stranger, studies: "Korean,Spanish");
+        (await Profiles.SetLanguageSettingAsync(Stranger, "Korean", LearnerSettings.CurrentLevel, "topik:1"))
+            .Should().BeTrue();
+
+        await using var appDb = NewAppContext();
+        await using var db = _harness.NewContext();
+        var ledger = NewLedger(db, appDb, Owner);
+
+        var proposal = await ledger.ProposeAsync(
+            Conversation, "turn-1", CoachToolNames.ProposePreferenceChange,
+            Json(new CoachPreferenceChangeArgs("cefr_level", "TOPIK 3")));
+        var receipt = await ledger.AcceptAsync(Conversation, proposal.OperationId);
+
+        receipt.Summary.Should().Be("Changed current level for Korean to TOPIK 3");
+        receipt.CanUndo.Should().BeTrue();
+        var owner = await SettingsOfAsync(Owner);
+        owner.Own.Own("Korean", LearnerSettings.CurrentLevel).Should().Be("topik:3");
+        owner.Studied!.CurrentCefr.Should().Be("B1", "the quiz chooses and writes sentences by CEFR level");
+        owner.For("Spanish").CurrentLevel.Should().BeNull("a level belongs to one language");
+
+        await using (var rows = NewAppContext())
+        {
+            var stored = await rows.LearnerSettings.AsNoTracking().ToListAsync();
+            stored.Where(row => row.UserProfileId == Owner).Should().ContainSingle()
+                .Which.Id.Should().Be(SyncIds.LearnerSetting(Owner, "Korean", LearnerSettings.CurrentLevel));
+            stored.Where(row => row.UserProfileId == Stranger).Should().ContainSingle()
+                .Which.Value.Should().Be("topik:1", "another learner's level is their own");
+        }
+
+        var undo = await ledger.UndoAsync(Conversation, proposal.OperationId);
+
+        undo.Status.Should().Be(CoachWriteOperationStatus.Undone);
+        (await SettingsOfAsync(Owner)).Studied!.CurrentLevel.Should().BeNull("Korean had no level before");
+        (await SettingsOfAsync(Stranger)).Studied!.CurrentLevel!.Value.Stored.Should().Be("topik:1");
+    }
+
+    /// <summary>
+    /// A learner with two study languages changes the studied language's own session length,
+    /// which is the one the plan is made for; the profile's length, the one for all languages,
+    /// and the other learner are left as they were. One undo takes the language's own length away.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_session_length_with_two_study_languages_is_the_studied_languages_own()
+    {
+        await SeedProfileAsync(Owner, studies: "Korean,Spanish");
+        await SeedProfileAsync(Stranger, studies: "Korean,Spanish");
+
+        await using var appDb = NewAppContext();
+        await using var db = _harness.NewContext();
+        var ledger = NewLedger(db, appDb, Owner);
+
+        var proposal = await ledger.ProposeAsync(
+            Conversation, "turn-1", CoachToolNames.ProposePreferenceChange,
+            Json(new CoachPreferenceChangeArgs("session_minutes", "45")));
+        var receipt = await ledger.AcceptAsync(Conversation, proposal.OperationId);
+
+        receipt.Summary.Should().Be("Changed session length for Korean to 45");
+        receipt.Lines.Should().Contain("Only for Korean. All languages stays at 15 minutes.");
+        var owner = await SettingsOfAsync(Owner);
+        owner.Studied!.SessionMinutes.Should().Be(45);
+        owner.Studied!.SessionMinutesIsOwn.Should().BeTrue();
+        owner.For("Spanish").SessionMinutes.Should().Be(15);
+        owner.ProfileSessionMinutes.Should().Be(15, "the length for all languages did not change");
+        var stranger = await SettingsOfAsync(Stranger);
+        stranger.Studied!.SessionMinutes.Should().Be(15);
+        stranger.Studied!.SessionMinutesIsOwn.Should().BeFalse();
+
+        await ledger.UndoAsync(Conversation, proposal.OperationId);
+
+        owner = await SettingsOfAsync(Owner);
+        owner.Studied!.SessionMinutes.Should().Be(15);
+        owner.Studied!.SessionMinutesIsOwn.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// A learner with one study language changes the length for all languages, the profile's
+    /// own column, which every client reads; no per-language row is written.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_session_length_with_one_study_language_is_the_one_for_all_languages()
+    {
+        await SeedProfileAsync(Owner);
+        await SeedProfileAsync(Stranger);
+
+        await using var appDb = NewAppContext();
+        await using var db = _harness.NewContext();
+        var ledger = NewLedger(db, appDb, Owner);
+
+        var proposal = await ledger.ProposeAsync(
+            Conversation, "turn-1", CoachToolNames.ProposePreferenceChange,
+            Json(new CoachPreferenceChangeArgs("session_minutes", "45")));
+        var receipt = await ledger.AcceptAsync(Conversation, proposal.OperationId);
+
+        receipt.Summary.Should().Be("Changed session length to 45");
+        await using (var rows = NewAppContext())
+        {
+            (await rows.UserProfiles.AsNoTracking().SingleAsync(p => p.Id == Owner))
+                .PreferredSessionMinutes.Should().Be(45);
+            (await rows.UserProfiles.AsNoTracking().SingleAsync(p => p.Id == Stranger))
+                .PreferredSessionMinutes.Should().Be(15);
+            (await rows.LearnerSettings.AsNoTracking().CountAsync()).Should().Be(0);
+        }
+        (await SettingsOfAsync(Owner)).Studied!.SessionMinutes.Should().Be(45);
+
+        await ledger.UndoAsync(Conversation, proposal.OperationId);
+
+        (await SettingsOfAsync(Owner)).Studied!.SessionMinutes.Should().Be(15);
+    }
+
+    /// <summary>
+    /// Only the session length and the current level are approved for change, the length only to
+    /// one the profile screen offers and the level only to one its language has, so every other
+    /// candidate is refused and nothing is written.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// RFC §6.5 keeps the V1 allow-list closed until Captain approves a specific field; he approved
-    /// the session length on 2026-11-17. The interesting assertion is not that an unknown name is
+    /// RFC §6.5 keeps the allow-list closed until a specific field is approved. The interesting
+    /// assertion is not that an unknown name is
     /// refused — that was always true — but that the names the handler still knows how to apply are
-    /// refused too, and that the approved one is refused for a length nobody offered. A closed list
+    /// refused too, and that an approved one is refused for a value nobody offered. A closed list
     /// that let its own candidates through would be a list in name only.
     /// </para>
     /// <para>
@@ -337,7 +464,7 @@ public sealed class CoachWriteDomainsPostgresTests : IAsyncLifetime
     /// </remarks>
     [PostgresTheory]
     [InlineData("session_minutes", "25")]
-    [InlineData("cefr_level", "B2")]
+    [InlineData("cefr_level", "TOPIK 7")]
     [InlineData("display_language", "Korean")]
     [InlineData("target_language", "Spanish")]
     [InlineData("native_language", "Spanish")]
@@ -361,6 +488,7 @@ public sealed class CoachWriteDomainsPostgresTests : IAsyncLifetime
         profile.PreferredSessionMinutes.Should().Be(15, "the change never ran");
         profile.TargetLanguage.Should().Be("Korean");
         profile.VocabQuizShowTextWithPhoto.Should().BeFalse();
+        (await after.LearnerSettings.CountAsync()).Should().Be(0);
     }
 
     /// <summary>
@@ -382,7 +510,7 @@ public sealed class CoachWriteDomainsPostgresTests : IAsyncLifetime
 
         var act = async () => await ledger.ProposeAsync(
             Conversation, "turn-1", CoachToolNames.ProposePreferenceChange,
-            Json(new CoachPreferenceChangeArgs("cefr_level", "B2")));
+            Json(new CoachPreferenceChangeArgs("display_language", "Korean")));
 
         await act.Should().ThrowAsync<CoachToolException>();
 

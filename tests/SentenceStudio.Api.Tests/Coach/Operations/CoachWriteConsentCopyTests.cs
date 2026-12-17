@@ -211,22 +211,23 @@ public sealed class CoachSkillArchiveConsentCopyTests : IDisposable
 }
 
 /// <summary>
-/// The preference tool's own surface, with no setting approved for change.
+/// The preference tool's own surface: the settings approved for change, and no others.
 /// </summary>
 /// <remarks>
-/// RFC §6.5 pins the V1 allow-list at the empty set. Emptying the list is only half the job: the
-/// argument description and the registry description are read by the model, and a description that
-/// still advertises six settable fields would have Sam offering a change it cannot make and
-/// blaming the learner's phrasing when it fails.
+/// RFC §6.5 keeps the allow-list closed to every setting that is not approved. Keeping the list
+/// short is only half the job: the argument description and the registry description are read by
+/// the model, and a description that advertises a setting Sam cannot change would have Sam
+/// offering it and blaming the learner's phrasing when it fails.
 /// </remarks>
 public class CoachPreferenceAllowListTests
 {
     /// <summary>
-    /// Session length is the one approved setting (Captain, 2026-11-17: "increase to 45 minutes
-    /// from now on"); every other candidate stays unreachable.
+    /// Session length ("increase to 45 minutes from now on") and the learner's current level
+    /// ("set my level to TOPIK 3") are the approved settings; every other candidate stays
+    /// unreachable.
     /// </summary>
     [Fact]
-    public void Only_the_session_length_is_approved_for_change()
+    public void Only_the_session_length_and_the_level_are_approved_for_change()
     {
         CoachPreferenceChangeHandler.IsClosed.Should().BeFalse();
     }
@@ -243,14 +244,13 @@ public class CoachPreferenceAllowListTests
         ]);
 
     /// <summary>
-    /// The model is told which setting it may change and that every other one is declined, never
+    /// The model is told which settings it may change and that every other one is declined, never
     /// given a menu of the settings it cannot change.
     /// </summary>
     [Theory]
     [InlineData("target_language")]
     [InlineData("native_language")]
     [InlineData("display_language")]
-    [InlineData("cefr_level")]
     [InlineData("quiz_show_text_with_photo")]
     public void The_argument_description_names_only_the_approved_setting(string unapproved)
     {
@@ -263,6 +263,7 @@ public class CoachPreferenceAllowListTests
 
         description.Should().NotContain(unapproved);
         description.Should().Contain("session_minutes");
+        description.Should().Contain("cefr_level");
         description.Should().Contain("declined");
     }
 }

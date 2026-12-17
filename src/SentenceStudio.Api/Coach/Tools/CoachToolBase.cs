@@ -1,3 +1,4 @@
+using SentenceStudio.Application.Learners;
 using SentenceStudio.Services.Plans;
 
 namespace SentenceStudio.Api.Coach.Tools;
@@ -41,6 +42,18 @@ public abstract class CoachToolBase
             throw new CoachToolException(
                 CoachToolFailureKind.Unauthorized, ToolName, "The request has no user scope.", ex);
         }
+    }
+
+    /// <summary>
+    /// The study settings in effect for the language the learner is studying. A learner with no
+    /// profile has none, which is a typed failure and never a set of default values.
+    /// </summary>
+    protected async Task<CoachStudySettings> ReadStudySettingsAsync(
+        ILearnerProfileQueries profiles, string userProfileId, CancellationToken ct)
+    {
+        var overview = await profiles.GetLanguageSettingsAsync(userProfileId, ct)
+            ?? throw new CoachToolException(CoachToolFailureKind.ProfileMissing, ToolName, "No profile found.");
+        return CoachStudySettings.From(overview);
     }
 
     /// <summary>Raises a typed invalid-argument failure.</summary>

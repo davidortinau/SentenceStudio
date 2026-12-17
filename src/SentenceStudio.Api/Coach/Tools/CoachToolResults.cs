@@ -10,9 +10,12 @@ public sealed record LearnerProfileSummary(
     [property: Description("The language the learner studies.")] string TargetLanguage,
     [property: Description("Every language the learner studies.")] IReadOnlyList<string> TargetLanguages,
     [property: Description("The first language of the learner.")] string NativeLanguage,
-    [property: Description("The language of the interface.")] string? DisplayLanguage,
-    [property: Description("The session length the learner prefers, in minutes.")] int PreferredSessionMinutes,
-    [property: Description("The level the learner works toward, for example B1. Null if the learner set no level.")] string? TargetLevel,
+    [property: Description("The language the app is shown in now, while the learner studies the target language.")] string? DisplayLanguage,
+    [property: Description("True if that app language is the target language's own choice; false if it is the learner's choice for all languages.")] bool DisplayLanguageOnlyForTargetLanguage,
+    [property: Description("The session length in effect for the target language, in minutes: the length Today's Plan is made for.")] int PreferredSessionMinutes,
+    [property: Description("True if that session length is the target language's own; false if it is the learner's length for all languages.")] bool SessionMinutesOnlyForTargetLanguage,
+    [property: Description("The level the learner says they are at now in the target language, on that language's scale: TOPIK 1 to TOPIK 6 for Korean, A1 to C2 otherwise. Null if they set none: say it is not set.")] string? CurrentLevel,
+    [property: Description("The level the learner works toward in the target language (their goal), on the same scale. Null if they set no goal: say it is not set.")] string? TargetLevel,
     [property: Description("The days since the learner started to use the app.")] int DaysSinceStart,
     [property: Description("What this answer covers, how it is ordered, and what it withheld.")] CoachResultScope Scope) : ICoachScopedResult;
 

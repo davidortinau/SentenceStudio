@@ -154,9 +154,12 @@ public sealed record CurrentProfileSummary(
     [property: Description("The target language.")] string TargetLanguage,
     [property: Description("All target languages.")] IReadOnlyList<string> TargetLanguages,
     [property: Description("The native language.")] string NativeLanguage,
-    [property: Description("The display language.")] string? DisplayLanguage,
-    [property: Description("Preferred session minutes.")] int PreferredSessionMinutes,
-    [property: Description("Target CEFR level.")] string? TargetLevel,
+    [property: Description("The language the app is shown in now, while the learner studies the target language.")] string? DisplayLanguage,
+    [property: Description("True if that app language is the target language's own choice; false if it is the learner's choice for all languages.")] bool DisplayLanguageOnlyForTargetLanguage,
+    [property: Description("The session length in effect for the target language, in minutes: the length Today's Plan is made for.")] int PreferredSessionMinutes,
+    [property: Description("True if that session length is the target language's own; false if it is the learner's length for all languages.")] bool SessionMinutesOnlyForTargetLanguage,
+    [property: Description("The level the learner says they are at now in the target language, on that language's scale: TOPIK 1 to TOPIK 6 for Korean, A1 to C2 otherwise. Null if they set none: say it is not set.")] string? CurrentLevel,
+    [property: Description("The level the learner works toward in the target language (their goal), on the same scale. Null if they set no goal: say it is not set.")] string? TargetLevel,
     [property: Description("Days since the learner started.")] int DaysSinceStart,
     [property: Description("Words that have a practice record. Not the learner's word total: use TotalWordCount for how many words they have.")] int TrackedWordCount,
     [property: Description("Total words, the same number the dashboard shows: the learner's words that are on at least one of their resources, practised or not. Use this when they ask how many words they have.")] int TotalWordCount,
@@ -174,9 +177,13 @@ public sealed record CurrentProfileSummary(
 public sealed record LearnerSettingsSummary(
     [property: Description("The target language.")] string TargetLanguage,
     [property: Description("The native language.")] string NativeLanguage,
-    [property: Description("The display language.")] string? DisplayLanguage,
-    [property: Description("Preferred session minutes.")] int PreferredSessionMinutes,
-    [property: Description("Target CEFR level.")] string? TargetLevel,
+    [property: Description("The language the app is shown in now, while the learner studies the target language.")] string? DisplayLanguage,
+    [property: Description("True if that app language is the target language's own choice; false if it is the learner's choice for all languages.")] bool DisplayLanguageOnlyForTargetLanguage,
+    [property: Description("The session length in effect for the target language, in minutes: the length Today's Plan is made for.")] int PreferredSessionMinutes,
+    [property: Description("True if that session length is the target language's own; false if it is the learner's length for all languages.")] bool SessionMinutesOnlyForTargetLanguage,
+    [property: Description("The session length for all languages, in minutes: what a language uses unless it has its own.")] int AllLanguagesSessionMinutes,
+    [property: Description("The level the learner says they are at now in the target language, on that language's scale: TOPIK 1 to TOPIK 6 for Korean, A1 to C2 otherwise. Null if they set none: say it is not set.")] string? CurrentLevel,
+    [property: Description("The level the learner works toward in the target language (their goal), on the same scale. Null if they set no goal: say it is not set.")] string? TargetLevel,
     [property: Description("What this answer covers, how it is ordered, and what it withheld.")] CoachResultScope Scope) : ICoachScopedResult;
 
 /// <summary>One item in today's plan summary.</summary>

@@ -1,3 +1,4 @@
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Application.Learners;
@@ -33,5 +34,15 @@ public interface ILearnerProfileQueries
     /// </summary>
     Task<LearnerProfileFacts?> GetProfileFactsAsync(
         string userProfileId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The learner's study languages, their values for all languages and each language's own
+    /// values (docs/settings-by-language.md): the level, session length and app language in
+    /// effect are read from it. Null, with nothing read, for an absent owner or one with no
+    /// profile.
+    /// </summary>
+    Task<LearnerSettingsOverview?> GetLanguageSettingsAsync(
+        string? owner,
         CancellationToken cancellationToken = default);
 }
