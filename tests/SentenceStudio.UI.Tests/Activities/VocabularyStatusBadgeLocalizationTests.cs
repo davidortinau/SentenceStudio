@@ -267,6 +267,49 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         assigned.Should().NotContain("Assigned").And.NotContain("orphaned word");
     }
 
+    /// <summary>
+    /// Issue 877: when the repository refuses the association (here the page's list is stale and
+    /// names a "General Vocabulary" list recorded to another owner), the panel says so and
+    /// does not claim the words were assigned.
+    /// </summary>
+    [Theory]
+    [InlineData("en", "Could not assign the orphaned words to 'General Vocabulary'.", "Assigned")]
+    [InlineData("ko", "고아 단어를 'General Vocabulary'에 할당하지 못했습니다.", "할당했습니다")]
+    public async Task AssignOrphanedWords_WhenTheAssociationIsRefused_ShowsTheErrorNotTheAssignedLine(
+        string culture, string expected, string notExpected)
+    {
+        await using var fixture = await SeededFixtureAsync(culture);
+        var foreign = new LearningResource
+        {
+            Id = Guid.NewGuid().ToString(), Title = "General Vocabulary", MediaType = "Vocabulary List",
+            Language = "Korean", UserProfileId = ActivityPageFixture.OwnerB,
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
+        };
+        var orphan = new VocabularyWord
+        {
+            Id = Guid.NewGuid().ToString(), TargetLanguageTerm = "넷", NativeLanguageTerm = "four",
+            Language = "Korean", LexicalUnitType = LexicalUnitType.Word, UserProfileId = ActivityPageFixture.OwnerA,
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
+        };
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.LearningResources.Add(foreign);
+            db.VocabularyWords.Add(orphan);
+            await db.SaveChangesAsync();
+        }
+        var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
+        Members.Set(page, "availableResources", new List<LearningResource> { foreign });
+
+        await fixture.Renderer.InvokeAsync(page, "AssignOrphanedWords");
+
+        var text = fixture.Renderer.RenderedText(id);
+        text.Should().Contain(expected).And.NotContain(notExpected);
+        await using var check = fixture.Services.CreateAsyncScope();
+        var verify = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        verify.ResourceVocabularyMappings.Any(m => m.VocabularyWordId == orphan.Id).Should().BeFalse();
+    }
+
     [Fact]
     public async Task InEnglish_TheCleanupOperations_KeepTheirWords()
     {

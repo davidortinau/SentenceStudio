@@ -18707,6 +18707,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Could not assign the orphaned words to &apos;{0}&apos;. They are still unassigned..
+        /// </summary>
+        internal static string Vocabulary_OrphansAssignFailed {
+            get {
+                return ResourceManager.GetString("Vocabulary_OrphansAssignFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Assigning {0} orphaned words....
         /// </summary>
         internal static string Vocabulary_OrphansAssigning {
