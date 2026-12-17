@@ -15,13 +15,16 @@
 
     @if (loadFailed)
     {
-        <div class="alert alert-danger mb-0" role="alert" data-testid="language-settings-load-failed">
-            @Localize["LanguageSettings_LoadFailed"]
+        <div class="alert alert-danger mb-0 d-flex flex-wrap align-items-center gap-2" role="alert" data-testid="language-settings-load-failed">
+            <span>@Localize["LanguageSettings_LoadFailed"]</span>
+            <button type="button" class="btn btn-ss-secondary btn-sm" data-testid="language-settings-reload" @onclick="LoadAsync">
+                @Localize["Common_Refresh"]
+            </button>
         </div>
     }
     else if (overview is not null)
     {
-        <fieldset class="mb-0" disabled="@isSaving">
+        <div aria-busy="@Pressed(isSaving)">
             @if (ShowPicker)
             {
                 <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="@Localize["LanguageSettings_ScopeLabel"]">
@@ -48,6 +51,9 @@
                 </p>
             }
 
+            @* Rebuilt when the scope changes or a change was not stored: a select or radio the
+               learner moved keeps its position otherwise, whatever is stored. *@
+            <div @key="(scope, notStored)">
             @if (scope is null)
             {
                 @if (overview.Languages.Count > 0)
@@ -124,12 +130,11 @@
             @{
                 var display = scope is null ? overview.AllLanguagesDisplayChoice : overview.For(scope).DisplayLanguage;
                 var displayIsOwn = scope is not null && overview.For(scope).DisplayLanguageIsOwn;
-                var translated = scope is null || LearnerSettingsOverview.AppIsTranslatedInto(scope);
             }
-            <div class="mb-0" role="radiogroup" aria-labelledby="language-settings-app-language-label">
-                <div class="form-label ss-body2 text-secondary-ss" id="language-settings-app-language-label">@Localize["LanguageSettings_AppLanguage"]</div>
-                @if (translated)
-                {
+            @if (overview.AppLanguageIsAChoice(scope))
+            {
+                <div class="mb-0" role="radiogroup" aria-labelledby="language-settings-app-language-label">
+                    <div class="form-label ss-body2 text-secondary-ss" id="language-settings-app-language-label">@Localize["LanguageSettings_AppLanguage"]</div>
                     @foreach (var choice in new[] { LearnerSettings.DisplayNative, LearnerSettings.DisplayTarget })
                     {
                         var option = choice;
@@ -149,16 +154,30 @@
                         @OwnNote(LearnerSettings.DisplayLanguage, "app-language")
                         <p class="ss-caption1 text-secondary-ss mb-0">@Localize["LanguageSettings_AppLanguageFooter"]</p>
                     }
-                }
-                else
-                {
+                    @if (scope is not null && !LearnerSettingsOverview.AppIsTranslatedInto(scope))
+                    {
+                        <p class="ss-caption1 text-secondary-ss mb-0">
+                            @Localize.Get("LanguageSettings_AppLanguageNotTranslated", Localize.LanguageName(scope))
+                        </p>
+                    }
+                </div>
+            }
+            else
+            {
+                @* Both choices show the same language, so there is nothing to choose. *@
+                <div class="mb-0">
+                    <div class="form-label ss-body2 text-secondary-ss">@Localize["LanguageSettings_AppLanguage"]</div>
                     <div class="ss-body1" data-testid="language-settings-app-language-fixed">@DisplayTitle(LearnerSettings.DisplayNative)</div>
-                    <p class="ss-caption1 text-secondary-ss mb-0">
-                        @Localize.Get("LanguageSettings_AppLanguageNotTranslated", Localize.LanguageName(scope!))
-                    </p>
-                }
+                    @if (!LearnerSettingsOverview.AppIsTranslatedInto(scope))
+                    {
+                        <p class="ss-caption1 text-secondary-ss mb-0">
+                            @Localize.Get("LanguageSettings_AppLanguageNotTranslated", Localize.LanguageName(scope!))
+                        </p>
+                    }
+                </div>
+            }
             </div>
-        </fieldset>
+        </div>
     }
 </div>
 
@@ -168,6 +187,8 @@
     private string? scope;
     private bool loadFailed;
     private bool isSaving;
+    // Counts changes that were not stored; part of the controls' key.
+    private int notStored;
 
     private string Owner => Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
 
@@ -199,10 +220,6 @@
 
     private void SelectScope(string? language) => scope = language;
 
-    // A language's own value: always with two or more languages, and with one language only
-    // while it already has one. Otherwise the value for all languages, which every client reads.
-    private bool WritesOwn(bool isOwn) => ShowPicker || isOwn;
-
     private Task SetLevelAsync(string name, string? stored) =>
         SaveAsync(() => ProfileRepo.SetLanguageSettingAsync(Owner, scope, name, string.IsNullOrEmpty(stored) ? null : stored));
 
@@ -210,21 +227,16 @@
     {
         if (overview is null || LearnerSettings.ParseMinutes(value) is not { } minutes)
             return Task.CompletedTask;
-        return SaveAsync(() => scope is not null && WritesOwn(overview.For(scope).SessionMinutesIsOwn)
+        return SaveAsync(() => overview.WritesOwn(scope, LearnerSettings.SessionMinutes)
             ? ProfileRepo.SetLanguageSettingAsync(Owner, scope, LearnerSettings.SessionMinutes, value)
-            : SaveProfileMinutesAsync(minutes));
+            : ProfileRepo.SavePreferredSessionMinutesAsync(Owner, minutes));
     }
-
-    // The profile save reports whether a row changed; an unchanged value is no failure.
-    private async Task<bool> SaveProfileMinutesAsync(int minutes) =>
-        await ProfileRepo.SavePreferredSessionMinutesAsync(Owner, minutes)
-        || (await ProfileRepo.GetLanguageSettingsAsync(Owner))?.ProfileSessionMinutes == minutes;
 
     private Task SetDisplayAsync(string choice)
     {
         if (overview is null)
             return Task.CompletedTask;
-        return SaveAsync(() => scope is not null && WritesOwn(overview.For(scope).DisplayLanguageIsOwn)
+        return SaveAsync(() => overview.WritesOwn(scope, LearnerSettings.DisplayLanguage)
             ? ProfileRepo.SetLanguageSettingAsync(Owner, scope, LearnerSettings.DisplayLanguage, choice)
             : ProfileRepo.SaveDisplayLanguageAsync(Owner, overview.ProfileDisplayLanguageFor(choice)));
     }
@@ -235,26 +247,36 @@
     private async Task SaveAsync(Func<Task<bool>> save)
     {
         if (isSaving)
+        {
+            // A change made while another is being stored is not taken; its control goes back.
+            notStored++;
             return;
+        }
         isSaving = true;
+        var cultureBefore = overview?.InterfaceCulture;
+        var saved = false;
         try
         {
-            if (!await save())
-                Toast.ShowError(Localize["LanguageSettings_SaveFailed"]);
-            await LoadAsync();
+            saved = await save();
         }
         catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
         {
             Logger.LogError(ex, "A per-language setting could not be saved.");
-            Toast.ShowError(Localize["LanguageSettings_SaveFailed"]);
-            await LoadAsync();
         }
         finally
         {
             isSaving = false;
         }
-        // The app language follows the language being studied; a change to it shows at once.
-        if (overview is not null && overview.InterfaceCulture != Localize.Culture.TwoLetterISOLanguageName)
+        await LoadAsync();
+        if (!saved)
+        {
+            notStored++;
+            Toast.ShowError(Localize["LanguageSettings_SaveFailed"]);
+            return;
+        }
+        // The app language follows the language being studied: when this change moved it, show
+        // it at once. (A page already in another language than the resolved one is left alone.)
+        if (overview is not null && cultureBefore is not null && overview.InterfaceCulture != cultureBefore)
             Culture.Apply(overview.InterfaceCulture, "/settings");
     }
 
@@ -269,12 +291,14 @@
     private static string Stored(LanguageLevel? level, string language) =>
         LanguageLevelScales.ShownFor(level, language)?.Stored ?? string.Empty;
 
+    // A choice is named by the language it shows: the native language, or English where the
+    // app has no translation for it; the studied language, or in All languages "Language I study".
     private string DisplayTitle(string choice)
     {
         if (choice == LearnerSettings.DisplayTarget)
             return scope is null ? Localize["LanguageSettings_AppLanguageStudied"] : Localize.LanguageName(scope);
-        var native = overview?.NativeLanguage;
-        return Localize.LanguageName(LearnerSettingsOverview.AppIsTranslatedInto(native) ? native!.Trim() : "English");
+        var native = overview?.NativeLanguage?.Trim();
+        return Localize.LanguageName(LearnerSettingsOverview.AppIsTranslatedInto(native) ? native! : "English");
     }
 
     // The listed lengths, and the stored one when it is not among them.

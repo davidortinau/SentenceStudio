@@ -124,37 +124,80 @@ the two-way choice and becomes `native`.
 
 ## Reading and writing
 
-`LearnerSettingStore` (`src/SentenceStudio.Shared/Data/`) loads an owner's own values and sets
-or takes away one. Every call names the owner; an absent owner reads nothing and writes nothing.
-`LearnerLanguageSettings.Resolve` gives the settings in effect for one language, with a flag
-on each overridable setting saying whether the value is the language's own.
+`UserProfileRepository.GetLanguageSettingsAsync(owner)` is the one read every client and the API
+use. It returns a `LearnerSettingsOverview`: the native language, the language being studied,
+every language the learner studies (`LearnerProfileOptions.StudyLanguages`: the profile's
+languages and the languages the learner has content in, the list the Study header offers), the
+profile's values for all languages and the learner's own values. From it:
 
-## What this step does not do
+- `For(language)` and `Studied` give the settings in effect, with a flag on each overridable
+  setting saying whether the value is the language's own.
+- `InterfaceCulture` is the app's language now. Every host applies it at sign-in and startup.
+- `Studied.SessionMinutes` is the plan's session length; `Studied.CurrentCefr` is the level the
+  quiz's sentence hints are chosen and written for (a TOPIK level as the CEFR level in the same
+  position; none when the language has no level, and then sentences of any level are used).
 
-The table, its sync, the list of settings and the resolver are in place; nothing reads them
-yet, so no screen has changed. Still to do:
+`SetLanguageSettingAsync` gives a language its own value or takes it away; the value for all
+languages is saved to the profile (`SavePreferredSessionMinutesAsync`,
+`SaveDisplayLanguageAsync`). Every call names the owner; an absent owner reads nothing and
+writes nothing. `LearnerSettingStore` is the row-level code under them.
 
-1. **Settings screens and the readers.** The plan's session length, the level given to
-   sentence hints and Sam, and the app's language read the resolver, and Settings shows the
-   language picker. The profile's `TargetCEFRLevel` is moved then, once, on the server: it
-   becomes `level.current` for the language the learner is studying at that moment, stored on
-   the `cefr` scale. Until that step it stays where it is.
+## Settings
+
+The same rules on every client (`LearnerSettingsOverview`):
+
+- The picker (All languages, then each language) shows only with two or more study languages.
+  A learner with one language sees that language's settings.
+- `WritesOwn(scope, name)`: looking at one language of several, a change is that language's
+  own. With one language, a change is the value for all languages, which every client reads,
+  unless that language already holds its own value.
+- A language's own value is marked "Only for Korean" with "Reset to All languages". In All
+  languages, a setting that some language overrides says so.
+- `AppLanguageIsAChoice(scope)`: the app language is a choice for a language only when the two
+  choices show different languages. For an English speaker studying Chinese both show English,
+  so it is shown as fixed, with the reason.
+- Levels are chosen on the language's scale and shown on it whatever scale they were stored on.
+
+## The profile's old level
+
+Before this, the profile held one level (`TargetCEFRLevel`). It becomes the current level of the
+language the learner is studying, once per learner, stored on the `cefr` scale
+(`LearnerLevelBackfill`): at API startup inside the fenced session, and on every profile save,
+so a new learner's onboarding level arrives the same way from any client. A learner who has a
+`level.current` row for any language, with or without a value, is left alone, so a language
+taken up later never inherits the old level. The row is stamped 1970-01-01, the oldest possible
+copy, so a level the learner chose anywhere wins the sync over it.
+
+A client from before this change still edits the profile's level column; newer clients no
+longer read it.
+
+## Still to do
+
+1. The native Settings screens (iOS, Android), whose Profile pages still edit the three profile
+   columns, and Sam's tools, which still read and write the profile's level and session length.
 2. **Quiz and voice settings** move from device storage into rows, with rows for all languages.
-
-A client from before this change edits the profile's level column only; after step 1 a newer
-client does not read that edit.
 
 ## Checks run
 
-- `LearnerSettingStoreTests` (35 cases, real SQLite): a language's own value, a reset, the
-  clock rule, a change made after a sync replaced the row, rows the contract does not describe,
-  two learners kept apart, an absent owner, every refusal in the list, the ID vectors, the
-  scales and the profile's display language.
+- `LearnerSettingStoreTests` (real SQLite): a language's own value, a reset, the clock rule, a
+  change made after a sync replaced the row, rows the contract does not describe, two learners
+  kept apart, an absent owner, every refusal in the list, the ID vectors, the scales and the
+  profile's display language.
+- `LearnerLevelBackfillTests` (real SQLite): the old level moves once, never to a second
+  language and never over a reset; every profile save path gives a learner their first level;
+  the overview's languages, resolution and Settings decisions.
+- `DeterministicPlanBuilderConstraintsTests`: the studied language's own session length sets
+  the plan's budget, and another language's does not.
 - `SqliteMigrationApplicationTests.AddLearnerSetting_AddsAnEmptyTableKeepsEveryRow_AndStoresASetting`
   against the compiled iOS and Android models (`scripts/validate-mobile-migrations.sh
   --validate-native-sqlite-only`): up from the previous migration with a profile row kept, a
   setting stored, and down again.
 - `LearnerSettingSyncPostgresTests` (PostgreSQL 17, through the API's sync endpoints): a
   setting reaches the owner's other device with its value, the later copy wins and is sent to
-  the device that lost, and a reset reaches the other device; another
-  learner never receives, overwrites or plants a row; the migration up, down and up again.
+  the device that lost, and a reset reaches the other device; another learner never receives,
+  overwrites or plants a row; the migration up, down and up again; the old level moves once per
+  learner.
+- The web Settings card in a browser on an isolated stack (two study languages, English and
+  Korean display): the picker, TOPIK and CEFR levels, a language's own session length and its
+  reset, the app language following the studied language, values kept across a reload; and an
+  API restart giving two untouched learners their first level.

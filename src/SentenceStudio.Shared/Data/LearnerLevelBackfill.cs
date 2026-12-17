@@ -14,12 +14,19 @@ namespace SentenceStudio.Data;
 public static class LearnerLevelBackfill
 {
     /// <summary>
+    /// The change time of a row made here. A device that has not yet downloaded the learner's
+    /// rows makes one too, and a level the learner chose anywhere, at any time, must win the
+    /// sync over it.
+    /// </summary>
+    public static readonly DateTime ChangedAt = DateTime.UnixEpoch;
+
+    /// <summary>
     /// Adds the first current-level row of every learner who has none; the caller saves.
     /// Returns how many rows were added.
     /// </summary>
     /// <param name="owner">One learner, or null for every learner (API startup).</param>
     public static async Task<int> AddFirstLevelsAsync(
-        ApplicationDbContext db, string? owner, DateTime nowUtc, CancellationToken cancellationToken = default)
+        ApplicationDbContext db, string? owner, CancellationToken cancellationToken = default)
     {
         var profiles = await db.UserProfiles.AsNoTracking()
             .Where(profile => (owner == null || profile.Id == owner)
@@ -31,7 +38,6 @@ public static class LearnerLevelBackfill
             .ToListAsync(cancellationToken);
 
         var added = 0;
-        var changedAt = UtcInstantModelConfiguration.ToUtcInstant(nowUtc);
         foreach (var profile in profiles)
         {
             var level = new LanguageLevel(LanguageLevelScales.Cefr, profile.TargetCEFRLevel!.Trim().ToUpperInvariant());
@@ -42,7 +48,7 @@ public static class LearnerLevelBackfill
             {
                 Id = SyncIds.LearnerSetting(profile.Id, language, LearnerSettings.CurrentLevel),
                 UserProfileId = profile.Id, Language = language, Name = LearnerSettings.CurrentLevel,
-                Value = level.Stored, UpdatedAt = changedAt,
+                Value = level.Stored, UpdatedAt = ChangedAt,
             });
             added++;
         }

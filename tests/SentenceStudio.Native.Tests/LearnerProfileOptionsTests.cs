@@ -110,7 +110,6 @@ public sealed class LearnerProfileOptionsTests
             LearnerProfileOptions.IsAcceptable(LearnerProfileOptions.DisplayLanguages, submitted, stored));
 
     [Theory]
-    [InlineData("src/SentenceStudio.UI/Pages/Profile.razor")]
     [InlineData("src/SentenceStudio.Native.iOS/Views/Settings/SettingsPagesComponents.cs")]
     [InlineData("src/SentenceStudio.Native.Android/AndroidSliceShell.Profile.Compose.cs")]
     public void EveryDisplayLanguagePickerOffersSameAsTarget(string path)

@@ -283,16 +283,27 @@ public class NativeForceLoadAuditTests
     }
 
     /// <summary>
-    /// Profile's remaining forced loads target ASP.NET Core <c>/account-action/</c> endpoints. The
-    /// culture one is already inside an <c>IsWebHost</c> branch; this pins that it stays there.
+    /// The culture round trip to ASP.NET Core's <c>/account-action/SetCulture</c> is made in one
+    /// place, inside an <c>IsWebHost</c> branch; this pins that it stays there, and that Profile
+    /// and Settings go through it.
     /// </summary>
     [Fact]
-    public void Profile_gates_its_culture_round_trip_on_the_web_host()
+    public void The_culture_round_trip_is_gated_on_the_web_host()
     {
-        var source = ReadSource("src/SentenceStudio.UI/Pages/Profile.razor");
+        var applier = ReadSource("src/SentenceStudio.UI/Services/DisplayCultureApplier.cs");
+        applier.Should().Contain("BlazorHostKind.IsWebHost(navigation.BaseUri)");
+        applier.Should().Contain("/account-action/SetCulture");
 
-        source.Should().Contain("BlazorHostKind.IsWebHost(baseUri)");
-        source.Should().Contain("/account-action/SetCulture");
+        foreach (var page in new[]
+                 {
+                     "src/SentenceStudio.UI/Pages/Profile.razor",
+                     "src/SentenceStudio.UI/Shared/LanguageStudySettings.razor",
+                 })
+        {
+            var source = ReadSource(page);
+            source.Should().Contain("Culture.Apply(");
+            source.Should().NotContain("/account-action/SetCulture");
+        }
     }
 
     /// <summary>

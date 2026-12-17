@@ -159,7 +159,7 @@ public static class AccountEndpoints
             {
                 var db3 = httpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
                 var profile = await db3.UserProfiles.FindAsync(user.UserProfileId);
-                if (profile?.DisplayLanguage is not null)
+                if (profile is not null)
                 {
                     // The studied language's app-language choice (docs/settings-by-language.md).
                     var cultureCode = (await UserProfileRepository.GetLanguageSettingsAsync(

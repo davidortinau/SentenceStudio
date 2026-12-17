@@ -60,12 +60,28 @@ public sealed class LocalizationInitializer : IMauiInitializeService
                     activeId, profile.Id);
             }
 
-            var settings = Task.Run(async () => await repo.GetLanguageSettingsAsync(profile.Id)).GetAwaiter().GetResult();
-            LocaleProfileApplication.ApplyLocaleFromProfile(profile, logger, settings);
+            LocaleProfileApplication.ApplyLocaleFromProfile(profile, logger, ReadLanguageSettings(repo, profile.Id, logger));
         }
         catch (Exception ex)
         {
             logger?.LogWarning(ex, "LocalizationInitializer: failed to apply saved culture; continuing with defaults.");
+        }
+    }
+
+    // This runs before the database is migrated. On the first launch of a build that adds the
+    // per-language table the read fails, and the profile's value for all languages is shown
+    // until sign-in restore applies the studied language's choice.
+    private static SentenceStudio.Contracts.Profiles.LearnerSettingsOverview? ReadLanguageSettings(
+        UserProfileRepository repo, string owner, ILogger? logger)
+    {
+        try
+        {
+            return Task.Run(async () => await repo.GetLanguageSettingsAsync(owner)).GetAwaiter().GetResult();
+        }
+        catch (System.Data.Common.DbException ex)
+        {
+            logger?.LogWarning(ex, "LocalizationInitializer: per-language settings are not readable yet; using the profile's display language.");
+            return null;
         }
     }
 

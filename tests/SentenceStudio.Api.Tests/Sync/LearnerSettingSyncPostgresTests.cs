@@ -159,15 +159,15 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
 
         await using (var db = database.NewContext())
         {
-            Assert.Equal(1, await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner: null, Day.AddHours(1)));
+            Assert.Equal(1, await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner: null));
             await db.SaveChangesAsync();
-            Assert.Equal(0, await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner: null, Day.AddHours(2)));
+            Assert.Equal(0, await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner: null));
         }
 
         await using var check = database.NewContext();
         var rows = await check.LearnerSettings.AsNoTracking().OrderBy(row => row.UserProfileId).ToListAsync();
         Assert.Equal(
-            new[] { ("owner-a", "Korean", "cefr:B1", Day.AddHours(1)), ("owner-b", "Korean", "topik:2", Day) },
+            new[] { ("owner-a", "Korean", "cefr:B1", LearnerLevelBackfill.ChangedAt), ("owner-b", "Korean", "topik:2", Day) },
             rows.Select(row => (row.UserProfileId, row.Language, row.Value!, row.UpdatedAt)));
         var a = await UserProfileRepository.GetLanguageSettingsAsync(check, "owner-a", NullLogger.Instance);
         Assert.Equal("B1", a!.Studied!.CurrentCefr);

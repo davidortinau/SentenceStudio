@@ -340,10 +340,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
             }
 
             int result = await db.SaveChangesAsync();
-            // A new learner's level is their studied language's current level.
-            if (!exists && await LearnerLevelBackfill.AddFirstLevelsAsync(
-                    db, item.Id, _clock.GetUtcNow().UtcDateTime) > 0)
-                await db.SaveChangesAsync();
+            await AddFirstLevelAsync(db, item.Id, CancellationToken.None);
 
             _syncService?.TriggerSyncAsync().ConfigureAwait(false);
 
@@ -399,11 +396,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         profile.PreferredSessionMinutes = preferredSessionMinutes;
         profile.TargetCEFRLevel = targetCefrLevel;
         var affected = await db.SaveChangesAsync(cancellationToken);
-        // The level chosen at onboarding is the studied language's current level; a learner
-        // who already has one keeps it.
-        if (await LearnerLevelBackfill.AddFirstLevelsAsync(
-                db, owner, _clock.GetUtcNow().UtcDateTime, cancellationToken) > 0)
-            await db.SaveChangesAsync(cancellationToken);
+        await AddFirstLevelAsync(db, owner, cancellationToken);
         return affected;
     }
 
@@ -453,7 +446,18 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         profile.DisplayLanguage = displayLanguage;
         profile.PreferredSessionMinutes = preferredSessionMinutes;
         profile.TargetCEFRLevel = targetCefrLevel;
-        return await db.SaveChangesAsync(cancellationToken);
+        var affected = await db.SaveChangesAsync(cancellationToken);
+        await AddFirstLevelAsync(db, owner, cancellationToken);
+        return affected;
+    }
+
+    // The level a learner chose at onboarding, or held before levels were per language, is the
+    // current level of the language they study. Every profile save passes here, and a learner
+    // who already has a current-level row for any language is left alone.
+    private async Task AddFirstLevelAsync(ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+    {
+        if (await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner, cancellationToken) > 0)
+            await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

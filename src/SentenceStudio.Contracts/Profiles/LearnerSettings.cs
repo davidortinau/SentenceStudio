@@ -236,6 +236,37 @@ public sealed record LearnerSettingsOverview(
         string.Equals(ProfileDisplayLanguage?.Trim(), LearnerProfileOptions.DisplayLanguageSameAsTarget, StringComparison.Ordinal)
             ? LearnerSettings.DisplayTarget : LearnerSettings.DisplayNative;
 
+    /// <summary>
+    /// Where a change to a setting made in Settings goes, for a setting that has a value for all
+    /// languages. True: <paramref name="scope"/>'s own value. False: the value for all languages.
+    /// A learner with two or more languages who is looking at one of them changes that
+    /// language; a learner with one language changes the value for all languages, which every
+    /// client reads, unless that language already holds its own value.
+    /// </summary>
+    /// <param name="scope">The language Settings is showing, or null for All languages.</param>
+    public bool WritesOwn(string? scope, string name) =>
+        scope is not null && (Languages.Count > 1 || Own.Own(scope, name) is not null);
+
+    /// <summary>
+    /// The culture an app-language choice shows for <paramref name="language"/>: the native or
+    /// the studied language's when the app is translated into it, English otherwise.
+    /// </summary>
+    public string CultureFor(string choice, string? language)
+    {
+        var shown = choice == LearnerSettings.DisplayTarget ? language : NativeLanguage;
+        return shown is not null && LearnerProfileOptions.InterfaceCultures.TryGetValue(shown.Trim(), out var culture)
+            ? culture : LearnerProfileOptions.DefaultInterfaceCulture;
+    }
+
+    /// <summary>
+    /// Whether the app language is a choice in <paramref name="scope"/>: always for All
+    /// languages, and for a language only when the two choices show different languages (for an
+    /// English speaker studying Chinese both show English).
+    /// </summary>
+    public bool AppLanguageIsAChoice(string? scope) =>
+        scope is null
+        || CultureFor(LearnerSettings.DisplayNative, scope) != CultureFor(LearnerSettings.DisplayTarget, scope);
+
     /// <summary>Whether the app is translated into <paramref name="language"/>.</summary>
     public static bool AppIsTranslatedInto(string? language) =>
         language is not null && LearnerProfileOptions.InterfaceCultures.ContainsKey(language.Trim());

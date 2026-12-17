@@ -607,8 +607,7 @@ if (!skipDatabaseInitialization)
         // The profile's one level becomes the studied language's current level, once per learner
         // (docs/settings-by-language.md). Before provisioning: the first run's rows are touched
         // below with the rest of the new table.
-        var firstLevels = await LearnerLevelBackfill.AddFirstLevelsAsync(
-            db, owner: null, DateTime.UtcNow, startupToken);
+        var firstLevels = await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner: null, startupToken);
         assertSession();
         if (firstLevels > 0)
             await db.SaveChangesAsync(startupToken);
