@@ -262,6 +262,7 @@ internal sealed partial class AndroidSliceShell
             ReleaseMorePage(page);
         ReleaseSettingsPages();
         ReleaseSettings();
+        ReleaseLanguageSettings();
         _learningMode?.Dispose();
         _learningMode = null;
     }

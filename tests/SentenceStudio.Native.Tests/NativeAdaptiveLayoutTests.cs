@@ -71,4 +71,44 @@ public sealed class NativeAdaptiveLayoutTests
         Assert.True(NativeAdaptiveLayout.QuizOptionsAsGrid(834, 1, ["cat", "dog", "bird", new string('a', 24)], audio: false));
         Assert.False(NativeAdaptiveLayout.QuizOptionsAsGrid(834, 1, ["cat", "dog", "bird", new string('a', 25)], audio: false));
     }
+
+    // The Settings scope row (All languages | Korean | Spanish) on a phone: the window less
+    // the page and card padding (64). Widths observed on the session emulator (411 dp wide).
+    [Theory]
+    // A 411 dp phone at the default text size: the English row fits, as measured (110 of 116).
+    [InlineData(347, 1.0, true, "All languages", "Korean", "Spanish")]
+    // A 393 dp phone: "All languages" with its check mark is wider than a third of the row.
+    [InlineData(329, 1.0, false, "All languages", "Korean", "Spanish")]
+    // Larger text cuts "All languages" (seen at 150%: "All lang...").
+    [InlineData(347, 1.15, false, "All languages", "Korean", "Spanish")]
+    [InlineData(347, 1.5, false, "All languages", "Korean", "Spanish")]
+    // Korean labels are shorter: whole at 150%, not at 200%.
+    [InlineData(347, 1.5, true, "모든 언어", "한국어", "스페인어")]
+    [InlineData(347, 2.0, false, "모든 언어", "한국어", "스페인어")]
+    // The tablet's 360 dp list pane.
+    [InlineData(296, 1.0, false, "All languages", "Korean", "Spanish")]
+    [InlineData(296, 1.0, true, "모든 언어", "한국어", "스페인어")]
+    // More languages make narrower segments.
+    [InlineData(347, 1.0, false, "All languages", "Korean", "Spanish", "Japanese")]
+    // Smaller text is measured smaller.
+    [InlineData(329, 0.85, true, "All languages", "Korean", "Spanish")]
+    public void SegmentsAreUsedOnlyWhenEveryLabelFitsWhole(double rowWidth, double textScale, bool fits,
+        params string[] labels) =>
+        Assert.Equal(fits, NativeAdaptiveLayout.SegmentLabelsFit(rowWidth, textScale, labels));
+
+    [Theory]
+    [InlineData(0, 1.0)]
+    [InlineData(-1, 1.0)]
+    [InlineData(double.NaN, 1.0)]
+    public void ARowWithoutAWidthNeverFits(double rowWidth, double textScale) =>
+        Assert.False(NativeAdaptiveLayout.SegmentLabelsFit(rowWidth, textScale, ["Korean"]));
+
+    [Fact]
+    public void NoLabelsNeverFit() =>
+        Assert.False(NativeAdaptiveLayout.SegmentLabelsFit(347, 1, []));
+
+    [Fact]
+    public void AnUnusableTextScaleCountsAsTheDefault() =>
+        Assert.Equal(NativeAdaptiveLayout.SegmentLabelsFit(347, 1, ["All languages", "Korean", "Spanish"]),
+            NativeAdaptiveLayout.SegmentLabelsFit(347, double.NaN, ["All languages", "Korean", "Spanish"]));
 }

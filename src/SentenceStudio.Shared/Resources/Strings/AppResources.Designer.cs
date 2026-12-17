@@ -12838,42 +12838,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Display Language.
-        /// </summary>
-        internal static string Profile_DisplayLanguage {
-            get {
-                return ResourceManager.GetString("Profile_DisplayLanguage", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to English.
-        /// </summary>
-        internal static string Profile_DisplayLanguage_English {
-            get {
-                return ResourceManager.GetString("Profile_DisplayLanguage_English", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Korean.
-        /// </summary>
-        internal static string Profile_DisplayLanguage_Korean {
-            get {
-                return ResourceManager.GetString("Profile_DisplayLanguage_Korean", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Same as target language.
-        /// </summary>
-        internal static string Profile_DisplayLanguage_SameAsTarget {
-            get {
-                return ResourceManager.GetString("Profile_DisplayLanguage_SameAsTarget", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Email.
         /// </summary>
         internal static string Profile_Email {
@@ -13041,24 +13005,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Profile_SaveProfile {
             get {
                 return ResourceManager.GetString("Profile_SaveProfile", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Session Duration (minutes).
-        /// </summary>
-        internal static string Profile_SessionDuration {
-            get {
-                return ResourceManager.GetString("Profile_SessionDuration", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Target CEFR Level.
-        /// </summary>
-        internal static string Profile_TargetCEFRLevel {
-            get {
-                return ResourceManager.GetString("Profile_TargetCEFRLevel", resourceCulture);
             }
         }
 

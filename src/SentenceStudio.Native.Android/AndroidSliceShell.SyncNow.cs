@@ -45,6 +45,12 @@ internal sealed partial class AndroidSliceShell
                     return;
                 _settingsSyncBusy = false;
                 _settingsSyncFailureKey = NativeSyncNowText.FailureKey(outcome);
+                // What came down may hold a setting changed on another device or by Sam.
+                if (outcome == NativeSyncOutcome.Confirmed && _tab == ShellTab.Settings)
+                {
+                    _ = RefreshProfileSummaryAsync();
+                    OpenLanguageSettings();
+                }
             });
             if (outcome == NativeSyncOutcome.Confirmed && dashboard is not null
                 && ReferenceEquals(dashboard, _dashboard))

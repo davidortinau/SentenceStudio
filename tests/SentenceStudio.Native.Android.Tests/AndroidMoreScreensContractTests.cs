@@ -18,6 +18,7 @@ public sealed class AndroidMoreScreensContractTests
         "AndroidSliceShell.Skills.Compose.cs", "AndroidSliceShell.Vocabulary.Compose.cs",
         "AndroidSliceShell.ActivityLog.Compose.cs", "AndroidSliceShell.Tabs.cs",
         "AndroidSliceShell.Tabs.Compose.cs", "AndroidSliceShell.SettingsPages.Compose.cs",
+        "AndroidSliceShell.LanguageSettings.cs", "AndroidSliceShell.LanguageSettings.Compose.cs",
     ];
 
     /// <summary>
@@ -165,7 +166,12 @@ public sealed class AndroidMoreScreensContractTests
         // Save (decision 8d) runs the shared owner-checked save off the UI thread and is
         // disabled while a save is in flight; the result shows under the button.
         Assert.Contains("\"native.profile.save\",\n            () => RunMore(async () =>", profile);
-        Assert.Contains("if (await profile.SaveAsync(_lifetime.Token))\n                    await RefreshProfileSummaryAsync();", profile);
+        // The profile row and the settings by language follow a save, and Save waits while a
+        // setting by language is being stored (both send the profile).
+        Assert.Contains("if (await profile.SaveAsync(_lifetime.Token))\n                {\n"
+            + "                    await RefreshProfileSummaryAsync();\n"
+            + "                    Publish(OpenLanguageSettings);\n                }", profile);
+        Assert.Contains("enabled: state.CanSave && !IsLanguageSettingSaving));", profile);
         Assert.Contains("\"native.profile.save.status\"", profile);
         Assert.Contains("NativeProfile_Saving", profile);
         Assert.Contains("provider.GetRequiredService<INativeProfileRemoteStore>()",

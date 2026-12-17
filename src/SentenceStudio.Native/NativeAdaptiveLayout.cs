@@ -54,6 +54,42 @@ public static class NativeAdaptiveLayout
         !audio && options.Count == 4 && EffectiveWidth(width, textScale) >= 768
         && options.All(option => option.Trim().Length <= QuizGridOptionLength);
 
+    /// <summary>
+    /// What a selected segment draws beside its label: the check mark (18), its gap (8) and
+    /// the room left at the edges (4).
+    /// </summary>
+    public const double SegmentChrome = 30;
+
+    /// <summary>
+    /// Whether a row of equal segments this wide shows every label whole at this text scale,
+    /// each one also when it is the selected one with its check mark. A label is measured
+    /// as the 14-unit label text draws it on average: 6.5 for a letter, 13 for a Korean,
+    /// Japanese or Chinese character, 3.5 for a space. A row that does not fit is drawn as
+    /// a menu, which never cuts a label.
+    /// </summary>
+    public static bool SegmentLabelsFit(double rowWidth, double textScale, IReadOnlyList<string> labels)
+    {
+        if (labels.Count == 0 || !double.IsFinite(rowWidth) || rowWidth <= 0)
+            return false;
+        var scale = double.IsFinite(textScale) && textScale > 0 ? textScale : 1;
+        var segment = rowWidth / labels.Count;
+        return labels.All(label => SegmentChrome + SegmentLabelWidth(label) * scale <= segment);
+    }
+
+    private static double SegmentLabelWidth(string label)
+    {
+        var width = 0d;
+        foreach (var rune in label.Trim().EnumerateRunes())
+            width += System.Text.Rune.IsWhiteSpace(rune) ? 3.5 : IsWideRune(rune.Value) ? 13 : 6.5;
+        return width;
+    }
+
+    // Hangul, kana, CJK ideographs and full-width forms, and everything past the basic plane.
+    private static bool IsWideRune(int value) =>
+        value is >= 0x1100 and <= 0x11FF or >= 0x2E80 and <= 0xA4CF or >= 0xAC00 and <= 0xD7A3
+            or >= 0xF900 and <= 0xFAFF or >= 0xFF00 and <= 0xFF60 or >= 0xFFE0 and <= 0xFFE6
+            or >= 0x10000;
+
     private static double TextScale(double textScale) =>
         double.IsFinite(textScale) && textScale > 1 ? textScale : 1;
 }

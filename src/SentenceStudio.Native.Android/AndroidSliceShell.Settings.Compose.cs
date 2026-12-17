@@ -262,10 +262,15 @@ internal sealed partial class AndroidSliceShell
         };
     }
 
-    /// <summary>A single-choice segmented control (source btn-group / iOS segmented picker).</summary>
+    /// <summary>
+    /// A single-choice segmented control (source btn-group / iOS segmented picker). A segment's
+    /// tag is the row's tag and its value, or what <paramref name="segmentTag"/> makes of a
+    /// value that cannot be part of a tag.
+    /// </summary>
     private static ComposableNode MoreSegments(string tag,
         IReadOnlyList<(string Value, string Label)> options, string selected,
-        Action<string> changed, bool enabled, bool allowReselect = false)
+        Action<string> changed, bool enabled, bool allowReselect = false,
+        Func<string, string>? segmentTag = null)
     {
         var row = new SingleChoiceSegmentedButtonRow
         {
@@ -280,7 +285,7 @@ internal sealed partial class AndroidSliceShell
                     changed(value);
             })
             {
-                Modifier = Modifier.TestTag($"{tag}.{value}").Semantics(semantics =>
+                Modifier = Modifier.TestTag(segmentTag?.Invoke(value) ?? $"{tag}.{value}").Semantics(semantics =>
                 {
                     semantics.ContentDescription(label);
                     semantics.Selected(isSelected);

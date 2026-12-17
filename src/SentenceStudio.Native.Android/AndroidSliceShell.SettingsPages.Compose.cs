@@ -30,6 +30,11 @@ internal sealed partial class AndroidSliceShell
     /// <summary>Two panes from the Material medium window class (600 dp).</summary>
     private bool IsSettingsTwoPane => WindowWidthDp >= 600;
 
+    /// <summary>The list's width beside an open page; alone it has the window's.</summary>
+    private const int SettingsListPaneWidth = 360;
+
+    private int SettingsListWidthDp => IsSettingsTwoPane ? SettingsListPaneWidth : WindowWidthDp;
+
     /// <summary>Profile is saving: the page cannot change, as Back waits.</summary>
     private bool IsSettingsPageBlocked => _profile?.State.IsSaving == true;
 
@@ -67,7 +72,7 @@ internal sealed partial class AndroidSliceShell
                     Modifier.FillMaxSize().TestTag("native.settings.split"),
                     new Column
                     {
-                        Modifier.Width(360).FillMaxHeight(),
+                        Modifier.Width(SettingsListPaneWidth).FillMaxHeight(),
                         ScreenHeader(Localize("Settings_Title"), palette),
                         SettingsList(palette, listScroll, twoPane: true),
                     },
@@ -107,7 +112,10 @@ internal sealed partial class AndroidSliceShell
         _ => throw new ArgumentOutOfRangeException(nameof(page), page, "Unrecognized Settings page."),
     };
 
-    /// <summary>The list of pages: the profile row, the settings, the coach and About.</summary>
+    /// <summary>
+    /// The list: Settings by language, then the pages (the profile row, the settings, the coach
+    /// and About).
+    /// </summary>
     private ComposableNode SettingsList(AndroidVisualPalette palette, ComposeScrollState scroll, bool twoPane)
     {
         var viewport = new Column(Arrangement.SpacedBy(16))
@@ -116,6 +124,9 @@ internal sealed partial class AndroidSliceShell
                 .Padding(AndroidVisualTheme.PagePadding)
                 .TestTag("native.settings.screen"),
         };
+        // Settings by language: the scope picker and its settings, above the pages.
+        foreach (var card in LanguageSettingsCards(palette))
+            viewport.Add(card);
         if (!_preview)
             viewport.Add(SettingsProfileRow(palette,
                 selected: twoPane && _settingsPage == NativeSettingsPage.Profile));
