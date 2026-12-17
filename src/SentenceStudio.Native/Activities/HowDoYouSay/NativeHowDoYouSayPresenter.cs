@@ -15,7 +15,8 @@ namespace SentenceStudio.Native;
 /// written here. Speech uses the native TTS path (owner's StreamHistory cache
 /// keyed by phrase and voice, else /api/v1/speech/synthesize, cached for next
 /// time). The voice list comes from the API for the profile's target language
-/// and a selection is saved immediately per language (SpeechVoicePreferences).
+/// and a selection is saved immediately as that language's voice, a setting that follows
+/// the learner (DeviceStudySettings).
 /// History lists the owner's StreamHistory rows newest first with play/pause
 /// and delete. Unlike the source, every read, write and request is bound to the
 /// launch owner and refused when that owner changes.
@@ -25,6 +26,7 @@ public sealed class NativeHowDoYouSayPresenter(
     UserProfileRepository profiles,
     StreamHistoryRepository history,
     SpeechVoicePreferences voicePreferences,
+    DeviceStudySettings studySettings,
     IFileSystemService files,
     INativeShadowingSpeech speech,
     INativeShadowingPlayer player,
@@ -142,10 +144,17 @@ public sealed class NativeHowDoYouSayPresenter(
                 return refused;
             if (string.IsNullOrWhiteSpace(voiceId) || !_voices.Any(voice => voice.Id == voiceId))
                 return State;
-            _voiceId = voiceId;
-            voicePreferences.SetVoiceForLanguage(_language, voiceId);
             // A message stays until the learner's next action.
             _notice = null;
+            var userId = _launch!.UserId;
+            var stored = await studySettings.SetVoiceAsync(userId, _language, voiceId, cancellationToken);
+            if (!CanCommand(out refused))
+                return refused;
+            if (stored)
+                _voiceId = voiceId;
+            else
+                // The picker goes back to the voice that is stored.
+                _notice = new(NativeMessageKind.Error, NativeText.SaveFailed);
             return PublishReady();
         }
         finally

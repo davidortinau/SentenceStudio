@@ -277,6 +277,7 @@ internal sealed partial class AppController
             using var profile = new ProfileCoordinator(
                 _services.Provider.GetRequiredService<UserProfileRepository>(), scope,
                 _services.Provider.GetRequiredService<ILogger<ProfileCoordinator>>(),
+                _services.Provider.GetRequiredService<DeviceStudySettings>(),
                 _services.Provider.GetRequiredService<INativeProfileRemoteStore>());
             var saved = await profile.OpenAsync(owner, _lifetime.Token)
                 && profile.SetTargetLanguage(language)

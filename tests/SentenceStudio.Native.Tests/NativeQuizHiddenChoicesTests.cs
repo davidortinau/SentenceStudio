@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native;
 
 namespace SentenceStudio.Native.Tests;
@@ -137,18 +138,18 @@ public sealed class NativeQuizHiddenChoicesTests
     }
 
     [Fact]
-    public void Setting_IsSavedAndReadBack_OffByDefault()
+    public async Task Setting_IsSavedAndReadBack_OffByDefault()
     {
         using var fixture = new NativeSliceFixture();
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
         fixture.Activate(NativeSliceFixture.UserA);
         var settings = fixture.Provider.GetRequiredService<NativeQuizSettings>();
         var first = settings.Read(NativeSliceFixture.UserA)!;
         Assert.False(first.HideChoicesUntilRevealed);
 
-        var saved = settings.Save(NativeSliceFixture.UserA, first with { HideChoicesUntilRevealed = true });
-        Assert.NotNull(saved);
-        Assert.Null(saved.ErrorKey);
-        Assert.True(saved.HideChoicesUntilRevealed);
+        Assert.True(await fixture.StudySettings.SetAsync(
+            NativeSliceFixture.UserA, null, LearnerSettings.QuizChoicesHidden, LearnerSettings.Yes));
+        Assert.True(settings.Read(NativeSliceFixture.UserA)!.HideChoicesUntilRevealed);
 
         fixture.Restart();
         fixture.Activate(NativeSliceFixture.UserA);
@@ -183,23 +184,23 @@ public sealed class NativeQuizHiddenChoicesTests
     }
 
     [Fact]
-    public void RevealDelay_IsSavedReadBackAndValidated()
+    public async Task RevealDelay_IsSavedReadBackAndValidated()
     {
         using var fixture = new NativeSliceFixture();
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
         fixture.Activate(NativeSliceFixture.UserA);
         var settings = fixture.Provider.GetRequiredService<NativeQuizSettings>();
         var first = settings.Read(NativeSliceFixture.UserA)!;
         Assert.Equal(0, first.HideChoicesRevealDelayMs);
 
-        var saved = settings.Save(NativeSliceFixture.UserA,
-            first with { HideChoicesUntilRevealed = true, HideChoicesRevealDelayMs = 3000 });
-        Assert.NotNull(saved);
-        Assert.Null(saved.ErrorKey);
-        Assert.Equal(3000, saved.HideChoicesRevealDelayMs);
+        Assert.True(await fixture.StudySettings.SetAsync(
+            NativeSliceFixture.UserA, null, LearnerSettings.QuizChoicesHidden, LearnerSettings.Yes));
+        Assert.True(await fixture.StudySettings.SetAsync(
+            NativeSliceFixture.UserA, null, LearnerSettings.QuizChoicesRevealMs, "3000"));
+        Assert.Equal(3000, settings.Read(NativeSliceFixture.UserA)!.HideChoicesRevealDelayMs);
 
-        var refused = settings.Save(NativeSliceFixture.UserA,
-            saved with { HideChoicesRevealDelayMs = 1234 });
-        Assert.NotNull(refused?.ErrorKey);
+        Assert.False(await fixture.StudySettings.SetAsync(
+            NativeSliceFixture.UserA, null, LearnerSettings.QuizChoicesRevealMs, "1234"));
         Assert.Equal(3000, settings.Read(NativeSliceFixture.UserA)!.HideChoicesRevealDelayMs);
 
         fixture.Restart();

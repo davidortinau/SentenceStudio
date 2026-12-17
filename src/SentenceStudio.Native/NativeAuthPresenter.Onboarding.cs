@@ -128,6 +128,8 @@ public sealed partial class NativeAuthPresenter
                     NativeText.InvalidCredentials, steps);
             preferences.Set("is_onboarded", true);
             SetOnboardingPending(owner, false);
+            // Onboarding chose the language being studied.
+            await studySettings.ApplyLoggedAsync(owner, logger, cancellationToken);
             SetState(new(NativePhase.Ready, NativeDestination.Dashboard, owner,
                 HasPendingSync: pendingWrites.IsPending(owner)));
             return new(NativeOnboardingOutcome.Success, ContentStepsDone: steps);

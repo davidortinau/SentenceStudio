@@ -3424,6 +3424,10 @@
     <value>자동 진행 시간: {0}초</value>
     <comment>Slider label</comment>
   </data>
+  <data name="Settings_AutoAdvanceDurationTitle" xml:space="preserve">
+    <value>자동 진행 시간</value>
+    <comment>The slider's name without its value, in "Reset {0} to the All languages setting"</comment>
+  </data>
   <data name="NativeSettings_OwnerUnavailable" xml:space="preserve">
     <value>설정을 사용할 수 없습니다. 현재 프로필이 변경되었거나 확인할 수 없습니다. 뒤로 돌아가 설정을 다시 여세요.</value>
     <comment>Native Settings: missing or revoked owner, including an unverified local preview.</comment>

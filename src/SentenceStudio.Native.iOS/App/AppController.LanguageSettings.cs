@@ -7,7 +7,8 @@ using SentenceStudio.Services;
 namespace SentenceStudio.Native.iOS.App;
 
 // Settings by language (docs/settings-by-language.md): the sections at the top of the Settings
-// list, on the shared LanguageSettingsCoordinator. Each control saves as it changes.
+// list, on the shared LanguageSettingsCoordinator. Each control saves as it changes. The Voice
+// and Quiz page shows the same scope, with a picker of its own.
 internal sealed partial class AppController
 {
     private LanguageSettingsCoordinator? _languageSettings;
@@ -34,6 +35,7 @@ internal sealed partial class AppController
                 provider.GetRequiredService<UserProfileRepository>(),
                 provider.GetRequiredService<DeviceUserScopeProvider>(),
                 provider.GetRequiredService<ILogger<LanguageSettingsCoordinator>>(),
+                provider.GetRequiredService<DeviceStudySettings>(),
                 provider.GetRequiredService<INativeProfileRemoteStore>());
             _languageSettings.Changed += Publish;
         }
@@ -88,6 +90,8 @@ internal sealed partial class AppController
     {
         if (_languageSettings is not { } settings)
             return;
+        // Voice and Quiz is drawn from these settings: it closes with them.
+        CloseSettings();
         _languageSettings = null;
         settings.Changed -= Publish;
         settings.Dispose();

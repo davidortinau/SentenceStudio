@@ -41,6 +41,7 @@ internal sealed partial class AndroidSliceShell
                 provider.GetRequiredService<UserProfileRepository>(),
                 provider.GetRequiredService<DeviceUserScopeProvider>(),
                 provider.GetRequiredService<ILogger<LanguageSettingsCoordinator>>(),
+                provider.GetRequiredService<DeviceStudySettings>(),
                 provider.GetRequiredService<INativeProfileRemoteStore>());
             _languageSettings.Changed += OnMoreChanged;
         }

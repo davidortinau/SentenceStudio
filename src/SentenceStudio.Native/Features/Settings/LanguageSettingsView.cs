@@ -17,6 +17,37 @@ internal sealed record LanguageSettingsChoice(
     string? OnlyFor = null, string? ResetTitle = null, string? ResetAccessibilityText = null,
     string? Note = null);
 
+/// <summary>
+/// What a setting says about languages, under its control: <paramref name="OnlyFor"/> is "Only
+/// for Korean" when the language shown holds the value itself, and then the reset is offered;
+/// <paramref name="Note"/> is the line in All languages ("Korean uses its own setting.").
+/// </summary>
+internal sealed record LanguageSettingsMark(
+    string Name, string? OnlyFor = null, string? ResetTitle = null, string? ResetAccessibilityText = null,
+    string? Note = null)
+{
+    /// <summary>
+    /// The mark of the setting <paramref name="name"/>, titled <paramref name="title"/>, for
+    /// <paramref name="scope"/> (null: All languages); null when it has nothing to say.
+    /// </summary>
+    internal static LanguageSettingsMark? For(
+        LearnerSettingsOverview overview, string? scope, string name, string title, Func<string, string> text)
+    {
+        string Format(string key, params object[] arguments) =>
+            string.Format(CultureInfo.CurrentCulture, text(key), arguments);
+        if (scope is not null)
+            return overview.Own.Own(scope, name) is null ? null : new(name,
+                Format("LanguageSettings_OnlyFor", LanguageSettingsView.LanguageName(scope, text)),
+                text("LanguageSettings_ResetToAll"),
+                Format("LanguageSettings_ResetAccessibility", title));
+        var own = overview.Languages.Where(language => overview.Own.Own(language, name) is not null)
+            .Select(language => LanguageSettingsView.LanguageName(language, text)).ToArray();
+        return own.Length == 0 ? null : new(name, Note: Format(
+            own.Length == 1 ? "LanguageSettings_UsesOwnOne" : "LanguageSettings_UsesOwnMany",
+            string.Join(", ", own)));
+    }
+}
+
 /// <summary>A study language's row in All languages: its name and its current level.</summary>
 internal sealed record LanguageSettingsLanguageRow(string Language, string Title, string Level);
 
@@ -50,6 +81,29 @@ internal sealed record LanguageSettingsView(
     internal const string EachLanguageFooterKey = "LanguageSettings_EachLanguageFooter";
     internal const string StudyKey = "LanguageSettings_Study";
 
+    /// <summary>A study language's name in the current UI language; as stored when the app does not list it.</summary>
+    internal static string LanguageName(string language, Func<string, string> text) =>
+        LearnerProfileOptions.LanguageNameKey(language) is { } key ? text(key) : language;
+
+    /// <summary>
+    /// The picker of <paramref name="overview"/>: All languages, then each study language, with
+    /// the line under it for <paramref name="scope"/>. No choices and no line when the learner
+    /// studies one language or none.
+    /// </summary>
+    internal static (IReadOnlyList<LanguageSettingsOption> Scopes, string? Hint) ScopePicker(
+        LearnerSettingsOverview overview, string? scope, Func<string, string> text)
+    {
+        if (overview.Languages.Count <= 1)
+            return ([], null);
+        return (
+            [new(AllLanguages, text(AllKey)),
+                .. overview.Languages.Select(language => new LanguageSettingsOption(language, LanguageName(language, text)))],
+            scope is null
+                ? text("LanguageSettings_ScopeHintAll")
+                : string.Format(CultureInfo.CurrentCulture, text("LanguageSettings_ScopeHintLanguage"),
+                    LanguageName(scope, text)));
+    }
+
     /// <summary>
     /// The view of <paramref name="overview"/> for <paramref name="scope"/> (null: All
     /// languages), with every text in the current UI language through <paramref name="text"/>.
@@ -59,17 +113,13 @@ internal sealed record LanguageSettingsView(
     {
         string Format(string key, params object[] arguments) =>
             string.Format(CultureInfo.CurrentCulture, text(key), arguments);
-        string LanguageName(string language) =>
-            LearnerProfileOptions.LanguageNameKey(language) is { } key ? text(key) : language;
+        string LanguageName(string language) => LanguageSettingsView.LanguageName(language, text);
         string LevelTitle(LanguageLevel? level, string language) =>
             LanguageLevelScales.ShownFor(level, language) is { } shown
                 ? shown.Scale == LanguageLevelScales.Topik ? Format("LanguageSettings_TopikLevel", shown.Level) : shown.Level
                 : text("LanguageSettings_LevelNotSet");
 
-        var scopes = overview.Languages.Count > 1
-            ? overview.Languages.Select(language => new LanguageSettingsOption(language, LanguageName(language)))
-                .Prepend(new(AllLanguages, text(AllKey))).ToArray()
-            : [];
+        var (scopes, scopeHint) = ScopePicker(overview, scope, text);
         var settings = scope is null ? null : overview.For(scope);
 
         LanguageSettingsChoice Level(string name, string titleKey, string noneKey, LanguageLevel? level) => new(
@@ -82,25 +132,14 @@ internal sealed record LanguageSettingsView(
 
         // "Only for Korean" with its reset on a language's own value; in All languages, which
         // languages hold their own.
-        LanguageSettingsChoice Marked(LanguageSettingsChoice choice, bool isOwn)
-        {
-            if (isOwn)
-                return choice with
+        LanguageSettingsChoice Marked(LanguageSettingsChoice choice) =>
+            LanguageSettingsMark.For(overview, scope, choice.Name, choice.Title, text) is { } mark
+                ? choice with
                 {
-                    OnlyFor = Format("LanguageSettings_OnlyFor", LanguageName(scope!)),
-                    ResetTitle = text("LanguageSettings_ResetToAll"),
-                    ResetAccessibilityText = Format("LanguageSettings_ResetAccessibility", choice.Title),
-                };
-            if (scope is not null)
-                return choice;
-            var own = overview.Languages.Where(language => overview.Own.Own(language, choice.Name) is not null)
-                .Select(LanguageName).ToArray();
-            return own.Length == 0 ? choice : choice with
-            {
-                Note = Format(own.Length == 1 ? "LanguageSettings_UsesOwnOne" : "LanguageSettings_UsesOwnMany",
-                    string.Join(", ", own)),
-            };
-        }
+                    OnlyFor = mark.OnlyFor, ResetTitle = mark.ResetTitle,
+                    ResetAccessibilityText = mark.ResetAccessibilityText, Note = mark.Note,
+                }
+                : choice;
 
         var minutes = settings?.SessionMinutes ?? overview.ProfileSessionMinutes;
         // The listed lengths, and the stored one when it is not among them.
@@ -110,7 +149,7 @@ internal sealed record LanguageSettingsView(
         var sessionLength = Marked(new(LearnerSettings.SessionMinutes, text("LanguageSettings_SessionLength"),
             [.. lengths.Select(length => new LanguageSettingsOption(
                 length.ToString(CultureInfo.InvariantCulture), Format("LanguageSettings_Minutes", length)))],
-            minutes.ToString(CultureInfo.InvariantCulture)), settings?.SessionMinutesIsOwn == true);
+            minutes.ToString(CultureInfo.InvariantCulture)));
 
         // A choice is named by the language it shows: the native language, or English where the
         // app has no translation for it; the studied language, or in All languages "Language I study".
@@ -124,14 +163,11 @@ internal sealed record LanguageSettingsView(
                     new(LearnerSettings.DisplayTarget,
                         scope is null ? text("LanguageSettings_AppLanguageStudied") : LanguageName(scope)),
                 ],
-                settings?.DisplayLanguage ?? overview.AllLanguagesDisplayChoice), settings?.DisplayLanguageIsOwn == true)
+                settings?.DisplayLanguage ?? overview.AllLanguagesDisplayChoice))
             : null;
 
         return new(
-            scopes, scope ?? AllLanguages,
-            scopes.Length == 0 ? null : scope is null
-                ? text("LanguageSettings_ScopeHintAll")
-                : Format("LanguageSettings_ScopeHintLanguage", LanguageName(scope)),
+            scopes, scope ?? AllLanguages, scopeHint,
             scope, scope is null ? null : LanguageName(scope),
             scope is null
                 ? [.. overview.Languages.Select(language => new LanguageSettingsLanguageRow(

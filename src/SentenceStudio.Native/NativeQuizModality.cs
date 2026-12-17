@@ -123,27 +123,9 @@ public static class NativeQuizModality
     }
 }
 
-public enum NativeQuizTimingUpdate { Applied, Invalid, RequiresSharedPreferenceFix }
-
 public static class NativeQuizTiming
 {
     /// <summary>The 19 approved settings values: one through ten seconds, half-second steps.</summary>
     public static IReadOnlyList<int> ApprovedDurationsMs { get; } =
         Enumerable.Range(0, 19).Select(step => 1000 + step * 500).ToArray();
-
-    /// <summary>
-    /// Only report an approved duration as applied when the shared preference
-    /// actually persists that duration.
-    /// </summary>
-    public static NativeQuizTimingUpdate TrySet(
-        VocabularyQuizPreferences preferences, int milliseconds)
-    {
-        ArgumentNullException.ThrowIfNull(preferences);
-        if (!ApprovedDurationsMs.Contains(milliseconds))
-            return NativeQuizTimingUpdate.Invalid;
-        preferences.AutoAdvanceDuration = milliseconds;
-        return preferences.AutoAdvanceDuration == milliseconds
-            ? NativeQuizTimingUpdate.Applied
-            : NativeQuizTimingUpdate.RequiresSharedPreferenceFix;
-    }
 }

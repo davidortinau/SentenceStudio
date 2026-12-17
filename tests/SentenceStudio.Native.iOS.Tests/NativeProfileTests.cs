@@ -370,7 +370,17 @@ public sealed class NativeProfileTests
 
         internal ProfileCoordinator Coordinator() =>
             new(_services.GetRequiredService<UserProfileRepository>(), Scope,
-                NullLogger<ProfileCoordinator>.Instance);
+                NullLogger<ProfileCoordinator>.Instance, StudySettings());
+
+        // The save applies the owner's quiz and voice settings for the language now studied.
+        private DeviceStudySettings StudySettings()
+        {
+            var preferences = new SentenceStudio.Native.Tests.NativeSliceFixture.ScratchPreferences();
+            var voices = new SpeechVoicePreferences(NullLogger<SpeechVoicePreferences>.Instance, preferences);
+            return new DeviceStudySettings(_services.GetRequiredService<UserProfileRepository>(),
+                new VocabularyQuizPreferences(NullLogger<VocabularyQuizPreferences>.Instance, voices, preferences),
+                voices, preferences, NullLogger<DeviceStudySettings>.Instance);
+        }
 
         internal async Task AddAsync(params UserProfile[] profiles)
         {

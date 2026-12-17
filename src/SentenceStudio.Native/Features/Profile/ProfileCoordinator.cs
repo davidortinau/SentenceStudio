@@ -49,6 +49,7 @@ internal sealed class ProfileCoordinator : IDisposable
     private readonly UserProfileRepository _repository;
     private readonly DeviceUserScopeProvider _userScope;
     private readonly INativeProfileRemoteStore _remote;
+    private readonly DeviceStudySettings _studySettings;
     private readonly ILogger<ProfileCoordinator> _logger;
     private string? _owner;
     private DeviceUserScopeProvider.ScopeStamp _stamp;
@@ -67,11 +68,13 @@ internal sealed class ProfileCoordinator : IDisposable
 
     internal ProfileCoordinator(
         UserProfileRepository repository, DeviceUserScopeProvider userScope,
-        ILogger<ProfileCoordinator> logger, INativeProfileRemoteStore? remote = null)
+        ILogger<ProfileCoordinator> logger, DeviceStudySettings studySettings,
+        INativeProfileRemoteStore? remote = null)
     {
         _repository = repository;
         _userScope = userScope;
         _logger = logger;
+        _studySettings = studySettings;
         // Native profile sync is download-only: without the owner-checked API
         // there is no safe save, so Save reports Unavailable instead of writing.
         _remote = remote ?? new UnavailableNativeProfileRemoteStore();
@@ -413,6 +416,9 @@ internal sealed class ProfileCoordinator : IDisposable
             return false;
         }
 
+        // The save may have changed the language being studied: the quiz and the voices follow
+        // that language's settings.
+        await _studySettings.ApplyLoggedAsync(owner, _logger, cancellationToken);
         var savedDraft = new ProfileDraft(accepted.Name, remote.Email ?? draft.Email,
             accepted.NativeLanguage, accepted.TargetLanguage);
         return FinishSave(owner, stamp, generation, ProfileSaveStatus.Saved, SavedKey,

@@ -268,7 +268,7 @@ public sealed class NativeAccountSettingsContractTests
             < quiz.IndexOf("native.settings.quiz.direction.help", StringComparison.Ordinal));
         // The switches' failure stays on the page after the toast has gone (review of 309439db):
         // drawn after the last of them, Hide Choices, before the modalities section.
-        var toggles = SourceSlice.Between(quiz, "Switch(\"hide-choices\"",
+        var toggles = SourceSlice.Between(quiz, "Switch(LearnerSettings.QuizChoicesHidden",
             "\"native.settings.quiz.section.modalities\"");
         Assert.Contains("state.HasFeedbackAt(SettingsFeedbackPlace.Toggles)", toggles);
     }

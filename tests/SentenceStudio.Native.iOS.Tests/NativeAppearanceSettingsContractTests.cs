@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Settings;
 
 namespace SentenceStudio.Native.iOS.Tests;
@@ -39,7 +40,11 @@ public sealed class NativeAppearanceSettingsContractTests
         Assert.Equal("Mixed", valid.Direction);
         Assert.Equal(2, valid.AutoAdvanceSeconds);
         Assert.Equal("Korean", valid.VoiceLanguage);
-        Assert.Equal("voice-id", valid.ToState().VoiceId);
+        Assert.Equal("voice-id", valid.VoiceId);
+        // As the settings' rows store them.
+        Assert.Equal(LearnerSettings.Yes, valid.ToQuiz().Stored(LearnerSettings.QuizPromptText));
+        Assert.Equal(LearnerSettings.No, valid.ToQuiz().Stored(LearnerSettings.QuizPromptAudio));
+        Assert.Equal("2000", valid.ToQuiz().Stored(LearnerSettings.QuizAdvanceMs));
     }
 
     private static string Read(string file) =>

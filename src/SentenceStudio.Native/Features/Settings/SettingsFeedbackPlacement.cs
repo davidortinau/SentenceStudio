@@ -1,3 +1,5 @@
+using SentenceStudio.Contracts.Profiles;
+
 namespace SentenceStudio.Native.Features.Settings;
 
 /// <summary>Where on the Voice and Quiz page a feedback message is drawn.</summary>
@@ -40,4 +42,15 @@ internal static class SettingsFeedbackPlacement
             return SettingsFeedbackPlace.Toggles;
         return SettingsFeedbackPlace.Top;
     }
+
+    /// <summary>The section of a quiz setting's control, by the setting's name: where its reset says what happened.</summary>
+    internal static SettingsFeedbackPlace ForSetting(string name) => name switch
+    {
+        LearnerSettings.QuizPromptText or LearnerSettings.QuizPromptAudio or LearnerSettings.QuizPromptPhoto =>
+            SettingsFeedbackPlace.Modalities,
+        LearnerSettings.QuizAdvanceMs => SettingsFeedbackPlace.Save,
+        LearnerSettings.QuizDirection => SettingsFeedbackPlace.Direction,
+        LearnerSettings.Voice => SettingsFeedbackPlace.Top,
+        _ => SettingsFeedbackPlace.Toggles,
+    };
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Abstractions;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
@@ -152,6 +153,10 @@ public sealed class NativeHowDoYouSayPresenterTests
         var selected = await test.Presenter.SelectVoiceAsync("voice-min");
         Assert.Equal("voice-min", selected.SelectedVoiceId);
         Assert.Equal("voice-min", Voices(fixture).GetVoiceForLanguage("Korean"));
+        // The voice is the learner's setting for Korean, which follows them to other devices.
+        var settings = await fixture.Provider.GetRequiredService<UserProfileRepository>()
+            .GetLanguageSettingsAsync(NativeSliceFixture.UserA);
+        Assert.Equal("voice-min", settings!.Own.Own("Korean", LearnerSettings.Voice));
 
         test.Presenter.SetInput("감사합니다");
         await test.Presenter.SpeakAsync();
@@ -377,7 +382,7 @@ public sealed class NativeHowDoYouSayPresenterTests
             source, new ScratchSignedIn());
         return new NativeHowDoYouSayPresenter(owner,
             provider.GetRequiredService<UserProfileRepository>(), history, Voices(fixture),
-            provider.GetRequiredService<IFileSystemService>(), speech, player,
+            fixture.StudySettings, provider.GetRequiredService<IFileSystemService>(), speech, player,
             NullLogger<NativeHowDoYouSayPresenter>.Instance, source);
     }
 
@@ -430,7 +435,7 @@ public sealed class NativeHowDoYouSayPresenterTests
         var player = new ScratchShadowingPlayer();
         var presenter = new NativeHowDoYouSayPresenter(owner,
             provider.GetRequiredService<UserProfileRepository>(), history, Voices(fixture),
-            provider.GetRequiredService<IFileSystemService>(), speech, player,
+            fixture.StudySettings, provider.GetRequiredService<IFileSystemService>(), speech, player,
             NullLogger<NativeHowDoYouSayPresenter>.Instance, source);
         return new(presenter, source, player);
     }

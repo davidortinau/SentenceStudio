@@ -192,25 +192,33 @@ internal static class LanguageSettingsSections
                 AppTextTone.Secondary);
     }
 
-    // Under a setting: "Only for Korean" with its reset, or which languages hold their own value.
     private static IEnumerable<Element> Marks(AppController controller, string id, LanguageSettingsChoice choice,
-        bool enabled)
+        bool enabled) =>
+        Marks(controller.Style, id,
+            new(choice.Name, choice.OnlyFor, choice.ResetTitle, choice.ResetAccessibilityText, choice.Note),
+            enabled, () => controller.ResetLanguageSetting(choice.Name));
+
+    /// <summary>
+    /// Under the control <paramref name="id"/>: "Only for Korean" with its reset, or which
+    /// languages hold their own value. The Voice and Quiz page draws its marks with it too.
+    /// </summary>
+    internal static IEnumerable<Element> Marks(AppStyle style, string id, LanguageSettingsMark? mark,
+        bool enabled, Action reset)
     {
-        var style = controller.Style;
-        if (choice.OnlyFor is { } onlyFor)
+        if (mark?.OnlyFor is { } onlyFor)
         {
             yield return style.Text(NativeLanguageSettingsAccess.Own(id), onlyFor, TextRole.Caption1, strong: true);
             yield return new ActionButton(NativeLanguageSettingsAccess.Reset(id))
             {
-                Title = choice.ResetTitle ?? string.Empty,
-                AccessibilityText = choice.ResetAccessibilityText ?? string.Empty,
+                Title = mark.ResetTitle ?? string.Empty,
+                AccessibilityText = mark.ResetAccessibilityText ?? string.Empty,
                 IsEnabled = enabled,
                 TintLight = AppColors.PrimaryText.Light,
                 TintDark = AppColors.PrimaryText.Dark,
-                Action = () => controller.ResetLanguageSetting(choice.Name),
+                Action = reset,
             };
         }
-        if (choice.Note is { } note)
+        if (mark?.Note is { } note)
             yield return style.Text(NativeLanguageSettingsAccess.Note(id), note, TextRole.Caption1,
                 AppTextTone.Secondary);
     }
@@ -229,7 +237,7 @@ internal static class LanguageSettingsSections
             Changed = changed,
         };
 
-    private static PickerOption[] Options(IReadOnlyList<LanguageSettingsOption> options) =>
+    internal static PickerOption[] Options(IReadOnlyList<LanguageSettingsOption> options) =>
         [.. options.Select(option => new PickerOption { Value = option.Value, Title = option.Title })];
 
     // A study language with its current level; the row shows that language's settings.

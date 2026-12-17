@@ -15529,6 +15529,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Auto-advance duration.
+        /// </summary>
+        internal static string Settings_AutoAdvanceDurationTitle {
+            get {
+                return ResourceManager.GetString("Settings_AutoAdvanceDurationTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Autoplay Audio.
         /// </summary>
         internal static string Settings_AutoplayAudio {

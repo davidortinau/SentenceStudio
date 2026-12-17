@@ -16,8 +16,7 @@ public sealed class NativeQuizTimingTests
 
         foreach (var milliseconds in NativeQuizTiming.ApprovedDurationsMs)
         {
-            Assert.Equal(NativeQuizTimingUpdate.Applied,
-                NativeQuizTiming.TrySet(preferences, milliseconds));
+            preferences.AutoAdvanceDuration = milliseconds;
             Assert.Equal(milliseconds, preferences.AutoAdvanceDuration);
             Assert.Equal(TimeSpan.FromMilliseconds(milliseconds), quiz.AutoAdvanceDelay);
         }
@@ -36,8 +35,7 @@ public sealed class NativeQuizTimingTests
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         var planId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
-        Assert.Equal(NativeQuizTimingUpdate.Applied,
-            NativeQuizTiming.TrySet(fixture.QuizPreferences, milliseconds));
+        fixture.QuizPreferences.AutoAdvanceDuration = milliseconds;
         using var quiz = fixture.Quiz;
         var question = await quiz.OpenAsync(
             (await fixture.Dashboard.SelectAssignedQuizAsync(planId))!);
@@ -63,8 +61,7 @@ public sealed class NativeQuizTimingTests
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         var planId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
-        Assert.Equal(NativeQuizTimingUpdate.Applied,
-            NativeQuizTiming.TrySet(fixture.QuizPreferences, 1000));
+        fixture.QuizPreferences.AutoAdvanceDuration = 1000;
         using var quiz = fixture.Quiz;
         var question = await quiz.OpenAsync(
             (await fixture.Dashboard.SelectAssignedQuizAsync(planId))!);
@@ -90,8 +87,7 @@ public sealed class NativeQuizTimingTests
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         var planId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
-        Assert.Equal(NativeQuizTimingUpdate.Applied,
-            NativeQuizTiming.TrySet(fixture.QuizPreferences, 1000));
+        fixture.QuizPreferences.AutoAdvanceDuration = 1000;
         fixture.QuizPreferences.UseAudioPrompt = true;
         fixture.Media.AudioAvailable = true;
         using var quiz = fixture.Quiz;
@@ -139,8 +135,7 @@ public sealed class NativeQuizTimingTests
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         var planId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
-        Assert.Equal(NativeQuizTimingUpdate.Applied,
-            NativeQuizTiming.TrySet(fixture.QuizPreferences, 1000));
+        fixture.QuizPreferences.AutoAdvanceDuration = 1000;
         fixture.QuizPreferences.UseAudioPrompt = true;
         fixture.Media.AudioAvailable = true;
         using var quiz = fixture.Quiz;
