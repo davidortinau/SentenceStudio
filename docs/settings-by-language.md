@@ -80,12 +80,22 @@ and name and the list allows its value; any other row is ignored.
 | `level.goal` | A level, `scale:level` | None: one language only |
 | `session.minutes` | `5`, `10`, `15`, `20`, `30` or `45`, written exactly so | The profile's `PreferredSessionMinutes` |
 | `display.language` | `native` or `target` | The profile's `DisplayLanguage`, read as below |
+| `quiz.direction` | `TargetToNative`, `NativeToTarget` or `Mixed` | A row; default `TargetToNative` |
+| `quiz.autoplay.word` | `true` or `false` | A row; default `true` |
+| `quiz.mnemonic` | `true` or `false` | A row; default `true` |
+| `quiz.advance.ms` | `1000` to `10000` in steps of 500 | A row; default `2000` |
+| `quiz.prompt.text`, `quiz.prompt.audio`, `quiz.prompt.photo` | `true` or `false` | A row each; defaults `true`, `true`, `false` |
+| `quiz.choices.hidden` | `true` or `false` | A row; default `false` |
+| `quiz.choices.reveal.ms` | `0` (tap only), `3000`, `5000` or `10000` | A row; default `0` |
+| `reference.translations.hidden` | `true` or `false` | A row; default `false` |
+| `voice` | The speech provider's voice ID: 1 to 64 letters, digits, `-` or `_` | None: one language only |
 
 For session length and app language the value for all languages stays in the profile's column,
 not in a row. A client from before this change keeps reading and writing that column, and a
 newer client sees the same value, so nothing has to be copied between the two. A row for all
-languages (empty `Language`) is refused for these settings. It is reserved for settings that
-have no profile column, which is where the quiz settings will go.
+languages (empty `Language`) is refused for these settings. The quiz settings have no profile
+column: their value for all languages is a row with an empty `Language`, and with no row at
+all the default in the table is in effect. See "Quiz and voice" below.
 
 ### Levels
 
@@ -219,6 +229,42 @@ The API must be deployed before a native build that uses either: an older API re
 save without the three fields and has no study-settings route, and the app then shows the save
 as failed.
 
+## Quiz and voice
+
+The quiz settings and the speech voice were kept on each device (per learner on the web, per
+device on a phone). They are rows now, so they follow the learner, and a language can hold its
+own quiz settings.
+
+- **In effect** for a language: its own row, else the row for all languages, else the default
+  (`LearnerSettingValues.InEffect`, `LearnerQuizSettings.Resolve`). If rows leave all three
+  prompt types off, the word is shown as text.
+- **A voice** belongs to one language. No row means the language's built-in default voice. A
+  client checks a stored ID against the voices offered when it speaks, as before.
+- **Where Settings writes** follows `LearnerSettingsOverview.WritesOwn`, as for session length:
+  a learner with two or more languages who is looking at one changes that language's row; All
+  languages, or a learner with one language, changes the row for all languages. "Reset to All
+  languages" writes the language's row with no value.
+- **On a device** the preferences the quiz and the speech code read
+  (`VocabularyQuizPreferences`, `SpeechVoicePreferences`) hold the values in effect for the
+  language being studied. `DeviceStudySettings` (`src/SentenceStudio.AppLib/Services/`) is their
+  only writer: `ApplyAsync` copies the rows onto them, and `SetAsync` / `SetVoiceAsync` store a
+  change as a row and then apply. A client calls `ApplyAsync` once the owner is known, after a
+  sync, after the studied language changes and after a change in Settings. A phone's
+  preferences belong to the device, so the apply also stops a second learner on the phone from
+  getting the first learner's values.
+- **The move.** The first apply on a device moves what the device held into rows: each quiz
+  value that differs from the default becomes the row for all languages, each chosen voice its
+  language's row, and only where the learner has no row for it yet. The rows are stamped
+  1970-01-01, so a value chosen anywhere since wins a sync; two devices that both held a
+  non-default value for the same setting are settled by whichever syncs last. The device then
+  sets `vocab_quiz_settings_moved_to_rows` (per learner on the web, per device on a phone) and
+  never moves again.
+- **Left where they were:** "show text with photo" and Learning mode (profile columns), the
+  Conversation pace and the Reading speed (device preferences), and `vocab_quiz_autoplay_sample`,
+  which no screen sets and nothing reads.
+- A client from before this change ignores these rows (its list does not have their names) and
+  keeps its own device values.
+
 ## The profile's old level
 
 Before this, the profile held one level (`TargetCEFRLevel`). It becomes the current level of the
@@ -263,7 +309,8 @@ Sam reads and writes the same values, for the language being studied, by the sig
 
 ## Still to do
 
-1. **Quiz and voice settings** move from device storage into rows, with rows for all languages.
+1. **Quiz and voice settings**: the list, the rows and the device layer are in ("Quiz and
+   voice"); each client's Settings screen and its apply calls follow.
 2. A language switch in the Android Study header, as iOS has (today the Profile page's target
    language).
 

@@ -6,8 +6,8 @@ namespace SentenceStudio.Contracts.Profiles;
 /// <summary>
 /// The settings a learner can hold for one study language (docs/settings-by-language.md): the
 /// one list of their names and allowed values, for every client and the API. A setting either
-/// belongs to one language only (level), or has a value for all languages that a language can
-/// replace with its own (session length, app language).
+/// belongs to one language only (level, voice), or has a value for all languages that a
+/// language can replace with its own (session length, app language, the quiz settings).
 /// </summary>
 public static class LearnerSettings
 {
@@ -32,6 +32,62 @@ public static class LearnerSettings
     /// <summary>The app is shown in the language being studied.</summary>
     public const string DisplayTarget = "target";
 
+    /// <summary>Which side of a word the quiz shows: one of <see cref="QuizDirections"/>.</summary>
+    public const string QuizDirection = "quiz.direction";
+
+    /// <summary>Whether the quiz plays the word's audio when a question opens.</summary>
+    public const string QuizAutoplayWord = "quiz.autoplay.word";
+
+    /// <summary>Whether a correct answer shows the word's mnemonic image.</summary>
+    public const string QuizMnemonic = "quiz.mnemonic";
+
+    /// <summary>How long an answer stays before the next question, in milliseconds (<see cref="IsQuizAdvanceMs"/>).</summary>
+    public const string QuizAdvanceMs = "quiz.advance.ms";
+
+    /// <summary>Whether a question may show the word as text.</summary>
+    public const string QuizPromptText = "quiz.prompt.text";
+
+    /// <summary>Whether a question may play the word.</summary>
+    public const string QuizPromptAudio = "quiz.prompt.audio";
+
+    /// <summary>Whether a question may show the word's photo.</summary>
+    public const string QuizPromptPhoto = "quiz.prompt.photo";
+
+    /// <summary>Whether the choices stay hidden until the learner asks for them.</summary>
+    public const string QuizChoicesHidden = "quiz.choices.hidden";
+
+    /// <summary>After how long hidden choices show by themselves: one of <see cref="QuizChoicesRevealDelaysMs"/>, 0 for never.</summary>
+    public const string QuizChoicesRevealMs = "quiz.choices.reveal.ms";
+
+    /// <summary>Whether a reference sentence's translation stays hidden until tapped.</summary>
+    public const string ReferenceTranslationsHidden = "reference.translations.hidden";
+
+    /// <summary>The speech voice for one language: the provider's voice ID (<see cref="IsVoiceId"/>).</summary>
+    public const string Voice = "voice";
+
+    /// <summary>A yes, written exactly so.</summary>
+    public const string Yes = "true";
+
+    /// <summary>A no, written exactly so.</summary>
+    public const string No = "false";
+
+    public const string QuizTargetToNative = "TargetToNative";
+    public const string QuizNativeToTarget = "NativeToTarget";
+    public const string QuizMixed = "Mixed";
+
+    /// <summary>The quiz directions, in the order Settings lists them.</summary>
+    public static IReadOnlyList<string> QuizDirections { get; } = [QuizTargetToNative, QuizNativeToTarget, QuizMixed];
+
+    /// <summary>The delays after which hidden choices show by themselves, in milliseconds; 0 is "tap only".</summary>
+    public static IReadOnlyList<int> QuizChoicesRevealDelaysMs { get; } = [0, 3000, 5000, 10000];
+
+    /// <summary>The quiz settings: each has a row for all languages, and a default when no row holds a value.</summary>
+    public static IReadOnlyList<string> QuizNames { get; } =
+    [
+        QuizDirection, QuizAutoplayWord, QuizMnemonic, QuizAdvanceMs, QuizPromptText, QuizPromptAudio,
+        QuizPromptPhoto, QuizChoicesHidden, QuizChoicesRevealMs, ReferenceTranslationsHidden,
+    ];
+
     /// <summary>Every setting, by name.</summary>
     public static IReadOnlyDictionary<string, LearnerSettingDefinition> Definitions { get; } =
         new ReadOnlyDictionary<string, LearnerSettingDefinition>(new[]
@@ -44,6 +100,20 @@ public static class LearnerSettings
                 value => ParseMinutes(value) is { } minutes && LearnerProfileOptions.SessionMinutes.Contains(minutes)),
             new LearnerSettingDefinition(DisplayLanguage, LearnerSettingAllLanguages.ProfileColumn,
                 value => value is DisplayNative or DisplayTarget),
+            new LearnerSettingDefinition(QuizDirection, LearnerSettingAllLanguages.Row,
+                value => QuizDirections.Contains(value), QuizTargetToNative),
+            new LearnerSettingDefinition(QuizAutoplayWord, LearnerSettingAllLanguages.Row, IsYesOrNo, Yes),
+            new LearnerSettingDefinition(QuizMnemonic, LearnerSettingAllLanguages.Row, IsYesOrNo, Yes),
+            new LearnerSettingDefinition(QuizAdvanceMs, LearnerSettingAllLanguages.Row,
+                value => ParseMinutes(value) is { } ms && IsQuizAdvanceMs(ms), "2000"),
+            new LearnerSettingDefinition(QuizPromptText, LearnerSettingAllLanguages.Row, IsYesOrNo, Yes),
+            new LearnerSettingDefinition(QuizPromptAudio, LearnerSettingAllLanguages.Row, IsYesOrNo, Yes),
+            new LearnerSettingDefinition(QuizPromptPhoto, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
+            new LearnerSettingDefinition(QuizChoicesHidden, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
+            new LearnerSettingDefinition(QuizChoicesRevealMs, LearnerSettingAllLanguages.Row,
+                value => ParseMinutes(value) is { } ms && QuizChoicesRevealDelaysMs.Contains(ms), "0"),
+            new LearnerSettingDefinition(ReferenceTranslationsHidden, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
+            new LearnerSettingDefinition(Voice, LearnerSettingAllLanguages.None, IsVoiceId),
         }.ToDictionary(definition => definition.Name, StringComparer.Ordinal));
 
     /// <summary>
@@ -62,9 +132,24 @@ public static class LearnerSettings
         return value is null || definition.IsValue(value);
     }
 
+    private static bool IsYesOrNo(string value) => value is Yes or No;
+
+    /// <summary>A quiz answer stays 1 to 10 seconds, in half seconds.</summary>
+    public static bool IsQuizAdvanceMs(int milliseconds) =>
+        milliseconds is >= 1000 and <= 10000 && milliseconds % 500 == 0;
+
     /// <summary>
-    /// A stored session length, or null when it is not a whole number written plainly ("30",
-    /// never "030"): every client compares the stored text.
+    /// A speech provider's voice ID: 1 to 64 letters, digits, hyphens or underscores. The list
+    /// of voices changes at the provider, so a client checks an ID against the voices offered
+    /// when it speaks, not when it stores.
+    /// </summary>
+    public static bool IsVoiceId(string value) =>
+        value.Length is > 0 and <= 64
+        && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
+
+    /// <summary>
+    /// A stored whole number (a session length, milliseconds), or null when it is not written
+    /// plainly ("30", never "030"): every client compares the stored text.
     /// </summary>
     public static int? ParseMinutes(string? value) =>
         int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes)
@@ -87,9 +172,13 @@ public enum LearnerSettingAllLanguages
     Row,
 }
 
-/// <summary>One setting: its name, where its all-languages value lives and what it may hold.</summary>
+/// <summary>
+/// One setting: its name, where its all-languages value lives and what it may hold.
+/// <paramref name="Default"/> is the value in effect when no row holds one, for a setting whose
+/// all-languages value is a row.
+/// </summary>
 public sealed record LearnerSettingDefinition(
-    string Name, LearnerSettingAllLanguages AllLanguages, Func<string, bool> IsValue);
+    string Name, LearnerSettingAllLanguages AllLanguages, Func<string, bool> IsValue, string? Default = null);
 
 /// <summary>
 /// One learner's own per-language values, as loaded from their rows. A value that is null (the
@@ -122,6 +211,21 @@ public sealed class LearnerSettingValues
 
     private static string? Key(string? language) =>
         language is { Length: 0 } ? language : LearnerProfileOptions.NormalizeLanguage(language);
+
+    /// <summary>
+    /// The value in effect for <paramref name="language"/> (null: all languages) of a setting
+    /// whose all-languages value is a row: the language's own value, else the row for all
+    /// languages, else the setting's default. <c>IsOwn</c>: the language holds its own.
+    /// </summary>
+    public (string Value, bool IsOwn) InEffect(string? language, string name)
+    {
+        if (!LearnerSettings.Definitions.TryGetValue(name, out var definition)
+            || definition.AllLanguages != LearnerSettingAllLanguages.Row || definition.Default is null)
+            throw new ArgumentException("Not a setting with a row for all languages.", nameof(name));
+        if (!string.IsNullOrEmpty(language) && Own(language, name) is { } own)
+            return (own, true);
+        return (Own(LearnerSettings.AllLanguages, name) ?? definition.Default, false);
+    }
 
     /// <summary>The languages that hold their own value for a setting, in ordinal order.</summary>
     public IReadOnlyList<string> LanguagesWithOwn(string name) =>

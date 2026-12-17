@@ -109,4 +109,25 @@ public partial class UserProfileRepository
                 _logger.LogWarning(error, "The sync after a per-language setting change failed."));
         return saved;
     }
+
+    /// <summary>
+    /// Moves the values a device held before a setting was a row into rows, each only where the
+    /// learner has none (<see cref="LearnerSettingStore.AddWhereAbsentAsync"/>), and starts a
+    /// sync when any was added. False, with nothing written, for an absent owner.
+    /// </summary>
+    public async Task<bool> AddDeviceSettingsWhereAbsentAsync(
+        string? owner, IReadOnlyCollection<(string Language, string Name, string Value)> values,
+        CancellationToken cancellationToken = default)
+    {
+        int added;
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            added = await LearnerSettingStore.AddWhereAbsentAsync(db, owner, values, _logger, cancellationToken);
+        }
+        if (added > 0 && _syncService is { } sync)
+            sync.TriggerSyncAsync().Observe(error =>
+                _logger.LogWarning(error, "The sync after moving a device's settings to rows failed."));
+        return added >= 0;
+    }
 }

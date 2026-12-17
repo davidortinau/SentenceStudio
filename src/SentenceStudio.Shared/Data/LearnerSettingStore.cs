@@ -89,4 +89,48 @@ public static class LearnerSettingStore
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    /// <summary>
+    /// Adds values a device held before these settings were rows, each only where the learner
+    /// has no row yet (a reset counts as a row). They are stamped at the start of time, like the
+    /// level moved from the profile, so a value chosen anywhere since wins a sync. Returns how
+    /// many rows were added; -1, with nothing written, for an absent owner.
+    /// </summary>
+    public static async Task<int> AddWhereAbsentAsync(
+        ApplicationDbContext db, string? owner, IEnumerable<(string Language, string Name, string Value)> values,
+        ILogger logger, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            logger.LogWarning("A device's settings were not moved to rows: no owner.");
+            return -1;
+        }
+        var held = await db.LearnerSettings.AsNoTracking()
+            .Where(row => row.UserProfileId == owner)
+            .Select(row => row.Id)
+            .ToListAsync(cancellationToken);
+        var ids = held.ToHashSet(StringComparer.Ordinal);
+        var added = 0;
+        foreach (var (language, name, value) in values)
+        {
+            var key = language is { Length: 0 } ? language : LearnerProfileOptions.NormalizeLanguage(language);
+            if (!LearnerSettings.IsAcceptable(name, key, value))
+            {
+                logger.LogWarning("A device's value for {Name} was not moved to a row: the list does not allow it.", name);
+                continue;
+            }
+            var id = SyncIds.LearnerSetting(owner, key, name);
+            if (!ids.Add(id))
+                continue;
+            db.LearnerSettings.Add(new LearnerSetting
+            {
+                Id = id, UserProfileId = owner, Language = key!, Name = name, Value = value,
+                UpdatedAt = UtcInstantModelConfiguration.ToUtcInstant(LearnerLevelBackfill.ChangedAt),
+            });
+            added++;
+        }
+        if (added > 0)
+            await db.SaveChangesAsync(cancellationToken);
+        return added;
+    }
 }

@@ -103,6 +103,7 @@ public sealed class NativeServices : IDisposable
             sp.GetRequiredService<ActivitySessionService>());
         services.AddSingleton<SpeechVoicePreferences>();
         services.AddSingleton<VocabularyQuizPreferences>();
+        services.AddSingleton<DeviceStudySettings>();
         services.AddSingleton<INativePlanCreation, NativePlanCreationAdapter>();
         services.AddSingleton<INativeQuizAttemptCommitter, NativeQuizAttemptCommitterAdapter>();
         services.AddSingleton<INativeQuizSentenceCommitter, NativeQuizSentenceAttemptCommitter>();
