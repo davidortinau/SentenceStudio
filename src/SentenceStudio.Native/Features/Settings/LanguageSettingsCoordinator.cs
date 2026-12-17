@@ -316,7 +316,13 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
             if (!changed && _phase == LanguageSettingsPhase.Ready && _overview is not null && IsCurrentLocked())
             {
                 change = request with { Scope = _scope };
-                if (_inflight is not null)
+                if (ShowsAlready(_overview, change))
+                {
+                    // A menu reports a tap on its checked choice too. Storing it would give the
+                    // language a value of its own that the learner did not ask for.
+                    change = null;
+                }
+                else if (_inflight is not null)
                 {
                     running = _inflight == change ? _inflightTask : null;
                     change = null;
@@ -451,6 +457,25 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
         return change.Name != LearnerSettings.DisplayLanguage || overview.AppLanguageIsAChoice(change.Scope);
     }
 
+    /// <summary>Whether the change asks for the value its control shows now.</summary>
+    private static bool ShowsAlready(LearnerSettingsOverview overview, Change change)
+    {
+        if (change.Reset)
+            return false;
+        var shown = change.Scope is { } language ? overview.For(language) : null;
+        return change.Name switch
+        {
+            LearnerSettings.SessionMinutes =>
+                LearnerSettings.ParseMinutes(change.Value) == (shown?.SessionMinutes ?? overview.ProfileSessionMinutes),
+            LearnerSettings.DisplayLanguage =>
+                string.Equals(change.Value, shown?.DisplayLanguage ?? overview.AllLanguagesDisplayChoice, StringComparison.Ordinal),
+            LearnerSettings.CurrentLevel or LearnerSettings.GoalLevel =>
+                change.Scope is not null
+                && string.Equals(change.Value, overview.Own.Own(change.Scope, change.Name), StringComparison.Ordinal),
+            _ => false,
+        };
+    }
+
     private enum AllLanguagesSave { NotSaved, Saved, AtServerOnly }
 
     /// <summary>
@@ -462,7 +487,6 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
         string owner, DeviceUserScopeProvider.ScopeStamp stamp, LearnerSettingsOverview overview,
         Change change, CancellationToken cancellationToken)
     {
-        // Sent even when the device already shows this value: its copy may be behind the server.
         int? minutes = null;
         string? display = null;
         if (change.Name == LearnerSettings.SessionMinutes)

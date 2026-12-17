@@ -16,7 +16,7 @@ internal sealed partial class AndroidSliceShell
 
     private LanguageSettingsState LanguageSettings => _languageSettings?.State ?? LanguageSettingsState.Closed;
 
-    /// <summary>A change is being stored: the Profile page's Save waits, as both send the profile.</summary>
+    /// <summary>A change is being stored: the Profile page's Save waits its turn at the server.</summary>
     private bool IsLanguageSettingSaving => _languageSettings?.State.IsSaving == true;
 
     /// <summary>
@@ -69,7 +69,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>
     /// Off while a change is being stored, and while another action or a Profile save runs (a
-    /// Profile save sends the same columns).
+    /// Profile save changes the studied language these settings are read for).
     /// </summary>
     private bool LanguageSettingsEnabled =>
         !Busy.Value && !IsSettingsPageBlocked && !IsLanguageSettingSaving;

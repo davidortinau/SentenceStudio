@@ -504,6 +504,40 @@ public sealed class NativeLanguageSettingsTests
     }
 
     [Fact]
+    public async Task AskingForTheValueAlreadyShown_StoresNothing_AndGivesTheLanguageNoValueOfItsOwn()
+    {
+        using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
+        var remote = new FakeRemote();
+        using var coordinator = fixture.Coordinator(remote);
+        Assert.True(await coordinator.OpenAsync(OwnerA));
+        var allLanguages = coordinator.State.Overview!;
+
+        // A menu reports a tap on its checked choice. For all languages nothing is sent.
+        Assert.False((await coordinator.SetSessionMinutesAsync(allLanguages.ProfileSessionMinutes)).Saved);
+        Assert.False((await coordinator.SetAppLanguageAsync(allLanguages.AllLanguagesDisplayChoice)).Saved);
+        Assert.Empty(remote.Settings);
+
+        // For Korean, which follows All languages, the same tap writes no row.
+        Assert.True(coordinator.SelectScope("Korean"));
+        var korean = allLanguages.For("Korean");
+        Assert.False((await coordinator.SetSessionMinutesAsync(korean.SessionMinutes)).Saved);
+        Assert.False((await coordinator.SetAppLanguageAsync(korean.DisplayLanguage)).Saved);
+        Assert.False((await coordinator.SetLevelAsync(LearnerSettings.GoalLevel, null)).Saved);
+        Assert.Null(coordinator.State.ErrorKey);
+        Assert.Empty(await fixture.RowsAsync(OwnerA, LearnerSettings.SessionMinutes));
+        Assert.Empty(await fixture.RowsAsync(OwnerA, LearnerSettings.DisplayLanguage));
+        Assert.Empty(await fixture.RowsAsync(OwnerA, LearnerSettings.GoalLevel));
+        Assert.Empty(remote.Settings);
+
+        // Another value is still a change, and so is the reset that follows it.
+        var other = korean.SessionMinutes == 45 ? 30 : 45;
+        Assert.True((await coordinator.SetSessionMinutesAsync(other)).Saved);
+        Assert.False((await coordinator.SetSessionMinutesAsync(other)).Saved);
+        Assert.Single(await fixture.RowsAsync(OwnerA, LearnerSettings.SessionMinutes));
+        Assert.True((await coordinator.ResetAsync(LearnerSettings.SessionMinutes)).Saved);
+    }
+
+    [Fact]
     public async Task SavedAtTheServer_WhenTheDevicesWriteFails_SaysSoToo()
     {
         using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");

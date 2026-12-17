@@ -274,7 +274,8 @@ internal sealed partial class AndroidSliceShell
     {
         var row = new SingleChoiceSegmentedButtonRow
         {
-            Modifier = Modifier.FillMaxWidth().TestTag(tag),
+            // The binding's SegmentedButton has no enabled state, so a row that takes no tap is dimmed.
+            Modifier = Modifier.FillMaxWidth().Alpha(enabled ? 1f : 0.38f).TestTag(tag),
         };
         foreach (var (value, label) in options)
         {

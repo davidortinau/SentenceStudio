@@ -37,8 +37,9 @@ public sealed class AndroidLanguageSettingsContractTests
             .Select(field => field.Name)
             .ToArray();
         Assert.Contains(nameof(NativeLanguageSettingsAccess.Scope), ids);
+        // The whole name: AppLanguage is not found in AppLanguageFixed.
         foreach (var id in ids)
-            Assert.Contains($"NativeLanguageSettingsAccess.{id}", cards);
+            Assert.Matches($@"NativeLanguageSettingsAccess\.{id}\b", cards);
         foreach (var built in new[] { "LanguageRow(language)", "Own(id)", "Reset(id)", "Note(id)" })
             Assert.Contains($"NativeLanguageSettingsAccess.{built}", cards);
         // The picker is a Material segmented row whose segments are named by what they choose.

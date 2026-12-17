@@ -185,6 +185,9 @@ changes on the Profile page, whose save applies the app language and reads the s
   device's row then takes the same value. Offline or refused, the control keeps the stored value
   and `LanguageSettings_SaveFailed` shows above its section; saved at the server but not on the
   device, it says so (`LanguageSettings_SavedNotHere`) and the next download brings it.
+- A request for the value a control already shows is not a change: nothing is stored or sent.
+  (A menu reports a tap on its checked choice; storing it would give a language that follows
+  All languages a value of its own.)
 - A change that moves `InterfaceCulture` is applied at once, as is a switch of the study
   language in the Study header.
 - The iOS and Android Profile pages no longer have Display Language, Session Duration or Target
@@ -299,7 +302,7 @@ Sam reads and writes the same values, for the language being studied, by the sig
   without a picker, two with one; TOPIK and CEFR levels as a language's own rows; a language's
   own session length and its reset; the value for all languages sent to the server and then
   stored; a refused, failed or absent server leaving the stored value and the error; the app
-  language as a choice or fixed; a double tap as one store; an owner change during the request;
+  language as a choice or fixed; a double tap as one store; the value already shown stored nowhere; an owner change during the request;
   an absent owner; a Profile save that sends no study setting and leaves the device's copy of
   them alone; a learner who never chose a level or an app language not given one by another
   save; and a change the server took that the device could not store, whether its write

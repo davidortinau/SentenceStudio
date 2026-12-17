@@ -87,7 +87,7 @@ internal sealed partial class AndroidSliceShell
                 Localize("Profile_TargetLanguage"), languages, draft.TargetLanguage,
                 value => ProfileEdit(profile.SetTargetLanguage(value)), editable, palette)));
         // The app language, the session length and the level are Settings by language, on the
-        // Settings list. Save still sends them as stored: the profile API takes them with every save.
+        // Settings list; a Profile save does not send them.
 
         viewport.Add(Action(Localize("Profile_SaveProfile"), "native.profile.save",
             () => RunMore(async () =>
