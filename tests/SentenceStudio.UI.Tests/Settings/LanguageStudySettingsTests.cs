@@ -25,7 +25,7 @@ public sealed class LanguageStudySettingsTests
         await using var fixture = await CreateAsync(("Korean", "Korean,Spanish"));
         var (id, _) = await fixture.Renderer.RenderAsync<LanguageStudySettings>();
 
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-korean");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-session-length", "45");
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-current-level", "topik:4");
 
@@ -80,7 +80,7 @@ public sealed class LanguageStudySettingsTests
     {
         await using var fixture = await CreateAsync(("Korean", "Korean,Spanish"));
         var (id, _) = await fixture.Renderer.RenderAsync<LanguageStudySettings>();
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-korean");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
 
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-current-level", "topik:1");
         fixture.Navigation.Visited.Should().BeEmpty("a level does not move the app language");
@@ -105,7 +105,7 @@ public sealed class LanguageStudySettingsTests
     {
         await using var fixture = await CreateAsync(("Korean", "Korean,Spanish"));
         var (id, _) = await fixture.Renderer.RenderAsync<LanguageStudySettings>();
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-korean");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
 
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-session-length", "17");
 
@@ -116,7 +116,12 @@ public sealed class LanguageStudySettingsTests
 
     private static async Task<ActivityPageFixture> CreateAsync((string Target, string? Targets) languages)
     {
-        var fixture = await ActivityPageFixture.CreateAsync(ActivityPageFixture.WithLearnerScope);
+        var fixture = await ActivityPageFixture.CreateAsync(services =>
+        {
+            ActivityPageFixture.WithLearnerScope(services);
+            // The card shows a voice picker, which reads the voices offered.
+            services.AddSingleton<SentenceStudio.Services.Speech.IVoiceDiscoveryService>(new OfferedVoices());
+        });
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         // The fixture seeds both learners; these are the fields the card reads.

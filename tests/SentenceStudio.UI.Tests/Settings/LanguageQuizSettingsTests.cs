@@ -12,12 +12,12 @@ using SettingsPage = SentenceStudio.WebUI.Pages.Settings;
 namespace SentenceStudio.UI.Tests.Settings;
 
 /// <summary>
-/// The Voice &amp; Quiz card of Settings by language (docs/settings-by-language.md, "Quiz and
-/// voice"), on the page the WebApp and the MAUI heads both run: it follows the page's language
-/// picker, each change is the signed-in learner's row for the language shown, and the
+/// The Quiz card of Settings by language (docs/settings-by-language.md, "Quiz and voice"), on
+/// the page the WebApp and the MAUI heads both run: it follows the Languages card's Language
+/// control, each change is the signed-in learner's row for the language shown, and the
 /// preferences the quiz reads hold the values of the language being studied.
 /// </summary>
-public sealed class QuizVoiceSettingsTests
+public sealed class LanguageQuizSettingsTests
 {
     private const string Owner = ActivityPageFixture.OwnerA;
     private const string Other = ActivityPageFixture.OwnerB;
@@ -30,8 +30,8 @@ public sealed class QuizVoiceSettingsTests
         var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
         var quiz = fixture.Services.GetRequiredService<VocabularyQuizPreferences>();
 
-        // The picker of the card at the top of the page is the one picker.
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-korean");
+        // The Language control of the Languages card is the page's one.
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
         await fixture.Renderer.ChangeElementAsync(id, "dirMixed", "Mixed");
         await fixture.Renderer.ChangeElementAsync(id, "hideQuizChoices", true);
 
@@ -76,10 +76,10 @@ public sealed class QuizVoiceSettingsTests
         Texts(fixture, id, "p", "language-settings-quiz-direction-note").Should().BeEmpty("no language has its own yet");
 
         // Spanish takes its own direction: All languages says so, and Korean's quiz is unchanged.
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-spanish");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Spanish");
         Checked(fixture, id, "dirReverse").Should().BeTrue("Spanish shows the value for all languages until it has its own");
         await fixture.Renderer.ChangeElementAsync(id, "dirMixed", "Mixed");
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-all");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "");
 
         (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(
             (All, LearnerSettings.QuizAutoplayWord, "false"),
@@ -99,8 +99,8 @@ public sealed class QuizVoiceSettingsTests
         await using var fixture = await CreateAsync("Korean", null);
         var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
 
-        fixture.Renderer.TryGetAttribute(id, "data-testid", "language-settings-scope-all", "class", out _)
-            .Should().BeFalse("one language needs no picker");
+        fixture.Renderer.TryGetAttribute(id, "id", "language-settings-scope", "value", out _)
+            .Should().BeFalse("one language needs no Language control");
         fixture.Renderer.TryGetAttribute(id, "data-testid", "language-settings-quiz-scope-hint", "class", out _)
             .Should().BeFalse("with no picker there is no language to name");
 
@@ -118,7 +118,7 @@ public sealed class QuizVoiceSettingsTests
         await using var fixture = await CreateAsync("Korean", "Korean,Spanish");
         var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
         await fixture.Renderer.ChangeElementAsync(id, "dirMixed", "Mixed");
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-korean");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
 
         // Korean shows Mixed because All languages holds it; asking for Mixed is not a change.
         await fixture.Renderer.ChangeElementAsync(id, "dirMixed", "Mixed");
@@ -130,66 +130,12 @@ public sealed class QuizVoiceSettingsTests
     }
 
     [Fact]
-    public async Task AVoiceBelongsToTheLanguageShown()
-    {
-        var offered = new OfferedVoices("voice-one", "voice-two", "voice-three");
-        await using var fixture = await CreateAsync("Korean", "Korean,Spanish",
-            services => services.AddSingleton<IVoiceDiscoveryService>(offered));
-        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
-        var voices = fixture.Services.GetRequiredService<SpeechVoicePreferences>();
-
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-korean");
-        fixture.Renderer.TryGetAttribute(id, "id", "language", "value", out _)
-            .Should().BeFalse("a language shows its own voice, with no language to pick");
-        await fixture.Renderer.ChangeElementAsync(id, "voice", "voice-two");
-
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-spanish");
-        offered.Asked.Should().EndWith("Spanish", "the list is read for the language shown");
-        await fixture.Renderer.ChangeElementAsync(id, "voice", "voice-three");
-
-        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(
-            ("Korean", LearnerSettings.Voice, "voice-two"),
-            ("Spanish", LearnerSettings.Voice, "voice-three"));
-        voices.GetVoiceForLanguage("Korean").Should().Be("voice-two");
-        voices.GetVoiceForLanguage("Spanish").Should().Be("voice-three");
-
-        // All languages asks which language, opening on the one being studied.
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-all");
-        Attribute(fixture, id, "language", "value").Should().Be("Korean");
-        Attribute(fixture, id, "voice", "value").Should().Be("voice-two");
-        await fixture.Renderer.ChangeElementAsync(id, "language", "English");
-        await fixture.Renderer.ChangeElementAsync(id, "voice", "voice-two");
-
-        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(
-            ("English", LearnerSettings.Voice, "voice-two"),
-            ("Korean", LearnerSettings.Voice, "voice-two"),
-            ("Spanish", LearnerSettings.Voice, "voice-three"));
-        (await SettingsPageFixture.RowsOfAsync(fixture, Other)).Should().BeEmpty();
-        fixture.Toasts.Should().BeEmpty();
-        fixture.Renderer.Unhandled.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task InAllLanguages_TheVoicePickerOpensOnTheLanguageBeingStudied()
-    {
-        await using var fixture = await CreateAsync("Spanish", "Korean,Spanish");
-        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
-
-        Attribute(fixture, id, "language", "value").Should().Be("Spanish");
-
-        await fixture.Renderer.ChangeElementAsync(id, "voice", "voice-two");
-
-        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(("Spanish", LearnerSettings.Voice, "voice-two"));
-        fixture.Renderer.Unhandled.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task AValueTheSettingCannotHold_IsRefusedAndSaid_AndTheControlGoesBack()
     {
         await using var fixture = await CreateAsync("Korean", "Korean,Spanish");
         var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
         var quiz = fixture.Services.GetRequiredService<VocabularyQuizPreferences>();
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-scope-korean");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
 
         // The slider stops at 10 seconds; a longer time is not a value the setting holds.
         await fixture.Renderer.ChangeElementAsync(id, "autoAdvance", "17", "oninput");
@@ -199,13 +145,6 @@ public sealed class QuizVoiceSettingsTests
         fixture.Toasts.Should().ContainSingle(toast => toast.Type == ToastType.Error);
         Attribute(fixture, id, "autoAdvance", "value").Should().Be("2", "the slider is back on the stored value");
         quiz.AutoAdvanceDuration.Should().Be(2000);
-
-        fixture.Toasts.Clear();
-        await fixture.Renderer.ChangeElementAsync(id, "voice", "not a voice id");
-
-        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().BeEmpty();
-        fixture.Toasts.Should().ContainSingle(toast => toast.Type == ToastType.Error);
-        Attribute(fixture, id, "voice", "value").Should().NotBe("not a voice id");
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
@@ -218,9 +157,8 @@ public sealed class QuizVoiceSettingsTests
             services.AddSingleton<IAuthService>(ThrowingStub<IAuthService>.Create());
         });
         var quiz = fixture.Services.GetRequiredService<VocabularyQuizPreferences>();
-        var voices = fixture.Services.GetRequiredService<SpeechVoicePreferences>();
         var (settings, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
-        await fixture.Renderer.ClickElementAsync(settings, "data-testid", "language-settings-scope-spanish");
+        await fixture.Renderer.ChangeElementAsync(settings, "language-settings-scope", "Spanish");
         await fixture.Renderer.ChangeElementAsync(settings, "dirReverse", "NativeToTarget");
         await fixture.Renderer.ChangeElementAsync(settings, "hideQuizChoices", true);
         quiz.DisplayDirection.Should().Be("TargetToNative", "Korean is being studied, and Spanish's values are its own");

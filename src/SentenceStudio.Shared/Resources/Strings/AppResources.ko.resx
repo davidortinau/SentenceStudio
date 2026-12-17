@@ -3380,6 +3380,14 @@
     <value>음성 및 퀴즈</value>
     <comment>Section heading</comment>
   </data>
+  <data name="Settings_Quiz" xml:space="preserve">
+    <value>퀴즈</value>
+    <comment>Section heading</comment>
+  </data>
+  <data name="Settings_Languages" xml:space="preserve">
+    <value>언어</value>
+    <comment>Section heading</comment>
+  </data>
   <data name="Settings_TargetLanguage" xml:space="preserve">
     <value>대상 언어</value>
     <comment>Radio label</comment>
@@ -8366,6 +8374,10 @@
   </data>
   <data name="LanguageSettings_ScopeLabel" xml:space="preserve">
     <value>설정 대상</value>
+  </data>
+  <data name="LanguageSettings_VoiceFor" xml:space="preserve">
+    <value>{0} 음성</value>
+    <comment>Label of a voice picker; {0} is a language name</comment>
   </data>
   <data name="LanguageSettings_All" xml:space="preserve">
     <value>전체</value>

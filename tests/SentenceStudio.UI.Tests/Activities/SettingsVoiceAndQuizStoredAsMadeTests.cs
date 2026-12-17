@@ -13,7 +13,7 @@ using SettingsPage = SentenceStudio.WebUI.Pages.Settings;
 namespace SentenceStudio.UI.Tests.Activities;
 
 /// <summary>
-/// Settings, Voice &amp; Quiz (issue 614): a control's value is stored when it changes, on the page
+/// Settings, the quiz settings and the voices (issue 614): a control's value is stored when it changes, on the page
 /// the WebApp and the MAUI heads both run, with no Save button. The value is the learner's row
 /// (docs/settings-by-language.md), and the preferences the quiz and the speech code read follow
 /// it at once. The learner here studies one language, so every quiz change is the row for all
@@ -58,7 +58,7 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
         (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().NotContain(row => row.Name == LearnerSettings.QuizAdvanceMs);
         fixture.Renderer.RenderedText(id).Should().Contain("Auto-Advance Duration: 6.5 s");
         await fixture.Renderer.ChangeElementAsync(id, "autoAdvance", "6.5");
-        await fixture.Renderer.ChangeElementAsync(id, "voice", "voice-two");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-voice-korean", "voice-two");
 
         (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(
             (All, LearnerSettings.QuizAdvanceMs, "6500"),
@@ -144,7 +144,7 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
             var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
 
             await fixture.Renderer.ChangeElementAsync(id, "autoplay", false);
-            await fixture.Renderer.ChangeElementAsync(id, "voice", "voice-two");
+            await fixture.Renderer.ChangeElementAsync(id, "language-settings-voice-korean", "voice-two");
 
             (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(
                 (All, LearnerSettings.QuizAutoplayWord, "false"),
@@ -165,7 +165,7 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
     }
 
     [Fact]
-    public async Task SwitchingLanguage_ShowsAndKeepsEachLanguagesOwnVoice()
+    public async Task EachLanguagesOwnVoice_IsShownAndKept()
     {
         await using var fixture = await SettingsPageFixture.CreateAsync(services =>
             services.AddSingleton<IVoiceDiscoveryService>(new OfferedVoices("korean-voice", "english-voice", "other-voice")));
@@ -176,28 +176,25 @@ public sealed class SettingsVoiceAndQuizStoredAsMadeTests
         var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
         var held = new[] { ("English", LearnerSettings.Voice, (string?)"english-voice"), ("Korean", LearnerSettings.Voice, "korean-voice") };
         (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(held);
-        ShownVoice(fixture, id).Should().Be("korean-voice", "the picker opens on the language being studied");
+        // One study language: its voice and the native language's, each its own.
+        ShownVoice(fixture, id, "korean").Should().Be("korean-voice");
+        ShownVoice(fixture, id, "english").Should().Be("english-voice", "Korean's voice must not follow the learner into English");
 
-        // Korean's voice must not follow the learner into English, and looking stores nothing.
-        await fixture.Renderer.ChangeElementAsync(id, "language", "English");
-        ShownVoice(fixture, id).Should().Be("english-voice");
-        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(held);
-
-        await fixture.Renderer.ChangeElementAsync(id, "voice", "other-voice");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-voice-english", "other-voice");
         (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(
             ("English", LearnerSettings.Voice, "other-voice"), ("Korean", LearnerSettings.Voice, "korean-voice"));
         voices.GetVoiceForLanguage("English").Should().Be("other-voice");
         voices.GetVoiceForLanguage("Korean").Should().Be("korean-voice");
-
-        await fixture.Renderer.ChangeElementAsync(id, "language", "Korean");
-        ShownVoice(fixture, id).Should().Be("korean-voice");
+        ShownVoice(fixture, id, "korean").Should().Be("korean-voice");
+        ShownVoice(fixture, id, "english").Should().Be("other-voice");
         fixture.Toasts.Should().BeEmpty();
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
-    private static string? ShownVoice(ActivityPageFixture fixture, int id)
+    private static string? ShownVoice(ActivityPageFixture fixture, int id, string language)
     {
-        fixture.Renderer.TryGetAttribute(id, "id", "voice", "value", out var shown).Should().BeTrue("the voice picker is shown");
+        fixture.Renderer.TryGetAttribute(id, "id", $"language-settings-voice-{language}", "value", out var shown)
+            .Should().BeTrue($"the {language} voice picker is shown");
         return shown;
     }
 
