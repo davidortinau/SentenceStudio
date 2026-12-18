@@ -35,7 +35,9 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
      `Translation.razor:269` fixes Korean.
    - Web word editor Check Translation (`VocabularyTranslationCheck.cs` is already shared).
    - Android quiz on wide screens (640 pt column, 2x2 short options; iOS a045ed7a).
-2. **Web/MAUI Study language switch, "Add a language" and the per-language start view (M).** The
+2. **Done: web/MAUI Study language switch, "Add a language" and the per-language start view
+   (M).** Built on branch `parity-web-2` (`docs/settings-by-language.md`, "Web and MAUI: the
+   Study language switch"); the rules are `StudyLanguageChoices` in Shared. The plan was: the
    rules are in `src/SentenceStudio.Native` (`NativeStudyBoard.Languages/AddableLanguages`,
    `NativeStudyStart`, `NativeDashboardPresenter.Starter.cs`), which the Razor UI cannot
    reference: move the platform-free parts to Shared or AppLib first. The switch must call

@@ -12,26 +12,25 @@
         }
         else
         {
-            <div class="dropdown d-inline-block">
-                <h2 class="ss-title2 mb-0">
-                    <button type="button" id="study-language-menu" data-testid="study-language-menu"
-                            class="btn btn-link p-0 text-decoration-none text-reset d-inline-flex align-items-center gap-2"
-                            style="font: inherit;"
-                            data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="menu"
-                            aria-label="@($"{Localize.LanguageName(current)}, {Localize["Study_SwitchLanguage"]}")"
-                            aria-busy="@(Busy ? "true" : "false")"
-                            disabled="@Busy">
-                        <span>@Localize.LanguageName(current)</span>
-                        @if (Busy)
-                        {
-                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                        }
-                        else
-                        {
-                            <i class="bi bi-chevron-down fs-6" aria-hidden="true"></i>
-                        }
-                    </button>
-                </h2>
+            @* Bootstrap finds the menu beside its button, so the heading is the dropdown itself. *@
+            <div class="dropdown d-inline-block ss-title2" role="heading" aria-level="2">
+                <button type="button" id="study-language-menu" data-testid="study-language-menu"
+                        class="btn btn-link p-0 text-decoration-none text-reset d-inline-flex align-items-center gap-2"
+                        style="font: inherit;"
+                        data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="menu"
+                        aria-label="@($"{Localize.LanguageName(current)}, {Localize["Study_SwitchLanguage"]}")"
+                        aria-busy="@(Busy ? "true" : "false")"
+                        disabled="@Busy">
+                    <span>@Localize.LanguageName(current)</span>
+                    @if (Busy)
+                    {
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-chevron-down fs-6" aria-hidden="true"></i>
+                    }
+                </button>
                 <div class="dropdown-menu" role="menu" aria-labelledby="study-language-menu">
                     <div role="group" aria-labelledby="study-language-studied">
                         <h3 class="dropdown-header" id="study-language-studied" role="presentation">@Localize["Study_SwitchLanguage"]</h3>
