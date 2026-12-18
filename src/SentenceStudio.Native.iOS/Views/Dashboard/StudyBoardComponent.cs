@@ -128,11 +128,14 @@ internal static class StudyBoardComponent
                 Children = [style.Text(Prefix + ".streak.text", Format("Dashboard_DayStreak", state.CurrentStreak),
                     TextRole.Badge, color: AppColors.OnWarning)],
             });
+        // Today's pill beside the language needs the width of the side-by-side board at the
+        // current text size; narrower, it goes under the language, where its words keep a line.
+        var stacked = style.ViewportWidth / style.TextScale < SideBySideWidth;
         return new Surface(Prefix + ".header")
         {
-            Axis = "horizontal",
-            Alignment = "top",
-            Spacing = LayoutMetrics.PageGap,
+            Axis = stacked ? "vertical" : "horizontal",
+            Alignment = stacked ? "leading" : "top",
+            Spacing = stacked ? LayoutMetrics.ItemGap : LayoutMetrics.PageGap,
             FlexibleWidth = true,
             Children =
             [

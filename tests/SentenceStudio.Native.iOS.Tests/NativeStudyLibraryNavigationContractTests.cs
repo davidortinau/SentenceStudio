@@ -106,6 +106,18 @@ public sealed class NativeStudyLibraryNavigationContractTests
         Assert.Equal(700, largeTitle.Weight);
     }
 
+    [Fact]
+    public void StudyBoard_TodaysPillGoesUnderTheLanguage_WhenTheRowIsNarrow()
+    {
+        var board = Source("Views/Dashboard/StudyBoardComponent.cs");
+
+        // On a phone the pill beside the language broke its words a few letters to a line
+        // (Duotopia, 2026-12-17): below the side-by-side width, at the current text size, the
+        // header is a column.
+        Assert.Contains("var stacked = style.ViewportWidth / style.TextScale < SideBySideWidth;", board);
+        Assert.Contains("Axis = stacked ? \"vertical\" : \"horizontal\",", board);
+    }
+
     private static string Source(string relative) =>
         File.ReadAllText(Path.Combine(HeadPath, relative));
 
