@@ -149,6 +149,8 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.FillMaxWidth().TestTag(NativeShadowingAccess.Target),
                 Color = palette.Text,
                 FontSize = new Sp(30),
+                // The theme's body line height is shorter than this size: wrapped lines overlapped.
+                LineHeight = new Sp(40),
                 FontWeight = FontWeight.SemiBold,
                 Align = TextAlign.Center,
             }

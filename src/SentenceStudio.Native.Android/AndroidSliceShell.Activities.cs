@@ -21,26 +21,29 @@ internal sealed partial class AndroidSliceShell
     private NativeActivityLaunch? _activityLaunch;
     private IServiceScope? _activityScope;
 
+    /// <summary>The open threw: the page shows the shared error with Go Back (iOS ActivityOpenFailureView).</summary>
+    private bool _activityOpenFailed;
+
     private void OpenPlanCard(string planItemId)
     {
         var card = Dashboard.Cards.IsDefaultOrEmpty ? null
             : Dashboard.Cards.FirstOrDefault(item => item.Id == planItemId);
         if (card?.Activity == PlanActivityType.VocabularyReview)
-            OpenQuiz(planItemId);
+            OpenQuizCard(card);
         else if (card is not null && NativeActivityCatalog.IsImplemented(card.Activity))
             Execute(async cancellationToken =>
             {
-                if (_scope is null)
+                if (_scope is null || _dashboard is null)
                     return;
-                var launch = await _scope.ServiceProvider
-                    .GetRequiredService<NativeActivityLaunchService>()
-                    .FromPlanCardAsync(planItemId, cancellationToken);
-                if (launch is null)
-                {
-                    ShowError(Localize(NativeMatchingText.Unavailable));
+                // A refused card (the plan changed, its row or skill is gone) leaves the reloaded
+                // plan on screen with the card named; the presenter's StateChanged draws it.
+                var result = await _dashboard.LaunchActivityCardAsync(card,
+                    _scope.ServiceProvider.GetRequiredService<NativeActivityLaunchService>(),
+                    cancellationToken);
+                if (result.Launch is not { } launch)
                     return;
-                }
-                await StartActivityAsync(launch, cancellationToken);
+                await StartActivityAsync(launch, cancellationToken,
+                    planCard: card, launchOwner: result.LaunchOwner);
             });
     }
 
@@ -69,9 +72,12 @@ internal sealed partial class AndroidSliceShell
     private IServiceProvider? ActivityServices => _activityScope?.ServiceProvider;
 
     /// <param name="openMinimalPairsCreate">Library quick add: Minimal Pairs opens its create page.</param>
+    /// <param name="planCard">The plan card it opens, whose page timer can still refuse it.</param>
+    /// <param name="launchOwner">The owner <paramref name="planCard"/>'s launch was made for.</param>
     private Task StartActivityAsync(
         NativeActivityLaunch launch, CancellationToken cancellationToken,
-        bool openMinimalPairsCreate = false)
+        bool openMinimalPairsCreate = false, NativePlanCard? planCard = null,
+        string? launchOwner = null)
     {
         ReleaseActivity();
         // Set after the release, which clears it.
@@ -90,15 +96,29 @@ internal sealed partial class AndroidSliceShell
         });
         // The presenter opens outside Execute's Busy gate, so Back (in-page and
         // system) stays enabled and stops the activity at once while it loads.
-        _ = OpenActivityOutsideBusyAsync(launch, scope);
+        _ = OpenActivityOutsideBusyAsync(launch, scope, planCard, launchOwner);
         return Task.CompletedTask;
     }
 
-    private async Task OpenActivityOutsideBusyAsync(NativeActivityLaunch launch, IServiceScope scope)
+    private async Task OpenActivityOutsideBusyAsync(NativeActivityLaunch launch, IServiceScope scope,
+        NativePlanCard? planCard, string? launchOwner)
     {
         try
         {
-            await OpenActivityPresenterAsync(launch, _lifetime.Token);
+            if (planCard is not null && launchOwner is not null && _dashboard is { } dashboard)
+                // A plan card the page's timer refuses (its row changed after the launch was
+                // made) goes back to the reloaded plan with the notice, not a blocked page.
+                await dashboard.OpenActivityCardPageAsync(planCard, launchOwner,
+                    token => OpenActivityPresenterAsync(launch, token),
+                    scope.ServiceProvider.GetRequiredService<NativeActivityLaunchOutcome>(),
+                    () => ReferenceEquals(_activityScope, scope),
+                    () =>
+                    {
+                        ReleaseActivity();
+                        Publish(() => Destination = NativeDestination.Dashboard);
+                    }, _lifetime.Token);
+            else
+                await OpenActivityPresenterAsync(launch, _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
@@ -111,7 +131,13 @@ internal sealed partial class AndroidSliceShell
         }
         catch (Exception ex)
         {
-            ShowFailure(ex);
+            global::Android.Util.Log.Error("SentenceStudio.Native",
+                $"Android activity open failed ({ex.GetType().Name}).");
+            Publish(() =>
+            {
+                if (ReferenceEquals(_activityScope, scope))
+                    _activityOpenFailed = true;
+            });
         }
     }
 
@@ -169,7 +195,9 @@ internal sealed partial class AndroidSliceShell
         }
     }
 
-    private ComposableNode RenderActivity(AndroidVisualPalette palette) => _activityRoute switch
+    private ComposableNode RenderActivity(AndroidVisualPalette palette) => _activityOpenFailed
+        ? RenderActivityOpenFailure(palette)
+        : _activityRoute switch
     {
         NativeActivityCatalog.VocabularyMatching => RenderMatching(palette),
         NativeActivityCatalog.Cloze => RenderCloze(palette),
@@ -189,18 +217,81 @@ internal sealed partial class AndroidSliceShell
         _ => Body(Localize(NativeMatchingText.Unavailable), palette),
     };
 
+    /// <summary>
+    /// iOS ActivityOpenFailureView: the open threw, so the page says so under the activity's
+    /// title and offers Go Back, which stops the activity and returns to a reloaded Study.
+    /// </summary>
+    private ComposableNode RenderActivityOpenFailure(AndroidVisualPalette palette) => new Column
+    {
+        Modifier.FillMaxSize().TestTag("native.activity.open-failed.page"),
+        ScreenHeader(Localize(ActivityTitleKey(_activityRoute)), palette,
+            back: true, backAutomationId: "native.activity.open-failed.header-back"),
+        new Column(Arrangement.SpacedBy(12))
+        {
+            Modifier.FillMaxWidth().Weight(1f)
+                .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 16)
+                .TestTag("native.activity.open-failed"),
+            StatusAlert(Localize(NativeText.UnexpectedError), palette, error: true,
+                automationId: "native.activity.open-failed.message"),
+            Action(Localize("Common_GoBack"), "native.activity.open-failed.back",
+                ExitActivity, !Busy.Value, primary: false),
+        },
+    };
+
+    /// <summary>The title each activity page shows (iOS IActivityPage.TitleKey).</summary>
+    private static string ActivityTitleKey(string? route) => route switch
+    {
+        NativeActivityCatalog.VocabularyMatching => NativeMatchingText.Title,
+        NativeActivityCatalog.Cloze => NativeClozeText.Title,
+        NativeActivityCatalog.Translation => NativeTranslationText.Title,
+        NativeActivityCatalog.NumberDrill => NativeNumberDrillText.Title,
+        NativeActivityCatalog.Writing => NativeWritingText.Title,
+        NativeActivityCatalog.Reading => NativeReadingText.Title,
+        NativeActivityCatalog.Shadowing => NativeShadowingText.Title,
+        NativeActivityCatalog.HowDoYouSay => NativeHowDoYouSayText.Title,
+        NativeActivityCatalog.WordAssociation => NativeWordAssociationText.Title,
+        NativeActivityCatalog.Conversation => NativeConversationText.Title,
+        NativeActivityCatalog.Diary => NativeDiaryText.Title,
+        NativeActivityCatalog.VideoWatching => NativeVideoWatchingText.Title,
+        NativeActivityCatalog.FlashcardPreview => NativeFlashcardText.Title,
+        NativeActivityCatalog.Scene => NativeSceneText.Title,
+        NativeActivityCatalog.MinimalPairs => NativeMinimalPairsText.Title,
+        _ => NativeMatchingText.Unavailable,
+    };
+
     private void ExitActivity()
     {
-        // Diary editor/viewer Back returns to the Diary list (source /diary).
-        if (_activityRoute == NativeActivityCatalog.Diary && DiaryBack())
+        // Diary editor/viewer Back returns to the Diary list (source /diary); a page that
+        // failed to open has no inner page to step back through.
+        if (!_activityOpenFailed && _activityRoute == NativeActivityCatalog.Diary && DiaryBack())
             return;
         // Minimal Pairs create/session Back returns to the pair list (source /minimal-pairs).
-        if (_activityRoute == NativeActivityCatalog.MinimalPairs && MinimalPairsBack())
+        if (!_activityOpenFailed && _activityRoute == NativeActivityCatalog.MinimalPairs
+            && MinimalPairsBack())
             return;
         ExitActivityToDashboard();
     }
 
     private void ExitActivityToDashboard() => Execute(async cancellationToken =>
+    {
+        try
+        {
+            await ExitActivityPresenterAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException
+            || !_lifetime.IsCancellationRequested)
+        {
+            // As iOS: the page is released either way and Study still reloads.
+            global::Android.Util.Log.Error("SentenceStudio.Native",
+                $"Android activity exit failed ({ex.GetType().Name}).");
+        }
+        ReleaseActivity();
+        Publish(() => Destination = NativeDestination.Dashboard);
+        if (_dashboard is not null)
+            await _dashboard.ReturnAsync(cancellationToken);
+    });
+
+    private async Task ExitActivityPresenterAsync(CancellationToken cancellationToken)
     {
         switch (_activityRoute)
         {
@@ -250,11 +341,7 @@ internal sealed partial class AndroidSliceShell
                 await ExitMinimalPairsAsync(cancellationToken);
                 break;
         }
-        ReleaseActivity();
-        Publish(() => Destination = NativeDestination.Dashboard);
-        if (_dashboard is not null)
-            await _dashboard.ReturnAsync(cancellationToken);
-    });
+    }
 
     private void ReleaseActivity()
     {
@@ -277,6 +364,7 @@ internal sealed partial class AndroidSliceShell
         _activityScope = null;
         _activityRoute = null;
         _activityLaunch = null;
+        _activityOpenFailed = false;
         ResetActivityToast();
     }
 }
