@@ -417,17 +417,31 @@ internal sealed partial class AndroidSliceShell
         return page;
     }
 
+    /// <summary>
+    /// The start view (source DashboardWelcomeView, iOS DashboardSections.Welcome): for a new
+    /// learner, and for a language the learner has nothing in yet, which the text then names
+    /// (NativeStudyStart). The language switch stays in reach, so a language chosen by mistake
+    /// can be left and another added.
+    /// </summary>
     private ComposableNode RenderNewLearner(AndroidVisualPalette palette)
     {
+        var state = Dashboard;
         var available = !Busy.Value && !_dashboardStarterBusy
             && HasDashboardOwner(Auth.UserId);
         var column = new Column(Arrangement.SpacedBy(12))
         {
             Modifier.FillMaxWidth().TestTag("native.dashboard.new-user"),
-            Heading(Localize("Dashboard_NewUserTitle"), palette, 24),
-            Body(Localize("Dashboard_NewUserDescription"), palette,
-                secondary: true),
         };
+        if (OffersStudyLanguageSwitch)
+            column.Add(new Box
+            {
+                Modifier.FillMaxWidth().TestTag("native.dashboard.newuser.language"),
+                StudyLanguageHeading(palette, 24),
+            });
+        column.Add(Heading(NativeStudyStart.Title(state, Localize), palette, 24,
+            Modifier.TestTag("native.dashboard.newuser.title").Semantics(semantics => semantics.Heading())));
+        column.Add(Body(NativeStudyStart.Description(state, Localize), palette, secondary: true,
+            modifier: Modifier.TestTag("native.dashboard.newuser.description")));
         if (_dashboardStarterErrorKey is { } starterError)
             column.Add(StatusAlert(Localize(starterError), palette, error: true,
                 automationId: "native.dashboard.newuser.error"));

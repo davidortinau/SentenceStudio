@@ -93,8 +93,9 @@ public sealed class AndroidDashboardContractTests
         var welcome = SourceSlice.Between(compose,
             "private ComposableNode RenderNewLearner(",
             "private ComposableNode SelectedPlanMode()");
-        Assert.Contains("Dashboard_NewUserTitle", welcome);
-        Assert.Contains("Dashboard_NewUserDescription", welcome);
+        // The title and the description name the language when it is one with nothing in it yet.
+        Assert.Contains("NativeStudyStart.Title(state, Localize)", welcome);
+        Assert.Contains("NativeStudyStart.Description(state, Localize)", welcome);
         Assert.Contains("Dashboard_QuickStart", welcome);
         Assert.Contains("Dashboard_CreateYourOwn", welcome);
         Assert.Contains("native.dashboard.newuser.starter", welcome);
@@ -105,7 +106,7 @@ public sealed class AndroidDashboardContractTests
         var wiring = Source("AndroidSliceShell.Resources.cs");
         Assert.Contains(".CreateStarterAsync(cancellationToken)", wiring);
         Assert.Contains("HasDashboardOwner(owner)", wiring);
-        Assert.Contains("Dashboard_Welcome", visual);
+        Assert.Contains("Localize(NativeStudyStart.PageTitleKey(Dashboard))", visual);
         Assert.Contains("if (!Dashboard.IsNewUser || _preview)", visual);
     }
 

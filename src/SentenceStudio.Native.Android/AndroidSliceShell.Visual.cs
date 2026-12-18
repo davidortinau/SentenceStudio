@@ -149,10 +149,11 @@ internal sealed partial class AndroidSliceShell
         };
 
     /// <summary>
-    /// Study's header (iOS DashboardView.WithToolbar): History (the practice log calendar) and
-    /// Regenerate while a plan is shown. A forced sync is Settings' Sync now (the Captain removed
-    /// Refresh from Study). Sign out moved to the Settings tab and the other destinations to the
-    /// Library.
+    /// Study's header (iOS DashboardView.WithToolbar): the language being studied, which
+    /// switches it (in the start view the page's title; the switch is in the view), History
+    /// (the practice log calendar) and Regenerate while a plan is shown. A forced sync is
+    /// Settings' Sync now (the Captain removed Refresh from Study). Sign out moved to the
+    /// Settings tab and the other destinations to the Library.
     /// </summary>
     private ComposableNode DashboardAppBar(AndroidVisualPalette palette)
     {
@@ -168,9 +169,10 @@ internal sealed partial class AndroidSliceShell
         return new TopAppBar
         {
             Modifier = Modifier.FillMaxWidth().TestTag("native.dashboard.appbar"),
-            Title = Heading(Localize(Dashboard.IsNewUser && !_preview
-                    ? "Dashboard_Welcome" : "Dashboard_Title"), palette, 20,
-                Modifier.Semantics(semantics => semantics.Heading())),
+            Title = Dashboard.IsNewUser && !_preview
+                ? Heading(Localize(NativeStudyStart.PageTitleKey(Dashboard)), palette, 20,
+                    Modifier.Semantics(semantics => semantics.Heading()))
+                : StudyLanguageHeading(palette, 20),
             Actions = actions,
         };
     }
