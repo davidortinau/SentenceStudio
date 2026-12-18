@@ -8203,6 +8203,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Please sign in before retrying an import..
+        /// </summary>
+        internal static string Import_RetrySignIn {
+            get {
+                return ResourceManager.GetString("Import_RetrySignIn", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to AI extraction failed: {0}. Please check your content or provide a structured format..
         /// </summary>
         internal static string Import_RowError_AiExtractionFailed {
@@ -12501,6 +12510,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Onboarding_SkipSetup {
             get {
                 return ResourceManager.GetString("Onboarding_SkipSetup", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your starter content couldn&apos;t be made. You can set it up later..
+        /// </summary>
+        internal static string Onboarding_StarterContentFailed {
+            get {
+                return ResourceManager.GetString("Onboarding_StarterContentFailed", resourceCulture);
             }
         }
 

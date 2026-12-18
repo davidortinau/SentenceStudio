@@ -22,7 +22,7 @@ internal sealed record VocabularyTranslationCheckState(
 
     /// <summary>The language a check names for a draft: the word's own, Korean when it has none.</summary>
     internal static string LanguageOf(NativeVocabularyEditDraft draft) =>
-        string.IsNullOrWhiteSpace(draft.Language) ? "Korean" : draft.Language.Trim();
+        VocabularyTranslationCheck.LanguageOf(draft.Language);
 
     /// <summary>
     /// The suggestion is for the entry the editor shows now: its target term and language are

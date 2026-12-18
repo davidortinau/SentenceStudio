@@ -49,6 +49,66 @@ public sealed class VocabQuizHiddenChoicesTests
         next.Should().Contain("id=\"quiz-show-choices\"");
     }
 
+    // Issue 789: with a reveal delay the hidden options show by themselves; a new question
+    // cancels the previous question's timer and starts its own.
+    [Fact]
+    public async Task WithARevealDelay_TheChoicesShowByThemselves_AndTheNextQuestionStartsAgain()
+    {
+        await using var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync(
+            beforeRender: h =>
+            {
+                var prefs = h.Services.GetRequiredService<VocabularyQuizPreferences>();
+                prefs.HideChoicesUntilRevealed = true;
+                prefs.HideChoicesRevealDelayMs = 3000;
+            });
+
+        await StartMultipleChoiceTurnAsync(harness);
+        Group(harness.Html()).Should().Contain("quiz-choices-hidden");
+
+        // Two seconds in, the next question replaces this one's timer with its own.
+        await Task.Delay(2000);
+        await StartMultipleChoiceTurnAsync(harness);
+        await Task.Delay(1800);
+        Group(harness.Html()).Should().Contain("quiz-choices-hidden",
+            "the first question's timer ended with it; the new one has run under two seconds");
+
+        await harness.WaitUntilAsync(() => !Group(harness.Html()).Contains("quiz-choices-hidden"), 4000);
+        harness.Html().Should().NotContain("id=\"quiz-show-choices\"");
+        OptionButtons(harness.Html()).Should().NotBeEmpty().And.OnlyContain(b => !b.Contains("disabled"));
+    }
+
+    [Fact]
+    public async Task TapOnly_NeverRevealsByItself()
+    {
+        await using var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync(
+            beforeRender: h => h.Services.GetRequiredService<VocabularyQuizPreferences>()
+                .HideChoicesUntilRevealed = true);
+
+        await StartMultipleChoiceTurnAsync(harness);
+        harness.Get<CancellationTokenSource?>("choicesRevealCts").Should().BeNull("tap only starts no timer");
+        Group(harness.Html()).Should().Contain("quiz-choices-hidden");
+    }
+
+    [Fact]
+    public async Task LeavingTheQuiz_CancelsTheRevealTimer()
+    {
+        var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync(
+            beforeRender: h =>
+            {
+                var prefs = h.Services.GetRequiredService<VocabularyQuizPreferences>();
+                prefs.HideChoicesUntilRevealed = true;
+                prefs.HideChoicesRevealDelayMs = 3000;
+            });
+        await StartMultipleChoiceTurnAsync(harness);
+        var timer = harness.Get<CancellationTokenSource?>("choicesRevealCts");
+        timer.Should().NotBeNull();
+        var token = timer!.Token;
+
+        await harness.DisposeAsync();
+
+        token.IsCancellationRequested.Should().BeTrue("a page that has gone draws nothing");
+    }
+
     [Fact]
     public async Task WithTheSettingOff_TheChoicesShowAtOnce()
     {

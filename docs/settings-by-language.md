@@ -442,7 +442,9 @@ language it is on. It shows the learner's rows for that language (`GetLanguageSe
 - At least one prompt type stays on, judged on the values in effect for the language shown:
   turning the last one off shows the notice and puts text back on (text first, then the other,
   so the rows never hold all three off).
-- No control for `quiz.choices.reveal.ms`.
+- `quiz.choices.reveal.ms` is a row of four buttons (Tap only, 3, 5, 10 s) under Hide answer
+  choices, shown only while that switch is on, as on iOS. The quiz page starts one timer per
+  hidden question; Show answers, the next question or leaving the quiz cancels it.
 
 Save Preferences is gone from this page: it only wrote the quiz and voice preferences again.
 Two resource keys lost their last reader and are removed: `SavePreferences` (no prefix) and
