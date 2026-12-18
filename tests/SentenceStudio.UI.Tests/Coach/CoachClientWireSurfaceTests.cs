@@ -12,7 +12,7 @@ namespace SentenceStudio.UI.Tests.Coach;
 /// <remarks>
 /// <para>
 /// The policy test in <c>SentenceStudio.UnitTests</c> walks the contract namespaces, because that
-/// project targets net10.0 and cannot reference <c>SentenceStudio.AppLib</c>. That leaves one gap:
+/// project targets net11.0 and cannot reference <c>SentenceStudio.AppLib</c>. That leaves one gap:
 /// a type the client genuinely parses but that lives outside those namespaces would be invisible
 /// to it. This test closes the gap from the other end — it starts at
 /// <see cref="ICoachApiClient"/>'s own signatures, which is the definition of "what a client

@@ -118,7 +118,7 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - Check the SDK once per session (`dotnet --list-sdks`, `dotnet workload list`, and `global.json`
   if one exists; `.squad/skills/dotnet-sdk-detection/SKILL.md` if anything is unexpected). A local
   `global.json` is developer-specific; never replace it.
-- Server and shared code is `net10.0`; WebApp and native follow their project files. Minimums:
+- Server and shared code is `net11.0`; WebApp and native follow their project files. Minimums:
   Android API 36, iOS 26, macOS 26. Name the real project and target framework in builds; no
   concurrent builds that share outputs.
 - Native heads: simulator before a device, verify app ID, process, binary and visible state, act

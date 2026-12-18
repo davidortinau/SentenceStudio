@@ -27,7 +27,7 @@
   </PropertyGroup>
   <!-- NativeAOT publish: dotnet publish -c Release -r ios-arm64 -p:NativeAot=true.
        PublishAot is set here, not on the command line: a global -p:PublishAot=true also
-       reaches the plain net10.0/net11.0 libraries, which fail restore with NETSDK1203. -->
+       reaches the plain net11.0 libraries, which fail restore with NETSDK1203. -->
   <PropertyGroup Condition="'$(NativeAot)' == 'true'">
     <PublishAot>true</PublishAot>
   </PropertyGroup>

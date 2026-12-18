@@ -70,8 +70,7 @@ internal sealed class PostgresApplicationStartupLock : IAsyncDisposable
         // backend immediately, including when its one-way fence forbids SQL.
         var sessionSettings = new NpgsqlConnectionStringBuilder(connectionString)
         {
-            Pooling = false,
-            Multiplexing = false
+            Pooling = false
         };
         var connection = new NpgsqlConnection(sessionSettings.ConnectionString);
         try

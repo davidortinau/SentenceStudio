@@ -377,7 +377,7 @@ workload band, target framework, or Xcode compatibility is unexpected.
 
 Current architecture:
 
-- API and server-side shared slices remain `net10.0`.
+- API and server-side shared slices are `net11.0`.
 - WebApp and new native work use .NET 11 where their project files specify it.
 - Android minimum: API 36.
 - iOS minimum: iOS 26.

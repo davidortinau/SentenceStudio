@@ -202,7 +202,7 @@ public sealed class StreamHistoryOwnerScopingTests
         (await store.Repository.GetAllStreamHistoryAsync()).Should().BeEmpty();
         (await store.Repository.GetStreamHistoryAsync(legacy.Id)).Should().BeNull();
         (await store.RowsAsync()).Should().ContainSingle().Which.UserProfileId.Should().BeNull(
-            "the net10 server build must never infer the owner, even with one profile");
+            "the server build must never infer the owner, even with one profile");
 
         var newEntry = new StreamHistory { Phrase = "scoped by login-selected profile" };
         (await store.Repository.SaveStreamHistoryAsync(newEntry)).Should().Be(1);

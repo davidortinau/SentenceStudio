@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -30,12 +30,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- ASP.NET Core Identity types needed because ApplicationDbContext inherits IdentityDbContext on net10.0 -->
+    <!-- ASP.NET Core Identity types needed because ApplicationDbContext inherits IdentityDbContext on net11.0 -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Note: SentenceStudio project is excluded because it doesn't build for net10.0 -->
+    <!-- Note: SentenceStudio project is excluded because it doesn't build for net11.0 -->
     <!-- Tests that depend on SentenceStudio classes are also excluded -->
     <!-- <ProjectReference Include="..\..\src\SentenceStudio\SentenceStudio.csproj" /> -->
     <ProjectReference Include="..\..\src\SentenceStudio.Application\SentenceStudio.Application.csproj" />
@@ -45,13 +45,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The net10 Shared target intentionally excludes SQLite migrations. Source-link the new
+    <!-- The server Shared target intentionally excludes SQLite migrations. Source-link the new
          provider copy so its real discovery metadata and Up/Down operations are testable. -->
     <Compile Include="..\..\src\SentenceStudio.Shared\Migrations\Sqlite\20260903175044_AddApplicationOperationLedger.cs"
              Link="AppOperations\Migrations\20260903175044_AddApplicationOperationLedger.Sqlite.cs" />
     <Compile Include="..\..\src\SentenceStudio.Shared\Migrations\Sqlite\20260927100455_AddStreamHistoryOwnerScope.cs"
              Link="Data\Migrations\20260927100455_AddStreamHistoryOwnerScope.Sqlite.cs" />
-    <!-- The macOS head cannot be referenced by this net10.0 test project. This Debug-only,
+    <!-- The macOS head cannot be referenced by this net11.0 test project. This Debug-only,
          platform-neutral parser is source-linked so its fail-closed path contract is executable. -->
     <Compile Include="..\..\src\SentenceStudio.MacOS\MigrationValidationOptions.cs"
              Link="Platform\MigrationValidationOptions.cs" />

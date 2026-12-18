@@ -9,7 +9,7 @@ namespace SentenceStudio.UnitTests.Abstractions;
 /// Contract tests for the shared auth service and its temporary MAUI secure-storage adapter.
 ///
 /// <para>AppLib targets <c>net11.0</c> and MauiCompatibility targets native MAUI TFMs, so this
-/// <c>net10.0</c> test project cannot reference either (<c>NU1201</c>). The behaviour
+/// <c>net11.0</c> test project cannot reference either (<c>NU1201</c>). The behaviour
 /// they encode is security-critical and previously regressed silently, so it is pinned against the
 /// source text instead — the same technique <see cref="MacOSKeychainGateSourceContractTests"/> uses
 /// for the macOS P/Invoke shim. The logic that <i>can</i> be executed was moved into

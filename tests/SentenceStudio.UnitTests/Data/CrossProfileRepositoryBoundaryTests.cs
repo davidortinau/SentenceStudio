@@ -260,7 +260,7 @@ public sealed class CrossProfileRepositoryBoundaryTests : IDisposable
         predicate.Should().Contain("\"Id\"").And.Contain("\"UserProfileId\"")
             .And.Contain("\"IsSmartResource\"").And.Contain("\"Title\"")
             .And.Contain("\"Description\"").And.Contain("\"Tags\"")
-            .And.Contain("\"UpdatedAt\"").And.Contain("CAST(");
+            .And.Contain("\"UpdatedAt\" = @original_SqliteUpdatedAtText");
 
         var after = await inspect.LearningResources.AsNoTracking().SingleAsync(r => r.Id == owned.Id);
         after.Title.Should().Be("After");
@@ -620,7 +620,7 @@ public sealed class CrossProfileRepositoryBoundaryTests : IDisposable
                 .And.Contain("\"Description\" IS NULL").And.Contain("\"Tags\" IS NULL");
             var nullPredicate = nullSql.Split("WHERE", 2)[1];
             if (db.Database.IsSqlite())
-                nullPredicate.Should().Contain("CAST(").And.Contain("\"UpdatedAt\"");
+                nullPredicate.Should().Contain("\"UpdatedAt\" = @original_SqliteUpdatedAtText");
             else
                 nullPredicate.Should().Contain("\"UpdatedAt\"");
 

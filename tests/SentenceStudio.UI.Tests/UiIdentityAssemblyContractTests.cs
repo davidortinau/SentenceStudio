@@ -20,7 +20,7 @@ namespace SentenceStudio.UI.Tests;
 /// The mechanism is worth stating plainly, because it is invisible in source and the build is
 /// silent about it. <c>SentenceStudio.UI</c> is a plain <c>net11.0</c> Razor library that is
 /// compiled ONCE and then bundled into every head. It compiles against
-/// <c>SentenceStudio.Shared</c>'s <c>net10.0</c> slice, where <see cref="ApplicationUser"/>
+/// <c>SentenceStudio.Shared</c>'s <c>net11.0</c> slice, where <see cref="ApplicationUser"/>
 /// derives from <see cref="IdentityUser"/>; the native heads load Shared's platform slice, where
 /// <c>ApplicationUser</c> is a plain DTO and no Identity assembly is present in the bundle at
 /// all. So any member the UI touches that is declared on the Identity base rather than on

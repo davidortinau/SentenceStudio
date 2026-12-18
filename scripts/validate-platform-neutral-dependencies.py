@@ -63,22 +63,22 @@ class RootProject:
 
 
 SERVER_AND_SHARED_ROOTS = (
-    RootProject("src/SentenceStudio.AppHost/SentenceStudio.AppHost.csproj", "net10.0"),
+    RootProject("src/SentenceStudio.AppHost/SentenceStudio.AppHost.csproj", "net11.0"),
     RootProject("src/SentenceStudio.WebApp/SentenceStudio.WebApp.csproj", "net11.0"),
-    RootProject("src/SentenceStudio.Api/SentenceStudio.Api.csproj", "net10.0"),
-    RootProject("src/SentenceStudio.Workers/SentenceStudio.Workers.csproj", "net10.0"),
-    RootProject("src/SentenceStudio.Marketing/SentenceStudio.Marketing.csproj", "net10.0"),
+    RootProject("src/SentenceStudio.Api/SentenceStudio.Api.csproj", "net11.0"),
+    RootProject("src/SentenceStudio.Workers/SentenceStudio.Workers.csproj", "net11.0"),
+    RootProject("src/SentenceStudio.Marketing/SentenceStudio.Marketing.csproj", "net11.0"),
     RootProject("src/SentenceStudio.WebServiceDefaults/SentenceStudio.WebServiceDefaults.csproj", "net11.0"),
     RootProject("src/SentenceStudio.AppLib/SentenceStudio.AppLib.csproj", "net11.0"),
     RootProject("src/SentenceStudio.UI/SentenceStudio.UI.csproj", "net11.0"),
-    RootProject("src/SentenceStudio.Shared/SentenceStudio.Shared.csproj", "net10.0"),
-    RootProject("src/SentenceStudio.Infrastructure/SentenceStudio.Infrastructure.csproj", "net10.0"),
+    RootProject("src/SentenceStudio.Shared/SentenceStudio.Shared.csproj", "net11.0"),
+    RootProject("src/SentenceStudio.Infrastructure/SentenceStudio.Infrastructure.csproj", "net11.0"),
 )
 TEST_ROOTS = (
-    RootProject("tests/SentenceStudio.Api.Tests/SentenceStudio.Api.Tests.csproj", "net10.0"),
+    RootProject("tests/SentenceStudio.Api.Tests/SentenceStudio.Api.Tests.csproj", "net11.0"),
     RootProject("tests/SentenceStudio.AppLib.Tests/SentenceStudio.AppLib.Tests.csproj", "net11.0"),
     RootProject("tests/SentenceStudio.UI.Tests/SentenceStudio.UI.Tests.csproj", "net11.0"),
-    RootProject("tests/SentenceStudio.UnitTests/SentenceStudio.UnitTests.csproj", "net10.0"),
+    RootProject("tests/SentenceStudio.UnitTests/SentenceStudio.UnitTests.csproj", "net11.0"),
     RootProject("tests/SentenceStudio.WebApp.Tests/SentenceStudio.WebApp.Tests.csproj", "net11.0"),
 )
 ACTIVE_ROOTS = SERVER_AND_SHARED_ROOTS + TEST_ROOTS
@@ -97,7 +97,6 @@ class RestoreEntry:
                 f"{self.runtime_identifier or 'no RID'}]")
 
 
-# Do not pass TargetFramework globally: the net10 AppHost builds a net11 WebApp.
 ACTIVE_MATRIX = (
     tuple(RestoreEntry(root.path, (root.framework,), configuration)
           for root in ACTIVE_ROOTS for configuration in ("Debug", "Release"))
@@ -1172,7 +1171,7 @@ def inspect_assets(
             if actual_sha != SQLITE_SHA256:
                 raise GuardFailure(f"{project}: restored CoreSync.Sqlite SHA-256 differs")
     if (project == root / "src/SentenceStudio.Shared/SentenceStudio.Shared.csproj"
-            and ("net10.0" in targets or "net10.0/linux-x64" in targets)
+            and ("net11.0" in targets or "net11.0/linux-x64" in targets)
             and (PROVIDER_ID not in resolved_ids or "coresync" not in resolved_ids)):
         raise GuardFailure(f"{project}: missing local3 provider or stable CoreSync base package")
     for diagnostic in assets.get("logs", []):
