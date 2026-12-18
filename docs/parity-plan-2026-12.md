@@ -45,8 +45,12 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
 3. **Library row actions on both (M each).** Delete and Study This on Resources and Vocabulary
    rows; Skills search, archive view, Archive/Restore (iOS `ResourcesListComponent.cs:320-336`,
    `VocabularyListComponent.cs:420`, `SkillsComponents.cs:28-75`; backport B82).
-4. **Reading redesign.** Android M (presenter state is shared; drawing only); web/MAUI L (move
-   the parser from `src/SentenceStudio.Native/Activities/Reading/` first).
+4. **Reading redesign.** Android M (presenter state is shared; drawing only). **Web/MAUI done**
+   on branch `parity-web-4`: the parser, timing, playback cursor and word rules moved to
+   `src/SentenceStudio.Shared/Reading/` (the native presenter uses them), and `Reading.razor`
+   draws scenes, speakers and paragraphs with the followed line, the player, translations and
+   the word panel (`docs/native-port-backports.md`, "Reading redesign"). Not run in the MAUI
+   apps.
 5. **Study page redesign on both (L each).** iOS `StudyBoardComponent.cs` and
    `NativeStudyBoard` (tiles, marks, filters, `FocusOnOpen`). Recent Self study combinations are
    written only by `NativeDashboardPresenter.StudyDay.cs:102`: the web must write them too.

@@ -576,8 +576,16 @@
         {
             Logger.LogInformation("Using browser audio for reading");
             _browserAudioAttempted = true;
-            var browserDuration = await JS.InvokeAsync<double>(
-                "audioInterop.loadFromBase64", _audioLifetime.Token, Convert.ToBase64String(audio.AudioData), "audio/mpeg");
+            double browserDuration;
+            try
+            {
+                browserDuration = await JS.InvokeAsync<double>(
+                    "audioInterop.loadFromBase64", _audioLifetime.Token, Convert.ToBase64String(audio.AudioData), "audio/mpeg");
+            }
+            catch (JSException ex)
+            {
+                throw new InvalidOperationException("The browser could not load the reading audio.", ex);
+            }
             if (!double.IsFinite(browserDuration) || browserDuration <= 0)
                 throw new InvalidOperationException("The browser could not load the reading audio.");
             if (_disposed) return;
