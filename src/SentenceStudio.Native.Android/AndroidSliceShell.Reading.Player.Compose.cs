@@ -23,6 +23,7 @@ internal sealed partial class AndroidSliceShell
         };
         var glyph = state.IsPlaying ? new Icon(Resource.Drawable.ic_pause, null) : new Icon(Icons.Default.PlayArrow, null);
         glyph.Modifier = Modifier.Size(24);
+        glyph.Tint = palette.OnPrimary;
         play.Add(glyph);
         var place = Modifier.Align(Alignment.BottomStart).Padding(start: gutter, end: gutter, bottom: 12);
         if (!collapsed)

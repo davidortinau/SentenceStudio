@@ -123,7 +123,6 @@ internal sealed partial class AndroidSliceShell
             Color = palette.Card,
             Modifier = Modifier.FillMaxWidth()
                 .HeightIn(max: (int)(WindowHeightDp * AndroidReadingLayout.SheetMaxHeightShare))
-                .Border(1, palette.Border, 28)
                 .TestTag(NativeReadingAccess.WordPanel),
         };
         var rows = new Column(Arrangement.SpacedBy(10))

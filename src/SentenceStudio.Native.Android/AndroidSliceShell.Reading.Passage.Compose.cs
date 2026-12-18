@@ -141,14 +141,14 @@ internal sealed partial class AndroidSliceShell
             var translating = Localize(NativeReadingText.Translating);
             return new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
             {
-                Modifier.Padding(bottom: 6).TestTag(id),
+                Modifier.Padding(start: 3, bottom: 6).TestTag(id),
                 new CircularProgressIndicator { Modifier = Modifier.Size(14) },
                 Body(translating, palette, secondary: true),
             };
         }
         var value = translation.Status == NativeReadingTranslationStatus.Shown
             ? translation.Text : Localize(NativeReadingText.LineTranslationUnavailable);
-        var text = Body(value, palette, secondary: true, Modifier.Padding(bottom: 6).TestTag(id));
+        var text = Body(value, palette, secondary: true, Modifier.Padding(start: 3, bottom: 6).TestTag(id));
         text.FontSize = new Sp(15);
         return text;
     }
