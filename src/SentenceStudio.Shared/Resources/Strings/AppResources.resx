@@ -8741,4 +8741,7 @@ For example: {0} ...</value>
   <data name="NativeNotice_View" xml:space="preserve">
     <value>View</value>
   </data>
+  <data name="NativeCommon_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
 </root>

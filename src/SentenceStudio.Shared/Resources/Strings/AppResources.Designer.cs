@@ -9481,6 +9481,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Unavailable.
+        /// </summary>
+        internal static string NativeCommon_Unavailable {
+            get {
+                return ResourceManager.GetString("NativeCommon_Unavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Audio playback failed..
         /// </summary>
         internal static string NativeConversation_AudioFailed {

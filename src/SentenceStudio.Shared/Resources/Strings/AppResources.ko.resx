@@ -8313,4 +8313,7 @@
   <data name="NativeNotice_View" xml:space="preserve">
     <value>보기</value>
   </data>
+  <data name="NativeCommon_Unavailable" xml:space="preserve">
+    <value>사용할 수 없음</value>
+  </data>
 </root>
