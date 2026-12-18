@@ -152,6 +152,8 @@ public static class SentenceStudioAppBuilder
         if (validationConnection is null)
         {
             builder.Services.AddSingleton<SentenceStudio.Services.ISyncService, SentenceStudio.Services.SyncService>();
+            // The shared pages offer Sync now, and say when sync fails, only where this is registered.
+            builder.Services.AddSingleton<SentenceStudio.Services.DeviceSyncStatus>();
         }
         else
         {
@@ -163,6 +165,7 @@ public static class SentenceStudioAppBuilder
         }
 #else
         builder.Services.AddSingleton<SentenceStudio.Services.ISyncService, SentenceStudio.Services.SyncService>();
+        builder.Services.AddSingleton<SentenceStudio.Services.DeviceSyncStatus>();
 #endif
 
         // Register Minimal Pair repositories

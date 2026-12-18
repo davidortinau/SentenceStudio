@@ -109,6 +109,7 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         services.AddSingleton<VocabularyQuizPreferences>();
         services.AddSingleton<DeviceStudySettings>();
         services.AddScoped<LearnerDeviceSettings>();
+        services.AddScoped<DeviceSyncNow>();
         // Every page's header carries Sam's entry; with no overlay host attached it draws nothing.
         services.AddSingleton<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
         services.AddSingleton<CoachPersona>();

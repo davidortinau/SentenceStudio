@@ -189,7 +189,7 @@ public sealed class StudyBoardTests
                      "Dashboard_TotalWordsLabel", "Dashboard_WeeklyAccuracyLabel", "Dashboard_TodaysPlan", "Dashboard_ChooseMyOwn", "Dashboard_TodaysProgress" })
             text.Should().NotContain(Text[removed], removed + " is gone, as on iOS");
         text.Should().NotContain("Numbers");
-        Has(fixture, id, "study-refresh").Should().BeFalse("the web has no Refresh on Study");
+        Has(fixture, id, "study-refresh").Should().BeFalse("Study has no Refresh; Sync now is in Settings");
         Members.Get<StudyFocus>(page, "focus").Should().Be(StudyFocus.Guided);
     }
 

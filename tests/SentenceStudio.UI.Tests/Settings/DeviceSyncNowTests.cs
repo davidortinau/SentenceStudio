@@ -1,0 +1,193 @@
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Data;
+using SentenceStudio.Services.Speech;
+using SentenceStudio.Services;
+using SentenceStudio.Shared.Models;
+using SentenceStudio.UI.Tests.Activities;
+using SentenceStudio.WebUI.Services;
+using SentenceStudio.WebUI.Shared;
+using SettingsPage = SentenceStudio.WebUI.Pages.Settings;
+
+namespace SentenceStudio.UI.Tests.Settings;
+
+/// <summary>
+/// The MAUI apps' Sync now in Settings and their sync notice (parity plan, "Later"): offered only
+/// where the host registers <see cref="DeviceSyncStatus"/> (never on the web); a confirmed Sync now
+/// applies the learner's device settings again; a failure is said under the row and in the notice,
+/// for the learner it was for only.
+/// </summary>
+public sealed class DeviceSyncNowTests
+{
+    private const string Owner = ActivityPageFixture.OwnerA;
+    private const string Other = ActivityPageFixture.OwnerB;
+
+    [Fact]
+    public async Task OnTheWeb_ThereIsNoSyncNow_AndNoNotice()
+    {
+        await using var fixture = await SettingsPageFixture.CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+        var (noticeId, _) = await fixture.Renderer.RenderAsync<DeviceSyncNotice>();
+
+        Has(fixture, id, "settings-sync-now").Should().BeFalse();
+        Has(fixture, noticeId, "sync-notice-sync-now").Should().BeFalse();
+        fixture.Services.GetRequiredService<DeviceSyncNow>().IsOffered.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AConfirmedSyncNow_AppliesWhatCameDown_AndSaysWhenItSynced()
+    {
+        var sync = new FakeDeviceSync();
+        await using var fixture = await MauiFixtureAsync(sync);
+        var quiz = fixture.Services.GetRequiredService<VocabularyQuizPreferences>();
+        quiz.HideChoicesUntilRevealed.Should().BeFalse();
+        // What the server has for the learner, and for another learner on the same device.
+        sync.OnSync = async db =>
+        {
+            db.LearnerSettings.Add(Setting(Owner, LearnerSettings.QuizChoicesHidden, "true"));
+            db.LearnerSettings.Add(Setting(Other, LearnerSettings.QuizDirection, "Mixed"));
+            await db.SaveChangesAsync();
+        };
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "id", "settings-sync-now");
+        await sync.Ran.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await WaitIdleAsync(fixture);
+
+        quiz.HideChoicesUntilRevealed.Should().BeTrue("the learner's row came down and was applied");
+        quiz.DisplayDirection.Should().NotBe("Mixed", "the other learner's row is not this learner's");
+        var caption = Text(fixture, id, "settings-sync-caption");
+        caption.Should().StartWith("Last synced ");
+        fixture.Renderer.Unhandled.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, "Could not sync: the server is not answering.", "The server is not answering.")]
+    [InlineData(true, "Could not sync: this device is offline.", "This device is offline.")]
+    public async Task AFailedSyncNow_IsSaidUnderTheRow_AndTheNoticeShowsUntilASyncConfirms(
+        bool offline, string caption, string noticeStart)
+    {
+        var sync = new FakeDeviceSync { Fails = true, Offline = offline };
+        await using var fixture = await MauiFixtureAsync(sync);
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+        var (noticeId, notice) = await fixture.Renderer.RenderAsync<DeviceSyncNotice>();
+        Has(fixture, noticeId, "sync-notice-sync-now").Should().BeFalse("nothing has failed yet");
+
+        await fixture.Renderer.ClickElementAsync(id, "id", "settings-sync-now");
+        await WaitIdleAsync(fixture);
+
+        Text(fixture, id, "settings-sync-caption").Should().Be(caption);
+        fixture.Renderer.RenderedText(noticeId).Should().Contain("Changes waiting to sync").And.Contain(noticeStart);
+
+        // Another learner signs in on the device: neither the failure nor the notice is theirs.
+        fixture.Preferences.ActiveId = Other;
+        await fixture.Renderer.InvokeAsync(notice, "StateHasChanged");
+        Has(fixture, noticeId, "sync-notice-sync-now").Should().BeFalse();
+        fixture.Preferences.ActiveId = Owner;
+        await fixture.Renderer.InvokeAsync(notice, "StateHasChanged");
+
+        sync.Fails = false;
+        await fixture.Renderer.ClickElementAsync(noticeId, "id", "sync-notice-sync-now");
+        await WaitIdleAsync(fixture);
+        Has(fixture, noticeId, "sync-notice-sync-now").Should().BeFalse("a confirmed sync ends the notice");
+    }
+
+    [Fact]
+    public async Task ClosingTheNotice_HidesItForThisRunOfFailures_AndALaterRunShowsItAgain()
+    {
+        var sync = new FakeDeviceSync { Fails = true };
+        await using var fixture = await MauiFixtureAsync(sync);
+        var status = fixture.Services.GetRequiredService<DeviceSyncStatus>();
+        var (noticeId, notice) = await fixture.Renderer.RenderAsync<DeviceSyncNotice>();
+        status.Started(Owner);
+        status.Finished(Owner, DeviceSyncOutcome.Failed);
+        await fixture.Renderer.InvokeAsync(notice, "StateHasChanged");
+
+        await fixture.Renderer.ClickElementAsync(noticeId, "id", "sync-notice-dismiss");
+        status.Finished(Owner, DeviceSyncOutcome.Failed);
+        await fixture.Renderer.InvokeAsync(notice, "StateHasChanged");
+        Has(fixture, noticeId, "sync-notice-sync-now").Should().BeFalse("the same run of failures");
+
+        status.Finished(Owner, DeviceSyncOutcome.Confirmed);
+        status.Finished(Owner, DeviceSyncOutcome.Offline);
+        await fixture.Renderer.InvokeAsync(notice, "StateHasChanged");
+        Has(fixture, noticeId, "sync-notice-sync-now").Should().BeTrue("a new run of failures");
+    }
+
+    // ---- Fixture ------------------------------------------------------------------------------
+
+    private static async Task<ActivityPageFixture> MauiFixtureAsync(FakeDeviceSync sync)
+    {
+        var fixture = await SettingsPageFixture.CreateAsync(services =>
+        {
+            services.AddSingleton<DeviceSyncStatus>();
+            services.AddSingleton<ISyncService>(sync);
+        });
+        fixture.Services.GetRequiredService<BlazorLocalizationService>().SetCulture("en");
+        await SettingsPageFixture.StudyAsync(fixture, "Korean", "Korean");
+        sync.Services = fixture.Services;
+        return fixture;
+    }
+
+    private static LearnerSetting Setting(string owner, string name, string value) => new()
+    {
+        Id = SyncIds.LearnerSetting(owner, null, name), UserProfileId = owner, Language = LearnerSettings.AllLanguages,
+        Name = name, Value = value, UpdatedAt = DateTime.UtcNow,
+    };
+
+    private static async Task WaitIdleAsync(ActivityPageFixture fixture)
+    {
+        var syncNow = fixture.Services.GetRequiredService<DeviceSyncNow>();
+        for (var i = 0; i < 100 && syncNow.IsRunning; i++)
+            await Task.Delay(20);
+        syncNow.IsRunning.Should().BeFalse();
+        // The pages redraw on the dispatcher after the run's events.
+        await fixture.Renderer.Dispatcher.InvokeAsync(() => { });
+    }
+
+    private static bool Has(ActivityPageFixture fixture, int id, string elementId) =>
+        fixture.Renderer.TryGetAttribute(id, "id", elementId, "id", out _);
+
+    private static string? Text(ActivityPageFixture fixture, int id, string elementId) =>
+        fixture.Renderer.ElementTexts(id, "div", "id", value => value == elementId).SingleOrDefault();
+
+    /// <summary>
+    /// The MAUI sync as the shared pages see it: records its run as <see cref="SyncService"/> does
+    /// (tested on its own in the unit tests), and on a confirmed run writes what "came down".
+    /// </summary>
+    private sealed class FakeDeviceSync : ISyncService, IRemoteSyncCompletion
+    {
+        public IServiceProvider Services { get; set; } = default!;
+        public bool Fails { get; set; }
+        public bool Offline { get; set; }
+        public Func<ApplicationDbContext, Task>? OnSync { get; set; }
+        public TaskCompletionSource Ran { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task SynchronizeForReadinessAsync(CancellationToken cancellationToken)
+        {
+            var status = Services.GetRequiredService<DeviceSyncStatus>();
+            var owner = Services.GetRequiredService<SentenceStudio.Abstractions.IPreferencesService>()
+                .Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+            status.Started(owner);
+            await Task.Yield();
+            if (Fails)
+            {
+                status.Finished(owner, Offline ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed);
+                throw new HttpRequestException("Synthetic failure.");
+            }
+            if (OnSync is { } write)
+            {
+                await using var scope = Services.CreateAsyncScope();
+                await write(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+            }
+            status.Finished(owner, DeviceSyncOutcome.Confirmed);
+            Ran.TrySetResult();
+        }
+
+        public Task InitializeDatabaseAsync() => Task.CompletedTask;
+        public Task TriggerSyncAsync() => SynchronizeForReadinessAsync(CancellationToken.None);
+        public bool IsInitialSyncInProgress => false;
+        public event Action? InitialSyncCompleted { add { } remove { } }
+        public void BeginInitialSync() { }
+    }
+}

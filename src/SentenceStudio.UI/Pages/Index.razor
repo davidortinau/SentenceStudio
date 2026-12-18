@@ -24,19 +24,11 @@ else if (isNewUser)
 }
 else
 {
-    @* Study has no Refresh (the Captain removed it on iOS); the MAUI apps keep it until their
-       Settings has Sync now, as it is their only way to sync on demand. Regenerate is for
-       today's plan, so only while Guided is in use. *@
+    @* Study has no Refresh (the Captain removed it on iOS): a forced sync is Settings' Sync now,
+       on the MAUI apps only. Regenerate is for today's plan, so only while Guided is in use. *@
     <PageHeader Title='@Localize["Dashboard_Title"]'>
         <ToolbarActions>
             @HistoryButton
-            @if (OffersSyncRefresh)
-            {
-                <button class="btn btn-sm btn-icon" @onclick="RefreshDashboardAsync" disabled="@isRefreshing" title='@Localize["Common_Refresh"]'
-                        aria-label='@Localize["Common_Refresh"]' data-testid="study-refresh">
-                    <i class="bi bi-arrow-clockwise @(isRefreshing ? "spin" : "")" style="font-size: 1.25rem;" aria-hidden="true"></i>
-                </button>
-            }
         </ToolbarActions>
         <SecondaryActions>
             @if (focus == StudyFocus.Guided)
@@ -186,7 +178,6 @@ else
 
     private bool isLoading;
     private bool isPlanLoading;
-    private bool isRefreshing;
     private VocabProgressSummary? vocabSummary;
     private TodaysPlan? todaysPlan;
 
@@ -234,8 +225,6 @@ else
     private string? selectedSkillId => chooseOwnSelection.SkillId;
 
     private bool Busy => isSwitchingLanguage || isCreatingStarter || isLaunching;
-
-    private bool OffersSyncRefresh => SyncService is not null && BlazorHostKind.IsWebViewHost(NavManager.BaseUri);
 
     private ImmutableArray<StudyPlanStep> Steps => StudyBoardRules.Steps(todaysPlan);
 
@@ -829,36 +818,6 @@ else
             StateHasChanged();
         }
         await LoadResourceStatsAsync(ResolveActiveProfileId());
-    }
-
-    // The MAUI apps' sync on demand, then the board read again.
-    private async Task RefreshDashboardAsync()
-    {
-        isRefreshing = true;
-        StateHasChanged();
-        try
-        {
-            if (OffersSyncRefresh)
-            {
-                Logger.LogInformation("Triggering CoreSync from dashboard refresh on native host");
-                await SyncService!.TriggerSyncAsync();
-                Logger.LogInformation("CoreSync completed");
-            }
-            allResources = null;
-            allSkills = null;
-            selectorsReady = false;
-            await LoadBoardAsync();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to refresh dashboard");
-            Toast.ShowError(Localize["Common_NetworkError"]);
-        }
-        finally
-        {
-            isRefreshing = false;
-            StateHasChanged();
-        }
     }
 
     private void LaunchPlanItem(DailyPlanItem item)

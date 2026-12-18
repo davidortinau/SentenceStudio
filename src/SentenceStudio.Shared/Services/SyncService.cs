@@ -342,7 +342,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
 
         try
         {
-            await SynchronizeCoreAsync(CancellationToken.None);
+            await SynchronizeRecordedAsync(CancellationToken.None);
             
             _logger.LogInformation("Sync completed successfully");
             
@@ -377,7 +377,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
         await _syncSemaphore.WaitAsync(cancellationToken);
         try
         {
-            await SynchronizeCoreAsync(cancellationToken);
+            await SynchronizeRecordedAsync(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             _logger.LogInformation("CoreSync readiness synchronization completed");
         }
@@ -385,6 +385,40 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
         {
             _syncSemaphore.Release();
         }
+    }
+
+    /// <summary>
+    /// One run, recorded in <see cref="DeviceSyncStatus"/> on a host that registers it (the MAUI
+    /// apps), for the learner signed in when it started. Failures still reach the caller.
+    /// </summary>
+    private async Task SynchronizeRecordedAsync(CancellationToken cancellationToken)
+    {
+        var status = _serviceProvider.GetService<DeviceSyncStatus>();
+        var owner = status is null
+            ? null
+            : _serviceProvider.GetService<IPreferencesService>()?.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+        if (status is null || string.IsNullOrWhiteSpace(owner))
+        {
+            await SynchronizeCoreAsync(cancellationToken);
+            return;
+        }
+        status.Started(owner);
+        try
+        {
+            await SynchronizeCoreAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            status.Abandoned(owner);
+            throw;
+        }
+        catch
+        {
+            var offline = _serviceProvider.GetService<IConnectivityService>()?.IsInternetAvailable == false;
+            status.Finished(owner, offline ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed);
+            throw;
+        }
+        status.Finished(owner, DeviceSyncOutcome.Confirmed);
     }
 
     private async Task SynchronizeCoreAsync(CancellationToken cancellationToken)

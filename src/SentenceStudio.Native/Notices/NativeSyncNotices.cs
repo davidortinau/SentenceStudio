@@ -1,4 +1,5 @@
 using SentenceStudio.Native;
+using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Notices;
 
@@ -34,9 +35,8 @@ public sealed class NativeSyncNotices : IDisposable
         {
             if (status.FailedAttempts >= AnnounceAfterFailedAttempts)
                 _center.Raise(owner, WaitingKey, NativeNoticeKind.Sync, NativeNoticeSeverity.Warning,
-                    "NativeNotice_SyncWaitingTitle",
-                    status.LastOutcome == NativeSyncOutcome.Offline
-                        ? "NativeNotice_SyncWaitingOffline" : "NativeNotice_SyncWaitingServer",
+                    SyncNoticeText.WaitingTitle,
+                    SyncNoticeText.WaitingBody(offline: status.LastOutcome == NativeSyncOutcome.Offline),
                     actions: [NativeNoticeAction.SyncNow]);
             return;
         }
@@ -46,6 +46,6 @@ public sealed class NativeSyncNotices : IDisposable
         // so the stored notice is over even though this run saw no outcome.
         if (!status.Syncing
             && (status.LastOutcome == NativeSyncOutcome.Confirmed || !status.HasPendingWrites))
-            _center.Resolve(owner, WaitingKey, "NativeNotice_SyncedTitle", "NativeNotice_SyncedBody");
+            _center.Resolve(owner, WaitingKey, SyncNoticeText.SyncedTitle, SyncNoticeText.SyncedBody);
     }
 }

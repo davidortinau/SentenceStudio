@@ -17,6 +17,7 @@ public static class BlazorUIServiceExtensions
         services.AddScoped<BlazorLocalizationService>();
         services.AddScoped<DisplayCultureApplier>();
         services.AddScoped<LearnerDeviceSettings>();
+        services.AddScoped<DeviceSyncNow>();
         services.AddSingleton<BlazorNavigationService>();
         services.AddScoped<NavigationMemoryService>();
         // One shared coach workspace per circuit. Scoped (not singleton) so two learners on the
