@@ -30,6 +30,7 @@ internal sealed partial class AppController
         if (ShellOwner is not { } owner)
         {
             _languageSettings?.Close();
+            _languageVoices?.Close();
             return;
         }
         if (_languageSettings is null)
