@@ -45,6 +45,13 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
 3. **Library row actions on both (M each).** Delete and Study This on Resources and Vocabulary
    rows; Skills search, archive view, Archive/Restore (iOS `ResourcesListComponent.cs:320-336`,
    `VocabularyListComponent.cs:420`, `SkillsComponents.cs:28-75`; backport B82).
+   **Web/MAUI done** (branches `parity-web-1`, `parity-web-5`): Skills (search, archive,
+   Archive/Restore, Delete), Resources Delete, then Study on Resources and Vocabulary rows and
+   Delete on Vocabulary rows. Study opens Study at `/?study=<ids>` (`StudyThisLink`); the page
+   reads it once in the live circuit, chooses those of the resources Self study offers (the skill
+   stays; none offered clears the resources, as iOS does), puts Self study in use and takes the
+   query off the address. Checked: `LibraryRowStudyAndDeleteTests` (two owners), three
+   `StudyBoardTests`, Chromium on a session stack in English and Korean at 1280 and 390 px.
 4. **Reading redesign.** Android M (presenter state is shared; drawing only); web/MAUI L (move
    the parser from `src/SentenceStudio.Native/Activities/Reading/` first).
 5. **Study page redesign on both (L each).** iOS `StudyBoardComponent.cs` and
@@ -71,8 +78,9 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
      - from 700 px wide the focus column sits beside the Activities card.
 
      Removed: Today's Insight, the plan and progress cards, the vocabulary stats, Numbers
-     mastery, the greeting and the `DashboardMode` preference. Refresh is removed on the web
-     only; the MAUI apps keep it until item 8's Sync now.
+     mastery, the greeting and the `DashboardMode` preference. Refresh is removed on the web;
+     the MAUI apps lost it too once Settings had Sync now (`parity-web-5`).
+   - History is on Study's toolbar, as on iOS (`parity-web-5`): it opens `/activity-log`.
    - The styles are in `SentenceStudio.UI/wwwroot/css/app.css`, because neither host links the
      scoped-CSS bundle.
    - Checked:
@@ -84,8 +92,29 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
 7. **Android tablet and foldable layouts (L).** Library split view, Study in two halves, Reading
    side panel; check the Compose binding's WindowManager support first.
 8. **Later:** Sam's sync notices on Android (M; `NativeNoticeCenter`), MAUI Sync now and pending
-   notice (M), Android error look and on-phone app log (M), old automation IDs and the TalkBack
+   notice (M, **done** on `parity-web-5`, see below), Android error look and on-phone app log (M), old automation IDs and the TalkBack
    disabled state (S each), web/MAUI Conversation voice mode (L).
+
+### MAUI Sync now and the sync notice (done, branch `parity-web-5`)
+
+- `DeviceSyncStatus` (Shared) is registered only by the MAUI apps (`SentenceStudioAppBuilder`,
+  not in the migration-validation mode); `SyncService` records each run in it for the learner
+  signed in when it started (offline from `IConnectivityService`). The web registers none, so
+  its Settings and layout show nothing.
+- Settings has a Sync now card (`DeviceSyncSettings`, `settings-sync-now`): one
+  `IRemoteSyncCompletion` run through `DeviceSyncNow` (one at a time, a second caller joins),
+  the line under it from `SyncNowText` (Syncing, why it failed, Last synced). After a confirmed
+  one `LearnerDeviceSettings.ApplyAsync` runs and the per-language cards are read again.
+- `DeviceSyncNotice` under the header: "Changes waiting to sync" with the offline or server
+  reason, Sync now and Close, until a sync confirms. The MAUI apps have no background retry, so
+  the first failure is said (the native heads wait for the fourth). It cannot tell whether
+  anything is actually waiting: MAUI keeps no pending-writes flag.
+- The words are shared (`SyncNowText`, `SyncNoticeText`); `NativeSyncNowText` and
+  `NativeSyncNotices` forward to them.
+- Checked: `DeviceSyncNowTests` (UI, a fake MAUI sync), `DeviceSyncStatusTests` (Unit, with the
+  real `SyncService`). The MacCatalyst head compiles only with `-p:ValidateSceneManifest=false`:
+  under the 27.x SDK it stops at MT7199 (no `UIApplicationSceneManifest`), which is older than
+  this work. No MAUI app was run.
 
 ## Open checks
 
