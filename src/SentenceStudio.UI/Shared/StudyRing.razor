@@ -5,9 +5,13 @@
       data-fraction="@Fraction.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">
     <svg viewBox="0 0 36 36" width="@Size" height="@Size" focusable="false">
         <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--bs-border-color)" stroke-width="3" />
-        <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--bs-success)" stroke-width="3"
-                stroke-linecap="round" pathLength="100"
-                stroke-dasharray="@($"{Percent} 100")" transform="rotate(-90 18 18)" />
+        @* A round cap on an empty arc would still draw a dot. *@
+        @if (Fraction > 0)
+        {
+            <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--bs-success)" stroke-width="3"
+                    stroke-linecap="round" pathLength="100"
+                    stroke-dasharray="@($"{Percent} 100")" transform="rotate(-90 18 18)" />
+        }
     </svg>
     <span class="study-ring-text">@Text</span>
 </span>

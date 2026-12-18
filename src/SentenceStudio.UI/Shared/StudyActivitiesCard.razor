@@ -46,10 +46,11 @@
             <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@LaunchError
         </div>
     }
+    @{ var marks = Marks; }
     <ul class="study-tiles list-unstyled mb-0">
-        @foreach (var tile in StudyBoardRules.Visible(Filter, Focus, Marks.Keys))
+        @foreach (var tile in StudyBoardRules.Visible(Filter, Focus, marks.Keys))
         {
-            Marks.TryGetValue(tile.Route, out var mark);
+            marks.TryGetValue(tile.Route, out var mark);
             var available = StudyBoardRules.IsAvailable(tile, Focus, mark is not null, PlanHasContent, SelfStudyHasChoice);
             var name = Localize[tile.LabelKey];
             var route = tile.Route;
