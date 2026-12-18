@@ -5,6 +5,28 @@ read-only audits of `main` at `3fb95e5a` (2026-12-17). Sizes: S under a day, M 1
 Nothing here was run; each item names where to start. Decisions are in Squad state
 ("Parity decisions", 2026-12-17).
 
+## Status (2026-12-18, 3:00 AM CST)
+
+Every item below is done on the integration branch `parity-2026-12` (not pushed), except
+web/MAUI Conversation voice, which is held (see below). Both code reviews of the combined change
+(web/shared, native) found no high-severity bugs; their findings are fixed (`parity-fix-web`,
+`parity-fix-native`). Full run on the merged branch: Native 2215, iOS 500, Android 579, UI 3045,
+Unit 2731, WebApp 134, AppLib 237, all exit 0; Release WebApp and AppLib within the warning
+baseline; code rules and feature map current; iOS simulator and Android Debug builds pass.
+
+Held for the Captain:
+- `parity-web-6`: web/MAUI Conversation voice mode, built and run with real speech, not merged:
+  on 2026-11-06 the Captain kept voice native-only (`9a9c347f`). Merge or drop.
+- `parity-api-1`: account deletion removes every owned row in one transaction
+  (`docs/account-deletion.md`). Not merged: it changes production deletion. Decide: it also
+  deletes other learners' rows that point at the deleted learner's words; access tokens stay
+  valid up to 24 hours after deletion; production already holds orphaned rows from earlier
+  deletions.
+
+Not run anywhere: the MAUI apps (the MAUI Mac Catalyst head only builds with
+`-p:ValidateSceneManifest=false`, MT7199, which predates this work), a real Android tablet,
+TalkBack and VoiceOver speech, Reading audio (session stacks have no speech).
+
 ## Decisions (Captain, 2026-12-17)
 
 - The web/MAUI Study page follows the iOS redesign, and drops Today's Insight, Struggling with,
@@ -185,7 +207,7 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
    automation IDs and the TalkBack disabled state (S each, **done** on `parity-android-6` but
    the Vocabulary IDs, which changed with the Vocabulary layout on `parity-android-5`, and a disabled row is
    read as its choice plus "Unavailable", not as a disabled control), web/MAUI Conversation voice
-   mode (L).
+   mode (L; built on `parity-web-6` but held: the Captain kept voice native-only on 2026-11-06).
 
 ### Android notices, IDs, disabled segments, error look and app log (branch `parity-android-6`)
 
