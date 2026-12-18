@@ -57,6 +57,72 @@ internal sealed partial class AndroidSliceShell
         viewport.Add(StudyActivitiesCard(palette, Modifier.FillMaxWidth()));
     }
 
+    /// <summary>The app bar above the board (Material small top app bar), which the halves start under.</summary>
+    private const double StudyAppBarHeightDp = 64;
+
+    /// <summary>
+    /// Study in two halves (iOS DashboardSections.Halves): on a partly folded foldable the header
+    /// and the focus column are on the first side of the hinge and the Activities card on the
+    /// other, each scrolling on its own; beside each other held as a book, one above the other
+    /// on a tabletop. <paramref name="first"/> is the page's scrolled column (its notices are
+    /// already in it); null when the board stays whole.
+    /// </summary>
+    private ComposableNode? StudyHalves(Column first, AndroidVisualPalette palette)
+    {
+        if (!NativeAdaptiveLayout.StudyInHalves(WindowPosture, Dashboard.IsNewUser && !_preview)
+            || ContentFoldSplit(StudyAppBarHeightDp) is not { } split)
+            return null;
+        var book = split.Axis == NativeHingeOrientation.Vertical;
+        var box = ContentBoxDp;
+        var firstWidth = book ? split.FirstDp : box.Width;
+        var secondWidth = book ? box.Width - split.FirstDp - split.GapDp : box.Width;
+        first.Add(StudyHeader(palette, firstWidth));
+        var focus = new Column(Arrangement.SpacedBy(12))
+        {
+            Modifier.FillMaxWidth().TestTag(StudyPrefix + ".focus"),
+        };
+        foreach (var part in StudyFocusColumn(palette))
+            focus.Add(part);
+        first.Add(focus);
+        var firstHalf = new Column
+        {
+            (book ? Modifier.Width((int)Math.Round(split.FirstDp)).FillMaxHeight()
+                : Modifier.FillMaxWidth().Height((int)Math.Round(split.FirstDp)))
+                .TestTag(StudyPrefix + ".half.first"),
+            first,
+        };
+        var secondHalf = new Composed(composer =>
+        {
+            var scroll = composer.Remember(() => new AndroidX.Compose.ScrollState());
+            return new Column(Arrangement.SpacedBy(8))
+            {
+                Modifier.FillMaxSize().VerticalScroll(scroll)
+                    .Padding(start: AndroidVisualTheme.PagePadding, top: 16,
+                        end: AndroidVisualTheme.PagePadding, bottom: SamFloatingBottomRoom(16))
+                    .TestTag(StudyPrefix + ".half.second"),
+                StudyActivitiesCard(palette, Modifier.FillMaxWidth(), secondWidth),
+            };
+        });
+        var gap = (int)Math.Round(split.GapDp);
+        if (book)
+            return new Row
+            {
+                Modifier.FillMaxWidth().Weight(1f).TestTag(StudyPrefix + ".halves"),
+                firstHalf,
+                gap >= 1 ? new Spacer(Modifier.Width(gap).FillMaxHeight())
+                    : new VerticalDivider { Color = palette.Border },
+                new Box { Modifier.Weight(1f).FillMaxHeight(), secondHalf },
+            };
+        return new Column
+        {
+            Modifier.FillMaxWidth().Weight(1f).TestTag(StudyPrefix + ".halves"),
+            firstHalf,
+            gap >= 1 ? new Spacer(Modifier.Height(gap).FillMaxWidth())
+                : new HorizontalDivider { Color = palette.Border },
+            new Box { Modifier.Weight(1f).FillMaxWidth(), secondHalf },
+        };
+    }
+
     // ---- Header -------------------------------------------------------------------------------
 
     /// <summary>
@@ -64,7 +130,7 @@ internal sealed partial class AndroidSliceShell
     /// beside the language where the row is wide enough at the current text size, under it
     /// where narrower, so its words keep a line.
     /// </summary>
-    private ComposableNode StudyHeader(AndroidVisualPalette palette)
+    private ComposableNode StudyHeader(AndroidVisualPalette palette, double? width = null)
     {
         var state = Dashboard;
         var left = new Column(Arrangement.SpacedBy(2))
@@ -81,7 +147,7 @@ internal sealed partial class AndroidSliceShell
                 palette, StudyPrefix + ".summary"));
         }
         var pill = StudyTodayPill(state, palette);
-        if (NativeAdaptiveLayout.StudyHeaderStacked(WindowWidthDp, WindowFontScale))
+        if (NativeAdaptiveLayout.StudyHeaderStacked(width ?? WindowWidthDp, WindowFontScale))
         {
             left.Modifier = Modifier.FillMaxWidth();
             var column = new Column(Arrangement.SpacedBy(8))
@@ -579,7 +645,8 @@ internal sealed partial class AndroidSliceShell
     /// The 15 tiles in their fixed order, today's plan steps marked, the plan's minutes left and
     /// the filter. <paramref name="modifier"/> places the card (beside the focus column or below).
     /// </summary>
-    private ComposableNode StudyActivitiesCard(AndroidVisualPalette palette, Modifier modifier)
+    private ComposableNode StudyActivitiesCard(AndroidVisualPalette palette, Modifier modifier,
+        double? aloneWidth = null)
     {
         const string key = StudyPrefix + ".activities";
         var state = Dashboard;
@@ -611,7 +678,10 @@ internal sealed partial class AndroidSliceShell
         var guidedContent = state.Phase == NativePhase.Ready
             ? NativeStudyBoard.GuidedContent(state.Cards) : NativeGuidedContent.None;
         var tiles = NativeStudyBoard.Visible(_studyFilter, focus, marks);
-        var columns = NativeAdaptiveLayout.StudyTileColumns(WindowWidthDp, WindowFontScale);
+        // Alone across one of a foldable's halves, or beside the focus column on a wide window.
+        var columns = aloneWidth is { } alone
+            ? NativeAdaptiveLayout.StudyTileColumns(alone, WindowFontScale, besideFocus: false)
+            : NativeAdaptiveLayout.StudyTileColumns(WindowWidthDp, WindowFontScale);
         var grid = new Column(Arrangement.SpacedBy(8))
         {
             Modifier.FillMaxWidth().TestTag(key + ".grid"),

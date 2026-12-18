@@ -331,13 +331,16 @@ internal sealed partial class AndroidSliceShell
                 automationId: "native.dashboard.sync.caption"));
         // The Study board (iOS StudyBoardComponent): header, focus column and the Activities
         // card. A plan that is loading, empty or failed shows in the Guided card.
-        AddStudyBoard(viewport, palette);
+        // A foldable partly folded draws the board in two halves (StudyHalves).
+        var halves = StudyHalves(viewport, palette);
+        if (halves is null)
+            AddStudyBoard(viewport, palette);
 
         var page = new Column
         {
             Modifier.FillMaxSize().TestTag("native.dashboard.screen"),
             DashboardAppBar(palette),
-            viewport,
+            halves ?? viewport,
         };
         if (_chooseSelector.Value != (int)ChooseSelector.None && CanChooseSelfStudy)
             page.Add(RenderChooseSelector(palette));

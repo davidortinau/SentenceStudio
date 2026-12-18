@@ -207,8 +207,10 @@ internal sealed partial class AndroidSliceShell
             var sideScroll = composer.Remember(() => new ComposeScrollState());
             var sheetScroll = composer.Remember(() => new ComposeScrollState());
             var width = WindowWidthDp;
-            var wide = AndroidReadingLayout.IsSideBySide(width, WindowHeightDp,
-                activity.Resources?.Configuration?.SmallestScreenWidthDp ?? 0);
+            // A partly folded foldable: the text on one side of the hinge, the panel on the other.
+            var fold = NativeAdaptiveLayout.ReadingSplitsAtHinge(WindowPosture)
+                ? ContentFoldSplit(ReadingAppBarHeightDp) : null;
+            var wide = fold is not null || AndroidReadingLayout.IsSideBySide(width, WindowHeightDp, SmallestWidthDp);
             var notice = MessageBanners(state.Notice, palette, NativeReadingAccess.Notice);
             var rows = AndroidReadingLayout.Rows(state, notice is not null);
             var density = activity.Resources?.DisplayMetrics?.Density ?? 1f;
@@ -242,10 +244,15 @@ internal sealed partial class AndroidSliceShell
             };
             var column = new Box
             {
-                wide ? Modifier.FillMaxHeight().Weight(1f) : Modifier.FillMaxWidth().Weight(1f),
+                fold is { Axis: NativeHingeOrientation.Vertical } book
+                    ? Modifier.Width((int)Math.Round(book.FirstDp)).FillMaxHeight()
+                    : fold is { } tabletop ? Modifier.FillMaxWidth().Height((int)Math.Round(tabletop.FirstDp))
+                    : wide ? Modifier.FillMaxHeight().Weight(1f) : Modifier.FillMaxWidth().Weight(1f),
                 text,
                 ReadingPlayer(state, palette, wide, collapsed, gutter),
             };
+            if (fold is { } split)
+                return ReadingFoldPanes(split, column, state, palette, sideScroll);
             if (wide)
                 return new Row
                 {
@@ -267,6 +274,38 @@ internal sealed partial class AndroidSliceShell
             }
             return page;
         });
+
+    /// <summary>The Reading page's app bar (Material small top app bar), which the text starts under.</summary>
+    private const double ReadingAppBarHeightDp = 64;
+
+    /// <summary>
+    /// The text on the first side of a partly folded hinge and the word panel on the other:
+    /// beside it held as a book, under it on a tabletop. Nothing is drawn across the fold.
+    /// </summary>
+    private ComposableNode ReadingFoldPanes(NativeFoldSplit split, ComposableNode text,
+        NativeReadingState state, AndroidVisualPalette palette, ComposeScrollState panelScroll)
+    {
+        var gap = (int)Math.Round(split.GapDp);
+        if (split.Axis == NativeHingeOrientation.Vertical)
+            return new Row
+            {
+                Modifier.FillMaxWidth().Weight(1f).TestTag(NativeReadingAccess.Screen),
+                text,
+                gap >= 1 ? new Spacer(Modifier.Width(gap).FillMaxHeight())
+                    : new VerticalDivider { Color = palette.Border },
+                ReadingSidePanel(state, palette, panelScroll, 0,
+                    Modifier.Weight(1f).FillMaxHeight().Padding(start: AndroidVisualTheme.PagePadding)),
+            };
+        return new Column
+        {
+            Modifier.FillMaxWidth().Weight(1f).TestTag(NativeReadingAccess.Screen),
+            text,
+            gap >= 1 ? new Spacer(Modifier.Height(gap).FillMaxWidth())
+                : new HorizontalDivider { Color = palette.Border },
+            ReadingSidePanel(state, palette, panelScroll, 0,
+                Modifier.Weight(1f).FillMaxWidth().Padding(start: AndroidVisualTheme.PagePadding)),
+        };
+    }
 
     private async Task FollowReadingRowAsync(LazyListState list, int row, int offset,
         CancellationToken cancellationToken)

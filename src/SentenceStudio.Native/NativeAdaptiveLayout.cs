@@ -75,9 +75,16 @@ public static class NativeAdaptiveLayout
     /// The Study page's activity tiles per row: five where the card is beside the focus column,
     /// fewer on narrow widths and at large text sizes (two to five), as on iOS.
     /// </summary>
-    public static int StudyTileColumns(double width, double textScale)
+    public static int StudyTileColumns(double width, double textScale) =>
+        StudyTileColumns(width, textScale, StudyBoardSideBySide(width));
+
+    /// <summary>
+    /// The tiles per row in a card <paramref name="besideFocus"/> or alone across
+    /// <paramref name="width"/> (one of a foldable's two halves).
+    /// </summary>
+    public static int StudyTileColumns(double width, double textScale, bool besideFocus)
     {
-        var available = StudyBoardSideBySide(width)
+        var available = besideFocus
             ? width - StudyFocusColumnWidth - 80
             : width - 64;
         var tileWidth = 104 * TextScale(textScale);
