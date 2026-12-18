@@ -48,16 +48,17 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>
     /// An editor is up: Save or Cancel decides how it closes, so the tab bar hides (iOS
-    /// HasLibraryEditor). A browse page (a list, History, Profile, the import pages) keeps it.
+    /// HasLibraryEditor). A browse page (a list, History, Profile, the import pages) keeps it, and
+    /// so does an editor beside the Library list (iOS departure 74).
     /// </summary>
-    private bool HasPageEditor => IsResourceFormOpen || MorePage switch
+    private bool HasPageEditor => !IsLibrarySplitShown && (IsResourceFormOpen || MorePage switch
     {
         MoreScreen.Skills => _skills?.IsFormOpen == true,
         MoreScreen.Vocabulary => _vocabulary?.IsFormOpen == true,
         MoreScreen.ImportContent => IsImportWordOpen,
         MoreScreen.YouTubeImport => IsYouTubeChannelOpen,
         _ => false,
-    };
+    });
 
     private bool ShowsBottomTabs =>
         IsTabDestination && !HasPageEditor && (_preview || HasDashboardOwner(Auth.UserId));

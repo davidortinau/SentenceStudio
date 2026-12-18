@@ -25,16 +25,29 @@ internal sealed partial class AndroidSliceShell
 
     private (byte[] Source, Bitmap? Bitmap) _vocabularyPhoto;
 
-    private ComposableNode RenderVocabulary(AndroidVisualPalette palette)
+    private ComposableNode RenderVocabulary(AndroidVisualPalette palette) =>
+        VocabularyDetail(palette) ?? VocabularyList(palette);
+
+    /// <summary>
+    /// What opens above the list: Recent lookups, the word editor, or the duplicate page (as on
+    /// iOS; Back returns to the list). Beside the list in the Library split view; null when none is open.
+    /// </summary>
+    private ComposableNode? VocabularyDetail(AndroidVisualPalette palette)
     {
         var vocabulary = _vocabulary;
         if (IsRecentLookupsShown)
             return RecentLookupsPage(palette);
         if (vocabulary is { IsFormOpen: true })
             return VocabularyWordPage(vocabulary, palette);
-        // The duplicate page over the list (as on iOS); Back returns to the list.
         if (vocabulary?.DuplicatePanel is { } duplicates)
             return VocabularyDuplicatesPage(vocabulary, duplicates, palette);
+        return null;
+    }
+
+    /// <summary>The word list with its filter sheet and the dialogs it asks with.</summary>
+    private ComposableNode VocabularyList(AndroidVisualPalette palette)
+    {
+        var vocabulary = _vocabulary;
         var page = VocabularyListPage(vocabulary, palette);
         if (vocabulary is { IsPhoneFilterPresented: true })
             return new Box { Modifier.FillMaxSize(), page, VocabularyFilterSheet(vocabulary, palette) };
@@ -165,7 +178,7 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode VocabularyListPage(VocabularyBrowser? vocabulary, AndroidVisualPalette palette)
     {
         var state = vocabulary?.ListState;
-        var wide = WindowWidthDp >= 768;
+        var wide = NativeAdaptiveLayout.VocabularyWide(LibraryPageWidthDp);
         var selecting = state is { Selecting: true };
         // Select mode (docs/known-words-plan.md, source bulk edit): the bar counts the chosen
         // words and holds only the status menu, Select All and Done.
@@ -320,7 +333,7 @@ internal sealed partial class AndroidSliceShell
                         top.Add(row.Content());
                     page.Add(top);
                 }
-                var columns = WindowWidthDp < 992 ? 2 : 3;
+                var columns = LibraryPageWidthDp < 992 ? 2 : 3;
                 page.Add(new LazyVerticalGrid<NativeVocabularyEntry>(GridCells.Fixed(columns),
                     state.FilteredWords.ToArray(), word => VocabularyCard(word, vocabulary!, state, palette))
                 {

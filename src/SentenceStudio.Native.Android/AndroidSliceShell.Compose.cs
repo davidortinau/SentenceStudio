@@ -24,6 +24,7 @@ internal sealed partial class AndroidSliceShell
         _quizScroll = composer.Remember(() => new ComposeScrollState());
         _detailsScroll = composer.Remember(() => new ComposeScrollState());
         RememberSam(composer);
+        CollectWindowFold(composer);
         var onboardingKey = Destination == NativeDestination.Onboarding
             ? _onboardingStep + 1 : 0;
         composer.Effect(onboardingKey, async cancellationToken =>
@@ -105,6 +106,7 @@ internal sealed partial class AndroidSliceShell
         _screenHeaderBar = null;
         var screen = Destination switch
         {
+            _ when IsLibrarySplitShown => RenderLibrarySplit(composer, palette),
             NativeDestination.Dashboard or NativeDestination.TodaysPlan
                 when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette)),
             // A word Sam listed, opened above a running quiz or activity (IsRunOpen).
