@@ -137,10 +137,12 @@ public sealed class AndroidLibraryRowActionsContractTests
         var study = Head("AndroidSliceShell.StudyThis.cs");
         Assert.Contains("_studyDestination = NativeDestination.Dashboard;", study);
         Assert.Contains("SelectTabNow(ShellTab.Study)", study);
-        Assert.Contains("dashboard.SetMode(NativeDashboardMode.ChooseOwn)", study);
-        Assert.Contains("await dashboard.LoadChooseOwnAsync(cancellationToken)", study);
-        Assert.Contains("chooseOwn.Resources.Any(option => option.Id == id)", study);
-        Assert.Contains("dashboard.SelectChooseOwn(offered, chooseOwn.SelectedSkillId)", study);
+        // The shared rule (NativeDashboardPresenter.StudyThisAsync): nothing offered keeps the
+        // choice and focus, and the board says why.
+        Assert.Contains("await dashboard.StudyThisAsync(ids, cancellationToken)", study);
+        Assert.Contains("outcome == NativeStudyThisOutcome.NotOffered", study);
+        Assert.Contains("_studyLaunchErrorKey = \"Study_StudyThisNotOffered\"", study);
+        Assert.DoesNotContain("SelectChooseOwn(", study);
         // The selection runs after the tab switch's own reload (one queue).
         Assert.True(study.IndexOf("SelectTabNow(", StringComparison.Ordinal)
             < study.IndexOf("Execute(async", StringComparison.Ordinal));

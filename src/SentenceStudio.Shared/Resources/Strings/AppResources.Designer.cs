@@ -16465,6 +16465,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to That is in a language you are not studying now, so your Self study choice was kept..
+        /// </summary>
+        internal static string Study_StudyThisNotOffered {
+            get {
+                return ResourceManager.GetString("Study_StudyThisNotOffered", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Switch language.
         /// </summary>
         internal static string Study_SwitchLanguage {

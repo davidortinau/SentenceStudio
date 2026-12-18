@@ -31,7 +31,7 @@ namespace SentenceStudio.WebApp.Platform;
 ///   claim on the auth cookie is the source of truth; <c>is_onboarded</c> has no
 ///   readers anywhere in the codebase.
 /// * Learner settings (<see cref="IsLearnerSetting"/>: the vocabulary quiz, speech voice,
-///   dashboard mode, diary editor and reading activity keys) are stored under the owner's profile id in the same JSON file. With no
+///   diary editor and reading activity keys) are stored under the owner's profile id in the same JSON file. With no
 ///   owner they read the default and write nothing.
 /// * Other keys continue to use the in-memory dict / persistent JSON file
 ///   (these are app-wide, not per-user).

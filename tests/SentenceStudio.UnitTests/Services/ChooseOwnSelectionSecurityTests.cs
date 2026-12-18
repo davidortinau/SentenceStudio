@@ -34,6 +34,16 @@ public sealed class ChooseOwnSelectionSecurityTests
     }
 
     [Fact]
+    public void StudyThisResources_KeepsTheOfferedInOrder_AndIsEmptyWhenNoneIsOffered()
+    {
+        ChooseOwnSelectionPreferences.StudyThisResources(
+                ["b", "x", "a", "b", " "], ["a", "b", "c"])
+            .Should().Equal("b", "a");
+        ChooseOwnSelectionPreferences.StudyThisResources(["spanish-1"], ["korean-1"])
+            .Should().BeEmpty("a resource in another language leaves the choice alone");
+    }
+
+    [Fact]
     public void EmptyProfile_PerformsNoPreferenceReadOrWrite()
     {
         var preferences = new RecordingPreferences();

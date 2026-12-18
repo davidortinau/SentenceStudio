@@ -138,6 +138,20 @@ public sealed class NativeChooseOwnActivitiesContractTests
         Assert.Contains(call, page);
     }
 
+    [Fact]
+    public void StudyThis_WithNothingOffered_KeepsTheChoiceAndFocus_AndSaysWhy()
+    {
+        var controller = Source("App/AppController.ChooseOwn.cs");
+        var start = controller.IndexOf("internal void StudyResources(", StringComparison.Ordinal);
+        var body = controller[start..controller.IndexOf("internal void LaunchChooseOwnActivity", start, StringComparison.Ordinal)];
+
+        Assert.Contains("await dashboard.StudyThisAsync(resourceIds, _lifetime.Token)", body);
+        Assert.Contains("outcome == NativeStudyThisOutcome.NotOffered", body);
+        Assert.Contains("GuidedLaunchErrorKey = \"Study_StudyThisNotOffered\"", body);
+        Assert.DoesNotContain("SetMode(", body);
+        Assert.DoesNotContain("SelectChooseOwn(", body);
+    }
+
     // Source IsSamReviewBlockedByScreen: Sam cannot start a review or an activity over the log.
     [Theory]
     [InlineData("OnSamVocabularyReview")]

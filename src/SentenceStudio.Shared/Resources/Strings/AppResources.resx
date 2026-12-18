@@ -8532,6 +8532,9 @@ For example: {0} ...</value>
   <data name="Study_LaunchUnavailable" xml:space="preserve">
     <value>This activity could not be started. Try again.</value>
   </data>
+  <data name="Study_StudyThisNotOffered" xml:space="preserve">
+    <value>That is in a language you are not studying now, so your Self study choice was kept.</value>
+  </data>
   <data name="Study_CountsUnavailable" xml:space="preserve">
     <value>Word counts could not be loaded.</value>
   </data>

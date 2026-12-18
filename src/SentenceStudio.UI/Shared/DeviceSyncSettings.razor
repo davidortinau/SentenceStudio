@@ -28,13 +28,13 @@
 }
 
 @code {
-    // The last Sync now from this row that failed, and the learner it was for.
-    private string? failureKey;
+    // The last Sync now from this row that failed (why and when), and the learner it was for.
+    private SyncNowFailure? failure;
     private string? failureOwner;
 
     private string? Caption => SyncNow.Status is not { } status ? null
         : SyncNowText.Caption(SyncNow.IsRunning,
-            string.Equals(failureOwner, SyncNow.Owner, StringComparison.Ordinal) ? failureKey : null,
+            string.Equals(failureOwner, SyncNow.Owner, StringComparison.Ordinal) ? failure : null,
             status.For(SyncNow.Owner).LastConfirmedAt, DateTimeOffset.Now, TimeZoneInfo.Local, key => Localize[key]);
 
     protected override void OnInitialized()
@@ -51,10 +51,10 @@
     {
         if (SyncNow.IsRunning)
             return;
-        failureKey = null;
+        failure = null;
         var owner = SyncNow.Owner;
         var failed = await SyncNow.RunAsync();
-        failureKey = failed;
+        failure = failed is null ? null : new SyncNowFailure(failed, DateTimeOffset.UtcNow);
         failureOwner = owner;
     }
 

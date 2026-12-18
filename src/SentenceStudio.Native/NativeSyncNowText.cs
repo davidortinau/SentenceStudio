@@ -18,8 +18,12 @@ public static class NativeSyncNowText
             ? null
             : SyncNowText.FailureKey(offline: outcome == NativeSyncOutcome.Offline);
 
+    /// <summary>The failure kept under the row, stamped with when it ended; null when confirmed.</summary>
+    public static SyncNowFailure? Failure(NativeSyncOutcome outcome, DateTimeOffset at) =>
+        FailureKey(outcome) is { } key ? new SyncNowFailure(key, at) : null;
+
     /// <inheritdoc cref="SyncNowText.Caption"/>
-    public static string? Caption(bool busy, string? failureKey, DateTimeOffset? lastConfirmedAt,
+    public static string? Caption(bool busy, SyncNowFailure? failure, DateTimeOffset? lastConfirmedAt,
         DateTimeOffset now, TimeZoneInfo zone, Func<string, string> text) =>
-        SyncNowText.Caption(busy, failureKey, lastConfirmedAt, now, zone, text);
+        SyncNowText.Caption(busy, failure, lastConfirmedAt, now, zone, text);
 }
