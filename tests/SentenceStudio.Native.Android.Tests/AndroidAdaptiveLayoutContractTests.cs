@@ -14,7 +14,7 @@ public sealed class AndroidAdaptiveLayoutContractTests
     {
         var window = Source("AndroidSliceShell.Window.cs");
         Assert.Contains("composer.CollectWindowLayoutInfo(activity).Value", window);
-        Assert.Contains("feature is not IFoldingFeature folding", window);
+        Assert.Contains("feature.JavaCast<IFoldingFeature>()", window);
         Assert.Contains("FoldingFeatureState.HalfOpened", window);
         Assert.Contains("FoldingFeatureOrientation.Vertical", window);
         var build = SourceSlice.Between(Source("AndroidSliceShell.Compose.cs"),
@@ -75,6 +75,14 @@ public sealed class AndroidAdaptiveLayoutContractTests
         // A resource row beside the form replaces it through the coordinator.
         Assert.Contains("Clickable(() => OpenResourceRow(resources, resource.Id))",
             Source("AndroidSliceShell.Resources.Compose.cs"));
+        // Resources takes the Library list's place, so it has a way back to it.
+        var resources = Source("AndroidSliceShell.Resources.Compose.cs");
+        Assert.Contains("Modifier.TestTag(\"native.resources.back\")", resources);
+        Assert.Contains("appBar.NavigationIcon = back;", resources);
+        // Recent lookups is an icon, so the Vocabulary title fits a 380 dp column and a phone.
+        var lookups = Source("AndroidSliceShell.Lookups.Compose.cs");
+        Assert.Contains("new IconButton(OpenRecentLookups, enabled: enabled)", lookups);
+        Assert.DoesNotContain("new TextButton(OpenRecentLookups", lookups);
     }
 
     [Fact]
@@ -82,12 +90,11 @@ public sealed class AndroidAdaptiveLayoutContractTests
     {
         var dashboard = SourceSlice.Between(Source("AndroidSliceShell.Compose.cs"),
             "private ComposableNode RenderDashboard(", "private ComposableNode RenderNewLearner(");
-        Assert.Contains("var halves = StudyHalves(viewport, palette);", dashboard);
-        Assert.Contains("halves ?? viewport,", dashboard);
+        Assert.Contains("var halves = StudyHalves(appBar, viewport, palette);", dashboard);
         var halves = SourceSlice.Between(Source("AndroidSliceShell.StudyBoard.Compose.cs"),
             "private ComposableNode? StudyHalves(", "// ---- Header");
         Assert.Contains("NativeAdaptiveLayout.StudyInHalves(WindowPosture", halves);
-        Assert.Contains("ContentFoldSplit(StudyAppBarHeightDp)", halves);
+        Assert.Contains("ContentFoldSplit() is not { } split", halves);
         Assert.Contains("StudyHeader(palette, firstWidth)", halves);
         Assert.Contains("StudyActivitiesCard(palette, Modifier.FillMaxWidth(), secondWidth)", halves);
         // Each half scrolls on its own.
@@ -95,7 +102,7 @@ public sealed class AndroidAdaptiveLayoutContractTests
 
         var reading = Source("AndroidSliceShell.Reading.Compose.cs");
         Assert.Contains("NativeAdaptiveLayout.ReadingSplitsAtHinge(WindowPosture)", reading);
-        Assert.Contains("return ReadingFoldPanes(split, column, state, palette, sideScroll);", reading);
+        Assert.Contains("return ReadingFoldPanes(split, first, state, palette, sideScroll);", reading);
     }
 
     [Fact]

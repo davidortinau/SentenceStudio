@@ -57,20 +57,18 @@ internal sealed partial class AndroidSliceShell
         viewport.Add(StudyActivitiesCard(palette, Modifier.FillMaxWidth()));
     }
 
-    /// <summary>The app bar above the board (Material small top app bar), which the halves start under.</summary>
-    private const double StudyAppBarHeightDp = 64;
-
     /// <summary>
     /// Study in two halves (iOS DashboardSections.Halves): on a partly folded foldable the header
     /// and the focus column are on the first side of the hinge and the Activities card on the
     /// other, each scrolling on its own; beside each other held as a book, one above the other
-    /// on a tabletop. <paramref name="first"/> is the page's scrolled column (its notices are
-    /// already in it); null when the board stays whole.
+    /// on a tabletop. The app bar heads the first half (iOS: the title is in the first half), so
+    /// the halves start at the content's top. <paramref name="first"/> is the page's scrolled
+    /// column (its notices are already in it); null when the board stays whole.
     /// </summary>
-    private ComposableNode? StudyHalves(Column first, AndroidVisualPalette palette)
+    private ComposableNode? StudyHalves(ComposableNode appBar, Column first, AndroidVisualPalette palette)
     {
         if (!NativeAdaptiveLayout.StudyInHalves(WindowPosture, Dashboard.IsNewUser && !_preview)
-            || ContentFoldSplit(StudyAppBarHeightDp) is not { } split)
+            || ContentFoldSplit() is not { } split)
             return null;
         var book = split.Axis == NativeHingeOrientation.Vertical;
         var box = ContentBoxDp;
@@ -89,6 +87,7 @@ internal sealed partial class AndroidSliceShell
             (book ? Modifier.Width((int)Math.Round(split.FirstDp)).FillMaxHeight()
                 : Modifier.FillMaxWidth().Height((int)Math.Round(split.FirstDp)))
                 .TestTag(StudyPrefix + ".half.first"),
+            appBar,
             first,
         };
         var secondHalf = new Composed(composer =>
@@ -107,7 +106,7 @@ internal sealed partial class AndroidSliceShell
         if (book)
             return new Row
             {
-                Modifier.FillMaxWidth().Weight(1f).TestTag(StudyPrefix + ".halves"),
+                Modifier.FillMaxSize().TestTag(StudyPrefix + ".halves"),
                 firstHalf,
                 gap >= 1 ? new Spacer(Modifier.Width(gap).FillMaxHeight())
                     : new VerticalDivider { Color = palette.Border },

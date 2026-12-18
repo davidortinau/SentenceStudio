@@ -105,16 +105,33 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.Size(24),
             Tint = palette.Text,
         });
+        var appBar = new TopAppBar
+        {
+            Modifier = Modifier.FillMaxWidth().TestTag("native.resources.appbar"),
+            Title = Heading(Localize("Resources_Title"), palette, 20,
+                Modifier.Semantics(semantics => semantics.Heading())),
+            Actions = add,
+        };
+        // In the split view this page replaces the Library list, so it needs a way back to it
+        // (Vocabulary and Skills have theirs).
+        if (formBeside)
+        {
+            var back = new IconButton(onClick: HandleBackAction, enabled: !Busy.Value)
+            {
+                Modifier = Modifier.TestTag("native.resources.back")
+                    .Semantics(semantics => semantics.ContentDescription(Localize("Common_Back"))),
+            };
+            back.Add(new Icon(Icons.AutoMirrored.Default.ArrowBack, Localize("Common_Back"))
+            {
+                Modifier = Modifier.Size(24),
+                Tint = palette.Text,
+            });
+            appBar.NavigationIcon = back;
+        }
         var page = new Column
         {
             Modifier.FillMaxSize().TestTag("native.resources.screen"),
-            new TopAppBar
-            {
-                Modifier = Modifier.FillMaxWidth().TestTag("native.resources.appbar"),
-                Title = Heading(Localize("Resources_Title"), palette, 20,
-                    Modifier.Semantics(semantics => semantics.Heading())),
-                Actions = add,
-            },
+            appBar,
         };
 
         var header = new Column(Arrangement.SpacedBy(10))

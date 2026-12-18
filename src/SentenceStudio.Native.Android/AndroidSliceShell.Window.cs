@@ -1,3 +1,4 @@
+using Android.Runtime;
 using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
 using AndroidX.Window.Layout;
@@ -18,18 +19,37 @@ internal sealed partial class AndroidSliceShell
     private void CollectWindowFold(IComposer composer)
     {
         var info = composer.CollectWindowLayoutInfo(activity).Value;
-        _fold = null;
-        if (info is null)
-            return;
-        foreach (var feature in info.DisplayFeatures)
+        AndroidWindowPosture.Fold? fold = null;
+        foreach (var feature in info?.DisplayFeatures ?? [])
         {
-            if (feature is not IFoldingFeature folding || folding.Bounds is not { } bounds)
+            if (AsFoldingFeature(feature) is not { Bounds: { } bounds } folding)
                 continue;
-            _fold = new AndroidWindowPosture.Fold(
+            fold = new AndroidWindowPosture.Fold(
                 HalfOpened: Equals(folding.State, FoldingFeatureState.HalfOpened),
                 Vertical: Equals(folding.Orientation, FoldingFeatureOrientation.Vertical),
                 bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
             break;
+        }
+        if (fold != _fold)
+            global::Android.Util.Log.Info("SentenceStudio.Native", $"Window fold: {fold?.ToString() ?? "none"}.");
+        _fold = fold;
+    }
+
+    /// <summary>
+    /// The feature as a fold. The binding hands each display feature over as the interface it was
+    /// declared as, so a C# type test misses the Java fold behind it; the Java cast checks the object.
+    /// </summary>
+    private static IFoldingFeature? AsFoldingFeature(IDisplayFeature feature)
+    {
+        if (feature is IFoldingFeature folding)
+            return folding;
+        try
+        {
+            return feature.JavaCast<IFoldingFeature>();
+        }
+        catch (InvalidCastException)
+        {
+            return null;
         }
     }
 
@@ -64,10 +84,10 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>
-    /// Where a page that fills the content box from <paramref name="topDp"/> below its top meets
-    /// a partly folded hinge; null when the window is not partly folded or a side would be too small.
+    /// Where a page that fills the content box meets a partly folded hinge; null when the window
+    /// is not partly folded or a side would be too small.
     /// </summary>
-    private NativeFoldSplit? ContentFoldSplit(double topDp = 0)
+    private NativeFoldSplit? ContentFoldSplit()
     {
         var window = WindowPosture;
         if (!window.IsHalfOpen)
@@ -75,6 +95,6 @@ internal sealed partial class AndroidSliceShell
         var box = ContentBoxDp;
         return window.Hinge == NativeHingeOrientation.Vertical
             ? NativeAdaptiveLayout.HalfSplit(window, box.Left, box.Width)
-            : NativeAdaptiveLayout.HalfSplit(window, box.Top + topDp, box.Height - topDp);
+            : NativeAdaptiveLayout.HalfSplit(window, box.Top, box.Height);
     }
 }
