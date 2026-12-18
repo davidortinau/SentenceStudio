@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
@@ -12,7 +12,7 @@ namespace SentenceStudio.Native;
 public sealed partial class NativeDashboardPresenter
 {
     /// <summary>How many Recent rows the Study screen shows.</summary>
-    public const int RecentShown = 3;
+    public const int RecentShown = StudyBoardRules.RecentShown;
 
     private NativeStudyToday? _studyToday;
     private ImmutableArray<NativeSelfStudyRecent> _recentSelfStudy = [];
@@ -26,18 +26,11 @@ public sealed partial class NativeDashboardPresenter
             return;
         try
         {
-            // The target language's words only, like every other count (TargetLanguageScope).
-            var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken));
-            var changes = await db.VocabularyStageChanges.AsNoTracking()
-                .Where(change => change.UserProfileId == owner && change.ChangedAt >= dayStartUtc
-                    && words.Any(word => word.Id == change.VocabularyWordId && word.UserProfileId == owner))
-                .Select(change => new { change.VocabularyWordId, change.FromStage, change.ToStage, change.ChangedAt })
-                .ToListAsync(cancellationToken);
+            var today = await StudyDayData.ReadTodayAsync(db, owner, dayStartUtc, cancellationToken);
             // The owner may have changed while this read: another owner's counts are never kept.
             if (!TryCurrentUser(out var current) || current != owner)
                 return;
-            _studyToday = Today(changes.Select(change =>
-                (change.VocabularyWordId, change.FromStage, change.ToStage, change.ChangedAt)));
+            _studyToday = new(today.Known, today.MovedUp);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -50,17 +43,12 @@ public sealed partial class NativeDashboardPresenter
         }
         try
         {
-            var language = _targetLanguage ?? string.Empty;
             // More than are shown: the current choice is left out of the list.
-            var rows = await db.SelfStudyRecents.AsNoTracking()
-                .Where(row => row.UserProfileId == owner && row.Language == language)
-                .OrderByDescending(row => row.LastStudiedAt)
-                .Take(RecentShown + 1)
-                .ToListAsync(cancellationToken);
+            var rows = await StudyDayData.ReadRecentAsync(db, owner, _targetLanguage, RecentShown + 1, cancellationToken);
             if (!TryCurrentUser(out var current) || current != owner)
                 return;
             _recentSelfStudy = [.. rows.Select(row => new NativeSelfStudyRecent(
-                row.Id, [.. row.ResourceIdList], row.SkillId, row.LastStudiedAt))];
+                row.Id, row.ResourceIds, row.SkillId, row.LastStudiedAt))];
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -73,25 +61,12 @@ public sealed partial class NativeDashboardPresenter
         }
     }
 
-    /// <summary>
-    /// Today's counts from the day's stage changes: a word counts by where the day took it, from
-    /// its stage before its first change today to its stage after its last.
-    /// </summary>
+    /// <summary>Today's counts from the day's stage changes (<see cref="StudyDayData.Today"/>).</summary>
     public static NativeStudyToday Today(
         IEnumerable<(string WordId, VocabularyStage From, VocabularyStage To, DateTime At)> changes)
     {
-        int known = 0, movedUp = 0;
-        foreach (var word in changes.GroupBy(change => change.WordId, StringComparer.Ordinal))
-        {
-            var ordered = word.OrderBy(change => change.At).ToArray();
-            var start = ordered[0].From;
-            var end = ordered[^1].To;
-            if (end > start)
-                movedUp++;
-            if (end == VocabularyStage.Known && start != VocabularyStage.Known)
-                known++;
-        }
-        return new(known, movedUp);
+        var today = StudyDayData.Today(changes);
+        return new(today.Known, today.MovedUp);
     }
 
     /// <summary>
@@ -110,44 +85,19 @@ public sealed partial class NativeDashboardPresenter
         try
         {
             using var lease = plans.ForOwner(owner);
-            var db = lease.Database;
-            var language = await db.UserProfiles.AsNoTracking()
-                .Where(profile => profile.Id == owner)
-                .Select(profile => profile.TargetLanguage)
-                .SingleOrDefaultAsync(cancellationToken);
-            if (string.IsNullOrWhiteSpace(language) || !TryCurrentUser(out var current) || current != owner)
+            // The same write as every other client's (StudyDayData), so the combination reaches
+            // the owner's Recent list everywhere.
+            var recorded = await StudyDayData.RecordSelfStudyAsync(
+                lease.Database, owner, resources, selection.SkillId, DateTime.UtcNow, cancellationToken);
+            if (recorded is not { } stored)
                 return;
-            var id = SyncIds.SelfStudyRecent(owner, language, resources, selection.SkillId);
-            var stored = SyncIds.SelfStudyResourceIds(resources);
-            var skill = string.IsNullOrWhiteSpace(selection.SkillId) ? null : selection.SkillId.Trim();
-            var now = DateTime.UtcNow;
-            var row = await db.SelfStudyRecents.SingleOrDefaultAsync(
-                recent => recent.Id == id && recent.UserProfileId == owner, cancellationToken);
-            if (row is null)
-            {
-                db.SelfStudyRecents.Add(new SelfStudyRecent
-                {
-                    Id = id,
-                    UserProfileId = owner,
-                    Language = language.Trim(),
-                    ResourceIds = stored,
-                    SkillId = skill,
-                    LastStudiedAt = now,
-                    CreatedAt = now,
-                });
-            }
-            else
-            {
-                row.LastStudiedAt = now;
-            }
-            await db.SaveChangesAsync(cancellationToken);
-            if (!TryCurrentUser(out current) || current != owner || _stateOwner != owner
-                || !string.Equals(language.Trim(), _targetLanguage?.Trim(), StringComparison.Ordinal))
+            var (entry, language) = stored;
+            if (!TryCurrentUser(out var current) || current != owner || _stateOwner != owner
+                || !string.Equals(language, _targetLanguage?.Trim(), StringComparison.Ordinal))
                 return;
             // The list shows it at once; the next load reads the same from the table.
-            var studied = new NativeSelfStudyRecent(
-                id, [.. stored.Split(',', StringSplitOptions.RemoveEmptyEntries)], skill, now);
-            _recentSelfStudy = [studied, .. _recentSelfStudy.Where(recent => recent.Id != id).Take(RecentShown)];
+            var studied = new NativeSelfStudyRecent(entry.Id, entry.ResourceIds, entry.SkillId, entry.LastStudiedAt);
+            _recentSelfStudy = [studied, .. _recentSelfStudy.Where(recent => recent.Id != entry.Id).Take(RecentShown)];
             SetState(_state, owner);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

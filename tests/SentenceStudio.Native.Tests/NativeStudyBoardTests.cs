@@ -353,4 +353,26 @@ public sealed class NativeStudyBoardTests
             (nameof(PlanActivityType.Reading), fixture.ResourceId(NativeSliceFixture.UserA), null, 10, 1));
         Assert.Empty((await fixture.Dashboard.LoadAsync()).ResourceStats);
     }
+
+    // The rules are StudyBoardRules in Shared, which the web and MAUI read; the native types map
+    // onto them.
+    [Fact]
+    public void TheNativeRulesAreTheSharedRules()
+    {
+        Assert.Equal(Enum.GetNames<StudyActivityGroup>(), Enum.GetNames<NativeActivityGroup>());
+        Assert.Equal(Enum.GetNames<StudyActivityFilter>(), Enum.GetNames<NativeStudyFilter>());
+        foreach (var group in Enum.GetValues<StudyActivityGroup>())
+            Assert.Equal(group.ToString(), ((NativeActivityGroup)group).ToString());
+        foreach (var filter in Enum.GetValues<StudyActivityFilter>())
+            Assert.Equal(filter.ToString(), ((NativeStudyFilter)filter).ToString());
+        Assert.Equal(StudyBoardRules.Tiles.Select(tile => (tile.Route, tile.LabelKey, tile.Group.ToString())),
+            NativeStudyBoard.Tiles.Select(tile => (tile.Route, tile.LabelKey, tile.Group.ToString())));
+        // Every plan step marks the tile the catalogue opens for it.
+        foreach (var activity in Enum.GetValues<PlanActivityType>())
+            Assert.Equal(
+                activity == PlanActivityType.VocabularyReview
+                    ? NativeStudyBoard.QuizRoute
+                    : NativeActivityCatalog.ForPlanType(activity)?.Route,
+                StudyBoardRules.TileRoute(activity));
+    }
 }
