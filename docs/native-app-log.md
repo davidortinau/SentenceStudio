@@ -103,8 +103,8 @@ What differs:
 - **Told apart by** `cloud_RoleName == "SentenceStudio.Native.Android"`. `app.version` is the
   package's version name, `app.build` its version code, `os.version` reads
   `Android 16 (API 36)`.
-- **Beside logcat.** Android has no log file yet: `AndroidLogProvider` still writes every
-  line from Information up to logcat, and a line that was not sent is only there.
+- **Beside logcat and the file.** `AndroidLogProvider` still writes every line from
+  Information up to logcat, and the app's own file (below) keeps what iOS's keeps.
 - **Offline.** An unsent batch waits in `SentenceStudio/Telemetry` under the app's cache
   directory (`Context.CacheDir`: kept between runs, not in a backup, cleared by the system
   when the device is short of space). The provider names the managed handler
@@ -151,6 +151,27 @@ exceptions
           details
 ```
 
+## The Android app's file
+
+Added on branch `parity-android-6`. `src/SentenceStudio.Native.Android/AndroidAppLog.cs` hands
+the same shared `NativeFileLogProvider` (same lines, 2 MB a file, `app.log` and
+`app.previous.log`) to every service host, so one writer serves the process however often the
+activity is made again. The file opens with the package, its version name and code, the build's
+commit and `Android <release> (API <n>)`.
+
+- **Where:** `no_backup/Logs/SentenceStudio/` in the app's private storage
+  (`Context.NoBackupFilesDir`), beside its `files` folder and the database. Android leaves that
+  folder out of Auto Backup, as iOS leaves its log folder out of iCloud and Mac backups.
+- **Reading it** from a Debug build (`run-as` needs a debuggable package):
+
+  ```sh
+  adb shell run-as com.simplyprofound.sentencestudio.compose.debug \
+    cat no_backup/Logs/SentenceStudio/app.log
+  ```
+
+  A Release build is not debuggable, so `adb` cannot read its file; as on iOS, nothing in the
+  app shares it (that would send learner data off the device and needs its own decision).
+
 ## Reading it from the phone
 
 No cable and no `sudo` are needed; the phone only has to be paired and reachable:
@@ -189,7 +210,6 @@ Times are the phone's local time with its offset.
 
 ## Not done
 
-- Android writes to logcat (`AndroidLogProvider`) and has no file yet. Its warnings and
-  errors do go to Application Insights (above).
+- A Release build's file on Android can be read only by the app itself (above).
 - The file is not attached to feedback sent from the app. That would send exception messages
   and some of the learner's data off the device and needs its own decision.

@@ -284,7 +284,7 @@ internal sealed partial class AndroidSliceShell
         var row = new SingleChoiceSegmentedButtonRow
         {
             // The binding's SegmentedButton has no enabled state, so a row that takes no tap is dimmed.
-            Modifier = Modifier.FillMaxWidth().Alpha(enabled ? 1f : 0.38f).TestTag(tag),
+            Modifier = enabled ? Modifier.FillMaxWidth().TestTag(tag) : Modifier.FillMaxWidth().Alpha(0.38f),
         };
         foreach (var (value, label) in options)
         {
@@ -304,7 +304,23 @@ internal sealed partial class AndroidSliceShell
             button.Add(new Text(label) { MaxLines = 1, Overflow = TextOverflow.Ellipsis });
             row.Add(button);
         }
-        return row;
+        if (enabled)
+            return row;
+        // Nor has its semantics scope a disabled marker, so TalkBack would read each segment as
+        // one to activate. A row that takes no tap is one node instead: the chosen value and
+        // "Unavailable", with no action and nothing of the segments under it.
+        var chosen = options.FirstOrDefault(option => string.Equals(option.Value, selected,
+            StringComparison.Ordinal)).Label ?? string.Empty;
+        var unavailable = Localize("NativeCommon_Unavailable");
+        return new Box
+        {
+            Modifier.FillMaxWidth().TestTag(tag).ClearAndSetSemantics(semantics =>
+            {
+                semantics.ContentDescription(chosen);
+                semantics.StateDescription(unavailable);
+            }),
+            row,
+        };
     }
 
     private static ComposableNode SettingSwitch(string label, string tag, bool value,

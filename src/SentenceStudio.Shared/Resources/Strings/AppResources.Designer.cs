@@ -9481,6 +9481,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Unavailable.
+        /// </summary>
+        internal static string NativeCommon_Unavailable {
+            get {
+                return ResourceManager.GetString("NativeCommon_Unavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Audio playback failed..
         /// </summary>
         internal static string NativeConversation_AudioFailed {
@@ -9981,6 +9990,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeNotice_Title {
             get {
                 return ResourceManager.GetString("NativeNotice_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to View.
+        /// </summary>
+        internal static string NativeNotice_View {
+            get {
+                return ResourceManager.GetString("NativeNotice_View", resourceCulture);
             }
         }
 

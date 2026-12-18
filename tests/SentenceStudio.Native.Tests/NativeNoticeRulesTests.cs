@@ -1,10 +1,10 @@
 using SentenceStudio.Native;
-using SentenceStudio.Native.iOS.App;
+using SentenceStudio.Native.Notices;
 
-namespace SentenceStudio.Native.iOS.Tests;
+namespace SentenceStudio.Native.Tests;
 
 /// <summary>
-/// The Next notices keep the source decisions (App/ApplicationController.Notices.cs): when Sam's
+/// The native heads' notices keep the source decisions (App/ApplicationController.Notices.cs): when Sam's
 /// opening lands on the notifications, which sync result a card says, and the bell's name.
 /// </summary>
 public sealed class NativeNoticeRulesTests

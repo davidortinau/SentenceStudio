@@ -8738,4 +8738,10 @@ For example: {0} ...</value>
   <data name="Onboarding_StarterContentFailed" xml:space="preserve">
     <value>Your starter content couldn't be made. You can set it up later.</value>
   </data>
+  <data name="NativeNotice_View" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="NativeCommon_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
 </root>

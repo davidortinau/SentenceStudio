@@ -104,6 +104,7 @@ internal sealed partial class AndroidSliceShell
                 palette, automationId: "native.debug.preview.banner"));
 #endif
         _screenHeaderBar = null;
+        ReconcileNotices();
         var screen = Destination switch
         {
             _ when IsLibrarySplitShown => RenderLibrarySplit(composer, palette),
@@ -124,9 +125,9 @@ internal sealed partial class AndroidSliceShell
             NativeDestination.Onboarding => RenderOnboarding(palette),
             _ => RenderAuthentication(palette),
         };
-        // Sam on every signed-in screen (source MainLayout), hosted once here.
+        // Sam and his notice snackbar on every signed-in screen (source MainLayout), hosted once here.
         if (AndroidSamProjection.IsShellDestination(Destination))
-            screen = WithSam(screen, palette);
+            screen = WithNoticeToast(composer, WithSam(screen, palette));
         if (ShowsBottomTabs)
         {
             content.Add(new Box { Modifier.FillMaxWidth().Weight(1f), screen });

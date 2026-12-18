@@ -114,7 +114,7 @@ internal sealed partial class AndroidSliceShell
                 Label = new Text(label),
                 Placeholder = new Text(Localize("Import_PastePlaceholder")),
             };
-            return Card(palette, "native.import.content.source",
+            return Card(palette, null,
                 ImportHeading(Localize("Import_Step1_Title"), palette),
                 paste,
                 ImportCaption(Localize("Import_PasteHint"), palette));
@@ -166,7 +166,7 @@ internal sealed partial class AndroidSliceShell
                         .Semantics(semantics => semantics.ContentDescription(Localize("Common_Loading"))),
                 });
             previewRow.Add(preview);
-            return Card(palette, "native.import.content.format",
+            return Card(palette, null,
                 ImportHeading(Localize("Import_Step2_Title"), palette),
                 contentType, delimiter, headerRow, previewRow);
         }));
@@ -344,10 +344,11 @@ internal sealed partial class AndroidSliceShell
         if (!state.Warnings.IsDefaultOrEmpty)
         {
             var warningLabel = Localize("NativeMessage_Warning");
-            children.Add(ImportAlert(palette, warning: true, "native.import.content.warnings",
-                state.Warnings.Select(warning => (ComposableNode)new Text(
+            children.Add(ImportAlert(palette, warning: true, null,
+                state.Warnings.Select((warning, index) => (ComposableNode)new Text(
                     $"{warningLabel}: {ImportServiceText.Message(warning, Localize)}")
                 {
+                    Modifier = Modifier.TestTag($"native.import.content.warning.{index}"),
                     Color = palette.Text,
                     FontSize = new Sp(13),
                 }).ToArray()));
@@ -355,7 +356,7 @@ internal sealed partial class AndroidSliceShell
         children.Add(SettingSwitch(Localize("Vocabulary_SelectAll"), "native.import.content.select-all",
             state.SelectAllRows, value => ImportEdit(coordinator => coordinator.SetSelectAll(value)), true,
             palette));
-        return Card(palette, "native.import.content.preview.card", children.ToArray());
+        return Card(palette, null, children.ToArray());
     }
 
     private ComposableNode ImportPreviewRowCard(ImportPreviewRow row, AndroidVisualPalette palette)
@@ -448,13 +449,19 @@ internal sealed partial class AndroidSliceShell
         var children = new List<ComposableNode>
         {
             ImportHeading(Localize("Import_Step5_Title"), palette),
-            ImportRadio(Localize("Import_CreateNewResource"), null, state.TargetMode == ImportTargetMode.New,
-                () => ImportEdit(coordinator => coordinator.SetTargetMode(ImportTargetMode.New)),
-                "native.import.content.target.new", palette),
-            ImportRadio(Localize("Import_AddToExistingResource"), null,
-                state.TargetMode == ImportTargetMode.Existing,
-                () => ImportEdit(coordinator => coordinator.SetTargetMode(ImportTargetMode.Existing)),
-                "native.import.content.target.existing", palette),
+            // One choice of two, as the iOS segmented "target.mode" picker.
+            new Column
+            {
+                Modifier.FillMaxWidth().TestTag("native.import.content.target.mode")
+                    .Semantics(semantics => semantics.SelectableGroup()),
+                ImportRadio(Localize("Import_CreateNewResource"), null, state.TargetMode == ImportTargetMode.New,
+                    () => ImportEdit(coordinator => coordinator.SetTargetMode(ImportTargetMode.New)),
+                    "native.import.content.target.mode.new", palette),
+                ImportRadio(Localize("Import_AddToExistingResource"), null,
+                    state.TargetMode == ImportTargetMode.Existing,
+                    () => ImportEdit(coordinator => coordinator.SetTargetMode(ImportTargetMode.Existing)),
+                    "native.import.content.target.mode.existing", palette),
+            },
         };
         if (state.TargetMode == ImportTargetMode.New)
         {
@@ -520,11 +527,11 @@ internal sealed partial class AndroidSliceShell
                     () => ImportCommand(coordinator => coordinator.RetryResourcesAsync()), true, primary: false));
             }
         }
-        return Card(palette, "native.import.content.target", children.ToArray());
+        return Card(palette, null, children.ToArray());
     }
 
     private ComposableNode ImportDedupCard(ImportContentState state, AndroidVisualPalette palette) =>
-        Card(palette, "native.import.content.dedup",
+        Card(palette, null,
             ImportHeading(Localize("Import_Step6_Title"), palette),
             ImportRadio(Localize("Import_DedupMode_Skip"), Localize("Import_DedupMode_Skip_Help"),
                 state.DedupMode == DedupMode.Skip,
@@ -554,7 +561,7 @@ internal sealed partial class AndroidSliceShell
         // Two columns, like the source's grid at phone width.
         items.Add(new("stats", () => new Column(Arrangement.SpacedBy(8))
         {
-            Modifier.FillMaxWidth().TestTag("native.import.content.stats"),
+            Modifier.FillMaxWidth().TestTag("native.import.content.results"),
             new Row(Arrangement.SpacedBy(8))
             {
                 Modifier.FillMaxWidth(),
@@ -725,12 +732,12 @@ internal sealed partial class AndroidSliceShell
     };
 
     /// <summary>An info or warning alert in the theme's colors (warning: a warning-colored border).</summary>
-    private static ComposableNode ImportAlert(AndroidVisualPalette palette, bool warning, string tag,
+    private static ComposableNode ImportAlert(AndroidVisualPalette palette, bool warning, string? tag,
         params ComposableNode[] children)
     {
         var surface = new Surface
         {
-            Modifier = Modifier.FillMaxWidth().TestTag(tag)
+            Modifier = (tag is null ? Modifier.FillMaxWidth() : Modifier.FillMaxWidth().TestTag(tag))
                 .Border(1, warning ? palette.Warning : palette.Primary, AndroidVisualTheme.ControlRadius),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             Color = palette.Elevated,

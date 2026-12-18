@@ -264,21 +264,26 @@ public sealed class AndroidSamContractTests
     }
 
     /// <summary>
-    /// Snackbars never sit under or over the floating button: the only snackbar host
-    /// is the activity toast, and every activity uses the top-bar entry, not the FAB.
+    /// Snackbars never sit under or over the floating button: the snackbar hosts are the screen
+    /// toast (top) and Sam's notice snackbar (bottom, over the shell), and no screen places the
+    /// floating button while the tab shell trial runs (the top-bar entry or the tab slot instead).
     /// </summary>
     [Fact]
     public void NoSnackbarSharesAScreenWithTheFloatingButton()
     {
-        var head = Directory.GetFiles(Root, "*.cs").Select(File.ReadAllText).ToArray();
-        Assert.Single(head, source => source.Contains("new SnackbarHost(", StringComparison.Ordinal));
-        Assert.Contains("new SnackbarHost(", Code("AndroidSliceShell.Messages.Compose.cs"));
+        var hosts = Directory.GetFiles(Root, "*.cs")
+            .Where(path => File.ReadAllText(path).Contains("new SnackbarHost(", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(["AndroidSliceShell.Messages.Compose.cs", "AndroidSliceShell.Notices.Compose.cs"], hosts);
         var shell = Code("AndroidSliceShell.Compose.cs");
         Assert.Single(Regex.Matches(shell, @"WithActivityToast\("));
         Assert.Contains("NativeDestination.Activity => WithActivityToast(composer, RenderActivity(palette)),", shell);
-        Assert.Equal(AndroidSamEntryPlacement.TopBar, AndroidSamProjection.EntryPlacement(
-            NativeDestination.Activity, preview: false, tabBarShown: false,
-            new NativeSamState(IsVisible: true)));
+        foreach (var destination in Enum.GetValues<NativeDestination>())
+            foreach (var tabBarShown in new[] { false, true })
+                Assert.NotEqual(AndroidSamEntryPlacement.Floating, AndroidSamProjection.EntryPlacement(
+                    destination, preview: false, tabBarShown, new NativeSamState(IsVisible: true)));
     }
 
     [Theory]
@@ -330,18 +335,51 @@ public sealed class AndroidSamContractTests
     [InlineData("native.sam.conversations.dialog.confirm")]
     [InlineData("native.sam.conversations.dialog.cancel")]
     [InlineData("native.sam.conversations.rename.field")]
-    [InlineData("native.sam.settings")]
     [InlineData("native.sam.settings.coach")]
+    [InlineData("native.sam.settings.description")]
     [InlineData("native.sam.settings.delete")]
+    [InlineData("native.sam.settings.delete.caption")]
     [InlineData("native.sam.settings.delete.confirm")]
     [InlineData("native.sam.settings.notice")]
-    [InlineData("native.sam.memory.panel")]
-    [InlineData("native.sam.memory.tab.active")]
-    [InlineData("native.sam.memory.tab.candidates")]
+    [InlineData("native.sam.memory\"")]
+    [InlineData("native.sam.memory.explainer.body")]
+    [InlineData("native.sam.memory.explainer.settings")]
+    [InlineData("native.sam.memory.tabs")]
+    [InlineData("native.sam.memory.forgetall.caption")]
     [InlineData("native.sam.memory.forgetall")]
     [InlineData("native.sam.memory.paused")]
     public void EverySamSurfaceHasTheIosTestTag(string id) =>
         Assert.Contains($"\"{id}", string.Concat(SamFiles.Select(Code)));
+
+    /// <summary>
+    /// The Sam settings IDs iOS dropped with its Form Sections (a wrapper, the memory panel and the
+    /// per-tab IDs, now one segmented control) are gone here too; the Settings sections carry the
+    /// iOS names.
+    /// </summary>
+    [Theory]
+    [InlineData("native.sam.settings")]
+    [InlineData("native.sam.memory.panel")]
+    [InlineData("native.sam.memory.tab.active")]
+    [InlineData("native.sam.memory.tab.candidates")]
+    public void TheSamSettingsIdsIosDroppedAreGone(string id)
+    {
+        Assert.DoesNotContain($"\"{id}\"", string.Concat(SamFiles.Select(Code)));
+        var ios = File.ReadAllText(Path.Combine(Root, "..", "SentenceStudio.Native.iOS", "Views", "Settings",
+            "SamSettingsComponent.cs"));
+        Assert.DoesNotContain($"\"{id}\"", ios);
+    }
+
+    [Theory]
+    [InlineData("native.sam.settings.coach")]
+    [InlineData("native.sam.memory")]
+    [InlineData("native.sam.memory.tabs")]
+    public void TheSamSettingsSectionsHaveTheIosIds(string id)
+    {
+        Assert.Contains($"\"{id}\"", Code("AndroidSliceShell.Sam.Settings.Compose.cs"));
+        var ios = File.ReadAllText(Path.Combine(Root, "..", "SentenceStudio.Native.iOS", "Views", "Settings",
+            "SamSettingsComponent.cs"));
+        Assert.Contains($"\"{id}\"", ios);
+    }
 
     [Theory]
     [InlineData("AppResources.resx")]
