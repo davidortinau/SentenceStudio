@@ -310,7 +310,7 @@ internal sealed partial class AndroidSliceShell
                     children.Add(new Box
                     {
                         Modifier.FillMaxWidth().TestTag(key + ".mastery"),
-                        ProgressBar(stats.Words == 0 ? 0f : (float)stats.Known / stats.Words, palette, completed: true),
+                        MasteryBar(stats.Words == 0 ? 0f : (float)stats.Known / stats.Words, palette),
                     });
                 var measures = new List<string>();
                 if (stats is not null)
@@ -800,6 +800,24 @@ internal sealed partial class AndroidSliceShell
         };
         surface.Add(body);
         return surface;
+    }
+
+    // Known words over the words, on a track that shows on the raised card. Drawn as two boxes:
+    // Material's linear indicator puts a stop dot at the end of the track, which reads as
+    // progress at 0%.
+    private static ComposableNode MasteryBar(float fraction, AndroidVisualPalette palette)
+    {
+        var track = new Box
+        {
+            Modifier.FillMaxWidth().Height(6).Background(palette.Border, Shape.RoundedCorners(3)),
+        };
+        if (fraction > 0f)
+            track.Add(new Box
+            {
+                Modifier.FillMaxWidth(Math.Clamp(fraction, 0f, 1f)).Height(6)
+                    .Background(palette.Success, Shape.RoundedCorners(3)),
+            });
+        return track;
     }
 
     // A determinate ring with its label in the middle: a plan step's number, or done of total.
