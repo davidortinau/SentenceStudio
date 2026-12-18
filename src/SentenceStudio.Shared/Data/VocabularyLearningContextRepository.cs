@@ -99,7 +99,7 @@ public class VocabularyLearningContextRepository
                 if (item.VocabularyProgress != null)
                 {
                     db.Entry(item.VocabularyProgress).State = EntityState.Detached;
-                    item.VocabularyProgress = null;
+                    item.VocabularyProgress = null!;
                 }
                 
                 if (item.LearningResource != null)

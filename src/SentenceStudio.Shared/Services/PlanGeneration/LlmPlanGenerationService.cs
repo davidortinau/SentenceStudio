@@ -65,7 +65,7 @@ public class LlmPlanGenerationService : ILlmPlanGenerationService
             _logger.LogInformation("Deterministic plan built: {ActivityCount} activities, {Minutes}min total",
                 planSkeleton.Activities.Count, planSkeleton.TotalMinutes);
             _logger.LogInformation("Primary resource: {ResourceTitle} (ID: {ResourceId})",
-                planSkeleton.PrimaryResource.Title, planSkeleton.PrimaryResource.Id);
+                planSkeleton.PrimaryResource?.Title, planSkeleton.PrimaryResource?.Id);
 
             if (planSkeleton.VocabularyReview != null)
             {
@@ -108,7 +108,7 @@ public class LlmPlanGenerationService : ILlmPlanGenerationService
         var parts = new List<string>();
 
         // Resource selection rationale
-        parts.Add($"Selected \"{plan.PrimaryResource.Title}\" ({plan.PrimaryResource.SelectionReason})");
+        parts.Add($"Selected \"{plan.PrimaryResource?.Title}\" ({plan.PrimaryResource?.SelectionReason})");
 
         // Vocabulary rationale if applicable
         if (plan.VocabularyReview != null)

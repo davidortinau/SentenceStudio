@@ -103,7 +103,7 @@ public class VocabularyProgressService : IVocabularyProgressService
             var cascadeActivity = word is null
                 ? null
                 : CreateConstituentCascadeActivity(word.LexicalUnitType, attempt);
-            if (cascadeActivity is not null)
+            if (word is not null && cascadeActivity is not null)
             {
                 // Only constituents recorded to the learner (the one ownership rule): practice
                 // never creates progress on another learner's or no one's word.

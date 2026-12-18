@@ -132,7 +132,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
         await EnsureMultiUserBackfillAsync();
 
         // Load the active profile if one was selected during login
-        UserProfile profile = null;
+        UserProfile? profile = null;
         var activeId = _preferences?.Get("active_profile_id", string.Empty) ?? string.Empty;
         if (!string.IsNullOrEmpty(activeId))
         {
