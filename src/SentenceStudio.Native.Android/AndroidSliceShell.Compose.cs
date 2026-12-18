@@ -171,6 +171,9 @@ internal sealed partial class AndroidSliceShell
             Modifier.FillMaxWidth());
         signInHeading.Align = TextAlign.Center;
         var fields = new List<ComposableNode> { signInHeading };
+        if (_accountDeletedNotice)
+            fields.Add(StatusAlert(Localize("Profile_AccountDeleted"), palette, success: true,
+                automationId: "native.auth.account.deleted"));
         if (state.Phase is NativePhase.PendingSync or NativePhase.Error or NativePhase.Blocked)
             fields.Add(StatusAlert(Localize(state.ErrorKey ?? NativeText.UnexpectedError),
                 palette, error: true, automationId: NativeAccess.AuthError));
