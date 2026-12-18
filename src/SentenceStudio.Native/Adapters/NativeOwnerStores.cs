@@ -355,9 +355,18 @@ public sealed class NativeOwnerStores
         return await command.ExecuteScalarAsync(cancellationToken) is not null;
     }
 
-    private static ApplicationDbContext CreateContext(string path) =>
+    /// <summary>
+    /// The context that migrates an owner's database. Whether the model has a change with no
+    /// migration is the same for every device running a build, and answering it on the device
+    /// builds EF's design-time model, so the build answers it instead.
+    /// </summary>
+    internal static ApplicationDbContext CreateContext(string path) =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlite($"Data Source={path};Pooling=False").Options);
+            .UseSqlite($"Data Source={path};Pooling=False")
+            .ConfigureWarnings(warnings =>
+                // code-rules: allow pending-model-changes (SqliteSnapshotParityTests asserts the SQLite model has no pending changes; CI job test-sqlite-migrations runs it)
+                warnings.Ignore(RelationalEventId.PendingModelChangesWarning))
+            .Options);
 }
 
 /// <summary>
