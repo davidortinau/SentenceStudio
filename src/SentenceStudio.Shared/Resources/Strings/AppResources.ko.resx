@@ -841,10 +841,6 @@
     <value>오늘의 계획</value>
     <comment>Dashboard: today's plan mode</comment>
   </data>
-  <data name="Dashboard_ChooseMyOwn" xml:space="preserve">
-    <value>직접 선택</value>
-    <comment>Dashboard: choose own mode</comment>
-  </data>
   <data name="Dashboard_RegeneratePlan" xml:space="preserve">
     <value>계획 다시 생성</value>
     <comment>Dashboard: regenerate plan menu item</comment>
@@ -909,70 +905,6 @@
     <value>{0}일 연속</value>
     <comment>Dashboard: current streak badge. {0}=days</comment>
   </data>
-  <data name="Dashboard_DoingWellWith" xml:space="preserve">
-    <value>잘하고 있는 항목:</value>
-    <comment>Dashboard insight: heading for tags answered at 60% accuracy or better, beside "Struggling with:" and "New to you:".</comment>
-  </data>
-  <data name="Dashboard_BestStreak" xml:space="preserve">
-    <value>최고: {0}일</value>
-    <comment>Dashboard: longest streak. {0}=days</comment>
-  </data>
-  <data name="Dashboard_TodaysProgress" xml:space="preserve">
-    <value>오늘의 진행 상황</value>
-    <comment>Dashboard: progress section header</comment>
-  </data>
-  <data name="Dashboard_ProgressCounts" xml:space="preserve">
-    <value>활동 {0} / {1} · {2} / {3}분</value>
-    <comment>Dashboard: activities and minutes progress</comment>
-  </data>
-  <data name="Dashboard_TodaysInsight" xml:space="preserve">
-    <value>오늘의 학습 인사이트</value>
-    <comment>Dashboard: insight panel header</comment>
-  </data>
-  <data name="Dashboard_InsightCollapsed" xml:space="preserve">
-    <value>접힘</value>
-    <comment>Dashboard: study insight accessibility state</comment>
-  </data>
-  <data name="Dashboard_InsightExpanded" xml:space="preserve">
-    <value>펼침</value>
-    <comment>Dashboard: study insight accessibility state</comment>
-  </data>
-  <data name="Dashboard_InsightNew" xml:space="preserve">
-    <value>신규</value>
-    <comment>Dashboard: insight new count label</comment>
-  </data>
-  <data name="Dashboard_InsightReview" xml:space="preserve">
-    <value>복습</value>
-    <comment>Dashboard: insight review count label</comment>
-  </data>
-  <data name="Dashboard_InsightTotalDue" xml:space="preserve">
-    <value>전체 예정</value>
-    <comment>Dashboard: insight total due label</comment>
-  </data>
-  <data name="Dashboard_InsightMastery" xml:space="preserve">
-    <value>숙련도 {0}%</value>
-    <comment>Dashboard: mastery percent. {0}=percent</comment>
-  </data>
-  <data name="Dashboard_StrugglingWith" xml:space="preserve">
-    <value>어려워하는 항목:</value>
-    <comment>Dashboard: struggling tags label</comment>
-  </data>
-  <data name="Dashboard_NewToYou" xml:space="preserve">
-    <value>새로운 항목:</value>
-    <comment>Dashboard: new tags label</comment>
-  </data>
-  <data name="Dashboard_WordsToReview" xml:space="preserve">
-    <value>복습할 단어: {0}</value>
-    <comment>Dashboard: words to review. {0}=list</comment>
-  </data>
-  <data name="Dashboard_WordsToDiscover" xml:space="preserve">
-    <value>새로 배울 단어: {0}</value>
-    <comment>Dashboard: words to discover. {0}=list</comment>
-  </data>
-  <data name="Dashboard_FocusAreas" xml:space="preserve">
-    <value>집중 영역</value>
-    <comment>Dashboard: focus areas header</comment>
-  </data>
   <data name="Dashboard_NoPlanYet" xml:space="preserve">
     <value>아직 오늘의 계획이 없습니다.</value>
     <comment>Dashboard: empty plan state</comment>
@@ -1013,46 +945,6 @@
     <value>활동</value>
     <comment>Dashboard: activities section header</comment>
   </data>
-  <data name="Dashboard_ShowLess" xml:space="preserve">
-    <value>접기</value>
-    <comment>Dashboard: collapse activities</comment>
-  </data>
-  <data name="Dashboard_SeeAll" xml:space="preserve">
-    <value>모두 보기</value>
-    <comment>Dashboard: expand activities</comment>
-  </data>
-  <data name="Dashboard_VocabularyHeader" xml:space="preserve">
-    <value>어휘</value>
-    <comment>Dashboard: vocabulary section header</comment>
-  </data>
-  <data name="Dashboard_VocabNew" xml:space="preserve">
-    <value>신규</value>
-    <comment>Dashboard: vocab status New</comment>
-  </data>
-  <data name="Dashboard_VocabLearning" xml:space="preserve">
-    <value>학습 중</value>
-    <comment>Dashboard: vocab status Learning</comment>
-  </data>
-  <data name="Dashboard_VocabReview" xml:space="preserve">
-    <value>복습</value>
-    <comment>Dashboard: vocab status Review</comment>
-  </data>
-  <data name="Dashboard_VocabKnown" xml:space="preserve">
-    <value>습득</value>
-    <comment>Dashboard: vocab status Known</comment>
-  </data>
-  <data name="Dashboard_TotalWordsLabel" xml:space="preserve">
-    <value>전체 단어:</value>
-    <comment>Dashboard: total words label</comment>
-  </data>
-  <data name="Dashboard_WeeklyAccuracyLabel" xml:space="preserve">
-    <value>7일 정확도:</value>
-    <comment>Dashboard: weekly accuracy label</comment>
-  </data>
-  <data name="Dashboard_NoVocabData" xml:space="preserve">
-    <value>아직 어휘 데이터가 없습니다. 연습을 시작하세요!</value>
-    <comment>Dashboard: empty vocab state</comment>
-  </data>
   <data name="NativeDashboard_NumbersUnavailable" xml:space="preserve">
     <value>숫자 숙련도를 불러오지 못했습니다. 설정에서 지금 동기화를 눌러 다시 불러오세요.</value>
   </data>
@@ -1067,18 +959,6 @@
   </data>
   <data name="NativeDashboard_SelectionUnavailable" xml:space="preserve">
     <value>선택한 학습 자료나 기술을 사용할 수 없습니다. 다시 선택해 주세요.</value>
-  </data>
-  <data name="Dashboard_EstimateMinutes" xml:space="preserve">
-    <value>약 {0}분</value>
-    <comment>Dashboard: estimated minutes for item</comment>
-  </data>
-  <data name="Dashboard_SpentOfEstimate" xml:space="preserve">
-    <value>{0} / {1}분</value>
-    <comment>Dashboard: spent of estimate minutes</comment>
-  </data>
-  <data name="Dashboard_VocabDueCount" xml:space="preserve">
-    <value>단어 {0}개</value>
-    <comment>Dashboard: vocab due count for plan item</comment>
   </data>
   <data name="Activity_Conversation" xml:space="preserve">
     <value>회화</value>
@@ -2285,9 +2165,6 @@
   </data>
   <data name="NativeResources_LanguageFilter" xml:space="preserve">
     <value>언어</value>
-  </data>
-  <data name="NativeResources_Unavailable" xml:space="preserve">
-    <value>없음</value>
   </data>
   <data name="NativeResources_Untitled" xml:space="preserve">
     <value>제목 없는 리소스</value>
@@ -6657,21 +6534,6 @@
   </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>바로 연습을 시작할 수 있도록 학습 언어의 자주 쓰는 어휘로 시작용 학습 자료를 만듭니다.</value>
-  </data>
-  <data name="NativeDashboard_NumbersMastery" xml:space="preserve">
-    <value>숫자 숙달도</value>
-  </data>
-  <data name="NativeDashboard_NumbersEmptyTitle" xml:space="preserve">
-    <value>한국어 숫자 학습 시작하기</value>
-  </data>
-  <data name="NativeDashboard_NumbersEmptyDescription" xml:space="preserve">
-    <value>첫 학습을 완료하면 시간, 나이, 세기 연습을 시작할 수 있습니다.</value>
-  </data>
-  <data name="NativeDashboard_NumbersDue" xml:space="preserve">
-    <value>{0}개 복습 예정</value>
-  </data>
-  <data name="NativeDashboard_NumbersCorrect" xml:space="preserve">
-    <value>{0}/{1}개 정답</value>
   </data>
   <data name="Dashboard_PreviewPlanVocabulary" xml:space="preserve">
     <value>계획 어휘 미리 보기</value>

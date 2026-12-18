@@ -865,10 +865,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Today's Plan</value>
     <comment>Dashboard: today's plan mode</comment>
   </data>
-  <data name="Dashboard_ChooseMyOwn" xml:space="preserve">
-    <value>Choose My Own</value>
-    <comment>Dashboard: choose own mode</comment>
-  </data>
   <data name="Dashboard_RegeneratePlan" xml:space="preserve">
     <value>Regenerate Plan</value>
     <comment>Dashboard: regenerate plan menu item</comment>
@@ -933,70 +929,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>{0} day streak</value>
     <comment>Dashboard: current streak badge. {0}=days</comment>
   </data>
-  <data name="Dashboard_DoingWellWith" xml:space="preserve">
-    <value>Doing well with:</value>
-    <comment>Dashboard insight: heading for tags answered at 60% accuracy or better, beside "Struggling with:" and "New to you:".</comment>
-  </data>
-  <data name="Dashboard_BestStreak" xml:space="preserve">
-    <value>Best: {0} days</value>
-    <comment>Dashboard: longest streak. {0}=days</comment>
-  </data>
-  <data name="Dashboard_TodaysProgress" xml:space="preserve">
-    <value>Today's Progress</value>
-    <comment>Dashboard: progress section header</comment>
-  </data>
-  <data name="Dashboard_ProgressCounts" xml:space="preserve">
-    <value>{0} / {1} activities · {2} / {3} min</value>
-    <comment>Dashboard: activities and minutes progress</comment>
-  </data>
-  <data name="Dashboard_TodaysInsight" xml:space="preserve">
-    <value>Today's Study Insight</value>
-    <comment>Dashboard: insight panel header</comment>
-  </data>
-  <data name="Dashboard_InsightCollapsed" xml:space="preserve">
-    <value>Collapsed</value>
-    <comment>Dashboard: study insight accessibility state</comment>
-  </data>
-  <data name="Dashboard_InsightExpanded" xml:space="preserve">
-    <value>Expanded</value>
-    <comment>Dashboard: study insight accessibility state</comment>
-  </data>
-  <data name="Dashboard_InsightNew" xml:space="preserve">
-    <value>new</value>
-    <comment>Dashboard: insight new count label</comment>
-  </data>
-  <data name="Dashboard_InsightReview" xml:space="preserve">
-    <value>review</value>
-    <comment>Dashboard: insight review count label</comment>
-  </data>
-  <data name="Dashboard_InsightTotalDue" xml:space="preserve">
-    <value>total due</value>
-    <comment>Dashboard: insight total due label</comment>
-  </data>
-  <data name="Dashboard_InsightMastery" xml:space="preserve">
-    <value>{0}% mastery</value>
-    <comment>Dashboard: mastery percent. {0}=percent</comment>
-  </data>
-  <data name="Dashboard_StrugglingWith" xml:space="preserve">
-    <value>Struggling with:</value>
-    <comment>Dashboard: struggling tags label</comment>
-  </data>
-  <data name="Dashboard_NewToYou" xml:space="preserve">
-    <value>New to you:</value>
-    <comment>Dashboard: new tags label</comment>
-  </data>
-  <data name="Dashboard_WordsToReview" xml:space="preserve">
-    <value>Words to review: {0}</value>
-    <comment>Dashboard: words to review. {0}=list</comment>
-  </data>
-  <data name="Dashboard_WordsToDiscover" xml:space="preserve">
-    <value>Words to discover: {0}</value>
-    <comment>Dashboard: words to discover. {0}=list</comment>
-  </data>
-  <data name="Dashboard_FocusAreas" xml:space="preserve">
-    <value>Focus Areas</value>
-    <comment>Dashboard: focus areas header</comment>
-  </data>
   <data name="Dashboard_NoPlanYet" xml:space="preserve">
     <value>No plan for today yet.</value>
     <comment>Dashboard: empty plan state</comment>
@@ -1037,46 +969,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Activities</value>
     <comment>Dashboard: activities section header</comment>
   </data>
-  <data name="Dashboard_ShowLess" xml:space="preserve">
-    <value>Show Less</value>
-    <comment>Dashboard: collapse activities</comment>
-  </data>
-  <data name="Dashboard_SeeAll" xml:space="preserve">
-    <value>See All</value>
-    <comment>Dashboard: expand activities</comment>
-  </data>
-  <data name="Dashboard_VocabularyHeader" xml:space="preserve">
-    <value>Vocabulary</value>
-    <comment>Dashboard: vocabulary section header</comment>
-  </data>
-  <data name="Dashboard_VocabNew" xml:space="preserve">
-    <value>New</value>
-    <comment>Dashboard: vocab status New</comment>
-  </data>
-  <data name="Dashboard_VocabLearning" xml:space="preserve">
-    <value>Learning</value>
-    <comment>Dashboard: vocab status Learning</comment>
-  </data>
-  <data name="Dashboard_VocabReview" xml:space="preserve">
-    <value>Review</value>
-    <comment>Dashboard: vocab status Review</comment>
-  </data>
-  <data name="Dashboard_VocabKnown" xml:space="preserve">
-    <value>Known</value>
-    <comment>Dashboard: vocab status Known</comment>
-  </data>
-  <data name="Dashboard_TotalWordsLabel" xml:space="preserve">
-    <value>Total words:</value>
-    <comment>Dashboard: total words label</comment>
-  </data>
-  <data name="Dashboard_WeeklyAccuracyLabel" xml:space="preserve">
-    <value>7-day accuracy:</value>
-    <comment>Dashboard: weekly accuracy label</comment>
-  </data>
-  <data name="Dashboard_NoVocabData" xml:space="preserve">
-    <value>No vocabulary data yet. Start practicing!</value>
-    <comment>Dashboard: empty vocab state</comment>
-  </data>
   <data name="NativeDashboard_NumbersUnavailable" xml:space="preserve">
     <value>Number mastery could not be loaded. Use Sync now in Settings to load it again.</value>
   </data>
@@ -1091,18 +983,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="NativeDashboard_SelectionUnavailable" xml:space="preserve">
     <value>Some selected resources or skills are unavailable. Please select them again.</value>
-  </data>
-  <data name="Dashboard_EstimateMinutes" xml:space="preserve">
-    <value>~{0} min</value>
-    <comment>Dashboard: estimated minutes for item</comment>
-  </data>
-  <data name="Dashboard_SpentOfEstimate" xml:space="preserve">
-    <value>{0} / {1} min</value>
-    <comment>Dashboard: spent of estimate minutes</comment>
-  </data>
-  <data name="Dashboard_VocabDueCount" xml:space="preserve">
-    <value>{0} words</value>
-    <comment>Dashboard: vocab due count for plan item</comment>
   </data>
   <data name="Activity_Conversation" xml:space="preserve">
     <value>Conversation</value>
@@ -2312,9 +2192,6 @@ For example: {0} ...</value>
   </data>
   <data name="NativeResources_LanguageFilter" xml:space="preserve">
     <value>Language</value>
-  </data>
-  <data name="NativeResources_Unavailable" xml:space="preserve">
-    <value>Not available</value>
   </data>
   <data name="NativeResources_Untitled" xml:space="preserve">
     <value>Untitled resource</value>
@@ -7079,21 +6956,6 @@ For example: {0} ...</value>
   </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>Create a starter resource with common vocabulary for your target language so you can begin practicing immediately.</value>
-  </data>
-  <data name="NativeDashboard_NumbersMastery" xml:space="preserve">
-    <value>Numbers — Mastery</value>
-  </data>
-  <data name="NativeDashboard_NumbersEmptyTitle" xml:space="preserve">
-    <value>Start mastering Korean numbers</value>
-  </data>
-  <data name="NativeDashboard_NumbersEmptyDescription" xml:space="preserve">
-    <value>Your first session unlocks Time, Age, and Counting practice.</value>
-  </data>
-  <data name="NativeDashboard_NumbersDue" xml:space="preserve">
-    <value>{0} due</value>
-  </data>
-  <data name="NativeDashboard_NumbersCorrect" xml:space="preserve">
-    <value>{0}/{1} correct</value>
   </data>
   <data name="Dashboard_PreviewPlanVocabulary" xml:space="preserve">
     <value>Preview plan vocabulary</value>

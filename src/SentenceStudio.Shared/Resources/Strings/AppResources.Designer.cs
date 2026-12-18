@@ -5503,24 +5503,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Best: {0} days.
-        /// </summary>
-        internal static string Dashboard_BestStreak {
-            get {
-                return ResourceManager.GetString("Dashboard_BestStreak", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Choose My Own.
-        /// </summary>
-        internal static string Dashboard_ChooseMyOwn {
-            get {
-                return ResourceManager.GetString("Dashboard_ChooseMyOwn", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Your saved selection is no longer available. Please choose again..
         /// </summary>
         internal static string Dashboard_ChooseOwnSelectionUnavailable {
@@ -5566,92 +5548,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Doing well with:.
-        /// </summary>
-        internal static string Dashboard_DoingWellWith {
-            get {
-                return ResourceManager.GetString("Dashboard_DoingWellWith", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to ~{0} min.
-        /// </summary>
-        internal static string Dashboard_EstimateMinutes {
-            get {
-                return ResourceManager.GetString("Dashboard_EstimateMinutes", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Focus Areas.
-        /// </summary>
-        internal static string Dashboard_FocusAreas {
-            get {
-                return ResourceManager.GetString("Dashboard_FocusAreas", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Generate Plan.
         /// </summary>
         internal static string Dashboard_GeneratePlan {
             get {
                 return ResourceManager.GetString("Dashboard_GeneratePlan", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Collapsed.
-        /// </summary>
-        internal static string Dashboard_InsightCollapsed {
-            get {
-                return ResourceManager.GetString("Dashboard_InsightCollapsed", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Expanded.
-        /// </summary>
-        internal static string Dashboard_InsightExpanded {
-            get {
-                return ResourceManager.GetString("Dashboard_InsightExpanded", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to {0}% mastery.
-        /// </summary>
-        internal static string Dashboard_InsightMastery {
-            get {
-                return ResourceManager.GetString("Dashboard_InsightMastery", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to new.
-        /// </summary>
-        internal static string Dashboard_InsightNew {
-            get {
-                return ResourceManager.GetString("Dashboard_InsightNew", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to review.
-        /// </summary>
-        internal static string Dashboard_InsightReview {
-            get {
-                return ResourceManager.GetString("Dashboard_InsightReview", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to total due.
-        /// </summary>
-        internal static string Dashboard_InsightTotalDue {
-            get {
-                return ResourceManager.GetString("Dashboard_InsightTotalDue", resourceCulture);
             }
         }
 
@@ -5670,15 +5571,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Dashboard_NetworkErrorTryAgain {
             get {
                 return ResourceManager.GetString("Dashboard_NetworkErrorTryAgain", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to New to you:.
-        /// </summary>
-        internal static string Dashboard_NewToYou {
-            get {
-                return ResourceManager.GetString("Dashboard_NewToYou", resourceCulture);
             }
         }
 
@@ -5710,15 +5602,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to No vocabulary data yet. Start practicing!.
-        /// </summary>
-        internal static string Dashboard_NoVocabData {
-            get {
-                return ResourceManager.GetString("Dashboard_NoVocabData", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Your plan changed..
         /// </summary>
         internal static string Dashboard_PlanRegeneratedChanged {
@@ -5742,15 +5625,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Dashboard_PreviewPlanVocabulary {
             get {
                 return ResourceManager.GetString("Dashboard_PreviewPlanVocabulary", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to {0} / {1} activities · {2} / {3} min.
-        /// </summary>
-        internal static string Dashboard_ProgressCounts {
-            get {
-                return ResourceManager.GetString("Dashboard_ProgressCounts", resourceCulture);
             }
         }
 
@@ -5782,15 +5656,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to See All.
-        /// </summary>
-        internal static string Dashboard_SeeAll {
-            get {
-                return ResourceManager.GetString("Dashboard_SeeAll", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Setting up....
         /// </summary>
         internal static string Dashboard_SettingUp {
@@ -5800,29 +5665,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Show Less.
-        /// </summary>
-        internal static string Dashboard_ShowLess {
-            get {
-                return ResourceManager.GetString("Dashboard_ShowLess", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Skill Profile.
         /// </summary>
         internal static string Dashboard_SkillProfileLabel {
             get {
                 return ResourceManager.GetString("Dashboard_SkillProfileLabel", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to {0} / {1} min.
-        /// </summary>
-        internal static string Dashboard_SpentOfEstimate {
-            get {
-                return ResourceManager.GetString("Dashboard_SpentOfEstimate", resourceCulture);
             }
         }
 
@@ -5872,15 +5719,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Struggling with:.
-        /// </summary>
-        internal static string Dashboard_StrugglingWith {
-            get {
-                return ResourceManager.GetString("Dashboard_StrugglingWith", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Dashboard.
         /// </summary>
         internal static string Dashboard_Title {
@@ -5890,38 +5728,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Today&apos;s Study Insight.
-        /// </summary>
-        internal static string Dashboard_TodaysInsight {
-            get {
-                return ResourceManager.GetString("Dashboard_TodaysInsight", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Today&apos;s Plan.
         /// </summary>
         internal static string Dashboard_TodaysPlan {
             get {
                 return ResourceManager.GetString("Dashboard_TodaysPlan", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Today&apos;s Progress.
-        /// </summary>
-        internal static string Dashboard_TodaysProgress {
-            get {
-                return ResourceManager.GetString("Dashboard_TodaysProgress", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Total words:.
-        /// </summary>
-        internal static string Dashboard_TotalWordsLabel {
-            get {
-                return ResourceManager.GetString("Dashboard_TotalWordsLabel", resourceCulture);
             }
         }
 
@@ -5953,92 +5764,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to {0} words.
-        /// </summary>
-        internal static string Dashboard_VocabDueCount {
-            get {
-                return ResourceManager.GetString("Dashboard_VocabDueCount", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Known.
-        /// </summary>
-        internal static string Dashboard_VocabKnown {
-            get {
-                return ResourceManager.GetString("Dashboard_VocabKnown", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Learning.
-        /// </summary>
-        internal static string Dashboard_VocabLearning {
-            get {
-                return ResourceManager.GetString("Dashboard_VocabLearning", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to New.
-        /// </summary>
-        internal static string Dashboard_VocabNew {
-            get {
-                return ResourceManager.GetString("Dashboard_VocabNew", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Review.
-        /// </summary>
-        internal static string Dashboard_VocabReview {
-            get {
-                return ResourceManager.GetString("Dashboard_VocabReview", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Vocabulary.
-        /// </summary>
-        internal static string Dashboard_VocabularyHeader {
-            get {
-                return ResourceManager.GetString("Dashboard_VocabularyHeader", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to 7-day accuracy:.
-        /// </summary>
-        internal static string Dashboard_WeeklyAccuracyLabel {
-            get {
-                return ResourceManager.GetString("Dashboard_WeeklyAccuracyLabel", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Welcome.
         /// </summary>
         internal static string Dashboard_Welcome {
             get {
                 return ResourceManager.GetString("Dashboard_Welcome", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Words to discover: {0}.
-        /// </summary>
-        internal static string Dashboard_WordsToDiscover {
-            get {
-                return ResourceManager.GetString("Dashboard_WordsToDiscover", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Words to review: {0}.
-        /// </summary>
-        internal static string Dashboard_WordsToReview {
-            get {
-                return ResourceManager.GetString("Dashboard_WordsToReview", resourceCulture);
             }
         }
 
@@ -9895,51 +9625,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to {0}/{1} correct.
-        /// </summary>
-        internal static string NativeDashboard_NumbersCorrect {
-            get {
-                return ResourceManager.GetString("NativeDashboard_NumbersCorrect", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to {0} due.
-        /// </summary>
-        internal static string NativeDashboard_NumbersDue {
-            get {
-                return ResourceManager.GetString("NativeDashboard_NumbersDue", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Your first session unlocks Time, Age, and Counting practice..
-        /// </summary>
-        internal static string NativeDashboard_NumbersEmptyDescription {
-            get {
-                return ResourceManager.GetString("NativeDashboard_NumbersEmptyDescription", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Start mastering Korean numbers.
-        /// </summary>
-        internal static string NativeDashboard_NumbersEmptyTitle {
-            get {
-                return ResourceManager.GetString("NativeDashboard_NumbersEmptyTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Numbers — Mastery.
-        /// </summary>
-        internal static string NativeDashboard_NumbersMastery {
-            get {
-                return ResourceManager.GetString("NativeDashboard_NumbersMastery", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Number mastery could not be loaded. Use Sync now in Settings to load it again..
         /// </summary>
         internal static string NativeDashboard_NumbersUnavailable {
@@ -10665,15 +10350,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeResources_TypeFilter {
             get {
                 return ResourceManager.GetString("NativeResources_TypeFilter", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Not available.
-        /// </summary>
-        internal static string NativeResources_Unavailable {
-            get {
-                return ResourceManager.GetString("NativeResources_Unavailable", resourceCulture);
             }
         }
 
