@@ -29,15 +29,15 @@ public sealed class AndroidProfileAccountContractTests
         var account = Head("AndroidSliceShell.ProfileAccount.cs");
         var change = Between(account, "private void ChangeProfilePassword()",
             "private void ConfirmProfileDelete()");
-        var match = change.IndexOf("\"Profile_PasswordsDoNotMatch\"", StringComparison.Ordinal);
-        var policy = change.IndexOf("\"PasswordPolicy_Error_Generic\"", StringComparison.Ordinal);
+        // The rules (tested below) decide before anything is sent.
+        var check = change.IndexOf("AndroidProfileAccountRules.PasswordError(_profileNewPassword, _profileConfirmPassword)", StringComparison.Ordinal);
         var send = change.IndexOf("auth.ChangePasswordAsync(current, replacement,", StringComparison.Ordinal);
-        Assert.True(match > 0 && policy > match && send > policy);
+        Assert.True(check > 0 && send > check);
         Assert.Contains("\"Profile_PasswordChangeFailed\"", change);
         // Success clears all three fields.
         Assert.Contains("_profileCurrentPassword = _profileNewPassword =", change);
         Assert.Contains("_profilePasswordChanged = true;", change);
-        Assert.Contains("SentenceStudio.Contracts.Auth.PasswordPolicy.IsSatisfied(_profileNewPassword)",
+        Assert.Contains("AndroidProfileAccountRules.CanChangePassword(",
             Between(account, "private bool CanChangeProfilePassword", ";"));
 
         var page = Head("AndroidSliceShell.Profile.Compose.cs");
@@ -69,8 +69,10 @@ public sealed class AndroidProfileAccountContractTests
         Assert.Contains("await auth.DeleteAccountAsync(cancellationToken)", delete);
         // A refusal keeps the session and names the reason; a changed owner goes to Sign In.
         Assert.Contains("_profile?.CancelDelete();", delete);
-        Assert.Contains("_profileDeleteErrorKey = \"Profile_DeletionFailed\";", delete);
-        Assert.Contains("_profileDeleteErrorDetailKey = result.FailureDetailKey;", delete);
+        Assert.Contains("var outcome = AndroidProfileAccountRules.AfterDelete(result);", delete);
+        Assert.Contains("_profileDeleteErrorKey = outcome.ErrorKey;", delete);
+        Assert.Contains("_profileDeleteErrorDetailKey = outcome.ErrorDetailKey;", delete);
+        Assert.Contains("if (outcome.FollowAuth)", delete);
         // Success: the presenter signed out and cleared the owner; the shell follows its state.
         Assert.Contains("await HandleAuthAsync(result.AuthState, cancellationToken);", delete);
         Assert.Contains("_accountDeletedNotice = true;", delete);
@@ -97,5 +99,48 @@ public sealed class AndroidProfileAccountContractTests
         // Typed passwords never outlive the page.
         Assert.Contains("ClearProfileAccountFields();", Between(Head("AndroidSliceShell.SettingsPages.Compose.cs"),
             "private void ReleaseSettingsProfile()", "\n    }\n"));
+    }
+
+    [Theory]
+    [InlineData("Valid#Pass1", "Other#Pass1", "Profile_PasswordsDoNotMatch")]
+    // A mismatch is named before the policy, as the source does.
+    [InlineData("short", "different", "Profile_PasswordsDoNotMatch")]
+    [InlineData("short", "short", "PasswordPolicy_Error_Generic")]
+    public void ChangePassword_MatchIsCheckedBeforeThePolicy(string replacement, string confirm, string expected) =>
+        Assert.Equal(expected, AndroidProfileAccountRules.PasswordError(replacement, confirm));
+
+    [Fact]
+    public void ChangePassword_AMatchingPasswordThePolicyAcceptsIsSent()
+    {
+        var accepted = AcceptedPassword();
+        Assert.Null(AndroidProfileAccountRules.PasswordError(accepted, accepted));
+        Assert.True(AndroidProfileAccountRules.CanChangePassword("current", accepted, accepted));
+        Assert.False(AndroidProfileAccountRules.CanChangePassword(" ", accepted, accepted));
+        Assert.False(AndroidProfileAccountRules.CanChangePassword("current", accepted, ""));
+        Assert.False(AndroidProfileAccountRules.CanChangePassword("current", "short", "short"));
+    }
+
+    [Fact]
+    public void DeleteAccount_OutcomeFollowsThePresentersAnswer()
+    {
+        var signedIn = new NativeAuthState(NativePhase.Ready, NativeDestination.Dashboard, UserId: "owner-a");
+        var signedOut = new NativeAuthState(NativePhase.Ready, NativeDestination.SignIn);
+
+        Assert.Equal(new AndroidAccountDeleteOutcome(true, true, null, null),
+            AndroidProfileAccountRules.AfterDelete(new(true, signedOut)));
+        // Refused: the session stays and Profile names the reason.
+        Assert.Equal(new AndroidAccountDeleteOutcome(false, false, "Profile_DeletionFailed", "Profile_DeletionBlocked"),
+            AndroidProfileAccountRules.AfterDelete(new(false, signedIn, "Profile_DeletionBlocked")));
+        // Refused because the owner changed: the presenter ended the session; Sign In shows it, no error here.
+        Assert.Equal(new AndroidAccountDeleteOutcome(true, false, null, null),
+            AndroidProfileAccountRules.AfterDelete(new(false, signedOut, "Profile_DeletionBlocked")));
+    }
+
+    private static string AcceptedPassword()
+    {
+        foreach (var candidate in new[] { "Valid#Pass1234", "Abcdef1!", "CorrectHorse9!Battery" })
+            if (SentenceStudio.Contracts.Auth.PasswordPolicy.IsSatisfied(candidate))
+                return candidate;
+        throw new InvalidOperationException("No sample password satisfies the shared policy.");
     }
 }

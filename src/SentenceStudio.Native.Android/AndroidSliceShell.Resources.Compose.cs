@@ -52,11 +52,25 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode? ResourcesDetail(AndroidVisualPalette palette) =>
         _resources is { IsFormOpen: true } resources ? RenderResourceForm(resources, palette) : null;
 
+    /// <summary>
+    /// Deleting the resource open beside the list closes its form; the list stays, rather than
+    /// returning to where the form was first opened from (as <see cref="OpenResourceRow"/>).
+    /// </summary>
+    private void ConfirmResourceListDelete(AndroidResourcesCoordinator resources)
+    {
+        if (IsLibrarySplitShown && resources.ListDeleteIsOpenForm)
+        {
+            _resourceFormFromDashboard = false;
+            _resourceFormReturn = NativeDestination.Dashboard;
+        }
+        resources.ConfirmListDelete();
+    }
+
     /// <summary>A row's Delete asks first, naming the resource (iOS swipe Delete's dialog).</summary>
     private ComposableNode ResourceListDeleteDialog(AndroidResourcesCoordinator resources,
         string message, AndroidVisualPalette palette)
     {
-        var confirm = new TextButton(resources.ConfirmListDelete, enabled: true)
+        var confirm = new TextButton(() => ConfirmResourceListDelete(resources), enabled: true)
         {
             Modifier = Modifier.TestTag("native.resources.delete.confirm"),
         };
@@ -480,7 +494,7 @@ internal sealed partial class AndroidSliceShell
                 text: new Text(Localize("Common_Delete")) { Color = palette.Danger }, onClick: () =>
             {
                 CloseResourceMenu();
-                resources.RequestListDelete(resource.Id);
+                resources.RequestListDelete(resource.Id, besideForm: IsLibrarySplitShown);
             })
             {
                 Modifier = Modifier.TestTag(tag + ".delete"),

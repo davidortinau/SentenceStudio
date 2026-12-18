@@ -223,6 +223,12 @@ internal sealed partial class AndroidSliceShell
                 Publish(() => _resourceMenu = ResourceMenu.None);
                 return true;
             }
+            // A row's Delete beside the open form (the Library split view) asks over both.
+            if (resources.PendingListDeleteId is not null)
+            {
+                resources.CancelListDelete();
+                return true;
+            }
             resources.CloseForm();
             return true;
         }

@@ -2,6 +2,7 @@ using Android.Runtime;
 using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
 using AndroidX.Window.Layout;
+using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Native.Android;
 
@@ -31,7 +32,7 @@ internal sealed partial class AndroidSliceShell
             break;
         }
         if (fold != _fold)
-            global::Android.Util.Log.Info("SentenceStudio.Native", $"Window fold: {fold?.ToString() ?? "none"}.");
+            ShellLog.LogInformation("Window fold: {Fold}.", fold?.ToString() ?? "none");
         _fold = fold;
     }
 

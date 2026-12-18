@@ -15,6 +15,10 @@ internal sealed partial class AndroidResourcesCoordinator
     /// <summary>The row whose Delete is asking to confirm; null when none asks.</summary>
     internal string? PendingListDeleteId => _pendingListDelete;
 
+    /// <summary>The row asking to be deleted is the one open in the form (beside the list).</summary>
+    internal bool ListDeleteIsOpenForm =>
+        IsFormOpen && !IsCreating && _pendingListDelete is { } id && _selectedId == id;
+
     /// <summary>The confirmation's message, with the resource's title; null when none asks.</summary>
     internal string? ListDeleteMessage
     {
@@ -31,10 +35,25 @@ internal sealed partial class AndroidResourcesCoordinator
         }
     }
 
-    internal void RequestListDelete(string id)
+    /// <param name="besideForm">
+    /// The list is drawn beside the open form (the Library split view), so its rows can be
+    /// deleted while one is open; not while that form holds unsaved edits, which it says.
+    /// </param>
+    internal void RequestListDelete(string id, bool besideForm = false)
     {
-        if (_disposed || IsFormOpen || IsNavigationBlocked || _pendingListDelete is not null)
+        if (_disposed || IsNavigationBlocked || _pendingListDelete is not null)
             return;
+        if (IsFormOpen)
+        {
+            if (!besideForm)
+                return;
+            if (FormHasUnsavedChanges)
+            {
+                _formErrorKey = "ResourceEdit_SaveBeforeOpeningAnother";
+                Publish();
+                return;
+            }
+        }
         var item = _presenter.List.Items.IsDefault ? null
             : _presenter.List.Items.FirstOrDefault(row => row.Id == id);
         if (item is null || item.IsSmartResource)

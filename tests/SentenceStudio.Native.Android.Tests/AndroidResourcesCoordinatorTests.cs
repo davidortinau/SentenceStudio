@@ -129,6 +129,62 @@ public sealed class AndroidResourcesCoordinatorTests
     }
 
     [Fact]
+    public async Task ListRowDelete_BesideTheOpenForm_DeletesAndClosesTheFormItShowed()
+    {
+        // The Library split view: the list stays beside the open form, so its rows' Delete works.
+        var (store, coordinator, _) = Create();
+        store.Add("r1", "First");
+        store.Add("r2", "Second");
+        store.Add("r3", "Third");
+        var closes = 0;
+        coordinator.FormOpenChanged += open => closes += open ? 0 : 1;
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "First" });
+
+        // Another row: deleted, and the open form stays.
+        coordinator.RequestListDelete("r2", besideForm: true);
+        Assert.Equal("r2", coordinator.PendingListDeleteId);
+        Assert.False(coordinator.ListDeleteIsOpenForm);
+        coordinator.ConfirmListDelete();
+        await Until(() => coordinator.ListFeedback is not null);
+        Assert.Equal(("r2", Owner), Assert.Single(store.Deleted));
+        Assert.True(coordinator.IsFormOpen);
+        Assert.Equal("First", coordinator.FormState.Title);
+        Assert.Equal(0, closes);
+
+        // The open row: deleted, and its form closes.
+        coordinator.RequestListDelete("r1", besideForm: true);
+        Assert.True(coordinator.ListDeleteIsOpenForm);
+        coordinator.ConfirmListDelete();
+        await Until(() => !coordinator.IsFormOpen);
+        Assert.Equal(2, store.Deleted.Count);
+        Assert.Equal(("r1", Owner), store.Deleted[1]);
+        Assert.Equal(1, closes);
+        Assert.Equal("r3", Assert.Single(coordinator.ListState.Items).Id);
+    }
+
+    [Fact]
+    public async Task ListRowDelete_BesideAFormWithUnsavedEdits_IsRefusedAndTheFormSaysSo()
+    {
+        var (store, coordinator, _) = Create();
+        store.Add("r1", "First");
+        store.Add("r2", "Second");
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "First" });
+        coordinator.ChangeDraft(NativeResourceField.Title, "First, edited");
+
+        coordinator.RequestListDelete("r2", besideForm: true);
+        Assert.Null(coordinator.PendingListDeleteId);
+        Assert.Equal("ResourceEdit_SaveBeforeOpeningAnother", coordinator.FormState.ErrorKey);
+        Assert.Equal("First, edited", coordinator.FormState.Title);
+        Assert.Empty(store.Deleted);
+    }
+
+    [Fact]
     public async Task ListRowDelete_WithNoActiveOwnerDeletesNothing()
     {
         var (store, coordinator, preferences) = Create();

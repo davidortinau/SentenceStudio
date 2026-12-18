@@ -29,18 +29,39 @@ internal sealed class AndroidStudyReloadPolicy
         _reloadsLeft = 2;
     }
 
-    public void Disarm() => _armed = false;
+    /// <summary>The account changed (sign-out, or another learner): the last one's reload is not theirs.</summary>
+    public void Disarm()
+    {
+        _armed = false;
+        _reloadsLeft = 0;
+    }
+
+    /// <summary>
+    /// Study is what the learner is on: not a quiz or an activity over it, and not Sign In or
+    /// onboarding, which have no Study to reload.
+    /// </summary>
+    public static bool IsStudyPage(NativeDestination destination) => destination is not (
+        NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary
+        or NativeDestination.Activity or NativeDestination.SignIn or NativeDestination.Onboarding);
 
     /// <summary>
     /// Run on the return, each time an action ends and when the Study tab is chosen: the reload
     /// waits for the learner to look at Study, so it never holds up another screen.
     /// </summary>
-    public AndroidStudyReload Next(bool foreground, bool onStudyPage, bool busy,
-        NativePhase studyPhase, bool studyTabShown)
+    /// <param name="hasOwner">The signed-in learner owns the open Study (its store and scope).</param>
+    public AndroidStudyReload Next(bool hasOwner, bool foreground, NativeDestination destination,
+        bool busy, NativePhase studyPhase, bool studyTabShown)
     {
-        if (!_armed || !foreground)
+        if (!_armed)
             return AndroidStudyReload.None;
-        if (!onStudyPage)
+        if (!hasOwner)
+        {
+            Disarm();
+            return AndroidStudyReload.None;
+        }
+        if (!foreground)
+            return AndroidStudyReload.None;
+        if (!IsStudyPage(destination))
         {
             // The learner went on into an activity or the quiz: what Study does later is theirs.
             _armed = false;
@@ -67,4 +88,14 @@ internal sealed class AndroidStudyReloadPolicy
         _reloadsLeft = 0;
         return AndroidStudyReload.Later;
     }
+
+    /// <summary>
+    /// The second reload, <see cref="SecondReloadDelay"/> after the first failed: only for the
+    /// learner it was scheduled for, still on the Study tab and page, with Study still failed.
+    /// </summary>
+    public static bool LaterReloadStillDue(string? scheduledFor, string? currentOwner,
+        bool hasOwner, bool foreground, NativeDestination destination, bool busy,
+        NativePhase studyPhase, bool studyTabShown) =>
+        scheduledFor is not null && scheduledFor == currentOwner && hasOwner && foreground
+        && IsStudyPage(destination) && !busy && studyTabShown && studyPhase == NativePhase.Error;
 }

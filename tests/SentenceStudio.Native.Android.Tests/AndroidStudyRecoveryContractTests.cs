@@ -96,10 +96,10 @@ public sealed class AndroidStudyRecoveryContractTests
     {
         var policy = new AndroidStudyReloadPolicy();
         policy.Returned(couldHaveBroken: false);
-        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, false, NativePhase.Error, true));
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, Study, false, NativePhase.Error, true));
 
         policy.Returned(couldHaveBroken: true);
-        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, false, NativePhase.Ready, true));
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, Study, false, NativePhase.Ready, true));
         Assert.False(policy.IsArmed);
     }
 
@@ -109,15 +109,15 @@ public sealed class AndroidStudyRecoveryContractTests
         var policy = new AndroidStudyReloadPolicy();
         policy.Returned(couldHaveBroken: true);
         // Still loading or busy: wait.
-        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, true, NativePhase.Error, true));
-        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, false, NativePhase.Loading, true));
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, Study, true, NativePhase.Error, true));
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, Study, false, NativePhase.Loading, true));
         // Another tab is shown: wait for the learner to look at Study.
-        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, false, NativePhase.Error, false));
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, Study, false, NativePhase.Error, false));
         Assert.True(policy.IsArmed);
-        Assert.Equal(AndroidStudyReload.Now, policy.Next(true, true, false, NativePhase.Error, true));
-        Assert.Equal(AndroidStudyReload.Later, policy.Next(true, true, false, NativePhase.Error, true));
+        Assert.Equal(AndroidStudyReload.Now, policy.Next(true, true, Study, false, NativePhase.Error, true));
+        Assert.Equal(AndroidStudyReload.Later, policy.Next(true, true, Study, false, NativePhase.Error, true));
         Assert.False(policy.IsArmed);
-        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, false, NativePhase.Error, true));
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, Study, false, NativePhase.Error, true));
     }
 
     [Fact]
@@ -125,11 +125,83 @@ public sealed class AndroidStudyRecoveryContractTests
     {
         var policy = new AndroidStudyReloadPolicy();
         policy.Returned(couldHaveBroken: true);
-        Assert.Equal(AndroidStudyReload.None, policy.Next(false, true, false, NativePhase.Error, true));
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, false, Study, false, NativePhase.Error, true));
         Assert.True(policy.IsArmed);
-        Assert.Equal(AndroidStudyReload.None, policy.Next(true, false, false, NativePhase.Error, true));
+        Assert.Equal(AndroidStudyReload.None,
+            policy.Next(true, true, NativeDestination.Activity, false, NativePhase.Error, true));
         Assert.False(policy.IsArmed);
     }
+
+    [Fact]
+    public void AnAccountChangeDisarmsTheReloadTheLastAccountArmed()
+    {
+        // Disarmed by the shell's owner-change block: the next account's failed Study is not reloaded.
+        var policy = new AndroidStudyReloadPolicy();
+        policy.Returned(couldHaveBroken: true);
+        policy.Disarm();
+        Assert.False(policy.IsArmed);
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, Study, false, NativePhase.Error, true));
+
+        // Without an owner for the open Study (signed out, or blocked) nothing reloads, and it stays off.
+        policy.Returned(couldHaveBroken: true);
+        Assert.Equal(AndroidStudyReload.None, policy.Next(false, true, Study, false, NativePhase.Error, true));
+        Assert.False(policy.IsArmed);
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, Study, false, NativePhase.Error, true));
+    }
+
+    [Theory]
+    [InlineData(NativeDestination.SignIn)]
+    [InlineData(NativeDestination.Onboarding)]
+    [InlineData(NativeDestination.VocabularyQuiz)]
+    [InlineData(NativeDestination.QuizSummary)]
+    [InlineData(NativeDestination.Activity)]
+    public void SignInOnboardingQuizAndActivitiesAreNotStudy(NativeDestination destination)
+    {
+        Assert.False(AndroidStudyReloadPolicy.IsStudyPage(destination));
+        var policy = new AndroidStudyReloadPolicy();
+        policy.Returned(couldHaveBroken: true);
+        Assert.Equal(AndroidStudyReload.None, policy.Next(true, true, destination, false, NativePhase.Error, true));
+        Assert.False(policy.IsArmed);
+    }
+
+    [Theory]
+    [InlineData(NativeDestination.Dashboard)]
+    [InlineData(NativeDestination.TodaysPlan)]
+    public void StudyAndTodaysPlanAreStudy(NativeDestination destination) =>
+        Assert.True(AndroidStudyReloadPolicy.IsStudyPage(destination));
+
+    [Fact]
+    public void TheLaterReloadIsOnlyForTheLearnerItWasScheduledFor()
+    {
+        Assert.True(AndroidStudyReloadPolicy.LaterReloadStillDue("a", "a", true, true, Study, false, NativePhase.Error, true));
+        // Another learner signed in, or none, in the four seconds.
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue("a", "b", true, true, Study, false, NativePhase.Error, true));
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue("a", null, false, true, Study, false, NativePhase.Error, true));
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue(null, null, true, true, Study, false, NativePhase.Error, true));
+        // The same learner, but the session is no longer theirs to load (blocked owner store).
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue("a", "a", false, true, Study, false, NativePhase.Error, true));
+        // Moved on, away, busy, another tab, or Study recovered.
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue("a", "a", true, true, NativeDestination.SignIn, false, NativePhase.Error, true));
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue("a", "a", true, false, Study, false, NativePhase.Error, true));
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue("a", "a", true, true, Study, true, NativePhase.Error, true));
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue("a", "a", true, true, Study, false, NativePhase.Error, false));
+        Assert.False(AndroidStudyReloadPolicy.LaterReloadStillDue("a", "a", true, true, Study, false, NativePhase.Ready, true));
+    }
+
+    [Fact]
+    public void TheShellDisarmsOnAnAccountChangeAndPassesTheOwner()
+    {
+        // Wiring only; the rules above run as code.
+        var shell = Source("AndroidSliceShell.cs");
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(shell,
+            @"ReleaseActivity\(\);\s*(//[^\n]*\s*)?_studyReload\.Disarm\(\);").Count);
+        var foreground = Source("AndroidSliceShell.Foreground.cs");
+        Assert.Contains("_studyReload.Next(HasDashboardOwner(Auth.UserId), _inForeground, Destination,", foreground);
+        Assert.Contains("ReloadStudyLaterAsync(Auth.UserId)", foreground);
+        Assert.Contains("AndroidStudyReloadPolicy.LaterReloadStillDue(owner, Auth.UserId,", foreground);
+    }
+
+    private const NativeDestination Study = NativeDestination.Dashboard;
 
     private static string Source(string name)
     {
