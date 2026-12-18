@@ -3372,10 +3372,6 @@
     <value>어두운</value>
     <comment>Radio label</comment>
   </data>
-  <data name="Settings_VoiceQuizSection" xml:space="preserve">
-    <value>음성 및 퀴즈</value>
-    <comment>Section heading</comment>
-  </data>
   <data name="Settings_TargetLanguage" xml:space="preserve">
     <value>대상 언어</value>
     <comment>Radio label</comment>

@@ -15898,15 +15898,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Voice &amp; Quiz.
-        /// </summary>
-        internal static string Settings_VoiceQuizSection {
-            get {
-                return ResourceManager.GetString("Settings_VoiceQuizSection", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to What&apos;s New.
         /// </summary>
         internal static string Settings_WhatsNew {
