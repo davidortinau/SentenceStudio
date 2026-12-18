@@ -91,6 +91,16 @@ public sealed class DeviceStudySettings
                 return false;
             }
             var target = value is null || overview.WritesOwn(language, name) ? language! : LearnerSettings.AllLanguages;
+            // Rows with every prompt type off show the word as text (LearnerQuizSettings.Resolve).
+            // A prompt turned on ends that, so the text the learner sees on is stored first, or
+            // it would go off by itself.
+            if (value == LearnerSettings.Yes
+                && name is LearnerSettings.QuizPromptAudio or LearnerSettings.QuizPromptPhoto
+                && overview.Own.InEffect(language, LearnerSettings.QuizPromptText) is { Value: LearnerSettings.No } text
+                && LearnerQuizSettings.Resolve(overview.Own, language).PromptText
+                && !await _profiles.SetLanguageSettingAsync(owner, text.IsOwn ? language! : LearnerSettings.AllLanguages,
+                    LearnerSettings.QuizPromptText, LearnerSettings.Yes, cancellationToken))
+                return false;
             if (!await _profiles.SetLanguageSettingAsync(owner, target, name, value, cancellationToken))
                 return false;
             return await ApplyLockedAsync(owner, cancellationToken) is not null;

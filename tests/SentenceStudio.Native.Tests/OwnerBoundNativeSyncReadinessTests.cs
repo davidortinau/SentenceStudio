@@ -453,7 +453,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
     }
 
     [Fact]
-    public async Task UnconfirmedSync_AppliesNothing_AndAFailedApplyDoesNotFailTheSync()
+    public async Task ASyncTheServerDoesNotConfirm_StillAppliesTheRowsItBroughtDown()
     {
         using var device = await StudyDevice.CreateAsync();
         using var scenario = new Scenario(device.Register);
@@ -463,7 +463,18 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         scenario.Server.Reply = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
         Assert.NotEqual(NativeSyncOutcome.Confirmed,
             await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
-        Assert.Equal("TargetToNative", quiz.DisplayDirection);
+
+        // The rows are on this device whatever the server check said.
+        Assert.Equal("Mixed", quiz.DisplayDirection);
+    }
+
+    [Fact]
+    public async Task AFailedApply_DoesNotFailTheSync_AndTheNextSyncApplies()
+    {
+        using var device = await StudyDevice.CreateAsync();
+        using var scenario = new Scenario(device.Register);
+        var quiz = scenario.Services.GetRequiredService<VocabularyQuizPreferences>();
+        await device.DownloadAsync(Owner, LearnerSettings.QuizDirection, "Mixed");
 
         // The settings cannot be read: the sync is still confirmed, and the next one applies.
         scenario.Server.Reply = _ => Task.FromResult(ProfileResponse(Owner));

@@ -20,7 +20,9 @@ public sealed class OwnerBoundNativeSyncTrigger(
     IPreferencesService preferences,
     DeviceUserScopeProvider scope,
     ILogger<OwnerBoundNativeSyncTrigger> logger,
-    NativeServerReachability? reachability = null) : ISyncService
+    NativeServerReachability? reachability = null,
+    NativeSyncDownloads? downloads = null,
+    Func<DeviceStudySettings?>? studySettings = null) : ISyncService
 {
     internal ISyncService Inner => inner;
 
@@ -96,6 +98,11 @@ public sealed class OwnerBoundNativeSyncTrigger(
             return;
         }
 
+        var before = downloads?.Generation;
         await inner.TriggerSyncAsync();
+        // A download may have brought the learner's quiz and voice rows: the quiz and speech
+        // read the device's copy of them.
+        if (downloads is not null && downloads.Generation != before && scope.IsCurrent(stamp))
+            await (studySettings?.Invoke()).ApplyLoggedAsync(owner, logger);
     }
 }

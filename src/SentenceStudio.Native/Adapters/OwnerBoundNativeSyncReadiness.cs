@@ -87,6 +87,9 @@ public sealed class OwnerBoundNativeSyncReadiness(
             var token = await GetAuthenticatedTokenAsync(userId, cancellationToken);
             if (token is null)
                 return NativeSyncOutcome.Unconfirmed;
+            // Before the server check: rows this sync brought down are on the device whether or
+            // not that check confirms it.
+            await ApplyStudySettingsAsync(userId, cancellationToken);
 
             using var request = new HttpRequestMessage(
                 HttpMethod.Get, $"/api/v1/profile/{Uri.EscapeDataString(userId)}");
@@ -113,7 +116,6 @@ public sealed class OwnerBoundNativeSyncReadiness(
             cancellationToken.ThrowIfCancellationRequested();
             if (!authenticatedAfterProbe)
                 return NativeSyncOutcome.Unconfirmed;
-            await ApplyStudySettingsAsync(userId, cancellationToken);
             return NativeSyncOutcome.Confirmed;
         }
         catch (Exception ex) when (ex is not OperationCanceledException
@@ -273,7 +275,11 @@ public static class OwnerBoundNativeSyncReadinessRegistration
                             provider.GetRequiredService<IPreferencesService>(),
                             provider.GetRequiredService<DeviceUserScopeProvider>(),
                             provider.GetRequiredService<ILogger<OwnerBoundNativeSyncTrigger>>(),
-                            provider.GetService<NativeServerReachability>())
+                            provider.GetService<NativeServerReachability>(),
+                            provider.GetRequiredService<NativeSyncDownloads>(),
+                            // Resolved when needed: the settings read the profile repository,
+                            // which itself resolves this sync service.
+                            () => provider.GetService<DeviceStudySettings>())
                         : inner;
                 });
         }

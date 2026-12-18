@@ -102,6 +102,26 @@ public sealed class DeviceStudySettingsTests
     }
 
     [Fact]
+    public async Task TurningAPromptOn_WhenTheRowsLeftNoneOn_KeepsTheTextTheLearnerSaw()
+    {
+        using var fixture = await Fixture.CreateAsync("Korean", "Spanish");
+        // Two devices' rows: every prompt type off; the word shows as text.
+        Assert.True(await fixture.Repository.SetLanguageSettingAsync(
+            OwnerA, LearnerSettings.AllLanguages, LearnerSettings.QuizPromptText, LearnerSettings.No));
+        Assert.True(await fixture.Repository.SetLanguageSettingAsync(
+            OwnerA, LearnerSettings.AllLanguages, LearnerSettings.QuizPromptAudio, LearnerSettings.No));
+        Assert.True(await fixture.Device.ApplyAsync(OwnerA));
+        Assert.True(fixture.Quiz.UseTextPrompt);
+
+        Assert.True(await fixture.Device.SetAsync(OwnerA, null, LearnerSettings.QuizPromptAudio, LearnerSettings.Yes));
+
+        Assert.True(fixture.Quiz.UseTextPrompt);
+        Assert.True(fixture.Quiz.UseAudioPrompt);
+        Assert.Equal(LearnerSettings.Yes, Assert.Single(
+            await fixture.RowsAsync(OwnerA, LearnerSettings.QuizPromptText)).Value);
+    }
+
+    [Fact]
     public async Task TheFirstApply_MovesWhatTheDeviceHeldToRows_OnlyWhereItDiffersFromTheDefaults()
     {
         using var fixture = await Fixture.CreateAsync("Korean", "Spanish");
