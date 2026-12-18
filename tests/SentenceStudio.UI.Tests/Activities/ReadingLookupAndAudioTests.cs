@@ -1,6 +1,4 @@
-using Microsoft.AspNetCore.Components;
 using SentenceStudio.Shared.Models;
-using SentenceStudio.WebUI.Shared;
 using ReadingPage = SentenceStudio.WebUI.Pages.Reading;
 
 namespace SentenceStudio.UI.Tests.Activities;
@@ -8,7 +6,7 @@ namespace SentenceStudio.UI.Tests.Activities;
 /// <summary>
 /// Backports B8 (the Reading dictionary lookup cached each AI translation as a VocabularyWord with
 /// the native and target terms swapped and no owner), B29 (the "audio generation failed" message
-/// disappeared as soon as generation stopped) and B30 (the single-click sentence handler never fired).
+/// disappeared as soon as generation stopped).
 /// </summary>
 public sealed class ReadingLookupAndAudioTests
 {
@@ -120,24 +118,6 @@ public sealed class ReadingLookupAndAudioTests
         Members.Get<bool>(page, "audioFailed").Should().BeTrue();
         fixture.Renderer.RenderedText(id).Should().Contain("Audio error:",
             "the learner sees why there is no audio after generation stops");
-    }
-
-    [Fact]
-    public async Task InteractiveText_SingleClickOnASentence_RaisesSentenceClicked()
-    {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
-        var clicked = new List<int>();
-        var receiver = new object();
-        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
-        {
-            [nameof(InteractiveText.Sentences)] = new List<string> { "첫 문장.", "둘째 문장." },
-            [nameof(InteractiveText.OnSentenceClicked)] = EventCallback.Factory.Create<int>(receiver, clicked.Add),
-        });
-        var (id, _) = await fixture.Renderer.RenderAsync<InteractiveText>(parameters);
-
-        await fixture.Renderer.ClickElementAsync(id, "data-sentence", "1");
-
-        clicked.Should().Equal(1);
     }
 
     /// <summary>Opens Reading for owner A without a resource (the lookup does not need one).</summary>

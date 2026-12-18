@@ -1,6 +1,6 @@
 using ElevenLabs;
 
-namespace SentenceStudio.Native;
+namespace SentenceStudio.Shared.Reading;
 
 /// <summary>
 /// When each reading unit and sentence is spoken, from the audio's character timings. The
@@ -8,7 +8,7 @@ namespace SentenceStudio.Native;
 /// audio; the two are walked together once, which also absorbs a character the speech service
 /// dropped or added.
 /// </summary>
-public sealed class NativeReadingTiming
+public sealed class ReadingTiming
 {
     // How far ahead a transcript character is looked for among the audio's characters.
     private const int Lookahead = 8;
@@ -20,7 +20,7 @@ public sealed class NativeReadingTiming
     private readonly double[] _unitEnds;
     private readonly double[] _sentenceStarts;
 
-    private NativeReadingTiming(double[] markStarts, int[] markUnits,
+    private ReadingTiming(double[] markStarts, int[] markUnits,
         double[] unitStarts, double[] unitEnds, double[] sentenceStarts)
     {
         _markStarts = markStarts;
@@ -30,8 +30,8 @@ public sealed class NativeReadingTiming
         _sentenceStarts = sentenceStarts;
     }
 
-    public static NativeReadingTiming Build(
-        NativeReadingLayout layout, string transcript, IReadOnlyList<TimestampedTranscriptCharacter> characters)
+    public static ReadingTiming Build(
+        ReadingLayout layout, string transcript, IReadOnlyList<TimestampedTranscriptCharacter> characters)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(transcript);
@@ -68,7 +68,7 @@ public sealed class NativeReadingTiming
         var markUnits = new List<int>(layout.Units.Length + 4);
         foreach (var block in layout.Blocks)
         {
-            if (block.Kind == NativeReadingBlockKind.Section)
+            if (block.Kind == ReadingBlockKind.Section)
             {
                 markStarts.Add(StartAt(block.Start));
                 markUnits.Add(-1);

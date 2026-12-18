@@ -1,0 +1,134 @@
+@inject BlazorLocalizationService Localize
+
+@* The word panel. On a wide screen it is a column beside the text: the chosen word, or a hint
+   while none is, and the words looked up this visit under it. On a narrow screen it is a sheet
+   over the bottom of the text holding only the word; the text behind it is not dimmed and still
+   takes taps, so another word can be chosen. *@
+<aside class="reading-panel @(Word is null ? "reading-panel--empty" : "")" data-testid="reading-panel"
+       aria-label="@Localize["Reading_InThisText"]">
+    @if (Word is { } word)
+    {
+        <section class="reading-panel__word" data-testid="reading-word-panel" aria-live="polite">
+            <div class="d-flex align-items-start gap-2">
+                <h2 class="ss-title1 mb-0 flex-grow-1 text-break" lang="@PassageLanguage"
+                    data-testid="reading-word-panel-word">@word.Word</h2>
+                <button type="button" class="btn-close mt-2" data-testid="reading-word-panel-close"
+                        aria-label="@Localize["Common_Close"]" @onclick="OnClose"></button>
+            </div>
+            @if (word.IsTranslating)
+            {
+                <div class="d-flex align-items-center gap-2" data-testid="reading-word-panel-looking-up">
+                    <span class="spinner-border spinner-border-sm text-secondary" role="status" aria-hidden="true"></span>
+                    <span class="ss-body2 text-secondary-ss">@Localize["Reading_LookingUpDef"]</span>
+                </div>
+            }
+            else if (word.IsUnavailable)
+            {
+                <p class="ss-body1 mb-0" data-testid="reading-word-panel-definition">@Localize["Reading_TranslationUnavailable"]</p>
+            }
+            else if (!string.IsNullOrEmpty(word.Definition))
+            {
+                <p class="ss-body1 mb-0" data-testid="reading-word-panel-definition">@word.Definition</p>
+            }
+            @if (word.Context.Length > 0)
+            {
+                <div class="reading-panel__context" data-testid="reading-word-panel-context">
+                    <div class="reading-caption">@Localize["Reading_InThisText"]</div>
+                    <p class="ss-body1 mb-0" lang="@PassageLanguage">@word.Context</p>
+                    @if (word.ContextTranslation.Length > 0)
+                    {
+                        <p class="ss-body2 text-secondary-ss mb-0" data-testid="reading-word-panel-context-translation">@word.ContextTranslation</p>
+                    }
+                </div>
+            }
+            <div class="reading-panel__actions">
+                @if (word.CanHear)
+                {
+                    <button type="button" class="btn btn-ss-secondary" data-testid="reading-word-panel-hear"
+                            disabled="@word.IsSpeaking" @onclick="OnHear">
+                        @if (word.IsSpeaking)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-volume-up me-1" aria-hidden="true"></i>
+                        }
+                        @Localize["Reading_HearIt"]
+                    </button>
+                }
+                @if (word.IsInVocabulary)
+                {
+                    <span class="reading-panel__stage" data-testid="reading-word-panel-stage" role="status">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
+                        @Localize[StageKey(word.Stage)]
+                    </span>
+                }
+                else if (word.IsSaving)
+                {
+                    <span class="d-inline-flex align-items-center gap-2" data-testid="reading-word-panel-saving" role="status">
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        <span class="ss-body2">@Localize["Reading_Saving"]</span>
+                    </span>
+                }
+                else if (word.CanSave)
+                {
+                    <button type="button" class="btn btn-ss-primary" data-testid="reading-word-panel-save" @onclick="OnSave">
+                        <i class="bi bi-bookmark-plus me-1" aria-hidden="true"></i>@Localize["Reading_RememberThisWord"]
+                    </button>
+                }
+            </div>
+        </section>
+    }
+    else
+    {
+        <p class="reading-panel__hint ss-body2 text-secondary-ss mb-0" data-testid="reading-word-panel-hint">
+            @Localize[HasDialogue ? "Reading_PanelHintDialogue" : "Reading_PanelHintProse"]
+        </p>
+    }
+    <section class="reading-panel__lookups" data-testid="reading-lookups">
+        <h3 class="reading-caption mb-1">@Localize["Reading_LookedUpThisSession"]</h3>
+        @if (Lookups.Count == 0)
+        {
+            <p class="ss-body2 text-secondary-ss mb-0" data-testid="reading-lookups-empty">@Localize["Reading_NothingYet"]</p>
+        }
+        else
+        {
+            <ul class="list-unstyled mb-0">
+                @for (var index = 0; index < Lookups.Count; index++)
+                {
+                    var position = index;
+                    var lookup = Lookups[index];
+                    <li>
+                        <button type="button" class="reading-lookup" data-testid="reading-lookup-@position"
+                                aria-label="@($"{lookup.Word}, {lookup.Definition}")"
+                                @onclick="() => OnSelectLookup.InvokeAsync(position)">
+                            <span class="fw-semibold" lang="@PassageLanguage">@lookup.Word</span>
+                            <span class="text-secondary-ss text-truncate">@lookup.Definition</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</aside>
+
+@code {
+    [Parameter] public ReadingWordView? Word { get; set; }
+    [Parameter] public IReadOnlyList<ReadingLookupView> Lookups { get; set; } = [];
+    [Parameter] public bool HasDialogue { get; set; }
+    [Parameter] public string? PassageLanguage { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnHear { get; set; }
+    [Parameter] public EventCallback<int> OnSelectLookup { get; set; }
+
+    // The learner's word: its stage, or only that it is theirs when the stage is not known.
+    private static string StageKey(VocabularyStage? stage) => stage switch
+    {
+        VocabularyStage.New => "Reading_StageNew",
+        VocabularyStage.Learning => "Reading_StageLearning",
+        VocabularyStage.Known => "Reading_StageKnown",
+        _ => "Reading_InYourVocab",
+    };
+}

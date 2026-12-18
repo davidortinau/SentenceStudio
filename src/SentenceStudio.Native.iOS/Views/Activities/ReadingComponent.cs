@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -289,7 +290,7 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
         {
             if (unit < block.FirstUnit || unit >= block.FirstUnit + block.UnitCount)
                 continue;
-            return block.Kind == NativeReadingBlockKind.Dialogue || (lazy && unit == block.FirstUnit)
+            return block.Kind == ReadingBlockKind.Dialogue || (lazy && unit == block.FirstUnit)
                 ? block.AccessibilityId
                 : state.CurrentUnitAnchorId ?? block.AccessibilityId;
         }
