@@ -38,14 +38,15 @@ public sealed class AndroidLibraryRowActionsContractTests
         var smart = actions.IndexOf("if (!resource.IsSmartResource)", StringComparison.Ordinal);
         var delete = actions.IndexOf("tag + \".delete\"", StringComparison.Ordinal);
         Assert.True(smart >= 0 && delete > smart);
-        Assert.Contains("resources.RequestListDelete(resource.Id);", actions);
+        // Beside an open form (the Library split view) the list is on screen, so its Delete works there.
+        Assert.Contains("resources.RequestListDelete(resource.Id, besideForm: IsLibrarySplitShown);", actions);
         Assert.DoesNotContain("DeleteListedAsync", actions);
         // Only rows that take taps get the menu.
         Assert.Contains("if (enabled)\n            row.Add(ResourceRowActions(", source);
 
         var dialog = Between(source, "private ComposableNode ResourceListDeleteDialog(",
             "private ComposableNode RenderResourcesPage(");
-        Assert.Contains("new TextButton(resources.ConfirmListDelete", dialog);
+        Assert.Contains("new TextButton(() => ConfirmResourceListDelete(resources)", dialog);
         Assert.Contains("new TextButton(resources.CancelListDelete", dialog);
         Assert.Contains("new AndroidX.Compose.AlertDialog(resources.CancelListDelete)", dialog);
         Assert.Contains("Text = new Text(message)", dialog);

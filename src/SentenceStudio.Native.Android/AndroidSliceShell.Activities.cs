@@ -128,13 +128,11 @@ internal sealed partial class AndroidSliceShell
         catch (Exception ex) when (!ReferenceEquals(_activityScope, scope))
         {
             // Back released this activity while it was opening.
-            global::Android.Util.Log.Info("SentenceStudio.Native",
-                $"A released activity's open ended with {ex.GetType().Name}.");
+            AndroidShellLog.ReleasedActivityOpenEnded(ShellLog, ex);
         }
         catch (Exception ex)
         {
-            global::Android.Util.Log.Error("SentenceStudio.Native",
-                $"Android activity open failed ({ex.GetType().Name}).");
+            AndroidShellLog.ActivityOpenFailed(ShellLog, ex);
             Publish(() =>
             {
                 if (ReferenceEquals(_activityScope, scope))
@@ -284,8 +282,7 @@ internal sealed partial class AndroidSliceShell
             || !_lifetime.IsCancellationRequested)
         {
             // As iOS: the page is released either way and Study still reloads.
-            global::Android.Util.Log.Error("SentenceStudio.Native",
-                $"Android activity exit failed ({ex.GetType().Name}).");
+            AndroidShellLog.ActivityExitFailed(ShellLog, ex);
         }
         ReleaseActivity();
         Publish(() => Destination = NativeDestination.Dashboard);

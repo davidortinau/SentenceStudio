@@ -2,6 +2,7 @@ using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
 using AndroidX.Compose.UI.Text.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native;
@@ -34,6 +35,15 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private string[] _suggestedNames = [];
     private bool _loadingSuggestedNames;
     private AndroidServiceHost? _host;
+
+    /// <summary>
+    /// The shell's log, to logcat and the on-phone file; logcat alone before the service host
+    /// exists. Failures name the exception type only: a provider's message can carry request details.
+    /// </summary>
+    private ILogger ShellLog => _host?.ShellLogger ?? LogcatOnly;
+
+    private static readonly ILogger LogcatOnly =
+        new AndroidLogProvider().CreateLogger(typeof(AndroidSliceShell).FullName!);
     private IServiceScope? _scope;
     private NativeAuthPresenter? _auth;
     private NativeDashboardPresenter? _dashboard;
@@ -659,6 +669,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
                 ResetResources();
                 ClearSamForAccountBoundary();
                 ReleaseActivity();
+                // A reload armed on the return to the app was for the last account's Study.
+                _studyReload.Disarm();
             }
             Auth = state;
             Destination = AndroidRoutePolicy.AfterAuth(state);
@@ -726,6 +738,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ResetResources();
             ClearSamForAccountBoundary();
             ReleaseActivity();
+            _studyReload.Disarm();
         }
         Auth = state;
     });

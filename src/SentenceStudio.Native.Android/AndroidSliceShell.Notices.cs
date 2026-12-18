@@ -261,8 +261,8 @@ internal sealed partial class AndroidSliceShell
         _noticeSyncBusy = true;
         _noticeSyncResultKey = null;
         Publish(() => { });
-        RunNoticeSyncAsync(monitor, boundary).Observe(ex => global::Android.Util.Log.Error(
-            "SentenceStudio.Native", $"Sync now from a notice failed after the sync ({ex.GetType().Name})."));
+        RunNoticeSyncAsync(monitor, boundary).Observe(
+            ex => AndroidShellLog.NoticeSyncAfterwardFailed(ShellLog, ex));
     }
 
     private async Task RunNoticeSyncAsync(NativeSyncMonitor monitor, long boundary)
@@ -279,8 +279,7 @@ internal sealed partial class AndroidSliceShell
         catch (Exception ex)
         {
             // Never the message: a provider's text can carry request details.
-            global::Android.Util.Log.Warn("SentenceStudio.Native",
-                $"Sync now from a notice failed ({ex.GetType().Name}).");
+            AndroidShellLog.NoticeSyncFailed(ShellLog, ex);
         }
         Publish(() =>
         {

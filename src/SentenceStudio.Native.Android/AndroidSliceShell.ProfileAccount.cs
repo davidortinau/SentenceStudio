@@ -22,10 +22,8 @@ internal sealed partial class AndroidSliceShell
     private bool _accountDeletedNotice;
 
     /// <summary>Source CanChangePassword: all three fields and a password the policy accepts.</summary>
-    private bool CanChangeProfilePassword =>
-        !string.IsNullOrWhiteSpace(_profileCurrentPassword)
-        && SentenceStudio.Contracts.Auth.PasswordPolicy.IsSatisfied(_profileNewPassword)
-        && !string.IsNullOrWhiteSpace(_profileConfirmPassword);
+    private bool CanChangeProfilePassword => AndroidProfileAccountRules.CanChangePassword(
+        _profileCurrentPassword, _profileNewPassword, _profileConfirmPassword);
 
     private void EditProfilePassword(Action set)
     {
@@ -43,14 +41,10 @@ internal sealed partial class AndroidSliceShell
     {
         if (_auth is null || _changingPassword || Busy.Value || _profile is not { IsOpen: true })
             return;
-        if (_profileNewPassword != _profileConfirmPassword)
+        if (AndroidProfileAccountRules.PasswordError(_profileNewPassword, _profileConfirmPassword)
+            is { } error)
         {
-            _profilePasswordErrorKey = "Profile_PasswordsDoNotMatch";
-            return;
-        }
-        if (!SentenceStudio.Contracts.Auth.PasswordPolicy.IsSatisfied(_profileNewPassword))
-        {
-            _profilePasswordErrorKey = "PasswordPolicy_Error_Generic";
+            _profilePasswordErrorKey = error;
             return;
         }
         var auth = _auth;
@@ -108,20 +102,18 @@ internal sealed partial class AndroidSliceShell
             {
                 Publish(() => _deletingAccount = false);
             }
-            if (!result.Deleted)
+            var outcome = AndroidProfileAccountRules.AfterDelete(result);
+            if (!outcome.DeletedNotice)
             {
                 Publish(() =>
                 {
                     // The page may already be released (a changed owner).
                     _profile?.CancelDelete();
-                    // A changed owner already blocked the session; Sign In shows that state.
-                    if (result.AuthState.UserId is not null)
-                    {
-                        _profileDeleteErrorKey = "Profile_DeletionFailed";
-                        _profileDeleteErrorDetailKey = result.FailureDetailKey;
-                    }
+                    _profileDeleteErrorKey = outcome.ErrorKey;
+                    _profileDeleteErrorDetailKey = outcome.ErrorDetailKey;
                 });
-                if (result.AuthState.UserId is null)
+                // A changed owner already blocked the session; Sign In shows that state.
+                if (outcome.FollowAuth)
                     await HandleAuthAsync(result.AuthState, cancellationToken);
                 return;
             }

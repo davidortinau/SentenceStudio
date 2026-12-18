@@ -68,6 +68,59 @@ public sealed class AndroidAppLogContractTests
             Assert.Contains($"{kind}Alert = AndroidAlertColors.From(colors.{kind}Alert),", theme);
     }
 
+    /// <summary>
+    /// The shell's failure lines reach the on-phone file (not logcat alone) and name only the
+    /// exception's type: a provider's message can carry request details.
+    /// </summary>
+    [Fact]
+    public void ShellFailuresReachTheFileWithTheExceptionTypeOnly()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "ss-android-shell-log-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (var file = new SentenceStudio.Native.Diagnostics.NativeFileLogProvider(folder, "header"))
+            {
+                // The shell logs as ILogger<AndroidSliceShell>.
+                var log = file.CreateLogger("SentenceStudio.Native.Android.AndroidSliceShell");
+                var leak = new HttpRequestException("Bearer secret-token at https://api.example/private");
+                AndroidShellLog.ActivityOpenFailed(log, leak);
+                AndroidShellLog.ActivityExitFailed(log, new InvalidOperationException("secret-token"));
+                AndroidShellLog.NoticeSyncFailed(log, leak);
+                AndroidShellLog.NoticeSyncAfterwardFailed(log, leak);
+                AndroidShellLog.ReleasedActivityOpenEnded(log, new TaskCanceledException("secret-token"));
+            }
+            var text = File.ReadAllText(Path.Combine(folder, "app.log"));
+            Assert.Contains("Android activity open failed (HttpRequestException).", text);
+            Assert.Contains("Android activity exit failed (InvalidOperationException).", text);
+            Assert.Contains("Sync now from a notice failed (HttpRequestException).", text);
+            Assert.Contains("Sync now from a notice failed after the sync (HttpRequestException).", text);
+            Assert.Contains("A released activity's open ended with TaskCanceledException.", text);
+            Assert.DoesNotContain("secret-token", text);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheShellLogsThroughTheHostsLoggerNotLogcatAlone()
+    {
+        var host = Code("AndroidServiceHost.cs");
+        Assert.Contains("ShellLogger = provider.GetRequiredService<ILogger<AndroidSliceShell>>();", host);
+        Assert.Contains("private ILogger ShellLog => _host?.ShellLogger ?? LogcatOnly;", Code("AndroidSliceShell.cs"));
+        // Activity open and exit, Sync now from a notice, the return to the app and the window fold.
+        foreach (var name in new[]
+                 {
+                     "AndroidSliceShell.Activities.cs", "AndroidSliceShell.Notices.cs",
+                     "AndroidSliceShell.Foreground.cs", "AndroidSliceShell.Window.cs",
+                 })
+            Assert.DoesNotContain("Android.Util.Log.", Code(name));
+        Assert.Contains("AndroidShellLog.ActivityOpenFailed(ShellLog, ex);", Code("AndroidSliceShell.Activities.cs"));
+        Assert.Contains("AndroidShellLog.NoticeSyncFailed(ShellLog, ex);", Code("AndroidSliceShell.Notices.cs"));
+    }
+
     private static string Code(string name) => File.ReadAllText(Path.Combine(Root, name));
 
     private static string Root => typeof(AndroidAppLogContractTests).Assembly

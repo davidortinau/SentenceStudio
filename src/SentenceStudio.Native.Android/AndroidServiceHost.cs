@@ -27,7 +27,11 @@ internal sealed class AndroidServiceHost : IDisposable
         _provider = provider;
         _databasePath = databasePath;
         _preview = preview;
+        ShellLogger = provider.GetRequiredService<ILogger<AndroidSliceShell>>();
     }
+
+    /// <summary>The shell's own log: logcat and the on-phone file (<see cref="AndroidAppLog"/>).</summary>
+    public ILogger ShellLogger { get; }
 
     public IServiceScope CreateScope() => _provider.CreateScope();
 

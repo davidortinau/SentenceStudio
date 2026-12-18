@@ -55,6 +55,10 @@
              Link="AndroidEffectKey.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidStudyReloadPolicy.cs"
              Link="AndroidStudyReloadPolicy.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidProfileAccountRules.cs"
+             Link="AndroidProfileAccountRules.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidShellLog.cs"
+             Link="AndroidShellLog.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidReadingLayout.cs"
              Link="AndroidReadingLayout.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidWindowPosture.cs"

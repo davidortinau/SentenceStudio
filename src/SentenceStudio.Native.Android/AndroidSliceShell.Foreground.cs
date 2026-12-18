@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SentenceStudio.Native;
 
 namespace SentenceStudio.Native.Android;
@@ -16,9 +17,8 @@ internal sealed partial class AndroidSliceShell
     private bool _awayFromForeground;
     private long _leftForegroundAt;
 
-    /// <summary>No quiz or activity is open over Study.</summary>
-    private bool IsOnStudyPage => Destination is not (NativeDestination.VocabularyQuiz
-        or NativeDestination.QuizSummary or NativeDestination.Activity);
+    /// <summary>No quiz or activity is open over Study, and it is not Sign In or onboarding.</summary>
+    private bool IsOnStudyPage => AndroidStudyReloadPolicy.IsStudyPage(Destination);
 
     /// <summary>MainActivity.OnStop: the app is no longer on screen.</summary>
     public void OnLeftForeground() => Post(() =>
@@ -28,8 +28,9 @@ internal sealed partial class AndroidSliceShell
             return;
         _awayFromForeground = true;
         _leftForegroundAt = Stopwatch.GetTimestamp();
-        global::Android.Util.Log.Info("SentenceStudio.Native",
-            $"The app left the foreground on tab {_tab} (Study {Dashboard.Phase}, action running: {Busy.Value}).");
+        ShellLog.LogInformation(
+            "The app left the foreground on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
+            _tab, Dashboard.Phase, Busy.Value);
     });
 
     /// <summary>MainActivity.OnStart: the app is on screen again.</summary>
@@ -39,9 +40,9 @@ internal sealed partial class AndroidSliceShell
         if (!_awayFromForeground)
             return;
         _awayFromForeground = false;
-        global::Android.Util.Log.Info("SentenceStudio.Native",
-            $"The app returned to the foreground after {Stopwatch.GetElapsedTime(_leftForegroundAt).TotalSeconds:F0} s "
-            + $"on tab {_tab} (Study {Dashboard.Phase}, action running: {Busy.Value}).");
+        ShellLog.LogInformation(
+            "The app returned to the foreground after {AwaySeconds:F0} s on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
+            Stopwatch.GetElapsedTime(_leftForegroundAt).TotalSeconds, _tab, Dashboard.Phase, Busy.Value);
         if (_preview || !HasDashboardOwner(Auth.UserId))
             return;
         // Whatever was left unconfirmed while the app was away is tried now.
@@ -56,21 +57,20 @@ internal sealed partial class AndroidSliceShell
     {
         if (!_studyReload.IsArmed || _disposed || _dashboard is null)
             return;
-        switch (_studyReload.Next(_inForeground, IsOnStudyPage, Busy.Value, Dashboard.Phase,
-                    _tab == ShellTab.Study))
+        switch (_studyReload.Next(HasDashboardOwner(Auth.UserId), _inForeground, Destination,
+                    Busy.Value, Dashboard.Phase, _tab == ShellTab.Study))
         {
             case AndroidStudyReload.Now:
-                global::Android.Util.Log.Info("SentenceStudio.Native",
-                    "Study is loaded again after the app returned to the foreground.");
+                ShellLog.LogInformation("Study is loaded again after the app returned to the foreground.");
                 RefreshPlan();
                 break;
             case AndroidStudyReload.Later:
-                _ = ReloadStudyLaterAsync();
+                _ = ReloadStudyLaterAsync(Auth.UserId);
                 break;
         }
     }
 
-    private async Task ReloadStudyLaterAsync()
+    private async Task ReloadStudyLaterAsync(string? owner)
     {
         try
         {
@@ -82,11 +82,12 @@ internal sealed partial class AndroidSliceShell
         }
         Post(() =>
         {
-            if (_disposed || Busy.Value || _dashboard is null || !_inForeground || !IsOnStudyPage
-                || _tab != ShellTab.Study || Dashboard.Phase != NativePhase.Error)
+            if (_disposed || _dashboard is null
+                || !AndroidStudyReloadPolicy.LaterReloadStillDue(owner, Auth.UserId,
+                    HasDashboardOwner(Auth.UserId), _inForeground, Destination, Busy.Value,
+                    Dashboard.Phase, _tab == ShellTab.Study))
                 return;
-            global::Android.Util.Log.Info("SentenceStudio.Native",
-                "Study is loaded once more after the first reload failed.");
+            ShellLog.LogInformation("Study is loaded once more after the first reload failed.");
             RefreshPlan();
         });
     }
