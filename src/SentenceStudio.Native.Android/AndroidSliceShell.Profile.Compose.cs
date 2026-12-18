@@ -8,8 +8,8 @@ namespace SentenceStudio.Native.Android;
 /// <summary>
 /// Profile (source Profile.razor, iOS ProfileView) on the shared ProfileCoordinator.
 /// Save sends the editable fields through the owner-checked profile API, then keeps
-/// the server's values locally; email is read-only here. Password change and account
-/// deletion stay disabled with their explanation, as on iOS.
+/// the server's values locally; email is read-only here. Change Password and Delete My
+/// Account go through the shared auth presenter, as on iOS (AndroidSliceShell.ProfileAccount).
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
@@ -97,32 +97,12 @@ internal sealed partial class AndroidSliceShell
         if (ProfileSaveMessage(state, palette) is { } saveStatus)
             viewport.Add(saveStatus);
 
-        viewport.Add(Card(palette, "native.profile.password",
-            new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-            {
-                new Icon(Icons.Default.Lock, Localize("Profile_ChangePassword"))
-                {
-                    Modifier = Modifier.Size(22),
-                    Tint = palette.Text,
-                },
-                ProfileHeading(Localize("Profile_ChangePassword"), palette),
-            },
-            DisabledPasswordField(Localize("Profile_CurrentPassword"),
-                Localize("Profile_CurrentPasswordPlaceholder"), "native.profile.password.current"),
-            DisabledPasswordField(Localize("Profile_NewPassword"),
-                Localize("Profile_NewPasswordPlaceholder"), "native.profile.password.new"),
-            DisabledPasswordField(Localize("Profile_ConfirmNewPassword"),
-                Localize("Profile_ConfirmNewPasswordPlaceholder"), "native.profile.password.confirm"),
-            Action(Localize("Profile_ChangePassword"), "native.profile.password.change",
-                static () => { }, enabled: false),
-            Caption(Localize("NativeProfile_AccountActionUnavailable"), palette,
-                "native.profile.password.unavailable")));
-
+        viewport.Add(ProfilePasswordCard(palette));
         viewport.Add(ProfileDangerCard(profile, palette));
         // Logout at the bottom of Profile (it left the Settings list).
         viewport.Add(SettingsSignOut(palette));
         if (state.ShowDeleteConfirmation)
-            page.Add(ProfileDeleteDialog(profile));
+            page.Add(ProfileDeleteDialog(profile, palette));
         return page;
     }
 
@@ -167,23 +147,100 @@ internal sealed partial class AndroidSliceShell
             Placeholder = new Text(placeholder),
         };
 
-    private static ComposableNode DisabledPasswordField(string label, string placeholder, string tag) =>
-        new OutlinedTextField(string.Empty, static _ => { }, enabled: false, singleLine: true)
+    /// <summary>
+    /// Source Profile.razor Change Password: the three password fields, the rules under the new
+    /// password once it is typed, and the button while the form is valid.
+    /// </summary>
+    private ComposableNode ProfilePasswordCard(AndroidVisualPalette palette)
+    {
+        var editable = !_changingPassword;
+        var card = new List<ComposableNode>
+        {
+            new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+            {
+                new Icon(Icons.Default.Lock, null)
+                {
+                    Modifier = Modifier.Size(22),
+                    Tint = palette.Text,
+                },
+                ProfileHeading(Localize("Profile_ChangePassword"), palette),
+            },
+            ProfilePasswordField(Localize("Profile_CurrentPassword"),
+                Localize("Profile_CurrentPasswordPlaceholder"), "native.profile.password.current",
+                _profileCurrentPassword, value => _profileCurrentPassword = value, editable),
+            ProfilePasswordField(Localize("Profile_NewPassword"),
+                Localize("Profile_NewPasswordPlaceholder"), "native.profile.password.new",
+                _profileNewPassword, value => _profileNewPassword = value, editable),
+        };
+        if (!string.IsNullOrEmpty(_profileNewPassword))
+        {
+            var rules = new Column(Arrangement.SpacedBy(4))
+            {
+                Modifier.FillMaxWidth().TestTag("native.profile.rules"),
+            };
+            foreach (var rule in AndroidRegistrationPolicy.PasswordRules(_profileNewPassword))
+                rules.Add(PasswordRuleRow(rule, palette, "native.profile.rule"));
+            card.Add(rules);
+        }
+        card.Add(ProfilePasswordField(Localize("Profile_ConfirmNewPassword"),
+            Localize("Profile_ConfirmNewPasswordPlaceholder"), "native.profile.password.confirm",
+            _profileConfirmPassword, value => _profileConfirmPassword = value, editable));
+        if (_profilePasswordErrorKey is { } error)
+            card.Add(StatusAlert(Localize(error), palette, error: true,
+                automationId: "native.profile.password.error"));
+        if (_profilePasswordChanged)
+            card.Add(StatusAlert(Localize("Profile_PasswordChanged"), palette, success: true,
+                automationId: "native.profile.password.status"));
+        if (_changingPassword)
+            card.Add(new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth().TestTag("native.profile.password.progress"),
+                new CircularProgressIndicator { Modifier = Modifier.Size(24) },
+                Body(Localize("Profile_ChangePassword"), palette, secondary: true),
+            });
+        else
+            card.Add(Action(Localize("Profile_ChangePassword"), "native.profile.password.change",
+                ChangeProfilePassword, CanChangeProfilePassword && !Busy.Value));
+        return Card(palette, "native.profile.password", [.. card]);
+    }
+
+    private ComposableNode ProfilePasswordField(string label, string placeholder, string tag,
+        string value, Action<string> set, bool enabled) =>
+        new OutlinedTextField(value, text => EditProfilePassword(() => set(text)),
+            enabled: enabled, singleLine: true)
         {
             Modifier = Modifier.FillMaxWidth().TestTag(tag)
                 .Semantics(semantics => semantics.ContentDescription(label)),
             Label = new Text(label),
             Placeholder = new Text(placeholder),
             VisualTransformation = new PasswordVisualTransformation('•'),
+            KeyboardOptions = ProfilePasswordKeyboard(),
         };
+
+    private static AndroidX.Compose.Foundation.Text.KeyboardOptions ProfilePasswordKeyboard()
+    {
+        var keyboard = KeyboardOptionsCompanion.Default;
+        return keyboard.Copy(keyboard.Capitalization, keyboard.AutoCorrectEnabled,
+            AndroidX.Compose.KeyboardType.Password, AndroidX.Compose.ImeAction.Next,
+            keyboard.PlatformImeOptions, keyboard.ShowKeyboardOnFocus, keyboard.HintLocales);
+    }
 
     private ComposableNode ProfileDangerCard(ProfileCoordinator profile, AndroidVisualPalette palette)
     {
         var title = Heading(Localize("Profile_DangerZone"), palette, 20,
             Modifier.Semantics(semantics => semantics.Heading()));
         title.Color = palette.Danger;
-        var delete = DangerAction(Localize("Profile_DeleteMyAccount"),
-            "native.profile.delete.request", profile.RequestDelete, true, palette);
+        var editable = !profile.State.IsSaving;
+        ComposableNode delete = _deletingAccount
+            ? new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth().TestTag("native.profile.delete.progress"),
+                new CircularProgressIndicator { Modifier = Modifier.Size(24) },
+                Body(Localize("Profile_DeleteMyAccount"), palette, secondary: true),
+            }
+            : DangerAction(Localize("Profile_DeleteMyAccount"),
+                "native.profile.delete.request", () => profile.RequestDelete(),
+                editable && !Busy.Value, palette);
         var surface = new Surface
         {
             Modifier = Modifier.FillMaxWidth().Padding(bottom: 12)
@@ -192,15 +249,19 @@ internal sealed partial class AndroidSliceShell
             Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
             Color = palette.Card,
         };
-        surface.Add(new Column(Arrangement.SpacedBy(10))
+        var content = new Column(Arrangement.SpacedBy(10))
         {
             Modifier.FillMaxWidth().Padding(AndroidVisualTheme.CardPadding),
             title,
             Body(Localize("Profile_DangerZoneDescription"), palette, secondary: true),
             delete,
-            Caption(Localize("NativeProfile_AccountActionUnavailable"), palette,
-                "native.profile.delete.unavailable"),
-        });
+        };
+        if (_profileDeleteErrorKey is { } deleteError)
+            content.Add(StatusAlert(string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                    Localize(deleteError),
+                    Localize(_profileDeleteErrorDetailKey ?? NativeText.UnexpectedError)),
+                palette, error: true, automationId: "native.profile.delete.error"));
+        surface.Add(content);
         return surface;
     }
 
@@ -224,20 +285,24 @@ internal sealed partial class AndroidSliceShell
             return button;
         });
 
-    /// <summary>Source confirmation modal; Delete stays disabled (no account deletion here).</summary>
-    private ComposableNode ProfileDeleteDialog(ProfileCoordinator profile)
+    /// <summary>Source confirmation modal: Delete sends the request (not while it runs).</summary>
+    private ComposableNode ProfileDeleteDialog(ProfileCoordinator profile, AndroidVisualPalette palette)
     {
-        var confirm = new TextButton(static () => { }, enabled: false)
+        var confirm = new TextButton(ConfirmProfileDelete, enabled: !_deletingAccount && !Busy.Value)
         {
             Modifier = Modifier.TestTag("native.profile.delete.confirm"),
         };
-        confirm.Add(new Text(Localize("Profile_Delete")));
-        var cancel = new TextButton(profile.CancelDelete, enabled: true)
+        confirm.Add(new Text(Localize("Profile_Delete")) { Color = palette.Danger });
+        var cancel = new TextButton(profile.CancelDelete, enabled: !_deletingAccount)
         {
             Modifier = Modifier.TestTag("native.profile.delete.cancel"),
         };
         cancel.Add(new Text(Localize("Profile_Cancel")));
-        return new AndroidX.Compose.AlertDialog(profile.CancelDelete)
+        return new AndroidX.Compose.AlertDialog(() =>
+        {
+            if (!_deletingAccount)
+                profile.CancelDelete();
+        })
         {
             Modifier = PopupWindowSemantics(Modifier.TestTag("native.profile.delete.confirmation")),
             Title = new Text(Localize("Profile_ConfirmDelete")),

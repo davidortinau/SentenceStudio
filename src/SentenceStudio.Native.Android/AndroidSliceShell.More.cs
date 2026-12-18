@@ -172,6 +172,11 @@ internal sealed partial class AndroidSliceShell
                     skills.CancelDelete();
                     return true;
                 }
+                if (skills.IsListDeletePresented)
+                {
+                    skills.CancelListDelete();
+                    return true;
+                }
                 if (skills.IsFormOpen)
                 {
                     skills.CancelForm();
@@ -183,6 +188,11 @@ internal sealed partial class AndroidSliceShell
                     return true;
                 if (vocabulary.IsNavigationBlocked)
                     return true;
+                if (vocabulary.IsListDeletePresented)
+                {
+                    vocabulary.CancelListDelete();
+                    return true;
+                }
                 if (vocabulary.IsDeleteConfirmationPresented)
                 {
                     vocabulary.CancelDelete();

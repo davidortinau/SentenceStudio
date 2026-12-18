@@ -10039,15 +10039,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Password changes and account deletion are unavailable here. Your account will not be changed..
-        /// </summary>
-        internal static string NativeProfile_AccountActionUnavailable {
-            get {
-                return ResourceManager.GetString("NativeProfile_AccountActionUnavailable", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Your email address can be changed in the web app..
         /// </summary>
         internal static string NativeProfile_EmailReadOnly {

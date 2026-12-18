@@ -65,6 +65,33 @@ internal sealed partial class AndroidSliceShell
                 },
             };
         }
+        // A row's Delete asks first, naming the word (iOS swipe Delete's dialog).
+        if (vocabulary?.ListDeleteMessage is { } listDelete)
+        {
+            var confirm = new TextButton(() => RunMoreOnUi(vocabulary.ConfirmListDeleteAsync), enabled: true)
+            {
+                Modifier = Modifier.TestTag("native.vocabulary.delete.confirm"),
+            };
+            confirm.Add(new Text(Localize("Common_Delete")) { Color = palette.Danger });
+            var cancel = new TextButton(vocabulary.CancelListDelete, enabled: true)
+            {
+                Modifier = Modifier.TestTag("native.vocabulary.delete.cancel"),
+            };
+            cancel.Add(new Text(Localize("Common_Cancel")));
+            return new Box
+            {
+                Modifier.FillMaxSize(),
+                page,
+                new AndroidX.Compose.AlertDialog(vocabulary.CancelListDelete)
+                {
+                    Modifier = PopupWindowSemantics(Modifier.TestTag("native.vocabulary.delete")),
+                    Title = new Text(Localize("VocabWordEdit_ConfirmDelete")),
+                    Text = new Text(listDelete),
+                    ConfirmButton = confirm,
+                    DismissButton = cancel,
+                },
+            };
+        }
         // Add Tags: a dialog with the one field (source bulkTagsInput).
         if (vocabulary is { IsTagEntryOpen: true })
         {
@@ -457,6 +484,8 @@ internal sealed partial class AndroidSliceShell
                 modifier: Modifier.TestTag($"native.vocabulary.card.{word.Id}.native")),
         });
         heading.Add(badge);
+        if (!selecting)
+            heading.Add(VocabularyRowActions(word, vocabulary, palette));
         card.Add(new Column(Arrangement.SpacedBy(6))
         {
             Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
@@ -465,6 +494,50 @@ internal sealed partial class AndroidSliceShell
             Caption(details, palette, $"native.vocabulary.card.{word.Id}.details"),
         });
         return card;
+    }
+
+    /// <summary>
+    /// A row's actions (iOS swipe Study This and Delete) in its overflow menu: Study This, for
+    /// a word in a resource, opens Study's Choose My Own with the word's resources; Delete
+    /// asks first.
+    /// </summary>
+    private ComposableNode VocabularyRowActions(NativeVocabularyEntry word,
+        VocabularyBrowser vocabulary, AndroidVisualPalette palette)
+    {
+        var id = word.Id;
+        var tag = $"native.vocabulary.card.{id}";
+        var key = $"vocabulary.row.{id}";
+        var label = $"{word.TargetTerm}, {Localize("More")}";
+        var more = new IconButton(() => ToggleMoreMenu(key), enabled: true)
+        {
+            Modifier = Modifier.TestTag(tag + ".more")
+                .Semantics(semantics => semantics.ContentDescription(label)),
+        };
+        more.Add(new Icon(Icons.Default.MoreVert, label)
+        {
+            Modifier = Modifier.Size(22),
+            Tint = palette.SecondaryText,
+        });
+        var menu = PopupMenu(expanded: _moreMenu == key, onDismissRequest: CloseMoreMenu);
+        if (word.AssociatedResources.Count > 0)
+            menu.Add(new DropdownMenuItem(text: new Text(Localize("Library_StudyThis")), onClick: () =>
+            {
+                CloseMoreMenu();
+                StudyResources(vocabulary.StudyResourceIds(id));
+            })
+            {
+                Modifier = Modifier.TestTag(tag + ".study"),
+            });
+        menu.Add(new DropdownMenuItem(
+            text: new Text(Localize("Common_Delete")) { Color = palette.Danger }, onClick: () =>
+        {
+            CloseMoreMenu();
+            vocabulary.RequestListDelete(id);
+        })
+        {
+            Modifier = Modifier.TestTag(tag + ".delete"),
+        });
+        return new Box { more, menu };
     }
 
     private static string VocabularyStatusKey(NativeVocabularyEntry word) =>

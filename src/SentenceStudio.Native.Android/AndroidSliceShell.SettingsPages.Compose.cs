@@ -433,6 +433,8 @@ internal sealed partial class AndroidSliceShell
         _profile = null;
         profile.Changed -= OnMoreChanged;
         profile.Dispose();
+        // Typed passwords never outlive the page.
+        ClearProfileAccountFields();
     }
 
     /// <summary>Owner change, sign-out or disposal: no page stays open; the notes may stay (not owner data).</summary>

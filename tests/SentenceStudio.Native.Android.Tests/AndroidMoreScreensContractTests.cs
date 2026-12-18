@@ -179,7 +179,7 @@ public sealed class AndroidMoreScreensContractTests
     }
 
     [Fact]
-    public void ProfileSavesThroughTheSharedCoordinatorAndKeepsAccountActionsDisabledLikeIos()
+    public void ProfileSavesThroughTheSharedCoordinator()
     {
         var profile = Source("AndroidSliceShell.Profile.Compose.cs");
         var more = Source("AndroidSliceShell.More.cs");
@@ -200,10 +200,8 @@ public sealed class AndroidMoreScreensContractTests
         Assert.Contains("\"native.profile.email\", profile.SetEmail, enabled: false", profile);
         Assert.Contains("NativeProfile_EmailReadOnly", profile);
         Assert.DoesNotContain("NativeProfile_SaveUnavailable", profile);
-        Assert.Contains("\"native.profile.password.change\",\n                static () => { }, enabled: false", profile);
-        Assert.Contains("new TextButton(static () => { }, enabled: false)", profile);
-        Assert.DoesNotContain("DeleteAccountAsync(", profile);
-        Assert.DoesNotContain("ChangePasswordAsync(", profile);
+        // Change Password and Delete My Account: AndroidProfileAccountContractTests.
+        Assert.DoesNotContain("NativeProfile_AccountActionUnavailable", profile);
     }
 
     [Fact]

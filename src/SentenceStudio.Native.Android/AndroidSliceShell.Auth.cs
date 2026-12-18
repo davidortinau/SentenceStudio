@@ -277,7 +277,8 @@ internal sealed partial class AndroidSliceShell
         return AuthCardViewport("native.auth.recovery.screen", contents, palette);
     }
 
-    private ComposableNode PasswordRuleRow(AndroidPasswordRuleRow rule, AndroidVisualPalette palette)
+    private ComposableNode PasswordRuleRow(AndroidPasswordRuleRow rule, AndroidVisualPalette palette,
+        string tagPrefix = "native.auth.register.rule")
     {
         var label = Localize(rule.LabelKey);
         var state = Localize(rule.Met ? "NativeAuth_PasswordRuleMet" : "NativeAuth_PasswordRuleNotMet");
@@ -285,7 +286,7 @@ internal sealed partial class AndroidSliceShell
         return new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth()
-                .TestTag($"native.auth.register.rule.{rule.AutomationSuffix}")
+                .TestTag($"{tagPrefix}.{rule.AutomationSuffix}")
                 .Semantics(semantics =>
                 {
                     semantics.ContentDescription($"{label}, {state}");

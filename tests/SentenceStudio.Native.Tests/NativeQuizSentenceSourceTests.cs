@@ -175,6 +175,96 @@ public sealed class NativeQuizSentenceSourceTests
             NativeSliceFixture.UserA, question.Prompt.WordId));
     }
 
+    // A sentence sent at 23:58 and graded after midnight was refused on every Retry: the
+    // writer compared the plan day with today, not with the day the sentence was sent.
+    [Fact]
+    public async Task SentenceSentBeforeMidnightAndGradedAfter_IsScoredOnceForItsOwnPlanDay()
+    {
+        using var fixture = new NativeSliceFixture(sentenceGradingEnabled: true);
+        fixture.PlanClockUtc = new DateTime(2026, 9, 28, 23, 50, 0, DateTimeKind.Utc);
+        await SeedSyntheticEnglishAsync(fixture);
+        await fixture.SeedAsync(NativeSliceFixture.UserB);
+        var itemId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
+        using var quiz = fixture.Quiz;
+        var question = await quiz.OpenAsync(
+            (await fixture.Dashboard.SelectAssignedQuizAsync(itemId))!);
+        var target = quiz.OpenSentenceShortcut().Sentence!.TargetLanguageTerm;
+        fixture.PlanClockUtc = new DateTime(2026, 9, 28, 23, 58, 0, DateTimeKind.Utc);
+        fixture.SentenceGateway.WhileGrading = () =>
+            fixture.PlanClockUtc = new DateTime(2026, 9, 29, 0, 3, 0, DateTimeKind.Utc);
+
+        var graded = await quiz.SubmitSentenceAsync($"{target} goes home.");
+
+        Assert.Equal(NativePhase.Ready, graded.Phase);
+        Assert.Null(graded.ErrorKey);
+        Assert.Equal(1, graded.SentenceSuccessCount);
+        Assert.Equal(1, await fixture.TotalAttemptsAsync(
+            NativeSliceFixture.UserA, question.Prompt!.WordId));
+        Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserB));
+        var stored = VocabQuizSavedState.Deserialize(
+            (await fixture.RowsAsync(NativeSliceFixture.UserA, itemId)).Session!.StateJson);
+        Assert.Equal(new DateOnly(2026, 9, 28), stored.PlanDate);
+        Assert.Equal(new DateOnly(2026, 9, 28), stored.SentenceSubmittedOn);
+        // A replay the next day finds the same receipt and scores nothing twice.
+        var writer = fixture.Provider.GetRequiredService<INativeQuizSentenceCommitter>();
+        var replay = await writer.CommitAsync(NativeSliceFixture.UserA,
+            stored.LaunchContextKey, stored.TurnId, stored.SentenceSubmissionId!,
+            graded.SentenceResults, CancellationToken.None);
+        Assert.Equal(1, replay.SuccessCount);
+        Assert.Equal(1, await fixture.TotalAttemptsAsync(
+            NativeSliceFixture.UserA, question.Prompt.WordId));
+    }
+
+    // Retry is the learner's way out when saving the grades failed; after midnight it must
+    // still score the sentence sent before it.
+    [Fact]
+    public async Task SentenceWhoseSaveFailedBeforeMidnight_RetryAfterMidnightSavesIt()
+    {
+        using var fixture = new NativeSliceFixture(sentenceGradingEnabled: true);
+        fixture.PlanClockUtc = new DateTime(2026, 9, 28, 23, 50, 0, DateTimeKind.Utc);
+        await SeedSyntheticEnglishAsync(fixture);
+        var itemId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
+        using var quiz = fixture.Quiz;
+        var question = await quiz.OpenAsync(
+            (await fixture.Dashboard.SelectAssignedQuizAsync(itemId))!);
+        var target = quiz.OpenSentenceShortcut().Sentence!.TargetLanguageTerm;
+        fixture.FaultSessions.FailSnapshotAtCall = fixture.FaultSessions.SnapshotCalls + 2;
+        var failed = await quiz.SubmitSentenceAsync($"{target} goes home.");
+        Assert.Equal(NativePhase.Error, failed.Phase);
+        Assert.Equal(0, await fixture.TotalAttemptsAsync(
+            NativeSliceFixture.UserA, question.Prompt!.WordId));
+
+        fixture.PlanClockUtc = new DateTime(2026, 9, 29, 0, 10, 0, DateTimeKind.Utc);
+        var retried = await quiz.RetryPendingSentenceAsync();
+
+        Assert.Equal(NativePhase.Ready, retried.Phase);
+        Assert.Null(retried.ErrorKey);
+        Assert.Equal(1, retried.SentenceSuccessCount);
+        Assert.Equal(1, await fixture.TotalAttemptsAsync(
+            NativeSliceFixture.UserA, question.Prompt.WordId));
+    }
+
+    // A sentence first sent after the plan's day is not scored against that old plan.
+    [Fact]
+    public async Task SentenceFirstSentAfterThePlanDay_IsNotScored()
+    {
+        using var fixture = new NativeSliceFixture(sentenceGradingEnabled: true);
+        fixture.PlanClockUtc = new DateTime(2026, 9, 28, 23, 50, 0, DateTimeKind.Utc);
+        await SeedSyntheticEnglishAsync(fixture);
+        var itemId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
+        using var quiz = fixture.Quiz;
+        var question = await quiz.OpenAsync(
+            (await fixture.Dashboard.SelectAssignedQuizAsync(itemId))!);
+        var target = quiz.OpenSentenceShortcut().Sentence!.TargetLanguageTerm;
+        fixture.PlanClockUtc = new DateTime(2026, 9, 29, 0, 1, 0, DateTimeKind.Utc);
+
+        var refused = await quiz.SubmitSentenceAsync($"{target} goes home.");
+
+        Assert.Equal(NativePhase.Error, refused.Phase);
+        Assert.Equal(0, await fixture.TotalAttemptsAsync(
+            NativeSliceFixture.UserA, question.Prompt!.WordId));
+    }
+
     [Fact]
     public void SharedTargetMatching_RejectsWrongLexemeAndDeduplicatesSourceEntries()
     {
@@ -733,6 +823,8 @@ internal sealed class ScratchSentenceGateway : IOwnerBoundNativeSentenceGateway
     public bool FalsePraise { get; set; }
     /// <summary>When set, the verdict the grader gets, whatever the prompt says.</summary>
     public GradeResponse? Response { get; set; }
+    /// <summary>Runs while a sentence is being graded, as a slow grader would let time pass.</summary>
+    public Action? WhileGrading { get; set; }
 
     public Task<GradeResponse?> GradeAsync(
         string userId, string renderedSourcePrompt, CancellationToken cancellationToken)
@@ -740,6 +832,7 @@ internal sealed class ScratchSentenceGateway : IOwnerBoundNativeSentenceGateway
         cancellationToken.ThrowIfCancellationRequested();
         if (Offline)
             throw new HttpRequestException("Synthetic sentence grader offline.");
+        WhileGrading?.Invoke();
         Prompts.Add(renderedSourcePrompt);
         if (Response is not null)
             return Task.FromResult<GradeResponse?>(Response);

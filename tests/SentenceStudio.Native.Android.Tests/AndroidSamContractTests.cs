@@ -253,7 +253,7 @@ public sealed class AndroidSamContractTests
         Assert.Contains("bottom: SamFloatingBottomRoom(16))", dashboard);
 
         var resources = Between(Code("AndroidSliceShell.Resources.Compose.cs"),
-            "private ComposableNode RenderResources(", "\n    }\n");
+            "private ComposableNode RenderResourcesPage(", "\n    }\n");
         Assert.Contains("var room = SamFloatingContentPadding();", resources);
         Assert.Equal(2, Regex.Matches(resources, @"ContentPadding = room,").Count);
         Assert.Contains("composer.RememberLazyGridState()", resources);

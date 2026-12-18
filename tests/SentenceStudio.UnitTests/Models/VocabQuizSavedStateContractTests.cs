@@ -49,6 +49,7 @@ public sealed class VocabQuizSavedStateContractTests
         var grade = Assert.Single(state.SentenceResults);
         Assert.Equal(("사과", true), (grade.TargetUsedForm, grade.HasVerifiedTargetUse));
         Assert.Equal("adhoc-0c1d2e3f", state.AdHocPlanItemId);
+        Assert.Equal(new DateOnly(2026, 11, 3), state.SentenceSubmittedOn);
     }
 
     [Fact]

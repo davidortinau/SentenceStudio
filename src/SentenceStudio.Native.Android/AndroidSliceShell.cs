@@ -176,6 +176,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     {
         if (_auth is null)
             throw new InvalidOperationException("Authentication has not initialized.");
+        Post(() => _accountDeletedNotice = false);
         var result = await _auth.SignInAsync(
             Email.Value.Trim(), Password.Value, rememberMe: Remember.Value,
             cancellationToken: cancellationToken);

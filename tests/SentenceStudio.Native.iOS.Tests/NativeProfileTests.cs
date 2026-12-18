@@ -319,7 +319,6 @@ public sealed class NativeProfileTests
             "Profile_Cancel", "Profile_Delete",
             "NativeProfile_OwnerUnavailable", "NativeProfile_NotFound",
             "NativeProfile_SaveUnavailable",
-            "NativeProfile_AccountActionUnavailable",
             "Profile_Saved", "NativeProfile_Saving", "NativeProfile_SaveInvalid",
             "NativeProfile_SaveRejected", "NativeProfile_SaveFailed",
             "NativeProfile_SaveLocalFailed", "NativeProfile_EmailReadOnly",
