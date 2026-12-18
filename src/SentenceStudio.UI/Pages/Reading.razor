@@ -459,6 +459,9 @@
                     return;
                 }
 
+                await ApplyPlaybackSpeedAsync();
+                if (_disposed) return;
+
                 _audioManager.SentenceChanged += OnSentenceChanged;
                 _audioManager.ProgressUpdated += OnProgressUpdated;
                 _audioManager.PlaybackEnded += OnPlaybackEnded;
@@ -649,14 +652,46 @@
         }
     }
 
-    private void OnSpeedChanged(ChangeEventArgs e)
+    private async Task OnSpeedChanged(ChangeEventArgs e)
     {
         if (float.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out var speed))
+            System.Globalization.CultureInfo.InvariantCulture, out var speed) && speed > 0)
         {
             playbackSpeed = speed;
             Preferences.Set("ReadingActivity_PlaybackSpeed", playbackSpeed);
+            if (isAudioLoaded)
+                await ApplyPlaybackSpeedAsync();
         }
+    }
+
+    // The chosen speed goes to the player in use, the browser's clip or the app's own, as the
+    // native Reading does; a player keeps it across seeks and pauses.
+    private async Task ApplyPlaybackSpeedAsync()
+    {
+        if (_disposed || _audioManager is null)
+            return;
+        bool applied;
+        if (_useJsAudio)
+        {
+            try
+            {
+                applied = await JS.InvokeAsync<bool>("audioInterop.setPlaybackRate", _audioLifetime.Token, (double)playbackSpeed);
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+            catch (OperationCanceledException) when (_disposed)
+            {
+                return;
+            }
+        }
+        else
+        {
+            applied = _audioManager.TrySetPlaybackRate(playbackSpeed);
+        }
+        if (!applied && playbackSpeed != 1.0f)
+            Logger.LogWarning("This audio player cannot play at {Speed}x; playing at normal speed.", playbackSpeed);
     }
 
     private void OnFontSizeChanged(ChangeEventArgs e)
