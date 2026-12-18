@@ -58,6 +58,19 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
    draws scenes, speakers and paragraphs with the followed line, the player, translations and
    the word panel (`docs/native-port-backports.md`, "Reading redesign"). Not run in the MAUI
    apps.
+   - **Android done (branch `parity-android-3`).** `AndroidSliceShell.Reading.Compose.cs` and
+     its `.Passage`, `.Player` and `.WordPanel` parts draw the shared presenter state: scenes,
+     speakers and paragraphs in a lazy list, the current line followed by the audio, tap a
+     speaker or a paragraph mark to play from it, line by line, a translation under a line on
+     request (the target text stays), the word panel ("In this text", "Hear it", the stage) beside
+     the text at the iOS rule (700 dp wide, and on a phone 500 dp high; a phone is smallest width
+     under 600 dp) and a bottom sheet otherwise, a player that folds to play/pause while the
+     learner scrolls on, text size, speed and Sam in the top bar. The platform-free decisions are
+     `AndroidReadingLayout.cs` (tests in `AndroidReadingLayoutTests.cs`,
+     `AndroidReadingContractTests.cs`). The Android player now applies the speed
+     (`AndroidAudioPlayerFactory`: `PlaybackParams`, kept while paused because setting it starts
+     the player). Differences from iOS: the sheet is drawn, with no scrim or drag to close
+     (close button or Back); a double tap on a word plays its sentence, with no TalkBack action for it yet.
 5. **Study page redesign on both (L each).** iOS `StudyBoardComponent.cs` and
    `NativeStudyBoard` (tiles, marks, filters, `FocusOnOpen`). Recent Self study combinations are
    written only by `NativeDashboardPresenter.StudyDay.cs:102`: the web must write them too.

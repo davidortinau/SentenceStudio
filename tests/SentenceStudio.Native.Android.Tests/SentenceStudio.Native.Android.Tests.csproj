@@ -53,6 +53,8 @@
              Link="AndroidEffectKey.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidStudyReloadPolicy.cs"
              Link="AndroidStudyReloadPolicy.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidReadingLayout.cs"
+             Link="AndroidReadingLayout.cs" />
     <!-- The one helper the source contract tests cut their pieces with (issues 346, 415).
          Linked, not copied, so both native test projects fail a moved marker the same way. -->
     <Compile Include="../SentenceStudio.Native.iOS.Tests/SourceSlice.cs"
