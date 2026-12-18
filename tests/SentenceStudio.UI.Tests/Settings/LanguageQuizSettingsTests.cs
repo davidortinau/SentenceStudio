@@ -58,6 +58,44 @@ public sealed class LanguageQuizSettingsTests
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
+    // Issue 789 on the web: the reveal delay is offered under Hide answer choices only while that
+    // is on, as on iOS, and is the learner's row like the other quiz settings.
+    [Fact]
+    public async Task TheRevealDelay_ShowsOnlyWithHiddenChoices_AndIsTheLanguagesOwnRow()
+    {
+        await using var fixture = await CreateAsync("Korean", "Korean,Spanish");
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+        var quiz = fixture.Services.GetRequiredService<VocabularyQuizPreferences>();
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
+
+        fixture.Renderer.TryGetAttribute(id, "id", "quizReveal5000", "value", out _)
+            .Should().BeFalse("with the choices shown there is nothing to reveal");
+
+        await fixture.Renderer.ChangeElementAsync(id, "hideQuizChoices", true);
+        Checked(fixture, id, "quizReveal0").Should().BeTrue("tap only is the default");
+        fixture.Renderer.ElementTexts(id, "label", "for", value => value.StartsWith("quizReveal", StringComparison.Ordinal))
+            .Select(text => text.Trim()).Should().Equal("Tap only", "3 s", "5 s", "10 s");
+
+        await fixture.Renderer.ChangeElementAsync(id, "quizReveal5000", "5000");
+
+        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(
+            ("Korean", LearnerSettings.QuizChoicesHidden, "true"),
+            ("Korean", LearnerSettings.QuizChoicesRevealMs, "5000"));
+        quiz.HideChoicesRevealDelayMs.Should().Be(5000, "Korean is the language being studied");
+        Checked(fixture, id, "quizReveal5000").Should().BeTrue();
+        Texts(fixture, id, "span", "language-settings-quiz-choices-reveal-own").Should().Equal("Only for Korean");
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "language-settings-quiz-choices-reveal-reset");
+
+        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(
+            ("Korean", LearnerSettings.QuizChoicesHidden, "true"),
+            ("Korean", LearnerSettings.QuizChoicesRevealMs, null));
+        quiz.HideChoicesRevealDelayMs.Should().Be(0);
+        (await SettingsPageFixture.RowsOfAsync(fixture, Other)).Should().BeEmpty();
+        fixture.Toasts.Should().BeEmpty();
+        fixture.Renderer.Unhandled.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task InAllLanguages_AChangeIsTheRowForAllLanguages_AndALanguagesOwnValueIsSaid()
     {
