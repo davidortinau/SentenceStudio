@@ -58,6 +58,9 @@ internal sealed partial class AndroidSliceShell
     {
         var persona = SamPersona(SamState);
         var label = AndroidSamProjection.EntryLabel(persona, Localize);
+        // iOS: the unread notices on Sam's slot (0 hides the badge).
+        var unread = NoticeUnread;
+        var unreadState = NoticeUnreadState(unread);
         return new NavigationBarItem(selected: false, onClick: OpenSamFromTab,
             enabled: enabled, alwaysShowLabel: true)
         {
@@ -65,8 +68,13 @@ internal sealed partial class AndroidSliceShell
             {
                 semantics.ContentDescription(label);
                 semantics.Role(SemanticsRole.Button);
+                if (unreadState is { } count)
+                    semantics.StateDescription(count);
             }),
-            Icon = new Icon(Icons.Default.Face, null) { Modifier = Modifier.Size(24), Tint = palette.SecondaryText },
+            Icon = WithNoticeBadge(new Icon(Icons.Default.Face, null)
+            {
+                Modifier = Modifier.Size(24), Tint = palette.SecondaryText
+            }, unread),
             Label = new Text(persona),
         };
     }

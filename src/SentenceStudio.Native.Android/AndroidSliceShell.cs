@@ -105,6 +105,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             _host = AndroidServiceHost.Create(activity);
             await _host.InitializeAsync(cancellationToken);
             _scope = _host.CreateScope();
+            // Before the session is restored, so the sync notice sees the owner arrive.
+            StartNotices(_scope.ServiceProvider);
             _media = _scope.ServiceProvider.GetRequiredService<AndroidQuizMedia>();
             _auth = _scope.ServiceProvider.GetRequiredService<NativeAuthPresenter>();
             _dashboard = _scope.ServiceProvider.GetRequiredService<NativeDashboardPresenter>();
@@ -285,6 +287,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         Post(ResetResources);
         Post(ResetMoreScreens);
         Post(DetachSam);
+        StopNotices();
         _scope?.Dispose();
         _host?.Dispose();
         _auth = null;
@@ -870,6 +873,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         ResetResources();
         ResetMoreScreens();
         DetachSam();
+        StopNotices();
+        _noticeToasts?.Dispose();
         _scope?.Dispose();
         _host?.Dispose();
         _lifetime.Dispose();

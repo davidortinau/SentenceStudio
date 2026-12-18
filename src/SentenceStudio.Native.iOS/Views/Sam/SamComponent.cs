@@ -3,6 +3,7 @@ using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Coach;
 using SentenceStudio.Contracts.LearnerMemory;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Native.Notices;
 
 namespace SentenceStudio.Native.iOS.Views.Sam;
 

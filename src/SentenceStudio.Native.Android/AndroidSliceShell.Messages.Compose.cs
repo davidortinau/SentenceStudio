@@ -143,6 +143,52 @@ internal sealed partial class AndroidSliceShell
         _ => "Common_Error"
     });
 
+    /// <summary>
+    /// The themed message block (iOS AppStyle.InlineMessage): the kind's icon and the text on the
+    /// theme's alert fill, in its alert text colour, with its alert border. Full: 16 padding and
+    /// 12 between icon and text; compact (banners, notices): 8 for both, and smaller text.
+    /// TalkBack reads it as one line, "{kind}: {text}".
+    /// </summary>
+    private static ComposableNode MessageBlock(string text, NativeMessageKind kind,
+        AndroidVisualPalette palette, string? automationId, bool compact = false,
+        Modifier? modifier = null)
+    {
+        var colors = palette.Alert(kind);
+        var label = MessageKindLabel(kind);
+        var outer = modifier ?? Modifier.FillMaxWidth();
+        if (automationId is not null)
+            outer = outer.TestTag(automationId);
+        var surface = new Surface
+        {
+            Modifier = outer.Border(1, colors.Border, AndroidVisualTheme.ControlRadius)
+                .ClearAndSetSemantics(semantics => semantics.ContentDescription($"{label}: {text}")),
+            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Color = colors.Fill,
+            ContentColor = colors.Text,
+        };
+        var icon = kind switch
+        {
+            NativeMessageKind.Success => new Icon(Icons.Default.CheckCircle, null),
+            NativeMessageKind.Info => new Icon(Icons.Default.Info, null),
+            NativeMessageKind.Warning => new Icon(Icons.Default.Warning, null),
+            _ => new Icon(Resource.Drawable.ic_error, null),
+        };
+        icon.Modifier = Modifier.Size(20);
+        icon.Tint = colors.Text;
+        surface.Add(new Row(Arrangement.SpacedBy(compact ? 8 : 12), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().Padding(horizontal: 16, vertical: compact ? 8 : 16),
+            icon,
+            new Text(text)
+            {
+                Modifier = Modifier.Weight(1f),
+                Color = colors.Text,
+                FontSize = new Sp(compact ? 14 : 15),
+            },
+        });
+        return surface;
+    }
+
     /// <summary>One banner: kind icon (named for TalkBack) and text; danger border for an error.</summary>
     private static ComposableNode MessageBanner(NativeMessage message, AndroidVisualPalette palette,
         string automationId)

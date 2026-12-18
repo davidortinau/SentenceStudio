@@ -103,6 +103,7 @@ internal sealed partial class AndroidSliceShell
                 palette, automationId: "native.debug.preview.banner"));
 #endif
         _screenHeaderBar = null;
+        ReconcileNotices();
         var screen = Destination switch
         {
             NativeDestination.Dashboard or NativeDestination.TodaysPlan
@@ -125,6 +126,8 @@ internal sealed partial class AndroidSliceShell
         // Sam on every signed-in screen (source MainLayout), hosted once here.
         if (AndroidSamProjection.IsShellDestination(Destination))
             screen = WithSam(screen, palette);
+        // Every pass, so its remembered snackbar state keeps one place; it shows nothing outside the shell.
+        screen = WithNoticeToast(composer, screen);
         if (ShowsBottomTabs)
         {
             content.Add(new Box { Modifier.FillMaxWidth().Weight(1f), screen });

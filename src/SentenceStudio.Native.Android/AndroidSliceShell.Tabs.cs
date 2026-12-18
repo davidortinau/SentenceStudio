@@ -444,6 +444,8 @@ internal sealed partial class AndroidSliceShell
             return;
         if (SamState.IsVisible)
         {
+            // His slot carries the unread count, so with something unread he opens on it.
+            WantNoticesWhenSamOpens(always: false);
             OpenSamPanel();
             return;
         }
@@ -516,13 +518,21 @@ internal sealed partial class AndroidSliceShell
                 if (SamState.IsVisible)
                 {
                     _samSlotPhase = SamSlotPhase.Idle;
+                    WantNoticesWhenSamOpens(always: false);
                     OpenSamPanel();
                 }
                 else
                 {
-                    _samSlotText = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
+                    var reason = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
                         ?? NativeSamAvailabilityText.Unreachable);
-                    _samSlotPhase = SamSlotPhase.Answered;
+                    // With notifications to show they open alone and carry the reason; with
+                    // none, the answer is the dialog as before.
+                    _samSlotPhase = SamSlotPhase.Idle;
+                    if (!TryOpenNoticesAlone(reason))
+                    {
+                        _samSlotText = reason;
+                        _samSlotPhase = SamSlotPhase.Answered;
+                    }
                 }
                 _samSlotCheck = null;
                 check.Dispose();

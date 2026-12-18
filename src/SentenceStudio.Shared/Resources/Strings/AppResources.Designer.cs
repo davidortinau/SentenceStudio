@@ -9985,6 +9985,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to View.
+        /// </summary>
+        internal static string NativeNotice_View {
+            get {
+                return ResourceManager.GetString("NativeNotice_View", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Complete your name, languages, and learning preferences first..
         /// </summary>
         internal static string NativeOnboarding_Incomplete {

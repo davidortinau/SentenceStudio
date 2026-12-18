@@ -35,6 +35,27 @@ internal sealed record AndroidVisualPalette(
 
     /// <summary>The web app's colours for this theme and mode, as hex (shared with iOS).</summary>
     internal required NativeThemeColors Theme { get; init; }
+
+    internal required AndroidAlertColors SuccessAlert { get; init; }
+    internal required AndroidAlertColors InfoAlert { get; init; }
+    internal required AndroidAlertColors WarningAlert { get; init; }
+    internal required AndroidAlertColors DangerAlert { get; init; }
+
+    /// <summary>The theme's Bootstrap alert colours for a message kind (iOS AppStyle.AlertColors).</summary>
+    internal AndroidAlertColors Alert(SentenceStudio.Native.NativeMessageKind kind) => kind switch
+    {
+        SentenceStudio.Native.NativeMessageKind.Success => SuccessAlert,
+        SentenceStudio.Native.NativeMessageKind.Info => InfoAlert,
+        SentenceStudio.Native.NativeMessageKind.Warning => WarningAlert,
+        _ => DangerAlert,
+    };
+}
+
+/// <summary>One Bootstrap alert variant as Compose colours: fill, text and border.</summary>
+internal sealed record AndroidAlertColors(Color Fill, Color Text, Color Border)
+{
+    internal static AndroidAlertColors From(NativeThemeAlertColors hex) =>
+        new(Color.FromHex(hex.Fill), Color.FromHex(hex.Text), Color.FromHex(hex.Border));
 }
 
 internal static class AndroidVisualTheme
@@ -50,6 +71,7 @@ internal static class AndroidVisualTheme
     private static AndroidVisualPalette Create(string themeId, bool dark)
     {
         var tokens = AndroidThemeTokensCatalog.For(themeId, dark);
+        var colors = NativeThemeColorTable.For(themeId, dark);
         return new(
             Color.FromHex(tokens.Primary),
             Color.FromHex(tokens.OnPrimary),
@@ -73,7 +95,11 @@ internal static class AndroidVisualTheme
             SecondarySurface = Color.FromHex(tokens.SecondarySurface),
             Secondary = Color.FromHex(tokens.Secondary),
             Warning = Color.FromHex(NativeThemeColorTable.WarningHex),
-            Theme = NativeThemeColorTable.For(themeId, dark),
+            Theme = colors,
+            SuccessAlert = AndroidAlertColors.From(colors.SuccessAlert),
+            InfoAlert = AndroidAlertColors.From(colors.InfoAlert),
+            WarningAlert = AndroidAlertColors.From(colors.WarningAlert),
+            DangerAlert = AndroidAlertColors.From(colors.DangerAlert),
         };
     }
 
