@@ -522,3 +522,48 @@ with nothing changed reads the learner's settings once and writes nothing.
   page changed the studied language, and back. The stack has no speech provider, so no voice
   was heard.
 - Not run: the MAUI apps on a device.
+
+## Native heads: quiz and voice (step 3)
+
+The shared native layer (`src/SentenceStudio.Native`) holds the rules; the iOS head draws them.
+The Android head compiles against the same layer and still draws its earlier Settings screens.
+
+- **One writer.** Every quiz and voice control stores through `DeviceStudySettings.SetAsync` or
+  `SetVoiceAsync`, by way of `LanguageSettingsCoordinator.SetQuizAsync` / `SetVoiceAsync` /
+  `ResetAsync`. `NativeQuizSettings.Save`, `NativeQuizTiming.TrySet` and How Do You Say's own
+  voice write are gone. `DeviceStudySettings.ApplyAsync` runs after sign-in and session restore
+  and at the end of onboarding (`NativeAuthPresenter`), after a confirmed sync
+  (`OwnerBoundNativeSyncReadiness`), after a profile save, which is also the Study header's
+  language switch (`ProfileCoordinator`), and after each stored setting.
+- **Settings menu (iOS).** The Profile card, then Appearance, Languages, Quiz, and the rest.
+- **Languages page.** `LanguageSettingsView` and `LanguagesComponent`: a Language row drawn as a
+  menu ("All languages", then each language studied; only with two or more), the level and Study
+  sections with their marks, and the voice. `LanguageVoicesCoordinator.Languages` decides the
+  voice rows: under a language, that language's voice; under All languages, the voice of the
+  learner's own language ("Voice for English"); a learner with one language sees both.
+- **Quiz page.** `QuizSettingsView` and `SettingsCoordinator`: quiz settings only, with the same
+  Language row on the same choice as the Languages page.
+- **Profile page (iOS).** No Target Language; Native Language is under Personal Information. A
+  save sends the stored target language unchanged.
+- **Study header.** The switch lists the languages studied and, under "Add a language",
+  `NativeStudyBoard.AddableLanguages` (the offered languages, less those studied and the
+  learner's own). Either choice goes through `ProfileCoordinator` (`SetTargetLanguage`, save)
+  and reloads the page.
+- **A language with nothing to study.** `NativeDashboardPresenter` shows the start view
+  (`NativeDashboardState.StartLanguage`, texts from `NativeStudyStart`) when the language has no
+  resource of the learner's own (smart lists do not count), no skill and no word, after one sync
+  has had the chance to bring them. Quick Start makes the starter resource and a
+  "{language} Basics" skill for that language; the switch stays in reach. A language chosen and
+  left empty is not in the list once another is chosen.
+
+Checks run are in `tests/SentenceStudio.Native.Tests` (`NativeQuizSettingsByLanguageTests`,
+`NativeStudySettingsApplyTests`, `NativeStudyStartByLanguageTests`) and
+`tests/SentenceStudio.Native.iOS.Tests` (`NativeQuizSettingsByLanguageContractTests`), on real
+SQLite with two owners. On an iPad simulator against a session stack (learner studying Korean and
+Spanish): a Korean-only session length, voice, autoplay and prompt direction, an English voice
+under All languages and a Spanish prompt direction each became one `LearnerSetting` row on the
+server after a sync; the values were kept across a restart; the vocabulary quiz prompted in
+English while studying Spanish and in Korean while studying Korean; adding German from the Study
+switch set the server's target language to German and showed the start view; going back to
+Korean left German out of the list; Quick Start made "German Basics" and a starter resource; a
+Profile name save changed neither the target language nor a setting row.
