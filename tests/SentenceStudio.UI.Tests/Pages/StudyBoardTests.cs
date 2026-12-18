@@ -377,6 +377,54 @@ public sealed class StudyBoardTests
         fixture.Navigation.Visited.Should().Equal($"/video-watching?resourceId={video}");
     }
 
+    [Fact]
+    public async Task StudyThis_ChoosesTheOfferedResourcesInSelfStudy_KeepsTheSkill_AndLeavesTheAddress()
+    {
+        await using var fixture = await CreateAsync();
+        var mine = fixture.ResourceOf(Owner);
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        await fixture.Renderer.InvokeAsync(page, "OnSkillSelectionChanged", (object)new[] { "skill-a" });
+        fixture.Navigation.Visited.Clear();
+
+        // As the address /?study=... gives it: a Library row's resource, another learner's, and one gone.
+        Members.Set(page, "StudyThisFromUrl", $"{mine},{fixture.ResourceOf(Other)},missing");
+        await fixture.Renderer.InvokeAsync(page, "StateHasChanged");
+
+        Members.Get<StudyFocus>(page, "focus").Should().Be(StudyFocus.SelfStudy);
+        Members.Get<List<string>>(page, "selectedResourceIds").Should().Equal(mine);
+        Members.Get<string?>(page, "selectedSkillId").Should().Be("skill-a");
+        Members.Get<string?>(page, "StudyThisFromUrl").Should().BeNull("it is read once");
+        fixture.Navigation.Visited.Should().Equal("/");
+        fixture.Preferences.Get("StudyFocus:" + Other, "unset").Should().Be("unset");
+        fixture.Renderer.RenderedText(id).Should().Contain(string.Format(Text["Study_ResourceStats"], 0, 2));
+    }
+
+    [Fact]
+    public async Task StudyThis_WithNothingOffered_ClearsTheResources_RatherThanKeepingOthers()
+    {
+        await using var fixture = await CreateAsync();
+        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        await fixture.Renderer.InvokeAsync(page, "OnResourceSelectionChanged", (object)new[] { fixture.ResourceOf(Owner) });
+
+        Members.Set(page, "StudyThisFromUrl", fixture.ResourceOf(Other));
+        await fixture.Renderer.InvokeAsync(page, "StateHasChanged");
+
+        Members.Get<List<string>>(page, "selectedResourceIds").Should().BeEmpty();
+        Members.Get<StudyFocus>(page, "focus").Should().Be(StudyFocus.SelfStudy);
+    }
+
+    [Fact]
+    public async Task History_IsOnTheToolbar_AndOpensTheActivityLog()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Attribute(fixture, id, "study-history", "aria-label").Should().Be(Text["Nav_History"]);
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-history");
+
+        fixture.Navigation.Visited.Should().Equal("/activity-log");
+    }
+
     // ---- Fixture ------------------------------------------------------------------------------
 
     private static string StudyBoardKey(string id) => SentenceStudio.WebUI.Shared.StudyBoardText.Key(id);

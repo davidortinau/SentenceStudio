@@ -341,11 +341,15 @@ internal sealed class ActivityTestRenderer : Renderer
 
             var end = i + frame.ElementSubtreeLength;
             var matched = false;
+            // An element's own attributes come straight after it; a nested element's are not its.
+            var ownAttributes = true;
             var text = new StringBuilder();
             for (var j = i + 1; j < end; j++)
             {
                 ref readonly var inner = ref frames.Array[j];
-                if (inner.FrameType == RenderTreeFrameType.Attribute && inner.AttributeName == attribute
+                if (inner.FrameType != RenderTreeFrameType.Attribute)
+                    ownAttributes = false;
+                if (ownAttributes && inner.AttributeName == attribute
                     && matches(Convert.ToString(inner.AttributeValue) ?? string.Empty))
                     matched = true;
                 else if (inner.FrameType == RenderTreeFrameType.Text)

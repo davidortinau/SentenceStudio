@@ -96,6 +96,7 @@ else
                             </span>
                             <small class="text-secondary-ss text-nowrap">@resource.CreatedAt.ToString("d")</small>
                         </button>
+                        @StudyButton(resource)
                         @DeleteButton(resource)
                     </div>
                 </div>
@@ -114,6 +115,7 @@ else
                         <span class="text-secondary-ss d-none d-md-inline text-nowrap">@resource.MediaType • @resource.Language</span>
                         <small class="text-secondary-ss text-nowrap">@resource.CreatedAt.ToString("d")</small>
                     </button>
+                    @StudyButton(resource)
                     @DeleteButton(resource)
                 </div>
             </Virtualize>
@@ -248,6 +250,22 @@ else
             await SearchResources();
         else
             await LoadResources();
+    }
+
+    // As the iOS list row's Study This: Study opens in Self study with this resource chosen.
+    private RenderFragment StudyButton(LearningResource resource) => __builder =>
+    {
+        <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" id="@($"resources-study-{resource.Id}")"
+                disabled="@isDeleting" aria-label="@($"{Localize["Library_StudyThis"]}, {TitleOf(resource)}")"
+                title='@Localize["Library_StudyThis"]' @onclick="() => StudyResource(resource)">
+            <i class="bi bi-mortarboard" aria-hidden="true"></i>
+        </button>
+    };
+
+    private void StudyResource(LearningResource resource)
+    {
+        if (!isDeleting && StudyThisLink.For([resource.Id]) is { } url)
+            NavManager.NavigateTo(url);
     }
 
     // As the iOS list row: a smart resource has no Delete; any other asks first, naming it.
