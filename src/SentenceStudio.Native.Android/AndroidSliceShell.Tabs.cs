@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Native;
+using SentenceStudio.Native.Features.Settings;
 using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Android;
@@ -301,9 +302,9 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>
     /// Every Settings visit reads the profile row, the settings by language and what Sam
-    /// remembers again. The owner's settings stay open between visits (an unsaved quiz edit
-    /// survives a tab switch) while their owner is current; a refused open or an owner change
-    /// is tried again next visit.
+    /// remembers again. The owner's settings stay open between visits (what the Quiz page says
+    /// about its last store survives a tab switch) while their owner is current; a refused open
+    /// or an owner change is tried again next visit.
     /// </summary>
     private void OpenSettingsTab()
     {
@@ -312,6 +313,9 @@ internal sealed partial class AndroidSliceShell
         _ = RefreshProfileSummaryAsync();
         OpenSamSettings();
         OpenLanguageSettings();
+        // A kept Languages page (beside the list, or left open on a phone) reads its voices again.
+        if (_settingsPage == NativeSettingsPage.Languages)
+            OpenLanguageVoices();
         var owner = MoreOwner();
         OpenLearningMode(owner);
         if (_settings is { } current)

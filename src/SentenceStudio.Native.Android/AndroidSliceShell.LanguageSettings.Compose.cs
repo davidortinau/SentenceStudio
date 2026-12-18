@@ -6,19 +6,15 @@ using SentenceStudio.Native.Features.Settings;
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// Settings by language (docs/settings-by-language.md), the cards at the top of the Settings
-/// list: the scope picker when the learner studies two or more languages, then the settings of
-/// All languages or of one language. What they hold is the shared
-/// <see cref="LanguageSettingsView"/>, as on iOS (LanguageSettingsSections); each control saves
-/// as it changes.
+/// The cards of the Languages page (docs/settings-by-language.md, "Native heads: quiz and
+/// voice"): the Language row when the learner studies two or more languages, the settings of
+/// All languages or of one language, and the voices. What they hold is the shared
+/// <see cref="LanguageSettingsView"/> and <see cref="LanguageVoicesState"/>, as on iOS
+/// (LanguageSettingsSections); each control saves as it changes.
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
     private const string LanguageSettingsId = "native.settings.language";
-
-    // A segmented row holds at most this many scopes; more study languages than that, or
-    // labels the row would cut, choose the scope from a menu.
-    private const int LanguageScopeSegmentLimit = 4;
 
     private IReadOnlyList<ComposableNode> LanguageSettingsCards(AndroidVisualPalette palette)
     {
@@ -50,7 +46,8 @@ internal sealed partial class AndroidSliceShell
         var cards = new List<ComposableNode>();
         if (view.Scopes.Count > 0)
             cards.Add(LanguageSettingsCard(palette, LanguageSettingsId + ".scope.group",
-                LanguageScopePicker(view, enabled, palette),
+                LanguageScopeMenu("settings.language.scope", NativeLanguageSettingsAccess.Scope, view.Scopes,
+                    view.ScopeSelection, enabled, palette),
                 Caption(view.ScopeHint ?? string.Empty, palette, NativeLanguageSettingsAccess.ScopeHint)));
 
         // Under the control of the setting it is about: a change that is at the server, or one
@@ -151,36 +148,51 @@ internal sealed partial class AndroidSliceShell
         if (view.Language is null)
             AddAppLanguage(study);
         cards.Add(LanguageSettingsCard(palette, LanguageSettingsId + ".study", [.. study]));
+
+        // The voice of the language shown; in All languages, the voice of the learner's own
+        // language; both for a learner of one language. No row for a language without voices.
+        var voices = new List<ComposableNode>();
+        foreach (var row in LanguageVoices.Rows)
+            AddVoice(voices, row, enabled, palette);
+        if (voices.Count > 0)
+        {
+            AddStatus(voices, LearnerSettings.Voice);
+            cards.Add(LanguageSettingsCard(palette, LanguageSettingsId + ".voices", [.. voices]));
+        }
         return cards;
     }
 
-    /// <summary>
-    /// The scope: a segmented row named by the label above it, or a menu when the row would
-    /// cut a label (many languages, a narrow list, large text).
-    /// </summary>
-    private ComposableNode LanguageScopePicker(LanguageSettingsView view, bool enabled, AndroidVisualPalette palette)
+    // A language's voice: its choices once they were read, a progress row until then.
+    private void AddVoice(List<ComposableNode> rows, LanguageVoiceRow row, bool enabled,
+        AndroidVisualPalette palette)
     {
-        var options = view.Scopes.Select(scope => (scope.Value, scope.Title)).ToArray();
-        var rowWidth = SettingsListWidthDp - 2 * (AndroidVisualTheme.PagePadding + AndroidVisualTheme.CardPadding);
-        if (options.Length > LanguageScopeSegmentLimit
-            || !NativeAdaptiveLayout.SegmentLabelsFit(rowWidth, WindowFontScale,
-                [.. options.Select(option => option.Title)]))
-            return MoreDropdown("settings.language.scope", NativeLanguageSettingsAccess.Scope,
-                Localize(LanguageSettingsView.ScopeLabelKey), options, view.ScopeSelection,
-                SelectLanguageSettingsScope, enabled, palette);
-        return new Column(Arrangement.SpacedBy(4))
-        {
-            Modifier.FillMaxWidth(),
-            Caption(Localize(LanguageSettingsView.ScopeLabelKey), palette),
-            MoreSegments(NativeLanguageSettingsAccess.Scope, options, view.ScopeSelection,
-                SelectLanguageSettingsScope, enabled, segmentTag: LanguageScopeTag),
-        };
+        var language = row.Language;
+        var title = row.Title(Localize);
+        if (row.IsLoading)
+            rows.Add(new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth().TestTag(NativeLanguageVoicesAccess.Loading(language))
+                    .Semantics(semantics => semantics.ContentDescription($"{title}: {Localize("Common_Loading")}")),
+                new CircularProgressIndicator { Modifier = Modifier.Size(24) },
+                Body(title, palette, secondary: true),
+            });
+        else if (row.Choices(Localize) is { Count: > 0 } choices)
+            rows.Add(MoreDropdown("settings.language.voice." + language, NativeLanguageVoicesAccess.Voice(language),
+                title, choices.Select(choice => (choice.Value, choice.Title)).ToArray(), row.Selected,
+                voice => SetLanguageVoice(language, voice), enabled, palette));
+        if (row.ErrorKey is { } error)
+            rows.Add(Caption(Localize(error), palette, NativeLanguageVoicesAccess.Error(language)));
     }
 
-    /// <summary>A segment's tag: "native.settings.language.scope.all", "...scope.korean".</summary>
-    private static string LanguageScopeTag(string scope) =>
-        NativeLanguageSettingsAccess.Scope + "."
-        + (scope.Length == 0 ? "all" : scope.Trim().ToLowerInvariant().Replace(' ', '-'));
+    /// <summary>
+    /// The Language row of the Languages page and of the Quiz page: All languages, then each
+    /// study language, as a menu, which shows every name whole at any text size.
+    /// </summary>
+    private ComposableNode LanguageScopeMenu(string key, string tag, IReadOnlyList<LanguageSettingsOption> scopes,
+        string selection, bool enabled, AndroidVisualPalette palette) =>
+        MoreDropdown(key, tag, Localize(LanguageSettingsView.ScopeMenuLabelKey),
+            LanguageSettingsView.ScopeMenu(scopes, Localize).Select(scope => (scope.Value, scope.Title)).ToArray(),
+            selection, SelectLanguageSettingsScope, enabled, palette);
 
     private ComposableNode LanguageSettingsChoice(string key, string id, LanguageSettingsChoice choice,
         bool enabled, AndroidVisualPalette palette, Action<string> changed) =>
@@ -188,18 +200,27 @@ internal sealed partial class AndroidSliceShell
             choice.Options.Select(option => (option.Value, option.Title)).ToArray(),
             choice.Selected, changed, enabled, palette);
 
-    // Under a setting: "Only for Korean" with its reset, or which languages hold their own value.
     private void AddMarks(List<ComposableNode> rows, string id, LanguageSettingsChoice choice, bool enabled,
-        AndroidVisualPalette palette)
+        AndroidVisualPalette palette) =>
+        AddMarks(rows, id,
+            new(choice.Name, choice.OnlyFor, choice.ResetTitle, choice.ResetAccessibilityText, choice.Note),
+            enabled, palette, () => ResetLanguageSetting(choice.Name));
+
+    /// <summary>
+    /// Under the control <paramref name="id"/>: "Only for Korean" with its reset, or which
+    /// languages hold their own value. The Quiz page draws its marks with it too.
+    /// </summary>
+    private static void AddMarks(List<ComposableNode> rows, string id, LanguageSettingsMark? mark, bool enabled,
+        AndroidVisualPalette palette, Action resetSetting)
     {
-        if (choice.OnlyFor is { } onlyFor)
+        if (mark?.OnlyFor is { } onlyFor)
         {
             var own = Strong(onlyFor, palette);
             own.Modifier = Modifier.TestTag(NativeLanguageSettingsAccess.Own(id));
-            var title = choice.ResetTitle ?? string.Empty;
-            var spoken = choice.ResetAccessibilityText ?? title;
-            var name = choice.Name;
-            var reset = new OutlinedButton(() => ResetLanguageSetting(name), enabled: enabled)
+            var title = mark.ResetTitle ?? string.Empty;
+            // The reset names its setting to TalkBack: several are on the page.
+            var spoken = mark.ResetAccessibilityText ?? title;
+            var reset = new OutlinedButton(resetSetting, enabled: enabled)
             {
                 Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
                     .TestTag(NativeLanguageSettingsAccess.Reset(id))
@@ -210,7 +231,7 @@ internal sealed partial class AndroidSliceShell
             rows.Add(own);
             rows.Add(reset);
         }
-        if (choice.Note is { } note)
+        if (mark?.Note is { } note)
             rows.Add(Caption(note, palette, NativeLanguageSettingsAccess.Note(id)));
     }
 

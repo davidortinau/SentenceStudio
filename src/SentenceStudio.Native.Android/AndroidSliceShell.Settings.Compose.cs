@@ -1,60 +1,71 @@
-using System.Collections.Immutable;
 using System.Globalization;
 using AndroidX.Compose;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Settings;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// Settings Voice and Quiz card (source Settings.razor, iOS QuizSettingsView):
-/// voice language and voice, prompt direction, autoplay, mnemonics, prompt
-/// modalities and the approved 1-10 s auto-advance in 0.5 s steps (AF-Q14, AF-Q15),
-/// saved through the shared owner-gated NativeQuizSettings.
+/// The Quiz page (docs/settings-by-language.md, "Native heads: quiz and voice"; iOS
+/// QuizSettingsComponent): the learner's quiz settings for the language of the Language row at
+/// its top, the same choice as on the Languages page. Prompt direction, autoplay, mnemonics,
+/// hidden choices and translations, prompt modalities and the approved 1-10 s auto-advance in
+/// 0.5 s steps (AF-Q14, AF-Q15); each control stores as it changes through the shared
+/// SettingsCoordinator. The voices are on the Languages page.
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
-    private ComposableNode RenderQuizSettingsSection(
+    private IReadOnlyList<ComposableNode> QuizSettingsCards(
         SettingsState state, QuizSettingsDraft quiz, AndroidVisualPalette palette)
     {
-        var enabled = !Busy.Value;
+        // Without the learner's settings the page shows what this device holds and takes no
+        // change: it says that they are being read, or that they could not be.
+        var view = state.Overview is { } overview ? QuizSettingsView.From(overview, state.Scope, Localize) : null;
+        var enabled = view is not null && QuizSettingsEnabled;
+        var cards = new List<ComposableNode>();
+        if (state.IsLoading)
+            cards.Add(LanguageSettingsCard(palette, "native.settings.quiz.loading",
+                new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
+                {
+                    Modifier.FillMaxWidth().TestTag(NativeQuizSettingsAccess.Status),
+                    new CircularProgressIndicator { Modifier = Modifier.Size(24) },
+                    Body(Localize("Common_Loading"), palette, secondary: true),
+                }));
+        else if (state.LoadFailed)
+            cards.Add(LanguageSettingsCard(palette, "native.settings.quiz.unavailable",
+                StatusAlert(Localize(LanguageSettingsCoordinator.LoadFailedKey), palette, error: true,
+                    automationId: NativeQuizSettingsAccess.Status),
+                Action(Localize(NativeText.Retry), NativeQuizSettingsAccess.Retry,
+                    () => Publish(OpenLanguageSettings), enabled: true, primary: false)));
+        // The Language row of the Languages page, here too: the page's values are that scope's.
+        if (view is { Scopes.Count: > 0 })
+            cards.Add(LanguageSettingsCard(palette, "native.settings.quiz.scope.group",
+                LanguageScopeMenu("settings.quiz.scope", NativeQuizSettingsAccess.Scope, view.Scopes,
+                    view.ScopeSelection, enabled, palette),
+                Caption(view.ScopeHint ?? string.Empty, palette, NativeQuizSettingsAccess.ScopeHint)));
+
         // The message sits beside the control that was changed (issue 615): at the page's end it
         // is off screen on a phone.
         ComposableNode Feedback() => Body(Localize(state.FeedbackKey!), palette, secondary: true,
             modifier: Modifier.TestTag("native.settings.quiz.feedback"));
         var rows = new List<ComposableNode>();
+        // Under a quiz control: "Only for Korean" with its reset, or which languages hold their own.
+        void Marks(string name) => AddMarks(rows, NativeQuizSettingsAccess.Control(name), view?.Mark(name),
+            enabled, palette, () => ResetQuizSetting(name));
+        // The switch of a quiz setting, by the setting's name.
+        void Switch(string name, bool value, Func<bool, Func<QuizSettingsDraft, QuizSettingsDraft>> change)
+        {
+            rows.Add(SettingSwitch(Localize(QuizSettingsView.TitleKey(name)), NativeQuizSettingsAccess.Control(name),
+                value, chosen => EditQuizSettings(change(chosen)), enabled, palette));
+            Marks(name);
+        }
+
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Top))
             rows.Add(Feedback());
-        rows.Add(
-            // No heading: the page's title bar names it.
-            MoreDropdown("settings.voice-language", "native.settings.quiz.voice-language",
-                Localize("Settings_LanguageLabel"),
-                NativeQuizSettings.Languages.Select(language =>
-                    (language, Localize(LanguageNameKey(language)))).ToArray(),
-                quiz.VoiceLanguage, SelectSettingsVoiceLanguage, enabled, palette));
-        if (state.VoiceLoading)
-            rows.Add(Body(Localize("Common_Loading"), palette, secondary: true,
-                modifier: Modifier.TestTag("native.settings.quiz.voices.loading")));
-        else if (!quiz.VoiceOptions.IsDefaultOrEmpty || !string.IsNullOrWhiteSpace(quiz.VoiceId))
-        {
-            var voices = quiz.VoiceOptions.IsDefaultOrEmpty
-                ? ImmutableArray.Create(new NativeQuizVoiceOption(
-                    quiz.VoiceId, Localize("NativeSettings_CurrentVoice")))
-                : quiz.VoiceOptions;
-            rows.Add(MoreDropdown("settings.voice", "native.settings.quiz.voice",
-                Localize("Settings_VoiceLabel"),
-                voices.Select(option => (option.Id, option.Name)).ToArray(),
-                quiz.VoiceId, voice =>
-                {
-                    CloseMoreMenu();
-                    EditQuizSettings(draft => draft with { VoiceId = voice });
-                }, enabled, palette));
-        }
-        if (state.VoiceErrorKey is { } voiceError)
-            rows.Add(Caption(Localize(voiceError), palette, "native.settings.quiz.voices.error"));
-
-        rows.Add(Strong(Localize("Settings_PromptLanguageLabel"), palette));
-        rows.Add(MoreSegments("native.settings.quiz.direction",
+        // No heading: the page's title bar names it.
+        rows.Add(Strong(Localize(QuizSettingsView.TitleKey(LearnerSettings.QuizDirection)), palette));
+        rows.Add(MoreSegments(NativeQuizSettingsAccess.Control(LearnerSettings.QuizDirection),
             [
                 ("TargetToNative", Localize("Settings_TargetLanguage")),
                 ("NativeToTarget", Localize("Settings_NativeLanguage")),
@@ -63,38 +74,25 @@ internal sealed partial class AndroidSliceShell
             value => EditQuizSettings(draft => draft with { Direction = value }), enabled));
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Direction))
             rows.Add(Feedback());
+        Marks(LearnerSettings.QuizDirection);
         rows.Add(Caption(Localize("Settings_PromptLanguageHelp"), palette));
-        rows.Add(SettingSwitch(Localize("Settings_AutoplayAudio"),
-            "native.settings.quiz.autoplay", quiz.AutoplayAudio,
-            value => EditQuizSettings(draft => draft with { AutoplayAudio = value }),
-            enabled, palette));
-        rows.Add(SettingSwitch(Localize("Settings_ShowMnemonics"),
-            "native.settings.quiz.mnemonics", quiz.ShowMnemonics,
-            value => EditQuizSettings(draft => draft with { ShowMnemonics = value }),
-            enabled, palette));
-        rows.Add(SettingSwitch(Localize("Settings_HideQuizChoices"),
-            "native.settings.quiz.hide-choices", quiz.HideChoices,
-            value => EditQuizSettings(draft => draft with { HideChoices = value }),
-            enabled, palette));
-        rows.Add(SettingSwitch(Localize("Settings_HideReferenceTranslations"),
-            "native.settings.quiz.hide-reference-translations", quiz.HideReferenceTranslations,
-            value => EditQuizSettings(draft => draft with { HideReferenceTranslations = value }),
-            enabled, palette));
+        Switch(LearnerSettings.QuizAutoplayWord, quiz.AutoplayAudio,
+            value => draft => draft with { AutoplayAudio = value });
+        Switch(LearnerSettings.QuizMnemonic, quiz.ShowMnemonics,
+            value => draft => draft with { ShowMnemonics = value });
+        Switch(LearnerSettings.QuizChoicesHidden, quiz.HideChoices,
+            value => draft => draft with { HideChoices = value });
+        Switch(LearnerSettings.ReferenceTranslationsHidden, quiz.HideReferenceTranslations,
+            value => draft => draft with { HideReferenceTranslations = value });
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))
             rows.Add(Feedback());
         rows.Add(Strong(Localize("Settings_PromptModalitiesLabel"), palette));
-        rows.Add(SettingSwitch(Localize("Settings_TextModality"),
-            "native.settings.quiz.text", quiz.TextPrompt,
-            value => EditQuizSettings(draft => draft with { TextPrompt = value }),
-            enabled, palette));
-        rows.Add(SettingSwitch(Localize("Settings_AudioModality"),
-            "native.settings.quiz.audio", quiz.AudioPrompt,
-            value => EditQuizSettings(draft => draft with { AudioPrompt = value }),
-            enabled, palette));
-        rows.Add(SettingSwitch(Localize("Settings_PhotoModality"),
-            "native.settings.quiz.photo", quiz.PhotoPrompt,
-            value => EditQuizSettings(draft => draft with { PhotoPrompt = value }),
-            enabled, palette));
+        Switch(LearnerSettings.QuizPromptText, quiz.TextPrompt,
+            value => draft => draft with { TextPrompt = value });
+        Switch(LearnerSettings.QuizPromptAudio, quiz.AudioPrompt,
+            value => draft => draft with { AudioPrompt = value });
+        Switch(LearnerSettings.QuizPromptPhoto, quiz.PhotoPrompt,
+            value => draft => draft with { PhotoPrompt = value });
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Modalities))
             rows.Add(Feedback());
         rows.Add(Caption(Localize("Settings_ModalitiesHelp"), palette));
@@ -112,18 +110,20 @@ internal sealed partial class AndroidSliceShell
             steps: NativeQuizTiming.ApprovedDurationsMs.Count - 2)
         {
             ValueRange = new FloatRange(1f, 10f),
-            Modifier = Modifier.FillMaxWidth().TestTag("native.settings.quiz.duration")
+            Modifier = Modifier.FillMaxWidth().TestTag(NativeQuizSettingsAccess.Control(LearnerSettings.QuizAdvanceMs))
                 .Semantics(semantics =>
                 {
                     semantics.ContentDescription(duration);
                     semantics.StateDescription(duration);
                 }),
         });
+        Marks(LearnerSettings.QuizAdvanceMs);
         rows.Add(Action(Localize("Settings_SavePreferences"), "native.settings.quiz.save",
-            SaveQuizSettings, enabled && !state.VoiceLoading));
+            SaveQuizSettings, enabled));
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Save))
             rows.Add(Feedback());
-        return Card(palette, "native.settings.quiz", rows.ToArray());
+        cards.Add(Card(palette, "native.settings.quiz", rows.ToArray()));
+        return cards;
     }
 
     /// <summary>
@@ -173,16 +173,6 @@ internal sealed partial class AndroidSliceShell
         string.Format(CultureInfo.CurrentCulture,
             Localize("Settings_AutoAdvanceDurationLabel"),
             seconds.ToString("0.#", CultureInfo.CurrentCulture));
-
-    private static string LanguageNameKey(string language) => language switch
-    {
-        "Korean" => "NativeVocabQuiz_Language_Korean",
-        "English" => "NativeVocabQuiz_Language_English",
-        "French" => "NativeVocabQuiz_Language_French",
-        "German" => "NativeVocabQuiz_Language_German",
-        "Spanish" => "NativeVocabQuiz_Language_Spanish",
-        _ => throw new ArgumentOutOfRangeException(nameof(language))
-    };
 
     // A stored language name ("Korean") in the display language; one the app does not list is
     // shown as stored. Selection values stay the stored names.

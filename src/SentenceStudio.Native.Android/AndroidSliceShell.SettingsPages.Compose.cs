@@ -14,7 +14,7 @@ namespace SentenceStudio.Native.Android;
 /// The Settings tab as a Material list-detail layout (iOS Settings split
 /// view): from the medium window width (600 dp, an unfolded foldable, a tablet) the list of
 /// pages sits beside the chosen page, and Profile opens first. On a phone the list is the page;
-/// a row opens its page over it and Back closes it. Pages: Profile, Appearance, Voice and Quiz,
+/// a row opens its page over it and Back closes it. Pages: Profile, Appearance, Languages, Quiz,
 /// Learning mode, the Learning Coach, About (the version and What's New).
 /// </summary>
 internal sealed partial class AndroidSliceShell
@@ -30,10 +30,8 @@ internal sealed partial class AndroidSliceShell
     /// <summary>Two panes from the Material medium window class (600 dp).</summary>
     private bool IsSettingsTwoPane => WindowWidthDp >= 600;
 
-    /// <summary>The list's width beside an open page; alone it has the window's.</summary>
+    /// <summary>The list's width beside an open page.</summary>
     private const int SettingsListPaneWidth = 360;
-
-    private int SettingsListWidthDp => IsSettingsTwoPane ? SettingsListPaneWidth : WindowWidthDp;
 
     /// <summary>Profile is saving: the page cannot change, as Back waits.</summary>
     private bool IsSettingsPageBlocked => _profile?.State.IsSaving == true;
@@ -105,7 +103,8 @@ internal sealed partial class AndroidSliceShell
     {
         NativeSettingsPage.Profile => "Profile_PageTitle",
         NativeSettingsPage.Appearance => "Settings_AppearanceSection",
-        NativeSettingsPage.VoiceQuiz => "Settings_VoiceQuizSection",
+        NativeSettingsPage.Languages => LanguageSettingsView.PageTitleKey,
+        NativeSettingsPage.VoiceQuiz => QuizSettingsView.PageTitleKey,
         NativeSettingsPage.LearningMode => "LearningMode_Title",
         NativeSettingsPage.Coach => "Coach_SettingsSection",
         NativeSettingsPage.About => "Settings_AboutSection",
@@ -113,8 +112,8 @@ internal sealed partial class AndroidSliceShell
     };
 
     /// <summary>
-    /// The list: Settings by language, then the pages (the profile row, the settings, the coach
-    /// and About).
+    /// The list: the profile row, then the pages (Appearance, Languages, Quiz and Learning mode,
+    /// the coach, Sync now and About).
     /// </summary>
     private ComposableNode SettingsList(AndroidVisualPalette palette, ComposeScrollState scroll, bool twoPane)
     {
@@ -124,21 +123,26 @@ internal sealed partial class AndroidSliceShell
                 .Padding(AndroidVisualTheme.PagePadding)
                 .TestTag("native.settings.screen"),
         };
-        // Settings by language: the scope picker and its settings, above the pages.
-        foreach (var card in LanguageSettingsCards(palette))
-            viewport.Add(card);
         if (!_preview)
             viewport.Add(SettingsProfileRow(palette,
                 selected: twoPane && _settingsPage == NativeSettingsPage.Profile));
         ComposableNode PageRow(NativeSettingsPage page, Icon icon, string id) =>
             SettingsRow(page, icon, id, selected: twoPane && _settingsPage == page, palette);
-        viewport.Add(SettingsGroup(palette,
+        var pages = new List<ComposableNode>
+        {
             PageRow(NativeSettingsPage.Appearance,
                 new Icon(Icons.Default.Create, null), "native.settings.row.appearance"),
-            PageRow(NativeSettingsPage.VoiceQuiz,
-                new Icon(Resource.Drawable.ic_volume_up, null), "native.settings.row.voice-quiz"),
-            PageRow(NativeSettingsPage.LearningMode,
-                new Icon(Resource.Drawable.ic_tune, null), "native.settings.row.learning-mode")));
+        };
+        // The Debug preview has no profile to hold the settings by language.
+        if (!_preview)
+            pages.Add(PageRow(NativeSettingsPage.Languages,
+                new Icon(Resource.Drawable.ic_translate, null), "native.settings.row.languages"));
+        // The Quiz row keeps the ID it had as Voice and Quiz.
+        pages.Add(PageRow(NativeSettingsPage.VoiceQuiz,
+            new Icon(Resource.Drawable.ic_checklist, null), "native.settings.row.voice-quiz"));
+        pages.Add(PageRow(NativeSettingsPage.LearningMode,
+            new Icon(Resource.Drawable.ic_tune, null), "native.settings.row.learning-mode"));
+        viewport.Add(SettingsGroup(palette, [.. pages]));
         if (IsSamSettingsShown)
             viewport.Add(SettingsGroup(palette, PageRow(NativeSettingsPage.Coach,
                 new Icon(Resource.Drawable.ic_auto_awesome, null), "native.settings.row.coach")));
@@ -293,8 +297,13 @@ internal sealed partial class AndroidSliceShell
             case NativeSettingsPage.Appearance:
                 viewport.Add(RenderAppearanceSection(palette));
                 break;
+            case NativeSettingsPage.Languages:
+                foreach (var card in LanguageSettingsCards(palette))
+                    viewport.Add(card);
+                break;
             case NativeSettingsPage.VoiceQuiz:
-                viewport.Add(RenderQuizSettingsSection(state, quiz, palette));
+                foreach (var card in QuizSettingsCards(state, quiz, palette))
+                    viewport.Add(card);
                 break;
         }
         return viewport;
@@ -323,6 +332,8 @@ internal sealed partial class AndroidSliceShell
         // An untrusted owner still opens the page: it says Profile is unavailable (as before).
         if (page == NativeSettingsPage.Profile)
             OpenSettingsProfile();
+        else if (page == NativeSettingsPage.Languages)
+            OpenLanguageVoices();
     }
 
     /// <summary>Beside the list with no page open: Profile, or Appearance when Profile cannot open.</summary>

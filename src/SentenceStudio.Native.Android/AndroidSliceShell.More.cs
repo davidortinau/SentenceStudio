@@ -370,9 +370,9 @@ internal sealed partial class AndroidSliceShell
             provider.GetRequiredService<IPreferencesService>(),
             provider.GetRequiredService<NativeQuizSettings>(),
             provider.GetRequiredService<ILogger<SettingsCoordinator>>(),
-            // The quiz settings and the voices are the owner's settings by language.
-            _languageSettings,
-            allowVoiceDiscovery: !_preview);
+            // The quiz settings are the owner's settings by language. The voices are on the
+            // Languages page: the Quiz page reads none.
+            _languageSettings, allowVoiceDiscovery: false);
         settings.Changed += OnMoreChanged;
         if (!settings.Open(owner))
         {
@@ -381,38 +381,28 @@ internal sealed partial class AndroidSliceShell
             return;
         }
         _settings = settings;
-        if (settings.State.Quiz is { } draft)
-            _ = LoadSettingsVoicesAsync(settings, owner, draft.VoiceLanguage);
     }
 
-    private async Task LoadSettingsVoicesAsync(
-        SettingsCoordinator settings, string owner, string language)
-    {
-        try
-        {
-            await settings.LoadVoicesAsync(owner, language, _lifetime.Token);
-        }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
-        {
-        }
-        catch (ObjectDisposedException)
-        {
-            // Settings closed while voices loaded.
-        }
-    }
-
-    private void SelectSettingsVoiceLanguage(string language)
-    {
-        CloseMoreMenu();
-        if (_settings is { } settings
-            && settings.SelectVoiceLanguage(language) is { } owner)
-            _ = LoadSettingsVoicesAsync(settings, owner, language);
-    }
+    /// <summary>
+    /// The Quiz controls take a change: not while another action or a Profile save runs (it may
+    /// change the owner or the language being studied) or a Languages page change is being stored.
+    /// </summary>
+    private bool QuizSettingsEnabled => !Busy.Value && !IsSettingsPageBlocked && !IsLanguageSettingSaving;
 
     private void EditQuizSettings(Func<QuizSettingsDraft, QuizSettingsDraft> change)
     {
-        if (_settings?.Edit(change) == true)
+        if (QuizSettingsEnabled && _settings?.Edit(change) == true)
             RenderMoreNow();
+        else
+            // A change that was not taken draws its control again from what is stored.
+            Publish(() => { });
+    }
+
+    /// <summary>"Reset to All languages" under a quiz setting, by the setting's name.</summary>
+    private void ResetQuizSetting(string name)
+    {
+        if (!QuizSettingsEnabled || _settings?.Reset(name) != true)
+            Publish(() => { });
     }
 
     private void SaveQuizSettings() => _settings?.SaveQuiz();

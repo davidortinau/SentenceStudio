@@ -151,9 +151,7 @@ internal sealed class AndroidServiceHost : IDisposable
         services.AddScoped<ActivitySessionService>();
         services.AddScoped<IActivitySessionService>(sp =>
             sp.GetRequiredService<ActivitySessionService>());
-        services.AddSingleton<SpeechVoicePreferences>();
-        services.AddSingleton<VocabularyQuizPreferences>();
-        services.AddSingleton<DeviceStudySettings>();
+        AndroidPlanServiceRegistrations.AddStudySettings(services);
         services.AddScoped<IPostLoginRouter, PostLoginRouter>();
         services.AddSingleton<INativePlanCreation, NativePlanCreationAdapter>();
         services.AddSingleton<INativeQuizAttemptCommitter, NativeQuizAttemptCommitterAdapter>();

@@ -112,8 +112,8 @@ public sealed class LearnerProfileOptionsTests
     /// <summary>
     /// The app language, the session length and the level are Settings by language
     /// (docs/settings-by-language.md): on each native head they are drawn from the shared view
-    /// (iOS: the Languages page), and the Profile page has no control for them. The iOS Profile
-    /// page has no Target Language either: the Study page's language switch chooses it.
+    /// (the Languages page), and the Profile page has no control for them. It has no Target
+    /// Language either: the Study page's language switch chooses it.
     /// </summary>
     [Theory]
     [InlineData("src/SentenceStudio.Native.iOS/Views/Settings/SettingsPagesComponents.cs")]
@@ -126,22 +126,19 @@ public sealed class LearnerProfileOptionsTests
             "Profile_DisplayLanguage", "Profile_SessionDuration", "Profile_TargetCEFRLevel",
             "native.profile.language.display", "native.profile.minutes", "native.profile.level",
             "SetDisplayLanguage", "SetSessionMinutes", "SetTargetCefrLevel",
+            "native.profile.language.target", "SetTargetLanguage", "Profile_TargetLanguage",
+            "native.profile.languages", "Profile_LanguageSettings",
         })
             Assert.DoesNotContain(gone, profile);
         Assert.Contains("native.profile.language.native", profile);
-        if (path.Contains("Native.iOS", StringComparison.Ordinal))
-        {
-            foreach (var gone in new[] { "native.profile.language.target", "SetTargetLanguage", "Profile_TargetLanguage",
-                         "native.profile.languages", "Profile_LanguageSettings" })
-                Assert.DoesNotContain(gone, profile);
-            // Native Language is in Personal Information, after the email rows.
-            var personal = profile[profile.IndexOf("new Section(\"native.profile.personal\")", StringComparison.Ordinal)..];
-            personal = personal[..personal.IndexOf("new Section(", 20, StringComparison.Ordinal)];
-            Assert.True(personal.IndexOf("native.profile.email.readonly", StringComparison.Ordinal)
-                < personal.IndexOf("native.profile.language.native", StringComparison.Ordinal));
-        }
-        else
-            Assert.Contains("native.profile.language.target", profile);
+        // Native Language is in Personal Information, after the email rows.
+        var section = path.Contains("Native.iOS", StringComparison.Ordinal)
+            ? ("new Section(\"native.profile.personal\")", "new Section(")
+            : ("Card(palette, \"native.profile.personal\",", "viewport.Add(");
+        var personal = profile[profile.IndexOf(section.Item1, StringComparison.Ordinal)..];
+        personal = personal[..personal.IndexOf(section.Item2, 20, StringComparison.Ordinal)];
+        var email = personal.IndexOf("native.profile.email.readonly", StringComparison.Ordinal);
+        Assert.True(email >= 0 && email < personal.IndexOf("native.profile.language.native", StringComparison.Ordinal));
     }
 
     [Fact]

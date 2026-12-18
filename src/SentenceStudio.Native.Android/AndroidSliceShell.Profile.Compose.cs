@@ -66,7 +66,8 @@ internal sealed partial class AndroidSliceShell
         var draft = state.Draft;
         var editable = !state.IsSaving;
         // Save sends only the editable fields; email is shown read-only so an edit
-        // is never silently dropped.
+        // is never silently dropped. The language being studied is chosen in the Study header,
+        // and its settings on the Languages page: a save sends the stored one unchanged.
         viewport.Add(Card(palette, "native.profile.personal",
             ProfileHeading(Localize("Profile_PersonalInformation"), palette),
             ProfileField(Localize("Profile_Name"), Localize("Profile_NamePlaceholder"),
@@ -74,26 +75,19 @@ internal sealed partial class AndroidSliceShell
             ProfileField(Localize("Profile_Email"), Localize("Profile_EmailPlaceholder"),
                 draft.Email, "native.profile.email", profile.SetEmail, enabled: false),
             Caption(Localize("NativeProfile_EmailReadOnly"), palette,
-                "native.profile.email.readonly")));
-
-        var languages = NativeOnboardingOptions.NativeLanguages
-            .Select(language => (language, LanguageName(language))).ToArray();
-        viewport.Add(Card(palette, "native.profile.languages",
-            ProfileHeading(Localize("Profile_LanguageSettings"), palette),
+                "native.profile.email.readonly"),
             MoreDropdown("profile.native", "native.profile.language.native",
-                Localize("Profile_NativeLanguage"), languages, draft.NativeLanguage,
-                value => ProfileEdit(profile.SetNativeLanguage(value)), editable, palette),
-            MoreDropdown("profile.target", "native.profile.language.target",
-                Localize("Profile_TargetLanguage"), languages, draft.TargetLanguage,
-                value => ProfileEdit(profile.SetTargetLanguage(value)), editable, palette)));
-        // The app language, the session length and the level are Settings by language, on the
-        // Settings list; a Profile save does not send them.
+                Localize("Profile_NativeLanguage"),
+                NativeOnboardingOptions.NativeLanguages
+                    .Select(language => (language, LanguageName(language))).ToArray(),
+                draft.NativeLanguage,
+                value => ProfileEdit(profile.SetNativeLanguage(value)), editable, palette)));
 
         viewport.Add(Action(Localize("Profile_SaveProfile"), "native.profile.save",
             () => RunMore(async () =>
             {
-                // Beside the list the profile row and the settings by language stay in view:
-                // they follow the save (another target language is another studied language).
+                // The profile row and the settings by language follow the save (the app's
+                // language can depend on the native language).
                 if (await profile.SaveAsync(_lifetime.Token))
                 {
                     await RefreshProfileSummaryAsync();

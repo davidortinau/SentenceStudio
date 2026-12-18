@@ -321,8 +321,8 @@ Sam reads and writes the same values, for the language being studied, by the sig
 
 1. **Quiz and voice settings**: the list, the rows and the device layer are in ("Quiz and
    voice"); each client's Settings screen and its apply calls follow.
-2. A language switch in the Android Study header, as iOS has (today the Profile page's target
-   language).
+2. Done: the Android Study header has the language switch, as iOS has ("Native heads: quiz and
+   voice (step 3)", "The Android head").
 
 ## Checks run
 
@@ -525,8 +525,9 @@ with nothing changed reads the learner's settings once and writes nothing.
 
 ## Native heads: quiz and voice (step 3)
 
-The shared native layer (`src/SentenceStudio.Native`) holds the rules; the iOS head draws them.
-The Android head compiles against the same layer and still draws its earlier Settings screens.
+The shared native layer (`src/SentenceStudio.Native`) holds the rules; the iOS and Android heads
+draw them. What is said of iOS below holds for Android too; "The Android head" lists where it is
+drawn there and what differs.
 
 - **One writer.** Every quiz and voice control stores through `DeviceStudySettings.SetAsync` or
   `SetVoiceAsync`, by way of `LanguageSettingsCoordinator.SetQuizAsync` / `SetVoiceAsync` /
@@ -567,3 +568,56 @@ English while studying Spanish and in Korean while studying Korean; adding Germa
 switch set the server's target language to German and showed the start view; going back to
 Korean left German out of the list; Quick Start made "German Basics" and a starter resource; a
 Profile name save changed neither the target language nor a setting row.
+
+### The Android head
+
+The Compose head (`src/SentenceStudio.Native.Android`) draws the same pages from the same shared
+views and coordinators.
+
+- **Settings menu.** `AndroidSliceShell.SettingsPages.Compose.cs`: the profile row, then
+  Appearance, Languages (`native.settings.row.languages`), Quiz (`native.settings.row.voice-quiz`,
+  the ID it had as Voice and Quiz), Learning mode and the rest. The Debug preview, which has no
+  profile, has no Languages row.
+- **Languages page.** `AndroidSliceShell.LanguageSettings.Compose.cs`: the Language row is a menu
+  at every width (`LanguageScopeMenu`, from `LanguageSettingsView.ScopeMenu`), then the level and
+  Study cards with their marks, then the voices card from `LanguageVoicesCoordinator`
+  (`NativeLanguageVoicesAccess` IDs). The voices are read when the page is shown.
+- **Quiz page.** `AndroidSliceShell.Settings.Compose.cs`: the same Language row (the one scope of
+  `LanguageSettingsCoordinator`), then the quiz controls, each tagged
+  `NativeQuizSettingsAccess.Control(name)` with its "Only for" mark, reset and note under it. No
+  voice, and no reveal-delay control (the Compose head never had one). The controls wait while a
+  Languages change is being stored, as on iOS.
+- **Profile page.** No Target Language; Native Language is in Personal Information under Email.
+- **Study header.** `AndroidSliceShell.StudyLanguage.Compose.cs`: the header is the language
+  being studied and, with another language to switch to or to add, opens a menu
+  (`native.study.language.menu`, `.picker`, `.option.<language>`, `.add`, `.add.<language>`).
+  `SwitchStudyLanguage` is the iOS path: the owner check, the shared `ProfileCoordinator` save,
+  then the profile row and Study read again; a save that did not take shows
+  `Study_LanguageUnavailable` and leaves the language. A Profile page left open takes the new
+  language (or reads the profile again when it has no edits), so its next save cannot put the
+  earlier language back.
+- **Start view.** Titles from `NativeStudyStart`; the switch is in the view
+  (`native.dashboard.newuser.language`) whenever there is another language to go to or to add.
+- **One writer, and the registration.** Nothing in the head writes the quiz or voice preferences
+  (the Debug preview's fixture goes through `DeviceStudySettings.SetAsync` too).
+  `AndroidPlanServiceRegistrations.AddStudySettings` registers `DeviceStudySettings` with a
+  profile repository of its own on the root provider: this head validates scopes and keeps its
+  repositories scoped, and as a plain singleton the service stopped the app at its first screen.
+- `Settings_VoiceQuizSection` is gone from the resources: the Android Quiz page was its last
+  reader.
+
+Checks run for Android are in `tests/SentenceStudio.Native.Android.Tests`
+(`AndroidQuizSettingsByLanguageContractTests`, `AndroidLanguageSettingsContractTests`,
+`AndroidStudySettingsCompositionTests` on real SQLite). On the session emulator (API 36, Debug)
+against a session stack, signed in as the learner who studies Korean and Spanish: the menu order;
+the Language menu on both pages showing the one choice; a Korean-only session length, voice and
+prompt direction, an autoplay value set for Korean and reset, each one `LearnerSetting` row on
+the server after Sync now and kept across a restart; the vocabulary quiz prompting in English
+while studying Korean and in Spanish while studying Spanish; German added from the Study header
+set the server's target language and showed "Start studying German" with the switch in the view;
+back on Korean, German was under "Add a language" again; Quick Start on French made "French
+Basics" and the starter list; a Profile name save changed neither the target language nor a
+setting row; a learner of one language saw no Language row, both voice rows and the Study menu
+with only "Add a language", and a voice chosen for English became that learner's row alone; in
+flight mode the switch said the language could not be changed and Korean stayed. Also shown in
+Korean, in light and dark, and at 150% text.
