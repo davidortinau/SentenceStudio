@@ -1,0 +1,100 @@
+@* The Study page's heading: the language being studied. With another language to switch to or
+   to add it is a menu that lists the languages studied (the current one checked) and, under
+   "Add a language", those the learner can start. The page does the switch. *@
+@inject BlazorLocalizationService Localize
+
+@if (Menu is { Current: { } current } menu)
+{
+    <div class="mb-3" data-testid="study-language">
+        @if (!menu.IsMenu)
+        {
+            <h2 class="ss-title2 mb-0" id="study-language-heading">@Localize.LanguageName(current)</h2>
+        }
+        else
+        {
+            <div class="dropdown d-inline-block">
+                <h2 class="ss-title2 mb-0">
+                    <button type="button" id="study-language-menu" data-testid="study-language-menu"
+                            class="btn btn-link p-0 text-decoration-none text-reset d-inline-flex align-items-center gap-2"
+                            style="font: inherit;"
+                            data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="menu"
+                            aria-label="@($"{Localize.LanguageName(current)}, {Localize["Study_SwitchLanguage"]}")"
+                            aria-busy="@(Busy ? "true" : "false")"
+                            disabled="@Busy">
+                        <span>@Localize.LanguageName(current)</span>
+                        @if (Busy)
+                        {
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-chevron-down fs-6" aria-hidden="true"></i>
+                        }
+                    </button>
+                </h2>
+                <div class="dropdown-menu" role="menu" aria-labelledby="study-language-menu">
+                    <div role="group" aria-labelledby="study-language-studied">
+                        <h3 class="dropdown-header" id="study-language-studied" role="presentation">@Localize["Study_SwitchLanguage"]</h3>
+                        @foreach (var language in menu.Studied)
+                        {
+                            var isCurrent = string.Equals(language, current, StringComparison.OrdinalIgnoreCase);
+                            <button type="button" role="menuitemradio" aria-checked="@(isCurrent ? "true" : "false")"
+                                    class="dropdown-item d-flex align-items-center gap-2 @(isCurrent ? "active" : "")"
+                                    id="@($"study-language-option-{Key(language)}")"
+                                    data-testid="@($"study-language-option-{Key(language)}")"
+                                    @onclick="() => ChooseAsync(language)">
+                                <i class="bi bi-check2 @(isCurrent ? "" : "invisible")" aria-hidden="true"></i>
+                                <span>@Localize.LanguageName(language)</span>
+                            </button>
+                        }
+                    </div>
+                    @if (!menu.Addable.IsDefaultOrEmpty)
+                    {
+                        <hr class="dropdown-divider" role="separator" />
+                        <div role="group" aria-labelledby="study-language-add">
+                            <h3 class="dropdown-header" id="study-language-add" role="presentation">@Localize["Study_AddLanguage"]</h3>
+                            @foreach (var language in menu.Addable)
+                            {
+                                <button type="button" role="menuitem"
+                                        class="dropdown-item d-flex align-items-center gap-2"
+                                        id="@($"study-language-add-{Key(language)}")"
+                                        data-testid="@($"study-language-add-{Key(language)}")"
+                                        @onclick="() => ChooseAsync(language)">
+                                    <i class="bi bi-plus" aria-hidden="true"></i>
+                                    <span>@Localize.LanguageName(language)</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="alert alert-danger mt-2 mb-0" role="alert" data-testid="study-language-error">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Error
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The learner's languages; nothing is drawn without a language being studied.</summary>
+    [Parameter] public StudyLanguageMenu? Menu { get; set; }
+
+    /// <summary>A switch is being saved: the menu is disabled and says so.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Why the last switch did not happen, shown under the heading.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>A language was chosen, listed or to add (the current one is not reported).</summary>
+    [Parameter] public EventCallback<string> Chosen { get; set; }
+
+    private static string Key(string language) => language.Trim().ToLowerInvariant();
+
+    private Task ChooseAsync(string language) =>
+        Busy || string.Equals(language, Menu?.Current, StringComparison.OrdinalIgnoreCase)
+            ? Task.CompletedTask
+            : Chosen.InvokeAsync(language);
+}

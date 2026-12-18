@@ -6,7 +6,7 @@ using SentenceStudio.Services.Speech;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.UI.Tests.Activities;
 using SentenceStudio.WebUI.Services;
-using ProfilePage = SentenceStudio.WebUI.Pages.Profile;
+using StudyPage = SentenceStudio.WebUI.Pages.Index;
 using SettingsPage = SentenceStudio.WebUI.Pages.Settings;
 
 namespace SentenceStudio.UI.Tests.Settings;
@@ -149,12 +149,16 @@ public sealed class LanguageQuizSettingsTests
     }
 
     [Fact]
-    public async Task AfterTheStudiedLanguageChangesOnTheProfilePage_TheQuizReadsThatLanguagesSettings()
+    public async Task AfterTheStudiedLanguageChangesOnTheStudyPage_TheQuizReadsThatLanguagesSettings()
     {
         await using var fixture = await CreateAsync("Korean", "Korean,Spanish", services =>
         {
+            ActivityPageFixture.WithLearnerScope(services);
             services.AddSingleton<IAppState, AppState>();
-            services.AddSingleton<IAuthService>(ThrowingStub<IAuthService>.Create());
+            services.AddSingleton<ISearchQueryParser, SearchQueryParser>();
+            services.AddSingleton(System.Reflection.DispatchProxy.Create<
+                SentenceStudio.Services.Progress.IProgressService,
+                SentenceStudio.UI.Tests.Pages.DashboardStarterCreationTests.RecordingProgress>());
         });
         var quiz = fixture.Services.GetRequiredService<VocabularyQuizPreferences>();
         var (settings, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
@@ -164,15 +168,13 @@ public sealed class LanguageQuizSettingsTests
         quiz.DisplayDirection.Should().Be("TargetToNative", "Korean is being studied, and Spanish's values are its own");
         quiz.HideChoicesUntilRevealed.Should().BeFalse();
 
-        var (_, profile) = await fixture.Renderer.RenderAsync<ProfilePage>();
-        Members.Set(profile, "targetLanguage", "Spanish");
-        await fixture.Renderer.InvokeAsync(profile, "SaveProfile");
+        var (study, _) = await fixture.Renderer.RenderAsync<StudyPage>();
+        await fixture.Renderer.ClickElementAsync(study, "data-testid", "study-language-option-spanish");
 
         quiz.DisplayDirection.Should().Be("NativeToTarget", "the quiz now reads Spanish's settings");
         quiz.HideChoicesUntilRevealed.Should().BeTrue();
 
-        Members.Set(profile, "targetLanguage", "Korean");
-        await fixture.Renderer.InvokeAsync(profile, "SaveProfile");
+        await fixture.Renderer.ClickElementAsync(study, "data-testid", "study-language-option-korean");
 
         quiz.DisplayDirection.Should().Be("TargetToNative");
         quiz.HideChoicesUntilRevealed.Should().BeFalse();

@@ -8,9 +8,13 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
 
-@if (isNewUser)
+@if (isNewUser && startLanguage is null)
 {
     <PageHeader Title='@Localize["Dashboard_Welcome"]' />
+}
+else if (isNewUser)
+{
+    <PageHeader Title='@Localize["Dashboard_Title"]' />
 }
 else if (isTodaysPlanMode)
 {
@@ -41,11 +45,18 @@ else
 @* ============ GETTING STARTED (new user) ============ *@
 @if (isNewUser)
 {
-    <div class="d-flex flex-column align-items-center text-center px-3" style="max-width: 640px; margin: 0 auto;">
-        <i class="bi bi-translate fs-1 mb-3" style="color: var(--bs-primary);"></i>
-        <h1 class="ss-title1 mb-2">@Localize["Dashboard_NewUserTitle"]</h1>
-        <p class="ss-body1 text-secondary-ss mb-4">
-            @Localize["Dashboard_NewUserDescription"]
+    @* The language switch stays in reach: a language chosen by mistake can be left, and another added. *@
+    @if (languageMenu is { IsMenu: true })
+    {
+        <div data-testid="study-start-language">
+            <StudyLanguageSwitch Menu="languageMenu" Busy="@(isSwitchingLanguage || isCreatingStarter)" Error="@languageError" Chosen="SwitchStudyLanguageAsync" />
+        </div>
+    }
+    <div class="d-flex flex-column align-items-center text-center px-3" style="max-width: 640px; margin: 0 auto;" data-testid="study-start">
+        <i class="bi bi-translate fs-1 mb-3" style="color: var(--bs-primary);" aria-hidden="true"></i>
+        <h1 class="ss-title1 mb-2" data-testid="study-start-title">@StartTitle</h1>
+        <p class="ss-body1 text-secondary-ss mb-4" data-testid="study-start-description">
+            @StartDescription
         </p>
 
         @if (!string.IsNullOrEmpty(starterError))
@@ -56,8 +67,7 @@ else
         }
 
         <div class="row g-3 w-100 mb-4">
-            @if (ShowQuickStartCard)
-            {
+            @* Every language has Quick Start: Korean the vetted pack, another language a list the AI makes. *@
             <div class="col-12 col-md-6">
                 <div class="card card-ss p-4 h-100 text-center">
                     <i class="bi bi-rocket-takeoff fs-2 mb-2" style="color: var(--bs-primary);"></i>
@@ -65,7 +75,7 @@ else
                     <p class="text-secondary-ss small mb-3">
                         @Localize[QuickStartDescriptionKey]
                     </p>
-                    <button class="btn btn-ss-primary mt-auto" @onclick="CreateStarterResourceAsync" disabled="@isCreatingStarter">
+                    <button class="btn btn-ss-primary mt-auto" data-testid="study-start-quick-start" @onclick="CreateStarterResourceAsync" disabled="@(isCreatingStarter || isSwitchingLanguage)">
                         @if (isCreatingStarter)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -79,8 +89,7 @@ else
                     </button>
                 </div>
             </div>
-            }
-            <div class="col-12 @(ShowQuickStartCard ? "col-md-6" : "col-md-8 mx-auto")">
+            <div class="col-12 col-md-6">
                 <div class="card card-ss p-4 h-100 text-center">
                     <i class="bi bi-pencil-square fs-2 mb-2" style="color: var(--bs-primary);"></i>
                     <h2 class="ss-title3 mb-2">@Localize["Dashboard_CreateYourOwn"]</h2>
@@ -105,6 +114,8 @@ else
         <h1 class="ss-title1 mb-1">@WelcomeMessage</h1>
     </div>
 }
+
+<StudyLanguageSwitch Menu="languageMenu" Busy="@(isSwitchingLanguage || isCreatingStarter)" Error="@languageError" Chosen="SwitchStudyLanguageAsync" />
 
 @* ============ MODE SWITCHER ============ *@
 <div class="btn-group w-100 mb-4" role="group" aria-label='@Localize["Dashboard_Mode"]'>
@@ -598,6 +609,9 @@ else
     [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
     [Inject] private ApplicationDbContext Db { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
+    [Inject] private SentenceStudio.WebUI.Services.CoachPersona Persona { get; set; } = default!;
+    [Inject] private DisplayCultureApplier Culture { get; set; } = default!;
 
     // Sam's state, where the host has Sam. Null elsewhere, and then nothing is listened for.
     private SentenceStudio.WebUI.Services.CoachWorkspaceState? coachState;
@@ -620,6 +634,22 @@ else
     private string? starterError;
     private string? welcomeTargetLanguage;
     private string? planError;
+
+    // The Study language switch (StudyLanguageChoices), and the language shown in the start view
+    // when the learner has nothing to study in it; null when the start view is the welcome of a
+    // learner with nothing at all.
+    private StudyLanguageMenu? languageMenu;
+    private string? startLanguage;
+    private bool isSwitchingLanguage;
+    private string? languageError;
+
+    private string StartTitle => startLanguage is { } language
+        ? string.Format(Localize["Dashboard_StartLanguageTitle"], Localize.LanguageName(language))
+        : Localize["Dashboard_NewUserTitle"];
+
+    private string StartDescription => startLanguage is { } language
+        ? string.Format(Localize["Dashboard_StartLanguageDescription"], Localize.LanguageName(language))
+        : Localize["Dashboard_NewUserDescription"];
 
     private List<LearningResource>? allResources;
     private List<SkillProfile>? allSkills;
@@ -813,20 +843,133 @@ else
             // learner who had only talked to Sam look like one who had started, and the Welcome
             // screen with Create Starter Resource never came back.
             isNewUser = resources.Count(resource => !resource.IsSmartResource) == 0 && vocab.Count == 0;
+            startLanguage = null;
+
+            // A language the learner has nothing in yet (no resource of their own, no skill, no
+            // word) gets the start view for that language instead of an empty dashboard.
+            // A failed read keeps the page as the checks above found it, without the switch.
+            var owner = ResolveActiveProfileId();
+            try
+            {
+                using var scope = Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                languageMenu = await StudyLanguageChoices.ForOwnerAsync(db, owner);
+                if (!isNewUser && languageMenu?.Current is { } studied
+                    && !await StudyLanguageChoices.HasStudyContentAsync(db, owner, studied))
+                {
+                    isNewUser = true;
+                    startLanguage = studied;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "The study languages could not be read");
+                languageMenu = null;
+            }
             if (isNewUser)
-                welcomeTargetLanguage = (AppState?.CurrentUserProfile ?? await ProfileRepo.GetAsync())?.TargetLanguage;
+                welcomeTargetLanguage = startLanguage
+                    ?? (AppState?.CurrentUserProfile ?? await ProfileRepo.GetAsync())?.TargetLanguage;
         }
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Failed to check new-user status");
             isNewUser = false;
+            startLanguage = null;
         }
     }
 
-    // Only a language with a vetted starter set is offered Quick Start; a learner with no language
-    // yet is sent to onboarding by the button, so the card stays for them.
-    private bool ShowQuickStartCard =>
-        string.IsNullOrWhiteSpace(welcomeTargetLanguage) || DashboardStarterPack.ForLanguage(welcomeTargetLanguage) is not null;
+    // Makes the chosen language the one being studied, through the Profile page's save, and
+    // shows the page for it. A save that did not take leaves the stored language and says so.
+    private async Task SwitchStudyLanguageAsync(string language)
+    {
+        if (isSwitchingLanguage)
+            return;
+        isSwitchingLanguage = true;
+        languageError = null;
+        StateHasChanged();
+        try
+        {
+            var owner = Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+            if (string.IsNullOrWhiteSpace(owner))
+            {
+                Logger.LogWarning("The study language was not changed: no signed-in learner.");
+                languageError = Localize["Study_LanguageUnavailable"];
+                return;
+            }
+            StudyLanguageMenu? menu;
+            using (var scope = Services.CreateScope())
+                menu = await StudyLanguageChoices.ForOwnerAsync(
+                    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), owner);
+            var chosen = SentenceStudio.Contracts.Profiles.LearnerProfileOptions.NormalizeLanguage(language);
+            if (menu is null || !menu.Offers(chosen))
+            {
+                Logger.LogWarning("The study language was not changed: the switch does not offer it.");
+                languageError = Localize["Study_LanguageUnavailable"];
+                return;
+            }
+            if (string.Equals(chosen, menu.Current, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var profile = await ProfileRepo.GetAsync();
+            if (profile is null || !string.Equals(profile.Id, owner, StringComparison.Ordinal))
+            {
+                Logger.LogWarning("The study language was not changed: the profile is not the signed-in learner's.");
+                languageError = Localize["Study_LanguageUnavailable"];
+                return;
+            }
+            profile.TargetLanguage = chosen!;
+            if (await ProfileRepo.SaveAsync(profile) < 0)
+            {
+                languageError = Localize["Study_LanguageUnavailable"];
+                return;
+            }
+            AppState.CurrentUserProfile = profile;
+
+            // As after a Profile save: the quiz and voice settings, Sam's name and the app
+            // language follow the language being studied.
+            await DeviceSettings.ApplyAsync();
+            Persona.ApplyStudyLanguage(profile.TargetLanguage);
+            var culture = (await ProfileRepo.GetLanguageSettingsAsync(profile.Id))?.InterfaceCulture
+                ?? profile.DisplayCulture;
+            // On the web, applying a culture leaves the page to write the cookie and comes back
+            // here, which reads everything again; the same culture needs no trip.
+            if (!string.Equals(new System.Globalization.CultureInfo(culture).TwoLetterISOLanguageName,
+                    Localize.Culture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase)
+                && Culture.Apply(culture, "/"))
+                return;
+
+            await ReloadForStudyLanguageAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "The study language could not be changed");
+            languageError = Localize["Study_LanguageUnavailable"];
+        }
+        finally
+        {
+            isSwitchingLanguage = false;
+            StateHasChanged();
+        }
+    }
+
+    // Everything on the page belongs to the language studied: read it all again.
+    private async Task ReloadForStudyLanguageAsync()
+    {
+        todaysPlan = null;
+        vocabSummary = null;
+        numberStats = null;
+        planError = null;
+        starterError = null;
+        allResources = null;
+        allSkills = null;
+        await LoadDashboardAsync();
+        if (!isNewUser && !isTodaysPlanMode && jsModule is not null)
+        {
+            StateHasChanged();
+            await Task.Delay(50);
+            await InitChooseOwnSelectorsAsync();
+        }
+    }
 
     // The Korean text names the Korean pack the button creates; any other case gets the neutral text.
     private string QuickStartDescriptionKey =>
@@ -836,6 +979,8 @@ else
 
     private async Task CreateStarterResourceAsync()
     {
+        if (isCreatingStarter)
+            return;
         isCreatingStarter = true;
         starterError = null;
         StateHasChanged();
@@ -863,29 +1008,26 @@ else
                 return;
             }
 
-            // Only a language with a vetted set gets a starter pack; anything else would be
-            // words in another language tagged as the learner's own.
+            // Korean has a vetted set; any other language gets words the AI makes in that
+            // language, never another language's words tagged as the learner's own.
             var starterWords = DashboardStarterPack.ForLanguage(targetLang);
             if (starterWords is null)
             {
-                starterError = string.Format(Localize["Dashboard_StarterUnavailable"], targetLang);
-                return;
-            }
-
-            // 1. Ensure a skill profile exists
-            var skills = await SkillRepo.ListAsync();
-            if (skills.Count == 0)
-            {
-                var skill = new SkillProfile
+                if (string.IsNullOrWhiteSpace(profile!.NativeLanguage))
                 {
-                    Title = $"{targetLang} Basics",
-                    Description = $"Foundational {targetLang} vocabulary and grammar",
-                    Language = targetLang
-                };
-                await SkillRepo.SaveAsync(skill);
+                    starterError = Localize["Resources_SetNativeLanguage"];
+                    return;
+                }
+                starterWords = await ResourceRepo.GenerateStarterVocabularyAsync(profile.NativeLanguage, targetLang);
+                if (starterWords.Count == 0)
+                {
+                    Logger.LogWarning("The starter vocabulary came back empty.");
+                    starterError = Localize["Dashboard_StarterCreateFailed"];
+                    return;
+                }
             }
 
-            // 2. Save the resource and its words in one transaction: a failure leaves nothing, so
+            // Save the resource and its words in one transaction: a failure leaves nothing, so
             // the learner is not left with words that hide Welcome and no starter pack.
             var resource = new LearningResource
             {
@@ -911,6 +1053,8 @@ else
                 return;
             }
 
+            // After the pack, so a failed pack leaves no skill that would end the start view.
+            await EnsureStarterSkillAsync(targetLang);
             await ShowDashboardAfterStarterAsync();
         }
         catch (Exception ex)
@@ -935,10 +1079,39 @@ else
         }
     }
 
+    // "<language> Basics" when the learner has no skill in the language: the skills of their
+    // other languages do not stand in for it.
+    private async Task EnsureStarterSkillAsync(string language)
+    {
+        var skills = await SkillRepo.ListAsync();
+        if (skills.Any(skill => TargetLanguageScope.IsSkillIn(skill, language)))
+            return;
+        // The pack is saved and is what the learner studies first; a missing skill is logged.
+        if (string.IsNullOrEmpty(await SkillRepo.SaveAsync(new SkillProfile
+            {
+                Title = $"{language} Basics",
+                Description = $"Foundational {language} vocabulary and grammar",
+                Language = language
+            })))
+            Logger.LogWarning("The starter skill could not be saved.");
+    }
+
     // Leaves Welcome for the normal dashboard, with its statistics, saved mode and plan.
     private async Task ShowDashboardAfterStarterAsync()
     {
         isNewUser = false;
+        startLanguage = null;
+        // The new pack puts its language in the switch for good.
+        try
+        {
+            using var scope = Services.CreateScope();
+            languageMenu = await StudyLanguageChoices.ForOwnerAsync(
+                scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), ResolveActiveProfileId());
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The study languages could not be read again after the starter pack.");
+        }
         var savedMode = Preferences.Get(PREF_DASHBOARD_MODE, "TodaysPlan");
         isTodaysPlanMode = savedMode == "TodaysPlan";
         await LoadVocabStatsAsync();
