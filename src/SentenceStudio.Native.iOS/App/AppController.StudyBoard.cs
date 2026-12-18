@@ -290,8 +290,22 @@ internal sealed partial class AppController
                 GuidedLaunchErrorKey = "Study_LanguageUnavailable";
                 return;
             }
+            await FollowStudyLanguageOnProfilePageAsync(language);
             await RefreshProfileSummaryAsync();
             Dashboard = await dashboard.LoadAsync(_lifetime.Token);
         });
+    }
+
+    // A Profile page left open holds the language studied when it was read, and its Save sends
+    // it: it takes the language now studied, keeping edits not saved yet, so a later save does
+    // not put the earlier language back.
+    private async Task FollowStudyLanguageOnProfilePageAsync(string language)
+    {
+        if (_profile is not { IsOpen: true } open)
+            return;
+        if (open.HasUnsavedChanges)
+            open.SetTargetLanguage(language);
+        else
+            await open.ReloadAsync(_lifetime.Token);
     }
 }

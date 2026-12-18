@@ -444,7 +444,8 @@ language it is on. It shows the learner's rows for that language (`GetLanguageSe
 Save Preferences is gone from this page: it only wrote the quiz and voice preferences again.
 Two resource keys lost their last reader and are removed: `SavePreferences` (no prefix) and
 `Profile_LearningPreferences` (the Languages card's earlier title). `Settings_SavePreferences`
-and `Settings_VoiceQuizSection` stay for the native apps. The Profile page keeps its target
+stays for the native apps; `Settings_VoiceQuizSection` went when the native heads renamed
+their page Quiz. The Profile page keeps its target
 language field: the web and MAUI apps have no other way to change the language being studied.
 
 **Automation IDs.**

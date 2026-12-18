@@ -118,6 +118,18 @@ public sealed class NativeStudyLibraryNavigationContractTests
         Assert.Contains("Axis = stacked ? \"vertical\" : \"horizontal\",", board);
     }
 
+    [Fact]
+    public void StudyLanguageSwitch_UpdatesAnOpenProfilePage()
+    {
+        var study = Source("App/AppController.StudyBoard.cs");
+
+        // The Profile page's Save sends its own copy of the studied language: a switch from the
+        // Study header must reach it, or a later name change puts the old language back.
+        Assert.Contains("await FollowStudyLanguageOnProfilePageAsync(language);", study);
+        Assert.Contains("open.SetTargetLanguage(language);", study);
+        Assert.Contains("await open.ReloadAsync(_lifetime.Token);", study);
+    }
+
     private static string Source(string relative) =>
         File.ReadAllText(Path.Combine(HeadPath, relative));
 
