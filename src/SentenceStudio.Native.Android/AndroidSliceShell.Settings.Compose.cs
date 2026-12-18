@@ -10,9 +10,9 @@ namespace SentenceStudio.Native.Android;
 /// The Quiz page (docs/settings-by-language.md, "Native heads: quiz and voice"; iOS
 /// QuizSettingsComponent): the learner's quiz settings for the language of the Language row at
 /// its top, the same choice as on the Languages page. Prompt direction, autoplay, mnemonics,
-/// hidden choices and translations, prompt modalities and the approved 1-10 s auto-advance in
-/// 0.5 s steps (AF-Q14, AF-Q15); each control stores as it changes through the shared
-/// SettingsCoordinator. The voices are on the Languages page.
+/// hidden choices with their reveal delay, hidden translations, prompt modalities and the
+/// approved 1-10 s auto-advance in 0.5 s steps (AF-Q14, AF-Q15); each control stores as it
+/// changes through the shared SettingsCoordinator. The voices are on the Languages page.
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
@@ -82,6 +82,25 @@ internal sealed partial class AndroidSliceShell
             value => draft => draft with { ShowMnemonics = value });
         Switch(LearnerSettings.QuizChoicesHidden, quiz.HideChoices,
             value => draft => draft with { HideChoices = value });
+        // Issue 789, as iOS: how long hidden options wait before they show themselves.
+        if (quiz.HideChoices)
+        {
+            var delayLabel = Localize(QuizSettingsView.TitleKey(LearnerSettings.QuizChoicesRevealMs));
+            rows.Add(Strong(delayLabel, palette));
+            rows.Add(MoreSegments(NativeQuizSettingsAccess.Control(LearnerSettings.QuizChoicesRevealMs),
+                LearnerSettings.QuizChoicesRevealDelaysMs.Select(ms => (
+                    ms.ToString(CultureInfo.InvariantCulture),
+                    ms == 0
+                        ? Localize("Settings_HideQuizChoicesDelayTapOnly")
+                        : string.Format(CultureInfo.CurrentCulture,
+                            Localize("Settings_HideQuizChoicesDelaySeconds"), ms / 1000))).ToArray(),
+                quiz.HideChoicesRevealDelayMs.ToString(CultureInfo.InvariantCulture),
+                value => EditQuizSettings(draft => draft with
+                {
+                    HideChoicesRevealDelayMs = int.Parse(value, CultureInfo.InvariantCulture)
+                }), enabled));
+            Marks(LearnerSettings.QuizChoicesRevealMs);
+        }
         Switch(LearnerSettings.ReferenceTranslationsHidden, quiz.HideReferenceTranslations,
             value => draft => draft with { HideReferenceTranslations = value });
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Toggles))

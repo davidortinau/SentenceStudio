@@ -55,6 +55,22 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode WithMoreToast(IComposer composer, ComposableNode screen) =>
         WithToast(composer, screen, MoreToasts, ImportToastCandidate());
 
+    private NativeToastScheduler? _dashboardToasts;
+
+    /// <summary>
+    /// Regenerate Plan says whether the plan stayed the same or changed (iOS DashboardPlanToast,
+    /// NativeDashboardState.PlanNotice); a notice already shown never comes back.
+    /// </summary>
+    private ComposableNode WithDashboardToast(IComposer composer, ComposableNode screen)
+    {
+        if (_dashboardToasts is null)
+        {
+            _dashboardToasts = new NativeToastScheduler();
+            _dashboardToasts.Changed += () => Publish(() => { });
+        }
+        return WithToast(composer, screen, _dashboardToasts, NativeMessages.LatestToast(Dashboard.PlanNotice));
+    }
+
     private NativeToastScheduler? _settingsToasts;
 
     /// <summary>

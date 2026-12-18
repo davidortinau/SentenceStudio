@@ -139,8 +139,8 @@ public sealed class AndroidQuizSettingsByLanguageContractTests
                      nameof(LearnerSettings.QuizPromptPhoto),
                  })
             Assert.Contains($"Switch(LearnerSettings.{setting}, quiz.", quiz);
-        // The Compose head has no reveal-delay control, so it marks none.
-        Assert.DoesNotContain("QuizChoicesRevealMs", quiz);
+        // The reveal delay (issue 789) is a segmented control, marked like the others.
+        Assert.Contains("Marks(LearnerSettings.QuizChoicesRevealMs);", quiz);
 
         // The marks are the ones the Languages page draws: the same IDs under the control's.
         var marks = SourceSlice.FromTo(Source(Languages), "private static void AddMarks(",
