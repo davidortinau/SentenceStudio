@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts.Plans;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Services.PlanGeneration;
@@ -157,11 +158,20 @@ internal static class DebugPreviewFixture
         services.GetRequiredService<IPreferencesService>().Set(
             UserProfileRepository.ActiveProfileIdKey, OwnerId);
         services.GetRequiredService<DeviceUserScopeProvider>().SetActiveUser(OwnerId);
-        var preferences = services.GetRequiredService<VocabularyQuizPreferences>();
-        preferences.DisplayDirection = "TargetToNative";
-        preferences.UseTextPrompt = true;
-        preferences.UseAudioPrompt = false;
-        preferences.UsePhotoPrompt = false;
+        // The preview's quiz asks in writing, target language first. The quiz reads the device's
+        // preferences, which only DeviceStudySettings writes: they are its owner's rows.
+        var study = services.GetRequiredService<DeviceStudySettings>();
+        foreach (var (name, value) in new[]
+                 {
+                     (LearnerSettings.QuizDirection, "TargetToNative"),
+                     (LearnerSettings.QuizPromptText, LearnerSettings.Yes),
+                     (LearnerSettings.QuizPromptAudio, LearnerSettings.No),
+                     (LearnerSettings.QuizPromptPhoto, LearnerSettings.No),
+                 })
+        {
+            if (!await study.SetAsync(OwnerId, scope: null, name, value, cancellationToken))
+                throw new InvalidOperationException("The preview's quiz settings could not be stored.");
+        }
 
         using var planScope = host.CreateScope();
         var plan = planScope.ServiceProvider.GetRequiredService<IPlanService>();
