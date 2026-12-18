@@ -111,6 +111,8 @@ internal sealed partial class AndroidSliceShell
                     _studyReloadPending = false;
                     ReloadDashboardAfterResources();
                 }
+                // A Study load the trip away from the app broke reloads once it is looked at.
+                ReloadStudyIfDue();
                 break;
             case ShellTab.Library:
                 EnterLibrary();

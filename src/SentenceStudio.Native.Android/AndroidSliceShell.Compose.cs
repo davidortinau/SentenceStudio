@@ -114,7 +114,7 @@ internal sealed partial class AndroidSliceShell
             {
                 ShellTab.Library => RenderLibrary(palette),
                 ShellTab.Settings => WithSettingsToast(composer, RenderSettings(palette)),
-                _ => RenderDashboard(palette),
+                _ => WithDashboardToast(composer, RenderDashboard(palette)),
             },
             NativeDestination.Resources => RenderResources(palette),
             NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary => RenderQuiz(composer, palette),
@@ -371,6 +371,13 @@ internal sealed partial class AndroidSliceShell
                     viewport.Add(Card(palette, "native.plan.rationale",
                         rationale.ToArray()));
                 }
+                // A plan card that was refused: the plan was read again and the card is named
+                // (iOS StudyBoardComponent, NativeDashboardPresenter.ReloadAfterRefusedCardAsync).
+                if (state.RefusedCard is { } refused)
+                    viewport.Add(StatusAlert(string.Format(CultureInfo.CurrentCulture,
+                            Localize(NativeText.CardRefused),
+                            refused.TitleKey is { } refusedKey ? Localize(refusedKey) : refused.Title),
+                        palette, automationId: "native.plan.refused"));
                 foreach (var card in cards)
                     viewport.Add(RenderPlanCard(card, palette));
             }
@@ -769,13 +776,22 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode RenderQuiz(IComposer composer, AndroidVisualPalette palette)
     {
         var state = Quiz;
+        // Issue 810 (iOS a045ed7a): the quiz is a centered column, 500 dp at a phone width and
+        // 640 dp from 768 effective dp, so a tablet does not stretch it edge to edge.
         var viewport = new Column(Arrangement.SpacedBy(14))
+        {
+            Modifier = Modifier.WidthIn(max: (int)NativeAdaptiveLayout.QuizColumnWidth(
+                    WindowWidthDp, WindowFontScale))
+                .FillMaxWidth().TestTag("native.quiz.column"),
+        };
+        var scroller = new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
         {
             Modifier = Modifier.FillMaxWidth().Weight(1f)
                 .VerticalScroll(_quizScroll)
                 .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 16)
                 .TestTag("native.quiz.screen"),
         };
+        scroller.Add(viewport);
         if (state.Phase == NativePhase.ResumeChoice)
         {
             var resume = new List<ComposableNode>
@@ -891,7 +907,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxSize().TestTag("native.quiz.page"),
             QuizHeader(state, palette),
-            viewport,
+            scroller,
         };
         if (state.Prompt is not null && state.Sentence is null
             && state.Destination != NativeDestination.QuizSummary)

@@ -178,7 +178,7 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains("modifier.Clickable(() => OpenPlanCard(card.Id))", compose);
         var activities = Source("AndroidSliceShell.Activities.cs");
         Assert.Contains("card?.Activity == PlanActivityType.VocabularyReview", activities);
-        Assert.Contains("OpenQuiz(planItemId);", activities);
+        Assert.Contains("OpenQuizCard(card);", activities);
         Assert.Contains("if (!canOpen)", compose);
         Assert.Contains("PlanSummary_Completed", compose);
         Assert.Contains("NativeResources_Unavailable", compose);

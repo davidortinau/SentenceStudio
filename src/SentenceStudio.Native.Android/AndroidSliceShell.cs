@@ -329,17 +329,26 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         await _dashboard.RegenerateAsync(cancellationToken);
     });
 
-    public void OpenQuiz(string planItemId) => Execute(async cancellationToken =>
+    /// <summary>
+    /// A Vocabulary Review plan card. A refused selection, or a quiz that opens as unavailable
+    /// (the card's skill was archived, its row changed), goes back to the reloaded plan with the
+    /// card named, as iOS OpenPlanCard does through the shared OpenQuizCardAsync.
+    /// </summary>
+    private void OpenQuizCard(NativePlanCard card) => Execute(async cancellationToken =>
     {
         if (_dashboard is null || _scope is null)
             throw new InvalidOperationException("The assigned plan is not available.");
-        var launch = await _dashboard.SelectAssignedQuizAsync(planItemId, cancellationToken);
-        if (launch is null)
-        {
-            ShowError(Localize(NativeText.QuizUnavailable));
-            return;
-        }
-        await StartQuizAsync(launch, cancellationToken);
+        var result = await _dashboard.OpenQuizCardAsync(card,
+            launch => OpenQuizPageAsync(launch, cancellationToken),
+            () => Publish(() =>
+            {
+                Quiz = new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
+                _displayedQuizTurnId = null;
+                ResetQuizHeadState();
+                Destination = NativeDestination.Dashboard;
+            }), cancellationToken);
+        if (result.Opened is { } opened)
+            await ApplyQuizStateAsync(opened, cancellationToken);
     });
 
     public void OpenChooseOwnQuiz() => Execute(async cancellationToken =>
@@ -363,7 +372,11 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         await StartQuizAsync(launch, cancellationToken);
     });
 
-    private async Task StartQuizAsync(NativeQuizLaunch launch, CancellationToken cancellationToken)
+    private async Task StartQuizAsync(NativeQuizLaunch launch, CancellationToken cancellationToken) =>
+        await ApplyQuizStateAsync(await OpenQuizPageAsync(launch, cancellationToken), cancellationToken);
+
+    /// <summary>Opens the quiz page and returns its first state; the caller decides whether to show it.</summary>
+    private Task<NativeQuizState> OpenQuizPageAsync(NativeQuizLaunch launch, CancellationToken cancellationToken)
     {
         if (_scope is null)
             throw new InvalidOperationException("The quiz services are not available.");
@@ -382,7 +395,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             Quiz = new(NativePhase.Loading, NativeDestination.VocabularyQuiz);
             Destination = NativeDestination.VocabularyQuiz;
         });
-        await ApplyQuizStateAsync(await _quiz.OpenAsync(launch, cancellationToken), cancellationToken);
+        return _quiz.OpenAsync(launch, cancellationToken);
     }
 
     public void ResumeQuiz() => Execute(async cancellationToken =>
@@ -695,6 +708,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ClosePhotoDialogWithoutRestore();
             _media?.ClearForSignedOut();
             Dashboard = new(NativePhase.Loading);
+            _dashboardToasts?.Reset();
             Quiz = new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
             _displayedQuizTurnId = null;
             ResetQuizHeadState();
@@ -737,6 +751,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             _displayedQuizTurnId = null;
         }
         Quiz = state;
+        ScheduleChoicesReveal(state);
     }
 
     private void Execute(Func<CancellationToken, Task> action) => _ = ExecuteAsync(action);
@@ -766,7 +781,11 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         {
             if (entered)
             {
-                Post(() => Busy.Value = false);
+                Post(() =>
+                {
+                    Busy.Value = false;
+                    ReloadStudyIfDue();
+                });
                 _actions.Release();
             }
         }

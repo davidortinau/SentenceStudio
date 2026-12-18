@@ -62,9 +62,17 @@ public sealed class MainActivity : ComponentActivity
         _shell.Start();
     }
 
+    protected override void OnStart()
+    {
+        base.OnStart();
+        // Back on screen: sync retries and a Study load the trip away broke reloads.
+        _shell?.OnReturnedToForeground();
+    }
+
     protected override void OnStop()
     {
         base.OnStop();
+        _shell?.OnLeftForeground();
         // The app is no longer on screen and may not run again: the warnings and errors
         // still batched for Application Insights go now, off this thread (issue 630).
         AndroidTelemetry.FlushOnLeavingForeground();
