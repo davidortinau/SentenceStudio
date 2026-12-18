@@ -837,14 +837,6 @@
     <value>환영합니다</value>
     <comment>Dashboard: welcome header</comment>
   </data>
-  <data name="Dashboard_WelcomeGreeting" xml:space="preserve">
-    <value>환영합니다, {0}님!</value>
-    <comment>Dashboard: personalized welcome. {0}=name</comment>
-  </data>
-  <data name="Dashboard_Mode" xml:space="preserve">
-    <value>대시보드 모드</value>
-    <comment>Dashboard: aria label for mode toggle</comment>
-  </data>
   <data name="Dashboard_TodaysPlan" xml:space="preserve">
     <value>오늘의 계획</value>
     <comment>Dashboard: today's plan mode</comment>
@@ -1036,10 +1028,6 @@
   <data name="Dashboard_VocabNew" xml:space="preserve">
     <value>신규</value>
     <comment>Dashboard: vocab status New</comment>
-  </data>
-  <data name="Dashboard_VocabNewTooltip" xml:space="preserve">
-    <value>아직 연습을 시작하지 않은 단어</value>
-    <comment>Dashboard: tooltip clarifying the New vocab count</comment>
   </data>
   <data name="Dashboard_VocabLearning" xml:space="preserve">
     <value>학습 중</value>

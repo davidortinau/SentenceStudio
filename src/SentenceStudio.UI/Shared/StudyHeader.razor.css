@@ -1,0 +1,36 @@
+/* Today's pill beside the language needs the side-by-side board's width (700 px, as on iOS);
+   narrower, it goes under the language, where its words keep a line. */
+.study-header {
+    container-type: inline-size;
+    margin-bottom: 1rem;
+}
+
+.study-header-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.study-header-left {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.study-today-pill {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 1rem;
+    background-color: var(--bs-tertiary-bg);
+}
+
+@container (min-width: 700px) {
+    .study-header-row {
+        flex-direction: row;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+}

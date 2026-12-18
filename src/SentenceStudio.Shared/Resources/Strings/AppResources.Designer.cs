@@ -5665,15 +5665,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Dashboard mode.
-        /// </summary>
-        internal static string Dashboard_Mode {
-            get {
-                return ResourceManager.GetString("Dashboard_Mode", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Network error. Please check your connection and try again..
         /// </summary>
         internal static string Dashboard_NetworkErrorTryAgain {
@@ -5998,15 +5989,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Words you haven&apos;t started practicing yet.
-        /// </summary>
-        internal static string Dashboard_VocabNewTooltip {
-            get {
-                return ResourceManager.GetString("Dashboard_VocabNewTooltip", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Review.
         /// </summary>
         internal static string Dashboard_VocabReview {
@@ -6039,15 +6021,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Dashboard_Welcome {
             get {
                 return ResourceManager.GetString("Dashboard_Welcome", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Welcome, {0}!.
-        /// </summary>
-        internal static string Dashboard_WelcomeGreeting {
-            get {
-                return ResourceManager.GetString("Dashboard_WelcomeGreeting", resourceCulture);
             }
         }
 

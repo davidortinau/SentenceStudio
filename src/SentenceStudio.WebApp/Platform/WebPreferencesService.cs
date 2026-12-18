@@ -170,14 +170,13 @@ public sealed class WebPreferencesService : IPreferencesService
         }
     }
 
-    // Learner settings the quizzes, Sam's voice, the dashboard, the diary editor and the reading
+    // Learner settings the quizzes, Sam's voice, the diary editor and the reading
     // activity read; each learner has their own. Every page that reads them requires sign-in.
     private static bool IsLearnerSetting(string key) =>
         key.StartsWith("vocab_quiz_", StringComparison.Ordinal)
         || key.StartsWith("speech_voice_", StringComparison.Ordinal)
         || key.StartsWith("ReadingActivity_", StringComparison.Ordinal)
         || key == "global_speech_voice_id"
-        || key == "DashboardMode"
         || key == "diary_editor_font_size"
         || key == "diary_prompt_collapsed";
 

@@ -1,0 +1,151 @@
+@* The Guided focus card: today's plan. In use, it shows the plan's resources with their mastery and
+   the words in review, the skill, and the plan's vocabulary preview; collapsed, it is one row
+   (what the plan holds and its steps done) that puts Guided in use. *@
+@inject BlazorLocalizationService Localize
+
+@if (!Expanded)
+{
+    var (done, total) = StudyBoardRules.StepCount(Steps);
+    var line = StudyBoardText.ResourceLine(Localize, Content.ResourceTitles, SkillTitle);
+    <button type="button" class="study-focus-collapsed" data-testid="study-focus-guided-collapsed"
+            aria-expanded="false" aria-label="@($"{Localize["Study_Guided"]}, {line}")"
+            disabled="@Busy" @onclick="OnSelect">
+        <i class="bi bi-stars text-secondary-ss fs-5" aria-hidden="true"></i>
+        <span class="study-focus-lines">
+            <span class="study-focus-caption">@Localize["Study_Guided"]</span>
+            <span class="study-focus-line">@line</span>
+        </span>
+        @if (total > 0)
+        {
+            <StudyRing Fraction="@((double)done / total)" Text="@($"{done}/{total}")" Size="34"
+                       Label="@string.Format(Localize["Study_PlanSteps"], done, total)" TestId="study-focus-guided-ring" />
+        }
+    </button>
+}
+else
+{
+    <section class="study-focus-card" data-testid="study-focus-guided" aria-labelledby="study-focus-guided-label">
+        <div class="d-flex align-items-center">
+            <h2 class="study-focus-label" id="study-focus-guided-label">
+                <i class="bi bi-stars" aria-hidden="true"></i>@Localize["Study_Guided"]
+            </h2>
+            @if (CanPreview)
+            {
+                <button type="button" class="btn btn-sm btn-link ms-auto p-1" data-testid="study-guided-preview"
+                        title="@Localize["Dashboard_PreviewPlanVocabulary"]" aria-label="@Localize["Dashboard_PreviewPlanVocabulary"]"
+                        disabled="@Busy" @onclick="OnPreview">
+                    <i class="bi bi-stack fs-5" aria-hidden="true"></i>
+                </button>
+            }
+        </div>
+        @if (Loading)
+        {
+            <div class="d-flex justify-content-center py-3">
+                <div class="spinner-border spinner-border-sm text-primary" role="status" data-testid="study-guided-loading">
+                    <span class="visually-hidden">@Localize["Common_Loading"]</span>
+                </div>
+            </div>
+        }
+        else if (Steps.Count > 0)
+        {
+            @if (!Content.ResourceTitles.IsDefaultOrEmpty)
+            {
+                <div>
+                    <div class="study-caption">@(Content.ResourceTitles.Length > 1
+                        ? string.Format(Localize["Study_ResourcesCombined"], Content.ResourceTitles.Length)
+                        : Localize["Study_Resource"])</div>
+                    <div class="fw-semibold study-clamp-2" data-testid="study-guided-resource">@Content.ResourceTitles[0]</div>
+                    @if (Content.ResourceTitles.Length > 1)
+                    {
+                        <div class="small text-secondary-ss">@string.Format(Localize["Study_MoreCount"], Content.ResourceTitles.Length - 1)</div>
+                    }
+                </div>
+            }
+            @if (Stats is { } stats)
+            {
+                <div class="progress" style="height: 6px;" role="progressbar" data-testid="study-guided-mastery"
+                     aria-label="@string.Format(Localize["Study_ResourceStats"], stats.MasteryPercent, stats.Words)"
+                     aria-valuenow="@stats.MasteryPercent" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar bg-success" style="width: @(stats.MasteryPercent)%"></div>
+                </div>
+            }
+            @if (Measures.Count > 0)
+            {
+                <div class="small text-secondary-ss" data-testid="study-guided-measures">@string.Join(" · ", Measures)</div>
+            }
+            @if (SkillTitle is { } skill)
+            {
+                <hr class="my-1" />
+                <div>
+                    <div class="study-caption">@Localize["Study_Skill"]</div>
+                    <div class="fw-semibold" data-testid="study-guided-skill">@skill</div>
+                </div>
+            }
+        }
+        else if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="alert alert-warning py-2 px-3 mb-0 small" role="alert" data-testid="study-guided-error">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Error
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary align-self-start" data-testid="study-guided-retry"
+                    disabled="@Busy" @onclick="OnGenerate">@Localize["Common_Retry"]</button>
+        }
+        else
+        {
+            <p class="small text-secondary-ss mb-0" data-testid="study-guided-empty">@Localize["Dashboard_NoPlanYet"]</p>
+            <button type="button" class="btn btn-sm btn-ss-primary align-self-start" data-testid="study-guided-generate"
+                    disabled="@Busy" @onclick="OnGenerate">
+                <i class="bi bi-magic me-1" aria-hidden="true"></i>@Localize["Dashboard_GeneratePlan"]
+            </button>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>Guided is the focus in use.</summary>
+    [Parameter] public bool Expanded { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public bool Loading { get; set; }
+
+    /// <summary>Why the plan could not be read or made.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Today's plan steps; empty without a plan.</summary>
+    [Parameter] public IReadOnlyList<StudyPlanStep> Steps { get; set; } = [];
+
+    /// <summary>The plan's skill, as the learner's skills name it.</summary>
+    [Parameter] public string? SkillTitle { get; set; }
+
+    /// <summary>The plan's resources' words and Known words together, when counted.</summary>
+    [Parameter] public SentenceStudio.Application.Vocabulary.ResourceWordStats? Stats { get; set; }
+
+    /// <summary>Words due in today's review.</summary>
+    [Parameter] public int? DueCount { get; set; }
+
+    /// <summary>The plan has words to preview.</summary>
+    [Parameter] public bool CanPreview { get; set; }
+
+    [Parameter] public EventCallback OnSelect { get; set; }
+
+    [Parameter] public EventCallback OnPreview { get; set; }
+
+    /// <summary>Make today's plan (no plan yet, or a failed read).</summary>
+    [Parameter] public EventCallback OnGenerate { get; set; }
+
+    private StudyGuidedContent Content => StudyBoardRules.GuidedContent(Steps);
+
+    private List<string> Measures
+    {
+        get
+        {
+            var measures = new List<string>();
+            if (Stats is { } stats)
+                measures.Add(string.Format(Localize["Study_ResourceStats"], stats.MasteryPercent, stats.Words));
+            if (DueCount is > 0)
+                measures.Add(string.Format(Localize["Study_WordsInReview"], DueCount.Value));
+            return measures;
+        }
+    }
+}

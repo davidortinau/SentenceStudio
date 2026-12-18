@@ -1,0 +1,54 @@
+@* The learner's recently added videos, newest first, offered when the focus's content holds no
+   video. A row starts Video Watching with that video. *@
+@inject BlazorLocalizationService Localize
+
+@if (Videos is { } videos)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="study-video-title"
+         style="background-color: rgba(0,0,0,0.5);" data-testid="study-video-picker">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="study-video-title">@Localize["Study_ChooseVideo"]</h2>
+                    <button type="button" class="btn-close" aria-label="@Localize["Common_Cancel"]"
+                            data-testid="study-video-cancel" @onclick="OnCancel"></button>
+                </div>
+                <div class="modal-body">
+                    @if (videos.Count == 0)
+                    {
+                        <p class="text-secondary-ss mb-0" data-testid="study-video-empty">@Localize["Study_NoVideos"]</p>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var video in videos)
+                            {
+                                var added = string.Format(Localize["Study_VideoAdded"],
+                                    video.AddedAt.ToLocalTime().ToString("d", Localize.Culture));
+                                var id = video.ResourceId;
+                                <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-3"
+                                        data-testid="@($"study-video-option-{StudyBoardText.Key(video.ResourceId)}")"
+                                        aria-label="@($"{video.Title}, {added}")" @onclick="() => OnPick.InvokeAsync(id)">
+                                    <i class="bi bi-play-btn fs-4 text-secondary-ss" aria-hidden="true"></i>
+                                    <span class="d-flex flex-column text-start">
+                                        <span class="fw-semibold">@video.Title</span>
+                                        <span class="small text-secondary-ss">@added</span>
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>The videos to choose from; null while the picker is closed.</summary>
+    [Parameter] public IReadOnlyList<StudyVideoOption>? Videos { get; set; }
+
+    [Parameter] public EventCallback<string> OnPick { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+}
