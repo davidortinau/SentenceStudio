@@ -12,16 +12,20 @@ namespace SentenceStudio.Native.Android;
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
-    private ComposableNode RenderSkills(AndroidVisualPalette palette)
+    private ComposableNode RenderSkills(AndroidVisualPalette palette) =>
+        SkillsDetail(palette) ?? SkillsListPage(_skills, palette);
+
+    /// <summary>The skill form, above the list or beside it (the Library split view); null while closed.</summary>
+    private ComposableNode? SkillsDetail(AndroidVisualPalette palette)
     {
-        if (_skills is { IsFormOpen: true } form)
-            return new Composed(composer =>
-            {
-                var scroll = composer.Remember(() => new AndroidX.Compose.ScrollState(),
-                    form.FormState.Creating);
-                return SkillFormPage(form, palette, scroll);
-            });
-        return SkillsListPage(_skills, palette);
+        if (_skills is not { IsFormOpen: true } form)
+            return null;
+        return new Composed(composer =>
+        {
+            var scroll = composer.Remember(() => new AndroidX.Compose.ScrollState(),
+                form.FormState.Creating);
+            return SkillFormPage(form, palette, scroll);
+        });
     }
 
     private ComposableNode SkillsListPage(SkillsCoordinator? skills, AndroidVisualPalette palette)
@@ -137,7 +141,7 @@ internal sealed partial class AndroidSliceShell
         page.Add(top);
         if (state.Phase == SkillsListPhase.Populated && state.Profiles.Count > 0)
         {
-            var columns = WindowWidthDp < 768 ? 1 : WindowWidthDp < 992 ? 2 : 3;
+            var columns = LibraryPageWidthDp < 768 ? 1 : LibraryPageWidthDp < 992 ? 2 : 3;
             page.Add(new LazyVerticalGrid<SkillProfile>(GridCells.Fixed(columns),
                 state.Profiles.ToArray(), profile => SkillCard(profile, state, palette))
             {

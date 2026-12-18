@@ -427,8 +427,23 @@ internal sealed partial class AndroidResourcesCoordinator : IDisposable
 
     private async Task OpenAsync(string id)
     {
-        if (_disposed || IsFormOpen || IsNavigationBlocked)
+        if (_disposed || IsNavigationBlocked)
             return;
+        if (IsFormOpen)
+        {
+            // Beside the list (the Library split view) another resource can be chosen while one
+            // is open, as on iOS: unsaved edits stay, and the form says to save them first.
+            if (!IsCreating && _selectedId == id)
+                return;
+            if (FormHasUnsavedChanges)
+            {
+                _formErrorKey = "ResourceEdit_SaveBeforeOpeningAnother";
+                Publish();
+                return;
+            }
+            _presenter.CancelEdit();
+            CloseFormCore(notify: false);
+        }
         ResetForm(creating: false);
         var formGeneration = Interlocked.Read(ref _formGeneration);
         _selectedId = id;
@@ -575,7 +590,11 @@ internal sealed partial class AndroidResourcesCoordinator : IDisposable
         Publish();
     }
 
-    private void CloseFormCore()
+    private bool FormHasUnsavedChanges => _presenter.HasUnsavedEdits
+        || !string.IsNullOrWhiteSpace(PasteText) || !string.IsNullOrWhiteSpace(QuickQuery);
+
+    /// <param name="notify">False when another resource opens in its place: the shell's "form closed" return does not run.</param>
+    private void CloseFormCore(bool notify = true)
     {
         if (!IsFormOpen)
             return;
@@ -591,7 +610,8 @@ internal sealed partial class AndroidResourcesCoordinator : IDisposable
         Interlocked.Increment(ref _quickSearchVersion);
         _studyHistory?.Reset();
         _presenter.InvalidateDetail();
-        FormOpenChanged?.Invoke(false);
+        if (notify)
+            FormOpenChanged?.Invoke(false);
         Publish();
     }
 

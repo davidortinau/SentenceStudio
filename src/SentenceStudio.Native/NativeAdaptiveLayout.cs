@@ -75,14 +75,111 @@ public static class NativeAdaptiveLayout
     /// The Study page's activity tiles per row: five where the card is beside the focus column,
     /// fewer on narrow widths and at large text sizes (two to five), as on iOS.
     /// </summary>
-    public static int StudyTileColumns(double width, double textScale)
+    public static int StudyTileColumns(double width, double textScale) =>
+        StudyTileColumns(width, textScale, StudyBoardSideBySide(width));
+
+    /// <summary>
+    /// The tiles per row in a card <paramref name="besideFocus"/> or alone across
+    /// <paramref name="width"/> (one of a foldable's two halves).
+    /// </summary>
+    public static int StudyTileColumns(double width, double textScale, bool besideFocus)
     {
-        var available = StudyBoardSideBySide(width)
+        var available = besideFocus
             ? width - StudyFocusColumnWidth - 80
             : width - 64;
         var tileWidth = 104 * TextScale(textScale);
         return Math.Clamp((int)(available / tileWidth), 2, 5);
     }
+
+    // ---- Library split view (iOS SplitLayout) ------------------------------------------------
+
+    /// <summary>
+    /// The Library is a list beside its open page from this window width on a device that is not
+    /// a phone (iOS SplitLayout.RegularMinWidth, Apple's regular width; 1 pt is 1 dp).
+    /// </summary>
+    public const double LibrarySplitMinWidth = 678;
+
+    /// <summary>The Library list beside the "Choose a place" placeholder (iOS sidebar, 320).</summary>
+    public const double LibrarySidebarWidth = 320;
+
+    /// <summary>The open place's page beside its item (iOS content column: 380, at least 300).</summary>
+    public const double LibraryContentIdealWidth = 380;
+
+    public const double LibraryContentMinWidth = 300;
+
+    public static bool LibrarySplit(NativeWindowPosture window) =>
+        !window.IsPhone && window.WidthDp >= LibrarySplitMinWidth;
+
+    /// <summary>
+    /// The width of the open place's page: 380, giving way to the item down to 300 in a narrow
+    /// window. A foldable held as a book splits at its hinge instead, so neither side is folded.
+    /// </summary>
+    public static double LibraryContentWidth(NativeWindowPosture window, double contentStartDp = 0)
+    {
+        if (window.IsBook && HalfSplit(window, contentStartDp, window.WidthDp - contentStartDp) is { } split)
+            return split.FirstDp;
+        return Math.Clamp(window.WidthDp - LibraryContentIdealWidth, LibraryContentMinWidth,
+            LibraryContentIdealWidth);
+    }
+
+    // ---- A foldable partly folded (iOS ArrangementView, Study in two halves) --------------------
+
+    /// <summary>The least room a pane keeps on its side of the hinge; less, and the page stays whole.</summary>
+    public const double FoldPaneMinLength = 160;
+
+    /// <summary>
+    /// Where a page that starts <paramref name="contentStartDp"/> into the window along the
+    /// hinge's axis, and is <paramref name="contentLengthDp"/> long, meets the hinge: its first
+    /// pane ends at the hinge and the second starts after it. Null when the window is not partly
+    /// folded, or the hinge leaves either pane too small.
+    /// </summary>
+    public static NativeFoldSplit? HalfSplit(NativeWindowPosture window, double contentStartDp, double contentLengthDp)
+    {
+        if (!window.IsHalfOpen || !double.IsFinite(contentStartDp) || !double.IsFinite(contentLengthDp))
+            return null;
+        var vertical = window.Hinge == NativeHingeOrientation.Vertical;
+        var first = (vertical ? window.HingeBounds.Left : window.HingeBounds.Top) - contentStartDp;
+        var gap = Math.Max(0, vertical ? window.HingeBounds.Width : window.HingeBounds.Height);
+        if (!double.IsFinite(first) || first < FoldPaneMinLength
+            || contentLengthDp - first - gap < FoldPaneMinLength)
+            return null;
+        return new NativeFoldSplit(window.Hinge, first, gap);
+    }
+
+    /// <summary>
+    /// Study in two halves (iOS DashboardSections.Halves): a partly folded foldable puts the
+    /// header and focus on one side of the hinge and the Activities card on the other. The start
+    /// view for a new learner stays whole.
+    /// </summary>
+    public static bool StudyInHalves(NativeWindowPosture window, bool newLearner) =>
+        window.IsHalfOpen && !newLearner;
+
+    /// <summary>
+    /// Reading on a partly folded foldable: the text on the first side of the hinge and the word
+    /// panel on the other (beside it held as a book, under it on a tabletop), so no line is folded.
+    /// </summary>
+    public static bool ReadingSplitsAtHinge(NativeWindowPosture window) => window.IsHalfOpen;
+
+    // ---- Vocabulary on a wide page (iOS departures 61-65) -----------------------------------
+
+    /// <summary>From this page width Vocabulary has a filter column beside the results.</summary>
+    public const double VocabularyWideWidth = 768;
+
+    public const double VocabularyFilterColumnMin = 280;
+    public const double VocabularyFilterColumnMax = 400;
+
+    /// <summary>The narrowest word card in the wide grid.</summary>
+    public const double VocabularyCardMinWidth = 280;
+
+    public static bool VocabularyWide(double pageWidth) => pageWidth >= VocabularyWideWidth;
+
+    /// <summary>The filter column: a third of the page, 280 to 400, wider with larger text.</summary>
+    public static double VocabularyFilterColumnWidth(double pageWidth, double textScale) =>
+        Math.Clamp(pageWidth / 3 * TextScale(textScale), VocabularyFilterColumnMin, VocabularyFilterColumnMax);
+
+    /// <summary>Word cards across the results: one in list view, otherwise two or three by width and text size.</summary>
+    public static int VocabularyCardColumns(double resultsWidth, double textScale, bool listMode) =>
+        listMode ? 1 : Math.Clamp((int)(EffectiveWidth(resultsWidth, textScale) / VocabularyCardMinWidth), 2, 3);
 
     /// <summary>
     /// What a selected segment draws beside its label: the check mark (18), its gap (8) and

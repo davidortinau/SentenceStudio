@@ -148,6 +148,37 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
    owner that no longer exists (seen on the session stack after the Android deletion).
 7. **Android tablet and foldable layouts (L).** Library split view, Study in two halves, Reading
    side panel; check the Compose binding's WindowManager support first.
+   **Done (branch `parity-android-5`), with the leftover Vocabulary on wide screens:**
+   - Window and fold: the binding already carries `Xamarin.AndroidX.Window` 1.5.1.3 and
+     `composer.CollectWindowLayoutInfo(activity)`; no new dependency. `AndroidSliceShell.Window.cs`
+     reads the first fold through `JavaCast<IFoldingFeature>()` (the binding hands features over
+     as `IDisplayFeature`, so a C# type test never matched) into the head-neutral
+     `NativeWindowPosture` (`src/SentenceStudio.Native/NativeWindowPosture.cs`: width class,
+     flat or half-open, hinge orientation and bounds in dp). Layout rules are in
+     `NativeAdaptiveLayout` (`LibrarySplit`, `LibraryContentWidth`, `HalfSplit`, `StudyInHalves`,
+     `ReadingSplitsAtHinge`, `VocabularyWide`, `VocabularyFilterColumnWidth`,
+     `VocabularyCardColumns`).
+   - Library split (`AndroidSliceShell.LibrarySplit.Compose.cs`): not on a phone, from 678 dp the
+     Library list (320 dp) sits beside "Choose a place"; Resources, Vocabulary or Skills then take
+     the list column (380 dp, down to 300; at the hinge on a book-held foldable) beside the open
+     resource, word or skill or "Choose an item". Another row replaces the open one; a resource
+     form holding edits refuses with `ResourceEdit_SaveBeforeOpeningAnother`. The tab bar stays;
+     Back closes the editor, then the page. Two panes, not iOS's three columns; no selected-row
+     highlight or Full screen button.
+   - Study in two halves when half-open and not a new learner: the app bar and focus in the
+     first half, Activities in the second, each scrolling, split at the hinge (book: side by
+     side; tabletop: above and below). Flat wide windows keep the existing wide board.
+   - Reading when half-open: the bar and text on the first side of the hinge, the word panel on
+     the other (split at the hinge, not iOS's 60%, which is for a flat window).
+   - Vocabulary: Filters is an icon at every width (phone sheet, or show/hide the filter column on
+     a page from 768 dp, remembered); the column and the sheet start with Sort; one grid/list
+     toggle; Recent lookups is an icon, so the title fits. The wide layout shows on a full-width
+     page from 768 dp (phone landscape); in the split the list column is 380 dp and stays narrow.
+   - Checked: `NativeWindowPostureTests`, `AndroidAdaptiveLayoutContractTests`, a coordinator
+     test for replacing the open form; emulator `pixel_9_pro_fold` (API 36) on a session stack:
+     flat, half-open book and tabletop, Release/R8 fold read, 2560x1600 at density 320, phone
+     1080x2400 portrait and landscape, English and Korean. Not checked: light theme on the fold
+     (the app's own theme setting was dark), a real tablet (the Captain's).
 8. **Later:** Sam's sync notices on Android (M; `NativeNoticeCenter`), MAUI Sync now and pending
    notice (M, **done** on `parity-web-5`, see below), Android error look and on-phone app log (M), old automation IDs and the TalkBack
    disabled state (S each), web/MAUI Conversation voice mode (L).

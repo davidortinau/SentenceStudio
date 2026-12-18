@@ -27,7 +27,7 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains("_dashboard.RegenerateAsync(cancellationToken)", shell);
         Assert.Contains("await _dashboard.GenerateAsync(cancellationToken);", shell);
         Assert.Contains("_auth.SignOutAsync(cancellationToken)", shell);
-        Assert.Contains("DashboardAppBar(palette),\n            viewport", compose);
+        Assert.Contains("page.Add(appBar);\n            page.Add(viewport);", compose);
         Assert.Contains(".VerticalScroll(_dashboardScroll)", compose);
         // The Study board replaced the two modes, Today's Insight, the plan cards and the
         // statistics (Study redesign, as on iOS and the web).

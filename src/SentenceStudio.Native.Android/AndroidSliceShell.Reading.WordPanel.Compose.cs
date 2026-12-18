@@ -11,12 +11,13 @@ namespace SentenceStudio.Native.Android;
 // word, and the text above it is not dimmed and still takes taps.
 internal sealed partial class AndroidSliceShell
 {
+    /// <param name="frame">Its size where it is not a side column (under the text on a tabletop); else <paramref name="width"/> by the full height.</param>
     private ComposableNode ReadingSidePanel(NativeReadingState state, AndroidVisualPalette palette,
-        ComposeScrollState scroll, int width)
+        ComposeScrollState scroll, int width, Modifier? frame = null)
     {
         var column = new Column(Arrangement.SpacedBy(8))
         {
-            Modifier.Width(width).FillMaxHeight().VerticalScroll(scroll)
+            (frame ?? Modifier.Width(width).FillMaxHeight()).VerticalScroll(scroll)
                 .Padding(start: 4, end: AndroidVisualTheme.PagePadding, top: 8, bottom: 16)
                 .TestTag("native.reading.side"),
         };
