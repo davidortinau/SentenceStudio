@@ -67,16 +67,21 @@ public sealed class VocabularyReferenceTranslationLearnerOutcomeTests
         await AddSentence(browser, "문을 닫아요.", "I close the door.");
         var ids = browser.EditState.Examples!.Sentences.Select(s => s.Id).ToArray();
         Assert.Equal(2, ids.Length);
+        // Sentences the learner just added show their translation, as on the web.
+        Assert.All(ids, id => Assert.False(TranslationHidden(browser, id)));
 
+        browser.CloseWord();
+        // Sentences were added, so Close reads the list again without awaiting it (issue 858).
+        await VocabularyBrowserTests.UntilAsync(
+            () => !browser.ListState.Loading, "the list's reload after Close");
+        await browser.OpenWordAsync(wordId);
+        await VocabularyBrowserTests.PhotoShownAsync(browser);
         Assert.All(ids, id => Assert.True(TranslationHidden(browser, id)));
         Reveal(browser, ids[0]);
         Assert.False(TranslationHidden(browser, ids[0]));
         Assert.True(TranslationHidden(browser, ids[1]));
 
         browser.CloseWord();
-        // Sentences were added, so Close reads the list again without awaiting it (issue 858).
-        await VocabularyBrowserTests.UntilAsync(
-            () => !browser.ListState.Loading, "the list's reload after Close");
         await browser.OpenWordAsync(wordId);
         Assert.All(ids, id => Assert.True(TranslationHidden(browser, id)));
         await VocabularyBrowserTests.PhotoShownAsync(browser);

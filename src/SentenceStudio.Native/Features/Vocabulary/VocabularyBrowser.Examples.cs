@@ -382,6 +382,11 @@ internal partial class VocabularyBrowser
             return;
         if (result is { Saved: true } && _detail is { } detail)
         {
+            // A sentence the learner just added or kept was read in full, so its translation
+            // shows (source AddManualAsync and KeepAsync add it to revealedIds).
+            foreach (var written in result.Examples)
+                if (!detail.Examples.Any(example => example.Id == written.Id))
+                    _revealedTranslations.Add(written.Id);
             _detail = detail with
             {
                 Examples = result.Examples,
