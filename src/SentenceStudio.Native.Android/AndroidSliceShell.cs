@@ -25,7 +25,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private ComposeScrollState _dashboardScroll = null!;
     private ComposeScrollState _quizScroll = null!;
     private ComposeScrollState _detailsScroll = null!;
-    private bool _insightExpanded;
     private AccountEntry _accountEntry;
     private bool _registrationComplete;
     private bool _resetSent;
@@ -109,6 +108,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             _media = _scope.ServiceProvider.GetRequiredService<AndroidQuizMedia>();
             _auth = _scope.ServiceProvider.GetRequiredService<NativeAuthPresenter>();
             _dashboard = _scope.ServiceProvider.GetRequiredService<NativeDashboardPresenter>();
+            // The Study page shows Guided and Self study together, as on iOS.
+            _dashboard.ShowsBothFocuses = true;
             _auth.StateChanged += OnAuthChanged;
             _dashboard.StateChanged += OnDashboardChanged;
             await HandleAuthAsync(await _auth.RestoreAsync(cancellationToken), cancellationToken);
@@ -230,7 +231,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ShowConfirmPassword.Value = false;
             Password.Value = string.Empty;
             ConfirmPassword.Value = string.Empty;
-            _insightExpanded = false;
+            ResetStudyBoard();
             ResetMoreScreens();
             _chooseSelector.Value = (int)ChooseSelector.None;
             ResetResources();
@@ -292,10 +293,11 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         _media = _scope.ServiceProvider.GetRequiredService<AndroidQuizMedia>();
         await DebugPreviewFixture.PrepareAsync(_host, _scope, cancellationToken);
         _dashboard = _scope.ServiceProvider.GetRequiredService<NativeDashboardPresenter>();
+        _dashboard.ShowsBothFocuses = true;
         _dashboard.StateChanged += OnDashboardChanged;
         _preview = true;
         UseAppearanceStore(preview: true);
-        _insightExpanded = false;
+        ResetStudyBoard();
         Publish(() => Destination = NativeDestination.Dashboard);
         await _dashboard.LoadAsync(cancellationToken);
     });
@@ -369,6 +371,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ShowError(Localize("NativeDashboard_SelectionUnavailable"));
             return;
         }
+        // The combination enters Recent on every client (StudyDayData).
+        await _dashboard.RecordSelfStudyAsync(selection, cancellationToken);
         await StartQuizAsync(launch, cancellationToken);
     });
 
@@ -645,7 +649,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
                 Quiz = new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
                 _displayedQuizTurnId = null;
                 ResetQuizHeadState();
-                _insightExpanded = false;
+                ResetStudyBoard();
                 ResetMoreScreens();
                 _chooseSelector.Value = (int)ChooseSelector.None;
                 ResetResources();
@@ -712,7 +716,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             Quiz = new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
             _displayedQuizTurnId = null;
             ResetQuizHeadState();
-            _insightExpanded = false;
+            ResetStudyBoard();
             ResetMoreScreens();
             _chooseSelector.Value = (int)ChooseSelector.None;
             ResetResources();

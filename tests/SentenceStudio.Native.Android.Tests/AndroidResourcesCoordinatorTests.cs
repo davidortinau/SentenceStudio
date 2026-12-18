@@ -202,7 +202,6 @@ public sealed class AndroidResourcesCoordinatorTests
         })
             Assert.Contains(tag, form);
         Assert.Contains("NativeDestination.Resources => RenderResources(palette)", compose);
-        Assert.Contains("OpenResourceFromDashboard(resourceId!)", compose);
         Assert.DoesNotContain("Android.Widget", browser + form);
         Assert.DoesNotContain("AppCompat", browser + form);
     }

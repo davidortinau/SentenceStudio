@@ -50,7 +50,8 @@ public sealed class AndroidStudyRecoveryContractTests
     [Fact]
     public void TheReloadedPlanNamesTheRefusedCard()
     {
-        var compose = Source("AndroidSliceShell.Compose.cs");
+        // On the Guided card, as on iOS (Study redesign).
+        var compose = Source("AndroidSliceShell.StudyBoard.Compose.cs");
         Assert.Contains("if (state.RefusedCard is { } refused)", compose);
         Assert.Contains("Localize(NativeText.CardRefused)", compose);
         Assert.Contains("refused.TitleKey is { } refusedKey ? Localize(refusedKey) : refused.Title", compose);

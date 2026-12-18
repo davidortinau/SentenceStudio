@@ -165,8 +165,12 @@ public sealed class AndroidPackagingTests
         Assert.Contains("native.auth.sync.progress", auth);
         Assert.Contains("native.auth.sync.retry", auth);
         Assert.Contains("native.auth.signin.progress", composition);
-        Assert.Contains("native.dashboard.loading.progress", composition);
-        Assert.Contains("native.dashboard.sync.retry", composition);
+        // Study's plan loads, waits for sync and retries in the Guided card (Study redesign).
+        var board = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.StudyBoard.Compose.cs"));
+        Assert.Contains("children.Add(StudyLoading(key + \".loading\", palette));", board);
+        Assert.Contains("new CircularProgressIndicator { Modifier = Modifier.Size(24) }", board);
+        Assert.Contains("native.dashboard.sync.retry", board);
+        Assert.Contains("Localize(\"Native_SyncPending\")", board);
         Assert.Contains("Localize(\"Native_SyncPending\")", composition);
         Assert.Contains("native.dashboard.sync.caption", composition);
         Assert.DoesNotContain("DebugHealth_CoreSync", composition);

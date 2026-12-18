@@ -149,8 +149,8 @@ internal sealed partial class AndroidSliceShell
         };
 
     /// <summary>
-    /// Study's header (iOS DashboardView.WithToolbar): the language being studied, which
-    /// switches it (in the start view the page's title; the switch is in the view), History
+    /// Study's header (iOS DashboardView.WithToolbar): the page's title (the language being
+    /// studied, which switches it, heads the board and the start view), History
     /// (the practice log calendar) and Regenerate while a plan is shown. A forced sync is
     /// Settings' Sync now (the Captain removed Refresh from Study). Sign out moved to the
     /// Settings tab and the other destinations to the Library.
@@ -169,10 +169,9 @@ internal sealed partial class AndroidSliceShell
         return new TopAppBar
         {
             Modifier = Modifier.FillMaxWidth().TestTag("native.dashboard.appbar"),
-            Title = Dashboard.IsNewUser && !_preview
-                ? Heading(Localize(NativeStudyStart.PageTitleKey(Dashboard)), palette, 20,
-                    Modifier.Semantics(semantics => semantics.Heading()))
-                : StudyLanguageHeading(palette, 20),
+            // The language switch heads the board itself (StudyHeader), as on iOS.
+            Title = Heading(Localize(NativeStudyStart.PageTitleKey(Dashboard)), palette, 20,
+                Modifier.Semantics(semantics => semantics.Heading())),
             Actions = actions,
         };
     }

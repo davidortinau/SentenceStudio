@@ -29,51 +29,48 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains("_auth.SignOutAsync(cancellationToken)", shell);
         Assert.Contains("DashboardAppBar(palette),\n            viewport", compose);
         Assert.Contains(".VerticalScroll(_dashboardScroll)", compose);
-        Assert.Contains("SelectedPlanMode()", compose);
-        Assert.Contains("AddLearningProgress(viewport, state, palette);", compose);
-        var progress = Source("AndroidSliceShell.Dashboard.Progress.Compose.cs");
-        Assert.Contains("AddVocabularySummary(viewport, vocabulary, palette)", progress);
-        Assert.Contains("state.NumberContexts.IsDefault ? [] : state.NumberContexts",
-            progress);
-        Assert.Contains("NumberMasteryCard(numbers[index], palette)", progress);
+        // The Study board replaced the two modes, Today's Insight, the plan cards and the
+        // statistics (Study redesign, as on iOS and the web).
+        Assert.Contains("AddStudyBoard(viewport, palette);", compose);
+        foreach (var gone in new[] { "SelectedPlanMode()", "AddLearningProgress(", "StudyInsight(",
+                     "RenderPlanCard(", "Dashboard_ChooseMyOwn", "native.dashboard.mode." })
+            Assert.DoesNotContain(gone, compose);
+        Assert.False(File.Exists(Path.Combine(Root, "AndroidSliceShell.Dashboard.Progress.Compose.cs")));
+        Assert.False(File.Exists(Path.Combine(Root, "AndroidSliceShell.Dashboard.Insight.Compose.cs")));
         Assert.Contains("_preview && Destination is not (NativeDestination.Dashboard",
             compose);
         Assert.Contains("viewport.Add(StatusAlert(\"Debug preview - isolated sample",
             compose);
         Assert.Contains("viewport.Add(StatusAlert(Error.Value, palette, error: true",
             compose);
-        Assert.Contains("Dashboard_ChooseMyOwn", compose);
         Assert.DoesNotContain("BottomNavigation", compose);
     }
 
     [Fact]
-    public void ChooseOwnModeAndSelectorsPersistOnlyForTheAuthenticatedOwner()
+    public void SelfStudyChoosersPersistOnlyForTheAuthenticatedOwner()
     {
         var composition = Source("AndroidSliceShell.Compose.cs");
+        var board = Source("AndroidSliceShell.StudyBoard.Compose.cs");
         var controls = Source("AndroidSliceShell.Dashboard.Compose.cs");
         var selection = Source("AndroidSliceShell.Dashboard.cs");
 
-        Assert.Contains("native.dashboard.mode.choose", composition);
-        Assert.Contains("SelectDashboardMode(true)", composition);
-        Assert.Contains("_dashboard.SetMode(mode)", selection);
         Assert.Contains("HasDashboardOwner(Auth.UserId)", selection);
-        Assert.Contains("_dashboard.LoadChooseOwnAsync(cancellationToken)", selection);
         Assert.Contains("_dashboard.SelectChooseOwn(", selection);
-        Assert.Contains("_dashboard.SetChooseOwnExpanded(", selection);
+        // The Self study card's word counts follow the choice.
+        Assert.Equal(2, Regex.Matches(selection,
+            @"await _dashboard\.RefreshResourceStatsAsync\(cancellationToken\);").Count);
+        Assert.DoesNotContain("SelectDashboardMode", selection);
+        Assert.DoesNotContain("SetChooseOwnExpanded", selection);
         Assert.Contains("private readonly MutableState<int> _chooseSelector",
             controls);
-        Assert.Contains("if (_chooseSelector.Value != (int)ChooseSelector.None && chooseMode)",
+        Assert.Contains("if (_chooseSelector.Value != (int)ChooseSelector.None && CanChooseSelfStudy)",
             composition);
-        Assert.Contains("_chooseSelector.Value = (int)ChooseSelector.Resources", controls);
-        Assert.Contains("_chooseSelector.Value = (int)ChooseSelector.Skills", controls);
+        Assert.Contains("!_preview && HasDashboardOwner(Auth.UserId) && Dashboard.ChooseOwn is not null", board);
+        Assert.Contains("ChooseSelector.Resources, palette)", board);
+        Assert.Contains("ChooseSelector.Skills, palette)", board);
+        Assert.Contains("_chooseSelector.Value = (int)chooser", board);
         Assert.Contains("new LazyColumn<NativeChooseOwnOption>", controls);
-        Assert.Contains("choose.SelectedResourceIds", controls);
-        Assert.Contains("NativeDashboardPresenter.ChooseOwnActivities", controls);
-        Assert.Contains("choose.ShowAllActivities", controls);
-        Assert.Contains("Dashboard_SeeAll", controls);
-        Assert.Contains("Dashboard_ShowLess", controls);
-        Assert.Contains("native.dashboard.choose.activity.", controls);
-        Assert.Contains("NativeResources_Unavailable", controls);
+        Assert.DoesNotContain("RenderChooseOwn(", controls);
         Assert.DoesNotContain("OpenQuiz(", controls);
     }
 
@@ -84,7 +81,7 @@ public sealed class AndroidDashboardContractTests
         var visual = Source("AndroidSliceShell.Visual.cs");
         var start = compose.IndexOf("if (!_preview && state.IsNewUser)",
             StringComparison.Ordinal);
-        var modes = compose.IndexOf("viewport.Add(SelectedPlanMode())",
+        var modes = compose.IndexOf("AddStudyBoard(viewport, palette);",
             start, StringComparison.Ordinal);
         Assert.True(start >= 0 && modes > start);
         Assert.Contains("viewport.Add(RenderNewLearner(palette))",
@@ -92,7 +89,7 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains("return new Column", compose[start..modes]);
         var welcome = SourceSlice.Between(compose,
             "private ComposableNode RenderNewLearner(",
-            "private ComposableNode SelectedPlanMode()");
+            "private ComposableNode RenderQuiz(");
         // The title and the description name the language when it is one with nothing in it yet.
         Assert.Contains("NativeStudyStart.Title(state, Localize)", welcome);
         Assert.Contains("NativeStudyStart.Description(state, Localize)", welcome);
@@ -111,80 +108,29 @@ public sealed class AndroidDashboardContractTests
     }
 
     [Fact]
-    public void StaleChooseOwnSelectionKeepsOptionsVisibleButDisablesActionsUntilRetry()
+    public void StaleSelfStudyChoiceKeepsTheCardButDisablesTheChoosersUntilRetry()
     {
+        var board = Source("AndroidSliceShell.StudyBoard.Compose.cs");
         var controls = Source("AndroidSliceShell.Dashboard.Compose.cs");
         var commands = Source("AndroidSliceShell.Dashboard.cs");
-
-        Assert.Contains("content.Add(StatusAlert(Localize(error)", controls);
-        Assert.Contains("var canSelect = choose.ErrorKey is null && !Busy.Value",
-            controls);
-        Assert.Contains("native.dashboard.choose.resources", controls);
-        Assert.Contains("native.dashboard.choose.skill", controls);
-        Assert.Contains("native.dashboard.choose.retry", controls);
-        Assert.Contains("enabled: Dashboard.ChooseOwn is { ErrorKey: null }",
-            controls);
-        Assert.Contains("Dashboard.ChooseOwn is not { ErrorKey: null } selection",
-            commands);
-        Assert.Contains("new LazyColumn<NativeChooseOwnOption>", controls);
+        var expanded = SourceSlice.Between(board, "private ComposableNode SelfStudyExpanded(",
+            "private ComposableNode SelfStudyRow(");
+        Assert.Contains("if (choice.ErrorKey is { } error)", expanded);
+        Assert.Contains("StatusAlert(Localize(error), palette, error: true, automationId: key + \".error\")", expanded);
+        Assert.Contains("key + \".retry\", RetryChooseOwn", expanded);
+        Assert.Contains("var enabled = StudyCommandsEnabled && Dashboard.ChooseOwn is { ErrorKey: null };", board);
+        Assert.Contains("enabled: Dashboard.ChooseOwn is { ErrorKey: null }", controls);
+        Assert.Contains("Dashboard.ChooseOwn is not { ErrorKey: null } selection", commands);
+        Assert.Contains("await dashboard.LoadChooseOwnAsync(cancellationToken);",
+            Source("AndroidSliceShell.StudyBoard.cs"));
     }
 
     [Fact]
-    public void StudyInsightIsAccessibleAccordionWithPersistedSourceFields()
-    {
-        var compose = Source("AndroidSliceShell.Compose.cs");
-        var shell = Source("AndroidSliceShell.cs");
-
-        Assert.Contains("private bool _insightExpanded;", shell);
-        Assert.Contains("native.plan.insight.toggle", compose);
-        Assert.Contains(".Clickable(() => Publish(() => _insightExpanded = !_insightExpanded))",
-            compose);
-        Assert.Contains("semantics.StateDescription(", compose);
-        Assert.Contains("Dashboard_InsightExpanded", compose);
-        Assert.Contains("Dashboard_InsightCollapsed", compose);
-        Assert.Contains("Icons.Default.KeyboardArrowUp", compose);
-        Assert.Contains("Icons.Default.KeyboardArrowDown", compose);
-        Assert.Contains("if (expanded)", compose);
-        Assert.Contains("narrative.Story", compose);
-        Assert.Contains("resource.SelectionReason", compose);
-        Assert.Contains("native.plan.insight.resource.", compose);
-        Assert.Contains("OpenResourceFromDashboard(resourceId!)", compose);
-        Assert.Contains("vocab.TotalDue", compose);
-        Assert.Contains("state.StrugglingCategories", compose);
-        Assert.Contains("state.NewCategories", compose);
-        Assert.Contains("state.DoingWellCategories", compose);
-        Assert.Contains("narrative.FocusAreas", compose);
-        Assert.DoesNotContain("Preview plan vocabulary", compose);
-        Assert.Contains("Narrative = new PlanNarrative(", Source("DebugPreviewFixture.cs"));
-    }
-
-    [Fact]
-    public void CompletedPlanCardsStayOpenableAndUnregisteredTypesAreUnavailable()
+    public void ThemeColoursComeFromTheSharedWebTable()
     {
         var compose = Source("AndroidSliceShell.Compose.cs");
         // Palette roles live in AndroidThemeTokens.cs since Settings themes (W2).
         var theme = Source("AndroidVisualTheme.cs") + Source("AndroidThemeTokens.cs");
-
-        Assert.Contains("card.ResourceTitle", compose);
-        Assert.Contains("card.MinutesSpent", compose);
-        Assert.Contains("card.IsCompleted", compose);
-        // AF-D05: a completed Vocabulary Review card opens as re-practice.
-        Assert.Contains("var canOpen = card.Activity == PlanActivityType.VocabularyReview\n"
-            + "            || NativeActivityCatalog.IsImplemented(card.Activity);", compose);
-        Assert.DoesNotContain("&& !card.IsCompleted", compose);
-        // Other plan types open only when registered in NativeActivityCatalog.
-        Assert.Contains("|| NativeActivityCatalog.IsImplemented(card.Activity);", compose);
-        Assert.Contains("canOpen && !Busy.Value", compose);
-        Assert.Contains("modifier.Clickable(() => OpenPlanCard(card.Id))", compose);
-        var activities = Source("AndroidSliceShell.Activities.cs");
-        Assert.Contains("card?.Activity == PlanActivityType.VocabularyReview", activities);
-        Assert.Contains("OpenQuizCard(card);", activities);
-        Assert.Contains("if (!canOpen)", compose);
-        Assert.Contains("PlanSummary_Completed", compose);
-        Assert.Contains("NativeResources_Unavailable", compose);
-        Assert.Contains(".unavailable", compose);
-        Assert.Contains("if (canOpen)", compose);
-        Assert.Contains("Icons.AutoMirrored.Default.KeyboardArrowRight", compose);
         Assert.Contains("MaterialTheme.IsSystemInDarkTheme(composer)", compose);
         // Theme colours come from the shared web table for the selected mode (decision 8b).
         Assert.Contains("NativeThemeColorTable.For(id, dark)", theme);
@@ -198,7 +144,7 @@ public sealed class AndroidDashboardContractTests
         var sources = Source("AndroidSliceShell.Compose.cs")
             + Source("AndroidSliceShell.Visual.cs");
         var icons = Regex.Matches(sources, @"new Icon\(").Count;
-        Assert.True(icons >= 6);
+        Assert.True(icons >= 3);
         Assert.Equal(icons, Regex.Matches(sources,
             @"new Icon\((?:(?!new Icon\().)*?\)\s*\{\s*Modifier\s*=\s*Modifier\.Size\(",
             RegexOptions.Singleline).Count);
@@ -242,11 +188,9 @@ public sealed class AndroidDashboardContractTests
             + "            await _dashboard.ReturnAsync(cancellationToken);", shell);
     }
 
-    private static string Source(string name)
-    {
-        var root = typeof(AndroidDashboardContractTests).Assembly
-            .GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!;
-        return File.ReadAllText(Path.Combine(root, name));
-    }
+    private static string Root => typeof(AndroidDashboardContractTests).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!;
+
+    private static string Source(string name) => File.ReadAllText(Path.Combine(Root, name));
 }

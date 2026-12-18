@@ -54,6 +54,36 @@ public static class NativeAdaptiveLayout
         !audio && options.Count == 4 && EffectiveWidth(width, textScale) >= 768
         && options.All(option => option.Trim().Length <= QuizGridOptionLength);
 
+    /// <summary>The Study page's focus column where it sits beside the Activities card.</summary>
+    public const double StudyFocusColumnWidth = 300;
+
+    /// <summary>
+    /// The Study page's focus column sits beside the Activities card from this width
+    /// (<see cref="SentenceStudio.Services.Progress.StudyBoardRules.SideBySideWidth"/>); narrower, they stack.
+    /// </summary>
+    public static bool StudyBoardSideBySide(double width) =>
+        width >= SentenceStudio.Services.Progress.StudyBoardRules.SideBySideWidth;
+
+    /// <summary>
+    /// The Study header puts today's pill under the language when the row is narrower than the
+    /// side-by-side board at the current text size, so the pill keeps its words on one line.
+    /// </summary>
+    public static bool StudyHeaderStacked(double width, double textScale) =>
+        EffectiveWidth(width, textScale) < SentenceStudio.Services.Progress.StudyBoardRules.SideBySideWidth;
+
+    /// <summary>
+    /// The Study page's activity tiles per row: five where the card is beside the focus column,
+    /// fewer on narrow widths and at large text sizes (two to five), as on iOS.
+    /// </summary>
+    public static int StudyTileColumns(double width, double textScale)
+    {
+        var available = StudyBoardSideBySide(width)
+            ? width - StudyFocusColumnWidth - 80
+            : width - 64;
+        var tileWidth = 104 * TextScale(textScale);
+        return Math.Clamp((int)(available / tileWidth), 2, 5);
+    }
+
     /// <summary>
     /// What a selected segment draws beside its label: the check mark (18), its gap (8) and
     /// the room left at the edges (4).
