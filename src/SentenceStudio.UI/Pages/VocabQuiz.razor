@@ -787,7 +787,7 @@ else
     {
         CancelChoicesReveal();
         var delayMs = QuizPrefs.HideChoicesRevealDelayMs;
-        if (delayMs <= 0 || userMode != "MultipleChoice" || !ChoicesHidden || currentItem is not { } turn)
+        if (_audioDisposed || delayMs <= 0 || userMode != "MultipleChoice" || !ChoicesHidden || currentItem is not { } turn)
             return;
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_audioLifetime.Token);
         choicesRevealCts = cts;
