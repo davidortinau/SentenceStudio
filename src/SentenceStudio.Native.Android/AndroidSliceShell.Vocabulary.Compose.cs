@@ -510,7 +510,7 @@ internal sealed partial class AndroidSliceShell
         var label = $"{word.TargetTerm}, {Localize("More")}";
         var more = new IconButton(() => ToggleMoreMenu(key), enabled: true)
         {
-            Modifier = Modifier.Size(36).TestTag(tag + ".more")
+            Modifier = Modifier.TestTag(tag + ".more")
                 .Semantics(semantics => semantics.ContentDescription(label)),
         };
         more.Add(new Icon(Icons.Default.MoreVert, label)

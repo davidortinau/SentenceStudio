@@ -68,7 +68,7 @@ public sealed class AndroidProfileAccountContractTests
         Assert.Contains("_deletingAccount", delete);
         Assert.Contains("await auth.DeleteAccountAsync(cancellationToken)", delete);
         // A refusal keeps the session and names the reason; a changed owner goes to Sign In.
-        Assert.Contains("profile.CancelDelete();", delete);
+        Assert.Contains("_profile?.CancelDelete();", delete);
         Assert.Contains("_profileDeleteErrorKey = \"Profile_DeletionFailed\";", delete);
         Assert.Contains("_profileDeleteErrorDetailKey = result.FailureDetailKey;", delete);
         // Success: the presenter signed out and cleared the owner; the shell follows its state.

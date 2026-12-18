@@ -91,7 +91,7 @@ internal sealed partial class AndroidSliceShell
     private void ConfirmProfileDelete() => Publish(() =>
     {
         if (_auth is null || _deletingAccount || Busy.Value
-            || _profile is not { IsOpen: true, State.ShowDeleteConfirmation: true } profile)
+            || _profile is not { IsOpen: true, State.ShowDeleteConfirmation: true })
             return;
         var auth = _auth;
         _deletingAccount = true;
@@ -112,7 +112,8 @@ internal sealed partial class AndroidSliceShell
             {
                 Publish(() =>
                 {
-                    profile.CancelDelete();
+                    // The page may already be released (a changed owner).
+                    _profile?.CancelDelete();
                     // A changed owner already blocked the session; Sign In shows that state.
                     if (result.AuthState.UserId is not null)
                     {

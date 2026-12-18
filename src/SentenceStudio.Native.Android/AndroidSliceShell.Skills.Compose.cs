@@ -61,7 +61,8 @@ internal sealed partial class AndroidSliceShell
             {
                 skills.SetSearch(value);
                 RenderMoreNow();
-            }, enabled: !state.Busy, singleLine: true)
+                // Stays enabled while a list action runs: disabling it would drop the keyboard mid-word.
+            }, enabled: true, singleLine: true)
             {
                 Modifier = Modifier.FillMaxWidth().TestTag("native.skills.search")
                     .Semantics(semantics => semantics.ContentDescription(Localize("Common_Search"))),
