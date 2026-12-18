@@ -53,6 +53,7 @@ internal sealed class AndroidAudioPlayerFactory(Context context) : IAudioPlayerF
         private readonly MediaPlayer _player;
         private readonly string _path;
         private bool _disposed;
+        private float _rate = 1f;
 
         public Player(MediaPlayer player, string path)
         {
@@ -73,9 +74,29 @@ internal sealed class AndroidAudioPlayerFactory(Context context) : IAudioPlayerF
 
         public void Play()
         {
-            if (!_disposed)
+            if (_disposed)
+                return;
+            ApplyRate();
+            if (!_player.IsPlaying)
                 _player.Start();
         }
+
+        /// <summary>
+        /// Kept for the next Play while paused: setting the speed of a paused MediaPlayer
+        /// starts it. Pitch stays where it is.
+        /// </summary>
+        public bool TrySetPlaybackRate(double rate)
+        {
+            if (_disposed || !double.IsFinite(rate) || rate < 0.5 || rate > 2.0)
+                return false;
+            _rate = (float)rate;
+            if (_player.IsPlaying)
+                ApplyRate();
+            return true;
+        }
+
+        private void ApplyRate() =>
+            _player.PlaybackParams = new PlaybackParams().SetSpeed(_rate).SetPitch(1f);
 
         public void Pause()
         {
