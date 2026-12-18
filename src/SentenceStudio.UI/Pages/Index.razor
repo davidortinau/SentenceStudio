@@ -12,26 +12,23 @@
 
 @if (isNewUser && startLanguage is null)
 {
-    <PageHeader Title='@Localize["Dashboard_Welcome"]' />
+    <PageHeader Title='@Localize["Dashboard_Welcome"]'>
+        <ToolbarActions>@HistoryButton</ToolbarActions>
+    </PageHeader>
 }
 else if (isNewUser)
 {
-    <PageHeader Title='@Localize["Dashboard_Title"]' />
+    <PageHeader Title='@Localize["Dashboard_Title"]'>
+        <ToolbarActions>@HistoryButton</ToolbarActions>
+    </PageHeader>
 }
 else
 {
-    @* Study has no Refresh (the Captain removed it on iOS); the MAUI apps keep it until their
-       Settings has Sync now, as it is their only way to sync on demand. Regenerate is for
-       today's plan, so only while Guided is in use. *@
+    @* Study has no Refresh (the Captain removed it on iOS): a forced sync is Settings' Sync now,
+       on the MAUI apps only. Regenerate is for today's plan, so only while Guided is in use. *@
     <PageHeader Title='@Localize["Dashboard_Title"]'>
         <ToolbarActions>
-            @if (OffersSyncRefresh)
-            {
-                <button class="btn btn-sm btn-icon" @onclick="RefreshDashboardAsync" disabled="@isRefreshing" title='@Localize["Common_Refresh"]'
-                        aria-label='@Localize["Common_Refresh"]' data-testid="study-refresh">
-                    <i class="bi bi-arrow-clockwise @(isRefreshing ? "spin" : "")" style="font-size: 1.25rem;" aria-hidden="true"></i>
-                </button>
-            }
+            @HistoryButton
         </ToolbarActions>
         <SecondaryActions>
             @if (focus == StudyFocus.Guided)
@@ -169,6 +166,10 @@ else
     [Inject] private SentenceStudio.WebUI.Services.CoachPersona Persona { get; set; } = default!;
     [Inject] private DisplayCultureApplier Culture { get; set; } = default!;
 
+    // A Library row's Study this (StudyThisLink): resources to choose in Self study.
+    [SupplyParameterFromQuery(Name = StudyThisLink.Query)]
+    public string? StudyThisFromUrl { get; set; }
+
     // Sam's state, where the host has Sam. Null elsewhere, and then nothing is listened for.
     private SentenceStudio.WebUI.Services.CoachWorkspaceState? coachState;
 
@@ -177,7 +178,6 @@ else
 
     private bool isLoading;
     private bool isPlanLoading;
-    private bool isRefreshing;
     private VocabProgressSummary? vocabSummary;
     private TodaysPlan? todaysPlan;
 
@@ -225,8 +225,6 @@ else
     private string? selectedSkillId => chooseOwnSelection.SkillId;
 
     private bool Busy => isSwitchingLanguage || isCreatingStarter || isLaunching;
-
-    private bool OffersSyncRefresh => SyncService is not null && BlazorHostKind.IsWebViewHost(NavManager.BaseUri);
 
     private ImmutableArray<StudyPlanStep> Steps => StudyBoardRules.Steps(todaysPlan);
 
@@ -384,6 +382,14 @@ else
             dotNetRef = DotNetObjectReference.Create(this);
         }
 
+        // Applied in the live page only (a prerender would read and save it a second time), once
+        // the board has the learner's lists.
+        if (StudyThisFromUrl is not null && !isLoading && (isNewUser || allResources is not null))
+        {
+            await ApplyStudyThisAsync();
+            StateHasChanged();
+        }
+
         // The Self study pickers are on the board in either focus; they are bound once the board
         // is drawn with the learner's lists, and again after the lists are read again.
         if (!isNewUser && !isLoading && !selectorsReady && jsModule is not null
@@ -392,6 +398,21 @@ else
             selectorsReady = true;
             await InitChooseOwnSelectorsAsync();
         }
+    }
+
+    // As on iOS, Study's toolbar always has History.
+    private RenderFragment HistoryButton => __builder =>
+    {
+        <button type="button" class="btn btn-sm btn-icon" data-testid="study-history" disabled="@Busy"
+                title='@Localize["Nav_History"]' aria-label='@Localize["Nav_History"]' @onclick="OpenHistory">
+            <i class="bi bi-calendar3" style="font-size: 1.25rem;" aria-hidden="true"></i>
+        </button>
+    };
+
+    private void OpenHistory()
+    {
+        if (!Busy)
+            NavManager.NavigateTo("/activity-log");
     }
 
     // ---- Focus ----
@@ -799,36 +820,6 @@ else
         await LoadResourceStatsAsync(ResolveActiveProfileId());
     }
 
-    // The MAUI apps' sync on demand, then the board read again.
-    private async Task RefreshDashboardAsync()
-    {
-        isRefreshing = true;
-        StateHasChanged();
-        try
-        {
-            if (OffersSyncRefresh)
-            {
-                Logger.LogInformation("Triggering CoreSync from dashboard refresh on native host");
-                await SyncService!.TriggerSyncAsync();
-                Logger.LogInformation("CoreSync completed");
-            }
-            allResources = null;
-            allSkills = null;
-            selectorsReady = false;
-            await LoadBoardAsync();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to refresh dashboard");
-            Toast.ShowError(Localize["Common_NetworkError"]);
-        }
-        finally
-        {
-            isRefreshing = false;
-            StateHasChanged();
-        }
-    }
-
     private void LaunchPlanItem(DailyPlanItem item)
     {
         var route = MapActivityRoute(item.ActivityType);
@@ -1082,6 +1073,36 @@ else
             allResources.Select(resource => resource.Id),
             allSkills.Select(option => option.Id));
         chooseOwnSelection.Replace(reconciliation.Selection);
+        SaveChooseOwnSelection(owner);
+        SelectFocus(StudyFocus.SelfStudy);
+        await ReconcileChooseOwnSelectorsAsync();
+        await LoadResourceStatsAsync(owner);
+    }
+
+    /// <summary>
+    /// A Library row's Study this, as on iOS: Self study in use, with those of the resources it
+    /// offers chosen and the skill kept. With none of them offered (another language's, or gone)
+    /// the resources are cleared rather than left on unrelated ones. Read once, then taken out
+    /// of the address so a reload does not choose them again.
+    /// </summary>
+    private async Task ApplyStudyThisAsync()
+    {
+        var requested = StudyThisLink.Parse(StudyThisFromUrl);
+        StudyThisFromUrl = null;
+        NavManager.NavigateTo("/", replace: true);
+        var owner = ResolveActiveProfileId();
+        if (isNewUser || requested.Count == 0 || allResources is null || allSkills is null)
+            return;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("Study this was not applied: no signed-in learner.");
+            return;
+        }
+        var offered = requested.Where(id => allResources.Any(resource => resource.Id == id)).ToArray();
+        if (offered.Length < requested.Count)
+            Logger.LogInformation("Study this: {Left} of {Requested} resources are not offered in Self study.",
+                requested.Count - offered.Length, requested.Count);
+        chooseOwnSelection.Replace(new ChooseOwnSelection(offered, selectedSkillId));
         SaveChooseOwnSelection(owner);
         SelectFocus(StudyFocus.SelfStudy);
         await ReconcileChooseOwnSelectorsAsync();
