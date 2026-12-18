@@ -1,3 +1,7 @@
+using SentenceStudio.Shared.Models;
+using SentenceStudio.Contracts.Profiles;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Claims;
@@ -416,12 +420,128 @@ public sealed class OwnerBoundNativeSyncReadinessTests
             claims: claims, expires: expiry ?? DateTime.UtcNow.AddHours(1)));
     }
 
+    // docs/settings-by-language.md, "Quiz and voice": the rows a sync brought down may be the
+    // learner's quiz settings, so the device's preferences follow a confirmed sync.
+    [Fact]
+    public async Task ConfirmedSync_CopiesTheOwnersDownloadedSettingsOntoTheDevice()
+    {
+        using var device = await StudyDevice.CreateAsync();
+        using var scenario = new Scenario(device.Register);
+        var quiz = scenario.Services.GetRequiredService<VocabularyQuizPreferences>();
+        var downloads = scenario.Services.GetRequiredService<NativeSyncDownloads>();
+
+        // The first confirmed sync of an owner applies what the device holds for them.
+        await device.DownloadAsync(Owner, LearnerSettings.QuizDirection, "Mixed");
+        await device.DownloadAsync(OtherOwner, LearnerSettings.QuizDirection, "NativeToTarget");
+        Assert.Equal("TargetToNative", quiz.DisplayDirection);
+        Assert.Equal(NativeSyncOutcome.Confirmed,
+            await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
+        Assert.Equal("Mixed", quiz.DisplayDirection);
+
+        // A sync that brought no rows down changes nothing and reads nothing again.
+        await device.DownloadAsync(Owner, LearnerSettings.QuizAdvanceMs, "6000");
+        Assert.Equal(NativeSyncOutcome.Confirmed,
+            await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
+        Assert.Equal(2000, quiz.AutoAdvanceDuration);
+
+        // One that did brings the device in step.
+        downloads.Applied();
+        Assert.Equal(NativeSyncOutcome.Confirmed,
+            await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
+        Assert.Equal(6000, quiz.AutoAdvanceDuration);
+        Assert.Equal("Mixed", quiz.DisplayDirection);
+    }
+
+    [Fact]
+    public async Task UnconfirmedSync_AppliesNothing_AndAFailedApplyDoesNotFailTheSync()
+    {
+        using var device = await StudyDevice.CreateAsync();
+        using var scenario = new Scenario(device.Register);
+        var quiz = scenario.Services.GetRequiredService<VocabularyQuizPreferences>();
+        await device.DownloadAsync(Owner, LearnerSettings.QuizDirection, "Mixed");
+
+        scenario.Server.Reply = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        Assert.NotEqual(NativeSyncOutcome.Confirmed,
+            await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
+        Assert.Equal("TargetToNative", quiz.DisplayDirection);
+
+        // The settings cannot be read: the sync is still confirmed, and the next one applies.
+        scenario.Server.Reply = _ => Task.FromResult(ProfileResponse(Owner));
+        await device.TakeSettingsAwayAsync();
+        Assert.Equal(NativeSyncOutcome.Confirmed,
+            await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
+        Assert.Equal("TargetToNative", quiz.DisplayDirection);
+        await device.PutSettingsBackAsync();
+        Assert.Equal(NativeSyncOutcome.Confirmed,
+            await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
+        Assert.Equal("Mixed", quiz.DisplayDirection);
+    }
+
+    /// <summary>A device database with both owners' profiles, and the study settings over it.</summary>
+    private sealed class StudyDevice : IDisposable
+    {
+        private readonly SqliteConnection _connection = new("Data Source=:memory:");
+
+        internal static async Task<StudyDevice> CreateAsync()
+        {
+            var device = new StudyDevice();
+            device._connection.Open();
+            await using var db = device.Context();
+            await db.Database.EnsureCreatedAsync();
+            foreach (var owner in new[] { Owner, OtherOwner })
+                db.UserProfiles.Add(new UserProfile
+                {
+                    Id = owner, Name = owner, Email = owner + "@example.invalid", NativeLanguage = "English",
+                    TargetLanguage = "Korean", CreatedAt = DateTime.UtcNow,
+                });
+            await db.SaveChangesAsync();
+            return device;
+        }
+
+        internal void Register(IServiceCollection services)
+        {
+            services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connection));
+            services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+            services.AddSingleton<UserProfileRepository>();
+            services.AddSingleton<SpeechVoicePreferences>();
+            services.AddSingleton<VocabularyQuizPreferences>();
+            services.AddSingleton<DeviceStudySettings>();
+        }
+
+        /// <summary>A row as a sync download leaves it: in the table, with no apply.</summary>
+        internal async Task DownloadAsync(string owner, string name, string value)
+        {
+            await using var db = Context();
+            Assert.True(await LearnerSettingStore.SetAsync(db, owner, LearnerSettings.AllLanguages, name, value,
+                DateTime.UtcNow, NullLogger.Instance));
+        }
+
+        /// <summary>The settings table cannot be read until it is put back.</summary>
+        internal async Task TakeSettingsAwayAsync()
+        {
+            await using var db = Context();
+            await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "LearnerSetting" RENAME TO "LearnerSettingAway";""");
+        }
+
+        internal async Task PutSettingsBackAsync()
+        {
+            await using var db = Context();
+            await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "LearnerSettingAway" RENAME TO "LearnerSetting";""");
+        }
+
+        private ApplicationDbContext Context() =>
+            new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_connection).Options);
+
+        public void Dispose() => _connection.Dispose();
+    }
+
     private sealed class Scenario : IDisposable
     {
         private readonly HttpClient _client;
         private readonly ServiceProvider _services;
 
-        public Scenario()
+        /// <param name="configure">More services of the host, such as its database and study settings.</param>
+        public Scenario(Action<IServiceCollection>? configure = null)
         {
             Auth.Token = TokenFor(Owner);
             Preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
@@ -442,6 +562,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
             services.AddSingleton<IHttpClientFactory>(new SingleClientFactory(_client));
             services.AddSingleton<ILogger<OwnerBoundNativeSyncReadiness>>(
                 NullLogger<OwnerBoundNativeSyncReadiness>.Instance);
+            configure?.Invoke(services);
             services.AddOwnerBoundNativeSyncReadiness();
             _services = services.BuildServiceProvider(validateScopes: true);
             Assert.Same(Scope, _services.GetRequiredService<IUserScopeProvider>());
@@ -455,6 +576,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         public FakeRemoteSyncCompletion Sync { get; } = new();
         public ProfileHandler Server { get; } = new();
         public INativeSyncReadiness Readiness { get; }
+        public IServiceProvider Services => _services;
 
         public void Dispose()
         {

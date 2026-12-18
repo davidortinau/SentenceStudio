@@ -3403,14 +3403,6 @@ For example: {0} ...</value>
     <value>Voice &amp; Quiz</value>
     <comment>Section heading</comment>
   </data>
-  <data name="Settings_Quiz" xml:space="preserve">
-    <value>Quiz</value>
-    <comment>Section heading</comment>
-  </data>
-  <data name="Settings_Languages" xml:space="preserve">
-    <value>Languages</value>
-    <comment>Section heading</comment>
-  </data>
   <data name="Settings_TargetLanguage" xml:space="preserve">
     <value>Target language</value>
     <comment>Radio label</comment>
@@ -3450,6 +3442,10 @@ For example: {0} ...</value>
   <data name="Settings_AutoAdvanceDurationLabel" xml:space="preserve">
     <value>Auto-Advance Duration: {0} s</value>
     <comment>Slider label</comment>
+  </data>
+  <data name="Settings_AutoAdvanceDurationTitle" xml:space="preserve">
+    <value>Auto-advance duration</value>
+    <comment>The slider's name without its value, in "Reset {0} to the All languages setting"</comment>
   </data>
   <data name="NativeSettings_OwnerUnavailable" xml:space="preserve">
     <value>Settings are unavailable: the active profile changed or could not be verified. Go back and reopen Settings.</value>
@@ -8799,10 +8795,6 @@ For example: {0} ...</value>
   <data name="LanguageSettings_ScopeLabel" xml:space="preserve">
     <value>Settings for</value>
   </data>
-  <data name="LanguageSettings_VoiceFor" xml:space="preserve">
-    <value>Voice for {0}</value>
-    <comment>Label of a voice picker; {0} is a language name</comment>
-  </data>
   <data name="LanguageSettings_All" xml:space="preserve">
     <value>All</value>
     <comment>Native Settings: the picker's segment for all languages, short so three segments fit</comment>
@@ -8885,5 +8877,29 @@ For example: {0} ...</value>
   </data>
   <data name="LanguageSettings_LoadFailed" xml:space="preserve">
     <value>The settings could not be read. Try again.</value>
+  </data>
+  <data name="Settings_LanguagesSection" xml:space="preserve">
+    <value>Languages</value>
+    <comment>The Settings menu row and the title of the page with the settings of each study language</comment>
+  </data>
+  <data name="Settings_QuizSection" xml:space="preserve">
+    <value>Quiz</value>
+    <comment>The Settings menu row and the title of the quiz settings page on the native apps</comment>
+  </data>
+  <data name="LanguageSettings_VoiceFor" xml:space="preserve">
+    <value>Voice for {0}</value>
+    <comment>{0} is a language name: the speech voice used for that language</comment>
+  </data>
+  <data name="Study_AddLanguage" xml:space="preserve">
+    <value>Add a language</value>
+    <comment>Heads the languages the learner does not study yet in the Study page's language switch</comment>
+  </data>
+  <data name="Dashboard_StartLanguageTitle" xml:space="preserve">
+    <value>Start studying {0}</value>
+    <comment>{0} is a language name: the Study page for a language with nothing to study yet</comment>
+  </data>
+  <data name="Dashboard_StartLanguageDescription" xml:space="preserve">
+    <value>There is nothing to study in {0} yet. Have a starter set made for you, or add your own.</value>
+    <comment>{0} is a language name</comment>
   </data>
 </root>

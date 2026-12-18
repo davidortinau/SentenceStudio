@@ -24,7 +24,8 @@ public sealed partial class NativeAuthPresenter(
     INativeProfileRemoteStore? profileRemote = null,
     Adapters.NativeOwnerStores? ownerStores = null,
     INativeOnboardingNames? onboardingNames = null,
-    Adapters.NativeServerReachability? reachability = null)
+    Adapters.NativeServerReachability? reachability = null,
+    DeviceStudySettings? studySettings = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _trustedOwnerId;
@@ -405,6 +406,9 @@ public sealed partial class NativeAuthPresenter(
             return RefuseChangedOwner();
         if (outcome == NativeSyncOutcome.Confirmed)
             pendingWrites.MarkConfirmedIfUnchanged(owner, syncRevision);
+        // The quiz and speech preferences belong to the device: from here they hold this
+        // owner's settings, whoever used the device before.
+        await studySettings.ApplyLoggedAsync(owner, logger, cancellationToken);
         return SetState(new(NativePhase.Ready, readyDestination, owner,
             HasPendingSync: outcome != NativeSyncOutcome.Confirmed
                 || pendingWrites.IsPending(owner)));

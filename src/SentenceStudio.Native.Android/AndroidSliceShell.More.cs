@@ -370,6 +370,8 @@ internal sealed partial class AndroidSliceShell
             provider.GetRequiredService<IPreferencesService>(),
             provider.GetRequiredService<NativeQuizSettings>(),
             provider.GetRequiredService<ILogger<SettingsCoordinator>>(),
+            // The quiz settings and the voices are the owner's settings by language.
+            _languageSettings,
             allowVoiceDiscovery: !_preview);
         settings.Changed += OnMoreChanged;
         if (!settings.Open(owner))

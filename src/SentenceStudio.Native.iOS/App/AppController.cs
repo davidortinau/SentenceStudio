@@ -17,7 +17,6 @@ internal sealed partial class AppController : IDisposable
     private NativeAuthPresenter? _auth;
     private SettingsCoordinator? _settings;
     private ILogger<AppController>? _logger;
-    private string? _voiceOperationErrorKey;
     private bool _started;
     private bool _disposed;
 
@@ -37,15 +36,7 @@ internal sealed partial class AppController : IDisposable
     internal bool CanAuthenticate => _auth is not null && Auth.Phase != NativePhase.Loading;
     internal bool CanSignIn => !IsBusy && CanAuthenticate
         && !string.IsNullOrWhiteSpace(Email) && !string.IsNullOrWhiteSpace(Password);
-    internal SettingsState Settings
-    {
-        get
-        {
-            var state = _settings?.State ?? new(false, true, null, false, null, null);
-            return _voiceOperationErrorKey is null ? state
-                : state with { VoiceLoading = false, VoiceErrorKey = _voiceOperationErrorKey };
-        }
-    }
+    internal SettingsState Settings => _settings?.State ?? new(false, true, null, false, null, null);
 
     internal static string Text(string key) =>
         NativeLocalizedText.Get(key, CultureInfo.CurrentUICulture);
@@ -178,7 +169,9 @@ internal sealed partial class AppController : IDisposable
         LeaveOnboardingIfDone();
     });
 
-    internal void OpenVoiceQuiz() => OpenSettingsPage(NativeSettingsPage.VoiceQuiz);
+    internal void OpenLanguages() => OpenSettingsPage(NativeSettingsPage.Languages);
+
+    internal void OpenQuizSettings() => OpenSettingsPage(NativeSettingsPage.VoiceQuiz);
 
     internal void OpenSettingsPage(NativeSettingsPage page)
     {
@@ -201,9 +194,15 @@ internal sealed partial class AppController : IDisposable
         if (_settings is not { State: { IsOpen: true, OwnerBlocked: false } })
         {
             CloseSettings();
+            // Quiz shows the owner's settings by language, for the language chosen on it or
+            // on the Languages page.
+            if (LanguageSettings.Phase == LanguageSettingsPhase.Closed)
+                OpenLanguageSettings();
+            // The voices are on the Languages page: the Quiz page reads none.
             var settings = new SettingsCoordinator(scope, preferences,
                 provider.GetRequiredService<NativeQuizSettings>(),
-                provider.GetRequiredService<ILogger<SettingsCoordinator>>());
+                provider.GetRequiredService<ILogger<SettingsCoordinator>>(),
+                _languageSettings, allowVoiceDiscovery: false);
             if (!settings.Open(owner))
             {
                 settings.Dispose();
@@ -214,14 +213,10 @@ internal sealed partial class AppController : IDisposable
             _settings = settings;
         }
         SettingsPage = page;
-        var state = _settings.State;
-        if (page == NativeSettingsPage.VoiceQuiz && state.Quiz is { } quiz
-            && (state.VoiceLoading || state.VoiceErrorKey is not null))
-        {
-            _voiceOperationErrorKey = null;
-            _settings.LoadVoicesAsync(owner, quiz.VoiceLanguage, _lifetime.Token)
-                .Observe(ReportVoiceFailure);
-        }
+        // The voices of the languages shown; a list that could not be read is asked for again
+        // on each visit.
+        if (page == NativeSettingsPage.Languages)
+            _languageVoices?.Open(owner);
         Publish();
     }
 
@@ -237,18 +232,25 @@ internal sealed partial class AppController : IDisposable
         Publish();
     }
 
-    internal void SelectVoiceLanguage(string language)
+    internal void EditQuiz(Func<QuizSettingsDraft, QuizSettingsDraft> change)
     {
-        if (_settings is not { } settings)
-            return;
-        _voiceOperationErrorKey = null;
-        if (settings.SelectVoiceLanguage(language) is { } owner)
-            settings.LoadVoicesAsync(owner, language, _lifetime.Token)
-                .Observe(ReportVoiceFailure);
+        // A change that was not taken draws its control again from what is stored.
+        if (_settings?.Edit(change) != true)
+            Publish();
     }
 
-    internal void EditQuiz(Func<QuizSettingsDraft, QuizSettingsDraft> change) =>
-        _settings?.Edit(change);
+    /// <summary>
+    /// The Quiz controls take a change: not while another action runs (it may change the owner
+    /// or the language being studied) or a Languages page change is being stored.
+    /// </summary>
+    internal bool QuizSettingsEnabled => !IsBusy && !LanguageSettings.IsSaving;
+
+    /// <summary>"Reset to All languages" under a quiz setting, by the setting's name.</summary>
+    internal void ResetQuizSetting(string name)
+    {
+        if (_settings?.Reset(name) != true)
+            Publish();
+    }
 
     internal void SaveQuiz() => _settings?.SaveQuiz();
 
@@ -279,7 +281,6 @@ internal sealed partial class AppController : IDisposable
             return;
         _settings = null;
         SettingsPage = null;
-        _voiceOperationErrorKey = null;
         settings.Changed -= Publish;
         settings.Dispose();
     }
@@ -346,15 +347,6 @@ internal sealed partial class AppController : IDisposable
             return;
         }
         Auth = Auth with { Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
-        Publish();
-    }
-
-    private void ReportVoiceFailure(Exception error)
-    {
-        if (_disposed)
-            return;
-        _logger!.LogError(error, "Next voice discovery operation failed.");
-        _voiceOperationErrorKey = NativeText.ConnectionError;
         Publish();
     }
 

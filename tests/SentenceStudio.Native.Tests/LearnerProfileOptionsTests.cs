@@ -111,8 +111,9 @@ public sealed class LearnerProfileOptionsTests
 
     /// <summary>
     /// The app language, the session length and the level are Settings by language
-    /// (docs/settings-by-language.md): on each native head they are on the Settings list, drawn
-    /// from the shared view, and the Profile page has no control for them.
+    /// (docs/settings-by-language.md): on each native head they are drawn from the shared view
+    /// (iOS: the Languages page), and the Profile page has no control for them. The iOS Profile
+    /// page has no Target Language either: the Study page's language switch chooses it.
     /// </summary>
     [Theory]
     [InlineData("src/SentenceStudio.Native.iOS/Views/Settings/SettingsPagesComponents.cs")]
@@ -128,7 +129,19 @@ public sealed class LearnerProfileOptionsTests
         })
             Assert.DoesNotContain(gone, profile);
         Assert.Contains("native.profile.language.native", profile);
-        Assert.Contains("native.profile.language.target", profile);
+        if (path.Contains("Native.iOS", StringComparison.Ordinal))
+        {
+            foreach (var gone in new[] { "native.profile.language.target", "SetTargetLanguage", "Profile_TargetLanguage",
+                         "native.profile.languages", "Profile_LanguageSettings" })
+                Assert.DoesNotContain(gone, profile);
+            // Native Language is in Personal Information, after the email rows.
+            var personal = profile[profile.IndexOf("new Section(\"native.profile.personal\")", StringComparison.Ordinal)..];
+            personal = personal[..personal.IndexOf("new Section(", 20, StringComparison.Ordinal)];
+            Assert.True(personal.IndexOf("native.profile.email.readonly", StringComparison.Ordinal)
+                < personal.IndexOf("native.profile.language.native", StringComparison.Ordinal));
+        }
+        else
+            Assert.Contains("native.profile.language.target", profile);
     }
 
     [Fact]
@@ -136,8 +149,12 @@ public sealed class LearnerProfileOptionsTests
     {
         Assert.Contains("LanguageSettingsView.From(overview, state.Scope, text)",
             Read("src/SentenceStudio.Native.iOS/Views/Settings/LanguageSettingsSections.cs"));
-        Assert.Contains(".. LanguageSettingsSections.Build(_controller),",
-            Read("src/SentenceStudio.Native.iOS/App/AppRootComponent.cs"));
+        // iOS: on the Languages page, not in the Settings list.
+        Assert.Contains("Children = LanguageSettingsSections.Build(controller),",
+            Read("src/SentenceStudio.Native.iOS/Views/Settings/LanguageSettingsSections.cs"));
+        var list = Read("src/SentenceStudio.Native.iOS/App/AppRootComponent.cs");
+        Assert.DoesNotContain("LanguageSettingsSections.Build(", list);
+        Assert.Contains("NavRow(\"native.settings.row.languages\"", list);
         Assert.Contains("LanguageSettingsView.From(overview, state.Scope, Localize)",
             Read("src/SentenceStudio.Native.Android/AndroidSliceShell.LanguageSettings.Compose.cs"));
         Assert.Contains("foreach (var card in LanguageSettingsCards(palette))",

@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.Features.Vocabulary;
 
 namespace SentenceStudio.Native.Tests;
@@ -31,18 +32,19 @@ public sealed class VocabularyReferenceTranslationLearnerOutcomeTests
     }
 
     [Fact]
-    public void SwitchingItOn_IsSaved_AndStillOnAfterARestart()
+    public async Task SwitchingItOn_IsSaved_AndStillOnAfterARestart()
     {
         using var fixture = new NativeSliceFixture();
+        await fixture.SeedProfileAsync(A);
         fixture.Activate(A);
         var settings = fixture.Provider.GetRequiredService<NativeQuizSettings>();
         Assert.False(SettingShownOn(settings.Read(A)!));
 
-        var saved = settings.Save(A, WithSettingOn(settings.Read(A)!));
+        // What the switch does: the setting's row, which is copied onto the device's preference.
+        Assert.True(await fixture.StudySettings.SetAsync(
+            A, null, LearnerSettings.ReferenceTranslationsHidden, LearnerSettings.Yes));
 
-        Assert.NotNull(saved);
-        Assert.Null(saved.ErrorKey);
-        Assert.True(SettingShownOn(saved));
+        Assert.True(SettingShownOn(settings.Read(A)!));
         Assert.True(fixture.QuizPreferences.HideReferenceTranslationsUntilTapped);
         fixture.Restart();
         fixture.Activate(A);
@@ -105,14 +107,6 @@ public sealed class VocabularyReferenceTranslationLearnerOutcomeTests
     // The native settings screen's switch reads this property of the settings state.
     private static bool SettingShownOn(object state) =>
         state.GetType().GetProperty("HideReferenceTranslationsUntilTapped", Any)?.GetValue(state) is true;
-
-    // What the switch does: the state with the setting on (a record's copy, its init property set).
-    private static NativeQuizSettingsState WithSettingOn(NativeQuizSettingsState state)
-    {
-        var copy = (NativeQuizSettingsState)state.GetType().GetMethod("<Clone>$", Any)!.Invoke(state, null)!;
-        state.GetType().GetProperty("HideReferenceTranslationsUntilTapped", Any)?.SetValue(copy, true);
-        return copy;
-    }
 
     // The word editor draws a Show translation button, not the text, while this is true.
     private static bool TranslationHidden(VocabularyBrowser browser, string sentenceId)

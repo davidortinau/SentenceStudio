@@ -137,6 +137,11 @@ internal sealed class ProfileComponent(AppController controller) : Component
             sections.Add(new Section("native.profile.save.section") { Children = [saveStatus] });
 
         // Save sends only the editable fields; email is read-only so an edit is never dropped.
+        // The language being studied is chosen with the Study page's language switch, and its
+        // level, session length, app language and voice on the Languages page; Save sends them
+        // as stored (the profile API takes them with every save).
+        var languages = NativeOnboardingOptions.NativeLanguages
+            .Select(language => new PickerOption { Value = language, Title = AppController.LanguageName(language) }).ToArray();
         sections.Add(new Section("native.profile.personal")
         {
             HeaderColorLight = AppColors.Text.Light,
@@ -153,26 +158,10 @@ internal sealed class ProfileComponent(AppController controller) : Component
                 },
                 style.Text("native.profile.email.readonly", text("NativeProfile_EmailReadOnly"),
                     TextRole.Caption1, AppTextTone.Secondary),
-            ],
-        });
-
-        var languages = NativeOnboardingOptions.NativeLanguages
-            .Select(language => new PickerOption { Value = language, Title = AppController.LanguageName(language) }).ToArray();
-        sections.Add(new Section("native.profile.languages")
-        {
-            HeaderColorLight = AppColors.Text.Light,
-            HeaderColorDark = AppColors.Text.Dark,
-            Title = text("Profile_LanguageSettings"),
-            Children =
-            [
                 Choice("native.profile.language.native", editable, text("Profile_NativeLanguage"), languages,
                     draft.NativeLanguage, value => controller.EditProfile(profile => profile.SetNativeLanguage(value))),
-                Choice("native.profile.language.target", editable, text("Profile_TargetLanguage"), languages,
-                    draft.TargetLanguage, value => controller.EditProfile(profile => profile.SetTargetLanguage(value))),
             ],
         });
-        // The app language, the session length and the level are Settings by language, on the
-        // Settings list. Save still sends them as stored: the profile API takes them with every save.
 
         // Source Profile.razor Change Password: the three secure fields, the rules under the new
         // password once it is typed, and the button while the form is valid.

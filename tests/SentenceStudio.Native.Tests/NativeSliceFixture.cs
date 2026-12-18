@@ -115,6 +115,7 @@ internal sealed class NativeSliceFixture : IDisposable
     public bool? LastPlanGenerationAllowedWrites => _generator.LastAllowWrites;
     public VocabularyQuizPreferences QuizPreferences => _provider
         .GetRequiredService<VocabularyQuizPreferences>();
+    public DeviceStudySettings StudySettings => _provider.GetRequiredService<DeviceStudySettings>();
     public NativeAuthPresenter Auth => _provider.GetRequiredService<NativeAuthPresenter>();
     public NativeDashboardPresenter Dashboard => _provider.GetRequiredService<NativeDashboardPresenter>();
     public NativeResourcePresenter Resources => _provider.GetRequiredService<NativeResourcePresenter>();
@@ -465,6 +466,7 @@ internal sealed class NativeSliceFixture : IDisposable
             sp.GetRequiredService<ScratchActivitySessions>());
         services.AddSingleton<SpeechVoicePreferences>();
         services.AddSingleton<VocabularyQuizPreferences>();
+        services.AddSingleton<DeviceStudySettings>();
         services.AddSingleton<IPostLoginRouter, PostLoginRouter>();
         services.AddSingleton<INativeSyncReadiness>(Sync);
         services.AddSingleton<INativePlanCreation, ScratchPlanCreation>();

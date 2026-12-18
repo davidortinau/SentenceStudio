@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Resources;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Abstractions;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -392,42 +393,15 @@ public sealed class NativeQuizModalityTests
             NativeQuizTiming.ApprovedDurationsMs.ToArray());
         foreach (var milliseconds in NativeQuizTiming.ApprovedDurationsMs)
         {
-            Assert.Equal(NativeQuizTimingUpdate.Applied,
-                NativeQuizTiming.TrySet(preferences, milliseconds));
+            // What the slider offers is what the setting's row takes.
+            Assert.True(LearnerSettings.Definitions[LearnerSettings.QuizAdvanceMs]
+                .IsValue(milliseconds.ToString(CultureInfo.InvariantCulture)));
+            preferences.AutoAdvanceDuration = milliseconds;
             Assert.Equal(milliseconds, NewPreferences(storage).AutoAdvanceDuration);
         }
 
         preferences.ResetToDefaults();
         Assert.Equal(2000, NewPreferences(storage).AutoAdvanceDuration);
-    }
-
-    [Theory]
-    [InlineData(int.MinValue)]
-    [InlineData(999)]
-    [InlineData(1001)]
-    [InlineData(5050)]
-    [InlineData(10001)]
-    [InlineData(int.MaxValue)]
-    public void InvalidNativeTiming_DoesNotReplacePersistedDuration(int milliseconds)
-    {
-        var storage = new NativeSliceFixture.ScratchPreferences();
-        var preferences = NewPreferences(storage);
-        Assert.Equal(NativeQuizTimingUpdate.Applied,
-            NativeQuizTiming.TrySet(preferences, 7500));
-
-        Assert.Equal(NativeQuizTimingUpdate.Invalid,
-            NativeQuizTiming.TrySet(preferences, milliseconds));
-        Assert.Equal(7500, NewPreferences(storage).AutoAdvanceDuration);
-    }
-
-    [Fact]
-    public void SharedStorageRejectingApprovedDuration_IsNotReportedAsApplied()
-    {
-        var preferences = NewPreferences(new ReadOnlyPreferences());
-
-        Assert.Equal(NativeQuizTimingUpdate.RequiresSharedPreferenceFix,
-            NativeQuizTiming.TrySet(preferences, 5500));
-        Assert.Equal(2000, preferences.AutoAdvanceDuration);
     }
 
     [Theory]
@@ -460,13 +434,5 @@ public sealed class NativeQuizModalityTests
             new SpeechVoicePreferences(
                 NullLogger<SpeechVoicePreferences>.Instance, storage),
             storage);
-    }
-
-    private sealed class ReadOnlyPreferences : IPreferencesService
-    {
-        public T Get<T>(string key, T defaultValue) => defaultValue;
-        public void Set<T>(string key, T value) { }
-        public void Remove(string key) { }
-        public void Clear() { }
     }
 }

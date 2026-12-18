@@ -286,6 +286,20 @@ public sealed record NativeDashboardState(
     /// resources that the app supports, the current one included. One or none: no switcher.
     /// </summary>
     public ImmutableArray<string> StudyLanguages { get; init; } = [];
+    /// <summary>
+    /// The languages the Study header's switch offers under "Add a language": those the app
+    /// teaches that the learner does not study yet, without their native language.
+    /// </summary>
+    public ImmutableArray<string> AddableLanguages { get; init; } = [];
+    /// <summary>
+    /// With <see cref="IsNewUser"/>: the language being studied has nothing to study yet and
+    /// the learner has content in another, so the start view names it
+    /// (<see cref="NativeStudyStart"/>). Null: the learner has nothing in any language (the welcome).
+    /// </summary>
+    public string? StartLanguage { get; init; }
+    /// <summary>Whether the Study header's switch offers <paramref name="language"/>, to switch to or to add.</summary>
+    public bool OffersLanguage(string language) =>
+        StudyLanguages.Contains(language) || AddableLanguages.Contains(language);
     /// <summary>What today's study changed: null before a load reads it, or when it could not be read.</summary>
     public NativeStudyToday? StudyToday { get; init; }
     /// <summary>The Self study combinations studied in the current language, last used first.</summary>

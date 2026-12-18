@@ -386,7 +386,7 @@ public sealed class NativeProfileSaveTests
 
         internal ProfileCoordinator Coordinator(INativeProfileRemoteStore? remote) =>
             new(Repository, Scope,
-                NullLogger<ProfileCoordinator>.Instance, remote);
+                NullLogger<ProfileCoordinator>.Instance, TestStudySettings.Create(Repository), remote);
 
         internal async Task<UserProfile> GetAsync(string id) =>
             await FindAsync(id) ?? throw new InvalidOperationException($"No row {id}.");

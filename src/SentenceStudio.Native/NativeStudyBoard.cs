@@ -215,6 +215,20 @@ public static class NativeStudyBoard
         => [.. LearnerProfileOptions.StudyLanguages(current, profileLanguages, resourceLanguages)];
 
     /// <summary>
+    /// The languages the Study header's switch offers under "Add a language", in the app's own
+    /// order: those the app teaches, without the ones already in the switch
+    /// (<paramref name="studyLanguages"/>) and the learner's native language.
+    /// </summary>
+    public static ImmutableArray<string> AddableLanguages(
+        IEnumerable<string> studyLanguages, string? nativeLanguage)
+    {
+        var native = LearnerProfileOptions.NormalizeLanguage(nativeLanguage);
+        return [.. LearnerProfileOptions.TargetLanguages.Where(language =>
+            !studyLanguages.Contains(language, StringComparer.OrdinalIgnoreCase)
+            && !string.Equals(language, native, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    /// <summary>
     /// The resource key of a study language's name in the display language ("한국어" in
     /// Korean), or null for a stored name the app does not list, which is then shown as stored.
     /// </summary>
@@ -222,4 +236,33 @@ public static class NativeStudyBoard
         LearnerProfileOptions.LanguageNameKey(language);
 
     private const string SelfStudyPrefix = "ChooseOwn@";
+}
+
+/// <summary>
+/// The Study page's start view (a learner, or a language, with nothing to study yet), as text,
+/// the same on every native head. It offers the starter set and "create your own".
+/// </summary>
+public static class NativeStudyStart
+{
+    public const string AddLanguageKey = "Study_AddLanguage";
+
+    /// <summary>The page title: "Welcome" for a learner with nothing at all, else the Study title.</summary>
+    public static string PageTitleKey(NativeDashboardState state) =>
+        state is { IsNewUser: true, StartLanguage: null } ? "Dashboard_Welcome" : "Nav_Study";
+
+    /// <summary>"Start studying German", or the welcome title for a learner with nothing at all.</summary>
+    public static string Title(NativeDashboardState state, Func<string, string> text) =>
+        state.StartLanguage is { } language
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                text("Dashboard_StartLanguageTitle"), LanguageName(language, text))
+            : text("Dashboard_NewUserTitle");
+
+    public static string Description(NativeDashboardState state, Func<string, string> text) =>
+        state.StartLanguage is { } language
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                text("Dashboard_StartLanguageDescription"), LanguageName(language, text))
+            : text("Dashboard_NewUserDescription");
+
+    private static string LanguageName(string language, Func<string, string> text) =>
+        LearnerProfileOptions.LanguageNameKey(language) is { } key ? text(key) : language;
 }

@@ -255,14 +255,16 @@ internal sealed partial class AppController
 internal sealed partial class AppController
 {
     /// <summary>
-    /// Makes <paramref name="language"/> the learner's target language through the same save as
-    /// the Settings profile page (the server first, then this device), then reloads Study.
+    /// Makes <paramref name="language"/> the learner's target language through the profile save
+    /// (the server first, then this device, which also applies the language's quiz and voice
+    /// settings), then reloads Study. The language is one the header's switch offers: one the
+    /// learner studies, or one under "Add a language".
     /// </summary>
     internal void SwitchStudyLanguage(string language)
     {
         if (_services is null || IsBusy || _dashboard is not { } dashboard
             || string.Equals(Dashboard.TargetLanguage, language, StringComparison.OrdinalIgnoreCase)
-            || !Dashboard.StudyLanguages.Contains(language))
+            || !Dashboard.OffersLanguage(language))
             return;
         var scope = _services.Provider.GetRequiredService<DeviceUserScopeProvider>();
         if (ShellOwner is not { } owner || !scope.TryGetUserProfileId(out var active)
@@ -272,11 +274,13 @@ internal sealed partial class AppController
             return;
         }
         GuidedLaunchErrorKey = null;
+        DashboardStarterErrorKey = null;
         Run(async () =>
         {
             using var profile = new ProfileCoordinator(
                 _services.Provider.GetRequiredService<UserProfileRepository>(), scope,
                 _services.Provider.GetRequiredService<ILogger<ProfileCoordinator>>(),
+                _services.Provider.GetRequiredService<DeviceStudySettings>(),
                 _services.Provider.GetRequiredService<INativeProfileRemoteStore>());
             var saved = await profile.OpenAsync(owner, _lifetime.Token)
                 && profile.SetTargetLanguage(language)

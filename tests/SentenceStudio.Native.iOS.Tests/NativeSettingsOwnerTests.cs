@@ -3,8 +3,11 @@ using System.Reflection;
 using System.Xml.Linq;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Abstractions;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Data;
 using SentenceStudio.Native;
@@ -17,6 +20,12 @@ using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.iOS.Tests;
 
+/// <summary>
+/// The Voice and Quiz page's owner rules, its voices and what it says about a store. The quiz
+/// settings are the learner's rows (docs/settings-by-language.md, "Quiz and voice"): a change
+/// is stored through DeviceStudySettings, off the caller's thread, so a test waits for
+/// <c>WhenStoredAsync</c> before it reads what was stored.
+/// </summary>
 public sealed class NativeSettingsOwnerTests
 {
     private const string OwnerA = "settings-owner-a";
@@ -24,7 +33,7 @@ public sealed class NativeSettingsOwnerTests
 
 #if DEBUG
     [Fact]
-    public async Task ValidatedDebugFixtureReadsAndSavesOnlyLocalPreferences()
+    public async Task ValidatedDebugFixtureReadsLocalPreferencesAndStoresOnlyTheAppearance()
     {
         using var fixture = new SettingsSqlite();
         var preview = NativePreviewFixture.FromAttributes(
@@ -37,7 +46,8 @@ public sealed class NativeSettingsOwnerTests
             SettingsOwnerAccess.FixtureBundleId, () => preview.Owner,
             fixture.Scope, fixture.Preferences, NullLogger.Instance));
 
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        // A preview has no signed-in learner: no settings by language, no voice discovery.
+        using var settings = fixture.CreateLocalSettings();
         var beforeRows = fixture.SqliteChanges();
         Assert.True(settings.Open(preview.Owner));
         Assert.False(settings.State.VoiceLoading);
@@ -52,20 +62,26 @@ public sealed class NativeSettingsOwnerTests
         Assert.Equal(selection, settings.SaveAppearance(selection)?.Selection);
         Assert.Equal(selection.ToToken(), fixture.Preferences.Get(
             ThemeAppearance.PreferenceKey, ""));
+
+        // The quiz settings are a learner's rows: without one the page takes no change.
+        var beforeWrites = fixture.Preferences.WriteCount;
         Assert.True(settings.Edit(draft => draft with {
             AutoplayAudio = false, AutoAdvanceSeconds = 4.5
         }));
+        await settings.WhenStoredAsync();
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        Assert.True(settings.State.Quiz!.AutoplayAudio);
+        Assert.Equal(2, settings.State.Quiz.AutoAdvanceSeconds);
         settings.SaveQuiz();
-        Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
-        Assert.False(settings.State.Quiz!.AutoplayAudio);
-        Assert.Equal(4500d, settings.State.Quiz.AutoAdvanceSeconds * 1000);
+        await settings.WhenStoredAsync();
+        Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
+        Assert.Equal(beforeWrites, fixture.Preferences.WriteCount);
         Assert.Equal(0, fixture.Speech.CallCount);
 
         settings.Close();
-        using var reopened = fixture.CreateSettings(allowVoiceDiscovery: false);
+        using var reopened = fixture.CreateLocalSettings();
         Assert.True(reopened.Open(OwnerA));
-        Assert.False(reopened.State.Quiz!.AutoplayAudio);
-        Assert.Equal(4.5, reopened.State.Quiz.AutoAdvanceSeconds);
+        Assert.True(reopened.State.Quiz!.AutoplayAudio);
         Assert.Equal(selection, ThemeAppearance.Load(
             fixture.Preferences, preview.AppearanceToken,
             preferStoredPreviewAppearance: true).Selection);
@@ -77,36 +93,27 @@ public sealed class NativeSettingsOwnerTests
     }
 
     [Fact]
-    public void LocalOnlySettingsSaveImmediatelyAndAfterVoiceLanguageChange()
+    public void LocalOnlySettingsShowTheDevicesVoiceOfTheChosenLanguageAndAskForNoVoices()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
+        using var settings = fixture.CreateLocalSettings();
         Assert.True(settings.Open(OwnerA));
         Assert.False(settings.State.VoiceLoading);
         Assert.Equal("NativeSettings_VoicesRequireSignIn",
             settings.State.VoiceErrorKey);
-        Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
-
-        settings.SaveQuiz();
-
-        Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
-        Assert.False(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
-        Assert.Equal(0, fixture.Speech.CallCount);
+        var beforeWrites = fixture.Preferences.WriteCount;
 
         Assert.Equal(OwnerA, settings.SelectVoiceLanguage("English"));
         Assert.False(settings.State.VoiceLoading);
         Assert.Equal("NativeSettings_VoicesRequireSignIn",
             settings.State.VoiceErrorKey);
-        var selectedVoice = settings.State.Quiz!.VoiceId;
+        Assert.Equal("English", settings.State.Quiz!.VoiceLanguage);
         Assert.Equal(fixture.Quiz.Read(OwnerA, "English")!.VoiceId,
-            selectedVoice);
+            settings.State.Quiz.VoiceId);
 
-        settings.SaveQuiz();
-
-        Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
-        Assert.Equal(selectedVoice, fixture.Preferences.Get(
+        Assert.Equal(beforeWrites, fixture.Preferences.WriteCount);
+        Assert.Equal(string.Empty, fixture.Preferences.Get(
             SpeechVoicePreferences.GetPreferenceKey("English"), ""));
-        Assert.False(fixture.Quiz.Read(OwnerA, "English")!.AutoPlayAudio);
         Assert.Equal(0, fixture.Speech.CallCount);
     }
 
@@ -234,15 +241,14 @@ public sealed class NativeSettingsOwnerTests
     [InlineData(OwnerB)]
     [InlineData(null)]
     [InlineData(OwnerA)]
-    public void ScopeRevocationClearsDraftBeforeAnyFurtherSettingsAction(
+    public async Task ScopeRevocationClearsDraftBeforeAnyFurtherSettingsAction(
         string? nextOwner)
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
-        Assert.True(settings.Edit(draft => draft with {
-            VoiceId = "unsaved-private-voice", AutoplayAudio = false
-        }));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
+        Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+        await settings.WhenStoredAsync();
+        Assert.False(settings.State.Quiz!.AutoplayAudio);
         var beforeRows = fixture.SqliteChanges();
         var beforeWrites = fixture.Preferences.WriteCount;
         var beforeVersion = settings.ViewVersion;
@@ -255,14 +261,17 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(blocked.IsOpen);
         Assert.True(blocked.OwnerBlocked);
         Assert.Null(blocked.Quiz);
+        Assert.Null(blocked.Overview);
         Assert.Null(blocked.FeedbackKey);
         Assert.False(blocked.VoiceLoading);
         Assert.True(settings.ViewVersion > beforeVersion);
         Assert.False(settings.Edit(draft => draft with { Direction = "Mixed" }));
+        Assert.False(settings.Reset(LearnerSettings.QuizAutoplayWord));
         Assert.Null(settings.SelectVoiceLanguage("French"));
         Assert.Null(settings.SaveAppearance(
             AppearanceSelection.Default.WithMode(ThemeMode.Light)));
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         Assert.Equal(beforeWrites, fixture.Preferences.WriteCount);
         Assert.Equal(beforeRows, fixture.SqliteChanges());
         Assert.Single(notifications);
@@ -272,8 +281,7 @@ public sealed class NativeSettingsOwnerTests
     public async Task OldLanguageAndSameOwnerGenerationCannotPublishLateVoices()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings();
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync();
         var korean = fixture.Speech.Enqueue();
         var oldLoad = settings.LoadVoicesAsync(
             OwnerA, "Korean", CancellationToken.None);
@@ -309,16 +317,18 @@ public sealed class NativeSettingsOwnerTests
     {
         using var fixture = new SettingsSqlite();
         var voiceKey = SpeechVoicePreferences.GetPreferenceKey("Korean");
+        // The voice this device held before voices were the learner's rows.
         fixture.Preferences.Set(voiceKey, "voice-v1");
-        using var settings = fixture.CreateSettings();
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync();
         Assert.True(settings.State.VoiceLoading);
         Assert.Equal("voice-v1", settings.State.Quiz!.VoiceId);
+        Assert.Equal("voice-v1", settings.State.Overview!.Own.Own("Korean", LearnerSettings.Voice));
         var voices = fixture.Speech.Enqueue();
         var pending = settings.LoadVoicesAsync(
             OwnerA, "Korean", CancellationToken.None);
         Assert.Equal(1, fixture.Speech.CallCount);
         Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+        await settings.WhenStoredAsync();
         var appearance = AppearanceSelection.Default.WithMode(ThemeMode.Light);
         Assert.Equal(appearance,
             settings.SaveAppearance(appearance)?.Selection);
@@ -327,6 +337,7 @@ public sealed class NativeSettingsOwnerTests
         var beforeWrites = fixture.Preferences.WriteCount;
 
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
 
         Assert.Equal(beforeWrites, fixture.Preferences.WriteCount);
         Assert.Null(settings.State.FeedbackKey);
@@ -361,8 +372,10 @@ public sealed class NativeSettingsOwnerTests
         Assert.Equal("voice-v2", reopened.State.Quiz!.VoiceId);
         Assert.True(reopened.Edit(draft => draft with { AutoplayAudio = false }));
         reopened.SaveQuiz();
+        await reopened.WhenStoredAsync();
         Assert.Equal("Settings_PreferencesSaved", reopened.State.FeedbackKey);
         Assert.Equal("voice-v2", fixture.Preferences.Get(voiceKey, ""));
+        Assert.Equal("voice-v2", Assert.Single(fixture.Rows(OwnerA, LearnerSettings.Voice)).Value);
         Assert.False(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
 
         reopened.Close();
@@ -379,8 +392,7 @@ public sealed class NativeSettingsOwnerTests
         using var fixture = new SettingsSqlite();
         var voiceKey = SpeechVoicePreferences.GetPreferenceKey("Korean");
         fixture.Preferences.Set(voiceKey, "voice-v1");
-        using var settings = fixture.CreateSettings();
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync();
         var currentVoices = fixture.Speech.Enqueue();
         var firstLoad = settings.LoadVoicesAsync(
             OwnerA, "Korean", CancellationToken.None);
@@ -389,6 +401,7 @@ public sealed class NativeSettingsOwnerTests
         ]);
         await firstLoad.WaitAsync(TimeSpan.FromSeconds(5));
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
         Assert.Equal("voice-v1", fixture.Preferences.Get(voiceKey, ""));
 
@@ -398,6 +411,7 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(settings.State.VoiceLoading);
         var beforeRefreshSave = fixture.Preferences.WriteCount;
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         Assert.Equal(beforeRefreshSave, fixture.Preferences.WriteCount);
         replacement.SetResult([
             new NativeQuizVoice("voice-v2", "New voice", "Korean")
@@ -413,8 +427,7 @@ public sealed class NativeSettingsOwnerTests
     public async Task CloseAndDisposeIgnoreCapturedCallbacksAndVoiceCompletions()
     {
         using var fixture = new SettingsSqlite();
-        var settings = fixture.CreateSettings();
-        Assert.True(settings.Open(OwnerA));
+        var settings = await fixture.OpenSettingsAsync();
         var voices = fixture.Speech.Enqueue();
         var pending = settings.LoadVoicesAsync(
             OwnerA, "Korean", CancellationToken.None);
@@ -443,30 +456,36 @@ public sealed class NativeSettingsOwnerTests
         Assert.Equal(afterDispose, settings.ViewVersion);
         Assert.Equal(0, notifications);
         Assert.Null(settings.State.Quiz);
+        Assert.Empty(fixture.Rows(OwnerB));
     }
 
     // Issue 581: Autoplay Audio was switched off, Save Preferences (the form's last row) was
     // not tapped, and the quiz still autoplayed: it reads the stored preference.
     [Fact]
-    public void AChangedQuizSettingIsStoredWithoutSavePreferences()
+    public async Task AChangedQuizSettingIsStoredWithoutSavePreferences()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
         Assert.True(fixture.Quiz.Read(OwnerA)!.UseAudioPrompt);
 
         Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+        // The switch shows what was asked for while it is stored.
+        Assert.False(settings.State.Quiz!.AutoplayAudio);
+        await settings.WhenStoredAsync();
 
         // What the quiz reads at its next turn (VocabularyQuizPreferences' own key).
         Assert.False(fixture.Preferences.Get("vocab_quiz_autoplay_vocab", true));
         Assert.False(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
         Assert.False(settings.State.Quiz!.AutoplayAudio);
         Assert.Null(settings.State.FeedbackKey);
+        Assert.Equal(LearnerSettings.No,
+            Assert.Single(fixture.Rows(OwnerA, LearnerSettings.QuizAutoplayWord)).Value);
 
         Assert.True(settings.Edit(draft => draft with {
             AudioPrompt = false, Direction = "Mixed", AutoAdvanceSeconds = 4.5
         }));
+        await settings.WhenStoredAsync();
         var stored = fixture.Quiz.Read(OwnerA)!;
         Assert.False(stored.UseAudioPrompt);
         Assert.Equal("Mixed", stored.Direction);
@@ -477,20 +496,20 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(reopened.Open(OwnerA));
         Assert.False(reopened.State.Quiz!.AutoplayAudio);
         Assert.False(reopened.State.Quiz.AudioPrompt);
+        Assert.Empty(fixture.Rows(OwnerB));
     }
 
     // Review of pull request #583: a change is stored while the voices still load, so a store
     // that did not take can be followed by the list replacing the voice. The switch then shows
-    // off while the quiz still reads on, and the failure is the only thing that says so: it
-    // stays until a store succeeds.
+    // the stored row while the quiz still reads the device's value, and the failure is the
+    // only thing that says so: it stays until a store succeeds.
     [Fact]
-    public async Task AChangedQuizSettingThatWasNotStoredStaysSaidWhenTheVoicesArrive()
+    public async Task AChangedQuizSettingThatTheDeviceDidNotTakeStaysSaidWhenTheVoicesArrive()
     {
         using var fixture = new SettingsSqlite();
         var voiceKey = SpeechVoicePreferences.GetPreferenceKey("Korean");
         fixture.Preferences.Set(voiceKey, "voice-v1");
-        using var settings = fixture.CreateSettings();
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync();
         var voices = fixture.Speech.Enqueue();
         var pending = settings.LoadVoicesAsync(
             OwnerA, "Korean", CancellationToken.None);
@@ -498,6 +517,7 @@ public sealed class NativeSettingsOwnerTests
         fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
 
         Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+        await settings.WhenStoredAsync();
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
 
         voices.SetResult([
@@ -511,9 +531,10 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
 
-        // A change that leaves the draft as it was is the retry: it fails again and says so.
+        // A change that leaves the page as it was stores nothing, and the failure stays.
         var seconds = settings.State.Quiz.AutoAdvanceSeconds;
         Assert.True(settings.Edit(draft => draft with { AutoAdvanceSeconds = seconds }));
+        await settings.WhenStoredAsync();
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
         Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
 
@@ -522,37 +543,42 @@ public sealed class NativeSettingsOwnerTests
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
         Assert.False(settings.State.Quiz!.AutoplayAudio);
 
-        // The store works again: the next change stores the draft and the failure goes.
+        // The device takes values again: the next change brings it in step and the failure goes.
         fixture.Preferences.DropKey = null;
-        Assert.True(settings.Edit(draft => draft with { AutoAdvanceSeconds = seconds }));
+        Assert.True(settings.Edit(draft => draft with { AutoAdvanceSeconds = seconds + 1 }));
+        await settings.WhenStoredAsync();
         Assert.Null(settings.State.FeedbackKey);
+        Assert.Null(settings.State.Notice);
         Assert.False(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
         Assert.False(fixture.Preferences.Get("vocab_quiz_autoplay_vocab", true));
     }
 
     [Fact]
-    public void AChangeThatLeavesTheDraftAsItWasWritesNothing()
+    public async Task AChangeThatLeavesThePageAsItWasWritesNothing()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         var seconds = settings.State.Quiz!.AutoAdvanceSeconds;
         var beforeWrites = fixture.Preferences.WriteCount;
+        var beforeRows = fixture.SqliteChanges();
         var version = settings.ViewVersion;
 
         Assert.True(settings.Edit(draft => draft with { AutoAdvanceSeconds = seconds }));
+        await settings.WhenStoredAsync();
 
         Assert.Equal(beforeWrites, fixture.Preferences.WriteCount);
+        Assert.Equal(beforeRows, fixture.SqliteChanges());
         Assert.Equal(version, settings.ViewVersion);
+        Assert.Empty(fixture.Rows(OwnerA));
     }
 
     [Fact]
-    public void TurningTheLastModalityOffRestoresTextAtOnceAndSaysSo()
+    public async Task TurningTheLastModalityOffRestoresTextAtOnceAndSaysSo()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         Assert.True(settings.Edit(draft => draft with { AudioPrompt = false }));
+        await settings.WhenStoredAsync();
         Assert.Null(settings.State.FeedbackKey);
         var version = settings.ViewVersion;
 
@@ -560,16 +586,17 @@ public sealed class NativeSettingsOwnerTests
 
         Assert.Equal("Settings_ModalityRequired", settings.State.FeedbackKey);
         Assert.True(settings.State.Quiz!.TextPrompt);
-        Assert.True(fixture.Quiz.Read(OwnerA)!.UseTextPrompt);
         Assert.NotEqual(version, settings.ViewVersion);
+        await settings.WhenStoredAsync();
+        Assert.True(fixture.Quiz.Read(OwnerA)!.UseTextPrompt);
+        Assert.Empty(fixture.Rows(OwnerA, LearnerSettings.QuizPromptText));
     }
 
     [Fact]
-    public void UnpersistedAppearanceOrQuizPreferenceNeverShowsSavedFeedback()
+    public async Task UnpersistedAppearanceOrQuizPreferenceNeverShowsSavedFeedback()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         fixture.Preferences.DropKey = ThemeAppearance.PreferenceKey;
         Assert.Null(settings.SaveAppearance(
             AppearanceSelection.Default.WithMode(ThemeMode.Light)));
@@ -577,6 +604,7 @@ public sealed class NativeSettingsOwnerTests
         fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
         Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
         Assert.False(settings.State.Quiz!.AutoplayAudio);
         Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
@@ -587,12 +615,11 @@ public sealed class NativeSettingsOwnerTests
     [InlineData("vocab_quiz_hide_choices_until_revealed", "Toggles")]
     [InlineData("vocab_quiz_use_audio_prompt", "Modalities")]
     [InlineData("vocab_quiz_auto_advance_duration", "Save")]
-    public void AFailedStoreIsShownInTheSectionOfTheControlThatChanged(string key, string placeName)
+    public async Task AFailedStoreIsShownInTheSectionOfTheControlThatChanged(string key, string placeName)
     {
         // Issue 615: the page is long, so the failure belongs beside the control the learner is on.
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         fixture.Preferences.DropKey = key;
 
         Assert.True(settings.Edit(draft => key switch
@@ -602,6 +629,7 @@ public sealed class NativeSettingsOwnerTests
             "vocab_quiz_use_audio_prompt" => draft with { AudioPrompt = !draft.AudioPrompt },
             _ => draft with { AutoAdvanceSeconds = draft.AutoAdvanceSeconds == 4 ? 6 : 4 },
         }));
+        await settings.WhenStoredAsync();
 
         var place = Enum.Parse<SettingsFeedbackPlace>(placeName);
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
@@ -610,16 +638,17 @@ public sealed class NativeSettingsOwnerTests
     }
 
     [Fact]
-    public void AFailedSavePreferencesIsShownBesideTheSaveButtonNotAtThePagesTop()
+    public async Task AFailedSavePreferencesIsShownBesideTheSaveButtonNotAtThePagesTop()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
         Assert.True(settings.Edit(draft => draft with { AutoplayAudio = false }));
+        await settings.WhenStoredAsync();
         Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Toggles));
 
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
 
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
         Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Save));
@@ -627,11 +656,10 @@ public sealed class NativeSettingsOwnerTests
     }
 
     [Fact]
-    public void TheRestoredTextPromptAndTheSavedNoticeAreShownWhereTheLearnerActed()
+    public async Task TheRestoredTextPromptAndTheSavedNoticeAreShownWhereTheLearnerActed()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         Assert.True(settings.Edit(draft => draft with {
             TextPrompt = false, AudioPrompt = false, PhotoPrompt = false
         }));
@@ -639,23 +667,24 @@ public sealed class NativeSettingsOwnerTests
         Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Modalities));
 
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
 
         Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
         Assert.True(settings.State.HasFeedbackAt(SettingsFeedbackPlace.Save));
     }
 
     [Fact]
-    public void AFailedStoreIsAlsoSaidOverThePageTop_UntilARetryWorksOrItIsClosed()
+    public async Task AFailedStoreIsAlsoSaidOverThePageTop_UntilARetryWorksOrItIsClosed()
     {
         // Issue 615: at large text sizes the row beside the control can be below the screen's
         // edge, so the failure is also a notice over the top that the page always shows.
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         Assert.Null(settings.State.Notice);
         fixture.Preferences.DropKey = "vocab_quiz_autoplay_vocab";
 
         Assert.True(settings.Edit(draft => draft with { AutoplayAudio = !draft.AutoplayAudio }));
+        await settings.WhenStoredAsync();
         var first = settings.State.Notice;
         Assert.NotNull(first);
         Assert.Equal(NativeMessageKind.Error, first.Kind);
@@ -663,6 +692,7 @@ public sealed class NativeSettingsOwnerTests
 
         // A retry that fails again says it again, as a new notice.
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         var second = settings.State.Notice;
         Assert.NotNull(second);
         Assert.NotEqual(first.Id, second.Id);
@@ -673,23 +703,27 @@ public sealed class NativeSettingsOwnerTests
         Assert.Equal(NativeText.SaveFailed, settings.State.FeedbackKey);
 
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         Assert.NotNull(settings.State.Notice);
+        // Save Preferences copies the learner's settings onto the device again.
         fixture.Preferences.DropKey = null;
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         Assert.Null(settings.State.Notice);
         Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
+        Assert.False(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
     }
 
     [Fact]
-    public void ASwitchFailure_StaysBesideTheSwitches_AfterItsToastIsClosed()
+    public async Task ASwitchFailure_StaysBesideTheSwitches_AfterItsToastIsClosed()
     {
         // Issue 615 review: the toast goes after a few seconds; the switch still shows a value the
-        // store does not hold, so the row beside the switches must still say why.
+        // device does not hold, so the row beside the switches must still say why.
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         fixture.Preferences.DropKey = "vocab_quiz_hide_choices_until_revealed";
         Assert.True(settings.Edit(draft => draft with { HideChoices = !draft.HideChoices }));
+        await settings.WhenStoredAsync();
 
         settings.DismissNotice(settings.State.Notice!.Id);
 
@@ -699,14 +733,14 @@ public sealed class NativeSettingsOwnerTests
     }
 
     [Fact]
-    public void TextOffWithAudioOnStaysOffWhenSettingsIsOpenedAgain()
+    public async Task TextOffWithAudioOnStaysOffWhenSettingsIsOpenedAgain()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         Assert.True(settings.State.Quiz!.AudioPrompt);
         Assert.True(settings.Edit(draft => draft with { TextPrompt = false }));
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
         Assert.False(settings.State.Quiz!.TextPrompt);
         Assert.False(fixture.Quiz.Read(OwnerA)!.UseTextPrompt);
@@ -719,27 +753,29 @@ public sealed class NativeSettingsOwnerTests
     }
 
     [Fact]
-    public void TheRestoredTextPromptIsAlsoSaidOverThePageTop_AndASavedNoticeIsNot()
+    public async Task TheRestoredTextPromptIsAlsoSaidOverThePageTop_AndASavedNoticeIsNot()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         Assert.True(settings.Edit(draft => draft with {
             TextPrompt = false, AudioPrompt = false, PhotoPrompt = false
         }));
 
         Assert.Equal(NativeMessageKind.Warning, settings.State.Notice?.Kind);
         Assert.Equal("Settings_ModalityRequired", settings.State.Notice?.Key);
+        await settings.WhenStoredAsync();
+        // The stores of the other switches leave the reason on screen.
+        Assert.Equal("Settings_ModalityRequired", settings.State.Notice?.Key);
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
         Assert.Null(settings.State.Notice);
     }
 
     [Fact]
-    public void ExistingAllOffSafeguardSavesTextInsteadOfAValuelessPrompt()
+    public async Task ExistingAllOffSafeguardSavesTextInsteadOfAValuelessPrompt()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         Assert.True(settings.Edit(draft => draft with {
             TextPrompt = false, AudioPrompt = false, PhotoPrompt = false
         }));
@@ -748,6 +784,7 @@ public sealed class NativeSettingsOwnerTests
         Assert.Equal("Settings_ModalityRequired", settings.State.FeedbackKey);
         Assert.True(settings.State.Quiz!.TextPrompt);
         settings.SaveQuiz();
+        await settings.WhenStoredAsync();
 
         Assert.Equal("Settings_PreferencesSaved", settings.State.FeedbackKey);
         var saved = fixture.Quiz.Read(OwnerA)!;
@@ -757,29 +794,28 @@ public sealed class NativeSettingsOwnerTests
     }
 
     [Fact]
-    public void SameOwnerRepublishDuringSaveStopsFurtherPreferenceWrites()
+    public async Task SameOwnerRepublishDuringAStoreStopsFurtherStores()
     {
         using var fixture = new SettingsSqlite();
-        using var settings = fixture.CreateSettings(allowVoiceDiscovery: false);
-        Assert.True(settings.Open(OwnerA));
+        using var settings = await fixture.OpenSettingsAsync(allowVoiceDiscovery: false);
         var beforeWrites = fixture.Preferences.WriteCount;
         fixture.Preferences.AfterWrite = key =>
         {
-            if (key == "vocab_quiz_auto_advance_duration")
+            if (key == "vocab_quiz_display_direction")
                 fixture.Scope.SetActiveUser(OwnerA);
         };
-        // The change is the save now (issue 581): the republish arrives during it.
+        // The change is the store (issue 581): the republish arrives during its first setting.
         Assert.True(settings.Edit(draft => draft with {
-            AutoAdvanceSeconds = 4, AutoplayAudio = false
+            Direction = "Mixed", AutoplayAudio = false
         }));
-
-        settings.SaveQuiz();
+        await settings.WhenStoredAsync();
 
         Assert.True(settings.State.OwnerBlocked);
         Assert.Null(settings.State.Quiz);
         Assert.Null(settings.State.FeedbackKey);
         Assert.Equal(beforeWrites + 1, fixture.Preferences.WriteCount);
-        Assert.True(fixture.Quiz.Read(OwnerA)!.AutoPlayAudio);
+        Assert.True(fixture.Preferences.Get("vocab_quiz_autoplay_vocab", true));
+        Assert.Empty(fixture.Rows(OwnerA, LearnerSettings.QuizAutoplayWord));
     }
 
     [Theory]
@@ -812,41 +848,80 @@ public sealed class NativeSettingsOwnerTests
     {
         private readonly SqliteConnection _connection =
             new("Data Source=:memory:");
-        private readonly DbContextOptions<ApplicationDbContext> _options;
+        private readonly ServiceProvider _services;
+        private LanguageSettingsCoordinator? _language;
 
         internal SettingsSqlite()
         {
             _connection.Open();
-            _options = new DbContextOptionsBuilder<ApplicationDbContext>()
-                .UseSqlite(_connection).Options;
-            using (var db = new ApplicationDbContext(_options))
+            var services = new ServiceCollection();
+            services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connection));
+            services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+            services.AddSingleton(Scope);
+            services.AddSingleton<IPreferencesService>(Preferences);
+            services.AddSingleton<INativeQuizSpeechSource>(Speech);
+            services.AddSingleton<UserProfileRepository>();
+            services.AddSingleton<SpeechVoicePreferences>();
+            services.AddSingleton<VocabularyQuizPreferences>();
+            services.AddSingleton<DeviceStudySettings>();
+            services.AddSingleton<NativeQuizSettings>();
+            _services = services.BuildServiceProvider();
+            using (var scope = _services.CreateScope())
             {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
                 db.Database.EnsureCreated();
+                // Owner A studies two languages, so Settings opens on All languages.
                 db.UserProfiles.AddRange(
-                    new UserProfile { Id = OwnerA, Name = "Owned A" },
-                    new UserProfile { Id = OwnerB, Name = "Owned B" });
+                    new UserProfile
+                    {
+                        Id = OwnerA, Name = "Owned A", NativeLanguage = "English",
+                        TargetLanguage = "Korean", TargetLanguages = "Korean,Spanish",
+                    },
+                    new UserProfile
+                    {
+                        Id = OwnerB, Name = "Owned B", NativeLanguage = "English", TargetLanguage = "Korean",
+                    });
                 db.SaveChanges();
             }
             Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerA);
             Scope.SetActiveUser(OwnerA);
-            var voices = new SpeechVoicePreferences(
-                NullLogger<SpeechVoicePreferences>.Instance, Preferences);
-            var quiz = new VocabularyQuizPreferences(
-                NullLogger<VocabularyQuizPreferences>.Instance,
-                voices, Preferences);
-            Quiz = new NativeQuizSettings(Scope, Preferences, quiz, voices, Speech);
         }
 
         internal DeviceUserScopeProvider Scope { get; } = new();
         internal MemoryPreferences Preferences { get; } = new();
         internal HeldVoices Speech { get; } = new();
-        internal NativeQuizSettings Quiz { get; }
+        internal NativeQuizSettings Quiz => _services.GetRequiredService<NativeQuizSettings>();
+
+        /// <summary>The Settings list's coordinator, whose scope and rows the page shows.</summary>
+        internal LanguageSettingsCoordinator Language => _language ??= new LanguageSettingsCoordinator(
+            _services.GetRequiredService<UserProfileRepository>(), Scope,
+            NullLogger<LanguageSettingsCoordinator>.Instance,
+            _services.GetRequiredService<DeviceStudySettings>());
 
         internal SettingsCoordinator CreateSettings(
             bool allowVoiceDiscovery = true) =>
             new(Scope, Preferences, Quiz,
                 NullLogger<SettingsCoordinator>.Instance,
-                allowVoiceDiscovery);
+                Language, allowVoiceDiscovery);
+
+        /// <summary>A Debug preview's page: no signed-in learner, so no settings by language.</summary>
+        internal SettingsCoordinator CreateLocalSettings() =>
+            new(Scope, Preferences, Quiz,
+                NullLogger<SettingsCoordinator>.Instance,
+                languageSettings: null, allowVoiceDiscovery: false);
+
+        /// <summary>
+        /// Owner A signed in (their settings applied to the device), Settings opened, then the
+        /// Voice and Quiz page.
+        /// </summary>
+        internal async Task<SettingsCoordinator> OpenSettingsAsync(bool allowVoiceDiscovery = true)
+        {
+            Assert.True(await _services.GetRequiredService<DeviceStudySettings>().ApplyAsync(OwnerA));
+            Assert.True(await Language.OpenAsync(OwnerA));
+            var settings = CreateSettings(allowVoiceDiscovery);
+            Assert.True(settings.Open(OwnerA));
+            return settings;
+        }
 
         internal long SqliteChanges()
         {
@@ -857,12 +932,27 @@ public sealed class NativeSettingsOwnerTests
 
         internal string[] ProfileNames()
         {
-            using var db = new ApplicationDbContext(_options);
-            return db.UserProfiles.AsNoTracking().OrderBy(row => row.Name)
+            using var scope = _services.CreateScope();
+            return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .UserProfiles.AsNoTracking().OrderBy(row => row.Name)
                 .Select(row => row.Name!).ToArray();
         }
 
-        public void Dispose() => _connection.Dispose();
+        internal LearnerSetting[] Rows(string owner, string? name = null)
+        {
+            using var scope = _services.CreateScope();
+            return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .LearnerSettings.AsNoTracking()
+                .Where(row => row.UserProfileId == owner && (name == null || row.Name == name))
+                .ToArray();
+        }
+
+        public void Dispose()
+        {
+            _language?.Dispose();
+            _services.Dispose();
+            _connection.Dispose();
+        }
     }
 
     private sealed class MemoryPreferences : IPreferencesService

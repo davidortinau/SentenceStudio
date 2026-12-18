@@ -29,8 +29,13 @@ public sealed class OwnerBoundNativeSyncReadiness(
     IHttpClientFactory clients,
     ILogger<OwnerBoundNativeSyncReadiness> logger,
     NativeSyncDownloads downloads,
-    NativeServerReachability? reachability = null) : INativeSyncReadiness
+    NativeServerReachability? reachability = null,
+    DeviceStudySettings? studySettings = null) : INativeSyncReadiness
 {
+    private readonly object _appliedGate = new();
+    private string? _appliedOwner;
+    private long _appliedGeneration;
+
     /// <inheritdoc />
     public long SyncGeneration => downloads.Generation;
 
@@ -106,9 +111,10 @@ public sealed class OwnerBoundNativeSyncReadiness(
             var authenticatedAfterProbe =
                 await GetAuthenticatedTokenAsync(userId, cancellationToken) is not null;
             cancellationToken.ThrowIfCancellationRequested();
-            return authenticatedAfterProbe
-                ? NativeSyncOutcome.Confirmed
-                : NativeSyncOutcome.Unconfirmed;
+            if (!authenticatedAfterProbe)
+                return NativeSyncOutcome.Unconfirmed;
+            await ApplyStudySettingsAsync(userId, cancellationToken);
+            return NativeSyncOutcome.Confirmed;
         }
         catch (Exception ex) when (ex is not OperationCanceledException
             || !cancellationToken.IsCancellationRequested)
@@ -119,6 +125,30 @@ public sealed class OwnerBoundNativeSyncReadiness(
             logger.LogWarning("Native sync readiness remains unconfirmed ({FailureType}).",
                 ex.GetType().Name);
             return NativeSyncOutcome.Unconfirmed;
+        }
+    }
+
+    /// <summary>
+    /// The rows a sync brought down may be the learner's quiz and voice settings, or the
+    /// language being studied: the device's preferences follow them. Once per download, and
+    /// once for an owner this has not applied yet; a sync that brought nothing changes nothing.
+    /// </summary>
+    private async Task ApplyStudySettingsAsync(string owner, CancellationToken cancellationToken)
+    {
+        if (studySettings is null)
+            return;
+        var generation = downloads.Generation;
+        lock (_appliedGate)
+        {
+            if (_appliedOwner == owner && _appliedGeneration == generation)
+                return;
+        }
+        if (!await studySettings.ApplyLoggedAsync(owner, logger, cancellationToken))
+            return;
+        lock (_appliedGate)
+        {
+            _appliedOwner = owner;
+            _appliedGeneration = generation;
         }
     }
 

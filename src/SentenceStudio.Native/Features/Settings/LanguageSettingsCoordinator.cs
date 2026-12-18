@@ -42,15 +42,20 @@ internal enum LanguageSettingsPhase { Closed, Loading, Ready, LoadError }
 
 /// <summary>
 /// What Settings by language shows. <paramref name="Scope"/> is the study language being edited;
-/// null is All languages. <paramref name="ErrorSetting"/> names the setting whose change was not
-/// stored, so a head draws <paramref name="ErrorKey"/> beside its control.
-/// <paramref name="SavingAtServer"/> names the setting whose change is at the server now, which
-/// can take seconds, so a head says it is saving; a row on the device is stored at once.
+/// null is All languages. <paramref name="IsSaving"/>: a change to a setting of the Settings
+/// list (session length, app language, a level) is being stored. <paramref name="ErrorSetting"/>
+/// names the setting whose change was not stored, so a head draws <paramref name="ErrorKey"/>
+/// beside its control. <paramref name="SavingAtServer"/> names the setting whose change is at
+/// the server now, which can take seconds, so a head says it is saving; a row on the device is
+/// stored at once.
 /// </summary>
 internal sealed record LanguageSettingsState(
     LanguageSettingsPhase Phase, LearnerSettingsOverview? Overview, string? Scope,
     bool IsSaving, string? ErrorKey, string? ErrorSetting, string? SavingAtServer = null)
 {
+    /// <summary>A quiz setting or a voice (the Voice and Quiz page) is being stored on the device.</summary>
+    internal bool IsSavingQuiz { get; init; }
+
     internal static LanguageSettingsState Closed { get; } =
         new(LanguageSettingsPhase.Closed, null, null, false, null, null);
 }
@@ -59,15 +64,21 @@ internal sealed record LanguageSettingsState(
 /// The outcome of one change. <paramref name="AppLanguageMoved"/>: the app's language now is
 /// another than before the change, so the head applies it at once.
 /// </summary>
-internal readonly record struct LanguageSettingsSaveResult(bool Saved, bool AppLanguageMoved);
+internal readonly record struct LanguageSettingsSaveResult(bool Saved, bool AppLanguageMoved)
+{
+    /// <summary>Nothing was stored because the value asked for is the one already shown.</summary>
+    internal bool AlreadyShown { get; init; }
+}
 
 /// <summary>
 /// Settings by language on the native heads (docs/settings-by-language.md): the scope the
 /// learner is looking at and one write per change, with the rules of the web Settings card
 /// (<see cref="LearnerSettingsOverview"/>). A language's own value is a row on the device that
-/// syncs. The value for all languages is a profile column, and native profile sync is
-/// download-only, so it goes to the owner-checked profile API first and is kept on the device
-/// only once the server accepted it.
+/// syncs. The value for all languages of session length and app language is a profile column,
+/// and native profile sync is download-only, so it goes to the owner-checked profile API first
+/// and is kept on the device only once the server accepted it. A quiz setting and a voice are
+/// rows whatever the scope, written through <see cref="DeviceStudySettings"/>, which also
+/// copies what is in effect onto the device's preferences.
 /// </summary>
 internal sealed class LanguageSettingsCoordinator : IDisposable
 {
@@ -81,6 +92,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
     private readonly UserProfileRepository _repository;
     private readonly DeviceUserScopeProvider _userScope;
     private readonly INativeProfileRemoteStore _remote;
+    private readonly DeviceStudySettings _studySettings;
     private readonly ILogger<LanguageSettingsCoordinator> _logger;
     private string? _owner;
     private DeviceUserScopeProvider.ScopeStamp _stamp;
@@ -101,11 +113,13 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
 
     internal LanguageSettingsCoordinator(
         UserProfileRepository repository, DeviceUserScopeProvider userScope,
-        ILogger<LanguageSettingsCoordinator> logger, INativeProfileRemoteStore? remote = null)
+        ILogger<LanguageSettingsCoordinator> logger, DeviceStudySettings studySettings,
+        INativeProfileRemoteStore? remote = null)
     {
         _repository = repository;
         _userScope = userScope;
         _logger = logger;
+        _studySettings = studySettings;
         _remote = remote ?? new UnavailableNativeProfileRemoteStore();
     }
 
@@ -127,10 +141,14 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
             lock (_gate)
             {
                 revoked = RevokeIfStaleLocked();
-                state = new(_phase, _overview, _scope, _inflight is not null, _errorKey, _errorSetting,
+                var onDevice = _inflight is { } stored && IsDeviceSetting(stored.Name);
+                state = new(_phase, _overview, _scope, _inflight is not null && !onDevice, _errorKey, _errorSetting,
                     _inflight is { } change && _inflightOverview is { } before && !IsOwnRow(before, change)
                         ? change.Name
-                        : null);
+                        : null)
+                {
+                    IsSavingQuiz = onDevice,
+                };
             }
             if (revoked)
                 Changed?.Invoke();
@@ -291,10 +309,46 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
         string choice, CancellationToken cancellationToken = default) =>
         SaveAsync(new(null, LearnerSettings.DisplayLanguage, choice, Reset: false), cancellationToken);
 
+    /// <summary>
+    /// A quiz setting (<see cref="LearnerSettings.QuizNames"/>) as its row stores it, for the
+    /// scope's language or for all languages.
+    /// </summary>
+    internal Task<LanguageSettingsSaveResult> SetQuizAsync(
+        string name, string value, CancellationToken cancellationToken = default) =>
+        LearnerSettings.QuizNames.Contains(name)
+            ? SaveAsync(new(null, name, value, Reset: false), cancellationToken)
+            : Task.FromResult(default(LanguageSettingsSaveResult));
+
+    /// <summary>
+    /// The speech voice of <paramref name="language"/>, whatever the scope: a voice belongs to
+    /// one language. Null or empty goes back to the language's default voice.
+    /// </summary>
+    internal Task<LanguageSettingsSaveResult> SetVoiceAsync(
+        string language, string? voiceId, CancellationToken cancellationToken = default) =>
+        SaveAsync(new(LearnerProfileOptions.NormalizeLanguage(language), LearnerSettings.Voice,
+            string.IsNullOrEmpty(voiceId) ? null : voiceId, Reset: false), cancellationToken);
+
     /// <summary>"Reset to All languages": takes the scope language's own value away.</summary>
     internal Task<LanguageSettingsSaveResult> ResetAsync(
         string name, CancellationToken cancellationToken = default) =>
         SaveAsync(new(null, name, null, Reset: true), cancellationToken);
+
+    /// <summary>
+    /// Copies the owner's quiz and voice settings onto the device's preferences again (Save
+    /// Preferences on the Voice and Quiz page). False when they were not, with the reason logged.
+    /// </summary>
+    internal async Task<bool> ApplyToDeviceAsync(CancellationToken cancellationToken = default)
+    {
+        string owner;
+        lock (_gate)
+        {
+            if (RevokeIfStaleLocked() || !IsCurrentLocked() || _phase != LanguageSettingsPhase.Ready)
+                return false;
+            owner = _owner!;
+        }
+        // Off the caller's thread: the device database answers synchronously.
+        return await Task.Run(() => _studySettings.ApplyLoggedAsync(owner, _logger, cancellationToken), cancellationToken);
+    }
 
     /// <summary>
     /// One change at a time. The same change asked again while it is being stored (a double
@@ -307,6 +361,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
         Task<LanguageSettingsSaveResult>? running = null;
         Change? change = null;
         LearnerSettingsOverview? overview = null;
+        var alreadyShown = false;
         var owner = string.Empty;
         DeviceUserScopeProvider.ScopeStamp stamp = default;
         bool changed;
@@ -315,12 +370,14 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
             changed = RevokeIfStaleLocked();
             if (!changed && _phase == LanguageSettingsPhase.Ready && _overview is not null && IsCurrentLocked())
             {
-                change = request with { Scope = _scope };
+                // A voice names its language; every other change is for the scope shown.
+                change = request.Name == LearnerSettings.Voice ? request : request with { Scope = _scope };
                 if (ShowsAlready(_overview, change))
                 {
                     // A menu reports a tap on its checked choice too. Storing it would give the
                     // language a value of its own that the learner did not ask for.
                     change = null;
+                    alreadyShown = true;
                 }
                 else if (_inflight is not null)
                 {
@@ -351,7 +408,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
         if (running is not null)
             return await running;
         if (change is null || flight is null || overview is null)
-            return default;
+            return new(false, false) { AlreadyShown = alreadyShown };
 
         var result = default(LanguageSettingsSaveResult);
         try
@@ -387,8 +444,13 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
             if (!IsAllowed(overview, change))
                 _logger.LogWarning("A per-language setting was not saved: {Setting} does not take that value here.",
                     change.Name);
-            else if (IsOwnRow(overview, change))
+            else if (IsDeviceSetting(change.Name))
                 // Off the caller's thread: the device database answers synchronously.
+                saved = await Task.Run(() => change.Name == LearnerSettings.Voice
+                    ? _studySettings.SetVoiceAsync(owner, change.Scope!, change.Value, cancellationToken)
+                    : _studySettings.SetAsync(owner, change.Scope, change.Name, change.Value, cancellationToken),
+                    cancellationToken);
+            else if (IsOwnRow(overview, change))
                 saved = await Task.Run(() => _repository.SetLanguageSettingAsync(
                     owner, change.Scope, change.Name, change.Value, cancellationToken), cancellationToken);
             else
@@ -434,13 +496,17 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
     }
 
     /// <summary>
-    /// The change is a language's own row on the device. Otherwise it is the value for all
-    /// languages, a profile column, which goes to the server first.
+    /// The change is a row on the device. Otherwise it is the value for all languages of a
+    /// setting the profile holds, which goes to the server first.
     /// </summary>
     private static bool IsOwnRow(LearnerSettingsOverview overview, Change change) =>
         change.Reset || overview.WritesOwn(change.Scope, change.Name)
         || !LearnerSettings.Definitions.TryGetValue(change.Name, out var definition)
-        || definition.AllLanguages == LearnerSettingAllLanguages.None;
+        || definition.AllLanguages != LearnerSettingAllLanguages.ProfileColumn;
+
+    /// <summary>A quiz setting or a voice: the device's preferences hold what is in effect.</summary>
+    private static bool IsDeviceSetting(string name) =>
+        name == LearnerSettings.Voice || LearnerSettings.QuizNames.Contains(name);
 
     /// <summary>What a head's controls can ask for; anything else is refused before a write.</summary>
     private static bool IsAllowed(LearnerSettingsOverview overview, Change change)
@@ -469,9 +535,11 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
                 LearnerSettings.ParseMinutes(change.Value) == (shown?.SessionMinutes ?? overview.ProfileSessionMinutes),
             LearnerSettings.DisplayLanguage =>
                 string.Equals(change.Value, shown?.DisplayLanguage ?? overview.AllLanguagesDisplayChoice, StringComparison.Ordinal),
-            LearnerSettings.CurrentLevel or LearnerSettings.GoalLevel =>
+            LearnerSettings.CurrentLevel or LearnerSettings.GoalLevel or LearnerSettings.Voice =>
                 change.Scope is not null
                 && string.Equals(change.Value, overview.Own.Own(change.Scope, change.Name), StringComparison.Ordinal),
+            _ when LearnerSettings.QuizNames.Contains(change.Name) =>
+                string.Equals(change.Value, overview.Own.InEffect(change.Scope, change.Name).Value, StringComparison.Ordinal),
             _ => false,
         };
     }

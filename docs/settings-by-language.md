@@ -405,7 +405,7 @@ Sam reads and writes the same values, for the language being studied, by the sig
 The shared Razor UI (`src/SentenceStudio.UI`), which the web app and the MAUI apps run. Its
 Settings page is one page of cards: Appearance, then **Languages**, then **Quiz**, then the rest.
 
-**The Languages card.** `Shared/LanguageStudySettings.razor` (title `Settings_Languages`) holds
+**The Languages card.** `Shared/LanguageStudySettings.razor` (title `Settings_LanguagesSection`) holds
 the page's one Language control, the settings of step 2 and the voice.
 
 - The Language control is a select labelled "Language": "All languages", then each study
@@ -424,7 +424,7 @@ the page's one Language control, the settings of step 2 and the voice.
   already shown stores nothing. A choice that was refused or failed shows the page's error
   toast and the picker goes back to the voice in use.
 
-**The Quiz card.** `Shared/LanguageQuizSettings.razor` (title `Settings_Quiz`) holds the quiz
+**The Quiz card.** `Shared/LanguageQuizSettings.razor` (title `Settings_QuizSection`) holds the quiz
 settings only and follows the Languages card's Language control, saying under its title which
 language it is on. It shows the learner's rows for that language (`GetLanguageSettingsAsync`,
 `LearnerQuizSettings.Resolve`), not the device's preferences.

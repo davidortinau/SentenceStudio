@@ -86,7 +86,7 @@ public sealed class NativeAccountSettingsContractTests
     public void SettingsBack_ClosesOnlyThePage_SoTheSavedNoticeStays()
     {
         var controller = Source("App/AppController.cs");
-        var close = SourceSlice.Between(controller, "internal void CloseSettingsPage()", "internal void SelectVoiceLanguage(");
+        var close = SourceSlice.Between(controller, "internal void CloseSettingsPage()", "internal void EditQuiz(");
         Assert.Contains("CloseSettingsPages(force: false);", close);
         Assert.Contains("SettingsPage = null;", close);
         Assert.DoesNotContain("CloseSettings();", close);
@@ -166,9 +166,11 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("TintLight = AppColors.SwitchTrack.Light,", SourceSlice.Between(signIn, "{", "Changed ="));
         var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
         // A menu's value is text on the surface, so it takes the readable primary; a switch's tint is a fill.
-        foreach (var start in new[] { "new Picker(\"native.settings.quiz.voice-language\")",
-            "new Picker(\"native.settings.quiz.voice\")" })
-            Assert.Contains("TintLight = AppColors.PrimaryText.Light,", SourceSlice.Between(SourceSlice.From(quiz, start), "{", "Changed ="));
+        // The menus are the Language row of the Languages and Quiz pages, and a voice.
+        var languages = Source("Views/Settings/LanguageSettingsSections.cs");
+        foreach (var start in new[] { "new Picker(pickerId)",
+            "new Picker(NativeLanguageVoicesAccess.Voice(row.Language))" })
+            Assert.Contains("TintLight = AppColors.PrimaryText.Light,", SourceSlice.Between(SourceSlice.From(languages, start), "{", "Changed ="));
         // A switch's on-track is a fill, but the fill primary of dark Sketchy and Flatly is nearly the dark
         // card, so an on switch looked fainter than an off one: it takes the readable primary in dark mode.
         var switchSlice = SourceSlice.Between(SourceSlice.From(quiz, "private Toggle Switch("), "{", "Changed =");
@@ -268,7 +270,7 @@ public sealed class NativeAccountSettingsContractTests
             < quiz.IndexOf("native.settings.quiz.direction.help", StringComparison.Ordinal));
         // The switches' failure stays on the page after the toast has gone (review of 309439db):
         // drawn after the last of them, Hide Choices, before the modalities section.
-        var toggles = SourceSlice.Between(quiz, "Switch(\"hide-choices\"",
+        var toggles = SourceSlice.Between(quiz, "Switch(LearnerSettings.QuizChoicesHidden",
             "\"native.settings.quiz.section.modalities\"");
         Assert.Contains("state.HasFeedbackAt(SettingsFeedbackPlace.Toggles)", toggles);
     }

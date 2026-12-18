@@ -1,8 +1,13 @@
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Contracts.Theme;
 using System.Collections.Immutable;
 
 namespace SentenceStudio.Native.Features.Settings;
 
+/// <summary>
+/// What the Voice and Quiz page shows: the quiz settings in effect for the scope the learner is
+/// looking at, and the voice of one language with the voices offered for it.
+/// </summary>
 internal sealed record QuizSettingsDraft(
     string Direction,
     bool AutoplayAudio,
@@ -36,17 +41,24 @@ internal sealed record QuizSettingsDraft(
             HideReferenceTranslations = state.HideReferenceTranslationsUntilTapped
         };
 
-    internal NativeQuizSettingsState ToState() =>
-        new(Direction, AutoplayAudio, ShowMnemonics, TextPrompt,
-            AudioPrompt, PhotoPrompt,
-            (int)Math.Round(AutoAdvanceSeconds * 1000),
-            VoiceLanguage, VoiceId)
+    /// <summary>The page for the quiz settings in effect and one language's voice.</summary>
+    internal static QuizSettingsDraft From(
+        LearnerQuizSettings quiz, string voiceLanguage, string voiceId,
+        ImmutableArray<NativeQuizVoiceOption> voiceOptions) =>
+        new(quiz.Direction, quiz.AutoplayWord, quiz.ShowMnemonic,
+            quiz.PromptText, quiz.PromptAudio, quiz.PromptPhoto,
+            quiz.AdvanceMs / 1000d, voiceLanguage, voiceId, voiceOptions)
         {
-            VoiceOptions = VoiceOptions,
-            HideChoicesUntilRevealed = HideChoices,
-            HideChoicesRevealDelayMs = HideChoicesRevealDelayMs,
-            HideReferenceTranslationsUntilTapped = HideReferenceTranslations
+            HideChoices = quiz.ChoicesHidden,
+            HideChoicesRevealDelayMs = quiz.ChoicesRevealMs,
+            HideReferenceTranslations = quiz.ReferenceTranslationsHidden
         };
+
+    /// <summary>The quiz settings the page shows, as rows store them.</summary>
+    internal LearnerQuizSettings ToQuiz() =>
+        new(Direction, AutoplayAudio, ShowMnemonics, (int)Math.Round(AutoAdvanceSeconds * 1000),
+            TextPrompt, AudioPrompt, PhotoPrompt,
+            HideChoices, HideChoicesRevealDelayMs, HideReferenceTranslations);
 
     internal QuizSettingsDraft WithValidModalities() =>
         TextPrompt || AudioPrompt || PhotoPrompt

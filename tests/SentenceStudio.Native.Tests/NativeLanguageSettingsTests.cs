@@ -440,7 +440,7 @@ public sealed class NativeLanguageSettingsTests
         using var fixture = await Fixture.CreateAsync(studied: "Korean", alsoStudied: "Spanish");
         var remote = new FakeRemote();
         using var profile = new ProfileCoordinator(fixture.Repository, fixture.Scope,
-            NullLogger<ProfileCoordinator>.Instance, remote);
+            NullLogger<ProfileCoordinator>.Instance, TestStudySettings.Create(fixture.Repository), remote);
         using var settings = fixture.Coordinator(remote);
         Assert.True(await profile.OpenAsync(OwnerA));
         Assert.True(await settings.OpenAsync(OwnerA));
@@ -468,7 +468,7 @@ public sealed class NativeLanguageSettingsTests
         await fixture.ClearChoicesAsync(OwnerA);
         var remote = new FakeRemote();
         using var profile = new ProfileCoordinator(fixture.Repository, fixture.Scope,
-            NullLogger<ProfileCoordinator>.Instance, remote);
+            NullLogger<ProfileCoordinator>.Instance, TestStudySettings.Create(fixture.Repository), remote);
         using var settings = fixture.Coordinator(remote);
         Assert.True(await profile.OpenAsync(OwnerA));
         Assert.True(await settings.OpenAsync(OwnerA));
@@ -635,7 +635,8 @@ public sealed class NativeLanguageSettingsTests
         }
 
         internal LanguageSettingsCoordinator Coordinator(INativeProfileRemoteStore? remote) =>
-            new(Repository, Scope, NullLogger<LanguageSettingsCoordinator>.Instance, remote);
+            new(Repository, Scope, NullLogger<LanguageSettingsCoordinator>.Instance,
+                TestStudySettings.Create(Repository), remote);
 
         internal async Task<UserProfile> GetAsync(string id)
         {
