@@ -5,8 +5,9 @@
 # Ailoha files are where it looks.
 #
 #   scripts/session-sim.sh up [--api URL]
-#       Boots the simulator (making it the first time, with accessibility on), builds the app
-#       with the Ailoha agent against the API, installs and launches it, and prints
+#       Boots the simulator (making it the first time, with accessibility on) at the default
+#       text size, builds the app with the Ailoha agent against the API, installs and
+#       launches it, and prints
 #       UDID=<simulator> and AILOHA_AGENT_PORT=<the app's agent>. The API is this worktree's
 #       session stack (scripts/session-stack.sh up) unless --api names another. The app starts
 #       signed out and empty every time: an earlier run's app and the simulator's keychain are
@@ -143,6 +144,11 @@ up() {
   UDID="$(udid)"
   [ -n "$UDID" ] || UDID="$(make)" || exit 1
   boot
+  # The text size the simulator came with can be any (the session image's was the largest
+  # accessibility size): start at the iOS default, so screenshots show the app as it normally
+  # looks. `xcrun simctl ui "$UDID" content_size <size>` sets another for a check that needs it.
+  xcrun simctl ui "$UDID" content_size large >/dev/null 2>&1 \
+    || stop "the text size of \"$NAME\" could not be set to the default."
 
   # The shim is made again each time: one linked against an older agent than the published
   # one starts an app that spins without ever drawing.

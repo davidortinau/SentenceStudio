@@ -102,7 +102,9 @@ public sealed class VocabularyExampleSentencesTests
         browser.ChangeDraft(nameof(NativeVocabularyEditDraft.NativeTerm), "bottle");
         await browser.SaveAsync();
         Assert.False(browser.IsFormOpen);
-        Assert.Equal("VocabWordEdit_UpdatedSuccess", browser.ListState.Feedback);
+        // Issue 846: a saved word is a toast, not a row above the list.
+        Assert.Equal("VocabWordEdit_UpdatedSuccess", SaveToastProbe.Toast(browser.ListState)?.Key);
+        Assert.Null(browser.ListState.Feedback);
     }
 
     [Fact]

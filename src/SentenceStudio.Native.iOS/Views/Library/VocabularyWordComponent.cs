@@ -28,6 +28,12 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
 
     private static readonly SpeechRegister[] Registers = Enum.GetValues<SpeechRegister>();
 
+    // Issue 846: beside the Vocabulary list (a regular width, not over the import results, not
+    // from the duplicate page) the editor stays on the saved word; elsewhere Save returns as before.
+    private Task Save(AppVocabularyBrowser browser) =>
+        browser.SaveAsync(keepEditorOpen: SplitLayout.VocabularyEditorStaysAfterSave(
+            controller.IsRegularWidth, controller.ImportContent is not null, browser.WordFromDuplicates));
+
     // ByteImage keeps its picture while it is given the same array.
     private byte[]? _photoBytes;
 
@@ -85,7 +91,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
             {
                 Title = text(state.Creating ? "Common_Add" : "Common_Save"),
                 IsEnabled = state.CanSave,
-                Action = () => controller.RunVocabulary(browser.SaveAsync),
+                Action = () => controller.RunVocabulary(() => Save(browser)),
             });
             toolbar.AddRange(actions.Select((action, index) =>
                 new ToolbarItem($"{ScreenId}.action.{index}")
@@ -119,7 +125,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
                 Title = text("Common_Save"),
                 Symbol = "checkmark.circle",
                 IsEnabled = state.CanSave,
-                Action = () => controller.RunVocabulary(browser.SaveAsync),
+                Action = () => controller.RunVocabulary(() => Save(browser)),
             });
             notices.Add(new ActionButton(Prefix + ".unsaved.discard")
             {

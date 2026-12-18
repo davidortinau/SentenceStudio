@@ -17,7 +17,8 @@ internal sealed record VocabularyBrowserList(
     string SheetSortField = "added", bool SheetSortDescending = true,
     bool FilterPanelHidden = false,
     int RowLimit = int.MaxValue,
-    bool Selecting = false, IReadOnlySet<string>? SelectedIds = null, bool Marking = false)
+    bool Selecting = false, IReadOnlySet<string>? SelectedIds = null, bool Marking = false,
+    NativeMessage? Toast = null)
 {
     private static readonly IReadOnlySet<string> NoSelection = new HashSet<string>();
 
@@ -170,6 +171,8 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
     private string? _editErrorKey;
     private string? _feedback;
     private bool _feedbackWarning;
+    /// <summary>A save's success, shown as a toast over the list (source Toast.ShowSuccess), not a list row.</summary>
+    private NativeMessage? _toast;
     private string _sortField = "added";
     private bool _sortDescending = true;
     private bool _listMode;
@@ -292,7 +295,8 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
                 SheetSortDescending: _sheetSort?.Descending ?? _sortDescending,
                 FilterPanelHidden: _filterPanelHidden,
                 RowLimit: _rowLimit,
-                Selecting: _selecting, SelectedIds: _selectedIds, Marking: _marking);
+                Selecting: _selecting, SelectedIds: _selectedIds, Marking: _marking,
+                Toast: _toast);
         }
     }
 
@@ -360,6 +364,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         _loading = true;
         _feedback = null;
         _feedbackWarning = false;
+        _toast = null;
         Notify(VocabularyChanges.List);
         await DefaultToTargetLanguageAsync(owner);
         await ReloadAsync();
@@ -717,7 +722,22 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         Notify(hadError ? VocabularyChanges.Form : VocabularyChanges.ResourceToggle);
     }
 
-    internal async Task SaveAsync()
+    /// <summary>The list's toast closed (its time ran out or the learner closed it).</summary>
+    internal void DismissToast(long id)
+    {
+        if (_toast?.Id != id)
+            return;
+        _toast = null;
+        Notify(VocabularyChanges.List);
+    }
+
+    internal Task SaveAsync() => SaveAsync(keepEditorOpen: false);
+
+    /// <param name="keepEditorOpen">
+    /// The editor is beside the list (the iPad split view): after the save it stays open on the
+    /// saved word, read again, instead of closing to the empty detail.
+    /// </param>
+    internal async Task SaveAsync(bool keepEditorOpen)
     {
         if (!_formOpen || _saving || AnyDeleting || _handingOff || _detail is null
             || _draft is not { } draft
@@ -737,26 +757,43 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         var creating = _creating;
         try
         {
-            var result = creating
-                ? (await OffUiAsync(() => _store.CreateOwnedVocabularyAsync(
-                    owner, draft, _lifetimeToken))).Status
-                : await OffUiAsync(() => _store.SaveOwnedVocabularyAsync(
+            NativeVocabularySaveStatus result;
+            var savedId = _selectedWordId;
+            if (creating)
+            {
+                var created = await OffUiAsync(() => _store.CreateOwnedVocabularyAsync(
+                    owner, draft, _lifetimeToken));
+                result = created.Status;
+                savedId = created.WordId;
+            }
+            else
+                result = await OffUiAsync(() => _store.SaveOwnedVocabularyAsync(
                     owner, draft, _lifetimeToken));
             if (result is NativeVocabularySaveStatus.Saved
                 or NativeVocabularySaveStatus.SavedSyncUnconfirmed)
             {
-                _feedback = _text(result != NativeVocabularySaveStatus.Saved
-                    ? "NativeVocabulary_SavedSyncUnconfirmed"
-                    : creating ? "VocabWordEdit_AddedSuccess" : "VocabWordEdit_UpdatedSuccess");
-                _feedbackWarning =
-                    result == NativeVocabularySaveStatus.SavedSyncUnconfirmed;
+                // A save that may not reach the other devices needs the learner's attention, so
+                // it stays on the list; a plain success is a toast that goes by itself.
+                var unconfirmed = result == NativeVocabularySaveStatus.SavedSyncUnconfirmed;
+                _feedback = unconfirmed ? _text("NativeVocabulary_SavedSyncUnconfirmed") : null;
+                _feedbackWarning = unconfirmed;
+                _toast = unconfirmed ? null : NativeMessage.Success(
+                    creating ? "VocabWordEdit_AddedSuccess" : "VocabWordEdit_UpdatedSuccess");
                 _media.StopPlayback();
                 ResetExamples();
                 _creating = false;
-                _formOpen = false;
-                _draft = null;
-                _detail = null;
-                _photo = null;
+                var keep = keepEditorOpen && !string.IsNullOrWhiteSpace(savedId)
+                    && await ReadSavedWordAsync(owner, savedId!);
+                if (!keep)
+                {
+                    // Also when the saved word could not be read back: the editor's draft is
+                    // stale (an old timestamp, or no id after Add), so it closes and the word is
+                    // opened again from the list, which reads it fresh.
+                    _formOpen = false;
+                    _draft = null;
+                    _detail = null;
+                    _photo = null;
+                }
                 saved = true;
                 await ReloadAsync();
             }
@@ -790,6 +827,52 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         // the editor. Leaving the list cancels it quietly.
         if (saved)
             await Guard(_cleanup.RescanDuplicatesAsync);
+    }
+
+    /// <summary>
+    /// The editor stays open on the word just saved: it reads the stored word again. False when
+    /// that read failed, so the caller closes the editor instead of leaving a stale draft.
+    /// </summary>
+    private async Task<bool> ReadSavedWordAsync(string owner, string id)
+    {
+        _selectedWordId = id;
+        var generation = Interlocked.Increment(ref _formGeneration);
+        NativeVocabularyDetail? detail;
+        try
+        {
+            detail = await OffUiAsync(() => _store.GetOwnedVocabularyAsync(
+                owner, id, _lifetimeToken));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !_disposed)
+        {
+            // The word is saved; only reading it back failed, which the list says as such.
+            _logger.LogError(ex, "Native Vocabulary saved word reload failed.");
+            // An unconfirmed sync is the more important line; it stays.
+            if (!_feedbackWarning)
+            {
+                _feedback = _text("NativeVocabulary_WordLoadFailed");
+                _feedbackWarning = true;
+            }
+            return false;
+        }
+        if (generation != Volatile.Read(ref _formGeneration)
+            || !_formOpen || _selectedWordId != id)
+            return true;
+        if (detail is null)
+        {
+            if (!_feedbackWarning)
+            {
+                _feedback = _text("VocabWordEdit_NotFound");
+                _feedbackWarning = true;
+            }
+            return false;
+        }
+        _detail = detail;
+        _draft = detail.Draft;
+        _photo = null;
+        if (!string.IsNullOrWhiteSpace(detail.Draft.MnemonicImageUri))
+            _ = LoadPhotoPreviewAsync(owner, detail.Word.Id, detail.Draft.MnemonicImageUri);
+        return true;
     }
 
     /// <summary>The source and iOS message for each refused save.</summary>
@@ -1179,6 +1262,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         _formLoading = false;
         _loading = false;
         _feedback = null;
+        _toast = null;
         _cleanup.Reset();
         ResetExamples();
         _examplesChanged = false;

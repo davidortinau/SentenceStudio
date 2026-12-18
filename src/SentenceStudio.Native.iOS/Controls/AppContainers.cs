@@ -161,9 +161,9 @@ internal sealed class AppBottomInset(string key) : AppContainer(key)
 }
 
 /// <summary>
-/// The released app's message toast: a banner over the page that does not move it. iOS puts it over
-/// the top, as the released Views.Overlay(..., .top) (001c7f55 ApplicationScene.cs:327); macOS puts
-/// it at the bottom trailing corner, as the released fixed .toast-container-ss (app.css:941-946).
+/// The released app's message toast: a banner over the page that does not move it, at the top
+/// (Placement Top, as the released iOS Views.Overlay(..., .top), 001c7f55 ApplicationScene.cs:327)
+/// or at a bottom corner (as the released web's fixed .toast-container-ss, app.css:941-946).
 /// The banner closes after Duration ("timeout"), on its close
 /// button ("tap") or, when MessageTappable, on a tap on the message ("tapped", source OpenNoticesFromToast).
 /// </summary>

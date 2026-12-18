@@ -78,12 +78,15 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
             {
                 Placement = "primaryAction", Children = [action]
             }));
-        return Dialogs(browser.ListDeleteMessage, browser.StartOverSelectedMessage,
+        var screen = Dialogs(browser.ListDeleteMessage, browser.StartOverSelectedMessage,
             browser.BulkDeleteMessage,
             () => controller.RunVocabulary(browser.ConfirmListDeleteAsync), browser.CancelListDelete,
             () => controller.RunVocabulary(browser.ConfirmStartOverSelectedAsync), browser.CancelStartOverSelected,
             () => controller.RunVocabulary(browser.ConfirmBulkDeleteAsync), browser.CancelBulkDelete,
             Sheet(browser, text, new Toolbar(Prefix + ".toolbar") { Children = [.. toolbar] }));
+        // Source VocabularyWordEdit Toast.ShowSuccess: a saved word is said over the top of the
+        // list for about three seconds, not as a row above it (issue 846).
+        return controller.Style.MessageToast(Prefix + ".toast", state.Toast, browser.DismissToast, screen);
     }
 
     // ------------------------------------------------------------------ toolbar

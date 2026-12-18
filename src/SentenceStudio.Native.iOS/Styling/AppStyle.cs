@@ -629,22 +629,20 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     };
     /// <summary>
     /// The newest toast over the page, with its kind icon and text and a close button. The Toast
-    /// stays mounted so the page keeps its identity. iOS follows the released
-    /// SourceUiMessages.MessageToast: over the top, the success or info alert surface at the theme
-    /// radius, inset by the page gutter. macOS follows the released ToastContainer.razor: the
-    /// elevated surface with the body ink and a 4 pt kind bar, 350 pt wide (Bootstrap
-    /// --bs-toast-max-width) at the bottom trailing corner, 1rem from the edges.
+    /// stays mounted so the page keeps its identity. Every Apple platform follows the released
+    /// ToastContainer.razor, the toast the web app shows: the elevated surface with the body ink
+    /// and a 4 pt kind bar, 350 pt wide (Bootstrap --bs-toast-max-width) at the bottom trailing
+    /// corner, 1rem from the edges. Not the released iOS SourceUiMessages.MessageToast's full-width
+    /// alert banner over the top: the Captain chose the web toast for iOS too (issue 846).
     /// </summary>
     internal Element MessageToast(string key, NativeMessage? toast, Action<long> dismissed, Element page,
         Action<string>? dismissReason = null)
     {
         var kind = toast?.Kind ?? NativeMessageKind.Info;
-        var mac = OperatingSystem.IsMacOS();
-        var success = kind == NativeMessageKind.Success;
-        var fill = mac ? appearance.ElevatedSurface : success ? appearance.SuccessAlertFill : appearance.InfoAlertFill;
-        var ink = mac ? appearance.Text : success ? appearance.SuccessAlertText : appearance.InfoAlertText;
+        var fill = appearance.ElevatedSurface;
+        var ink = appearance.Text;
         // Released border-start border-4 border-{kind}; the app themes set --bs-info to the primary color.
-        ColorPair? accent = !mac ? null : kind switch
+        var accent = kind switch
         {
             NativeMessageKind.Success => appearance.Success,
             NativeMessageKind.Warning => appearance.Warning,
@@ -663,7 +661,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
                 NativeMessageKind.Success => "checkmark.circle.fill",
                 NativeMessageKind.Info => "info.circle.fill",
                 NativeMessageKind.Warning => "exclamationmark.triangle.fill",
-                _ => mac ? "xmark.circle.fill" : "xmark.octagon.fill",
+                _ => "xmark.circle.fill",
             },
             KindLabel = toast is null ? string.Empty : AppController.Text(toast.Kind switch
             {
@@ -676,12 +674,12 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
             CloseIdentifier = NativeMessageAccess.ToastDismiss,
             Identifier = NativeMessageAccess.Toast,
             CornerRadius = appearance.BootstrapRadius,
-            HorizontalPadding = mac ? 16 : LayoutMetrics.PageGutter(viewportWidth),
-            Placement = mac ? Alignment.BottomTrailing : Alignment.Top,
-            MaxBannerWidth = mac ? 350 : 0,
-            BottomInset = mac ? 16 : 0,
-            AccentLight = accent?.Light ?? string.Empty,
-            AccentDark = accent?.Dark ?? string.Empty,
+            HorizontalPadding = 16,
+            Placement = Alignment.BottomTrailing,
+            MaxBannerWidth = 350,
+            BottomInset = 16,
+            AccentLight = accent.Light,
+            AccentDark = accent.Dark,
             IsPresented = toast is not null,
             Duration = NativeToastScheduler.DefaultDuration.TotalSeconds,
             BackgroundLight = fill.Light,
