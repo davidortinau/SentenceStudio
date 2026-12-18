@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -56,7 +57,6 @@ public sealed partial class NativeReadingPresenter(
     public static ImmutableArray<float> PlaybackSpeeds { get; } = [0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f];
 
     private const string TranslateTemplate = "SentenceStudio.Native.Prompts.Translate.scriban-txt";
-    private static readonly char[] TrailingPunctuation = ['.', ',', '!', '?', ':', ';', '"', '\''];
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _sync = new();
@@ -67,8 +67,9 @@ public sealed partial class NativeReadingPresenter(
     private LearningResource? _resource;
     private List<VocabularyWord> _vocabulary = [];
     private HashSet<string> _focusIds = new(StringComparer.Ordinal);
-    private NativeReadingLayout _layout = NativeReadingLayout.Empty;
-    private NativeReadingTiming? _timing;
+    private ReadingLayout _layout = ReadingLayout.Empty;
+    // The place in the text the player is at; shared with the other clients' Reading.
+    private ReadingCursor _cursor = new(ReadingLayout.Empty);
     private List<string> _sentenceTexts = [];
     private ImmutableArray<NativeReadingSentence> _sentences = [];
     private ImmutableArray<NativeReadingBlock> _blocks = [];
@@ -82,20 +83,7 @@ public sealed partial class NativeReadingPresenter(
     private NativeMessage? _notice;
     private NativeReadingWordPanel? _panel;
     private long _lookup;
-    // _current is the sentence being spoken; _unit the reading unit (a speaker's line, a prose
-    // sentence) the player counts and steps by.
-    private int _current = -1;
-    private int _unit = -1;
-    // A section title is being spoken: no unit is shown as current, and _unit stays on the line
-    // before it so that the commands step from there.
-    private bool _betweenUnits;
     private NativeReadingPlaybackMode _mode;
-    // Line by line: the line was said and playback stopped in the pause after it.
-    private bool _lineEnded;
-    // After a seek, a progress tick read before it still carries the old time; ticks are
-    // ignored until one is near the target (or a few have passed, for a player that lands wide).
-    private double? _seekTarget;
-    private int _seekSkips;
     private bool _generating;
     private string? _audioStatusKey;
     private string? _audioStatusDetail;
@@ -205,7 +193,7 @@ public sealed partial class NativeReadingPresenter(
                 SetPhase(NativePhase.Error, NativeReadingText.NoTranscript);
                 return false;
             }
-            var layout = NativeReadingLayout.Parse(resource.Transcript);
+            var layout = ReadingLayout.Parse(resource.Transcript);
             if (layout.Sentences.Length == 0)
             {
                 SetPhase(NativePhase.Empty, NativeReadingText.NoContent);
@@ -220,6 +208,7 @@ public sealed partial class NativeReadingPresenter(
             lock (_sync)
             {
                 _layout = layout;
+                _cursor = new ReadingCursor(layout) { LineByLine = _mode == NativeReadingPlaybackMode.LineByLine };
                 _nativeLanguage = nativeLanguage;
                 _sentenceTexts = layout.Sentences.Select(sentence => sentence.Text).ToList();
                 _sentenceTranslations = new string?[layout.Sentences.Length];
@@ -279,7 +268,7 @@ public sealed partial class NativeReadingPresenter(
                 _audio = manager;
                 // The lines and paragraphs are timed here from the audio's characters; the
                 // manager's own sentence list still has the markers in it and is not used.
-                _timing = NativeReadingTiming.Build(_layout, audio.FullTranscript, audio.Characters);
+                _cursor.Timing = ReadingTiming.Build(_layout, audio.FullTranscript, audio.Characters);
                 manager.ProgressUpdated += OnProgressUpdated;
                 manager.PlaybackEnded += OnPlaybackEnded;
                 manager.TrySetPlaybackRate(_speed);
@@ -339,61 +328,30 @@ public sealed partial class NativeReadingPresenter(
         bool changed;
         lock (_sync)
         {
-            if (!ReferenceEquals(sender, _audio) || _exited || _timing is null || !_playing)
+            if (!ReferenceEquals(sender, _audio) || _exited || _cursor.Timing is null || !_playing)
                 return;
-            if (_seekTarget is { } target)
+            var tick = _cursor.OnTime(time);
+            if (tick == ReadingTick.Ignored)
+                return;
+            if (tick == ReadingTick.Settled)
             {
-                if ((time < target - 0.05 || time > target + 0.5) && ++_seekSkips <= 5)
-                    return;
-                // The tick that ends the wait may still have been read before the seek, with a
-                // time that happens to be near the target. The seek already set the unit, so
-                // this tick decides nothing: a short line is not ended by it.
-                _seekTarget = null;
                 _time = time;
                 return;
             }
             // The display shows whole seconds: publish only when that changes.
-            changed = Math.Floor(time) != Math.Floor(_time);
+            changed = Math.Floor(time) != Math.Floor(_time) || tick == ReadingTick.Moved;
             _time = time;
-            if (_mode == NativeReadingPlaybackMode.LineByLine && _timing.HasTimes
-                && _unit >= 0 && time >= _timing.EndOf(_unit))
+            if (tick == ReadingTick.LineEnded)
             {
                 // Paused here, under the lock: a command that starts the next line must find
                 // the player already paused, or its Play would be undone by this one.
                 _audio?.Pause();
                 _playing = false;
-                _lineEnded = true;
                 changed = true;
-            }
-            else
-            {
-                var spoken = _timing.UnitAt(time);
-                var between = spoken < 0;
-                var unit = between ? _unit : spoken;
-                var sentence = between ? -1 : SentenceIn(unit, _timing.SentenceAt(time));
-                if (unit != _unit || sentence != _current || between != _betweenUnits)
-                {
-                    _unit = unit;
-                    _current = sentence;
-                    _betweenUnits = between;
-                    changed = true;
-                }
             }
         }
         if (changed)
             Publish();
-    }
-
-    /// <summary>
-    /// The unit's sentence nearest <paramref name="sentence"/>: while a speaker's name is spoken
-    /// the sentence found by time is still the line before.
-    /// </summary>
-    private int SentenceIn(int unit, int sentence)
-    {
-        if (unit < 0 || unit >= _layout.Units.Length || _layout.Units[unit].SentenceCount == 0)
-            return -1;
-        var first = _layout.Units[unit].FirstSentence;
-        return Math.Clamp(sentence, first, first + _layout.Units[unit].SentenceCount - 1);
     }
 
     private void OnPlaybackEnded(object? sender, EventArgs e)
@@ -403,27 +361,18 @@ public sealed partial class NativeReadingPresenter(
             if (!ReferenceEquals(sender, _audio))
                 return;
             _playing = false;
-            _lineEnded = false;
-            _current = -1;
-            _unit = -1;
-            _betweenUnits = false;
+            _cursor.Reset();
         }
         Publish();
     }
 
     /// <summary>Seeks to the unit and plays it. Called with the gate held.</summary>
-    private void PlayUnit(TimestampedAudioManager audio, int unit)
+    private void PlayUnit(TimestampedAudioManager audio, int unit, int sentence = -1)
     {
         double start;
         lock (_sync)
         {
-            start = _timing!.StartOf(unit);
-            _unit = unit;
-            _current = SentenceIn(unit, _layout.Units[unit].FirstSentence);
-            _lineEnded = false;
-            _betweenUnits = false;
-            _seekTarget = start;
-            _seekSkips = 0;
+            start = _cursor.Begin(unit, sentence);
             _playing = true;
         }
         audio.TrySetPlaybackRate(_speed);
@@ -442,7 +391,7 @@ public sealed partial class NativeReadingPresenter(
                     _notice = NativeMessage.Error(NativeReadingText.AudioStillLoading);
                     return Task.CompletedTask;
                 }
-                if (!_audioLoaded || _audio is null || _timing is null || _timing.UnitCount == 0)
+                if (!_audioLoaded || _audio is null || _cursor.Timing is null || _cursor.Timing.UnitCount == 0)
                 {
                     _notice = NativeMessage.Error(NativeReadingText.NoAudio);
                     return Task.CompletedTask;
@@ -456,7 +405,7 @@ public sealed partial class NativeReadingPresenter(
                 }
                 // After a line that was said to its end (or during the section title that
                 // follows it), Play goes on to the next one; after the last, back to the first.
-                start = _lineEnded || _betweenUnits ? (_unit + 1) % _timing.UnitCount : Math.Max(_unit, 0);
+                start = _cursor.PlayStart();
             }
             PlayUnit(audio, start);
             return Task.CompletedTask;
@@ -476,26 +425,12 @@ public sealed partial class NativeReadingPresenter(
             int target;
             lock (_sync)
             {
-                if (_audio is null || !_audioLoaded || _timing is null || !_timing.HasTimes)
+                if (_audio is null || !_audioLoaded || _cursor.Timing is null || !_cursor.Timing.HasTimes)
                     return Task.CompletedTask;
-                if ((_lineEnded || _betweenUnits) && delta < 0 && _unit >= 0)
-                {
-                    // After a line was said (line by line, or while the next section's title is
-                    // spoken), Previous says that line again.
-                    audio = _audio;
-                    target = _unit;
-                }
-                else
-                {
-                    if (delta < 0 ? _unit <= 0 : _unit >= _timing.UnitCount - 1)
-                        return Task.CompletedTask;
-                    target = _unit + delta;
-                    _unit = target;
-                    _current = SentenceIn(target, _layout.Units[target].FirstSentence);
-                    _lineEnded = false;
-                    _betweenUnits = false;
-                    audio = _playing ? _audio : null;
-                }
+                if (_cursor.Step(delta) is not { } step)
+                    return Task.CompletedTask;
+                target = step.Unit;
+                audio = step.Replay || _playing ? _audio : null;
             }
             if (audio is not null)
                 PlayUnit(audio, target);
@@ -513,7 +448,7 @@ public sealed partial class NativeReadingPresenter(
             int unit;
             lock (_sync)
             {
-                if (_audio is null || !_audioLoaded || _timing is null
+                if (_audio is null || !_audioLoaded || _cursor.Timing is null
                     || sentenceIndex < 0 || sentenceIndex >= _layout.Sentences.Length)
                     return Task.CompletedTask;
                 if (!_hasShownJumpHint)
@@ -525,9 +460,7 @@ public sealed partial class NativeReadingPresenter(
                 unit = _layout.Sentences[sentenceIndex].Unit;
                 audio = _audio;
             }
-            PlayUnit(audio, unit);
-            lock (_sync)
-                _current = sentenceIndex;
+            PlayUnit(audio, unit, sentenceIndex);
             return Task.CompletedTask;
         }, cancellationToken);
 
@@ -547,7 +480,7 @@ public sealed partial class NativeReadingPresenter(
                     _notice = NativeMessage.Error(NativeReadingText.AudioStillLoading);
                     return Task.CompletedTask;
                 }
-                if (_audio is null || !_audioLoaded || _timing is null)
+                if (_audio is null || !_audioLoaded || _cursor.Timing is null)
                 {
                     _notice = NativeMessage.Error(NativeReadingText.NoAudio);
                     return Task.CompletedTask;
@@ -568,6 +501,7 @@ public sealed partial class NativeReadingPresenter(
             {
                 // A line that has ended stays ended: Play goes on to the next one in either mode.
                 _mode = mode;
+                _cursor.LineByLine = mode == NativeReadingPlaybackMode.LineByLine;
             }
             preferences.Set(LineByLineKey, mode == NativeReadingPlaybackMode.LineByLine);
             return Task.CompletedTask;
@@ -640,7 +574,7 @@ public sealed partial class NativeReadingPresenter(
             string? ownedWordId = null;
             lock (_sync)
             {
-                cleanWord = token.Text.Trim().TrimEnd(TrailingPunctuation);
+                cleanWord = ReadingText.CleanWord(token.Text);
                 lookup = ++_lookup;
                 if (token.IsVocabulary && token.VocabularyWordId is { } wordId
                     && _vocabulary.FirstOrDefault(word => word.Id == wordId) is { } vocabularyWord)
@@ -655,11 +589,7 @@ public sealed partial class NativeReadingPresenter(
                     // The word whose stored term is the tapped word, as before; only when there is
                     // none, the one whose term equals it without the white space it may be stored
                     // with (issue 482). As in RebuildTokens, a word stored clean keeps its place.
-                    var local = _vocabulary.FirstOrDefault(word =>
-                            string.Equals(word.TargetLanguageTerm, cleanWord, StringComparison.OrdinalIgnoreCase))
-                        ?? _vocabulary.FirstOrDefault(word =>
-                            string.Equals(NativeShownTerm.Of(word.TargetLanguageTerm), cleanWord,
-                                StringComparison.OrdinalIgnoreCase));
+                    var local = ReadingText.FindOwned(_vocabulary, cleanWord);
                     if (local is not null && !string.IsNullOrEmpty(local.NativeLanguageTerm))
                     {
                         _panel = Panel(token, cleanWord, NativeShownTerm.Of(local.NativeLanguageTerm),
@@ -672,8 +602,8 @@ public sealed partial class NativeReadingPresenter(
                 else
                 {
                     // Source context: the current sentence, when one is selected.
-                    context = _current >= 0 && _current < _sentenceTexts.Count
-                        ? _sentenceTexts[_current] : null;
+                    context = _cursor.Sentence >= 0 && _cursor.Sentence < _sentenceTexts.Count
+                        ? _sentenceTexts[_cursor.Sentence] : null;
                     _panel = Panel(token, cleanWord, string.Empty, translating: true, inVocabulary: false);
                 }
             }
@@ -1043,22 +973,9 @@ public sealed partial class NativeReadingPresenter(
 
     private void RebuildTokens()
     {
-        var byTerm = new Dictionary<string, VocabularyWord>(StringComparer.OrdinalIgnoreCase);
         // A passage word is a resource word's when it equals that word's term without the white
-        // space the term may be stored with (a line break after it, a space before it): keyed by
-        // the stored term, such a word was never marked and its tap went to the lookup
-        // (issue 482). A word stored clean keeps the token it had; one stored with white space
-        // takes only a token no other word has. The stored word is not changed.
-        foreach (var word in _vocabulary)
-        {
-            var term = NativeShownTerm.Of(word.TargetLanguageTerm);
-            if (term.Length == 0)
-                continue;
-            if (term.Length == word.TargetLanguageTerm!.Length)
-                byTerm[term] = word;
-            else
-                byTerm.TryAdd(term, word);
-        }
+        // space the term may be stored with (issue 482); the stored word is not changed.
+        var byTerm = ReadingText.VocabularyByTerm(_vocabulary);
         var id = 0;
         var owned = new HashSet<string>(StringComparer.Ordinal);
         var sentences = ImmutableArray.CreateBuilder<NativeReadingSentence>(_sentenceTexts.Count);
@@ -1072,9 +989,9 @@ public sealed partial class NativeReadingPresenter(
             while (block < place.Block)
             {
                 var entry = _layout.Blocks[++block];
-                if (entry.Kind == NativeReadingBlockKind.Section)
+                if (entry.Kind == ReadingBlockKind.Section)
                     lead.Append(entry.Label).Append(' ');
-                else if (entry.Kind == NativeReadingBlockKind.Dialogue)
+                else if (entry.Kind == ReadingBlockKind.Dialogue)
                     lead.Append(entry.Label).Append(": ");
             }
             if (lead.Length > 0)
@@ -1084,7 +1001,7 @@ public sealed partial class NativeReadingPresenter(
             }
             foreach (var text in Tokenize(_sentenceTexts[index]))
             {
-                var isWord = !string.IsNullOrWhiteSpace(text) && text.Any(char.IsLetterOrDigit);
+                var isWord = ReadingText.IsWord(text);
                 var vocabulary = isWord && byTerm.TryGetValue(text.Trim(), out var word) ? word : null;
                 if (vocabulary is not null)
                     owned.Add(vocabulary.Id);
@@ -1098,64 +1015,17 @@ public sealed partial class NativeReadingPresenter(
         _blocksStale = true;
     }
 
-    /// <summary>Source InteractiveText.TokenizeSentence: word runs (letters, digits, apostrophes) and the text between them.</summary>
-    public static List<string> Tokenize(string sentence)
-    {
-        var tokens = new List<string>();
-        var current = new StringBuilder();
-        var inWord = false;
-        foreach (var c in sentence)
-        {
-            var isWordChar = char.IsLetterOrDigit(c) || c == '\'' || c == '’';
-            if (isWordChar != inWord && current.Length > 0)
-            {
-                tokens.Add(current.ToString());
-                current.Clear();
-            }
-            inWord = isWordChar;
-            current.Append(c);
-        }
-        if (current.Length > 0)
-            tokens.Add(current.ToString());
-        return tokens;
-    }
+    /// <summary>Word runs (letters, digits, apostrophes) and the text between them.</summary>
+    public static List<string> Tokenize(string sentence) => ReadingText.Tokenize(sentence);
 
-    /// <summary>
-    /// BCP 47 tag the passage is spoken in by VoiceOver, from the resource's
-    /// language name; null keeps the system language.
-    /// </summary>
-    public static string? SpeechLanguageTag(string? language) => language?.Trim() switch
-    {
-        "English" => "en-US",
-        "Korean" => "ko-KR",
-        "French" => "fr-FR",
-        "German" => "de-DE",
-        "Spanish" => "es-ES",
-        "Japanese" => "ja-JP",
-        "Chinese" => "zh-CN",
-        _ => null
-    };
+    /// <summary>BCP 47 tag the passage is spoken in by VoiceOver, from the resource's language name.</summary>
+    public static string? SpeechLanguageTag(string? language) => ReadingText.SpeechLanguageTag(language);
 
-    /// <summary>
-    /// The language VoiceOver speaks the passage in. Hangul is written only in
-    /// Korean, so a Hangul passage is Korean even when its resource language
-    /// is mislabeled (the Reading audio voice is Korean as well); otherwise the
-    /// resource language decides.
-    /// </summary>
-    public static string? PassageLanguageTag(string? resourceLanguage, string? passage)
-    {
-        if (!string.IsNullOrEmpty(passage) && passage.Any(character => character is >= '\uAC00' and <= '\uD7A3'))
-            return "ko-KR";
-        return SpeechLanguageTag(resourceLanguage);
-    }
+    /// <summary>The language VoiceOver speaks the passage in (Hangul is Korean).</summary>
+    public static string? PassageLanguageTag(string? resourceLanguage, string? passage) =>
+        ReadingText.PassageLanguageTag(resourceLanguage, passage);
 
-    public static string FormatTime(double seconds)
-    {
-        if (seconds < 0 || double.IsNaN(seconds) || double.IsInfinity(seconds))
-            seconds = 0;
-        var time = TimeSpan.FromSeconds(seconds);
-        return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"m\:ss");
-    }
+    public static string FormatTime(double seconds) => ReadingText.FormatTime(seconds);
 
     private static int ClampFontSize(int size)
     {
@@ -1198,17 +1068,17 @@ public sealed partial class NativeReadingPresenter(
                 && _sentenceTranslations[shown.ContextSentence] is { } translated
                     ? shown with { ContextTranslation = translated } : _panel;
             _state = new(
-                _phase, _destination, _resource?.Title, _sentences, _current,
+                _phase, _destination, _resource?.Title, _sentences, _cursor.Sentence,
                 _generating, _audioStatusKey, _audioStatusDetail, _audioProgress,
                 _audioLoaded, _playing, _time, _duration, _fontSize, _speed,
                 panel, _notice, _errorKey,
                 _launch is not null && pendingWrites.IsPending(_launch.UserId),
                 _passageLanguageTag ??= PassageLanguageTag(_resource?.Language, _resource?.Transcript),
-                Blocks(), _betweenUnits ? -1 : _unit, _layout.Units.Length, _mode,
+                Blocks(), _cursor.CurrentUnit, _layout.Units.Length, _mode,
                 _translatable > 0 && _visibleTranslations.Count == _translatable,
                 LanguageCode(_nativeLanguage), _resource?.MediaType, _vocabularyWordCount,
                 [.. _recentLookups.Select(entry => new NativeReadingLookup(entry.Word, entry.Definition))],
-                _unit);
+                _cursor.Unit);
             state = State;
         }
         // Once Back has begun, background audio and lookups publish nothing;

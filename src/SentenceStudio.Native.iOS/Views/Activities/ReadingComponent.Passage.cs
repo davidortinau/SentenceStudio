@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
 
@@ -34,7 +35,7 @@ internal sealed partial class ReadingComponent
         // its largest standard size; the text itself has the size the learner set here.
         var chrome = ControlStyle(style);
         var nameScale = LayoutMetrics.DynamicTypeScale(chrome.DynamicType);
-        var longest = state.Blocks.Where(block => block.Kind == NativeReadingBlockKind.Dialogue)
+        var longest = state.Blocks.Where(block => block.Kind == ReadingBlockKind.Dialogue)
             .Select(block => SpeakerWidth(block.Label) * nameScale).DefaultIfEmpty(TouchTarget).Max();
         var metrics = new PassageMetrics(size, pad, lineBox, rowTop,
             Math.Clamp(longest, TouchTarget, 104 * nameScale), gutter);
@@ -42,7 +43,7 @@ internal sealed partial class ReadingComponent
         for (var index = 0; index < blocks.Length; index++)
         {
             var block = state.Blocks[index];
-            blocks[index] = block.Kind == NativeReadingBlockKind.Section
+            blocks[index] = block.Kind == ReadingBlockKind.Section
                 ? Section(block, chrome, metrics)
                 : Line(block, state, chrome, style, metrics);
         }
@@ -67,7 +68,7 @@ internal sealed partial class ReadingComponent
     private Element Line(NativeReadingBlock block, NativeReadingState state, AppStyle chrome, AppStyle style,
         PassageMetrics metrics)
     {
-        var dialogue = block.Kind == NativeReadingBlockKind.Dialogue;
+        var dialogue = block.Kind == ReadingBlockKind.Dialogue;
         var current = state.CurrentUnitIndex >= block.FirstUnit
             && state.CurrentUnitIndex < block.FirstUnit + block.UnitCount;
         var id = block.AccessibilityId;
