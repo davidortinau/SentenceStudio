@@ -148,9 +148,35 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
    owner that no longer exists (seen on the session stack after the Android deletion).
 7. **Android tablet and foldable layouts (L).** Library split view, Study in two halves, Reading
    side panel; check the Compose binding's WindowManager support first.
-8. **Later:** Sam's sync notices on Android (M; `NativeNoticeCenter`), MAUI Sync now and pending
-   notice (M, **done** on `parity-web-5`, see below), Android error look and on-phone app log (M), old automation IDs and the TalkBack
-   disabled state (S each), web/MAUI Conversation voice mode (L).
+8. **Later:** Sam's sync notices on Android (M; `NativeNoticeCenter`, **done** on
+   `parity-android-6`), MAUI Sync now and pending notice (M, **done** on `parity-web-5`, see
+   below), Android error look and on-phone app log (M, **done** on `parity-android-6`), old
+   automation IDs and the TalkBack disabled state (S each, **done** on `parity-android-6` but
+   the Vocabulary IDs, which wait for the Library/Vocabulary layout work, and a disabled row is
+   read as its choice plus "Unavailable", not as a disabled control), web/MAUI Conversation voice
+   mode (L).
+
+### Android notices, IDs, disabled segments, error look and app log (branch `parity-android-6`)
+
+- Notices as on iOS, in Material form: a badge on Sam's tab and top-bar entry, a bell in Sam's
+  header that shows the notices in place of the chat, a bottom sheet with the notices alone when
+  Sam is unavailable (`TryOpenNoticesAlone`), and a snackbar (`native.notices.toast`) with View
+  for an announced notice, in the signed-in shell only. `NoticeRules` moved from the iOS head to
+  `src/SentenceStudio.Native/Notices` and is shared. IDs are the iOS ones
+  (`native.sam.notifications`, `native.notices.*`, `native.notice.{key}.*`).
+- Sam settings, Import and YouTube automation IDs follow the iOS names (backlog entries closed).
+- A segment row that takes no tap is one node for TalkBack: the chosen value and "Unavailable"
+  (`NativeCommon_Unavailable`). What the binding needs for the real disabled state is in the
+  backlog ("Settings by language on Android").
+- `StatusAlert` and the activity banners draw `MessageBlock`, the theme's alert colours; the app
+  log is a file under `no_backup/Logs/SentenceStudio` (`docs/native-app-log.md`).
+- Run on an API 36 phone emulator against a session stack, the API blocked from the emulator
+  only (iptables): the sync notice raised after the fourth failed attempt (badge "1" on Sam's
+  tab, snackbar "Changes waiting to sync" / View, card with Sync now and its failure line),
+  resolved to "Synced" under Earlier once the API answered; English and Korean, dark and light.
+  The log file had one header per process start. Not checked: TalkBack speaking the disabled row
+  (injected taps do not move TalkBack's focus; the accessibility tree shows one node with the
+  chosen value), the snackbar's View tap, tablets.
 
 ### MAUI Sync now and the sync notice (done, branch `parity-web-5`)
 
