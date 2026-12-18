@@ -201,8 +201,9 @@ public sealed class AndroidQuizSettingsByLanguageContractTests
         var heading = SourceSlice.FromTo(study, "private ComposableNode StudyLanguageHeading(",
             "private static string StudyLanguageTag(");
         // The header is the language being studied.
-        Assert.Contains("Title = Dashboard.IsNewUser && !_preview", Source("AndroidSliceShell.Visual.cs"));
-        Assert.Contains(": StudyLanguageHeading(palette, 20),", Source("AndroidSliceShell.Visual.cs"));
+        // It heads the Study board; the app bar carries the page's title, as on iOS.
+        Assert.Contains("StudyLanguageHeading(palette, 28),", Source("AndroidSliceShell.StudyBoard.Compose.cs"));
+        Assert.DoesNotContain("StudyLanguageHeading(", Source("AndroidSliceShell.Visual.cs"));
         Assert.Contains("var name = LanguageName(current);", heading);
         // With nothing to switch to or add it is a plain heading.
         Assert.Contains("if (!OffersStudyLanguageSwitch)\n            return Heading(name, palette, size,", heading);
@@ -275,7 +276,7 @@ public sealed class AndroidQuizSettingsByLanguageContractTests
     public void TheStartViewNamesTheLanguage_AndKeepsTheSwitchInReach()
     {
         var welcome = SourceSlice.FromTo(Source("AndroidSliceShell.Compose.cs"),
-            "private ComposableNode RenderNewLearner(", "private ComposableNode SelectedPlanMode()");
+            "private ComposableNode RenderNewLearner(", "private ComposableNode RenderQuiz(");
         Assert.Contains("NativeStudyStart.Title(state, Localize)", welcome);
         Assert.Contains("NativeStudyStart.Description(state, Localize)", welcome);
         Assert.Contains("if (OffersStudyLanguageSwitch)", welcome);

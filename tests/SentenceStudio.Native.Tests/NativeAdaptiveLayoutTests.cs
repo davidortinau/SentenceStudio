@@ -111,4 +111,35 @@ public sealed class NativeAdaptiveLayoutTests
     public void AnUnusableTextScaleCountsAsTheDefault() =>
         Assert.Equal(NativeAdaptiveLayout.SegmentLabelsFit(347, 1, ["All languages", "Korean", "Spanish"]),
             NativeAdaptiveLayout.SegmentLabelsFit(347, double.NaN, ["All languages", "Korean", "Spanish"]));
+
+    // The Study board: the focus column beside the Activities card from 700 (iOS
+    // StudyBoardComponent.SideBySideWidth), stacked below it.
+    [Theory]
+    [InlineData(699, false)]
+    [InlineData(700, true)]
+    [InlineData(1280, true)]
+    public void TheStudyFocusColumnSitsBesideTheActivitiesFrom700(double width, bool beside) =>
+        Assert.Equal(beside, NativeAdaptiveLayout.StudyBoardSideBySide(width));
+
+    // Today's pill goes under the language where the row is narrower than 700 at the text size.
+    [Theory]
+    [InlineData(411, 1.0, true)]
+    [InlineData(800, 1.0, false)]
+    [InlineData(800, 1.3, true)]
+    [InlineData(1280, 1.5, false)]
+    public void TodaysPillGoesUnderTheLanguageOnANarrowRow(double width, double textScale, bool stacked) =>
+        Assert.Equal(stacked, NativeAdaptiveLayout.StudyHeaderStacked(width, textScale));
+
+    // Tiles per row, as iOS StudyBoardComponent.Columns: five beside the focus column on a
+    // wide window, fewer on a phone and at large text, never fewer than two.
+    [Theory]
+    [InlineData(411, 1.0, 3)]
+    [InlineData(360, 1.0, 2)]
+    [InlineData(411, 2.0, 2)]
+    [InlineData(1280, 1.0, 5)]
+    [InlineData(800, 1.0, 4)]
+    [InlineData(1280, 2.0, 4)]
+    [InlineData(600, 0.85, 5)]
+    public void StudyTilesTakeTheirColumnsFromTheWidthAndTheTextSize(double width, double textScale, int columns) =>
+        Assert.Equal(columns, NativeAdaptiveLayout.StudyTileColumns(width, textScale));
 }

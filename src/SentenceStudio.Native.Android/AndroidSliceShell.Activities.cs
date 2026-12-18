@@ -65,6 +65,8 @@ internal sealed partial class AndroidSliceShell
             ShowError(Localize("NativeDashboard_SelectionUnavailable"));
             return;
         }
+        // The combination enters Recent on every client (StudyDayData).
+        await _dashboard.RecordSelfStudyAsync(selection, cancellationToken);
         await StartActivityAsync(launch, cancellationToken);
     });
 

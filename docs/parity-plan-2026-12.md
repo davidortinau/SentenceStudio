@@ -104,6 +104,33 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
      - `StudyBoardTests`: 17 tests, with Recent on SQLite for two owners;
      - two native tests;
      - Chromium on a session stack at 1280 and 390 px, light and dark, English and Korean.
+
+   **Android part done** (branch `parity-android-4`), on the same Shared rules through the
+   presenter (`ShowsBothFocuses`):
+   - `AndroidSliceShell.StudyBoard.cs` (commands) and `AndroidSliceShell.StudyBoard.Compose.cs`
+     (drawing):
+     - header: the language switch, the one-line summary, today's pill (with the streak) beside
+       it or under it;
+     - Guided and Self study focus cards; the Guided card keeps the plan's loading, empty,
+       waiting-for-sync and error states and the refused-card notice;
+     - Recent, written before every Self study quiz or activity start;
+     - one Activities card: 15 tiles with Material icons (drawables in `Resources/drawable/`),
+       numbered rings, minutes left, the group filter (a dropdown), and Video Watching's
+       picker (a bottom sheet);
+     - from 700 dp the 300 dp focus column sits beside the Activities card. The layout rules
+       are in `NativeAdaptiveLayout` (`StudyBoardSideBySide`, `StudyHeaderStacked`,
+       `StudyTileColumns`), ready for item 7's two halves.
+   - Removed: the Today / Choose My Own buttons, Today's Insight, the plan and progress cards
+     and the activity catalog toggle. The app bar shows the page title; the language heads
+     the board.
+   - The stored focus is now the Shared day value: a learner who had "Choose My Own" saved
+     opens on Guided once.
+   - Checked:
+     - `AndroidStudyBoardContractTests` (13) and `NativeAdaptiveLayoutTests`;
+     - emulator on a session stack, phone and 2560x1600 at density 320, English and Korean,
+       light and dark: Guided's next step opens the quiz; Self study pick, Matching, Recent
+       shows it and recalls it after a restart; filter; the video sheet (empty); Spanish
+       switch; French start view.
 6. **Android Profile: password change and account deletion (M).** iOS
    `AppController.Profile.cs:200,233`; Android `AndroidSliceShell.Profile.Compose.cs:11-12`.
 7. **Android tablet and foldable layouts (L).** Library split view, Study in two halves, Reading

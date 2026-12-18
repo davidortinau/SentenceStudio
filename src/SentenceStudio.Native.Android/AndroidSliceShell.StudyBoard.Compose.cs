@@ -1,0 +1,990 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using AndroidX.Compose;
+using AndroidX.Compose.UI.Graphics.Vector;
+using SentenceStudio.Application.Vocabulary;
+using SentenceStudio.Native;
+using SentenceStudio.Services.Progress;
+
+namespace SentenceStudio.Native.Android;
+
+/// <summary>
+/// The Study page for a returning learner (iOS StudyBoardComponent): a header, a focus column
+/// with the Guided and Self study cards and the Recent list, and one Activities card whose 15
+/// tiles keep a fixed order. Exactly one focus is in use; today's plan is marked on its tiles
+/// with numbered rings. The focus column sits beside the Activities card from the side-by-side
+/// width (<see cref="NativeAdaptiveLayout.StudyBoardSideBySide"/>); each part is its own method
+/// so another arrangement (a foldable's two halves) can place them. Colours are theme roles.
+/// </summary>
+internal sealed partial class AndroidSliceShell
+{
+    private const string StudyPrefix = "native.study";
+    private const string StudyFilterMenuKey = "study.filter";
+    private const int StudyCardRadius = 16;
+
+    /// <summary>The Self study choosers can open: an owner with the choices loaded.</summary>
+    private bool CanChooseSelfStudy =>
+        !_preview && HasDashboardOwner(Auth.UserId) && Dashboard.ChooseOwn is not null;
+
+    private void AddStudyBoard(Column viewport, AndroidVisualPalette palette)
+    {
+        viewport.Add(StudyHeader(palette));
+        var focus = StudyFocusColumn(palette);
+        if (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp))
+        {
+            // The focus column and the Activities card start at the same top edge.
+            var column = new Column(Arrangement.SpacedBy(12))
+            {
+                Modifier.Width((int)NativeAdaptiveLayout.StudyFocusColumnWidth).TestTag(StudyPrefix + ".focus"),
+            };
+            foreach (var part in focus)
+                column.Add(part);
+            viewport.Add(new Row(Arrangement.SpacedBy(16), Alignment.Vertical.Top)
+            {
+                Modifier.FillMaxWidth().TestTag(StudyPrefix + ".columns"),
+                column,
+                StudyActivitiesCard(palette, Modifier.Weight(1f)),
+            });
+            return;
+        }
+        var stacked = new Column(Arrangement.SpacedBy(12))
+        {
+            Modifier.FillMaxWidth().TestTag(StudyPrefix + ".focus"),
+        };
+        foreach (var part in focus)
+            stacked.Add(part);
+        viewport.Add(stacked);
+        viewport.Add(StudyActivitiesCard(palette, Modifier.FillMaxWidth()));
+    }
+
+    // ---- Header -------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The language (the switch), a one-line progress summary, and today's summary in a pill:
+    /// beside the language where the row is wide enough at the current text size, under it
+    /// where narrower, so its words keep a line.
+    /// </summary>
+    private ComposableNode StudyHeader(AndroidVisualPalette palette)
+    {
+        var state = Dashboard;
+        var left = new Column(Arrangement.SpacedBy(2))
+        {
+            StudyLanguageHeading(palette, 28),
+        };
+        if (state.VocabSummary is { } vocab)
+        {
+            var total = vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known;
+            left.Add(StudyCaption(StudyFormat("Study_KnownSummary",
+                    vocab.Known.ToString("N0", CultureInfo.CurrentCulture),
+                    total.ToString("N0", CultureInfo.CurrentCulture),
+                    Math.Round(vocab.SuccessRate7d * 100).ToString("F0", CultureInfo.CurrentCulture)),
+                palette, StudyPrefix + ".summary"));
+        }
+        var pill = StudyTodayPill(state, palette);
+        if (NativeAdaptiveLayout.StudyHeaderStacked(WindowWidthDp, WindowFontScale))
+        {
+            left.Modifier = Modifier.FillMaxWidth();
+            var column = new Column(Arrangement.SpacedBy(8))
+            {
+                Modifier.FillMaxWidth().TestTag(StudyPrefix + ".header"),
+                left,
+            };
+            if (pill is not null)
+                column.Add(pill);
+            return column;
+        }
+        left.Modifier = Modifier.Weight(1f);
+        var row = new Row(Arrangement.SpacedBy(16), Alignment.Vertical.Top)
+        {
+            Modifier.FillMaxWidth().TestTag(StudyPrefix + ".header"),
+            left,
+        };
+        if (pill is not null)
+            row.Add(pill);
+        return row;
+    }
+
+    // After any study today: what it changed. Before: what the plan holds. Then the streak.
+    private ComposableNode? StudyTodayPill(NativeDashboardState state, AndroidVisualPalette palette)
+    {
+        var parts = new List<ComposableNode>();
+        if (state.StudyToday is { HasStudied: true } today)
+        {
+            parts.Add(StudyCaption(Localize("Study_Today"), palette, StudyPrefix + ".today"));
+            if (today.Known > 0)
+                parts.Add(StudyStrong(StudyFormat("Study_KnownToday", today.Known), palette,
+                    StudyPrefix + ".today.known", palette.KnownText));
+            parts.Add(StudyStrong(StudyFormat("Study_MovedUp", today.MovedUp), palette, StudyPrefix + ".today.moved"));
+        }
+        else if (state.Narrative?.VocabInsight is { } insight && (insight.NewCount > 0 || insight.ReviewCount > 0))
+            parts.Add(StudyCaption(StudyFormat("Study_PreviewCounts", insight.NewCount, insight.ReviewCount),
+                palette, StudyPrefix + ".today"));
+        if (state.CurrentStreak > 0)
+        {
+            var warning = palette.Theme.WarningAlert;
+            var badge = new Surface
+            {
+                Modifier = Modifier.TestTag(StudyPrefix + ".streak"),
+                Shape = Shape.RoundedCorners(8),
+                Color = Color.FromHex(warning.Fill),
+            };
+            badge.Add(new Text(StudyFormat("Dashboard_DayStreak", state.CurrentStreak))
+            {
+                Modifier = Modifier.Padding(horizontal: 8, vertical: 4),
+                Color = Color.FromHex(warning.Text),
+                FontSize = new Sp(12),
+                FontWeight = FontWeight.SemiBold,
+            });
+            parts.Add(badge);
+        }
+        if (parts.Count == 0)
+            return null;
+        var flow = new FlowRow
+        {
+            Modifier.Padding(horizontal: 14, vertical: 8),
+        };
+        foreach (var part in parts)
+            flow.Add(new Box { Modifier.Padding(end: 8, top: 2, bottom: 2).Align(Alignment.Vertical.CenterVertically), part });
+        var surface = new Surface
+        {
+            Modifier = Modifier.TestTag(StudyPrefix + ".header.right"),
+            Shape = Shape.RoundedCorners(StudyCardRadius),
+            Color = palette.Card,
+        };
+        surface.Add(flow);
+        return surface;
+    }
+
+    // ---- Focus column -------------------------------------------------------------------------
+
+    /// <summary>The Guided and Self study cards (the one in use open) and the Recent list.</summary>
+    private List<ComposableNode> StudyFocusColumn(AndroidVisualPalette palette)
+    {
+        var state = Dashboard;
+        var guided = state.Mode != NativeDashboardMode.ChooseOwn;
+        var parts = new List<ComposableNode>
+        {
+            guided ? GuidedExpanded(state, palette) : GuidedCollapsed(state, palette),
+            guided ? SelfStudyCollapsed(state, palette) : SelfStudyExpanded(state, palette),
+        };
+        if (StudyRecent(state, palette) is { } recent)
+            parts.Add(recent);
+        return parts;
+    }
+
+    private bool StudyCommandsEnabled => !_preview && !Busy.Value && HasDashboardOwner(Auth.UserId);
+
+    // The focus in use: a raised card on the elevated surface.
+    private static ComposableNode InUseCard(string tag, AndroidVisualPalette palette, IEnumerable<ComposableNode> children)
+    {
+        var content = new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier.FillMaxWidth().Padding(AndroidVisualTheme.CardPadding),
+        };
+        foreach (var child in children)
+            content.Add(child);
+        var surface = new Surface
+        {
+            Modifier = Modifier.FillMaxWidth().Shadow(2, Shape.RoundedCorners(StudyCardRadius)).TestTag(tag),
+            Shape = Shape.RoundedCorners(StudyCardRadius),
+            Color = palette.Elevated,
+        };
+        surface.Add(content);
+        return surface;
+    }
+
+    // A collapsed focus card is one row on the card surface: the focus's icon, its label in
+    // capitals over what it holds, and anything trailing. Tapping it puts that focus in use.
+    private ComposableNode CollapsedFocus(string tag, Icon icon, string label, string line,
+        ComposableNode? trailing, NativeDashboardMode focus, AndroidVisualPalette palette)
+    {
+        var spoken = $"{label}, {line}";
+        var enabled = StudyCommandsEnabled;
+        var modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag);
+        modifier = enabled
+            ? modifier.Clickable(() => SelectStudyFocus(focus)).Semantics(semantics =>
+            {
+                semantics.ContentDescription(spoken);
+                semantics.Role(SemanticsRole.Button);
+            })
+            : modifier.Semantics(semantics => semantics.ContentDescription(spoken));
+        icon.Tint = palette.SecondaryText;
+        var title = Body(line, palette, modifier: Modifier.TestTag(tag + ".line"));
+        title.FontWeight = FontWeight.SemiBold;
+        title.MaxLines = 1;
+        title.Overflow = TextOverflow.Ellipsis;
+        var row = new Row(Arrangement.SpacedBy(16), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: 12),
+            icon,
+            new Column(Arrangement.SpacedBy(2))
+            {
+                Modifier.Weight(1f),
+                StudyCaption(label.ToUpper(CultureInfo.CurrentCulture), palette, tag + ".label"),
+                title,
+            },
+        };
+        if (trailing is not null)
+            row.Add(trailing);
+        var surface = new Surface
+        {
+            Modifier = modifier,
+            Shape = Shape.RoundedCorners(StudyCardRadius),
+            Color = palette.Card,
+        };
+        surface.Add(row);
+        return surface;
+    }
+
+    private static ComposableNode FocusLabel(string tag, Icon icon, string label, AndroidVisualPalette palette)
+    {
+        icon.Tint = palette.Text;
+        var text = new Text(label.ToUpper(CultureInfo.CurrentCulture))
+        {
+            Color = palette.Text,
+            FontSize = new Sp(13),
+            FontWeight = FontWeight.SemiBold,
+        };
+        return new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.TestTag(tag).Semantics(semantics => semantics.Heading()),
+            icon,
+            text,
+        };
+    }
+
+    private static Icon GuidedIcon() => new(Resource.Drawable.ic_auto_awesome, null) { Modifier = Modifier.Size(20) };
+
+    private static Icon SelfStudyIcon() => new(Icons.Default.Person, null) { Modifier = Modifier.Size(20) };
+
+    // A caption over a value, as the focus cards label their resource and skill.
+    private static ComposableNode Captioned(string tag, string caption, AndroidVisualPalette palette,
+        params ComposableNode[] values)
+    {
+        var column = new Column(Arrangement.SpacedBy(2))
+        {
+            Modifier.FillMaxWidth().TestTag(tag),
+            StudyCaption(caption, palette, tag + ".caption"),
+        };
+        foreach (var value in values)
+            column.Add(value);
+        return column;
+    }
+
+    private ComposableNode GuidedExpanded(NativeDashboardState state, AndroidVisualPalette palette)
+    {
+        const string key = StudyPrefix + ".guided";
+        var top = new Row(Arrangement.SpaceBetween, Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth(),
+            FocusLabel(key + ".label", GuidedIcon(), Localize("Study_Guided"), palette),
+        };
+        // The plan's vocabulary preview, an icon button on the Guided card.
+        if (state.Phase == NativePhase.Ready && state.Narrative?.VocabInsight?.PreviewWords is { Count: > 0 })
+            top.Add(HeaderIconButton(Localize("Dashboard_PreviewPlanVocabulary"), key + ".preview",
+                OpenFlashcardPreview,
+                new Icon(Resource.Drawable.ic_library_books, null) { Modifier = Modifier.Size(22) }, palette));
+        var children = new List<ComposableNode> { top };
+        switch (state.Phase)
+        {
+            case NativePhase.Ready:
+                var content = NativeStudyBoard.GuidedContent(state.Cards);
+                if (!content.ResourceTitles.IsDefaultOrEmpty)
+                {
+                    var title = Body(content.ResourceTitles[0], palette, modifier: Modifier.TestTag(key + ".resource.title"));
+                    title.FontWeight = FontWeight.SemiBold;
+                    title.MaxLines = 2;
+                    title.Overflow = TextOverflow.Ellipsis;
+                    var values = new List<ComposableNode> { title };
+                    if (content.ResourceTitles.Length > 1)
+                        values.Add(StudyCaption(StudyFormat("Study_MoreCount", content.ResourceTitles.Length - 1),
+                            palette, key + ".resource.more"));
+                    children.Add(Captioned(key + ".resource", content.ResourceTitles.Length > 1
+                            ? StudyFormat("Study_ResourcesCombined", content.ResourceTitles.Length)
+                            : Localize("Study_Resource"), palette, [.. values]));
+                }
+                var stats = CombinedStats(state, content.ResourceIds);
+                var due = state.Cards.FirstOrDefault(card => card.Activity == PlanActivityType.VocabularyReview)?.VocabDueCount
+                    ?? state.Narrative?.VocabInsight?.ReviewCount;
+                if (stats is not null)
+                    children.Add(new Box
+                    {
+                        Modifier.FillMaxWidth().TestTag(key + ".mastery"),
+                        MasteryBar(stats.Words == 0 ? 0f : (float)stats.Known / stats.Words, palette),
+                    });
+                var measures = new List<string>();
+                if (stats is not null)
+                    measures.Add(StudyFormat("Study_ResourceStats", stats.MasteryPercent, stats.Words));
+                if (due is > 0)
+                    measures.Add(StudyFormat("Study_WordsInReview", due.Value));
+                if (measures.Count > 0)
+                    children.Add(StudyCaption(string.Join(" · ", measures), palette, key + ".mastery.text"));
+                if (StudySkillTitle(state, content.SkillId) is { } skill)
+                {
+                    children.Add(new HorizontalDivider { Color = palette.Border });
+                    var skillText = Body(skill, palette, modifier: Modifier.TestTag(key + ".skill.title"));
+                    skillText.FontWeight = FontWeight.SemiBold;
+                    children.Add(Captioned(key + ".skill", Localize("Study_Skill"), palette, skillText));
+                }
+                // A plan card that was refused: the plan was read again and the card is named
+                // (iOS StudyBoardComponent, NativeDashboardPresenter.ReloadAfterRefusedCardAsync).
+                if (state.RefusedCard is { } refused)
+                    children.Add(StatusAlert(string.Format(CultureInfo.CurrentCulture,
+                            Localize(NativeText.CardRefused),
+                            refused.TitleKey is { } refusedKey ? Localize(refusedKey) : refused.Title),
+                        palette, automationId: "native.plan.refused"));
+                break;
+            case NativePhase.Idle or NativePhase.Loading:
+                children.Add(StudyLoading(key + ".loading", palette));
+                break;
+            case NativePhase.Empty:
+                children.Add(Body(Localize(state.ErrorKey ?? NativeText.NoPlan), palette, secondary: true,
+                    modifier: Modifier.TestTag(key + ".empty")));
+                children.Add(Action(Localize("Dashboard_GeneratePlan"), key + ".generate", GeneratePlan,
+                    StudyCommandsEnabled, fillWidth: false));
+                break;
+            case NativePhase.PendingSync:
+                children.Add(Body(Localize("Native_SyncPending"), palette, secondary: true,
+                    modifier: Modifier.TestTag(key + ".sync")));
+                children.Add(Action(Localize(NativeText.Retry), "native.dashboard.sync.retry", RefreshPlan,
+                    StudyCommandsEnabled, primary: false, fillWidth: false));
+                break;
+            default:
+                children.Add(StatusAlert(DashboardErrorText(state.ErrorKey), palette, error: true,
+                    automationId: key + ".error"));
+                if (state.Phase == NativePhase.Error)
+                    children.Add(Action(Localize(NativeText.Retry), key + ".retry", GeneratePlan,
+                        StudyCommandsEnabled, primary: false, fillWidth: false));
+                break;
+        }
+        return InUseCard(key, palette, children);
+    }
+
+    private ComposableNode GuidedCollapsed(NativeDashboardState state, AndroidVisualPalette palette)
+    {
+        var content = state.Phase == NativePhase.Ready
+            ? NativeStudyBoard.GuidedContent(state.Cards) : NativeGuidedContent.None;
+        var (done, total) = state.Phase == NativePhase.Ready ? NativeStudyBoard.StepCount(state.Cards) : (0, 0);
+        ComposableNode? ring = total == 0 ? null
+            : StepRing(StudyPrefix + ".guided.collapsed.ring", (float)done / total, $"{done}/{total}", 36, palette,
+                StudyFormat("Study_PlanSteps", done, total));
+        return CollapsedFocus(StudyPrefix + ".guided.collapsed", GuidedIcon(), Localize("Study_Guided"),
+            StudyResourceLine(content.ResourceTitles, StudySkillTitle(state, content.SkillId)), ring,
+            NativeDashboardMode.TodaysPlan, palette);
+    }
+
+    private ComposableNode SelfStudyExpanded(NativeDashboardState state, AndroidVisualPalette palette)
+    {
+        const string key = StudyPrefix + ".self";
+        var children = new List<ComposableNode>
+        {
+            FocusLabel(key + ".label", SelfStudyIcon(), Localize("Study_SelfStudy"), palette),
+        };
+        if (state.ChooseOwn is not { } choice)
+        {
+            children.Add(StudyLoading(key + ".loading", palette));
+            return InUseCard(key, palette, children);
+        }
+        if (choice.ErrorKey is { } error)
+        {
+            children.Add(StatusAlert(Localize(error), palette, error: true, automationId: key + ".error"));
+            children.Add(Action(Localize(NativeText.Retry), key + ".retry", RetryChooseOwn,
+                StudyCommandsEnabled, primary: false, fillWidth: false));
+            return InUseCard(key, palette, children);
+        }
+        var selected = choice.SelectedResourceIds.IsDefault ? [] : choice.SelectedResourceIds;
+        var resources = (choice.Resources.IsDefault ? [] : choice.Resources)
+            .Where(option => selected.Contains(option.Id, StringComparer.Ordinal)).ToArray();
+        var lines = new List<ComposableNode>();
+        if (resources.Length == 0)
+            lines.Add(StudyStrong(Localize("Study_ChooseResources"), palette, key + ".resources.choose", palette.Primary));
+        foreach (var resource in resources)
+        {
+            var id = $"{key}.resource.{Uri.EscapeDataString(resource.Id)}";
+            var title = StudyStrong(resource.Title, palette, id + ".title");
+            title.MaxLines = 2;
+            title.Overflow = TextOverflow.Ellipsis;
+            lines.Add(title);
+            if (state.ResourceStats.TryGetValue(resource.Id, out var stats))
+                lines.Add(StudyCaption(StudyFormat("Study_ResourceStats", stats.MasteryPercent, stats.Words),
+                    palette, id + ".stats"));
+        }
+        if (resources.Length > 1 && CombinedStats(state, [.. resources.Select(resource => resource.Id)]) is { } combined)
+            lines.Add(StudyStrong(StudyFormat("Study_CombinedStats", combined.MasteryPercent, combined.Words),
+                palette, key + ".resources.combined", palette.KnownText));
+        if (state.ResourceStatsErrorKey is { } countsError)
+            lines.Add(StudyCaption(Localize(countsError), palette, key + ".counts-error"));
+        children.Add(SelfStudyRow(key + ".resources",
+            resources.Length > 1 ? StudyFormat("Study_ResourcesCombined", resources.Length) : Localize("Study_Resource"),
+            lines, ChooseSelector.Resources, palette));
+        var skill = StudySkillTitle(state, choice.SelectedSkillId);
+        children.Add(SelfStudyRow(key + ".skill", Localize("Study_Skill"),
+            [skill is null
+                ? StudyStrong(Localize("Study_ChooseSkill"), palette, key + ".skill.choose", palette.Primary)
+                : StudyStrong(skill, palette, key + ".skill.title")],
+            ChooseSelector.Skills, palette));
+        return InUseCard(key, palette, children);
+    }
+
+    // A row of the Self study card: its heading over what is chosen, opening the chooser.
+    private ComposableNode SelfStudyRow(string tag, string heading, List<ComposableNode> lines,
+        ChooseSelector chooser, AndroidVisualPalette palette)
+    {
+        var enabled = StudyCommandsEnabled && Dashboard.ChooseOwn is { ErrorKey: null };
+        var modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag);
+        modifier = enabled
+            ? modifier.Clickable(() => Publish(() => _chooseSelector.Value = (int)chooser)).Semantics(semantics =>
+            {
+                semantics.ContentDescription(heading);
+                semantics.Role(SemanticsRole.Button);
+            })
+            : modifier.Semantics(semantics => semantics.ContentDescription(heading));
+        var column = new Column(Arrangement.SpacedBy(2))
+        {
+            Modifier.Weight(1f),
+            StudyCaption(heading, palette, tag + ".heading"),
+        };
+        foreach (var line in lines)
+            column.Add(line);
+        return new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+        {
+            modifier.Padding(vertical: 6),
+            column,
+            new Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, null)
+            {
+                Modifier = Modifier.Size(20),
+                Tint = palette.SecondaryText,
+            },
+        };
+    }
+
+    private ComposableNode SelfStudyCollapsed(NativeDashboardState state, AndroidVisualPalette palette)
+    {
+        var choice = state.ChooseOwn;
+        var selected = choice?.SelectedResourceIds is { IsDefault: false } ids ? ids : [];
+        var titles = (choice?.Resources is { IsDefault: false } all ? all : [])
+            .Where(option => selected.Contains(option.Id, StringComparer.Ordinal))
+            .Select(option => option.Title).ToImmutableArray();
+        var skill = StudySkillTitle(state, choice?.SelectedSkillId);
+        var line = titles.IsEmpty && skill is null
+            ? Localize("Study_ChooseWhatToStudy") : StudyResourceLine(titles, skill);
+        return CollapsedFocus(StudyPrefix + ".self.collapsed", SelfStudyIcon(), Localize("Study_SelfStudy"), line,
+            null, NativeDashboardMode.ChooseOwn, palette);
+    }
+
+    // ---- Recent -------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Up to three Self study combinations studied before in this language, last used first,
+    /// leaving out the current choice. A row's first resource leads; then "+N more", the skill
+    /// and when it was last used. Tapping one makes it the Self study choice.
+    /// </summary>
+    private ComposableNode? StudyRecent(NativeDashboardState state, AndroidVisualPalette palette)
+    {
+        const string key = StudyPrefix + ".recent";
+        if (state.RecentSelfStudy.IsDefaultOrEmpty || state.ChooseOwn is not { } choice)
+            return null;
+        var current = choice.SelectedResourceIds.IsDefault ? [] : choice.SelectedResourceIds;
+        var resourceTitles = (choice.Resources.IsDefault ? [] : choice.Resources)
+            .ToDictionary(option => option.Id, option => option.Title, StringComparer.Ordinal);
+        var rows = new List<ComposableNode>();
+        var shown = 0;
+        foreach (var recent in state.RecentSelfStudy)
+        {
+            if (shown == NativeDashboardPresenter.RecentShown)
+                break;
+            var isCurrent = recent.SkillId == choice.SelectedSkillId
+                && recent.ResourceIds.Order(StringComparer.Ordinal).SequenceEqual(current.Order(StringComparer.Ordinal));
+            if (isCurrent)
+                continue;
+            var titles = recent.ResourceIds.Where(resourceTitles.ContainsKey).Select(id => resourceTitles[id]).ToArray();
+            var skill = StudySkillTitle(state, recent.SkillId);
+            if (titles.Length == 0 && skill is null)
+                continue;
+            var parts = new List<string>();
+            if (titles.Length > 1)
+                parts.Add(StudyFormat("Study_MoreCount", titles.Length - 1));
+            if (titles.Length > 0 && skill is not null)
+                parts.Add(skill);
+            parts.Add(LastUsed(recent.LastStudiedAt));
+            var first = titles.Length > 0 ? titles[0] : skill!;
+            var id = $"{key}.row.{Uri.EscapeDataString(recent.Id)}";
+            var recentId = recent.Id;
+            var spoken = $"{first}, {string.Join(", ", parts)}";
+            if (shown > 0)
+                rows.Add(new HorizontalDivider { Color = palette.Border });
+            var modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(id);
+            modifier = StudyCommandsEnabled
+                ? modifier.Clickable(() => SelectRecentSelfStudy(recentId)).Semantics(semantics =>
+                {
+                    semantics.ContentDescription(spoken);
+                    semantics.Role(SemanticsRole.Button);
+                })
+                : modifier.Semantics(semantics => semantics.ContentDescription(spoken));
+            var title = StudyStrong(first, palette, id + ".title");
+            title.MaxLines = 1;
+            title.Overflow = TextOverflow.Ellipsis;
+            var line = StudyCaption(string.Join(" · ", parts), palette, id + ".line");
+            line.MaxLines = 1;
+            line.Overflow = TextOverflow.Ellipsis;
+            rows.Add(new Column(Arrangement.SpacedBy(2))
+            {
+                modifier.Padding(vertical: 6),
+                title,
+                line,
+            });
+            shown++;
+        }
+        if (shown == 0)
+            return null;
+        var card = new Column(Arrangement.SpacedBy(4))
+        {
+            Modifier.FillMaxWidth().Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: 8),
+        };
+        foreach (var row in rows)
+            card.Add(row);
+        var surface = new Surface
+        {
+            Modifier = Modifier.FillMaxWidth().TestTag(key + ".card"),
+            Shape = Shape.RoundedCorners(StudyCardRadius),
+            Color = palette.Card,
+        };
+        surface.Add(card);
+        var label = StudyCaption(Localize("Study_Recent").ToUpper(CultureInfo.CurrentCulture), palette, key + ".label");
+        label.Modifier = Modifier.TestTag(key + ".label").Semantics(semantics => semantics.Heading());
+        return new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier.FillMaxWidth().TestTag(key),
+            label,
+            surface,
+        };
+    }
+
+    // When a Recent combination was last used, on the learner's calendar.
+    private static string LastUsed(DateTime studiedUtc)
+    {
+        var days = DateTime.Now.Date.Subtract(studiedUtc.ToLocalTime().Date).Days;
+        return days switch
+        {
+            <= 0 => Localize("Study_UsedToday"),
+            1 => Localize("Study_UsedYesterday"),
+            < 7 => StudyFormat("Study_UsedDaysAgo", days),
+            _ => studiedUtc.ToLocalTime().ToString("d", CultureInfo.CurrentCulture),
+        };
+    }
+
+    // ---- Activities card ----------------------------------------------------------------------
+
+    /// <summary>
+    /// The 15 tiles in their fixed order, today's plan steps marked, the plan's minutes left and
+    /// the filter. <paramref name="modifier"/> places the card (beside the focus column or below).
+    /// </summary>
+    private ComposableNode StudyActivitiesCard(AndroidVisualPalette palette, Modifier modifier)
+    {
+        const string key = StudyPrefix + ".activities";
+        var state = Dashboard;
+        var focus = state.Mode;
+        var guided = focus != NativeDashboardMode.ChooseOwn;
+        var marks = guided && state.Phase == NativePhase.Ready
+            ? NativeStudyBoard.Marks(state.Cards)
+            : ImmutableDictionary<string, NativePlanMark>.Empty;
+        var header = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth(),
+            Heading(Localize("Dashboard_Activities"), palette, 20,
+                Modifier.Weight(1f).TestTag(key + ".title").Semantics(semantics => semantics.Heading())),
+        };
+        if (guided && state.Phase == NativePhase.Ready && !state.Cards.IsDefaultOrEmpty)
+        {
+            var remaining = NativeStudyBoard.RemainingMinutes(state.Cards);
+            header.Add(StudyCaption(remaining == 0
+                ? Localize("Study_PlanComplete") : StudyFormat("Study_MinutesToGo", remaining), palette, key + ".remaining"));
+        }
+        header.Add(StudyFilterMenu(focus, palette));
+        var content = new Column(Arrangement.SpacedBy(12))
+        {
+            Modifier.FillMaxWidth().Padding(AndroidVisualTheme.CardPadding),
+            header,
+        };
+        if (_studyLaunchErrorKey is { } launchError)
+            content.Add(StatusAlert(Localize(launchError), palette, automationId: key + ".launch-error"));
+        var guidedContent = state.Phase == NativePhase.Ready
+            ? NativeStudyBoard.GuidedContent(state.Cards) : NativeGuidedContent.None;
+        var tiles = NativeStudyBoard.Visible(_studyFilter, focus, marks);
+        var columns = NativeAdaptiveLayout.StudyTileColumns(WindowWidthDp, WindowFontScale);
+        var grid = new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier.FillMaxWidth().TestTag(key + ".grid"),
+        };
+        for (var start = 0; start < tiles.Length; start += columns)
+        {
+            var row = new Row(Arrangement.SpacedBy(8))
+            {
+                Modifier.FillMaxWidth(),
+            };
+            for (var index = start; index < start + columns; index++)
+                row.Add(index < tiles.Length
+                    ? StudyTile(tiles[index], state, marks, guidedContent, palette)
+                    : new Box { Modifier.Weight(1f) });
+            grid.Add(row);
+        }
+        content.Add(grid);
+        var surface = new Surface
+        {
+            Modifier = modifier.TestTag(key),
+            Shape = Shape.RoundedCorners(StudyCardRadius),
+            Color = palette.Card,
+        };
+        surface.Add(content);
+        return surface;
+    }
+
+    private static string FilterTitle(NativeStudyFilter filter) => Localize(filter switch
+    {
+        NativeStudyFilter.TodaysPlan => "Study_FilterPlan",
+        NativeStudyFilter.Recognize => "Study_GroupRecognize",
+        NativeStudyFilter.Understand => "Study_GroupUnderstand",
+        NativeStudyFilter.Build => "Study_GroupBuild",
+        NativeStudyFilter.Express => "Study_GroupExpress",
+        _ => "Study_FilterAll",
+    });
+
+    // The filter icon at rest, the filter's name beside it when one is on; a menu of the filters
+    // offered with the one in effect checked.
+    private ComposableNode StudyFilterMenu(NativeDashboardMode focus, AndroidVisualPalette palette)
+    {
+        const string key = StudyPrefix + ".activities.filter";
+        var current = NativeStudyBoard.Effective(_studyFilter, focus);
+        var on = current != NativeStudyFilter.All;
+        var spoken = $"{Localize("Study_Filter")}, {FilterTitle(current)}";
+        var anchor = new TextButton(() => ToggleMoreMenu(StudyFilterMenuKey), enabled: !Busy.Value)
+        {
+            Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(key)
+                .Semantics(semantics =>
+                {
+                    semantics.ContentDescription(spoken);
+                    semantics.StateDescription(FilterTitle(current));
+                }),
+        };
+        var label = new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
+        {
+            new Icon(Resource.Drawable.ic_filter_list, null) { Modifier = Modifier.Size(22), Tint = palette.Text },
+        };
+        if (on)
+            label.Add(new Text(FilterTitle(current)) { Color = palette.Text, FontSize = new Sp(14) });
+        anchor.Add(label);
+        var menu = new DropdownMenu(expanded: _moreMenu == StudyFilterMenuKey, onDismissRequest: CloseMoreMenu)
+        {
+            Modifier = PopupWindowSemantics(Modifier.TestTag(key + ".picker")),
+        };
+        foreach (var filter in NativeStudyBoard.Filters(focus))
+        {
+            var title = FilterTitle(filter);
+            var chosen = filter == current;
+            var value = filter;
+            menu.Add(new DropdownMenuItem(text: new Text(title), onClick: () =>
+            {
+                CloseMoreMenu();
+                SetStudyFilter(value);
+            })
+            {
+                Modifier = Modifier.TestTag($"{key}.option.{filter.ToString().ToLowerInvariant()}")
+                    .Semantics(semantics =>
+                    {
+                        semantics.ContentDescription(title);
+                        semantics.Selected(chosen);
+                    }),
+                // Not color alone: the filter in effect carries a check.
+                TrailingIcon = chosen
+                    ? new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(20), Tint = palette.Text }
+                    : null,
+            });
+        }
+        return new Box { anchor, menu };
+    }
+
+    private static Icon StudyTileIcon(string route) => route switch
+    {
+        NativeStudyBoard.QuizRoute => new(Resource.Drawable.ic_checklist, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.VocabularyMatching => new(Resource.Drawable.ic_grid_view, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.MinimalPairs => new(Resource.Drawable.ic_hearing, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Reading => new(Resource.Drawable.ic_book, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.VideoWatching => new(Resource.Drawable.ic_ondemand_video, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Cloze => new(Resource.Drawable.ic_extension, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Translation => new(Resource.Drawable.ic_translate, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.HowDoYouSay => new(Resource.Drawable.ic_chat_bubble, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.WordAssociation => new(Resource.Drawable.ic_lightbulb, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Writing => new(Icons.Default.Create, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Diary => new(Icons.Default.DateRange, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Shadowing => new(Resource.Drawable.ic_graphic_eq, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Conversation => new(Resource.Drawable.ic_forum, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Scene => new(Resource.Drawable.ic_image, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.NumberDrill => new(Resource.Drawable.ic_tag, null) { Modifier = Modifier.Size(22) },
+        _ => new(Icons.Default.Info, null) { Modifier = Modifier.Size(22) },
+    };
+
+    private ComposableNode StudyTile(NativeStudyTile tile, NativeDashboardState state,
+        ImmutableDictionary<string, NativePlanMark> marks, NativeGuidedContent guidedContent,
+        AndroidVisualPalette palette)
+    {
+        var id = $"{StudyPrefix}.tile.{tile.Route}";
+        var name = Localize(tile.LabelKey);
+        marks.TryGetValue(tile.Route, out var mark);
+        var available = NativeStudyBoard.IsAvailable(tile, state.Mode, state.ChooseOwn, marks, guidedContent)
+            && (mark is not null || state.Mode == NativeDashboardMode.ChooseOwn
+                ? CanLaunchSelfStudy(tile.Route)
+                : CanLaunchOutsidePlan(tile.Route));
+        // The icon at the top leading corner and, for a plan step, its ring across from it. The
+        // ring's number and fill say which step is next and which are done, so the tile carries
+        // no Next, Resume or Done words.
+        var icon = StudyTileIcon(tile.Route);
+        icon.Tint = palette.Text;
+        var top = new Row(Arrangement.SpaceBetween, Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().HeightIn(min: 26),
+            icon,
+        };
+        if (mark is not null)
+            top.Add(StepRing(id + ".ring", (float)mark.Fraction,
+                mark.Step.ToString(CultureInfo.CurrentCulture), 26, palette, spoken: null));
+        var title = Body(name, palette, modifier: Modifier.TestTag(id + ".title"));
+        title.FontSize = new Sp(14);
+        title.FontWeight = mark is null ? FontWeight.Normal : FontWeight.SemiBold;
+        title.MaxLines = 2;
+        title.Overflow = TextOverflow.Ellipsis;
+        var body = new Column(Arrangement.SpacedBy(6))
+        {
+            Modifier.FillMaxWidth().Padding(10),
+            top,
+            title,
+        };
+        // A plan step not yet done shows its planned minutes.
+        if (mark is { IsDone: false })
+            body.Add(StudyCaption(StudyFormat("Study_Minutes", mark.Card.EstimatedMinutes), palette, id + ".status"));
+        var spoken = new List<string> { name };
+        if (mark is not null)
+        {
+            spoken.Add(StudyFormat("Study_StepState", mark.Step, state.Cards.Length, (int)Math.Round(mark.Fraction * 100)));
+            if (mark.IsNext)
+                spoken.Add(Localize(mark.IsResume ? "Study_Resume" : "Study_Next"));
+            if (mark.IsDone)
+                spoken.Add(Localize("Study_Done"));
+        }
+        if (!available && state.Mode == NativeDashboardMode.ChooseOwn && tile.UsesFocusContent)
+            spoken.Add(Localize("Study_Unavailable"));
+        var description = string.Join(", ", spoken);
+        var route = tile.Route;
+        var enabled = available && (StudyCommandsEnabled || _preview && mark is not null && !Busy.Value);
+        // One height for every tile, so a row lines up whether a tile carries a plan ring, a
+        // one-line or two-line name, and a status line or none.
+        var modifier = Modifier.Weight(1f)
+            .HeightIn(min: (int)Math.Ceiling(120 * Math.Max(1f, WindowFontScale)))
+            .TestTag(id)
+            .Alpha(enabled ? 1f : 0.45f);
+        modifier = enabled
+            ? modifier.Clickable(() => LaunchStudyTile(route)).Semantics(semantics =>
+            {
+                semantics.ContentDescription(description);
+                semantics.Role(SemanticsRole.Button);
+            })
+            : modifier.Semantics(semantics =>
+            {
+                semantics.ContentDescription(description);
+                semantics.StateDescription(Localize("Study_Unavailable"));
+            });
+        var surface = new Surface
+        {
+            Modifier = modifier,
+            Shape = Shape.RoundedCorners(12),
+            Color = palette.Elevated,
+        };
+        surface.Add(body);
+        return surface;
+    }
+
+    // Known words over the words, on a track that shows on the raised card. Drawn as two boxes:
+    // Material's linear indicator puts a stop dot at the end of the track, which reads as
+    // progress at 0%.
+    private static ComposableNode MasteryBar(float fraction, AndroidVisualPalette palette)
+    {
+        var track = new Box
+        {
+            Modifier.FillMaxWidth().Height(6).Background(palette.Border, Shape.RoundedCorners(3)),
+        };
+        if (fraction > 0f)
+            track.Add(new Box
+            {
+                Modifier.FillMaxWidth(Math.Clamp(fraction, 0f, 1f)).Height(6)
+                    .Background(palette.Success, Shape.RoundedCorners(3)),
+            });
+        return track;
+    }
+
+    // A determinate ring with its label in the middle: a plan step's number, or done of total.
+    private static ComposableNode StepRing(string tag, float fraction, string label, int size,
+        AndroidVisualPalette palette, string? spoken)
+    {
+        var modifier = Modifier.Size(size).TestTag(tag);
+        modifier = spoken is null
+            ? modifier.ClearAndSetSemantics(_ => { })
+            : modifier.ClearAndSetSemantics(semantics => semantics.ContentDescription(spoken));
+        return new Box
+        {
+            modifier,
+            new CircularProgressIndicator
+            {
+                Modifier = Modifier.FillMaxSize(),
+                Progress = Math.Clamp(fraction, 0f, 1f),
+                Color = palette.Success,
+                TrackColor = palette.Border,
+                StrokeWidthDp = 3,
+            },
+            new Text(label)
+            {
+                Modifier = Modifier.Align(Alignment.Center),
+                Color = palette.Text,
+                FontSize = new Sp(size >= 34 ? 11 : 12),
+                FontWeight = FontWeight.SemiBold,
+            },
+        };
+    }
+
+    // ---- Video Watching picker ----------------------------------------------------------------
+
+    /// <summary>
+    /// The learner's recently added videos, newest first, when the focus's content holds no
+    /// video. A row starts Video Watching with that video.
+    /// </summary>
+    private ComposableNode RenderStudyVideoPicker(ImmutableArray<NativeVideoOption> videos, AndroidVisualPalette palette)
+    {
+        const string key = StudyPrefix + ".video";
+        var sheet = new ModalBottomSheet(onDismissRequest: DismissStudyVideoPicker)
+        {
+            Modifier = PopupWindowSemantics(Modifier.TestTag(key + ".screen")),
+        };
+        var content = new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier.FillMaxWidth()
+                .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: AndroidVisualTheme.CardPadding),
+            Heading(Localize("Study_ChooseVideo"), palette, 20,
+                Modifier.Semantics(semantics => semantics.Heading())),
+        };
+        if (videos.IsDefaultOrEmpty)
+            content.Add(Body(Localize("Study_NoVideos"), palette, secondary: true,
+                modifier: Modifier.TestTag(key + ".empty")));
+        else
+            content.Add(new LazyColumn<NativeVideoOption>(videos, video => StudyVideoRow(video, palette))
+            {
+                Key = video => video.ResourceId,
+                Modifier = Modifier.FillMaxWidth().HeightIn(max: 440).TestTag(key + ".rows"),
+            });
+        content.Add(Action(Localize("Common_Cancel"), key + ".cancel", DismissStudyVideoPicker,
+            !Busy.Value, primary: false));
+        sheet.Add(content);
+        return sheet;
+    }
+
+    private ComposableNode StudyVideoRow(NativeVideoOption video, AndroidVisualPalette palette)
+    {
+        var id = $"{StudyPrefix}.video.option.{Uri.EscapeDataString(video.ResourceId)}";
+        var added = StudyFormat("Study_VideoAdded", video.AddedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture));
+        var spoken = $"{video.Title}, {added}";
+        var resourceId = video.ResourceId;
+        var title = StudyStrong(video.Title, palette, id + ".title");
+        title.MaxLines = 2;
+        title.Overflow = TextOverflow.Ellipsis;
+        return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(id)
+                .Clickable(() => PickStudyVideo(resourceId))
+                .Semantics(semantics =>
+                {
+                    semantics.ContentDescription(spoken);
+                    semantics.Role(SemanticsRole.Button);
+                })
+                .Padding(vertical: 8),
+            new Icon(Resource.Drawable.ic_ondemand_video, null) { Modifier = Modifier.Size(22), Tint = palette.SecondaryText },
+            new Column(Arrangement.SpacedBy(2))
+            {
+                Modifier.Weight(1f),
+                title,
+                StudyCaption(added, palette, id + ".added"),
+            },
+        };
+    }
+
+    // ---- Shared pieces ------------------------------------------------------------------------
+
+    private static string StudyFormat(string key, params object[] values) =>
+        string.Format(CultureInfo.CurrentCulture, Localize(key), values);
+
+    private static Text StudyCaption(string value, AndroidVisualPalette palette, string tag)
+    {
+        var text = Body(value, palette, secondary: true, modifier: Modifier.TestTag(tag));
+        text.FontSize = new Sp(13);
+        return text;
+    }
+
+    private static Text StudyStrong(string value, AndroidVisualPalette palette, string tag, Color? color = null)
+    {
+        var text = Body(value, palette, modifier: Modifier.TestTag(tag));
+        text.FontSize = new Sp(14);
+        text.FontWeight = FontWeight.SemiBold;
+        if (color is { } tone)
+            text.Color = tone;
+        return text;
+    }
+
+    private ComposableNode StudyLoading(string tag, AndroidVisualPalette palette)
+    {
+        var label = Localize("Common_Loading");
+        return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().Padding(vertical: 8).TestTag(tag)
+                .Semantics(semantics => semantics.ContentDescription(label)),
+            new CircularProgressIndicator { Modifier = Modifier.Size(24) },
+            Body(label, palette, secondary: true),
+        };
+    }
+
+    private static string? StudySkillTitle(NativeDashboardState state, string? skillId) =>
+        skillId is null ? null
+        : state.ChooseOwn?.Skills is { IsDefault: false } skills
+            ? skills.FirstOrDefault(option => option.Id == skillId)?.Title
+            : null;
+
+    private static string StudyResourceLine(ImmutableArray<string> titles, string? skill)
+    {
+        var parts = new List<string>();
+        if (!titles.IsDefaultOrEmpty)
+        {
+            parts.Add(titles[0]);
+            if (titles.Length > 1)
+                parts.Add(StudyFormat("Study_MoreCount", titles.Length - 1));
+        }
+        if (!string.IsNullOrWhiteSpace(skill))
+            parts.Add(skill);
+        return string.Join(" · ", parts);
+    }
+
+    private static ResourceWordStats? CombinedStats(NativeDashboardState state, ImmutableArray<string> ids)
+    {
+        if (ids.IsDefaultOrEmpty)
+            return null;
+        var found = ids.Where(state.ResourceStats.ContainsKey).Select(id => state.ResourceStats[id]).ToArray();
+        return found.Length == 0 ? null : new(found.Sum(stat => stat.Words), found.Sum(stat => stat.Known));
+    }
+
+    /// <summary>
+    /// Dashboard_UnableToLoadPlan carries a {0} reason; fill it as iOS
+    /// DashboardSections.PlanErrorText does instead of showing the placeholder.
+    /// </summary>
+    private static string DashboardErrorText(string? errorKey)
+    {
+        var key = errorKey ?? NativeText.PlanError;
+        var localized = Localize(key);
+        return key == NativeText.PlanError
+            ? string.Format(CultureInfo.CurrentCulture, localized, Localize(NativeText.UnexpectedError))
+            : localized;
+    }
+}
