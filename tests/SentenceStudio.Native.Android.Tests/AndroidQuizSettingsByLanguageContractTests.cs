@@ -337,7 +337,7 @@ public sealed class AndroidQuizSettingsByLanguageContractTests
         // The shared sign-in, sync and profile-save paths apply the settings: they are handed
         // the service by the container, or by the code that builds them.
         var host = Source("AndroidServiceHost.cs");
-        Assert.Contains("services.AddSingleton<DeviceStudySettings>();", host);
+        Assert.Contains("AndroidPlanServiceRegistrations.AddStudySettings(services);", host);
         foreach (var file in new[] { Study, Pages })
             Assert.Contains("GetRequiredService<DeviceStudySettings>()",
                 SourceSlice.From(Source(file), "new ProfileCoordinator("));
@@ -363,8 +363,10 @@ public sealed class AndroidQuizSettingsByLanguageContractTests
         {
             var source = File.ReadAllText(file);
             Assert.DoesNotContain("SetVoiceForLanguage(", source);
-            Assert.DoesNotContain("VocabularyQuizPreferences",
-                source.Replace("services.AddSingleton<VocabularyQuizPreferences>();", string.Empty));
+            // The registration and what it hands to DeviceStudySettings are the only mentions.
+            Assert.DoesNotContain("VocabularyQuizPreferences", source
+                .Replace("services.AddSingleton<VocabularyQuizPreferences>();", string.Empty)
+                .Replace("provider.GetRequiredService<VocabularyQuizPreferences>(),", string.Empty));
             Assert.False(setter.IsMatch(source), Path.GetFileName(file));
         }
     }
