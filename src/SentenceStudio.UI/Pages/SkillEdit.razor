@@ -124,7 +124,8 @@ else
         isLoading = true;
         try
         {
-            var loaded = await SkillRepo.GetSkillProfileAsync(Id);
+            // An archived skill opens too: the archive lists it, as on iOS.
+            var loaded = await SkillRepo.GetSkillProfileAsync(Id, includeArchived: true);
             if (loaded != null)
             {
                 profile = loaded;
