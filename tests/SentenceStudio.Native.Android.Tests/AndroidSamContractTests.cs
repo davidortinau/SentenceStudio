@@ -335,18 +335,51 @@ public sealed class AndroidSamContractTests
     [InlineData("native.sam.conversations.dialog.confirm")]
     [InlineData("native.sam.conversations.dialog.cancel")]
     [InlineData("native.sam.conversations.rename.field")]
-    [InlineData("native.sam.settings")]
     [InlineData("native.sam.settings.coach")]
+    [InlineData("native.sam.settings.description")]
     [InlineData("native.sam.settings.delete")]
+    [InlineData("native.sam.settings.delete.caption")]
     [InlineData("native.sam.settings.delete.confirm")]
     [InlineData("native.sam.settings.notice")]
-    [InlineData("native.sam.memory.panel")]
-    [InlineData("native.sam.memory.tab.active")]
-    [InlineData("native.sam.memory.tab.candidates")]
+    [InlineData("native.sam.memory\"")]
+    [InlineData("native.sam.memory.explainer.body")]
+    [InlineData("native.sam.memory.explainer.settings")]
+    [InlineData("native.sam.memory.tabs")]
+    [InlineData("native.sam.memory.forgetall.caption")]
     [InlineData("native.sam.memory.forgetall")]
     [InlineData("native.sam.memory.paused")]
     public void EverySamSurfaceHasTheIosTestTag(string id) =>
         Assert.Contains($"\"{id}", string.Concat(SamFiles.Select(Code)));
+
+    /// <summary>
+    /// The Sam settings IDs iOS dropped with its Form Sections (a wrapper, the memory panel and the
+    /// per-tab IDs, now one segmented control) are gone here too; the Settings sections carry the
+    /// iOS names.
+    /// </summary>
+    [Theory]
+    [InlineData("native.sam.settings")]
+    [InlineData("native.sam.memory.panel")]
+    [InlineData("native.sam.memory.tab.active")]
+    [InlineData("native.sam.memory.tab.candidates")]
+    public void TheSamSettingsIdsIosDroppedAreGone(string id)
+    {
+        Assert.DoesNotContain($"\"{id}\"", string.Concat(SamFiles.Select(Code)));
+        var ios = File.ReadAllText(Path.Combine(Root, "..", "SentenceStudio.Native.iOS", "Views", "Settings",
+            "SamSettingsComponent.cs"));
+        Assert.DoesNotContain($"\"{id}\"", ios);
+    }
+
+    [Theory]
+    [InlineData("native.sam.settings.coach")]
+    [InlineData("native.sam.memory")]
+    [InlineData("native.sam.memory.tabs")]
+    public void TheSamSettingsSectionsHaveTheIosIds(string id)
+    {
+        Assert.Contains($"\"{id}\"", Code("AndroidSliceShell.Sam.Settings.Compose.cs"));
+        var ios = File.ReadAllText(Path.Combine(Root, "..", "SentenceStudio.Native.iOS", "Views", "Settings",
+            "SamSettingsComponent.cs"));
+        Assert.Contains($"\"{id}\"", ios);
+    }
 
     [Theory]
     [InlineData("AppResources.resx")]
