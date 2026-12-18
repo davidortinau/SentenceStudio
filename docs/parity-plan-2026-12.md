@@ -47,6 +47,19 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
    `VocabularyListComponent.cs:420`, `SkillsComponents.cs:28-75`; backport B82).
 4. **Reading redesign.** Android M (presenter state is shared; drawing only); web/MAUI L (move
    the parser from `src/SentenceStudio.Native/Activities/Reading/` first).
+   - **Android done (branch `parity-android-3`).** `AndroidSliceShell.Reading.Compose.cs` and
+     its `.Passage`, `.Player` and `.WordPanel` parts draw the shared presenter state: scenes,
+     speakers and paragraphs in a lazy list, the current line followed by the audio, tap a
+     speaker or a paragraph mark to play from it, line by line, a translation under a line on
+     request (the target text stays), the word panel ("In this text", "Hear it", the stage) beside
+     the text from 640 dp and a bottom sheet below, a player that folds to play/pause while the
+     learner scrolls on, text size, speed and Sam in the top bar. The platform-free decisions are
+     `AndroidReadingLayout.cs` (tests in `AndroidReadingLayoutTests.cs`,
+     `AndroidReadingContractTests.cs`). The Android player now applies the speed
+     (`AndroidAudioPlayerFactory`: `PlaybackParams`, kept while paused because setting it starts
+     the player). Differences from iOS: the side panel starts at 640 dp (iOS 700 pt and a height
+     rule); the sheet is drawn, with no scrim or drag to close (close button or Back); a double
+     tap on a word plays its sentence, with no TalkBack action for it yet.
 5. **Study page redesign on both (L each).** iOS `StudyBoardComponent.cs` and
    `NativeStudyBoard` (tiles, marks, filters, `FocusOnOpen`). Recent Self study combinations are
    written only by `NativeDashboardPresenter.StudyDay.cs:102`: the web must write them too.
