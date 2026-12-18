@@ -61,7 +61,7 @@ public sealed class AndroidStudyBoardContractTests
         Assert.Contains("\"Study_KnownSummary\"", header);
         Assert.Contains("vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known", header);
         // Beside the language on a wide row, under it on a narrow one.
-        Assert.Contains("if (NativeAdaptiveLayout.StudyHeaderStacked(WindowWidthDp, WindowFontScale))", header);
+        Assert.Contains("if (NativeAdaptiveLayout.StudyHeaderStacked(width ?? WindowWidthDp, WindowFontScale))", header);
         foreach (var key in new[] { "Study_Today", "Study_KnownToday", "Study_MovedUp", "Study_PreviewCounts", "Dashboard_DayStreak" })
             Assert.Contains($"\"{key}\"", header);
         Assert.Contains("state.StudyToday is { HasStudied: true } today", header);

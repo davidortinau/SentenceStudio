@@ -47,8 +47,8 @@ public sealed class AndroidReadingContractTests
     {
         var page = Source("AndroidSliceShell.Reading.Compose.cs");
         var reader = SourceSlice.Between(page, "private ComposableNode ReadingReader(", "private async Task FollowReadingRowAsync(");
-        Assert.Contains("var wide = AndroidReadingLayout.IsSideBySide(width, WindowHeightDp,", reader);
-        Assert.Contains("SmallestScreenWidthDp", reader);
+        Assert.Contains("var wide = fold is not null || AndroidReadingLayout.IsSideBySide(width, WindowHeightDp, SmallestWidthDp);", reader);
+        Assert.Contains("SmallestScreenWidthDp", Source("AndroidSliceShell.Window.cs"));
         Assert.Contains("ReadingSidePanel(state, palette, sideScroll, AndroidReadingLayout.PanelWidthDp(width))", reader);
         Assert.Contains("page.Add(ReadingWordSheet(panel, state, palette, sheetScroll));", reader);
         Assert.Contains("new BackHandler(", reader);

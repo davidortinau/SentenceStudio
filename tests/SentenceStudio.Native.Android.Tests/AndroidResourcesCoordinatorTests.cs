@@ -243,6 +243,33 @@ public sealed class AndroidResourcesCoordinatorTests
     }
 
     [Fact]
+    public async Task BesideTheList_AnotherRowReplacesTheOpenForm_UnlessItHoldsEdits()
+    {
+        // The Library split view (iOS AppResourcesBrowser.OpenAsync): the list stays beside the
+        // form, so a second row opens in its place; unsaved edits stay and the form says so.
+        var (store, coordinator, _) = Create();
+        store.Add("r1", "First");
+        store.Add("r2", "Second");
+        var closes = 0;
+        coordinator.FormOpenChanged += open => closes += open ? 0 : 1;
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "First" });
+        coordinator.Open("r2");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "Second" });
+        Assert.True(coordinator.IsFormOpen);
+        // The replaced form did not report a close (the shell would leave the list).
+        Assert.Equal(0, closes);
+
+        coordinator.ChangeDraft(NativeResourceField.Title, "Second, edited");
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState.ErrorKey == "ResourceEdit_SaveBeforeOpeningAnother");
+        Assert.Equal("Second, edited", coordinator.FormState.Title);
+    }
+
+    [Fact]
     public void RouteAndShellSourcesExposeResourcesWithStableTags()
     {
         var browser = Source("AndroidSliceShell.Resources.Compose.cs");
