@@ -57,24 +57,18 @@ internal sealed partial class AndroidSliceShell
         return surface;
     }
 
+    /// <summary>
+    /// A screen's status or failure line as the themed message block (iOS AppStyle.InlineMessage):
+    /// an error, a success, or otherwise information, with 12 below it.
+    /// </summary>
     private static ComposableNode StatusAlert(string message,
         AndroidVisualPalette palette, bool error = false,
-        string? automationId = null, bool success = false)
-    {
-        var modifier = Modifier.FillMaxWidth().Padding(bottom: 12);
-        if (automationId is not null)
-            modifier = modifier.TestTag(automationId);
-        var surface = new Surface
-        {
-            Modifier = modifier.Border(1,
-                error ? palette.Danger : success ? palette.Success : palette.Border,
-                AndroidVisualTheme.ControlRadius),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            Color = error ? palette.DangerSurface : palette.Elevated,
-        };
-        surface.Add(Body(message, palette, modifier: Modifier.Padding(12)));
-        return surface;
-    }
+        string? automationId = null, bool success = false) =>
+        MessageBlock(message,
+            error ? SentenceStudio.Native.NativeMessageKind.Error
+                : success ? SentenceStudio.Native.NativeMessageKind.Success
+                : SentenceStudio.Native.NativeMessageKind.Info,
+            palette, automationId, modifier: Modifier.FillMaxWidth().Padding(bottom: 12));
 
     private static ComposableNode Action(string label, string automationId,
         Action command, bool enabled, bool primary = true, bool fillWidth = true)

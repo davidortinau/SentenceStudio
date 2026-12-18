@@ -74,6 +74,8 @@ internal sealed class AndroidServiceHost : IDisposable
         services.AddLogging(logging =>
         {
             logging.AddProvider(new AndroidLogProvider());
+            // The app's own file on the device, as on iOS (docs/native-app-log.md).
+            AndroidAppLog.AddTo(logging, context);
             // Beside logcat, never in place of it: Warning and above, from a production
             // Release build only, without the learner's data (issue 630).
             AndroidTelemetry.AddTo(logging, context);

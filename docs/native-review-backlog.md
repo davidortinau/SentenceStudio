@@ -665,10 +665,13 @@ rows of a native list have no row surface behind them, and the quiz error is the
 
 Recorded, not done:
 
-- **Android has neither.** Failed loads and warning banners on Android keep the old look
-  (`StatusAlert`), and Android's log goes to logcat only (`AndroidLogProvider`, which appends
-  `exception.Message`). The shared pieces are ready for it: `NativeThemeColors.WarningAlert`
-  and `NativeFileLogProvider`.
+- **Android has neither: closed (branch `parity-android-6`).** Android keeps the same file
+  (`AndroidAppLog`, the shared `NativeFileLogProvider`, under `no_backup/Logs/SentenceStudio`;
+  `docs/native-app-log.md`), and `StatusAlert` and the activity banners draw the themed block
+  (`MessageBlock`: the theme's alert fill, text and border from `NativeThemeColorTable`, the
+  kind's icon, read by TalkBack as "kind: text"). `StatusAlert` maps error, success and
+  otherwise Info; no caller says Warning yet, where iOS uses it for some notices.
+  `AndroidLogProvider` still appends `exception.Message` to logcat.
 - **No drawn test of the block.** `NativeInlineMessageContractTests` matches source text. A
   draw-and-measure case in `SentenceStudio.Native.SwiftUIViews.Tests` (like the quiz notice's)
   would catch a block that renders wrongly.

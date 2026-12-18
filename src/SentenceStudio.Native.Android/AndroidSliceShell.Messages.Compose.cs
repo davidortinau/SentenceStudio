@@ -189,34 +189,10 @@ internal sealed partial class AndroidSliceShell
         return surface;
     }
 
-    /// <summary>One banner: kind icon (named for TalkBack) and text; danger border for an error.</summary>
+    /// <summary>One banner: the compact themed message block of its kind (iOS banners).</summary>
     private static ComposableNode MessageBanner(NativeMessage message, AndroidVisualPalette palette,
-        string automationId)
-    {
-        var kind = MessageKindLabel(message.Kind);
-        var text = message.Format(Localize);
-        var surface = new Surface
-        {
-            Modifier = Modifier.FillMaxWidth().TestTag(automationId)
-                .Border(1, message.IsError ? palette.Danger : palette.Border,
-                    AndroidVisualTheme.ControlRadius)
-                .Semantics(semantics => semantics.ContentDescription($"{kind}: {text}")),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            Color = message.IsError ? palette.DangerSurface : palette.Elevated,
-        };
-        surface.Add(new Row(Arrangement.SpacedBy(8))
-        {
-            Modifier.FillMaxWidth().Padding(12),
-            new Icon(message.IsError || message.Kind == NativeMessageKind.Warning
-                ? Icons.Default.Warning : Icons.Default.Info, kind)
-            {
-                Modifier = Modifier.Size(20),
-                Tint = message.IsError ? palette.Danger : palette.Text,
-            },
-            Body(text, palette, modifier: Modifier.Weight(1f)),
-        });
-        return surface;
-    }
+        string automationId) =>
+        MessageBlock(message.Format(Localize), message.Kind, palette, automationId, compact: true);
 
     /// <summary>
     /// The banners among the messages in a "native.message.banner" group, each
