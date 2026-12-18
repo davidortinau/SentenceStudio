@@ -70,17 +70,20 @@ internal sealed partial class AndroidSliceShell
     /// A tab tap. The shown tab returns to its root (iOS pops the Library to its list);
     /// another tab shows its own root or kept page.
     /// </summary>
-    private void SelectTab(ShellTab tab) => Publish(() =>
+    private void SelectTab(ShellTab tab) => Publish(() => SelectTabNow(tab));
+
+    /// <summary>The tab switch itself, on the UI thread; false when it was refused.</summary>
+    private bool SelectTabNow(ShellTab tab)
     {
         if (!ShowsBottomTabs || IsTabNavigationBlocked || !Enum.IsDefined(tab))
-            return;
+            return false;
         _libraryErrorKey = null;
         _resourceMenu = ResourceMenu.None;
         _moreMenu = null;
         if (tab == _tab)
         {
             PopTabToRoot();
-            return;
+            return true;
         }
         // Leaving: remember where this tab was.
         switch (_tab)
@@ -121,7 +124,8 @@ internal sealed partial class AndroidSliceShell
                 OpenSettingsTab();
                 break;
         }
-    });
+        return true;
+    }
 
     /// <summary>The Library shows its kept Resources page, or its list with the resource count read again.</summary>
     private void EnterLibrary()

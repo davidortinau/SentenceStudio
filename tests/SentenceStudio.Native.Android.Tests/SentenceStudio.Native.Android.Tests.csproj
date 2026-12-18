@@ -43,6 +43,8 @@
              Link="AndroidResourcesCoordinator.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidResourcesCoordinator.StudyHistory.cs"
              Link="AndroidResourcesCoordinator.StudyHistory.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidResourcesCoordinator.ListDelete.cs"
+             Link="AndroidResourcesCoordinator.ListDelete.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidSamCards.cs"
              Link="AndroidSamCards.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidSamProjection.cs"

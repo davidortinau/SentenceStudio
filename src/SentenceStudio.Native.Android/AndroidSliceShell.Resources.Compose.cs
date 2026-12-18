@@ -12,7 +12,8 @@ internal sealed partial class AndroidSliceShell
 {
     private enum ResourceMenu
     {
-        None, TypeFilter, LanguageFilter, FormMore, FormMediaType, FormLanguage, WordKind
+        None, TypeFilter, LanguageFilter, FormMore, FormMediaType, FormLanguage, WordKind,
+        RowActions
     }
 
     private ResourceMenu _resourceMenu;
@@ -32,6 +33,39 @@ internal sealed partial class AndroidSliceShell
     });
 
     private ComposableNode RenderResources(AndroidVisualPalette palette)
+    {
+        var page = RenderResourcesPage(palette);
+        if (_resources is not { IsFormOpen: false } resources
+            || resources.ListDeleteMessage is not { } message)
+            return page;
+        return new Box { Modifier.FillMaxSize(), page, ResourceListDeleteDialog(resources, message, palette) };
+    }
+
+    /// <summary>A row's Delete asks first, naming the resource (iOS swipe Delete's dialog).</summary>
+    private ComposableNode ResourceListDeleteDialog(AndroidResourcesCoordinator resources,
+        string message, AndroidVisualPalette palette)
+    {
+        var confirm = new TextButton(resources.ConfirmListDelete, enabled: true)
+        {
+            Modifier = Modifier.TestTag("native.resources.delete.confirm"),
+        };
+        confirm.Add(new Text(Localize("Common_Delete")) { Color = palette.Danger });
+        var cancel = new TextButton(resources.CancelListDelete, enabled: true)
+        {
+            Modifier = Modifier.TestTag("native.resources.delete.cancel"),
+        };
+        cancel.Add(new Text(Localize("Common_Cancel")));
+        return new AndroidX.Compose.AlertDialog(resources.CancelListDelete)
+        {
+            Modifier = PopupWindowSemantics(Modifier.TestTag("native.resources.delete")),
+            Title = new Text(Localize("ResourceEdit_ConfirmDelete")),
+            Text = new Text(message),
+            ConfirmButton = confirm,
+            DismissButton = cancel,
+        };
+    }
+
+    private ComposableNode RenderResourcesPage(AndroidVisualPalette palette)
     {
         // Set again while the list or grid composes; a screen without one cannot scroll.
         _resourcesListScroll = null;
@@ -338,7 +372,9 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth()
                 .HeightIn(min: list ? AndroidVisualTheme.ControlHeight : 76)
-                .Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: list ? 8 : 12),
+                .Padding(start: AndroidVisualTheme.CardPadding,
+                    end: enabled ? 4 : AndroidVisualTheme.CardPadding,
+                    top: list ? 8 : 12, bottom: list ? 8 : 12),
             new Icon(icon, resource.MediaType ?? title)
             {
                 Modifier = Modifier.Size(24),
@@ -347,6 +383,8 @@ internal sealed partial class AndroidSliceShell
             new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f), name, mediaText },
             time,
         };
+        if (enabled)
+            row.Add(ResourceRowActions(resource, title, resources, palette));
         var modifier = Modifier.FillMaxWidth()
             .TestTag($"{NativeAccess.ResourceRow}.{resource.Id}");
         modifier = enabled
@@ -372,6 +410,54 @@ internal sealed partial class AndroidSliceShell
         };
         card.Add(row);
         return card;
+    }
+}
+
+internal sealed partial class AndroidSliceShell
+{
+    /// <summary>
+    /// A row's actions (iOS swipe Study This and Delete) in the row's overflow menu: Study This
+    /// opens Study's Choose My Own with this resource; Delete asks first. Smart resources have
+    /// no Delete.
+    /// </summary>
+    private ComposableNode ResourceRowActions(NativeResourceItem resource, string title,
+        AndroidResourcesCoordinator resources, AndroidVisualPalette palette)
+    {
+        var tag = $"{NativeAccess.ResourceRow}.{resource.Id}";
+        var label = $"{title}, {Localize("More")}";
+        var more = new IconButton(() => ToggleResourceMenu(ResourceMenu.RowActions, resource.Id),
+            enabled: true)
+        {
+            Modifier = Modifier.TestTag(tag + ".more")
+                .Semantics(semantics => semantics.ContentDescription(label)),
+        };
+        more.Add(new Icon(Icons.Default.MoreVert, label)
+        {
+            Modifier = Modifier.Size(24),
+            Tint = palette.SecondaryText,
+        });
+        var menu = PopupMenu(
+            expanded: _resourceMenu == ResourceMenu.RowActions && _resourceMenuWordId == resource.Id,
+            onDismissRequest: CloseResourceMenu);
+        menu.Add(new DropdownMenuItem(text: new Text(Localize("Library_StudyThis")), onClick: () =>
+        {
+            CloseResourceMenu();
+            StudyResources([resource.Id]);
+        })
+        {
+            Modifier = Modifier.TestTag(tag + ".study"),
+        });
+        if (!resource.IsSmartResource)
+            menu.Add(new DropdownMenuItem(
+                text: new Text(Localize("Common_Delete")) { Color = palette.Danger }, onClick: () =>
+            {
+                CloseResourceMenu();
+                resources.RequestListDelete(resource.Id);
+            })
+            {
+                Modifier = Modifier.TestTag(tag + ".delete"),
+            });
+        return new Box { more, menu };
     }
 }
 

@@ -230,6 +230,17 @@ internal sealed partial class AndroidSliceShell
             return false;
         if (_resources?.IsNavigationBlocked == true)
             return true;
+        // Innermost first: a row's menu, then its Delete confirmation.
+        if (_resourceMenu != ResourceMenu.None)
+        {
+            CloseResourceMenu();
+            return true;
+        }
+        if (_resources?.PendingListDeleteId is not null)
+        {
+            _resources.CancelListDelete();
+            return true;
+        }
         // Back from the Library's Resources page: the Library list.
         Publish(() =>
         {
