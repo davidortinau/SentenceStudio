@@ -26,6 +26,8 @@ internal sealed partial class AndroidSliceShell
     private CancellationTokenSource? _quizAutoPlay;
     private string? _quizAutoPlayTurnId;
     private string? _quizPromptShownTurnId;
+    private CancellationTokenSource? _choicesReveal;
+    private string? _choicesRevealTurnId;
 
     /// <summary>The "Use in a sentence" draft; a Compose TextFieldValue keeps Korean IME composition local.</summary>
     internal MutableState<TextFieldValue> SentenceDraft { get; } =
@@ -37,6 +39,7 @@ internal sealed partial class AndroidSliceShell
         _quizFailedCommand = AndroidQuizFailedCommand.None;
         _quizMenuOpen = false;
         CancelQuizAutoPlay();
+        CancelChoicesReveal();
         _quizPromptShownTurnId = null;
         _sentenceDraftTurnId = null;
         _detailsFocusTurnId = null;
@@ -204,6 +207,66 @@ internal sealed partial class AndroidSliceShell
         ApplyQuizState(_quiz.RevealChoices());
     }
 
+    /// <summary>
+    /// Issue 789, as iOS ScheduleChoicesReveal: a hidden question with a reveal delay shows its
+    /// options by itself. One timer per turn; the learner showing them first, the next turn or
+    /// leaving the quiz cancels it.
+    /// </summary>
+    private void ScheduleChoicesReveal(NativeQuizState state)
+    {
+        if (!state.ChoicesHidden || state.ChoicesRevealDelayMs <= 0
+            || state.TurnId is not { } turn || _quiz is not { } quiz)
+        {
+            if (!state.ChoicesHidden)
+                CancelChoicesReveal();
+            return;
+        }
+        if (string.Equals(_choicesRevealTurnId, turn, StringComparison.Ordinal))
+            return;
+        CancelChoicesReveal();
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _choicesReveal = cancellation;
+        _choicesRevealTurnId = turn;
+        _ = RunChoicesRevealAsync(quiz, turn, state.ChoicesRevealDelayMs, cancellation);
+    }
+
+    private async Task RunChoicesRevealAsync(
+        NativeQuizPresenter quiz, string turn, int delayMs, CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await Task.Delay(delayMs, cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        Post(() =>
+        {
+            // The presenter's own state, not the drawn copy: it refuses a reveal for another
+            // turn or phase with an error, which a late timer must never show.
+            if (cancellation.IsCancellationRequested || !ReferenceEquals(_quiz, quiz)
+                || quiz.State is not { ChoicesHidden: true, Phase: NativePhase.Ready } current
+                || current.TurnId != turn)
+                return;
+            ApplyQuizState(quiz.RevealChoices(turn));
+        });
+    }
+
+    private void CancelChoicesReveal()
+    {
+        var current = Interlocked.Exchange(ref _choicesReveal, null);
+        _choicesRevealTurnId = null;
+        try
+        {
+            current?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        current?.Dispose();
+    }
+
     public void ToggleQuizPhotoVisible()
     {
         if (Busy.Value || !AndroidQuizPhotoPolicy.ShowsToggle(Quiz))
@@ -270,7 +333,9 @@ internal sealed partial class AndroidSliceShell
             return;
         }
         var state = quiz.CancelSentenceShortcut();
-        ClearSentenceDraft();
+        // A refused cancel (a failed save left the card in its error) keeps what was typed.
+        if (state.Sentence is null)
+            ClearSentenceDraft();
         ApplyQuizState(state);
     }
 

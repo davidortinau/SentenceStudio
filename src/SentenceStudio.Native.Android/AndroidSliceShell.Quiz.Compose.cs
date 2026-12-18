@@ -362,9 +362,35 @@ internal sealed partial class AndroidSliceShell
                 "native.quiz.choices.reveal", RevealQuizChoices, !Busy.Value));
             canChoose = !Busy.Value;
         }
+        // Issue 810 (iOS a045ed7a): four short text options at a tablet width sit in a 2x2 grid;
+        // tags keep their order. Audio-letter and long options stay one per row.
+        var grid = NativeAdaptiveLayout.QuizOptionsAsGrid(WindowWidthDp, WindowFontScale,
+            [.. choices.Select(choice => choice.Text)], audio);
+        Row? gridRow = null;
         for (var index = 0; index < choices.Length; index++)
         {
             var choice = choices[index];
+            if (grid)
+            {
+                if (index % 2 == 0)
+                {
+                    gridRow = new Row(Arrangement.SpacedBy(8))
+                    {
+                        Modifier.FillMaxWidth()
+                            .TestTag($"native.quiz.choices.grid.{index / 2}"),
+                    };
+                    options.Add(gridRow);
+                }
+                gridRow!.Add(new Box
+                {
+                    Modifier.Weight(1f),
+                    hidden
+                        ? ChoiceAction(composer, palette, choice, index, state,
+                            _ => RevealQuizChoices(), canChoose, hidden: true)
+                        : ChoiceAction(composer, palette, choice, index, state, AnswerQuiz, canChoose),
+                });
+                continue;
+            }
             if (hidden)
             {
                 options.Add(ChoiceAction(composer, palette, choice, index, state,
