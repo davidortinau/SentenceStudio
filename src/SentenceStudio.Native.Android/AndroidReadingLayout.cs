@@ -10,8 +10,20 @@ namespace SentenceStudio.Native.Android;
 /// </summary>
 internal static class AndroidReadingLayout
 {
-    /// <summary>From this window width the word panel is beside the text; narrower, a bottom sheet.</summary>
-    public const int SidePanelMinWidthDp = 640;
+    /// <summary>
+    /// From this window width the word panel is beside the text; narrower, a bottom sheet
+    /// (iOS ReadingComponent SideBySideMinWidth, 700 points).
+    /// </summary>
+    public const int SidePanelMinWidthDp = 700;
+
+    /// <summary>
+    /// A phone also needs this window height, so a phone on its side keeps the sheet
+    /// (iOS SideBySidePhoneMinHeight, 500 points).
+    /// </summary>
+    public const int SidePanelPhoneMinHeightDp = 500;
+
+    /// <summary>Android's phone/tablet line: a device whose smallest width is under this is a phone.</summary>
+    public const int TabletSmallestWidthDp = 600;
 
     /// <summary>The text's share of a side-by-side window (iOS: 0.6, least 0.5, greatest 0.7).</summary>
     public const double TextShare = 0.6;
@@ -35,7 +47,9 @@ internal static class AndroidReadingLayout
 
     public const int MinimumTouchDp = 48;
 
-    public static bool IsSideBySide(int windowWidthDp) => windowWidthDp >= SidePanelMinWidthDp;
+    public static bool IsSideBySide(int windowWidthDp, int windowHeightDp, int smallestWidthDp) =>
+        windowWidthDp >= SidePanelMinWidthDp
+        && (smallestWidthDp >= TabletSmallestWidthDp || windowHeightDp >= SidePanelPhoneMinHeightDp);
 
     /// <summary>The panel takes what the text leaves, within its least and greatest widths.</summary>
     public static int PanelWidthDp(int windowWidthDp) =>

@@ -10,7 +10,8 @@ namespace SentenceStudio.Native.Android;
 /// Compose Reading (iOS ReadingComponent): the title and the text in one lazy list, a script as
 /// sections and speakers' lines and prose as paragraphs, a player that floats over the bottom of
 /// the text and folds to its play button while the learner scrolls on, and the word panel beside
-/// the text from 640 dp or as a standard bottom sheet below that. The top app bar holds the
+/// the text from 700 dp (a phone also needs 500 dp of height) or as a standard bottom sheet
+/// otherwise. The top app bar holds the
 /// translations toggle and the text size; the shell puts Sam's entry with them.
 /// AndroidSliceShell.Reading.Passage.Compose.cs draws the blocks, .Player the player and
 /// .WordPanel the panel; AndroidReadingLayout holds the decisions that need no platform.
@@ -206,7 +207,8 @@ internal sealed partial class AndroidSliceShell
             var sideScroll = composer.Remember(() => new ComposeScrollState());
             var sheetScroll = composer.Remember(() => new ComposeScrollState());
             var width = WindowWidthDp;
-            var wide = AndroidReadingLayout.IsSideBySide(width);
+            var wide = AndroidReadingLayout.IsSideBySide(width, WindowHeightDp,
+                activity.Resources?.Configuration?.SmallestScreenWidthDp ?? 0);
             var notice = MessageBanners(state.Notice, palette, NativeReadingAccess.Notice);
             var rows = AndroidReadingLayout.Rows(state, notice is not null);
             var density = activity.Resources?.DisplayMetrics?.Density ?? 1f;
@@ -217,7 +219,7 @@ internal sealed partial class AndroidSliceShell
             var followRow = AndroidReadingLayout.FollowedRow(state, rows);
             composer.Effect((long)state.CurrentUnitIndex, cancellationToken =>
                 FollowReadingRowAsync(list, followRow, lineOffset, cancellationToken));
-            // Below 640 dp the sheet covers the bottom of the screen: a chosen word comes up above it.
+            // Without the side panel the sheet covers the bottom of the screen: a chosen word comes up above it.
             var token = !wide && state.WordPanel is { TokenId: >= 0 } chosen ? chosen.TokenId : -1;
             var tokenRow = AndroidReadingLayout.RowOfToken(state, rows, token);
             composer.Effect(AndroidEffectKey.Of("native.reading.word", token), cancellationToken =>

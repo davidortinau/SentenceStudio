@@ -8,16 +8,21 @@ namespace SentenceStudio.Native.Android.Tests;
 /// </summary>
 public sealed class AndroidReadingLayoutTests
 {
+    // iOS ReadingComponent: 700 points wide, and on a phone 500 points high as well.
     [Theory]
-    [InlineData(411, false)]
-    [InlineData(639, false)]
-    [InlineData(640, true)]
-    [InlineData(1280, true)]
-    public void TheWordPanelIsBesideTheTextFrom640Dp(int width, bool beside) =>
-        Assert.Equal(beside, AndroidReadingLayout.IsSideBySide(width));
+    [InlineData(411, 914, 411, false)]   // phone upright
+    [InlineData(914, 411, 411, false)]   // phone on its side: too short
+    [InlineData(699, 1000, 700, false)]  // tablet just under the width
+    [InlineData(700, 1000, 700, true)]   // tablet at the width
+    [InlineData(1280, 800, 800, true)]   // tablet on its side
+    [InlineData(700, 500, 400, true)]    // phone wide and tall enough (unfolded)
+    [InlineData(700, 499, 400, false)]
+    [InlineData(700, 400, 600, true)]    // tablet: no height rule
+    public void TheWordPanelIsBesideTheTextAtTheIosWidthAndPhoneHeight(int width, int height,
+        int smallestWidth, bool beside) =>
+        Assert.Equal(beside, AndroidReadingLayout.IsSideBySide(width, height, smallestWidth));
 
     [Theory]
-    [InlineData(640, 260)]
     [InlineData(700, 280)]
     [InlineData(1280, 340)]
     public void ThePanelTakesWhatTheTextLeavesWithinItsLimits(int width, int panel) =>

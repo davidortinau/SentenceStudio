@@ -111,7 +111,7 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>
-    /// The same word in a standard bottom sheet below 640 dp: no scrim, at most half the window
+    /// The same word in a standard bottom sheet when there is no side panel: no scrim, at most half the window
     /// tall, scrolling on its own. Back or the close button closes it.
     /// </summary>
     private ComposableNode ReadingWordSheet(NativeReadingWordPanel panel, NativeReadingState state,
