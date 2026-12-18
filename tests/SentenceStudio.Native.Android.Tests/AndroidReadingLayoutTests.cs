@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using System.Collections.Immutable;
 
 namespace SentenceStudio.Native.Android.Tests;
@@ -153,9 +154,9 @@ public sealed class AndroidReadingLayoutTests
             Sentences: sentences,
             Blocks:
             [
-                new(0, NativeReadingBlockKind.Section, "카페", 0, 0, 0, 0, IsQuote: false),
-                new(1, NativeReadingBlockKind.Dialogue, "지영", 0, 1, 0, 1, IsQuote: false),
-                new(2, NativeReadingBlockKind.Dialogue, "민수", 1, 1, 1, 1, IsQuote: false),
+                new(0, ReadingBlockKind.Section, "카페", 0, 0, 0, 0, IsQuote: false),
+                new(1, ReadingBlockKind.Dialogue, "지영", 0, 1, 0, 1, IsQuote: false),
+                new(2, ReadingBlockKind.Dialogue, "민수", 1, 1, 1, 1, IsQuote: false),
             ],
             UnitCount: 2);
     }

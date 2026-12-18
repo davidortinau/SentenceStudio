@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using AndroidX.Compose;
 using SentenceStudio.Native;
 
@@ -18,7 +19,7 @@ internal sealed partial class AndroidSliceShell
 
     private ComposableNode ReadingBlock(NativeReadingBlock block, NativeReadingState state,
         AndroidVisualPalette palette, int gutter, int speakerWidth) =>
-        block.Kind == NativeReadingBlockKind.Section
+        block.Kind == ReadingBlockKind.Section
             ? ReadingSection(block, palette, gutter)
             : ReadingLine(block, state, palette, gutter, speakerWidth);
 
@@ -39,7 +40,7 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode ReadingLine(NativeReadingBlock block, NativeReadingState state,
         AndroidVisualPalette palette, int gutter, int speakerWidth)
     {
-        var dialogue = block.Kind == NativeReadingBlockKind.Dialogue;
+        var dialogue = block.Kind == ReadingBlockKind.Dialogue;
         var current = state.CurrentUnitIndex >= block.FirstUnit
             && state.CurrentUnitIndex < block.FirstUnit + block.UnitCount;
         var id = block.AccessibilityId;

@@ -24,7 +24,7 @@ public sealed class AndroidReadingContractTests
         Assert.Contains("_readingFollowing = true;", follow);
         Assert.Contains("finally\n        {\n            _readingFollowing = false;", follow);
         var passage = Source("AndroidSliceShell.Reading.Passage.Compose.cs");
-        Assert.Contains("block.Kind == NativeReadingBlockKind.Section\n            ? ReadingSection(", passage);
+        Assert.Contains("block.Kind == ReadingBlockKind.Section\n            ? ReadingSection(", passage);
         Assert.Contains("presenter.PlayFromBlockAsync(blockIndex, token)", passage);
         Assert.Contains("presenter.JumpToSentenceAsync(sentenceIndex, token)", passage);
         // Markers are block labels: the old run of text that drew them as words is gone.

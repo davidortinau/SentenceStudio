@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using System.Collections.Immutable;
 using System.Globalization;
 
@@ -192,7 +193,7 @@ internal static class AndroidReadingLayout
         if (state.Blocks.IsDefault)
             return MinimumTouchDp;
         var scale = Math.Max(fontScale, 1f);
-        var longest = state.Blocks.Where(block => block.Kind == NativeReadingBlockKind.Dialogue)
+        var longest = state.Blocks.Where(block => block.Kind == ReadingBlockKind.Dialogue)
             .Select(block => (block.Label.Sum(character => character > '⹿' ? 14.0 : 8.0) + 8) * scale)
             .DefaultIfEmpty(MinimumTouchDp).Max();
         return (int)Math.Ceiling(Math.Clamp(longest, MinimumTouchDp, 104 * scale));
