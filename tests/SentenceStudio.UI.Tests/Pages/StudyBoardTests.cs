@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,6 +8,7 @@ using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.UI.Tests.Activities;
 using SentenceStudio.WebUI.Services;
+using SentenceStudio.WebUI.Shared;
 using IndexPage = SentenceStudio.WebUI.Pages.Index;
 
 namespace SentenceStudio.UI.Tests.Pages;
@@ -364,6 +366,25 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
+    public async Task VideoPicker_DatesEachVideoOnTheLearnersDay_NotTheServers()
+    {
+        await using var fixture = await CreateAsync();
+        // 3:05 AM UTC on the 15th is the evening of the 14th for a learner in St. Louis.
+        var added = new DateTime(2026, 12, 15, 3, 5, 0, DateTimeKind.Utc);
+        var learnerDay = new DateOnly(2026, 12, 14);
+        var (id, _) = await fixture.Renderer.RenderAsync<StudyVideoPicker>(ParameterView.FromDictionary(
+            new Dictionary<string, object?>
+            {
+                ["Videos"] = (IReadOnlyList<StudyVideoOption>)[new StudyVideoOption("video-1", "Clip", added)],
+                ["LocalDay"] = (Func<DateTime, DateOnly>)(utc => utc == added ? learnerDay : default),
+            }));
+
+        var culture = fixture.Services.GetRequiredService<BlazorLocalizationService>().Culture;
+        fixture.Renderer.RenderedText(id).Should().Contain(
+            string.Format(Text["Study_VideoAdded"], learnerDay.ToString("d", culture)));
+    }
+
+    [Fact]
     public async Task Video_WithAVideoChosenInSelfStudy_OpensIt()
     {
         await using var fixture = await CreateAsync();
@@ -400,17 +421,23 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
-    public async Task StudyThis_WithNothingOffered_ClearsTheResources_RatherThanKeepingOthers()
+    public async Task StudyThis_WithNothingOffered_KeepsTheChoiceAndFocus_AndSaysWhy()
     {
         await using var fixture = await CreateAsync();
-        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
         await fixture.Renderer.InvokeAsync(page, "OnResourceSelectionChanged", (object)new[] { fixture.ResourceOf(Owner) });
+        var focusBefore = Members.Get<StudyFocus>(page, "focus");
 
-        Members.Set(page, "StudyThisFromUrl", fixture.ResourceOf(Other));
+        // Self study offers none of them (as for a resource in another language).
+        Members.Set(page, "StudyThisFromUrl", $"{fixture.ResourceOf(Other)},missing");
         await fixture.Renderer.InvokeAsync(page, "StateHasChanged");
 
-        Members.Get<List<string>>(page, "selectedResourceIds").Should().BeEmpty();
-        Members.Get<StudyFocus>(page, "focus").Should().Be(StudyFocus.SelfStudy);
+        Members.Get<List<string>>(page, "selectedResourceIds").Should().Equal(fixture.ResourceOf(Owner));
+        Members.Get<StudyFocus>(page, "focus").Should().Be(focusBefore);
+        Members.Get<string?>(page, "StudyThisFromUrl").Should().BeNull("it is read once");
+        ChooseOwnSelectionPreferences.Load(fixture.Preferences, Owner).ResourceIds
+            .Should().Equal(fixture.ResourceOf(Owner));
+        fixture.Renderer.RenderedText(id).Should().Contain(Text["Study_StudyThisNotOffered"]);
     }
 
     [Fact]

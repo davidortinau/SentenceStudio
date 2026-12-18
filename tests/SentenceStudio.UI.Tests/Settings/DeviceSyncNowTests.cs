@@ -93,6 +93,27 @@ public sealed class DeviceSyncNowTests
     }
 
     [Fact]
+    public async Task AFailedSyncNow_GivesWay_WhenALaterBackgroundSyncConfirms()
+    {
+        var sync = new FakeDeviceSync { Fails = true };
+        await using var fixture = await MauiFixtureAsync(sync);
+        var status = fixture.Services.GetRequiredService<DeviceSyncStatus>();
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "id", "settings-sync-now");
+        await WaitIdleAsync(fixture);
+        Text(fixture, id, "settings-sync-caption").Should().Be("Could not sync: the server is not answering.");
+
+        // The app's own sync, not this row's, confirms a moment later.
+        await Task.Delay(10);
+        status.Started(Owner);
+        status.Finished(Owner, DeviceSyncOutcome.Confirmed);
+        await fixture.Renderer.Dispatcher.InvokeAsync(() => { });
+
+        Text(fixture, id, "settings-sync-caption").Should().StartWith("Last synced ");
+    }
+
+    [Fact]
     public async Task ClosingTheNotice_HidesItForThisRunOfFailures_AndALaterRunShowsItAgain()
     {
         var sync = new FakeDeviceSync { Fails = true };

@@ -137,7 +137,7 @@ else
         </div>
     </div>
 
-    <StudyVideoPicker Videos="videoPicker" OnPick="PickVideoAsync" OnCancel="() => videoPicker = null" />
+    <StudyVideoPicker Videos="videoPicker" LocalDay="DateContext.ToUserLocal" OnPick="PickVideoAsync" OnCancel="() => videoPicker = null" />
 }
 
 @code {
@@ -1082,7 +1082,7 @@ else
     /// <summary>
     /// A Library row's Study this, as on iOS: Self study in use, with those of the resources it
     /// offers chosen and the skill kept. With none of them offered (another language's, or gone)
-    /// the resources are cleared rather than left on unrelated ones. Read once, then taken out
+    /// the choice and focus stay as they are and the board says why. Read once, then taken out
     /// of the address so a reload does not choose them again.
     /// </summary>
     private async Task ApplyStudyThisAsync()
@@ -1098,10 +1098,17 @@ else
             Logger.LogWarning("Study this was not applied: no signed-in learner.");
             return;
         }
-        var offered = requested.Where(id => allResources.Any(resource => resource.Id == id)).ToArray();
-        if (offered.Length < requested.Count)
+        var offered = ChooseOwnSelectionPreferences.StudyThisResources(
+            requested, allResources.Select(resource => resource.Id));
+        if (offered.Count < requested.Count)
             Logger.LogInformation("Study this: {Left} of {Requested} resources are not offered in Self study.",
-                requested.Count - offered.Length, requested.Count);
+                requested.Count - offered.Count, requested.Count);
+        if (offered.Count == 0)
+        {
+            launchError = Localize["Study_StudyThisNotOffered"];
+            return;
+        }
+        launchError = null;
         chooseOwnSelection.Replace(new ChooseOwnSelection(offered, selectedSkillId));
         SaveChooseOwnSelection(owner);
         SelectFocus(StudyFocus.SelfStudy);

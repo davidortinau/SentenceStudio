@@ -30,15 +30,34 @@ public sealed class NativeSyncNowTextTests
     [Fact]
     public void Caption_SaysSyncing_WhileItRuns()
     {
-        Assert.Equal("Syncing", NativeSyncNowText.Caption(true, "NativeNotice_SyncFailedServer",
-            Now, Now, Chicago, Text));
+        Assert.Equal("Syncing", NativeSyncNowText.Caption(true,
+            new("NativeNotice_SyncFailedServer", Now), Now, Now, Chicago, Text));
     }
 
     [Fact]
     public void Caption_SaysTheFailure_OverTheLastConfirmedTime()
     {
         Assert.Equal("Could not sync: this device is offline.", NativeSyncNowText.Caption(false,
-            "NativeNotice_SyncFailedOffline", Now.AddHours(-1), Now, Chicago, Text));
+            NativeSyncNowText.Failure(NativeSyncOutcome.Offline, Now), Now.AddHours(-1), Now, Chicago, Text));
+    }
+
+    [Fact]
+    public void Caption_DropsTheFailure_WhenALaterSyncIsConfirmed()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            // A background sync confirmed a minute after the failed Sync now: 2:01 PM in St. Louis.
+            Assert.Equal("Last synced 2:01 PM", Spaced(NativeSyncNowText.Caption(false,
+                NativeSyncNowText.Failure(NativeSyncOutcome.Unconfirmed, Now), Now.AddMinutes(1),
+                Now.AddMinutes(1), Chicago, Text)));
+            Assert.Null(NativeSyncNowText.Failure(NativeSyncOutcome.Confirmed, Now));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 
     [Fact]

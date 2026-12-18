@@ -24,7 +24,7 @@
                             @foreach (var video in videos)
                             {
                                 var added = string.Format(Localize["Study_VideoAdded"],
-                                    video.AddedAt.ToLocalTime().ToString("d", Localize.Culture));
+                                    LocalDay(video.AddedAt).ToString("d", Localize.Culture));
                                 var id = video.ResourceId;
                                 <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-3"
                                         data-testid="@($"study-video-option-{StudyBoardText.Key(video.ResourceId)}")"
@@ -47,6 +47,9 @@
 @code {
     /// <summary>The videos to choose from; null while the picker is closed.</summary>
     [Parameter] public IReadOnlyList<StudyVideoOption>? Videos { get; set; }
+
+    /// <summary>The learner's day for a UTC time (on the web, the learner's time zone, not the server's).</summary>
+    [Parameter] public Func<DateTime, DateOnly> LocalDay { get; set; } = utc => DateOnly.FromDateTime(utc.ToLocalTime());
 
     [Parameter] public EventCallback<string> OnPick { get; set; }
 

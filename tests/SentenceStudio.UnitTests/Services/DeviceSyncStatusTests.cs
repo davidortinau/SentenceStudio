@@ -119,6 +119,19 @@ public sealed class DeviceSyncStatusTests
         SyncNoticeText.WaitingBody(offline).Should().Be(waiting);
     }
 
+    [Fact]
+    public void Caption_DropsTheFailure_OnceALaterSyncIsConfirmed()
+    {
+        var failedAt = new DateTimeOffset(2026, 12, 15, 20, 0, 0, TimeSpan.Zero);
+        var failure = new SyncNowFailure("NativeNotice_SyncFailedServer", failedAt);
+        string Text(string key) => key == SyncNowText.LastSynced ? "Last synced {0}" : key;
+
+        SyncNowText.Caption(false, failure, failedAt.AddMinutes(-5), failedAt, TimeZoneInfo.Utc, Text)
+            .Should().Be("NativeNotice_SyncFailedServer");
+        SyncNowText.Caption(false, failure, failedAt.AddMinutes(1), failedAt.AddMinutes(1), TimeZoneInfo.Utc, Text)
+            .Should().StartWith("Last synced ");
+    }
+
     private static SyncService FailingSync(IServiceProvider services)
     {
         var local = new Mock<ISyncProvider>();

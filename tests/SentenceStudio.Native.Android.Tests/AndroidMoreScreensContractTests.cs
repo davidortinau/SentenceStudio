@@ -52,6 +52,9 @@ public sealed class AndroidMoreScreensContractTests
         var syncNow = Source("AndroidSliceShell.SyncNow.cs");
         Assert.Contains("monitor.SyncNowAsync(cancellationToken)", syncNow);
         Assert.Contains("await dashboard.RefreshAsync(cancellationToken)", syncNow);
+        // The failure keeps its time, so a sync confirmed after it replaces the line (SyncNowText).
+        Assert.Contains("_settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now);", syncNow);
+        Assert.DoesNotContain("NativeSyncNowText.FailureKey(", syncNow);
         Assert.Contains("ResetSettingsSyncForAccountBoundary();", Source("AndroidSliceShell.Sam.cs"));
         // Sign out is at the bottom of Profile (Captain 2026-11-15), also when it cannot load;
         // only the Debug preview, which has no Profile, keeps its exit in the list.

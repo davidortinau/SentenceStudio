@@ -61,6 +61,21 @@ public static class ChooseOwnSelectionPreferences
     private const string ResourceIdsKeyPrefix = "SelectedResourceIds";
     private const string SkillProfileIdKeyPrefix = "SelectedSkillProfileId";
 
+    /// <summary>
+    /// A Library row's Study this: the requested resources Self study offers, in order, each once.
+    /// Empty means none is offered (another language's, or gone), and then the learner's Self
+    /// study choice and focus stay as they are: Study this never clears a choice.
+    /// </summary>
+    public static IReadOnlyList<string> StudyThisResources(
+        IEnumerable<string> requested, IEnumerable<string> offered)
+    {
+        ArgumentNullException.ThrowIfNull(requested);
+        ArgumentNullException.ThrowIfNull(offered);
+        var offeredIds = offered.ToHashSet(StringComparer.Ordinal);
+        return requested.Where(id => !string.IsNullOrWhiteSpace(id) && offeredIds.Contains(id))
+            .Distinct(StringComparer.Ordinal).ToArray();
+    }
+
     public static ChooseOwnSelection Load(IPreferencesService preferences, string? profileId)
     {
         ArgumentNullException.ThrowIfNull(preferences);

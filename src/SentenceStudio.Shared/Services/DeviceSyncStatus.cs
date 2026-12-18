@@ -80,8 +80,14 @@ public sealed class DeviceSyncStatus(TimeProvider? time = null)
 }
 
 /// <summary>
+/// A Settings Sync now that failed: why, and when, so a sync confirmed after it replaces it.
+/// </summary>
+public sealed record SyncNowFailure(string Key, DateTimeOffset At);
+
+/// <summary>
 /// The line under Settings' Sync now, the same on every client that has one: what is happening,
-/// else why the learner's last Sync now failed, else when the server last confirmed the data.
+/// else why the learner's last Sync now failed (until a later sync is confirmed), else when the
+/// server last confirmed the data.
 /// </summary>
 public static class SyncNowText
 {
@@ -94,16 +100,17 @@ public static class SyncNowText
         offline ? "NativeNotice_SyncFailedOffline" : "NativeNotice_SyncFailedServer";
 
     /// <param name="busy">A Sync now from Settings is running.</param>
-    /// <param name="failureKey">The last Settings Sync now's failure, if it failed.</param>
+    /// <param name="failure">The last Settings Sync now's failure, if it failed.</param>
     /// <param name="lastConfirmedAt">The last confirmed sync for the signed-in owner.</param>
     /// <param name="zone">The learner's time zone (the device's).</param>
-    public static string? Caption(bool busy, string? failureKey, DateTimeOffset? lastConfirmedAt,
+    public static string? Caption(bool busy, SyncNowFailure? failure, DateTimeOffset? lastConfirmedAt,
         DateTimeOffset now, TimeZoneInfo zone, Func<string, string> text)
     {
         if (busy)
             return text(Syncing);
-        if (failureKey is not null)
-            return text(failureKey);
+        // A background sync confirmed after the failure answers it.
+        if (failure is not null && !(lastConfirmedAt > failure.At))
+            return text(failure.Key);
         if (lastConfirmedAt is not { } confirmed)
             return null;
         var local = TimeZoneInfo.ConvertTime(confirmed, zone);
