@@ -45,6 +45,10 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
 3. **Library row actions on both (M each).** Delete and Study This on Resources and Vocabulary
    rows; Skills search, archive view, Archive/Restore (iOS `ResourcesListComponent.cs:320-336`,
    `VocabularyListComponent.cs:420`, `SkillsComponents.cs:28-75`; backport B82).
+   **Android done (branch `parity-android-2`):** a row menu on Resources and Vocabulary rows
+   (Study, Delete that asks first naming the item; no Delete on smart resources) and on Skills
+   cards (Archive or Restore, Delete); Skills search, an Active/Archived switch and Archive/Restore
+   in the editor's menu. Run on an API 36 emulator in English and Korean, light and dark.
 4. **Reading redesign.** Android M (presenter state is shared; drawing only); web/MAUI L (move
    the parser from `src/SentenceStudio.Native/Activities/Reading/` first).
 5. **Study page redesign on both (L each).** iOS `StudyBoardComponent.cs` and
@@ -53,6 +57,15 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
    Video Watching joins the activity list (`NativeDashboardPresenter.ChooseOwn.cs:11-24`).
 6. **Android Profile: password change and account deletion (M).** iOS
    `AppController.Profile.cs:200,233`; Android `AndroidSliceShell.Profile.Compose.cs:11-12`.
+   **Done (branch `parity-android-2`):** `AndroidSliceShell.ProfileAccount.cs` through the shared
+   `NativeAuthPresenter.ChangePasswordAsync` / `DeleteAccountAsync`, the iOS texts and checks.
+   Run on a session stack with an account registered for the check: the new password signs in,
+   the old one gets 401; after deletion the account, its profile and refresh tokens are gone and
+   the other accounts' rows are unchanged. **Open (server, every client):** `DELETE
+   /api/auth/account` (`AuthEndpoints.DeleteAccount`) removes coach and feedback data, the profile
+   and the identity, but leaves the account's `LearningResource`, `SkillProfile`,
+   `VocabularyWord`, `DailyPlan`, `DailyPlanCompletion` and `LearnerSetting` rows behind with an
+   owner that no longer exists (seen on the session stack after the Android deletion).
 7. **Android tablet and foldable layouts (L).** Library split view, Study in two halves, Reading
    side panel; check the Compose binding's WindowManager support first.
 8. **Later:** Sam's sync notices on Android (M; `NativeNoticeCenter`), MAUI Sync now and pending
