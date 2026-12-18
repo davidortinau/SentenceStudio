@@ -8898,4 +8898,10 @@ For example: {0} ...</value>
     <value>There is nothing to study in {0} yet. Have a starter set made for you, or add your own.</value>
     <comment>{0} is a language name</comment>
   </data>
+  <data name="Import_RetrySignIn" xml:space="preserve">
+    <value>Please sign in before retrying an import.</value>
+  </data>
+  <data name="Onboarding_StarterContentFailed" xml:space="preserve">
+    <value>Your starter content couldn't be made. You can set it up later.</value>
+  </data>
 </root>
