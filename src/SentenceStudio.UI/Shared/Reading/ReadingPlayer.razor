@@ -1,0 +1,105 @@
+@using System.Globalization
+@inject BlazorLocalizationService Localize
+
+@* One bar under the text: previous line, play or pause, next line, the place as a count and a
+   track, the mode and the speed. While the audio is prepared the count and track give way to a
+   message. Scrolling on through the text folds the bar to its play button. *@
+<div class="reading-player @(Folded ? "reading-player--folded" : "")" data-testid="reading-player">
+    @if (!Folded)
+    {
+        <button type="button" class="btn btn-icon reading-player__step" data-testid="reading-previous"
+                disabled="@(!AudioLoaded)" aria-label="@Localize["Reading_PreviousLine"]"
+                title="@Localize["Reading_PreviousLine"]" @onclick="OnPrevious">
+            <i class="bi bi-skip-start-fill" aria-hidden="true"></i>
+        </button>
+    }
+    <button type="button" class="btn btn-ss-primary reading-player__play" data-testid="reading-play"
+            disabled="@(!AudioLoaded && !Generating)"
+            aria-label="@Localize[Playing ? "Reading_Pause" : "Reading_Play"]"
+            aria-pressed="@(Playing ? "true" : "false")" @onclick="OnTogglePlayback">
+        <i class="bi @(Playing ? "bi-pause-fill" : "bi-play-fill")" aria-hidden="true"></i>
+    </button>
+    @if (!Folded)
+    {
+        <button type="button" class="btn btn-icon reading-player__step" data-testid="reading-next"
+                disabled="@(!AudioLoaded)" aria-label="@Localize["Reading_NextLine"]"
+                title="@Localize["Reading_NextLine"]" @onclick="OnNext">
+            <i class="bi bi-skip-end-fill" aria-hidden="true"></i>
+        </button>
+        @if (AudioLoaded)
+        {
+            var spoken = Position >= 0
+                ? Localize.Get("Reading_UnitPosition", Position + 1, UnitCount)
+                : Counter;
+            <span class="reading-player__count ss-caption1 text-secondary-ss" data-testid="reading-unit-counter"
+                  aria-label="@spoken">@Counter</span>
+            <div class="progress reading-player__track" data-testid="reading-progress" role="progressbar"
+                 aria-label="@spoken" aria-valuemin="0" aria-valuemax="@Math.Max(UnitCount, 1)"
+                 aria-valuenow="@Math.Max(Position + 1, 0)">
+                <div class="progress-bar" style="width: @Percent(Math.Max(Position + 1, 0), Math.Max(UnitCount, 1))%"></div>
+            </div>
+            <span class="reading-player__time ss-caption1 text-secondary-ss d-none d-lg-inline"
+                  data-testid="reading-time">@Time</span>
+        }
+        else
+        {
+            <span class="reading-player__status ss-caption1 text-secondary-ss"
+                  data-testid="@(Generating ? "reading-audio-preparing" : "reading-audio-status")" role="status">
+                @if (Failed && !Generating)
+                {
+                    <i class="bi bi-exclamation-triangle text-warning-ss me-1" aria-hidden="true"></i>
+                }
+                @Status
+            </span>
+        }
+        <label class="visually-hidden" for="reading-mode">@Localize["Reading_PlaybackMode"]</label>
+        <select id="reading-mode" class="form-select form-select-sm reading-player__select" data-testid="reading-mode"
+                title="@Localize["Reading_PlaybackMode"]" value="@(LineByLine ? "LineByLine" : "Continuous")"
+                @onchange="ModeChanged">
+            <option value="Continuous">@Localize["Reading_ModeContinuous"]</option>
+            <option value="LineByLine">@Localize["Reading_ModeLineByLine"]</option>
+        </select>
+        <label class="visually-hidden" for="reading-speed">@Localize["Reading_PlaybackSpeed"]</label>
+        <select id="reading-speed" class="form-select form-select-sm reading-player__select reading-player__speed"
+                data-testid="reading-speed" title="@Localize["Reading_PlaybackSpeed"]"
+                value="@SpeedValue(Speed)" @onchange="OnSpeedChanged">
+            @foreach (var speed in Speeds)
+            {
+                <option value="@SpeedValue(speed)">@(speed.ToString("0.0#", CultureInfo.CurrentCulture))×</option>
+            }
+        </select>
+    }
+</div>
+
+@code {
+    public static IReadOnlyList<float> Speeds { get; } = [0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f];
+
+    [Parameter] public bool Folded { get; set; }
+    [Parameter] public bool AudioLoaded { get; set; }
+    [Parameter] public bool Generating { get; set; }
+    [Parameter] public bool Playing { get; set; }
+    [Parameter] public int Position { get; set; } = -1;
+    [Parameter] public int UnitCount { get; set; }
+    [Parameter] public string Time { get; set; } = string.Empty;
+    [Parameter] public string Status { get; set; } = string.Empty;
+    /// <summary>Audio could not be prepared: the status says why, with a warning mark.</summary>
+    [Parameter] public bool Failed { get; set; }
+    [Parameter] public bool LineByLine { get; set; }
+    [Parameter] public float Speed { get; set; } = 1.0f;
+    [Parameter] public EventCallback OnPrevious { get; set; }
+    [Parameter] public EventCallback OnNext { get; set; }
+    [Parameter] public EventCallback OnTogglePlayback { get; set; }
+    [Parameter] public EventCallback<bool> OnLineByLineChanged { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnSpeedChanged { get; set; }
+
+    /// <summary>"4 / 13" by line; an em dash before the first.</summary>
+    private string Counter => Position >= 0 ? $"{Position + 1} / {UnitCount}" : $"— / {UnitCount}";
+
+    private Task ModeChanged(ChangeEventArgs e) =>
+        OnLineByLineChanged.InvokeAsync(string.Equals(e.Value?.ToString(), "LineByLine", StringComparison.Ordinal));
+
+    public static string SpeedValue(float speed) => speed.ToString("0.0#", CultureInfo.InvariantCulture);
+
+    private static string Percent(int value, int total) =>
+        (Math.Clamp(value / (double)total, 0, 1) * 100).ToString("0.#", CultureInfo.InvariantCulture);
+}
