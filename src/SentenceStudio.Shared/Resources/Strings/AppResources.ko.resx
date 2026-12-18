@@ -8458,4 +8458,28 @@
   <data name="LanguageSettings_LoadFailed" xml:space="preserve">
     <value>설정을 불러오지 못했습니다. 다시 시도하세요.</value>
   </data>
+  <data name="Settings_LanguagesSection" xml:space="preserve">
+    <value>언어</value>
+    <comment>The Settings menu row and the title of the page with the settings of each study language</comment>
+  </data>
+  <data name="Settings_QuizSection" xml:space="preserve">
+    <value>퀴즈</value>
+    <comment>The Settings menu row and the title of the quiz settings page on the native apps</comment>
+  </data>
+  <data name="LanguageSettings_VoiceFor" xml:space="preserve">
+    <value>{0} 음성</value>
+    <comment>{0} is a language name: the speech voice used for that language</comment>
+  </data>
+  <data name="Study_AddLanguage" xml:space="preserve">
+    <value>언어 추가</value>
+    <comment>Heads the languages the learner does not study yet in the Study page's language switch</comment>
+  </data>
+  <data name="Dashboard_StartLanguageTitle" xml:space="preserve">
+    <value>{0} 공부 시작하기</value>
+    <comment>{0} is a language name: the Study page for a language with nothing to study yet</comment>
+  </data>
+  <data name="Dashboard_StartLanguageDescription" xml:space="preserve">
+    <value>아직 {0} 학습 자료가 없습니다. 시작 세트를 만들어 드리거나 직접 추가할 수 있습니다.</value>
+    <comment>{0} is a language name</comment>
+  </data>
 </root>

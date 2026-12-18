@@ -41,6 +41,7 @@ public sealed partial class NativeDashboardPresenter(
     private string? _profileName;
     private string? _targetLanguage;
     private ImmutableArray<string> _studyLanguages = [];
+    private ImmutableArray<string> _addableLanguages = [];
     private NativeChooseOwnState? _chooseOwn;
     private long _chooseOwnGeneration;
     private DateOnly? _localDate;
@@ -471,10 +472,12 @@ public sealed partial class NativeDashboardPresenter(
             var hasOwnResources = hasAnyResources && await lease.Database.LearningResources.AsNoTracking()
                 .AnyAsync(resource => resource.UserProfileId == owner && !resource.IsSmartResource,
                     cancellationToken);
+            var synced = synchronize;
             if (!hasOwnResources)
             {
                 if (!synchronize && !hasAnyResources)
                 {
+                    synced = true;
                     var revision = pendingWrites.Revision(owner);
                     var readiness = await sync.SynchronizeAsync(owner, cancellationToken);
                     if (!TryCurrentUser(out var syncedOwner) || syncedOwner != owner)
@@ -499,9 +502,42 @@ public sealed partial class NativeDashboardPresenter(
                     return SetState(new(NativePhase.PendingSync,
                         HasPendingSync: true), owner);
                 if (!hasOwnResources && !hasVocabulary)
+                {
+                    // The start view keeps the language switch, so a language chosen by
+                    // mistake can be left.
+                    await LoadStudyLanguagesAsync(lease.Database, owner, cancellationToken);
                     return SetState(new(NativePhase.Empty) {
                         IsNewUser = true
                     }, owner);
+                }
+            }
+            // A language the learner has nothing in yet (no resource of their own, no skill, no
+            // word) gets the start view for that language instead of an empty board.
+            if (await TargetLanguageScope.ForOwnerAsync(lease.Database, owner, cancellationToken) is { } studied
+                && !await HasStudyContentAsync(lease.Database, owner, studied, cancellationToken))
+            {
+                // What another device made in the language may not be here yet: one sync
+                // before saying there is nothing.
+                if (!synced)
+                {
+                    var revision = pendingWrites.Revision(owner);
+                    var readiness = await sync.SynchronizeAsync(owner, cancellationToken);
+                    if (!TryCurrentUser(out var syncedOwner) || syncedOwner != owner)
+                        return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
+                    if (readiness == NativeSyncOutcome.Confirmed)
+                        pendingWrites.MarkConfirmedIfUnchanged(owner, revision);
+                    pendingSync = readiness != NativeSyncOutcome.Confirmed
+                        || pendingWrites.IsPending(owner);
+                }
+                if (synced || !await HasStudyContentAsync(lease.Database, owner, studied, cancellationToken))
+                {
+                    ClearBoard();
+                    await LoadStudyLanguagesAsync(lease.Database, owner, cancellationToken);
+                    return SetState(new(NativePhase.Empty, HasPendingSync: pendingSync) {
+                        IsNewUser = true,
+                        StartLanguage = studied,
+                    }, owner);
+                }
             }
             // Source order: vocabulary and number statistics load before, and
             // independently of, the plan so a plan failure cannot hide them.
@@ -754,6 +790,52 @@ public sealed partial class NativeDashboardPresenter(
         }
     }
 
+    // The owner's name and the languages of the Study header's switch: the one studied, the
+    // others it can switch to, and those it can add.
+    private async Task LoadStudyLanguagesAsync(
+        ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+    {
+        var owned = await db.UserProfiles.AsNoTracking()
+            .Where(profile => profile.Id == owner)
+            .Select(profile => new
+            {
+                profile.TargetLanguage, profile.TargetLanguages, profile.NativeLanguage, profile.Name,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        // Read on every load so a rename shows in the welcome heading.
+        _profileName = owned?.Name;
+        _targetLanguage = owned?.TargetLanguage;
+        _studyLanguages = NativeStudyBoard.Languages(owned?.TargetLanguage, owned?.TargetLanguages,
+            await ResourceLanguagesAsync(db, owner, cancellationToken));
+        _addableLanguages = NativeStudyBoard.AddableLanguages(_studyLanguages, owned?.NativeLanguage);
+    }
+
+    // The start view has no board: nothing read for the language shown before stays in the state.
+    private void ClearBoard()
+    {
+        _numberContexts = [];
+        _numberErrorKey = null;
+        _numbersApplicable = false;
+        _vocabSummary = null;
+        _vocabErrorKey = null;
+        _studyToday = null;
+        _recentSelfStudy = [];
+    }
+
+    // Whether the owner has anything to study in the language: a resource of their own (the
+    // app's smart lists do not count), a skill, or a word.
+    private static async Task<bool> HasStudyContentAsync(
+        ApplicationDbContext db, string owner, string language, CancellationToken cancellationToken) =>
+        await db.LearningResources.AsNoTracking()
+            .Where(resource => resource.UserProfileId == owner && !resource.IsSmartResource)
+            .InLanguage(language).AnyAsync(cancellationToken)
+        || await db.SkillProfiles.AsNoTracking()
+            .Where(skill => skill.UserProfileId == owner)
+            .InLanguage(language).AnyAsync(cancellationToken)
+        || await db.VocabularyWords.AsNoTracking()
+            .Where(word => word.UserProfileId == owner)
+            .InLanguage(language).AnyAsync(cancellationToken);
+
     private async Task LoadNumberContextsAsync(
         ApplicationDbContext db, string owner, CancellationToken cancellationToken)
     {
@@ -761,17 +843,9 @@ public sealed partial class NativeDashboardPresenter(
         _numberErrorKey = null;
         try
         {
-            var owned = await db.UserProfiles.AsNoTracking()
-                .Where(profile => profile.Id == owner)
-                .Select(profile => new { profile.TargetLanguage, profile.TargetLanguages, profile.Name })
-                .SingleOrDefaultAsync(cancellationToken);
-            // Read on every load so a rename shows in the welcome heading.
-            _profileName = owned?.Name;
-            _targetLanguage = owned?.TargetLanguage;
-            _studyLanguages = NativeStudyBoard.Languages(owned?.TargetLanguage, owned?.TargetLanguages,
-                await ResourceLanguagesAsync(db, owner, cancellationToken));
+            await LoadStudyLanguagesAsync(db, owner, cancellationToken);
             _numbersApplicable = string.Equals(
-                owned?.TargetLanguage, "Korean", StringComparison.OrdinalIgnoreCase);
+                _targetLanguage, "Korean", StringComparison.OrdinalIgnoreCase);
             if (!_numbersApplicable)
                 return;
             var rows = await db.NumberMasteryProgresses.AsNoTracking()
@@ -874,6 +948,7 @@ public sealed partial class NativeDashboardPresenter(
                 ProfileName = _profileName,
                 TargetLanguage = _targetLanguage,
                 StudyLanguages = _studyLanguages,
+                AddableLanguages = _addableLanguages,
                 ChooseOwn = _chooseOwn,
                 ResourceStats = _resourceStats,
                 ResourceStatsErrorKey = _resourceStatsErrorKey,
@@ -900,6 +975,7 @@ public sealed partial class NativeDashboardPresenter(
         _profileName = null;
         _targetLanguage = null;
         _studyLanguages = [];
+        _addableLanguages = [];
         _studyToday = null;
         _recentSelfStudy = [];
         _chooseOwn = null;

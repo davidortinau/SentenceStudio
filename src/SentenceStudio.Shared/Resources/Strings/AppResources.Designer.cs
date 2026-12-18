@@ -5872,6 +5872,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to There is nothing to study in {0} yet. Have a starter set made for you, or add your own..
+        /// </summary>
+        internal static string Dashboard_StartLanguageDescription {
+            get {
+                return ResourceManager.GetString("Dashboard_StartLanguageDescription", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Start studying {0}.
+        /// </summary>
+        internal static string Dashboard_StartLanguageTitle {
+            get {
+                return ResourceManager.GetString("Dashboard_StartLanguageTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Struggling with:.
         /// </summary>
         internal static string Dashboard_StrugglingWith {
@@ -8856,6 +8874,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string LanguageSettings_UsesOwnOne {
             get {
                 return ResourceManager.GetString("LanguageSettings_UsesOwnOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Voice for {0}.
+        /// </summary>
+        internal static string LanguageSettings_VoiceFor {
+            get {
+                return ResourceManager.GetString("LanguageSettings_VoiceFor", resourceCulture);
             }
         }
 
@@ -15655,6 +15682,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Languages.
+        /// </summary>
+        internal static string Settings_LanguagesSection {
+            get {
+                return ResourceManager.GetString("Settings_LanguagesSection", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Last synced {0}.
         /// </summary>
         internal static string Settings_LastSynced {
@@ -15768,6 +15804,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Settings_PromptModalitiesLabel {
             get {
                 return ResourceManager.GetString("Settings_PromptModalitiesLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Quiz.
+        /// </summary>
+        internal static string Settings_QuizSection {
+            get {
+                return ResourceManager.GetString("Settings_QuizSection", resourceCulture);
             }
         }
 
@@ -16452,6 +16497,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string StatusUnknown {
             get {
                 return ResourceManager.GetString("StatusUnknown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add a language.
+        /// </summary>
+        internal static string Study_AddLanguage {
+            get {
+                return ResourceManager.GetString("Study_AddLanguage", resourceCulture);
             }
         }
 

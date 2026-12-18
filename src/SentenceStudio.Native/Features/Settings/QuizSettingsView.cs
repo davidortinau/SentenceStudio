@@ -3,8 +3,8 @@ using SentenceStudio.Contracts.Profiles;
 namespace SentenceStudio.Native.Features.Settings;
 
 /// <summary>
-/// The automation IDs the Voice and Quiz page adds for settings by language, the same on every
-/// native head. The page has its own picker (the Settings list's can be on screen beside it),
+/// The automation IDs the Quiz page adds for settings by language, the same on every native
+/// head. The page has its own Language row (same choice as the Languages page's),
 /// and each quiz control takes the marks of <see cref="NativeLanguageSettingsAccess"/>:
 /// <c>Own(Control(name))</c>, <c>Reset(...)</c> and <c>Note(...)</c>.
 /// </summary>
@@ -33,8 +33,8 @@ public static class NativeQuizSettingsAccess
 }
 
 /// <summary>
-/// The Voice and Quiz page by language, as text, the same on every native head: the picker the
-/// page shares with the Settings list, and what each quiz setting says about languages. A head
+/// The Quiz page by language, as text, the same on every native head: the Language row the
+/// page shares with the Languages page, and what each quiz setting says about languages. A head
 /// draws <see cref="SettingsState.Quiz"/> with its own controls and these beside them.
 /// </summary>
 /// <param name="Scopes">The picker's choices; empty when the learner studies one language or none.</param>
@@ -43,6 +43,9 @@ internal sealed record QuizSettingsView(
     IReadOnlyList<LanguageSettingsOption> Scopes, string ScopeSelection, string? ScopeHint,
     IReadOnlyDictionary<string, LanguageSettingsMark> Marks)
 {
+    /// <summary>The Quiz page's title and its row in the Settings menu.</summary>
+    internal const string PageTitleKey = "Settings_QuizSection";
+
     /// <summary>The mark of a quiz setting; null when it has nothing to say about languages.</summary>
     internal LanguageSettingsMark? Mark(string name) => Marks.GetValueOrDefault(name);
 

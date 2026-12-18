@@ -6,14 +6,18 @@ using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.iOS.App;
 
-// Settings by language (docs/settings-by-language.md): the sections at the top of the Settings
-// list, on the shared LanguageSettingsCoordinator. Each control saves as it changes. The Voice
-// and Quiz page shows the same scope, with a picker of its own.
+// Settings by language (docs/settings-by-language.md): the Languages page, on the shared
+// LanguageSettingsCoordinator and LanguageVoicesCoordinator. Each control saves as it changes.
+// The Quiz page shows the same language, with a Language row of its own.
 internal sealed partial class AppController
 {
     private LanguageSettingsCoordinator? _languageSettings;
+    private LanguageVoicesCoordinator? _languageVoices;
 
     internal LanguageSettingsState LanguageSettings => _languageSettings?.State ?? LanguageSettingsState.Closed;
+
+    /// <summary>The voice rows of the Languages page.</summary>
+    internal LanguageVoicesState LanguageVoices => _languageVoices?.State ?? LanguageVoicesState.None;
 
     /// <summary>A change is being stored: the Profile page's Save waits, as both send the profile.</summary>
     internal bool IsLanguageSettingSaving => _languageSettings?.State.IsSaving == true;
@@ -38,6 +42,10 @@ internal sealed partial class AppController
                 provider.GetRequiredService<DeviceStudySettings>(),
                 provider.GetRequiredService<INativeProfileRemoteStore>());
             _languageSettings.Changed += Publish;
+            _languageVoices = new LanguageVoicesCoordinator(_languageSettings,
+                provider.GetRequiredService<NativeQuizSettings>(),
+                provider.GetRequiredService<ILogger<LanguageVoicesCoordinator>>());
+            _languageVoices.Changed += Publish;
         }
         _languageSettings.OpenAsync(owner, _lifetime.Token).Observe(error =>
             _logger?.LogWarning(error, "The per-language settings could not be opened."));
@@ -61,6 +69,13 @@ internal sealed partial class AppController
 
     internal void SetLanguageAppLanguage(string choice) =>
         SaveLanguageSetting(settings => settings.SetAppLanguageAsync(choice, _lifetime.Token));
+
+    /// <summary>The voice of a language shown on the Languages page.</summary>
+    internal void SetLanguageVoice(string language, string voice)
+    {
+        if (_languageVoices is { } voices)
+            SaveLanguageSetting(_ => voices.SetAsync(language, voice, _lifetime.Token));
+    }
 
     internal void ResetLanguageSetting(string name) =>
         SaveLanguageSetting(settings => settings.ResetAsync(name, _lifetime.Token));
@@ -90,8 +105,14 @@ internal sealed partial class AppController
     {
         if (_languageSettings is not { } settings)
             return;
-        // Voice and Quiz is drawn from these settings: it closes with them.
+        // The Quiz page is drawn from these settings: it closes with them.
         CloseSettings();
+        if (_languageVoices is { } voices)
+        {
+            _languageVoices = null;
+            voices.Changed -= Publish;
+            voices.Dispose();
+        }
         _languageSettings = null;
         settings.Changed -= Publish;
         settings.Dispose();

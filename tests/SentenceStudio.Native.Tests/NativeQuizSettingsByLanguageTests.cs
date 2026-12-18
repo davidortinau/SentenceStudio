@@ -580,6 +580,175 @@ public sealed class NativeQuizSettingsByLanguageTests
             all.Mark(LearnerSettings.QuizAdvanceMs)!.Note);
     }
 
+    // ---- The Languages page's voices -------------------------------------------------------
+
+    [Fact]
+    public async Task LanguagesPage_HasTheVoiceOfTheLanguageShown_AndTheNativeLanguagesUnderAllLanguages()
+    {
+        using var fixture = await Fixture.CreateAsync("Korean", "Spanish");
+        using var voices = await fixture.OpenVoicesAsync();
+
+        // All languages: the native language's voice, which speaks the native-language prompts.
+        var english = Assert.Single(voices.State.Rows);
+        Assert.Equal("English", english.Language);
+        Assert.True(english.NamesLanguage);
+        Assert.Equal(string.Format(CultureInfo.InvariantCulture, English("LanguageSettings_VoiceFor"),
+            English(LearnerProfileOptions.LanguageNameKey("English")!)), english.Title(English));
+        Assert.Equal("Voice for English", english.Title(English));
+        Assert.False(english.IsLoading);
+        Assert.Null(english.ErrorKey);
+        Assert.Equal(fixture.DefaultVoice("English"), english.Selected);
+        // The voice in use is not one the list offers: it is the first choice, named as current.
+        Assert.Equal([english.Selected, "en-one", "en-two"], english.Choices(English).Select(choice => choice.Value));
+        Assert.Equal(English("NativeSettings_CurrentVoice"), english.Choices(English)[0].Title);
+
+        Assert.True((await voices.SetAsync("English", "en-two")).Saved);
+        var stored = Assert.Single(await fixture.RowsAsync(OwnerA));
+        Assert.Equal(("English", LearnerSettings.Voice, "en-two"), (stored.Language, stored.Name, stored.Value));
+        Assert.Equal("en-two", fixture.Voices.GetVoiceForLanguage("English"));
+        english = Assert.Single(voices.State.Rows);
+        Assert.Equal("en-two", english.Selected);
+        Assert.Equal(["en-one", "en-two"], english.Choices(English).Select(choice => choice.Value));
+        // The voice already in use stores nothing, and a language the page does not show is refused.
+        Assert.True((await voices.SetAsync("English", "en-two")).AlreadyShown);
+        Assert.False((await voices.SetAsync("Korean", "ko-two")).Saved);
+        Assert.Single(await fixture.RowsAsync(OwnerA));
+
+        // A study language shown by itself: its voice, titled "Voice".
+        Assert.True(fixture.Language.SelectScope("Korean"));
+        await voices.WhenLoadedAsync();
+        var korean = Assert.Single(voices.State.Rows);
+        Assert.Equal("Korean", korean.Language);
+        Assert.False(korean.NamesLanguage);
+        Assert.Equal(English("Settings_VoiceLabel"), korean.Title(English));
+        Assert.Equal(Korean("Settings_VoiceLabel"), korean.Title(Korean));
+        Assert.True((await voices.SetAsync("Korean", "ko-two")).Saved);
+        Assert.Equal("ko-two", Assert.Single(await fixture.RowsAsync(OwnerA, LearnerSettings.Voice, "Korean")).Value);
+        Assert.Equal("ko-two", fixture.Voices.GetVoiceForLanguage("Korean"));
+        Assert.Equal("ko-two", Assert.Single(voices.State.Rows).Selected);
+        Assert.False((await voices.SetAsync("English", "en-one")).Saved);
+        Assert.Equal("en-two", fixture.Voices.GetVoiceForLanguage("English"));
+
+        // Each list was read once, for the signed-in owner; the other learner holds nothing.
+        Assert.Equal([(OwnerA, "English"), (OwnerA, "Korean")], fixture.Speech.Asked);
+        Assert.Empty(await fixture.RowsAsync(OwnerB));
+    }
+
+    [Fact]
+    public async Task ALearnerOfOneLanguage_HasBothVoices_AndNoLanguageRow()
+    {
+        using var fixture = await Fixture.CreateAsync("Korean");
+        using var voices = await fixture.OpenVoicesAsync();
+
+        Assert.Empty(LanguageSettingsView.ScopePicker(fixture.Language.State.Overview!, null, English).Scopes);
+        Assert.Equal(["Korean", "English"], voices.State.Rows.Select(row => row.Language));
+        Assert.All(voices.State.Rows, row => Assert.True(row.NamesLanguage));
+        Assert.Equal("Voice for Korean", voices.State.Rows[0].Title(English));
+        Assert.Equal(string.Format(CultureInfo.InvariantCulture, Korean("LanguageSettings_VoiceFor"),
+            Korean(LearnerProfileOptions.LanguageNameKey("Korean")!)), voices.State.Rows[0].Title(Korean));
+
+        Assert.True((await voices.SetAsync("Korean", "ko-one")).Saved);
+        Assert.True((await voices.SetAsync("English", "en-one")).Saved);
+        Assert.Equal([("English", "en-one"), ("Korean", "ko-one")],
+            (await fixture.RowsAsync(OwnerA, LearnerSettings.Voice)).OrderBy(row => row.Language)
+            .Select(row => (row.Language, row.Value)));
+    }
+
+    [Fact]
+    public async Task TheLanguageRowOfAMenu_WritesAllLanguagesOut()
+    {
+        using var fixture = await Fixture.CreateAsync("Korean", "Spanish");
+        Assert.True(await fixture.Language.OpenAsync(OwnerA));
+        var view = LanguageSettingsView.From(fixture.Language.State.Overview!, null, English);
+
+        var menu = LanguageSettingsView.ScopeMenu(view.Scopes, English);
+
+        Assert.Equal(view.Scopes.Select(scope => scope.Value), menu.Select(scope => scope.Value));
+        Assert.Equal(["All languages", "Korean", "Spanish"], menu.Select(scope => scope.Title));
+        Assert.Equal(Korean("LanguageSettings_AllLanguages"), LanguageSettingsView.ScopeMenu(view.Scopes, Korean)[0].Title);
+        Assert.Equal("Language", English(LanguageSettingsView.ScopeMenuLabelKey));
+    }
+
+    [Fact]
+    public async Task ALanguageTheAppHasNoVoicesFor_HasNoVoiceRow()
+    {
+        using var fixture = await Fixture.CreateAsync("Korean", "Spanish");
+        Assert.True(await fixture.Language.OpenAsync(OwnerA));
+        var overview = fixture.Language.State.Overview!;
+
+        Assert.Equal(["English"], LanguageVoicesCoordinator.Languages(overview, null));
+        Assert.Equal(["Spanish"], LanguageVoicesCoordinator.Languages(overview, "Spanish"));
+        Assert.Empty(LanguageVoicesCoordinator.Languages(overview with { NativeLanguage = "Japanese" }, null));
+        Assert.Empty(LanguageVoicesCoordinator.Languages(overview, "Japanese"));
+        // A learner whose one study language is also what they speak has one row, not two.
+        Assert.Equal(["Korean"], LanguageVoicesCoordinator.Languages(
+            overview with { Languages = ["Korean"], NativeLanguage = "korean" }, null));
+    }
+
+    [Fact]
+    public async Task VoicesThatCouldNotBeRead_SayIt_KeepTheVoiceInUse_AndAreAskedForAgainOnTheNextVisit()
+    {
+        using var fixture = await Fixture.CreateAsync("Korean", "Spanish");
+        fixture.Speech.Unreachable["English"] = true;
+        using var voices = await fixture.OpenVoicesAsync();
+
+        var failed = Assert.Single(voices.State.Rows);
+        Assert.False(failed.IsLoading);
+        Assert.Equal(NativeText.ConnectionError, failed.ErrorKey);
+        Assert.Equal([fixture.DefaultVoice("English")], failed.Choices(English).Select(choice => choice.Value));
+        // Another change of the page does not ask again by itself.
+        Assert.True(fixture.Language.SelectScope("Korean"));
+        Assert.True(fixture.Language.SelectScope(null));
+        await voices.WhenLoadedAsync();
+        Assert.Single(fixture.Speech.Asked, asked => asked.Language == "English");
+
+        fixture.Speech.Unreachable.Clear();
+        voices.Open(OwnerA);
+        Assert.True(Assert.Single(voices.State.Rows).IsLoading);
+        await voices.WhenLoadedAsync();
+
+        var read = Assert.Single(voices.State.Rows);
+        Assert.Null(read.ErrorKey);
+        Assert.Equal(["en-one", "en-two"], read.Options.Select(option => option.Id));
+    }
+
+    [Fact]
+    public async Task AVoiceThatCouldNotBeStored_KeepsTheStoredVoice_AndSaysSoBesideTheVoice()
+    {
+        using var fixture = await Fixture.CreateAsync("Korean", "Spanish");
+        using var voices = await fixture.OpenVoicesAsync();
+        await fixture.MakeSettingWritesFailAsync();
+
+        Assert.False((await voices.SetAsync("English", "en-one")).Saved);
+
+        Assert.Equal(fixture.DefaultVoice("English"), Assert.Single(voices.State.Rows).Selected);
+        Assert.Equal(LanguageSettingsCoordinator.SaveFailedKey, fixture.Language.State.ErrorKey);
+        Assert.Equal(LearnerSettings.Voice, fixture.Language.State.ErrorSetting);
+        Assert.Empty(await fixture.RowsAsync(OwnerA));
+    }
+
+    [Fact]
+    public async Task AnotherOrAnAbsentOwner_SeesNoVoices_AndStoresNone()
+    {
+        using var fixture = await Fixture.CreateAsync("Korean");
+        using var voices = await fixture.OpenVoicesAsync();
+        Assert.Equal(2, voices.State.Rows.Count);
+
+        fixture.Activate(OwnerB);
+        Assert.Empty(voices.State.Rows);
+        Assert.False((await voices.SetAsync("Korean", "ko-one")).Saved);
+        fixture.Activate(null);
+        Assert.Empty(voices.State.Rows);
+        Assert.False((await voices.SetAsync("Korean", "ko-one")).Saved);
+
+        Assert.Empty(await fixture.RowsAsync(OwnerA));
+        Assert.Empty(await fixture.RowsAsync(OwnerB));
+        // Closed with the page: nothing of the owner stays.
+        fixture.Activate(OwnerA);
+        voices.Close();
+        Assert.Empty(voices.State.Rows);
+    }
+
     private sealed class AcceptingRemote : INativeProfileRemoteStore
     {
         public Task<NativeProfileRemoteOutcome> SaveOnboardingAsync(
@@ -603,12 +772,22 @@ public sealed class NativeQuizSettingsByLanguageTests
             ["Korean"] = ["ko-one", "ko-two"],
             ["Spanish"] = ["es-one", "es-two"],
             ["French"] = ["fr-one"],
+            ["English"] = ["en-one", "en-two"],
         };
 
+        /// <summary>The languages whose voices the API cannot be reached for.</summary>
+        internal ConcurrentDictionary<string, bool> Unreachable { get; } = new(StringComparer.Ordinal);
+        internal ConcurrentQueue<(string Owner, string Language)> Asked { get; } = new();
+
         public Task<IReadOnlyList<NativeQuizVoice>> GetVoicesAsync(
-            string owner, string language, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<NativeQuizVoice>>(
+            string owner, string language, CancellationToken cancellationToken)
+        {
+            Asked.Enqueue((owner, language));
+            if (Unreachable.ContainsKey(language))
+                throw new HttpRequestException("The speech API is not reachable.");
+            return Task.FromResult<IReadOnlyList<NativeQuizVoice>>(
                 [.. Offered.GetValueOrDefault(language, []).Select(id => new NativeQuizVoice(id, id, language))]);
+        }
 
         public Task<Stream?> SynthesizeAsync(
             string owner, string promptText, string voiceId, CancellationToken cancellationToken) =>
@@ -726,6 +905,16 @@ public sealed class NativeQuizSettingsByLanguageTests
             var page = Page();
             Assert.True(page.Open(OwnerA));
             return page;
+        }
+
+        /// <summary>The voices of the Languages page, opened as a head opens the page.</summary>
+        internal async Task<LanguageVoicesCoordinator> OpenVoicesAsync()
+        {
+            Assert.True(await Language.OpenAsync(OwnerA));
+            var voices = new LanguageVoicesCoordinator(Language, Reader, NullLogger<LanguageVoicesCoordinator>.Instance);
+            voices.Open(OwnerA);
+            await voices.WhenLoadedAsync();
+            return voices;
         }
 
         internal string DefaultVoice(string language) =>

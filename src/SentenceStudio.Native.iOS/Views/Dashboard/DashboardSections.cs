@@ -85,21 +85,36 @@ internal static class DashboardSections
             yield return element;
     }
 
-    // Source DashboardWelcomeView: the new learner's two choices as cards.
+    // Source DashboardWelcomeView: the two choices as cards, for a new learner and for a
+    // language the learner has nothing in yet (the text then names the language).
     private static IEnumerable<Element> Welcome(AppController controller, bool busy)
     {
         var style = controller.Style;
+        var state = controller.Dashboard;
         var starterBusy = controller.DashboardStarterBusy;
+        // The language switch stays in reach: a language chosen by mistake can be left, and
+        // another added.
+        if (state.StudyLanguages.Length > 1 || !state.AddableLanguages.IsDefaultOrEmpty)
+            yield return new Surface("native.dashboard.newuser.language")
+            {
+                FlexibleWidth = true,
+                FrameAlignment = "leading",
+                Alignment = "leading",
+                Children = [StudyBoardComponent.Language(controller, style, state)],
+            };
         var intro = new List<Element>
         {
             AppStyle.Glyph("native.dashboard.newuser.symbol", "translate", imageScale: AppStyle.SourceImageScale),
-            style.Text("native.dashboard.newuser.title", Text("Dashboard_NewUserTitle"), TextRole.Title1,
+            style.Text("native.dashboard.newuser.title", NativeStudyStart.Title(state, Text), TextRole.Title1,
                 heading: true),
-            style.Text("native.dashboard.newuser.description", Text("Dashboard_NewUserDescription"),
+            style.Text("native.dashboard.newuser.description", NativeStudyStart.Description(state, Text),
                 TextRole.Body1, AppTextTone.Secondary),
         };
         if (controller.DashboardStarterErrorKey is { } error)
             intro.Add(style.Alert("native.dashboard.newuser.error", Text(error), NativeMessageKind.Error, compact: true));
+        // The language could not be changed: the switch is in this view too.
+        else if (controller.GuidedLaunchErrorKey is { } switchError)
+            intro.Add(style.Alert("native.dashboard.newuser.error", Text(switchError), NativeMessageKind.Error, compact: true));
         yield return new Surface("native.dashboard.newuser")
         {
             Spacing = LayoutMetrics.ItemGap,

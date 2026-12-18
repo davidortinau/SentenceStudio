@@ -77,6 +77,11 @@ internal sealed record LanguageSettingsView(
     internal const string ScopeLabelKey = "LanguageSettings_ScopeLabel";
     // The picker's segment for all languages is the short "All": three segments share a row.
     internal const string AllKey = "LanguageSettings_All";
+    /// <summary>The Languages page's title and its row in the Settings menu.</summary>
+    internal const string PageTitleKey = "Settings_LanguagesSection";
+    // A menu has room for the full text.
+    internal const string AllLanguagesKey = "LanguageSettings_AllLanguages";
+    internal const string ScopeMenuLabelKey = "Settings_LanguageLabel";
     internal const string EachLanguageKey = "LanguageSettings_EachLanguage";
     internal const string EachLanguageFooterKey = "LanguageSettings_EachLanguageFooter";
     internal const string StudyKey = "LanguageSettings_Study";
@@ -103,6 +108,14 @@ internal sealed record LanguageSettingsView(
                 : string.Format(CultureInfo.CurrentCulture, text("LanguageSettings_ScopeHintLanguage"),
                     LanguageName(scope, text)));
     }
+
+    /// <summary>
+    /// <paramref name="scopes"/> for a menu (the Language row of the Languages and Quiz pages):
+    /// the same choices, with "All languages" written out.
+    /// </summary>
+    internal static IReadOnlyList<LanguageSettingsOption> ScopeMenu(
+        IReadOnlyList<LanguageSettingsOption> scopes, Func<string, string> text) =>
+        [.. scopes.Select(scope => scope.Value == AllLanguages ? scope with { Title = text(AllLanguagesKey) } : scope)];
 
     /// <summary>
     /// The view of <paramref name="overview"/> for <paramref name="scope"/> (null: All

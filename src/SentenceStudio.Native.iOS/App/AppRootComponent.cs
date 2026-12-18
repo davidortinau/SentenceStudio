@@ -15,6 +15,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     private readonly ProfileComponent _profile;
     private readonly LearningModeComponent _learningMode;
     private readonly AboutComponent _about;
+    private readonly LanguagesComponent _languages;
     private readonly QuizSettingsComponent _quiz;
     private readonly AppearanceComponent _appearance;
     private readonly QuizComponent _vocabQuiz;
@@ -59,9 +60,10 @@ internal sealed class AppRootComponent : Component, IDisposable
         _profile = new ProfileComponent(controller);
         _learningMode = new LearningModeComponent(controller);
         _about = new AboutComponent(controller);
+        _languages = new LanguagesComponent(controller);
         _quiz = new QuizSettingsComponent(() => controller.Style, () => controller.Settings, AppController.Text,
             () => controller.QuizSettingsEnabled, controller.SelectLanguageSettingsScope,
-            controller.SelectVoiceLanguage, controller.EditQuiz, controller.ResetQuizSetting,
+            controller.EditQuiz, controller.ResetQuizSetting,
             controller.RetryLanguageSettings, controller.SaveQuiz, controller.DismissSettingsNotice);
         _appearance = new AppearanceComponent(() => controller.Style, () => controller.Settings,
             AppController.Text, controller.SelectTheme, controller.SelectMode,
@@ -280,7 +282,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     private NavigationStack StudyStack()
     {
         var text = AppController.Text;
-        var title = text(_controller.Dashboard.IsNewUser ? "Dashboard_Welcome" : "Nav_Study");
+        var title = text(NativeStudyStart.PageTitleKey(_controller.Dashboard));
         Element? page = _controller.IsActivityOpen
             ? _controller.IsActivityPopPending ? null : WithSamEntry("native.activity.sam", ActivityPage())
             : _controller.IsQuizOpen ? WithSamEntry("native.quiz.sam", new ComponentHost("native.quiz.host", _vocabQuiz))
@@ -984,6 +986,7 @@ internal sealed class AppRootComponent : Component, IDisposable
         {
             NativeSettingsPage.Profile => new ComponentHost("native.settings.profile.host", _profile),
             NativeSettingsPage.Appearance => new ComponentHost("native.settings.appearance.host", _appearance),
+            NativeSettingsPage.Languages => new ComponentHost("native.settings.languages.host", _languages),
             NativeSettingsPage.VoiceQuiz => new ComponentHost("native.settings.host", _quiz),
             NativeSettingsPage.LearningMode => new ComponentHost("native.settings.learning-mode.host", _learningMode),
             NativeSettingsPage.Coach => new ComponentHost("native.settings.coach.host", _samSettings),
@@ -1030,8 +1033,6 @@ internal sealed class AppRootComponent : Component, IDisposable
                     Title = text("Settings_Title"),
                     Children =
                     [
-                        // Settings by language: the scope picker and its settings, above the pages.
-                        .. LanguageSettingsSections.Build(_controller),
                         new Section("native.settings.profile.section")
                         {
                             Children = [ProfileRow()],
@@ -1041,7 +1042,9 @@ internal sealed class AppRootComponent : Component, IDisposable
                             Children =
                             [
                                 NavRow("native.settings.row.appearance", "paintbrush", text("Settings_AppearanceSection"), _controller.OpenAppearance, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.Appearance)),
-                                NavRow("native.settings.row.voice-quiz", "speaker.wave.2", text("Settings_VoiceQuizSection"), _controller.OpenVoiceQuiz, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.VoiceQuiz)),
+                                NavRow("native.settings.row.languages", "globe", text(LanguageSettingsView.PageTitleKey), _controller.OpenLanguages, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.Languages)),
+                                // The row keeps the ID it had as Voice and Quiz: automation opens the page by it.
+                                NavRow("native.settings.row.voice-quiz", "checklist", text(QuizSettingsView.PageTitleKey), _controller.OpenQuizSettings, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.VoiceQuiz)),
                                 NavRow("native.settings.row.learning-mode", "slider.horizontal.3", text("LearningMode_Title"), _controller.OpenLearningMode, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.LearningMode)),
                             ],
                         },
@@ -1242,6 +1245,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             switch (_controller.SettingsPage)
             {
                 case NativeSettingsPage.Appearance: _appearance.Render("appearance"); break;
+                case NativeSettingsPage.Languages: _languages.Render("languages"); break;
                 case NativeSettingsPage.VoiceQuiz: _quiz.Render("settings"); break;
                 case NativeSettingsPage.Profile: _profile.Render("profile"); break;
                 case NativeSettingsPage.LearningMode: _learningMode.Render("learning-mode"); break;

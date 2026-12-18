@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
@@ -9,7 +10,7 @@ public sealed partial class NativeDashboardPresenter
     /// <summary>
     /// Source CreateStarterResourceAsync step 1 (Index.razor:826-837): when the
     /// Dashboard Quick Start has created a starter resource and the owner has no
-    /// skill profile, create "{target} Basics". Only the Dashboard Quick Start
+    /// skill profile in the language being studied, create "{target} Basics". Only the Dashboard Quick Start
     /// calls this; onboarding and the Resources starter keep their own rules.
     /// Returns false, and writes nothing, without an active owner, a target
     /// language, or when the save fails.
@@ -35,7 +36,9 @@ public sealed partial class NativeDashboardPresenter
         cancellationToken.ThrowIfCancellationRequested();
         if (!TryCurrentUser(out var current) || current != owner)
             return false;
-        if (owned.Count > 0)
+        // One starter skill per language: the skills of the learner's other languages do not
+        // stand in for it.
+        if (owned.Any(skill => TargetLanguageScope.IsSkillIn(skill, target)))
             return true;
 
         var saved = await skills.SaveAsync(new SkillProfile

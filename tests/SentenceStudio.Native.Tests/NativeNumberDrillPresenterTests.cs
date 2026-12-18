@@ -349,6 +349,11 @@ public sealed class NativeNumberDrillPresenterTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var profile = await db.UserProfiles.SingleAsync(p => p.Id == NativeSliceFixture.UserA);
             profile.TargetLanguage = "Spanish";
+            // Something to study in Spanish: without it Study shows the language's start view.
+            db.SkillProfiles.Add(new SentenceStudio.Shared.Models.SkillProfile
+            {
+                UserProfileId = NativeSliceFixture.UserA, Title = "Spanish Basics", Language = "Spanish",
+            });
             await db.SaveChangesAsync();
         }
         // Spanish has its own plan for the day (one plan per language); its Number Drill card.

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.SwiftUI;
 using Microsoft.SwiftUI.Elements;
@@ -9,9 +8,9 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Views.Settings;
 
 /// <summary>
-/// The Voice and Quiz page. Its values are the learner's settings for the scope of the picker
-/// at its top (docs/settings-by-language.md, "Quiz and voice"), the same scope as the Settings
-/// list's picker; each control stores as it changes.
+/// The Quiz page. Its values are the learner's settings for the language of the row at its top
+/// (docs/settings-by-language.md, "Native heads: quiz and voice"), the same choice as on the
+/// Languages page; each control stores as it changes. The voices are on the Languages page.
 /// </summary>
 /// <param name="readEnabled">False while another action or a Settings list change is running.</param>
 internal sealed class QuizSettingsComponent(
@@ -20,7 +19,6 @@ internal sealed class QuizSettingsComponent(
     Func<string, string> text,
     Func<bool> readEnabled,
     Action<string> selectScope,
-    Action<string> selectVoiceLanguage,
     Action<Func<QuizSettingsDraft, QuizSettingsDraft>> quizChanged,
     Action<string> resetSetting,
     Action retry,
@@ -50,7 +48,7 @@ internal sealed class QuizSettingsComponent(
             BackgroundDark = AppColors.Page.Dark,
             RowBackgroundLight = AppColors.Card.Light,
             RowBackgroundDark = AppColors.Card.Dark,
-            Title = text("Settings_VoiceQuizSection"),
+            Title = text(QuizSettingsView.PageTitleKey),
             Children = PageSections(state),
         };
 
@@ -88,45 +86,6 @@ internal sealed class QuizSettingsComponent(
         var voice = new List<Element>();
         if (state.HasFeedbackAt(SettingsFeedbackPlace.Top))
             voice.Add(Feedback());
-        // A voice belongs to one language: a language shown by itself has its own voice only.
-        if (state.Scope is null && quiz.VoiceLanguage.Length > 0)
-            voice.Add(new Picker("native.settings.quiz.voice-language")
-            {
-                SystemFont = true,
-                TintLight = AppColors.PrimaryText.Light,
-                TintDark = AppColors.PrimaryText.Dark,
-                Title = text("Settings_LanguageLabel"),
-                IsEnabled = enabled,
-                Options = NativeQuizSettings.Languages.Select(language =>
-                    new PickerOption { Value = language, Title = LanguageName(language) }).ToArray(),
-                Selection = quiz.VoiceLanguage,
-                Changed = selectVoiceLanguage,
-            });
-        if (state.VoiceLoading)
-            voice.Add(new Progress("native.settings.quiz.voices.loading")
-            {
-                Title = string.Empty,
-                AccessibilityText = text("Common_Loading"),
-            });
-        else if (!quiz.VoiceOptions.IsDefaultOrEmpty
-            || !string.IsNullOrWhiteSpace(quiz.VoiceId))
-            voice.Add(new Picker("native.settings.quiz.voice")
-            {
-                SystemFont = true,
-                TintLight = AppColors.PrimaryText.Light,
-                TintDark = AppColors.PrimaryText.Dark,
-                Title = text("Settings_VoiceLabel"),
-                IsEnabled = enabled,
-                Options = (quiz.VoiceOptions.IsDefaultOrEmpty
-                        ? ImmutableArray.Create(new NativeQuizVoiceOption(
-                            quiz.VoiceId, text("NativeSettings_CurrentVoice")))
-                        : quiz.VoiceOptions).Select(option =>
-                        new PickerOption { Value = option.Id, Title = option.Name }).ToArray(),
-                Selection = quiz.VoiceId,
-                Changed = value => quizChanged(draft => draft with { VoiceId = value }),
-            });
-        if (state.VoiceErrorKey is { } error)
-            voice.Add(Help("native.settings.quiz.voices.error", text(error)));
         // Source: a flexible-width VStack, the item gap between label, segments and help.
         voice.Add(new Surface("native.settings.quiz.direction.group")
         {
@@ -235,35 +194,14 @@ internal sealed class QuizSettingsComponent(
                     },
                 ],
             });
-        // The picker of the Settings list, here too: the page's values are that scope's.
+        // The Language row of the Languages page, here too: the page's values are that scope's.
         if (view is { Scopes.Count: > 0 })
-            sections.Add(new Section("native.settings.quiz.section.scope")
-            {
-                Children = [new Surface(NativeQuizSettingsAccess.Scope + ".group")
-                {
-                    Spacing = LayoutMetrics.ItemGap,
-                    FlexibleWidth = true,
-                    Children =
-                    [
-                        new Picker(NativeQuizSettingsAccess.Scope)
-                        {
-                            SystemFont = true,
-                            Title = text(LanguageSettingsView.ScopeLabelKey),
-                            // The segmented style hides the title; the segments are named by it.
-                            AccessibilityText = text(LanguageSettingsView.ScopeLabelKey),
-                            Style = "segmented",
-                            IsEnabled = enabled,
-                            Options = LanguageSettingsSections.Options(view.Scopes),
-                            Selection = view.ScopeSelection,
-                            Changed = selectScope,
-                        },
-                        style.Text(NativeQuizSettingsAccess.ScopeHint, view.ScopeHint ?? string.Empty,
-                            TextRole.Caption1, AppTextTone.Secondary),
-                    ],
-                }],
-            });
+            sections.Add(LanguageSettingsSections.ScopeSection(style, "native.settings.quiz.section.scope",
+                NativeQuizSettingsAccess.Scope, NativeQuizSettingsAccess.ScopeHint,
+                view.Scopes, view.ScopeSelection, view.ScopeHint, enabled, selectScope));
         sections.AddRange(
         [
+            // The section keeps the ID it had with the voice pickers in it: automation reads it.
             new Section("native.settings.quiz.section.voice") { Children = voice.ToArray() },
             new Section("native.settings.quiz.section.modalities")
             {
@@ -319,7 +257,7 @@ internal sealed class QuizSettingsComponent(
                     // Source NativeForm.Action (NativeForm.cs:126-128): Primary tint and foreground.
                     ProfileComponent.FormButton("native.settings.quiz.save", text("Settings_SavePreferences"),
                         "checkmark.circle", string.Empty, AppColors.PrimaryText.Light, AppColors.PrimaryText.Dark,
-                        enabled && !state.VoiceLoading, saveQuiz),
+                        enabled, saveQuiz),
                     .. state.HasFeedbackAt(SettingsFeedbackPlace.Save)
                         ? new Element[] { Feedback() } : [],
                 ],
@@ -340,14 +278,4 @@ internal sealed class QuizSettingsComponent(
             IsEnabled = enabled,
             Changed = value => quizChanged(change(value)),
         };
-
-    private string LanguageName(string language) => text(language switch
-    {
-        "Korean" => "NativeVocabQuiz_Language_Korean",
-        "English" => "NativeVocabQuiz_Language_English",
-        "French" => "NativeVocabQuiz_Language_French",
-        "German" => "NativeVocabQuiz_Language_German",
-        "Spanish" => "NativeVocabQuiz_Language_Spanish",
-        _ => throw new ArgumentOutOfRangeException(nameof(language))
-    });
 }

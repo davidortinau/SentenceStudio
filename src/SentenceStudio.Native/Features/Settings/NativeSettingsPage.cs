@@ -9,6 +9,7 @@ internal enum NativeSettingsPage
 {
     Profile,
     Appearance,
+    Languages,
     VoiceQuiz,
     LearningMode,
     Coach,

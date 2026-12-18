@@ -7,11 +7,26 @@ using SentenceStudio.Native.iOS.Styling;
 namespace SentenceStudio.Native.iOS.Views.Settings;
 
 /// <summary>
-/// Settings by language (docs/settings-by-language.md), the sections at the top of the Settings
-/// list: the scope picker when the learner studies two or more languages, then the settings of
-/// All languages or of one language. What they hold is the shared
-/// <see cref="LanguageSettingsView"/>; each control saves as it changes.
+/// The sections of the Languages page (docs/settings-by-language.md, "Native heads: quiz and
+/// voice"): the Language row when the learner studies two or more languages, the settings of
+/// All languages or of one language, and the voices. What they hold is the shared
+/// <see cref="LanguageSettingsView"/> and <see cref="LanguageVoicesState"/>; each control
+/// saves as it changes.
 /// </summary>
+internal sealed class LanguagesComponent(AppController controller) : Component
+{
+    protected override Element Body() => AppFormPage.Screen(new Form(AppFormPage.FormId)
+    {
+        TitleDisplayMode = "inline",
+        BackgroundLight = AppColors.Page.Light,
+        BackgroundDark = AppColors.Page.Dark,
+        RowBackgroundLight = AppColors.Card.Light,
+        RowBackgroundDark = AppColors.Card.Dark,
+        Title = AppController.Text(LanguageSettingsView.PageTitleKey),
+        Children = LanguageSettingsSections.Build(controller),
+    });
+}
+
 internal static class LanguageSettingsSections
 {
     private const string Id = "native.settings.language";
@@ -57,31 +72,9 @@ internal static class LanguageSettingsSections
         var enabled = !state.IsSaving && !controller.IsBusy;
         var sections = new List<Element>();
         if (view.Scopes.Count > 0)
-            sections.Add(new Section(Id + ".scope.section")
-            {
-                Children = [new Surface(Id + ".scope.group")
-                {
-                    Spacing = LayoutMetrics.ItemGap,
-                    FlexibleWidth = true,
-                    Children =
-                    [
-                        new Picker(NativeLanguageSettingsAccess.Scope)
-                        {
-                            SystemFont = true,
-                            Title = text(LanguageSettingsView.ScopeLabelKey),
-                            // The segmented style hides the title; the segments are named by it.
-                            AccessibilityText = text(LanguageSettingsView.ScopeLabelKey),
-                            Style = "segmented",
-                            IsEnabled = enabled,
-                            Options = Options(view.Scopes),
-                            Selection = view.ScopeSelection,
-                            Changed = controller.SelectLanguageSettingsScope,
-                        },
-                        style.Text(NativeLanguageSettingsAccess.ScopeHint, view.ScopeHint ?? string.Empty,
-                            TextRole.Caption1, AppTextTone.Secondary),
-                    ],
-                }],
-            });
+            sections.Add(ScopeSection(style, Id + ".scope.section", NativeLanguageSettingsAccess.Scope,
+                NativeLanguageSettingsAccess.ScopeHint, view.Scopes, view.ScopeSelection, view.ScopeHint,
+                enabled, controller.SelectLanguageSettingsScope));
 
         // Above the section of the setting it is about: a change that is at the server, or one
         // that was not stored (its control shows what is stored). The inline message has no row
@@ -161,7 +154,70 @@ internal static class LanguageSettingsSections
             Title = text(LanguageSettingsView.StudyKey),
             Children = [.. study],
         });
+        var voices = controller.LanguageVoices.Rows.SelectMany(row => Voice(controller, row, enabled)).ToArray();
+        if (voices.Length > 0)
+        {
+            AddStatus(LearnerSettings.Voice);
+            sections.Add(new Section(Id + ".voice.section") { Children = voices });
+        }
         return [.. sections];
+    }
+
+    /// <summary>
+    /// The Language row of the Languages page and of the Quiz page: All languages, then each
+    /// study language, as a menu, with the line under it that says what a change applies to.
+    /// </summary>
+    internal static Section ScopeSection(AppStyle style, string sectionId, string pickerId, string hintId,
+        IReadOnlyList<LanguageSettingsOption> scopes, string selection, string? hint, bool enabled,
+        Action<string> select)
+    {
+        var text = AppController.Text;
+        return new Section(sectionId)
+        {
+            Children =
+            [
+                new Picker(pickerId)
+                {
+                    SystemFont = true,
+                    TintLight = AppColors.PrimaryText.Light,
+                    TintDark = AppColors.PrimaryText.Dark,
+                    Title = text(LanguageSettingsView.ScopeMenuLabelKey),
+                    Style = "menu",
+                    IsEnabled = enabled,
+                    Options = Options(LanguageSettingsView.ScopeMenu(scopes, text)),
+                    Selection = selection,
+                    Changed = select,
+                },
+                style.Text(hintId, hint ?? string.Empty, TextRole.Caption1, AppTextTone.Secondary),
+            ],
+        };
+    }
+
+    // A language's voice: its choices once they were read, the voice in use until then.
+    private static IEnumerable<Element> Voice(AppController controller, LanguageVoiceRow row, bool enabled)
+    {
+        var text = AppController.Text;
+        if (row.IsLoading)
+            yield return new Progress(NativeLanguageVoicesAccess.Loading(row.Language))
+            {
+                Title = string.Empty, AccessibilityText = text("Common_Loading"),
+            };
+        else
+            yield return new Picker(NativeLanguageVoicesAccess.Voice(row.Language))
+            {
+                SystemFont = true,
+                TintLight = AppColors.PrimaryText.Light,
+                TintDark = AppColors.PrimaryText.Dark,
+                Title = row.Title(text),
+                Style = "menu",
+                IsEnabled = enabled,
+                Options = Options(row.Choices(text)),
+                Selection = row.Selected,
+                Changed = voice => controller.SetLanguageVoice(row.Language, voice),
+            };
+        if (row.ErrorKey is { } error)
+            yield return controller.Style.Text(NativeLanguageVoicesAccess.Error(row.Language), text(error),
+                TextRole.Caption1, AppTextTone.Secondary);
     }
 
     // The app language: a choice of two, or the one language it can be with the reason.

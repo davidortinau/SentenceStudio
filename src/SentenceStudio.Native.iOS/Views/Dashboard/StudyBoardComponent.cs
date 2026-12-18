@@ -162,14 +162,15 @@ internal static class StudyBoardComponent
         };
     }
 
-    // The language heading; with more than one language to study it is a menu that switches.
-    // Large title, as in the design: it heads the whole board.
-    private static Element Language(AppController controller, AppStyle style, NativeDashboardState state)
+    // The language heading; with another language to switch to or to add it is a menu that
+    // switches. Large title, as in the design: it heads the whole board. The start view of a
+    // language with nothing to study yet shows it too.
+    internal static Element Language(AppController controller, AppStyle style, NativeDashboardState state)
     {
         var current = state.TargetLanguage ?? string.Empty;
         var name = AppController.LanguageName(current);
         var heading = style.Text(Prefix + ".language", name, TextRole.LargeTitle, heading: true);
-        if (state.StudyLanguages.Length < 2)
+        if (state.StudyLanguages.Length < 2 && state.AddableLanguages.IsDefaultOrEmpty)
             return heading;
         return new Menu(Prefix + ".language.menu")
         {
@@ -201,6 +202,22 @@ internal static class StudyBoardComponent
                         Title = AppController.LanguageName(language),
                     })],
                     Changed = controller.SwitchStudyLanguage,
+                },
+                // A language the learner does not study yet: choosing one makes it the
+                // language being studied, the same way as the choices above.
+                .. state.AddableLanguages.IsDefaultOrEmpty ? [] : new Element[]
+                {
+                    new Section(Prefix + ".language.add")
+                    {
+                        Title = Text(NativeStudyStart.AddLanguageKey),
+                        Children = [.. state.AddableLanguages.Select(language =>
+                            new ActionButton(Prefix + ".language.add." + language.ToLowerInvariant())
+                            {
+                                Title = AppController.LanguageName(language),
+                                Symbol = "plus",
+                                Action = () => controller.SwitchStudyLanguage(language),
+                            })],
+                    },
                 },
             ],
         };
