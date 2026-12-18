@@ -58,7 +58,7 @@
                                     <button type="button"
                                             class="reading-word @(vocabulary ? "reading-word--vocab" : "") @(token.IsFocus ? "reading-word--focus" : "") @(token.Id == SelectedToken ? "reading-word--selected" : "")"
                                             data-testid="@token.TestId" id="@token.TestId"
-                                            aria-pressed="@(token.Id == SelectedToken ? "true" : "false")"
+                                            aria-current="@(token.Id == SelectedToken ? "true" : null)"
                                             aria-label="@(vocabulary ? $"{token.Text}, {Localize["Reading_InYourVocab"]}" : null)"
                                             @onclick="() => OnWord.InvokeAsync(chosen)">@token.Text</button>
                                 }

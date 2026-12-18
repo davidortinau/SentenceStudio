@@ -15,8 +15,7 @@
     }
     <button type="button" class="btn btn-ss-primary reading-player__play" data-testid="reading-play"
             disabled="@(!AudioLoaded && !Generating)"
-            aria-label="@Localize[Playing ? "Reading_Pause" : "Reading_Play"]"
-            aria-pressed="@(Playing ? "true" : "false")" @onclick="OnTogglePlayback">
+            aria-label="@Localize[Playing ? "Reading_Pause" : "Reading_Play"]" @onclick="OnTogglePlayback">
         <i class="bi @(Playing ? "bi-pause-fill" : "bi-play-fill")" aria-hidden="true"></i>
     </button>
     @if (!Folded)

@@ -162,7 +162,7 @@ public sealed class ReadingRedesignTests
         text.Should().Contain("Yours · New");
         reading.Has("reading-word-panel-save").Should().BeFalse("the word is already the learner's");
         reading.Has("reading-word-panel-hear").Should().BeTrue();
-        reading.Attribute(reading.WordId("카메라"), "aria-pressed").Should().Be("true");
+        reading.Attribute(reading.WordId("카메라"), "aria-current").Should().Be("true");
         reading.Attribute("reading-lookup-0", "aria-label").Should().Be("카메라, camera");
 
         // A translation asked for the line also shows under "In this text".
@@ -228,6 +228,21 @@ public sealed class ReadingRedesignTests
         reading.Player.Rate.Should().Be(1.5);
         reading.Player.Events.Should().Contain("play@1.5");
         reading.Fixture.Preferences.Get("ReadingActivity_PlaybackSpeed", 1.0f).Should().Be(1.5f);
+    }
+
+    [Fact]
+    public async Task ScrollingOnThroughTheText_FoldsThePlayerToPlay_AndScrollingBackShowsItAll()
+    {
+        await using var reading = await ReadingSession.OpenAsync(Prose);
+        reading.Has("reading-next").Should().BeTrue();
+
+        await reading.InvokeAsync("OnScrollDirectionChanged", true);
+        reading.Has("reading-play").Should().BeTrue();
+        reading.Has("reading-next").Should().BeFalse();
+        reading.Has("reading-speed").Should().BeFalse();
+
+        await reading.InvokeAsync("OnScrollDirectionChanged", false);
+        reading.Has("reading-next").Should().BeTrue();
     }
 
     /// <summary>One Reading page open on a seeded resource for owner A.</summary>

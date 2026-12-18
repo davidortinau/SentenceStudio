@@ -371,13 +371,13 @@
     }
 
     [JSInvokable]
-    public void OnScrollDirectionChanged(bool towardEnd)
+    public Task OnScrollDirectionChanged(bool towardEnd) => _disposed ? Task.CompletedTask : InvokeAsync(() =>
     {
         if (_disposed || playerFolded == towardEnd)
             return;
         playerFolded = towardEnd;
-        _ = InvokeAsync(StateHasChanged);
-    }
+        StateHasChanged();
+    });
 
     private async Task LoadResource()
     {
