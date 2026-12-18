@@ -454,6 +454,83 @@ jobs:
           path: test-results/**/*.trx
           reporter: dotnet-trx
 
+  # The SQLite migration tests load the shared project as the devices build it: the mobile
+  # model and the SQLite migrations, which the server build leaves out. No other job has a
+  # mobile workload, so none could run them. SqliteSnapshotParityTests is where a change to a
+  # data class with no SQLite migration fails, because the apps do not check that on the
+  # device. Android is the one mobile workload that installs on Linux; the model is the same
+  # for every mobile target.
+  test-sqlite-migrations:
+    name: Test (SqliteMigrations.Tests)
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 11 preview SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: 'preview'
+
+      - name: Install the Android workload
+        run: dotnet workload install android
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-sqlite-migrations-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-sqlite-migrations-
+            ${{ runner.os }}-nuget-
+
+      - name: Disable dev-only local NuGet source
+        run: dotnet nuget disable source localnugets --configfile src/NuGet.config
+
+      # Outputs go to bin/sqlite-parity and obj/sqlite-parity, where the test project looks for
+      # the shared assembly (as scripts/validate-mobile-migrations.sh builds it).
+      - name: Restore
+        run: |
+          dotnet restore src/SentenceStudio.Shared/SentenceStudio.Shared.csproj --configfile src/NuGet.config -p:MobileTargetFrameworks=net11.0-android -p:BaseIntermediateOutputPath=obj/sqlite-parity/ -p:BaseOutputPath=bin/sqlite-parity/ "-p:DefaultItemExcludes=obj/**"
+          dotnet restore tests/SentenceStudio.SqliteMigrations.Tests/SentenceStudio.SqliteMigrations.Tests.csproj --configfile src/NuGet.config -p:BaseIntermediateOutputPath=obj/sqlite-parity/ -p:BaseOutputPath=bin/sqlite-parity/ "-p:DefaultItemExcludes=obj/**"
+
+      - name: Build the shared project for Android
+        run: >
+          dotnet build src/SentenceStudio.Shared/SentenceStudio.Shared.csproj
+          -f net11.0-android -c Debug --no-restore
+          -p:MobileTargetFrameworks=net11.0-android
+          -p:BaseIntermediateOutputPath=obj/sqlite-parity/
+          -p:BaseOutputPath=bin/sqlite-parity/
+          "-p:DefaultItemExcludes=obj/**"
+
+      - name: Run tests
+        run: >
+          dotnet test tests/SentenceStudio.SqliteMigrations.Tests/SentenceStudio.SqliteMigrations.Tests.csproj
+          -f net11.0 -c Debug --no-restore
+          -p:MobileSharedTfm=net11.0-android
+          -p:BaseIntermediateOutputPath=obj/sqlite-parity/
+          -p:BaseOutputPath=bin/sqlite-parity/
+          "-p:DefaultItemExcludes=obj/**"
+          --logger "trx;LogFileName=SqliteMigrations.Tests.trx"
+          --results-directory ./test-results
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-SqliteMigrations.Tests
+          path: test-results/
+
+      - name: Publish test report
+        uses: dorny/test-reporter@v1
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: SqliteMigrations.Tests Results
+          path: test-results/**/*.trx
+          reporter: dotnet-trx
+
   test-reflection-free-json:
     name: Test (ReflectionFreeJson.Tests)
     runs-on: ubuntu-latest

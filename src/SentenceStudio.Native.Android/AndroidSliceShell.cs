@@ -775,8 +775,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private void ShowFailure(Exception ex)
     {
         if (ex is InvalidOperationException
-            && (ex.Message.Contains("pending migrations", StringComparison.OrdinalIgnoreCase)
-                || ex.Message.Contains("PendingModelChangesWarning", StringComparison.Ordinal)))
+            && ex.Message.Contains("pending migrations", StringComparison.OrdinalIgnoreCase))
             global::Android.Util.Log.Error("SentenceStudio.Native",
                 "Android SQLite migration preflight refused startup; existing data was not reset.");
         else

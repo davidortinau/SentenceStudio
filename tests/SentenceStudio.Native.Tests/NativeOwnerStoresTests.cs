@@ -3,6 +3,8 @@ using CoreSync;
 using CoreSync.Sqlite;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Data;
@@ -32,6 +34,18 @@ public sealed class NativeOwnerStoresTests
         Assert.Contains(columns, item => item.Table.StartsWith("MinimalPair", StringComparison.Ordinal));
         Assert.Contains(columns, item => item.Table.StartsWith("Number", StringComparison.Ordinal));
         Assert.DoesNotContain(columns, item => item.Table == "UserProfile");
+    }
+
+    [Fact]
+    public void MigratingContext_LeavesTheModelDriftCheckToTheBuild()
+    {
+        using var db = NativeOwnerStores.CreateContext(":memory:");
+
+        var warnings = db.GetService<IDbContextOptions>()
+            .FindExtension<CoreOptionsExtension>()!.WarningsConfiguration;
+
+        Assert.Equal(WarningBehavior.Ignore,
+            warnings.GetBehavior(RelationalEventId.PendingModelChangesWarning));
     }
 
     private const string Password = "fixture-password";
