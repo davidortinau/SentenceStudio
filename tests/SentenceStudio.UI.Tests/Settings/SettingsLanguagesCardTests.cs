@@ -71,6 +71,26 @@ public sealed class SettingsLanguagesCardTests
     }
 
     [Fact]
+    public async Task TheFirstVoice_ShownForAVoiceNoLongerOffered_IsStoredWhenChosen()
+    {
+        // The Korean default voice is not among these: the picker shows the first one, while
+        // speech still uses the default.
+        var offered = new OfferedVoices("voice-one", "voice-two");
+        await using var fixture = await CreateAsync("Korean", "Korean,Spanish",
+            services => services.AddSingleton<IVoiceDiscoveryService>(offered));
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+        var voices = fixture.Services.GetRequiredService<SpeechVoicePreferences>();
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
+        Value(fixture, id, "language-settings-voice-korean").Should().Be("voice-one");
+
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-voice-korean", "voice-one");
+
+        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(("Korean", LearnerSettings.Voice, "voice-one"));
+        voices.GetVoiceForLanguage("Korean").Should().Be("voice-one");
+        fixture.Toasts.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task WithAStudyLanguageChosen_TheVoiceIsThatLanguages()
     {
         var offered = new OfferedVoices("voice-one", "voice-two", "voice-three");
@@ -159,24 +179,24 @@ public sealed class SettingsLanguagesCardTests
     }
 
     [Fact]
-    public async Task TheVoiceAlreadyShown_StoresNothing_AndARefusedOneIsSaidAndGoesBack()
+    public async Task TheVoiceInUse_StoresNothing_AndARefusedOneIsSaidAndGoesBack()
     {
         await using var fixture = await CreateAsync("Korean", "Korean,Spanish");
         var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-scope", "Korean");
-        // Korean has no row and its built-in voice is not offered here: the first offered is shown.
-        Value(fixture, id, "language-settings-voice-korean").Should().Be("voice-one");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-voice-korean", "voice-two");
+        var stored = await SettingsPageFixture.RowsOfAsync(fixture, Owner);
 
-        await fixture.Renderer.ChangeElementAsync(id, "language-settings-voice-korean", "voice-one");
+        await fixture.Renderer.ChangeElementAsync(id, "language-settings-voice-korean", "voice-two");
 
-        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().BeEmpty("the voice shown is not a change");
+        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(stored, "the voice in use is not a change");
         fixture.Toasts.Should().BeEmpty();
 
         await fixture.Renderer.ChangeElementAsync(id, "language-settings-voice-korean", "not a voice id");
 
-        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().BeEmpty();
+        (await SettingsPageFixture.RowsOfAsync(fixture, Owner)).Should().Equal(stored);
         fixture.Toasts.Should().ContainSingle(toast => toast.Type == ToastType.Error);
-        Value(fixture, id, "language-settings-voice-korean").Should().Be("voice-one");
+        Value(fixture, id, "language-settings-voice-korean").Should().Be("voice-two");
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 

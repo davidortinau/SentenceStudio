@@ -50,10 +50,13 @@
     {
         get
         {
-            var stored = Stored ?? VoicePrefs.GetVoiceForLanguage(Language);
-            return voices.Count == 0 || voices.Any(voice => voice.VoiceId == stored) ? stored : voices[0].VoiceId;
+            var inUse = InUse;
+            return voices.Count == 0 || voices.Any(voice => voice.VoiceId == inUse) ? inUse : voices[0].VoiceId;
         }
     }
+
+    // The voice speech uses for the language: the stored one, else the language's default.
+    private string InUse => Stored ?? VoicePrefs.GetVoiceForLanguage(Language);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -83,8 +86,9 @@
 
     private async Task ChooseAsync(string? voiceId)
     {
-        // The voice already shown is not a change.
-        if (string.IsNullOrEmpty(voiceId) || voiceId == Shown)
+        // The voice already in use is not a change. The first voice, shown in place of one no
+        // longer offered, is: speech still uses the voice it stands in for.
+        if (string.IsNullOrEmpty(voiceId) || voiceId == InUse)
             return;
         if (!await Store(Language, voiceId))
             notStored++;
