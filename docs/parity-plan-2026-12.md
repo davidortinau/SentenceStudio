@@ -51,6 +51,34 @@ Nothing here was run; each item names where to start. Decisions are in Squad sta
    `NativeStudyBoard` (tiles, marks, filters, `FocusOnOpen`). Recent Self study combinations are
    written only by `NativeDashboardPresenter.StudyDay.cs:102`: the web must write them too.
    Video Watching joins the activity list (`NativeDashboardPresenter.ChooseOwn.cs:11-24`).
+   **Web/MAUI part done** (branch `parity-web-3`):
+   - Shared rules: the platform-free rules moved to Shared:
+     - `StudyBoardRules` (`Services/Progress`): tiles, marks, filters, availability, `FocusOnOpen`;
+     - `StudyDayData` (`Data`): today's counts, and the Recent read and write;
+     - `StudyVideos` (`Services`): the learner's playable videos.
+
+     `NativeStudyBoard`, `NativeDashboardPresenter.StudyDay.cs` and `NativeVideoChooser` now
+     forward to them. Every client writes Recent through `StudyDayData.RecordSelfStudyAsync`.
+   - `Index.razor` follows the iOS board:
+     - header: the language switch with the one-line summary; today's pill sits beside it and
+       wraps under it below 700 px;
+     - Guided and Self study focus cards (`StudyGuidedCard`, `StudySelfStudyCard`, with the
+       Tom Select pickers inside the card). The day starts on Guided; Self study is kept for
+       that day under `StudyFocus:<owner>`;
+     - Recent (`StudyRecentList`);
+     - one Activities card (`StudyActivitiesCard`): 15 tiles, numbered rings, minutes left,
+       the filter, and a picker for the learner's videos (`StudyVideoPicker`);
+     - from 700 px wide the focus column sits beside the Activities card.
+
+     Removed: Today's Insight, the plan and progress cards, the vocabulary stats, Numbers
+     mastery, the greeting and the `DashboardMode` preference. Refresh is removed on the web
+     only; the MAUI apps keep it until item 8's Sync now.
+   - The styles are in `SentenceStudio.UI/wwwroot/css/app.css`, because neither host links the
+     scoped-CSS bundle.
+   - Checked:
+     - `StudyBoardTests`: 17 tests, with Recent on SQLite for two owners;
+     - two native tests;
+     - Chromium on a session stack at 1280 and 390 px, light and dark, English and Korean.
 6. **Android Profile: password change and account deletion (M).** iOS
    `AppController.Profile.cs:200,233`; Android `AndroidSliceShell.Profile.Compose.cs:11-12`.
 7. **Android tablet and foldable layouts (L).** Library split view, Study in two halves, Reading
