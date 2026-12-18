@@ -1,0 +1,474 @@
+using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Data;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Progress;
+using SentenceStudio.Shared.Models;
+using SentenceStudio.UI.Tests.Activities;
+using SentenceStudio.WebUI.Services;
+using IndexPage = SentenceStudio.WebUI.Pages.Index;
+
+namespace SentenceStudio.UI.Tests.Pages;
+
+/// <summary>
+/// The Study page's board on the web and MAUI apps (parity plan step 5, after the iOS redesign):
+/// the header, the Guided and Self study focus cards, Recent, and one Activities card; the shared
+/// rules every client reads (StudyBoardRules, StudyDayData, StudyVideos) on scratch SQLite with
+/// two learners. Only the first learner is signed in.
+/// </summary>
+public sealed class StudyBoardTests
+{
+    private const string Owner = ActivityPageFixture.OwnerA;
+    private const string Other = ActivityPageFixture.OwnerB;
+    private static readonly BlazorLocalizationService Text = new();
+
+    // ---- The shared rules ----------------------------------------------------------------------
+
+    [Fact]
+    public void Rules_FifteenTilesInOneOrder_WithVideoWatching()
+    {
+        StudyBoardRules.Tiles.Select(tile => tile.Route).Should().Equal(
+            "vocab-quiz", "vocab-matching", "minimal-pairs", "reading", "video-watching", "cloze",
+            "translation", "how-do-you-say", "word-association", "writing", "diary", "shadowing",
+            "conversation", "scene", "numberdrill");
+        // Every plan step's tile is one the web can open.
+        foreach (var activity in Enum.GetValues<PlanActivityType>())
+            StudyBoardRules.TileRoute(activity).Should().Be(PlanActivityPresentation.Route(activity));
+    }
+
+    [Fact]
+    public void Rules_MarkEachStepOnItsTile_TheFirstNotDoneIsNext_AndTheFilterKeepsThePlan()
+    {
+        StudyPlanStep[] steps =
+        [
+            new("s1", PlanActivityType.VocabularyReview, 10, 10, true),
+            new("s2", PlanActivityType.Listening, 10, 4, false, "r1", "Story"),
+            new("s3", PlanActivityType.Shadowing, 5, 0, false),
+            new("s4", PlanActivityType.Reading, 8, 0, false, "r1", "Story", "k1"),
+        ];
+
+        var marks = StudyBoardRules.Marks(steps);
+
+        marks.Keys.Should().BeEquivalentTo(["vocab-quiz", "shadowing", "reading"]);
+        marks["vocab-quiz"].IsDone.Should().BeTrue();
+        marks["shadowing"].Number.Should().Be(2, "Listening and Shadowing open one tile, which carries the first not done");
+        marks["shadowing"].IsNext.Should().BeTrue();
+        marks["shadowing"].IsResume.Should().BeTrue("minutes are spent on it");
+        marks["shadowing"].Fraction.Should().BeApproximately(0.4, 0.001);
+        StudyBoardRules.RemainingMinutes(steps).Should().Be(23);
+        StudyBoardRules.StepCount(steps).Should().Be((1, 4));
+        StudyBoardRules.GuidedContent(steps).Should().BeEquivalentTo(new StudyGuidedContent(["r1"], ["Story"], "k1"));
+        StudyBoardRules.Visible(StudyActivityFilter.TodaysPlan, StudyFocus.Guided, marks.Keys)
+            .Select(tile => tile.Route).Should().Equal("vocab-quiz", "reading", "shadowing");
+        StudyBoardRules.Visible(StudyActivityFilter.TodaysPlan, StudyFocus.SelfStudy, marks.Keys)
+            .Should().HaveCount(15, "Today's plan means nothing in Self study");
+        StudyBoardRules.Filters(StudyFocus.SelfStudy).Should().NotContain(StudyActivityFilter.TodaysPlan);
+    }
+
+    [Fact]
+    public void Rules_SelfStudyIsKeptOnlyForTheDayItWasChosen()
+    {
+        var today = new DateOnly(2026, 12, 18);
+        var saved = StudyBoardRules.FocusValue(StudyFocus.SelfStudy, today);
+
+        StudyBoardRules.FocusOnOpen(saved, today).Should().Be(StudyFocus.SelfStudy);
+        StudyBoardRules.FocusOnOpen(saved, today.AddDays(1)).Should().Be(StudyFocus.Guided);
+        StudyBoardRules.FocusOnOpen("ChooseOwn", today).Should().Be(StudyFocus.Guided, "the old undated mode is not kept");
+        StudyBoardRules.FocusOnOpen(null, today).Should().Be(StudyFocus.Guided);
+    }
+
+    [Fact]
+    public async Task Recent_ACombination_IsOneRowOfItsOwner_LastUsedFirst_InTheTargetLanguage()
+    {
+        await using var fixture = await CreateAsync();
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var t0 = new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
+
+        var first = await StudyDayData.RecordSelfStudyAsync(db, Owner, ["r2", "r1"], "k1", t0);
+        await StudyDayData.RecordSelfStudyAsync(db, Owner, ["r3"], null, t0.AddMinutes(5));
+        var again = await StudyDayData.RecordSelfStudyAsync(db, Owner, ["r1", "r2", " r1 "], "k1", t0.AddMinutes(10));
+        await StudyDayData.RecordSelfStudyAsync(db, Other, ["theirs"], null, t0.AddMinutes(20));
+
+        again!.Value.Entry.Id.Should().Be(first!.Value.Entry.Id, "the same combination in any order is one row");
+        again.Value.Entry.Id.Should().Be(SyncIds.SelfStudyRecent(Owner, "Korean", ["r1", "r2"], "k1"));
+        var mine = await StudyDayData.ReadRecentInTargetLanguageAsync(db, Owner, 10);
+        mine.Select(row => (string.Join(",", row.ResourceIds), row.SkillId)).Should().Equal(("r1,r2", "k1"), ("r3", (string?)null));
+        mine[0].LastStudiedAt.Should().Be(t0.AddMinutes(10));
+        (await db.SelfStudyRecents.AsNoTracking().Where(row => row.UserProfileId == Owner).CountAsync()).Should().Be(2);
+        (await StudyDayData.ReadRecentInTargetLanguageAsync(db, Other, 10)).Should().ContainSingle()
+            .Which.ResourceIds.Should().Equal("theirs");
+        (await StudyDayData.ReadRecentAsync(db, Owner, "Spanish", 10)).Should().BeEmpty("Recent is per language");
+    }
+
+    [Fact]
+    public async Task Recent_NothingChosen_OrNoTargetLanguage_RecordsNothing()
+    {
+        await using var fixture = await CreateAsync();
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.UserProfiles.Where(profile => profile.Id == Other)
+            .ExecuteUpdateAsync(set => set.SetProperty(profile => profile.TargetLanguage, string.Empty));
+
+        (await StudyDayData.RecordSelfStudyAsync(db, Owner, [], "  ", DateTime.UtcNow)).Should().BeNull();
+        (await StudyDayData.RecordSelfStudyAsync(db, Other, ["r1"], null, DateTime.UtcNow)).Should().BeNull();
+        (await StudyDayData.RecordSelfStudyAsync(db, "nobody", ["r1"], null, DateTime.UtcNow)).Should().BeNull();
+        (await db.SelfStudyRecents.CountAsync()).Should().Be(0);
+        var absent = () => StudyDayData.RecordSelfStudyAsync(db, "", ["r1"], null, DateTime.UtcNow);
+        await absent.Should().ThrowAsync<ArgumentException>("an absent owner is never written for");
+    }
+
+    [Fact]
+    public async Task Today_CountsTheOwnersWordsInTheTargetLanguage_ByWhereTheDayTookThem()
+    {
+        await using var fixture = await CreateAsync();
+        var (_, mine) = await fixture.SeedResourceAsync(Owner, ("물", "water"), ("밥", "rice"), ("집", "house"));
+        var (_, theirs) = await fixture.SeedResourceAsync(Other, ("사람", "person"));
+        var dayStart = new DateTime(2026, 12, 18, 6, 0, 0, DateTimeKind.Utc);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        void Change(string owner, string word, VocabularyStage from, VocabularyStage to, DateTime at) =>
+            db.VocabularyStageChanges.Add(new VocabularyStageChange
+            {
+                Id = Guid.NewGuid().ToString(), UserProfileId = owner, VocabularyWordId = word,
+                FromStage = from, ToStage = to, ChangedAt = at,
+            });
+        // Water: New to Known today. Rice: Learning to Known and back to Learning, so no move.
+        // House: Known yesterday, which is not today's.
+        Change(Owner, mine[0].Id, VocabularyStage.New, VocabularyStage.Learning, dayStart.AddHours(1));
+        Change(Owner, mine[0].Id, VocabularyStage.Learning, VocabularyStage.Known, dayStart.AddHours(2));
+        Change(Owner, mine[1].Id, VocabularyStage.Learning, VocabularyStage.Known, dayStart.AddHours(1));
+        Change(Owner, mine[1].Id, VocabularyStage.Known, VocabularyStage.Learning, dayStart.AddHours(3));
+        Change(Owner, mine[2].Id, VocabularyStage.Learning, VocabularyStage.Known, dayStart.AddHours(-1));
+        Change(Other, theirs[0].Id, VocabularyStage.New, VocabularyStage.Known, dayStart.AddHours(1));
+        await db.SaveChangesAsync();
+
+        (await StudyDayData.ReadTodayAsync(db, Owner, dayStart)).Should().Be(new StudyDayCounts(1, 1));
+        (await StudyDayData.ReadTodayAsync(db, Other, dayStart)).Should().Be(new StudyDayCounts(1, 1));
+        await db.UserProfiles.Where(profile => profile.Id == Owner)
+            .ExecuteUpdateAsync(set => set.SetProperty(profile => profile.TargetLanguage, "Spanish"));
+        (await StudyDayData.ReadTodayAsync(db, Owner, dayStart)).HasStudied.Should().BeFalse("the Korean words are not Spanish's");
+    }
+
+    [Fact]
+    public void Shown_LeavesOutTheCurrentChoice_AndWhatIsGone_UpToThree()
+    {
+        var at = new DateTime(2026, 12, 18, 0, 0, 0, DateTimeKind.Utc);
+        SelfStudyRecentEntry Row(string id, int minutes, string? skill, params string[] resources) =>
+            new(id, [.. resources], skill, at.AddMinutes(minutes));
+        SelfStudyRecentEntry[] rows =
+        [
+            Row("current", 9, "k1", "r2", "r1"), Row("gone", 8, "k-gone", "r-gone"), Row("a", 7, null, "r1", "r-gone"),
+            Row("b", 6, "k1"), Row("c", 5, null, "r2"), Row("d", 4, null, "r3"),
+        ];
+
+        var shown = StudyDayData.Shown(rows, ["r1", "r2"], "k1",
+            new HashSet<string> { "r1", "r2", "r3" }, new HashSet<string> { "k1" }, 3);
+
+        shown.Select(row => row.Id).Should().Equal("a", "b", "c");
+        shown[0].ResourceIds.Should().Equal("r1");
+    }
+
+    // ---- The page ------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task ThePage_IsTheHeaderTheFocusCardsAndOneActivitiesCard_WithoutTheOldSections()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        foreach (var section in new[] { "study-header", "study-summary", "study-today", "study-streak",
+                     "study-focus-guided", "study-focus-self-collapsed", "study-activities" })
+            Has(fixture, id, section).Should().BeTrue(section);
+        var text = fixture.Renderer.RenderedText(id);
+        text.Should().Contain(string.Format(Text["Study_KnownSummary"], "0", "2", "50"));
+        text.Should().Contain(string.Format(Text["Study_PreviewCounts"], 3, 4));
+        text.Should().Contain(string.Format(Text["Dashboard_DayStreak"], 5));
+        foreach (var removed in new[] { "Dashboard_TodaysInsight", "Dashboard_StrugglingWith", "Dashboard_FocusAreas",
+                     "Dashboard_TotalWordsLabel", "Dashboard_WeeklyAccuracyLabel", "Dashboard_TodaysPlan", "Dashboard_ChooseMyOwn", "Dashboard_TodaysProgress" })
+            text.Should().NotContain(Text[removed], removed + " is gone, as on iOS");
+        text.Should().NotContain("Numbers");
+        Has(fixture, id, "study-refresh").Should().BeFalse("the web has no Refresh on Study");
+        Members.Get<StudyFocus>(page, "focus").Should().Be(StudyFocus.Guided);
+    }
+
+    [Fact]
+    public async Task TheDay_OpensOnGuided_AndSelfStudyIsKeptForThatDayOnly_ForTheLearnerWhoChoseIt()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+
+        Members.Get<StudyFocus>(page, "focus").Should().Be(StudyFocus.SelfStudy);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        fixture.Preferences.Get("StudyFocus:" + Owner, string.Empty).Should().Be("ChooseOwn@" + today.ToString("yyyy-MM-dd"));
+        fixture.Preferences.Get("StudyFocus:" + Other, "unset").Should().Be("unset");
+        Has(fixture, id, "study-focus-guided-collapsed").Should().BeTrue("the Guided card collapses to a row");
+        Attribute(fixture, id, "study-focus-self", "hidden").Should().BeNull("Self study's card is in use");
+
+        // The same day it opens on Self study; another learner, and a later day, open on Guided.
+        var (_, again) = await fixture.Renderer.RenderAsync<IndexPage>();
+        Members.Get<StudyFocus>(again, "focus").Should().Be(StudyFocus.SelfStudy);
+        fixture.Preferences.Set("StudyFocus:" + Owner, "ChooseOwn@" + today.AddDays(-1).ToString("yyyy-MM-dd"));
+        var (_, tomorrow) = await fixture.Renderer.RenderAsync<IndexPage>();
+        Members.Get<StudyFocus>(tomorrow, "focus").Should().Be(StudyFocus.Guided);
+        fixture.Preferences.Set("StudyFocus:" + Owner, "ChooseOwn@" + today.ToString("yyyy-MM-dd"));
+        fixture.Preferences.ActiveId = Other;
+        var (_, theirs) = await fixture.Renderer.RenderAsync<IndexPage>();
+        Members.Get<StudyFocus>(theirs, "focus").Should().Be(StudyFocus.Guided);
+    }
+
+    [Fact]
+    public async Task Guided_NumbersThePlansTiles_AndANumberedTileOpensItsStep()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Attribute(fixture, id, "study-tile-vocab-quiz-ring", "data-fraction").Should().Be("1");
+        Attribute(fixture, id, "study-tile-reading", "aria-label").Should().Be(string.Join(", ", Text["Activity_Reading"],
+            string.Format(Text["Study_StepState"], 2, 2, 0), Text["Study_Next"]));
+        fixture.Renderer.RenderedText(id).Should().Contain(string.Format(Text["Study_MinutesToGo"], 8));
+        Has(fixture, id, "study-tile-video-watching").Should().BeTrue();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-reading");
+
+        fixture.Navigation.Visited.Should().ContainSingle().Which.Should()
+            .Be($"/reading?resourceId={fixture.ResourceOf(Owner)}&skillId=skill-a&planItemId=step-2");
+        (await fixture.RowsAsync<SelfStudyRecent>()).Should().BeEmpty("a plan step is not Self study");
+    }
+
+    [Fact]
+    public async Task Guided_ATileOutsideThePlan_TakesThePlansResources_WithNoStep()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-writing");
+
+        fixture.Navigation.Visited.Should().ContainSingle()
+            .Which.Should().Be($"/writing?resourceId={fixture.ResourceOf(Owner)}&skillId=skill-a");
+    }
+
+    [Fact]
+    public async Task TheFilter_KeepsAGroup_AndOffersTodaysPlanOnlyUnderGuided()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-filter-option-todaysplan");
+        Tiles(fixture, id).Should().Equal("vocab-quiz", "reading");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-filter-option-recognize");
+        Tiles(fixture, id).Should().Equal("vocab-quiz", "vocab-matching", "minimal-pairs");
+        Attribute(fixture, id, "study-filter", "aria-label").Should()
+            .Be($"{Text["Study_Filter"]}, {Text["Study_GroupRecognize"]}");
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-filter-option-todaysplan");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+        Members.Get<StudyActivityFilter>(page, "studyFilter").Should().Be(StudyActivityFilter.All);
+        Has(fixture, id, "study-filter-option-todaysplan").Should().BeFalse();
+        Tiles(fixture, id).Should().HaveCount(15);
+    }
+
+    [Fact]
+    public async Task SelfStudy_WithNothingChosen_LeavesTheContentTilesOff_AndOpenPracticeStarts()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+
+        Attribute(fixture, id, "study-tile-reading", "disabled").Should().Be("True");
+        Attribute(fixture, id, "study-tile-reading", "aria-label").Should().EndWith(Text["Study_Unavailable"]);
+        Attribute(fixture, id, "study-tile-conversation", "disabled").Should().BeNull("a false disabled is not drawn");
+        fixture.Renderer.RenderedText(id).Should().Contain(Text["Study_ChooseResources"]);
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-conversation");
+
+        fixture.Navigation.Visited.Should().Equal("/conversation");
+    }
+
+    [Fact]
+    public async Task SelfStudy_AStudiedCombination_IsRecorded_AndShowsUnderRecentOnceAnotherIsChosen()
+    {
+        await using var fixture = await CreateAsync();
+        var resource = fixture.ResourceOf(Owner);
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+        await fixture.Renderer.InvokeAsync(page, "OnResourceSelectionChanged", (object)new[] { resource });
+        await fixture.Renderer.InvokeAsync(page, "OnSkillSelectionChanged", (object)new[] { "skill-a" });
+
+        fixture.Renderer.RenderedText(id).Should().Contain(string.Format(Text["Study_ResourceStats"], 0, 2));
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-vocab-quiz");
+
+        fixture.Navigation.Visited.Should().ContainSingle()
+            .Which.Should().Be($"/vocab-quiz?resourceIds={resource}&skillId=skill-a");
+        var row = (await fixture.RowsAsync<SelfStudyRecent>()).Should().ContainSingle().Subject;
+        row.UserProfileId.Should().Be(Owner);
+        row.Id.Should().Be(SyncIds.SelfStudyRecent(Owner, "Korean", [resource], "skill-a"));
+
+        // Read again, Recent leaves out the choice in use; with another choice it is there.
+        var (again, next) = await fixture.Renderer.RenderAsync<IndexPage>();
+        Has(fixture, again, "study-recent").Should().BeFalse("the current choice is not repeated under Recent");
+        await fixture.Renderer.InvokeAsync(next, "OnSkillSelectionChanged", (object)Array.Empty<string>());
+        Has(fixture, again, $"study-recent-row-{StudyBoardKey(row.Id)}").Should().BeTrue();
+        Attribute(fixture, again, $"study-recent-row-{StudyBoardKey(row.Id)}", "aria-label").Should()
+            .Be($"Fixture resource, Skill A, {Text["Study_UsedToday"]}");
+    }
+
+    [Fact]
+    public async Task Recent_ShowsTheLearnersRowsFromAnyDevice_AndChoosingOneMakesItTheSelfStudyChoice()
+    {
+        await using var fixture = await CreateAsync();
+        var resource = fixture.ResourceOf(Owner);
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            // Written by another client (an iOS device, through sync): the same table and rule.
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await StudyDayData.RecordSelfStudyAsync(db, Owner, [resource], null, DateTime.UtcNow.AddDays(-1));
+            await StudyDayData.RecordSelfStudyAsync(db, Other, [fixture.ResourceOf(Other)], null, DateTime.UtcNow);
+        }
+        var key = StudyBoardKey(SyncIds.SelfStudyRecent(Owner, "Korean", [resource], null));
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Has(fixture, id, $"study-recent-row-{key}").Should().BeTrue();
+        Has(fixture, id, $"study-recent-row-{StudyBoardKey(SyncIds.SelfStudyRecent(Other, "Korean", [fixture.ResourceOf(Other)], null))}")
+            .Should().BeFalse("another learner's Recent is theirs");
+        Attribute(fixture, id, $"study-recent-row-{key}", "aria-label").Should().Contain(Text["Study_UsedYesterday"]);
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", $"study-recent-row-{key}");
+
+        Members.Get<StudyFocus>(page, "focus").Should().Be(StudyFocus.SelfStudy);
+        Members.Get<List<string>>(page, "selectedResourceIds").Should().Equal(resource);
+        Members.Get<string?>(page, "selectedSkillId").Should().BeNull();
+        Has(fixture, id, $"study-recent-row-{key}").Should().BeFalse("it is the choice in use now");
+    }
+
+    [Fact]
+    public async Task Video_WithNoVideoInTheFocus_OffersTheLearnersOwnVideos_AndOpensTheOnePicked()
+    {
+        await using var fixture = await CreateAsync();
+        var mine = await SeedVideoAsync(fixture, Owner, "My video");
+        await SeedVideoAsync(fixture, Other, "Their video");
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-video-watching");
+
+        var offered = Members.Get<IReadOnlyList<StudyVideoOption>?>(page, "videoPicker");
+        offered.Should().ContainSingle().Which.ResourceId.Should().Be(mine);
+        fixture.Navigation.Visited.Should().BeEmpty();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", $"study-video-option-{StudyBoardKey(mine)}");
+
+        fixture.Navigation.Visited.Should().Equal($"/video-watching?resourceId={mine}");
+    }
+
+    [Fact]
+    public async Task Video_WithAVideoChosenInSelfStudy_OpensIt()
+    {
+        await using var fixture = await CreateAsync();
+        var video = await SeedVideoAsync(fixture, Owner, "My video");
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+        await fixture.Renderer.InvokeAsync(page, "OnResourceSelectionChanged", (object)new[] { fixture.ResourceOf(Owner), video });
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-video-watching");
+
+        fixture.Navigation.Visited.Should().Equal($"/video-watching?resourceId={video}");
+    }
+
+    // ---- Fixture ------------------------------------------------------------------------------
+
+    private static string StudyBoardKey(string id) => SentenceStudio.WebUI.Shared.StudyBoardText.Key(id);
+
+    private static async Task<ActivityPageFixture> CreateAsync()
+    {
+        var progress = DispatchProxy.Create<IProgressService, PlanProgress>();
+        var fixture = await ActivityPageFixture.CreateAsync(services =>
+        {
+            ActivityPageFixture.WithLearnerScope(services);
+            services.AddSingleton(progress);
+            services.AddSingleton<IAppState, AppState>();
+            services.AddSingleton<ISearchQueryParser, SearchQueryParser>();
+        });
+        await fixture.SeedResourceAsync(Owner, ("물", "water"), ("밥", "rice"));
+        await fixture.SeedResourceAsync(Other, ("집", "house"));
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.SkillProfiles.AddRange(
+                new SkillProfile { Id = "skill-a", Title = "Skill A", Language = "Korean", UserProfileId = Owner },
+                new SkillProfile { Id = "skill-b", Title = "Skill B", Language = "Korean", UserProfileId = Other });
+            await db.SaveChangesAsync();
+        }
+        var resource = fixture.ResourceOf(Owner);
+        ((PlanProgress)(object)progress).Plan = new TodaysPlan(
+            DateTime.UtcNow.Date,
+            [
+                Step("step-1", PlanActivityType.VocabularyReview, 10, done: true, minutes: 10),
+                Step("step-2", PlanActivityType.Reading, 8, resource: resource),
+            ],
+            18, 1, 2, 50, new StreakInfo(5, 5, DateTime.UtcNow),
+            Narrative: new PlanNarrative([], new VocabInsight(7, 4, 3, 0.5f, [], [], null), "story", ["focus"]));
+        return fixture;
+    }
+
+    private static DailyPlanItem Step(string id, PlanActivityType activity, int estimate, bool done = false,
+        int minutes = 0, string? resource = null) =>
+        new(id, "Activity_" + activity, string.Empty, activity, estimate, 1, done, null,
+            PlanActivityPresentation.Route(activity), null, resource, resource is null ? null : "Fixture resource",
+            "skill-a", "Skill A", null, null, minutes);
+
+    private static async Task<string> SeedVideoAsync(ActivityPageFixture fixture, string owner, string title)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var id = Guid.NewGuid().ToString();
+        db.LearningResources.Add(new LearningResource
+        {
+            Id = id, Title = title, MediaType = "Video", Language = "Korean", UserProfileId = owner,
+            MediaUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        return id;
+    }
+
+    private static List<string> Tiles(ActivityPageFixture fixture, int id) =>
+        [.. StudyBoardRules.Tiles.Select(tile => tile.Route).Where(route => Has(fixture, id, $"study-tile-{route}"))];
+
+    private static bool Has(ActivityPageFixture fixture, int id, string testId) =>
+        fixture.Renderer.TryGetAttribute(id, "data-testid", testId, "data-testid", out _);
+
+    private static string? Attribute(ActivityPageFixture fixture, int id, string testId, string attribute)
+    {
+        fixture.Renderer.TryGetAttribute(id, "data-testid", testId, attribute, out var found)
+            .Should().BeTrue($"the page has {testId}");
+        return found;
+    }
+
+    /// <summary>Today's plan and the word counts, as the progress service hands them to the page.</summary>
+    public class PlanProgress : DispatchProxy
+    {
+        public TodaysPlan? Plan { get; set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod!.Name switch
+        {
+            nameof(IProgressService.GetCachedPlanAsync) or nameof(IProgressService.GenerateTodaysPlanAsync) => Task.FromResult(Plan),
+            nameof(IProgressService.GetVocabSummaryAsync) => Task.FromResult(new VocabProgressSummary(1, 1, 0, 0, 0, 0.5)),
+            nameof(IProgressService.InvalidateCachedPlan) => null,
+            _ => throw new NotSupportedException(targetMethod.Name),
+        };
+    }
+}
+
+internal static class StudyBoardFixtureExtensions
+{
+    /// <summary>The first resource seeded for <paramref name="owner"/>.</summary>
+    public static string ResourceOf(this ActivityPageFixture fixture, string owner)
+    {
+        using var scope = fixture.Services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().LearningResources.AsNoTracking()
+            .Where(resource => resource.UserProfileId == owner && resource.MediaType != "Video")
+            .OrderBy(resource => resource.CreatedAt).Select(resource => resource.Id).First();
+    }
+}

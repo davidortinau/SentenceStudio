@@ -1,0 +1,53 @@
+@* Recent: up to three Self study combinations studied before in this language, last used first,
+   without the current choice. A row's first resource leads; then "+N more", the skill and when it
+   was last used. Choosing one makes it the Self study choice. *@
+@inject BlazorLocalizationService Localize
+
+@if (Rows.Count > 0)
+{
+    <section class="study-recent" data-testid="study-recent" aria-labelledby="study-recent-label">
+        <h2 class="study-focus-caption mb-2" id="study-recent-label">@Localize["Study_Recent"]</h2>
+        <ul class="study-recent-card list-unstyled mb-0">
+            @foreach (var row in Rows)
+            {
+                var titles = row.ResourceIds.Where(ResourceTitles.ContainsKey).Select(id => ResourceTitles[id]).ToArray();
+                var skill = row.SkillId is { } skillId && SkillTitles.TryGetValue(skillId, out var title) ? title : null;
+                var parts = new List<string>();
+                if (titles.Length > 1)
+                    parts.Add(string.Format(Localize["Study_MoreCount"], titles.Length - 1));
+                if (titles.Length > 0 && skill is not null)
+                    parts.Add(skill);
+                parts.Add(StudyBoardText.LastUsed(Localize, LocalDay(row.LastStudiedAt), Today));
+                var first = titles.Length > 0 ? titles[0] : skill ?? string.Empty;
+                var id = row.Id;
+                <li>
+                    <button type="button" class="study-recent-row" data-testid="@($"study-recent-row-{StudyBoardText.Key(row.Id)}")"
+                            aria-label="@($"{first}, {string.Join(", ", parts)}")" disabled="@Busy"
+                            @onclick="() => OnChoose.InvokeAsync(id)">
+                        <span class="fw-semibold small text-truncate d-block">@first</span>
+                        <span class="small text-secondary-ss text-truncate d-block">@string.Join(" · ", parts)</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    /// <summary>The rows to show (<see cref="StudyDayData.Shown"/>).</summary>
+    [Parameter] public IReadOnlyList<SelfStudyRecentEntry> Rows { get; set; } = [];
+
+    [Parameter] public IReadOnlyDictionary<string, string> ResourceTitles { get; set; } = new Dictionary<string, string>();
+
+    [Parameter] public IReadOnlyDictionary<string, string> SkillTitles { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>Today on the learner's calendar.</summary>
+    [Parameter] public DateOnly Today { get; set; }
+
+    /// <summary>A UTC instant's day on the learner's calendar.</summary>
+    [Parameter] public Func<DateTime, DateOnly> LocalDay { get; set; } = utc => DateOnly.FromDateTime(utc.ToLocalTime());
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback<string> OnChoose { get; set; }
+}

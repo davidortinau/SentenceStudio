@@ -1,0 +1,102 @@
+@* The Self study focus card: the learner's own resources and skill. In use, the resources and the
+   skill are chosen here, with each chosen resource's mastery and the combined counts; collapsed,
+   it is one row (what is chosen) that puts Self study in use. The two pickers stay in the page
+   while the card is collapsed, so the script that drives them keeps its elements. *@
+@inject BlazorLocalizationService Localize
+
+<div class="study-self" data-testid="study-focus-self-root">
+    @if (!Expanded)
+    {
+        var line = Chosen.Count == 0 && SelectedSkillTitle is null
+            ? Localize["Study_ChooseWhatToStudy"]
+            : StudyBoardText.ResourceLine(Localize, [.. Chosen.Select(resource => resource.Title)], SelectedSkillTitle);
+        <button type="button" class="study-focus-collapsed" data-testid="study-focus-self-collapsed"
+                aria-expanded="false" aria-label="@($"{Localize["Study_SelfStudy"]}, {line}")"
+                disabled="@Busy" @onclick="OnSelect">
+            <i class="bi bi-person text-secondary-ss fs-5" aria-hidden="true"></i>
+            <span class="study-focus-lines">
+                <span class="study-focus-caption">@Localize["Study_SelfStudy"]</span>
+                <span class="study-focus-line">@line</span>
+            </span>
+        </button>
+    }
+    <section class="study-focus-card" data-testid="study-focus-self" aria-labelledby="study-focus-self-label" hidden="@(!Expanded)">
+        <h2 class="study-focus-label" id="study-focus-self-label">
+            <i class="bi bi-person" aria-hidden="true"></i>@Localize["Study_SelfStudy"]
+        </h2>
+        @if (!string.IsNullOrEmpty(LoadError))
+        {
+            <div class="alert alert-danger py-2 px-3 mb-0 small" role="alert" data-testid="study-self-error">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@LoadError
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary align-self-start" data-testid="study-self-retry"
+                    disabled="@Busy" @onclick="OnRetry">@Localize["Common_Retry"]</button>
+        }
+        <div class="study-picker" hidden="@(!string.IsNullOrEmpty(LoadError))">
+            <label class="study-caption" for="resourceSelect" id="study-self-resources-label">@ResourcesHeading</label>
+            <select id="resourceSelect" multiple data-testid="study-self-resources" aria-labelledby="study-self-resources-label"></select>
+        </div>
+        @if (string.IsNullOrEmpty(LoadError))
+        {
+            <div class="d-flex flex-column gap-1" data-testid="study-self-chosen">
+                @if (Chosen.Count == 0)
+                {
+                    <span class="small fw-semibold text-primary">@Localize["Study_ChooseResources"]</span>
+                }
+                @foreach (var resource in Chosen)
+                {
+                    <div data-testid="@($"study-self-resource-{StudyBoardText.Key(resource.Id)}")">
+                        <div class="small fw-semibold study-clamp-2">@resource.Title</div>
+                        @if (Stats.TryGetValue(resource.Id, out var stats))
+                        {
+                            <div class="small text-secondary-ss">@string.Format(Localize["Study_ResourceStats"], stats.MasteryPercent, stats.Words)</div>
+                        }
+                    </div>
+                }
+                @if (Chosen.Count > 1 && StudyBoardText.Combined(Stats, Chosen.Select(resource => resource.Id)) is { } combined)
+                {
+                    <div class="small fw-semibold text-success-ss" data-testid="study-self-combined">@string.Format(Localize["Study_CombinedStats"], combined.MasteryPercent, combined.Words)</div>
+                }
+                @if (!string.IsNullOrEmpty(StatsError))
+                {
+                    <div class="small text-secondary-ss" data-testid="study-self-counts-error">@StatsError</div>
+                }
+            </div>
+        }
+        <div class="study-picker" hidden="@(!string.IsNullOrEmpty(LoadError))">
+            <label class="study-caption" for="skillSelect" id="study-self-skill-label">@Localize["Study_Skill"]</label>
+            <select id="skillSelect" data-testid="study-self-skill" aria-labelledby="study-self-skill-label"></select>
+        </div>
+    </section>
+</div>
+
+@code {
+    /// <summary>Self study is the focus in use.</summary>
+    [Parameter] public bool Expanded { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>The chosen resources, in the order chosen, with their titles.</summary>
+    [Parameter] public IReadOnlyList<(string Id, string Title)> Chosen { get; set; } = [];
+
+    /// <summary>The chosen skill's title.</summary>
+    [Parameter] public string? SelectedSkillTitle { get; set; }
+
+    /// <summary>Each chosen resource's words and Known words.</summary>
+    [Parameter] public IReadOnlyDictionary<string, SentenceStudio.Application.Vocabulary.ResourceWordStats> Stats { get; set; } =
+        new Dictionary<string, SentenceStudio.Application.Vocabulary.ResourceWordStats>();
+
+    /// <summary>The word counts could not be read.</summary>
+    [Parameter] public string? StatsError { get; set; }
+
+    /// <summary>The learner's resources and skills could not be read.</summary>
+    [Parameter] public string? LoadError { get; set; }
+
+    [Parameter] public EventCallback OnSelect { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    private string ResourcesHeading => Chosen.Count > 1
+        ? string.Format(Localize["Study_ResourcesCombined"], Chosen.Count)
+        : Localize["Study_Resource"];
+}

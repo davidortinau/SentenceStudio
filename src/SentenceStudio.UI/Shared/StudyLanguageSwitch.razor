@@ -5,7 +5,7 @@
 
 @if (Menu is { Current: { } current } menu)
 {
-    <div class="mb-3" data-testid="study-language">
+    <div class="@Margin" data-testid="study-language">
         @if (!menu.IsMenu)
         {
             <h2 class="ss-title2 mb-0" id="study-language-heading">@Localize.LanguageName(current)</h2>
@@ -80,6 +80,9 @@
 @code {
     /// <summary>The learner's languages; nothing is drawn without a language being studied.</summary>
     [Parameter] public StudyLanguageMenu? Menu { get; set; }
+
+    /// <summary>The space under the switch (a Bootstrap margin class).</summary>
+    [Parameter] public string Margin { get; set; } = "mb-3";
 
     /// <summary>A switch is being saved: the menu is disabled and says so.</summary>
     [Parameter] public bool Busy { get; set; }

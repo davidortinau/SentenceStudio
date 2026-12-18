@@ -1,7 +1,9 @@
 @page "/"
 @attribute [Authorize]
+@using System.Collections.Immutable
 @using SentenceStudio.Services.Progress
 @using SentenceStudio.Data
+@using SentenceStudio.Application.Vocabulary
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.WebUtilities
 @implements IAsyncDisposable
@@ -16,29 +18,29 @@ else if (isNewUser)
 {
     <PageHeader Title='@Localize["Dashboard_Title"]' />
 }
-else if (isTodaysPlanMode)
-{
-    <PageHeader Title='@Localize["Dashboard_Title"]'>
-        <ToolbarActions>
-            <button class="btn btn-sm btn-icon" @onclick="RefreshDashboardAsync" disabled="@isRefreshing" title='@Localize["Common_Refresh"]'>
-                <i class="bi bi-arrow-clockwise @(isRefreshing ? "spin" : "")" style="font-size: 1.25rem;"></i>
-            </button>
-        </ToolbarActions>
-        <SecondaryActions>
-            <button class="dropdown-item" @onclick="RegeneratePlanAsync">
-                <i class="bi bi-arrow-clockwise me-2"></i>@Localize["Dashboard_RegeneratePlan"]
-            </button>
-        </SecondaryActions>
-    </PageHeader>
-}
 else
 {
+    @* Study has no Refresh (the Captain removed it on iOS); the MAUI apps keep it until their
+       Settings has Sync now, as it is their only way to sync on demand. Regenerate is for
+       today's plan, so only while Guided is in use. *@
     <PageHeader Title='@Localize["Dashboard_Title"]'>
         <ToolbarActions>
-            <button class="btn btn-sm btn-icon" @onclick="RefreshDashboardAsync" disabled="@isRefreshing" title='@Localize["Common_Refresh"]'>
-                <i class="bi bi-arrow-clockwise @(isRefreshing ? "spin" : "")" style="font-size: 1.25rem;"></i>
-            </button>
+            @if (OffersSyncRefresh)
+            {
+                <button class="btn btn-sm btn-icon" @onclick="RefreshDashboardAsync" disabled="@isRefreshing" title='@Localize["Common_Refresh"]'
+                        aria-label='@Localize["Common_Refresh"]' data-testid="study-refresh">
+                    <i class="bi bi-arrow-clockwise @(isRefreshing ? "spin" : "")" style="font-size: 1.25rem;" aria-hidden="true"></i>
+                </button>
+            }
         </ToolbarActions>
+        <SecondaryActions>
+            @if (focus == StudyFocus.Guided)
+            {
+                <button class="dropdown-item" @onclick="RegeneratePlanAsync" data-testid="study-regenerate">
+                    <i class="bi bi-arrow-clockwise me-2"></i>@Localize["Dashboard_RegeneratePlan"]
+                </button>
+            }
+        </SecondaryActions>
     </PageHeader>
 }
 
@@ -107,494 +109,46 @@ else
 }
 else
 {
+    @* ============ STUDY BOARD ============ *@
+    <div class="study-board" data-testid="study-board">
+        <StudyHeader Menu="languageMenu" Busy="@(isSwitchingLanguage || isCreatingStarter)" Error="@languageError"
+                     Chosen="SwitchStudyLanguageAsync" Summary="vocabSummary" Today="studyToday"
+                     PreviewNew="@(Insight?.NewCount ?? 0)" PreviewReview="@(Insight?.ReviewCount ?? 0)"
+                     Streak="@(todaysPlan?.Streak?.CurrentStreak ?? 0)" />
 
-@if (AppState?.CurrentUserProfile?.Name is { Length: > 0 })
-{
-    <div class="mb-3 d-none d-md-block">
-        <h1 class="ss-title1 mb-1">@WelcomeMessage</h1>
+        <div class="study-columns">
+            <div class="study-focus-column" data-testid="study-focus">
+                <StudyGuidedCard Expanded="@(focus == StudyFocus.Guided)" Busy="Busy" Loading="isPlanLoading"
+                                 Error="@planError" Steps="Steps" SkillTitle="@GuidedSkillTitle"
+                                 Stats="@StudyBoardText.Combined(resourceStats, GuidedContent.ResourceIds)"
+                                 DueCount="DueCount" CanPreview="@(Insight?.PreviewWords?.Count > 0)"
+                                 OnSelect="() => SelectFocus(StudyFocus.Guided)" OnPreview="OpenFlashcardActivity"
+                                 OnGenerate="GeneratePlanAsync" />
+                <StudySelfStudyCard Expanded="@(focus == StudyFocus.SelfStudy)" Busy="Busy" Chosen="ChosenResources"
+                                    SelectedSkillTitle="@SkillTitle(selectedSkillId)" Stats="resourceStats"
+                                    StatsError="@statsError" LoadError="@choicesError"
+                                    OnSelect="() => SelectFocus(StudyFocus.SelfStudy)" OnRetry="RetryChoicesAsync" />
+                <StudyRecentList Rows="RecentRows" ResourceTitles="ResourceTitles" SkillTitles="SkillTitles"
+                                 Today="Today()" LocalDay="DateContext.ToUserLocal" Busy="Busy"
+                                 OnChoose="SelectRecentAsync" />
+            </div>
+            <div class="study-activities-column">
+                <StudyActivitiesCard Focus="focus" Steps="Steps" Filter="studyFilter"
+                                     PlanHasContent="@(!GuidedContent.IsEmpty)" SelfStudyHasChoice="SelfStudyHasChoice"
+                                     Busy="Busy" LaunchError="@launchError" OnFilter="SetFilter" OnLaunch="LaunchTileAsync" />
+            </div>
+        </div>
     </div>
+
+    <StudyVideoPicker Videos="videoPicker" OnPick="PickVideoAsync" OnCancel="() => videoPicker = null" />
 }
-
-<StudyLanguageSwitch Menu="languageMenu" Busy="@(isSwitchingLanguage || isCreatingStarter)" Error="@languageError" Chosen="SwitchStudyLanguageAsync" />
-
-@* ============ MODE SWITCHER ============ *@
-<div class="btn-group w-100 mb-4" role="group" aria-label='@Localize["Dashboard_Mode"]'>
-    <button type="button"
-            class="btn @(isTodaysPlanMode ? "btn-ss-primary" : "btn-outline-secondary")"
-            @onclick="() => SetMode(true)">
-        <i class="bi bi-calendar-check me-1"></i>@Localize["Dashboard_TodaysPlan"]
-    </button>
-    <button type="button"
-            class="btn @(!isTodaysPlanMode ? "btn-ss-primary" : "btn-outline-secondary")"
-            @onclick="() => SetMode(false)">
-        <i class="bi bi-sliders me-1"></i>@Localize["Dashboard_ChooseMyOwn"]
-    </button>
-</div>
-
-@if (isTodaysPlanMode)
-{
-    @* ============ TODAY'S PLAN MODE ============ *@
-    @if (isPlanLoading)
-    {
-        <div class="d-flex justify-content-center p-5">
-            <div class="spinner-border text-primary" role="status"></div>
-        </div>
-    }
-    else if (todaysPlan is not null)
-    {
-        @* Streak badge *@
-        @if (todaysPlan.Streak is { CurrentStreak: > 0 } streak)
-        {
-            <div class="d-flex align-items-center gap-2 mb-3">
-                <span class="badge bg-warning text-dark fs-6">
-                    <i class="bi bi-fire me-1"></i>@string.Format(Localize["Dashboard_DayStreak"], streak.CurrentStreak)
-                </span>
-                @if (streak.LongestStreak > streak.CurrentStreak)
-                {
-                    <span class="text-secondary-ss small">@string.Format(Localize["Dashboard_BestStreak"], streak.LongestStreak)</span>
-                }
-            </div>
-        }
-
-        @* Progress summary *@
-        <div class="card card-ss p-3 mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="ss-body1 fw-semibold">@Localize["Dashboard_TodaysProgress"]</span>
-                <span class="text-secondary-ss small">
-                    @string.Format(Localize["Dashboard_ProgressCounts"],
-                        todaysPlan.CompletedCount, todaysPlan.TotalCount,
-                        todaysPlan.Items.Sum(i => i.MinutesSpent), todaysPlan.EstimatedTotalMinutes)
-                </span>
-            </div>
-            <div class="progress" style="height: 8px;">
-                <div class="progress-bar bg-success" role="progressbar"
-                     style="width: @(todaysPlan.CompletionPercentage)%"
-                     aria-valuenow="@todaysPlan.CompletionPercentage"
-                     aria-valuemin="0" aria-valuemax="100"></div>
-            </div>
-        </div>
-
-        @* Plan Narrative — collapsible panel *@
-        @if (todaysPlan.Narrative is not null)
-        {
-            <div class="card card-ss p-3 mb-3">
-                <div class="d-flex justify-content-between align-items-center"
-                     role="button" @onclick="() => isNarrativeExpanded = !isNarrativeExpanded">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-lightbulb text-primary"></i>
-                        <span class="ss-body2">@Localize["Dashboard_TodaysInsight"]</span>
-                    </div>
-                    <i class="bi @(isNarrativeExpanded ? "bi-chevron-up" : "bi-chevron-down")"></i>
-                </div>
-
-                @if (isNarrativeExpanded)
-                {
-                    <div class="mt-3">
-                        @* Story and Resources *@
-                        <div class="ss-body2 mb-3">@todaysPlan.Narrative.Story</div>
-
-                        @if (todaysPlan.Narrative.Resources.Any())
-                        {
-                            <div class="d-flex flex-wrap gap-2 mb-3">
-                                @foreach (var resource in todaysPlan.Narrative.Resources)
-                                {
-                                    <div class="d-flex flex-column">
-                                        <a href="/resources/@resource.Id" class="d-inline-flex align-items-center gap-1 text-decoration-none mb-1">
-                                            <i class="bi @GetMediaTypeIcon(resource.MediaType)"></i>
-                                            <span class="fw-semibold">@resource.Title</span>
-                                        </a>
-                                        <span class="text-secondary-ss small ps-4">@resource.SelectionReason</span>
-                                    </div>
-                                }
-                            </div>
-                        }
-
-                        @* Vocab Insight *@
-                        @if (todaysPlan.Narrative.VocabInsight is { } insight)
-                        {
-                            <div class="border-top pt-3 mb-3">
-                                <div class="d-flex align-items-center gap-3 mb-2 flex-wrap">
-                                    <span class="d-flex align-items-center gap-1">
-                                        <i class="bi bi-star text-warning"></i>
-                                        <span class="small fw-semibold">@insight.NewCount @Localize["Dashboard_InsightNew"]</span>
-                                    </span>
-                                    <span class="d-flex align-items-center gap-1">
-                                        <i class="bi bi-arrow-repeat text-primary"></i>
-                                        <span class="small fw-semibold">@insight.ReviewCount @Localize["Dashboard_InsightReview"]</span>
-                                    </span>
-                                    <span class="d-flex align-items-center gap-1">
-                                        <i class="bi bi-card-checklist"></i>
-                                        <span class="small fw-semibold">@insight.TotalDue @Localize["Dashboard_InsightTotalDue"]</span>
-                                    </span>
-                                    @if (insight.AverageMastery > 0)
-                                    {
-                                        <span class="d-flex align-items-center gap-1">
-                                            <i class="bi bi-graph-up text-success"></i>
-                                            <span class="small">@string.Format(Localize["Dashboard_InsightMastery"], (insight.AverageMastery * 100).ToString("F0"))</span>
-                                        </span>
-                                    }
-                                </div>
-
-                                @if (insight.PreviewWords?.Any() == true)
-                                {
-                                    <div class="mb-3">
-                                        <button class="btn btn-sm btn-outline-primary"
-                                                @onclick="OpenFlashcardActivity">
-                                            <i class="bi bi-stack me-1"></i>Preview plan vocabulary
-                                        </button>
-                                    </div>
-                                }
-
-                                @if (insight.StrugglingCategories.Any())
-                                {
-                                    var newCategories = insight.StrugglingCategories
-                                        .Where(t => t.TotalAttempts == 0).ToList();
-                                    var strugglingCategories = insight.StrugglingCategories
-                                        .Where(t => t.TotalAttempts > 0 && t.AverageAccuracy < 0.6f).ToList();
-                                    var okCategories = insight.StrugglingCategories
-                                        .Where(t => t.TotalAttempts > 0 && t.AverageAccuracy >= 0.6f).ToList();
-
-                                    @if (strugglingCategories.Any())
-                                    {
-                                        <div class="mb-2">
-                                            <span class="text-secondary-ss small me-2">
-                                                <i class="bi bi-exclamation-triangle me-1"></i>@Localize["Dashboard_StrugglingWith"]
-                                            </span>
-                                            @foreach (var tag in strugglingCategories)
-                                            {
-                                                <span class="badge bg-warning text-dark me-1">
-                                                    @tag.Tag (@((tag.AverageAccuracy * 100).ToString("F0"))%)
-                                                </span>
-                                            }
-                                        </div>
-                                    }
-
-                                    @if (newCategories.Any())
-                                    {
-                                        <div class="mb-2">
-                                            <span class="text-secondary-ss small me-2">
-                                                <i class="bi bi-stars me-1"></i>@Localize["Dashboard_NewToYou"]
-                                            </span>
-                                            @foreach (var tag in newCategories)
-                                            {
-                                                <span class="badge bg-secondary me-1">
-                                                    @tag.Tag
-                                                </span>
-                                            }
-                                        </div>
-                                    }
-
-                                    @if (okCategories.Any())
-                                    {
-                                        <div class="mb-2">
-                                            @foreach (var tag in okCategories)
-                                            {
-                                                <span class="badge bg-success me-1">
-                                                    @tag.Tag (@((tag.AverageAccuracy * 100).ToString("F0"))%)
-                                                </span>
-                                            }
-                                        </div>
-                                    }
-                                }
-
-                                @if (!string.IsNullOrEmpty(insight.PatternInsight))
-                                {
-                                    <div class="alert alert-info py-2 px-3 mb-2 small">
-                                        <i class="bi bi-lightbulb me-1"></i>@insight.PatternInsight
-                                    </div>
-                                }
-
-                                @if (insight.SampleStrugglingWords.Any())
-                                {
-                                    var hasStruggling = insight.StrugglingCategories
-                                        .Any(t => t.TotalAttempts > 0 && t.AverageAccuracy < 0.6f);
-                                    <div class="text-secondary-ss small">
-                                        @if (hasStruggling)
-                                        {
-                                            <i class="bi bi-arrow-return-right me-1"></i>
-                                            <span>@string.Format(Localize["Dashboard_WordsToReview"], string.Join(", ", insight.SampleStrugglingWords))</span>
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-stars me-1"></i>
-                                            <span>@string.Format(Localize["Dashboard_WordsToDiscover"], string.Join(", ", insight.SampleStrugglingWords))</span>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                        }
-
-                        @* Focus Areas *@
-                        @if (todaysPlan.Narrative.FocusAreas.Any())
-                        {
-                            <div class="border-top pt-3">
-                                <div class="ss-body2 fw-semibold mb-2">
-                                    <i class="bi bi-bullseye me-1"></i>@Localize["Dashboard_FocusAreas"]
-                                </div>
-                                <ul class="mb-0 ps-3">
-                                    @foreach (var focus in todaysPlan.Narrative.FocusAreas)
-                                    {
-                                        <li class="small mb-1">@focus</li>
-                                    }
-                                </ul>
-                            </div>
-                        }
-                    </div>
-                }
-            </div>
-        }
-        else if (!string.IsNullOrEmpty(todaysPlan.Rationale))
-        {
-            @* Fallback: old rationale for backward compat *@
-            <div class="card card-ss p-3 mb-3">
-                @{
-                    var resourceNames = todaysPlan.Items
-                        .Where(i => !string.IsNullOrEmpty(i.ResourceTitle))
-                        .Select(i => i.ResourceTitle!)
-                        .Distinct()
-                        .ToList();
-                }
-                @if (resourceNames.Any())
-                {
-                    <div class="text-secondary-ss small mb-2">
-                        <i class="bi bi-book me-1"></i>@string.Join(", ", resourceNames)
-                    </div>
-                }
-                <p class="text-secondary-ss small mb-0">@todaysPlan.Rationale</p>
-            </div>
-        }
-
-        @* Plan items *@
-        <div class="d-flex flex-column gap-2 mb-4">
-            @foreach (var item in todaysPlan.Items)
-            {
-                <div class="card card-ss p-3 @(item.IsCompleted ? "opacity-75" : "")"
-                     role="button"
-                     @onclick="() => LaunchPlanItem(item)">
-                    <div class="d-flex align-items-center gap-3">
-                        <div>
-                            @if (item.IsCompleted)
-                            {
-                                <i class="bi bi-check-circle-fill text-success fs-4"></i>
-                            }
-                            else
-                            {
-                                <i class="bi @GetActivityIcon(item.ActivityType) fs-4" style="color: var(--bs-primary);"></i>
-                            }
-                        </div>
-                        <div class="flex-grow-1">
-                            <div class="ss-body1 fw-semibold @(item.IsCompleted ? "text-decoration-line-through" : "")">
-                                @GetActivityLabel(item.ActivityType)
-                            </div>
-                            <div class="text-secondary-ss small">
-                                @if (!string.IsNullOrEmpty(item.ResourceTitle))
-                                {
-                                    <span>@item.ResourceTitle</span>
-                                    <span class="mx-1">&middot;</span>
-                                }
-                                @if (item.MinutesSpent > 0)
-                                {
-                                    <span class="@(item.IsCompleted ? "text-success" : "")">@string.Format(Localize["Dashboard_SpentOfEstimate"], item.MinutesSpent, item.EstimatedMinutes)</span>
-                                }
-                                else
-                                {
-                                    <span>@string.Format(Localize["Dashboard_EstimateMinutes"], item.EstimatedMinutes)</span>
-                                }
-                                @if (item.VocabDueCount.HasValue && item.VocabDueCount > 0)
-                                {
-                                    <span class="mx-1">&middot;</span>
-                                    <span>@string.Format(Localize["Dashboard_VocabDueCount"], item.VocabDueCount)</span>
-                                }
-                            </div>
-                            @if (item.MinutesSpent > 0 && !item.IsCompleted)
-                            {
-                                <div class="progress mt-1" style="height: 4px;">
-                                    <div class="progress-bar bg-primary" role="progressbar"
-                                         style="width: @(Math.Min(100, item.EstimatedMinutes > 0 ? (int)((double)item.MinutesSpent / item.EstimatedMinutes * 100) : 0))%"></div>
-                                </div>
-                            }
-                        </div>
-                        <i class="bi bi-chevron-right text-secondary-ss"></i>
-                    </div>
-                </div>
-            }
-        </div>
-    }
-    else
-    {
-        <div class="card card-ss p-4 mb-4 text-center">
-            <i class="bi bi-calendar-plus fs-1 text-secondary-ss mb-2"></i>
-            <p class="ss-body1 mb-3">@Localize["Dashboard_NoPlanYet"]</p>
-            @if (!string.IsNullOrEmpty(planError))
-            {
-                <div class="alert alert-warning mb-3" role="alert">
-                    <i class="bi bi-exclamation-triangle me-2"></i>@planError
-                </div>
-            }
-            <button class="btn btn-ss-primary mx-auto" style="max-width: 200px;" @onclick="GeneratePlanAsync" disabled="@isPlanLoading">
-                @if (isPlanLoading)
-                {
-                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                }
-                <i class="bi bi-magic me-1"></i>@Localize["Dashboard_GeneratePlan"]
-            </button>
-        </div>
-
-    }
-}
-else
-{
-    @* ============ CHOOSE MY OWN MODE ============ *@
-    <div class="card card-ss p-3 mb-4">
-        <div class="mb-3">
-            <label class="ss-body2 fw-semibold mb-1">@Localize["Dashboard_LearningResourcesLabel"]</label>
-            <select id="resourceSelect" multiple></select>
-        </div>
-        <div>
-            <label class="ss-body2 fw-semibold mb-1">@Localize["Dashboard_SkillProfileLabel"]</label>
-            <select id="skillSelect"></select>
-        </div>
-    </div>
-
-    @* Activity cards *@
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="ss-title2 mb-0">@Localize["Dashboard_Activities"]</h2>
-        <button class="btn btn-sm btn-outline-secondary d-md-none" @onclick="ToggleActivitiesExpanded">
-            @if (showAllActivities)
-            {
-                <span>@Localize["Dashboard_ShowLess"] <i class="bi bi-chevron-up"></i></span>
-            }
-            else
-            {
-                <span>@Localize["Dashboard_SeeAll"] <i class="bi bi-chevron-down"></i></span>
-            }
-        </button>
-    </div>
-    <div class="row g-3 mb-4">
-        @for (int i = 0; i < activities.Length; i++)
-        {
-            var activity = activities[i];
-            var hiddenOnMobile = i >= 6 && !showAllActivities; // Hide beyond 6 on mobile when collapsed
-            <div class="col-6 col-md-4 col-lg-3 @(hiddenOnMobile ? "d-none d-md-block" : "")">
-                <div class="card card-ss p-3 text-center h-100" role="button"
-                     @onclick="() => NavigateToActivity(activity.Route)">
-                    <div class="fs-2 mb-2"><i class="bi @activity.Icon"></i></div>
-                    <div class="ss-body1 fw-semibold">@Localize[activity.LabelKey]</div>
-                </div>
-            </div>
-        }
-    </div>
-}
-
-@* ============ VOCABULARY STATS ============ *@
-<h2 class="ss-title2 mb-3">@Localize["Dashboard_VocabularyHeader"]</h2>
-
-@if (isLoading)
-{
-    <div class="d-flex justify-content-center p-5">
-        <div class="spinner-border text-primary" role="status"></div>
-    </div>
-}
-else if (vocabSummary is not null)
-{
-    var total = vocabSummary.New + vocabSummary.Learning + vocabSummary.Review + vocabSummary.Known;
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md">
-            <div class="card card-ss p-3 text-center" title="@Localize["Dashboard_VocabNewTooltip"]">
-                <div class="fs-3 fw-bold" style="color: var(--bs-primary);">@vocabSummary.New</div>
-                <div class="text-secondary-ss small">@Localize["Dashboard_VocabNew"]</div>
-            </div>
-        </div>
-        <div class="col-6 col-md">
-            <div class="card card-ss p-3 text-center">
-                <div class="fs-3 fw-bold text-warning-ss">@vocabSummary.Learning</div>
-                <div class="text-secondary-ss small">@Localize["Dashboard_VocabLearning"]</div>
-            </div>
-        </div>
-        <div class="col-6 col-md">
-            <div class="card card-ss p-3 text-center">
-                <div class="fs-3 fw-bold text-warning-ss">@vocabSummary.Review</div>
-                <div class="text-secondary-ss small">@Localize["Dashboard_VocabReview"]</div>
-            </div>
-        </div>
-        <div class="col-6 col-md">
-            <div class="card card-ss p-3 text-center">
-                <div class="fs-3 fw-bold text-success-ss">@vocabSummary.Known</div>
-                <div class="text-secondary-ss small">@Localize["Dashboard_VocabKnown"]</div>
-            </div>
-        </div>
-    </div>
-
-    @if (total > 0)
-    {
-        <div class="card card-ss p-3 mb-4">
-            <div class="d-flex justify-content-between align-items-center">
-                <span class="ss-body1">@Localize["Dashboard_TotalWordsLabel"] <strong>@total</strong></span>
-                <span class="text-secondary-ss">@Localize["Dashboard_WeeklyAccuracyLabel"] <strong>@(Math.Round(vocabSummary.SuccessRate7d * 100))%</strong></span>
-            </div>
-        </div>
-    }
-}
-else
-{
-    <div class="card card-ss p-4 mb-4 text-center">
-        <p class="text-secondary-ss mb-0">@Localize["Dashboard_NoVocabData"]</p>
-    </div>
-}
-
-@* ============ NUMBERS INSIGHTS ============ *@
-<h2 class="ss-title2 mb-3"><i class="bi bi-123 me-2"></i>Numbers — Mastery</h2>
-
-@if (isLoading)
-{
-    <div class="d-flex justify-content-center p-5">
-        <div class="spinner-border text-primary" role="status"></div>
-    </div>
-}
-else if (numberStats is not null && numberStats.Any())
-{
-    <div class="row g-3 mb-4">
-        @foreach (var stat in numberStats)
-        {
-            <div class="col-6 col-md-4">
-                <div class="card card-ss p-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="ss-body2 fw-semibold">
-                            <i class="bi @GetContextIcon(stat.ContextCode)"></i> @stat.ContextCode
-                        </span>
-                        @if (stat.DueCount > 0)
-                        {
-                            <span class="badge bg-warning text-dark">@stat.DueCount due</span>
-                        }
-                    </div>
-                    <div class="progress mb-2" style="height: 8px;">
-                        <div class="progress-bar bg-success" role="progressbar"
-                             style="width: @stat.MasteryPercentage%"
-                             aria-valuenow="@stat.MasteryPercentage"
-                             aria-valuemin="0" aria-valuemax="100"></div>
-                    </div>
-                    <div class="text-secondary-ss small">
-                        @stat.CorrectCount/@stat.TotalCount correct
-                    </div>
-                </div>
-            </div>
-        }
-    </div>
-}
-else
-{
-    <div class="card card-ss p-4 mb-4 text-center">
-        <h3 class="ss-title3 mb-2">Start mastering Korean numbers</h3>
-        <p class="text-secondary-ss mb-3">
-            Your first session unlocks Time, Age, and Counting practice.
-        </p>
-    </div>
-}
-
-} @* end of isNewUser else *@
 
 @code {
-    private const string PREF_DASHBOARD_MODE = "DashboardMode";
+    // Self study is kept only on the day it was chosen (StudyBoardRules.FocusOnOpen), per learner.
+    private const string FocusKeyPrefix = "StudyFocus:";
+    // More Recent rows than are shown: the current choice and combinations with nothing left in
+    // them are left out.
+    private const int RecentRead = 10;
 
     [Inject] private IAppState AppState { get; set; } = default!;
     [Inject] private IProgressService ProgressService { get; set; } = default!;
@@ -603,11 +157,13 @@ else
     [Inject] private ILogger<Index> Logger { get; set; } = default!;
     [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
     [Inject] private SkillProfileRepository SkillRepo { get; set; } = default!;
+    [Inject] private VocabularyProgressRepository VocabularyRepo { get; set; } = default!;
+    [Inject] private VideoWatchingService VideoService { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Plans.IPlanDateContext DateContext { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.ISyncService? SyncService { get; set; }
     [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
-    [Inject] private ApplicationDbContext Db { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
     [Inject] private SentenceStudio.WebUI.Services.CoachPersona Persona { get; set; } = default!;
@@ -622,12 +178,8 @@ else
     private bool isLoading;
     private bool isPlanLoading;
     private bool isRefreshing;
-    private bool isTodaysPlanMode = true;
-    private bool showAllActivities = false;
-    private bool isNarrativeExpanded = false;
     private VocabProgressSummary? vocabSummary;
     private TodaysPlan? todaysPlan;
-    private List<NumberContextStat>? numberStats;
 
     private bool isNewUser;
     private bool isCreatingStarter;
@@ -643,6 +195,21 @@ else
     private bool isSwitchingLanguage;
     private string? languageError;
 
+    // The board (Study dashboard redesign): the focus in use, the Activities filter, today's
+    // counts, the Recent combinations and the word counts of the resources on the focus cards.
+    private StudyFocus focus = StudyFocus.Guided;
+    private StudyActivityFilter studyFilter = StudyActivityFilter.All;
+    private StudyDayCounts? studyToday;
+    private ImmutableArray<SelfStudyRecentEntry> recentSelfStudy = [];
+    private IReadOnlyDictionary<string, ResourceWordStats> resourceStats = new Dictionary<string, ResourceWordStats>();
+    private string? statsError;
+    private string? choicesError;
+    private string? launchError;
+    private IReadOnlyList<StudyVideoOption>? videoPicker;
+    private bool isLaunching;
+    // Tom Select is bound to the pickers with the lists now loaded.
+    private bool selectorsReady;
+
     private string StartTitle => startLanguage is { } language
         ? string.Format(Localize["Dashboard_StartLanguageTitle"], Localize.LanguageName(language))
         : Localize["Dashboard_NewUserTitle"];
@@ -657,30 +224,50 @@ else
     private List<string> selectedResourceIds => chooseOwnSelection.ResourceIds;
     private string? selectedSkillId => chooseOwnSelection.SkillId;
 
-    private string WelcomeMessage =>
-        AppState?.CurrentUserProfile?.Name is { Length: > 0 } name
-            ? string.Format(Localize["Dashboard_WelcomeGreeting"], name)
-            : Localize["Dashboard_Title"];
+    private bool Busy => isSwitchingLanguage || isCreatingStarter || isLaunching;
 
-    private readonly record struct ActivityInfo(string LabelKey, string Icon, string Route);
+    private bool OffersSyncRefresh => SyncService is not null && BlazorHostKind.IsWebViewHost(NavManager.BaseUri);
 
-    private static readonly ActivityInfo[] activities =
-    [
-        new("Activity_Conversation", "bi-chat-dots", "conversation"),
-        new("Activity_DescribeScene", "bi-image", "scene"),
-        new("Activity_Translate", "bi-translate", "translation"),
-        new("Activity_Cloze", "bi-puzzle", "cloze"),
-        new("Activity_Writing", "bi-pencil-square", "writing"),
-        new("Activity_Diary", "bi-journal-text", "diary"),
-        new("Activity_Reading", "bi-book", "reading"),
-        new("Activity_VocabQuiz", "bi-card-checklist", "vocab-quiz"),
-        new("Activity_VocabMatching", "bi-grid-3x3-gap", "vocab-matching"),
-        new("Activity_Shadowing", "bi-soundwave", "shadowing"),
-        new("Activity_HowDoYouSay", "bi-chat-left-dots", "how-do-you-say"),
-        new("Activity_MinimalPairs", "bi-ear", "minimal-pairs"),
-        new("Activity_WordAssociation", "bi-lightbulb", "word-association"),
-        new("Activity_NumberDrill", "bi-123", "numberdrill"),
-    ];
+    private ImmutableArray<StudyPlanStep> Steps => StudyBoardRules.Steps(todaysPlan);
+
+    private StudyGuidedContent GuidedContent => StudyBoardRules.GuidedContent(Steps);
+
+    private VocabInsight? Insight => todaysPlan?.Narrative?.VocabInsight;
+
+    private int? DueCount =>
+        todaysPlan?.Items.FirstOrDefault(item => item.ActivityType == PlanActivityType.VocabularyReview)?.VocabDueCount
+        ?? Insight?.ReviewCount;
+
+    private string? GuidedSkillTitle =>
+        GuidedContent.SkillId is { } id
+            ? SkillTitle(id) ?? todaysPlan?.Items.FirstOrDefault(item => item.SkillId == id)?.SkillName
+            : null;
+
+    private IReadOnlyDictionary<string, string> ResourceTitles =>
+        (allResources ?? []).GroupBy(resource => resource.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Title ?? group.Key, StringComparer.Ordinal);
+
+    private IReadOnlyDictionary<string, string> SkillTitles =>
+        (allSkills ?? []).GroupBy(skill => skill.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Title ?? group.Key, StringComparer.Ordinal);
+
+    private string? SkillTitle(string? id) => id is not null && SkillTitles.TryGetValue(id, out var title) ? title : null;
+
+    private IReadOnlyList<(string Id, string Title)> ChosenResources
+    {
+        get
+        {
+            var titles = ResourceTitles;
+            return [.. selectedResourceIds.Where(titles.ContainsKey).Select(id => (id, titles[id]))];
+        }
+    }
+
+    private bool SelfStudyHasChoice => choicesError is null && (selectedResourceIds.Count > 0 || selectedSkillId is not null);
+
+    private IReadOnlyList<SelfStudyRecentEntry> RecentRows =>
+        StudyDayData.Shown(recentSelfStudy, selectedResourceIds, selectedSkillId,
+            ResourceTitles.Keys.ToHashSet(StringComparer.Ordinal), SkillTitles.Keys.ToHashSet(StringComparer.Ordinal),
+            StudyBoardRules.RecentShown);
 
     private IDisposable? _coachScreen;
 
@@ -750,14 +337,21 @@ else
 
         if (isNewUser) return;
 
-        var savedMode = Preferences.Get(PREF_DASHBOARD_MODE, "TodaysPlan");
-        isTodaysPlanMode = savedMode == "TodaysPlan";
+        await LoadBoardAsync();
+    }
 
+    // Everything the board shows, for the signed-in learner. The plan is read in either focus:
+    // the collapsed Guided card shows what it holds.
+    private async Task LoadBoardAsync()
+    {
+        var owner = ResolveActiveProfileId();
+        focus = ReadFocus(owner);
+        studyFilter = StudyBoardRules.Effective(studyFilter, focus);
         await LoadVocabStatsAsync();
-        await LoadNumberStatsAsync();
-
-        if (isTodaysPlanMode)
-            await LoadPlanAsync();
+        await LoadChoicesAsync(owner);
+        await LoadStudyDayAsync(owner);
+        await LoadPlanAsync();
+        await LoadResourceStatsAsync(owner);
     }
 
     private void OnInitialSyncCompleted()
@@ -770,21 +364,8 @@ else
         _ = InvokeAsync(async () =>
         {
             await LoadDashboardAsync();
+            // The pickers are bound after the board is drawn (OnAfterRenderAsync).
             StateHasChanged();
-
-            // First-load race fix (issue #187 follow-up): when OnInitializedAsync defers
-            // dashboard load until initial sync completes, OnAfterRenderAsync(firstRender:true)
-            // has already run with the default isTodaysPlanMode == true and skipped Tom Select
-            // initialization. Now that mode has been resolved from preferences, if the user
-            // is in Choose-My-Own mode we need to initialize the selectors ourselves —
-            // otherwise the resource/skill dropdowns render empty until the user navigates
-            // away and back. Wait a beat for the just-rendered <select> elements to land in
-            // the DOM before handing off to JS interop.
-            if (!isTodaysPlanMode && jsModule is not null)
-            {
-                await Task.Delay(50);
-                await InitChooseOwnSelectorsAsync();
-            }
         });
     }
 
@@ -801,32 +382,47 @@ else
                 return;
             }
             dotNetRef = DotNetObjectReference.Create(this);
-
-            if (!isTodaysPlanMode)
-                await InitChooseOwnSelectorsAsync();
         }
-    }
 
-    private async Task SetMode(bool todaysPlan)
-    {
-        if (isTodaysPlanMode == todaysPlan) return;
-        isTodaysPlanMode = todaysPlan;
-        Preferences.Set(PREF_DASHBOARD_MODE, todaysPlan ? "TodaysPlan" : "ChooseOwn");
-        StateHasChanged();
-
-        if (todaysPlan)
+        // The Self study pickers are on the board in either focus; they are bound once the board
+        // is drawn with the learner's lists, and again after the lists are read again.
+        if (!isNewUser && !isLoading && !selectorsReady && jsModule is not null
+            && allResources is not null && allSkills is not null)
         {
-            await LoadPlanAsync();
-        }
-        else
-        {
-            // Wait for DOM to render the select elements, then init Tom Select
-            await Task.Yield();
-            StateHasChanged();
-            await Task.Delay(50);
+            selectorsReady = true;
             await InitChooseOwnSelectorsAsync();
         }
     }
+
+    // ---- Focus ----
+
+    private StudyFocus ReadFocus(string owner) =>
+        string.IsNullOrWhiteSpace(owner)
+            ? StudyFocus.Guided
+            : StudyBoardRules.FocusOnOpen(Preferences.Get(FocusKeyPrefix + owner, "TodaysPlan"), Today());
+
+    // The learner's day: the plan's.
+    private DateOnly Today() => DateContext.UserLocalDate;
+
+    /// <summary>Tapping the collapsed focus card puts it in use; there is no other switch.</summary>
+    private void SelectFocus(StudyFocus chosen)
+    {
+        if (focus == chosen || Busy)
+            return;
+        focus = chosen;
+        // Today's plan means nothing in Self study.
+        studyFilter = StudyBoardRules.Effective(studyFilter, chosen);
+        launchError = null;
+        var owner = ResolveActiveProfileId();
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("The Study focus was not kept: no signed-in learner.");
+            return;
+        }
+        Preferences.Set(FocusKeyPrefix + owner, StudyBoardRules.FocusValue(chosen, Today()));
+    }
+
+    private void SetFilter(StudyActivityFilter filter) => studyFilter = filter;
 
     // ---- New User Check ----
 
@@ -957,18 +553,16 @@ else
     {
         todaysPlan = null;
         vocabSummary = null;
-        numberStats = null;
         planError = null;
         starterError = null;
+        launchError = null;
         allResources = null;
         allSkills = null;
+        selectorsReady = false;
+        studyToday = null;
+        recentSelfStudy = [];
+        resourceStats = new Dictionary<string, ResourceWordStats>();
         await LoadDashboardAsync();
-        if (!isNewUser && !isTodaysPlanMode && jsModule is not null)
-        {
-            StateHasChanged();
-            await Task.Delay(50);
-            await InitChooseOwnSelectorsAsync();
-        }
     }
 
     // The Korean text names the Korean pack the button creates; any other case gets the neutral text.
@@ -1096,7 +690,7 @@ else
             Logger.LogWarning("The starter skill could not be saved.");
     }
 
-    // Leaves Welcome for the normal dashboard, with its statistics, saved mode and plan.
+    // Leaves Welcome for the board, with its statistics, focus and plan.
     private async Task ShowDashboardAfterStarterAsync()
     {
         isNewUser = false;
@@ -1112,11 +706,10 @@ else
         {
             Logger.LogWarning(ex, "The study languages could not be read again after the starter pack.");
         }
-        var savedMode = Preferences.Get(PREF_DASHBOARD_MODE, "TodaysPlan");
-        isTodaysPlanMode = savedMode == "TodaysPlan";
-        await LoadVocabStatsAsync();
-        if (isTodaysPlanMode)
-            await LoadPlanAsync();
+        allResources = null;
+        allSkills = null;
+        selectorsReady = false;
+        await LoadBoardAsync();
     }
 
     // ---- Today's Plan ----
@@ -1176,11 +769,13 @@ else
             isPlanLoading = false;
             StateHasChanged();
         }
+        await LoadResourceStatsAsync(ResolveActiveProfileId());
     }
 
     private async Task RegeneratePlanAsync()
     {
         isPlanLoading = true;
+        planError = null;
         StateHasChanged();
         try
         {
@@ -1194,41 +789,38 @@ else
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Failed to regenerate plan");
+            planError = Localize["Dashboard_UnableToGeneratePlanLater"];
         }
         finally
         {
             isPlanLoading = false;
             StateHasChanged();
         }
+        await LoadResourceStatsAsync(ResolveActiveProfileId());
     }
 
+    // The MAUI apps' sync on demand, then the board read again.
     private async Task RefreshDashboardAsync()
     {
         isRefreshing = true;
         StateHasChanged();
         try
         {
-            // Only native BlazorWebView hosts sync their local database with the server.
-            if (SyncService != null && BlazorHostKind.IsWebViewHost(NavManager.BaseUri))
+            if (OffersSyncRefresh)
             {
                 Logger.LogInformation("Triggering CoreSync from dashboard refresh on native host");
-                await SyncService.TriggerSyncAsync();
+                await SyncService!.TriggerSyncAsync();
                 Logger.LogInformation("CoreSync completed");
             }
-            
-            // Reload dashboard data
-            Logger.LogInformation("Reloading dashboard data...");
-            await LoadVocabStatsAsync();
-            if (isTodaysPlanMode)
-            {
-                await LoadPlanAsync();
-            }
-            
-            Logger.LogInformation("Dashboard refresh complete");
+            allResources = null;
+            allSkills = null;
+            selectorsReady = false;
+            await LoadBoardAsync();
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to refresh dashboard");
+            Toast.ShowError(Localize["Common_NetworkError"]);
         }
         finally
         {
@@ -1291,79 +883,152 @@ else
         NavManager.NavigateTo(url);
     }
 
-    // ---- Choose My Own ----
+    // ---- The board's day data ----
+
+    // Today's counts and the Recent combinations. A failure leaves them out; the rest of the
+    // board still shows.
+    private async Task LoadStudyDayAsync(string owner)
+    {
+        studyToday = null;
+        recentSelfStudy = [];
+        if (string.IsNullOrWhiteSpace(owner))
+            return;
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        try
+        {
+            var dayStart = DateTime.SpecifyKind(DateContext.ToUtcMidnight(Today()), DateTimeKind.Utc);
+            var today = await StudyDayData.ReadTodayAsync(db, owner, dayStart);
+            if (ResolveActiveProfileId() == owner)
+                studyToday = today;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Study day counts could not be read.");
+        }
+        try
+        {
+            var recent = await StudyDayData.ReadRecentInTargetLanguageAsync(db, owner, RecentRead);
+            if (ResolveActiveProfileId() == owner)
+                recentSelfStudy = recent;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Study recent combinations could not be read.");
+        }
+    }
+
+    // The words and Known words of the resources on the focus cards: the plan's and the chosen.
+    private async Task LoadResourceStatsAsync(string owner)
+    {
+        statsError = null;
+        var ids = GuidedContent.ResourceIds.Concat(selectedResourceIds).Distinct(StringComparer.Ordinal).ToArray();
+        if (string.IsNullOrWhiteSpace(owner) || ids.Length == 0)
+        {
+            resourceStats = new Dictionary<string, ResourceWordStats>();
+            return;
+        }
+        try
+        {
+            var stats = await VocabularyRepo.GetResourceWordStatsAsync(owner, ids);
+            if (ResolveActiveProfileId() == owner)
+                resourceStats = stats;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Study word counts could not be read.");
+            resourceStats = new Dictionary<string, ResourceWordStats>();
+            statsError = Localize["Study_CountsUnavailable"];
+        }
+    }
+
+    // ---- Self study ----
+
+    // The target language's resources and skills, and the saved choice reconciled against them.
+    private async Task LoadChoicesAsync(string owner)
+    {
+        choicesError = null;
+        selectorsReady = false;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            allResources = [];
+            allSkills = [];
+            chooseOwnSelection.Replace(new ChooseOwnSelection([], null));
+            return;
+        }
+        try
+        {
+            // Self study offers the target language's resources and skills only
+            // (TargetLanguageScope); a saved choice from another language is reconciled away.
+            var resources = await ResourceRepo.GetResourcesInTargetLanguageAsync(owner);
+            var skills = await SkillRepo.ListInTargetLanguageAsync(owner);
+            if (ResolveActiveProfileId() != owner)
+                return;
+            allResources = resources;
+            allSkills = skills;
+            var reconciliation = ChooseOwnSelectionPreferences.Reconcile(
+                ChooseOwnSelectionPreferences.Load(Preferences, owner),
+                allResources.Select(resource => resource.Id),
+                allSkills.Select(skill => skill.Id));
+            chooseOwnSelection.Replace(reconciliation.Selection);
+            ChooseOwnSelectionPreferences.Save(Preferences, owner, reconciliation.Selection);
+            if (reconciliation.RejectedCount > 0)
+                Logger.LogWarning(
+                    "Choose My Own rejected {RejectedCount} unavailable saved selections.",
+                    reconciliation.RejectedCount);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The Self study resources and skills could not be read.");
+            allResources = null;
+            allSkills = null;
+            choicesError = Localize["NativeDashboard_ChooseOwnUnavailable"];
+        }
+    }
+
+    private async Task RetryChoicesAsync()
+    {
+        var owner = ResolveActiveProfileId();
+        await LoadChoicesAsync(owner);
+        await LoadResourceStatsAsync(owner);
+    }
 
     private async Task InitChooseOwnSelectorsAsync()
     {
-        if (jsModule is null) return;
+        if (jsModule is null || allResources is null || allSkills is null) return;
 
         try
         {
-            var activeProfileId = ResolveActiveProfileId();
-            ResetChooseOwnStateIfProfileChanged(activeProfileId);
-
-            if (string.IsNullOrWhiteSpace(activeProfileId))
-            {
-                allResources = [];
-                allSkills = [];
-            }
-            else
-            {
-                // Self study offers the target language's resources and skills only
-                // (TargetLanguageScope); a saved choice from another language is reconciled away.
-                allResources ??= await ResourceRepo.GetResourcesInTargetLanguageAsync(activeProfileId);
-                allSkills ??= await SkillRepo.ListInTargetLanguageAsync(activeProfileId);
-
-                var savedSelection = ChooseOwnSelectionPreferences.Load(Preferences, activeProfileId);
-                var reconciliation = ChooseOwnSelectionPreferences.Reconcile(
-                    savedSelection,
-                    allResources.Select(resource => resource.Id),
-                    allSkills.Select(skill => skill.Id));
-
-                chooseOwnSelection.Replace(reconciliation.Selection);
-                ChooseOwnSelectionPreferences.Save(Preferences, activeProfileId, reconciliation.Selection);
-
-                if (reconciliation.RejectedCount > 0)
-                {
-                    Logger.LogWarning(
-                        "Choose My Own rejected {RejectedCount} unavailable saved selections.",
-                        reconciliation.RejectedCount);
-                }
-            }
-
-            // Init resource multi-select
             var resOptions = allResources.Select(r => new { value = r.Id.ToString(), text = r.Title ?? $"Resource {r.Id}" }).ToArray();
             await jsModule.InvokeVoidAsync("initTomSelect", "resourceSelect", resOptions, true, dotNetRef, "OnResourceSelectionChanged");
-
-            // Set initial values if saved
             if (selectedResourceIds.Count > 0)
-            {
                 await jsModule.InvokeVoidAsync("setTomSelectValues", "resourceSelect", selectedResourceIds.ToArray());
-            }
 
-            // Init skill dropdown
             var skillOptions = allSkills.Select(s => new { value = s.Id.ToString(), text = s.Title ?? $"Skill {s.Id}" }).ToArray();
             await jsModule.InvokeVoidAsync("initTomSelect", "skillSelect", skillOptions, false, dotNetRef, "OnSkillSelectionChanged");
-
-            // Set initial value if saved
             if (!string.IsNullOrEmpty(selectedSkillId))
                 await jsModule.InvokeVoidAsync("setTomSelectValues", "skillSelect", new[] { selectedSkillId });
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
         }
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Failed to initialize Choose My Own selectors");
+            choicesError = Localize["NativeDashboard_ChooseOwnUnavailable"];
+            StateHasChanged();
         }
     }
 
     [JSInvokable]
     public Task OnResourceSelectionChanged(string[] values) =>
-        ApplyChooseOwnSelectionFromUiAsync(
-            new ChooseOwnSelection(values, selectedSkillId));
+        InvokeAsync(() => ApplyChooseOwnSelectionFromUiAsync(
+            new ChooseOwnSelection(values, selectedSkillId)));
 
     [JSInvokable]
     public Task OnSkillSelectionChanged(string[] values) =>
-        ApplyChooseOwnSelectionFromUiAsync(
-            new ChooseOwnSelection(selectedResourceIds, values.FirstOrDefault()));
+        InvokeAsync(() => ApplyChooseOwnSelectionFromUiAsync(
+            new ChooseOwnSelection(selectedResourceIds, values.FirstOrDefault())));
 
     private async Task ApplyChooseOwnSelectionFromUiAsync(ChooseOwnSelection candidate)
     {
@@ -1389,11 +1054,181 @@ else
             SaveChooseOwnSelection(activeProfileId);
             await ReconcileChooseOwnSelectorsAsync();
             RefuseChooseOwnNavigation(reconciliation.RejectedCount);
+            StateHasChanged();
             return;
         }
 
         chooseOwnSelection.Replace(reconciliation.Selection);
         SaveChooseOwnSelection(activeProfileId);
+        launchError = null;
+        StateHasChanged();
+        // The chosen resources' counts follow the choice.
+        await LoadResourceStatsAsync(activeProfileId);
+        StateHasChanged();
+    }
+
+    /// <summary>A Recent row: its combination becomes the Self study choice, with Self study in use.</summary>
+    private async Task SelectRecentAsync(string recentId)
+    {
+        var owner = ResolveActiveProfileId();
+        if (Busy || string.IsNullOrWhiteSpace(owner) || allResources is null || allSkills is null
+            || recentSelfStudy.FirstOrDefault(row => row.Id == recentId) is not { } recent)
+            return;
+        // Resources or a skill the learner no longer has are left out.
+        var reconciliation = ChooseOwnSelectionPreferences.Reconcile(
+            new ChooseOwnSelection(
+                [.. recent.ResourceIds.Where(id => allResources.Any(resource => resource.Id == id))],
+                recent.SkillId is { } skill && allSkills.Any(option => option.Id == skill) ? skill : null),
+            allResources.Select(resource => resource.Id),
+            allSkills.Select(option => option.Id));
+        chooseOwnSelection.Replace(reconciliation.Selection);
+        SaveChooseOwnSelection(owner);
+        SelectFocus(StudyFocus.SelfStudy);
+        await ReconcileChooseOwnSelectorsAsync();
+        await LoadResourceStatsAsync(owner);
+    }
+
+    // ---- Launching a tile ----
+
+    /// <summary>
+    /// A tile starts its activity with the content of the focus in use. Under Guided, a plan
+    /// step's tile opens that step (and records plan progress); any other tile takes the plan's
+    /// resources and skill. Under Self study it takes the learner's choice. Open practice takes
+    /// no content under either focus.
+    /// </summary>
+    private async Task LaunchTileAsync(string route)
+    {
+        if (isLaunching || StudyBoardRules.Tile(route) is not { } tile)
+            return;
+        launchError = null;
+        var owner = ResolveActiveProfileId();
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("A Study tile was refused: no signed-in learner.");
+            launchError = Localize["Study_LaunchUnavailable"];
+            return;
+        }
+        isLaunching = true;
+        try
+        {
+            if (!tile.UsesFocusContent)
+            {
+                NavManager.NavigateTo($"/{route}");
+                return;
+            }
+            if (focus == StudyFocus.Guided)
+            {
+                if (StudyBoardRules.Marks(Steps).TryGetValue(route, out var mark) && todaysPlan is { } plan)
+                {
+                    LaunchPlanItem(plan.Items[mark.Index]);
+                    return;
+                }
+                if (route == StudyBoardRules.VideoWatchingRoute)
+                {
+                    await OpenVideoAsync(owner, GuidedContent.ResourceIds);
+                    return;
+                }
+                await LaunchGuidedOutsidePlanAsync(owner, route);
+                return;
+            }
+            if (route == StudyBoardRules.VideoWatchingRoute)
+            {
+                await OpenVideoAsync(owner, selectedResourceIds);
+                return;
+            }
+            await NavigateToActivity(route);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "The Study tile {Route} could not start.", route);
+            launchError = Localize["Study_LaunchUnavailable"];
+        }
+        finally
+        {
+            isLaunching = false;
+        }
+    }
+
+    // A tile outside today's plan under Guided: the plan's resources and skill that are still the
+    // learner's, with no plan step.
+    private async Task LaunchGuidedOutsidePlanAsync(string owner, string route)
+    {
+        var content = GuidedContent;
+        var ownedResources = await ResourceRepo.GetResourcesInTargetLanguageAsync(owner);
+        var ownedSkills = await SkillRepo.ListInTargetLanguageAsync(owner);
+        if (ResolveActiveProfileId() != owner)
+            return;
+        var resources = content.ResourceIds.Where(id => ownedResources.Any(resource => resource.Id == id)).ToList();
+        var skill = content.SkillId is { } id && ownedSkills.Any(option => option.Id == id) ? id : null;
+        if (resources.Count == 0 && skill is null)
+        {
+            launchError = Localize["Study_GuidedUnavailable"];
+            return;
+        }
+        NavManager.NavigateTo(ActivityUrl(route, resources, skill));
+    }
+
+    // Video Watching outside a plan step: the first of the focus's resources that is one of the
+    // learner's playable videos, or else their recently added videos to pick from.
+    private async Task OpenVideoAsync(string owner, IEnumerable<string> preferred)
+    {
+        var playable = await StudyVideos.PlayableAsync(ResourceRepo, VideoService, owner);
+        if (ResolveActiveProfileId() != owner)
+            return;
+        if (StudyVideos.Preferred(preferred, playable) is { } match)
+        {
+            NavigateToVideo(match.ResourceId);
+            return;
+        }
+        videoPicker = [.. playable.Take(StudyVideos.RecentLimit)];
+    }
+
+    private async Task PickVideoAsync(string resourceId)
+    {
+        videoPicker = null;
+        var owner = ResolveActiveProfileId();
+        if (string.IsNullOrWhiteSpace(owner))
+            return;
+        try
+        {
+            // The picker offered only the learner's own videos; it is checked again as it opens.
+            var playable = await StudyVideos.PlayableAsync(ResourceRepo, VideoService, owner);
+            if (ResolveActiveProfileId() != owner || playable.All(video => video.ResourceId != resourceId))
+            {
+                Logger.LogWarning("Video Watching refused a resource that is not the learner's playable video.");
+                launchError = Localize["Study_LaunchUnavailable"];
+                return;
+            }
+            NavigateToVideo(resourceId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Video Watching could not start.");
+            launchError = Localize["Study_LaunchUnavailable"];
+        }
+    }
+
+    private void NavigateToVideo(string resourceId) =>
+        NavManager.NavigateTo(QueryHelpers.AddQueryString($"/{StudyBoardRules.VideoWatchingRoute}",
+            new Dictionary<string, string?> { ["resourceId"] = resourceId }));
+
+    // Activities that take every chosen resource; the rest take the first.
+    private static readonly HashSet<string> MultiResourceRoutes = new(StringComparer.Ordinal)
+        { "vocab-quiz", "vocab-matching", "word-association" };
+
+    private static string ActivityUrl(string route, IReadOnlyList<string> resourceIds, string? skillId)
+    {
+        var query = new Dictionary<string, string?>();
+        if (resourceIds.Count > 0)
+        {
+            if (MultiResourceRoutes.Contains(route))
+                query["resourceIds"] = string.Join(",", resourceIds);
+            else
+                query["resourceId"] = resourceIds[0];
+        }
+        if (!string.IsNullOrEmpty(skillId))
+            query["skillId"] = skillId;
+        return QueryHelpers.AddQueryString($"/{route}", query);
     }
 
     // ---- Shared ----
@@ -1409,6 +1244,7 @@ else
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Failed to load vocabulary stats");
+            vocabSummary = null;
         }
         finally
         {
@@ -1416,54 +1252,8 @@ else
         }
     }
 
-    private async Task LoadNumberStatsAsync()
-    {
-        try
-        {
-            var userGuid = AppState?.CurrentUserProfile?.Id;
-            if (string.IsNullOrEmpty(userGuid)) return;
-
-            var progress = await Db.NumberMasteryProgresses
-                .Where(p => p.UserProfileId == userGuid && p.LanguageCode == "ko")
-                .ToListAsync();
-
-            if (progress.Count == 0)
-            {
-                numberStats = null;
-                return;
-            }
-
-            var grouped = progress
-                .GroupBy(p => p.ContextCode)
-                .Select(g => new NumberContextStat(
-                    ContextCode: g.Key,
-                    CorrectCount: g.Sum(p => p.CorrectCount),
-                    TotalCount: g.Sum(p => p.TotalCount),
-                    DueCount: g.Count(p => p.DueDate <= DateTime.UtcNow),
-                    MasteryPercentage: g.Sum(p => p.TotalCount) > 0 
-                        ? (int)Math.Round(100.0 * g.Sum(p => p.CorrectCount) / g.Sum(p => p.TotalCount))
-                        : 0
-                ))
-                .OrderBy(s => s.ContextCode)
-                .ToList();
-
-            numberStats = grouped;
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Failed to load number stats");
-            numberStats = null;
-        }
-    }
-
-    private record NumberContextStat(
-        string ContextCode,
-        int CorrectCount,
-        int TotalCount,
-        int DueCount,
-        int MasteryPercentage
-    );
-
+    // A Self study launch: the choice is checked against the learner's resources and skills
+    // again, recorded under Recent (on every client, StudyDayData), and the activity opens.
     private async Task NavigateToActivity(string route)
     {
         var activeProfileId = ResolveActiveProfileId();
@@ -1494,23 +1284,24 @@ else
             return;
         }
 
-        var query = new Dictionary<string, string?>();
+        await RecordSelfStudyAsync(activeProfileId);
+        NavManager.NavigateTo(ActivityUrl(route, selectedResourceIds, selectedSkillId));
+    }
 
-        // Activities that support multiple resources
-        var multiResourceRoutes = new HashSet<string> { "vocab-quiz", "vocab-matching", "word-association" };
-
-        if (selectedResourceIds.Count > 0)
+    // Recording is apart from the activity: a failure is logged and the activity still opens.
+    private async Task RecordSelfStudyAsync(string owner)
+    {
+        try
         {
-            if (multiResourceRoutes.Contains(route))
-                query["resourceIds"] = string.Join(",", selectedResourceIds);
-            else
-                query["resourceId"] = selectedResourceIds.First();
+            using var scope = Services.CreateScope();
+            await StudyDayData.RecordSelfStudyAsync(
+                scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), owner,
+                selectedResourceIds, selectedSkillId, DateTime.UtcNow);
         }
-        if (!string.IsNullOrEmpty(selectedSkillId))
-            query["skillId"] = selectedSkillId;
-
-        var url = QueryHelpers.AddQueryString($"/{route}", query);
-        NavManager.NavigateTo(url);
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Study could not record the Self study combination.");
+        }
     }
 
     private string ResolveActiveProfileId()
@@ -1528,6 +1319,7 @@ else
 
         allResources = null;
         allSkills = null;
+        selectorsReady = false;
         return true;
     }
 
@@ -1568,38 +1360,9 @@ else
         Toast.ShowWarning($"{Localize["Dashboard_ChooseOwnSelectionUnavailable"]}");
     }
 
-    private void ToggleActivitiesExpanded()
-    {
-        showAllActivities = !showAllActivities;
-    }
-
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
 
     private static string MapActivityRoute(PlanActivityType type) => PlanActivityPresentation.Route(type);
-
-    // Icon and label maps live in PlanActivityPresentation so the dashboard, the activity log
-    // and the coach plan canvas cannot drift apart (and so none of them can regress to a
-    // hardcoded English label).
-    private static string GetActivityIcon(PlanActivityType type) => PlanActivityPresentation.Icon(type);
-
-    private string GetActivityLabel(PlanActivityType type) => PlanActivityPresentation.Label(Localize, type);
-
-    private static string GetMediaTypeIcon(string mediaType) => mediaType switch
-    {
-        "Video" => "bi-camera-video",
-        "Podcast" => "bi-mic",
-        "Text" => "bi-journal-text",
-        "Vocabulary List" => "bi-card-list",
-        _ => "bi-book"
-    };
-
-    private static string GetContextIcon(string contextCode) => contextCode switch
-    {
-        "Time" => "bi-clock",
-        "Counting" => "bi-cup",
-        "Age" => "bi-cake",
-        _ => "bi-123"
-    };
 
     /// <summary>Sam made a new plan while this page was showing the old one: read it again.</summary>
     // Single flight: a regeneration raises the event twice (its receipt and its write), and two
@@ -1608,7 +1371,7 @@ else
 
     private void OnTodaysPlanReplaced() => _ = InvokeAsync(async () =>
     {
-        if (isNewUser || !isTodaysPlanMode || _reloadingForSam)
+        if (isNewUser || _reloadingForSam)
         {
             return;
         }
@@ -1628,6 +1391,7 @@ else
             // then the cached copy would be handed back with only its progress refreshed.
             ProgressService.InvalidateCachedPlan();
             await LoadPlanAsync();
+            await LoadResourceStatsAsync(ResolveActiveProfileId());
         }
         catch (Exception ex)
         {

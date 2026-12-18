@@ -861,14 +861,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Welcome</value>
     <comment>Dashboard: welcome header</comment>
   </data>
-  <data name="Dashboard_WelcomeGreeting" xml:space="preserve">
-    <value>Welcome, {0}!</value>
-    <comment>Dashboard: personalized welcome. {0}=name</comment>
-  </data>
-  <data name="Dashboard_Mode" xml:space="preserve">
-    <value>Dashboard mode</value>
-    <comment>Dashboard: aria label for mode toggle</comment>
-  </data>
   <data name="Dashboard_TodaysPlan" xml:space="preserve">
     <value>Today's Plan</value>
     <comment>Dashboard: today's plan mode</comment>
@@ -1060,10 +1052,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Dashboard_VocabNew" xml:space="preserve">
     <value>New</value>
     <comment>Dashboard: vocab status New</comment>
-  </data>
-  <data name="Dashboard_VocabNewTooltip" xml:space="preserve">
-    <value>Words you haven't started practicing yet</value>
-    <comment>Dashboard: tooltip clarifying the New vocab count</comment>
   </data>
   <data name="Dashboard_VocabLearning" xml:space="preserve">
     <value>Learning</value>
