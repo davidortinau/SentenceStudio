@@ -123,11 +123,9 @@ internal sealed partial class AndroidSliceShell
             NativeDestination.Onboarding => RenderOnboarding(palette),
             _ => RenderAuthentication(palette),
         };
-        // Sam on every signed-in screen (source MainLayout), hosted once here.
+        // Sam and his notice snackbar on every signed-in screen (source MainLayout), hosted once here.
         if (AndroidSamProjection.IsShellDestination(Destination))
-            screen = WithSam(screen, palette);
-        // Every pass, so its remembered snackbar state keeps one place; it shows nothing outside the shell.
-        screen = WithNoticeToast(composer, screen);
+            screen = WithNoticeToast(composer, WithSam(screen, palette));
         if (ShowsBottomTabs)
         {
             content.Add(new Box { Modifier.FillMaxWidth().Weight(1f), screen });

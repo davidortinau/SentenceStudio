@@ -124,7 +124,7 @@ public sealed class AndroidNoticesContractTests
         Assert.Contains("SnackbarResult.ActionPerformed", toast);
         Assert.Contains("Publish(OpenNoticesFromToast)", toast);
         Assert.Contains("DismissNoticeToast(toast.Id)", toast);
-        Assert.Contains("screen = WithNoticeToast(composer, screen);", Code("AndroidSliceShell.Compose.cs"));
+        Assert.Contains("screen = WithNoticeToast(composer, WithSam(screen, palette));", Code("AndroidSliceShell.Compose.cs"));
     }
 
     /// <summary>A sign-out or owner switch leaves nothing of the last owner's notices or sync result.</summary>
