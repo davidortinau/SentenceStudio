@@ -7,14 +7,19 @@ using SentenceStudio.Services;
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// Settings by language (docs/settings-by-language.md): the cards at the top of the Settings
-/// list, on the shared LanguageSettingsCoordinator iOS uses. Each control saves as it changes.
+/// Settings by language (docs/settings-by-language.md): the Languages page, on the shared
+/// LanguageSettingsCoordinator and LanguageVoicesCoordinator iOS uses. Each control saves as it
+/// changes. The Quiz page shows the same language, with a Language row of its own.
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
     private LanguageSettingsCoordinator? _languageSettings;
+    private LanguageVoicesCoordinator? _languageVoices;
 
     private LanguageSettingsState LanguageSettings => _languageSettings?.State ?? LanguageSettingsState.Closed;
+
+    /// <summary>The voice rows of the Languages page.</summary>
+    private LanguageVoicesState LanguageVoices => _languageVoices?.State ?? LanguageVoicesState.None;
 
     /// <summary>A change is being stored: the Profile page's Save waits its turn at the server.</summary>
     private bool IsLanguageSettingSaving => _languageSettings?.State.IsSaving == true;
@@ -32,6 +37,7 @@ internal sealed partial class AndroidSliceShell
         if (MoreOwner() is not { } owner)
         {
             _languageSettings?.Close();
+            _languageVoices?.Close();
             return;
         }
         if (_languageSettings is null)
@@ -44,16 +50,34 @@ internal sealed partial class AndroidSliceShell
                 provider.GetRequiredService<DeviceStudySettings>(),
                 provider.GetRequiredService<INativeProfileRemoteStore>());
             _languageSettings.Changed += OnMoreChanged;
+            _languageVoices = new LanguageVoicesCoordinator(_languageSettings,
+                provider.GetRequiredService<NativeQuizSettings>(),
+                provider.GetRequiredService<ILogger<LanguageVoicesCoordinator>>());
+            _languageVoices.Changed += OnMoreChanged;
         }
         var settings = _languageSettings;
         RunMore(() => settings.OpenAsync(owner, _lifetime.Token));
     }
 
-    /// <summary>The picker and the rows of Each language: All languages (empty) or one study language.</summary>
+    /// <summary>
+    /// The Languages page is shown: the voices of the languages on it are read, and a list that
+    /// could not be read is asked for again on each visit.
+    /// </summary>
+    private void OpenLanguageVoices()
+    {
+        if (MoreOwner() is { } owner)
+            _languageVoices?.Open(owner);
+    }
+
+    /// <summary>
+    /// The Language row of the Languages and Quiz pages, and the rows of Each language: All
+    /// languages (empty) or one study language. Both pages show the scope chosen on either.
+    /// </summary>
     private void SelectLanguageSettingsScope(string? language)
     {
-        if (LanguageSettingsEnabled)
-            _languageSettings?.SelectScope(language);
+        // A refused selection (a save is running) draws the menu again from what is shown.
+        if (!LanguageSettingsEnabled || _languageSettings?.SelectScope(language) != true)
+            Publish(() => { });
     }
 
     private void SetLanguageLevel(string name, string? stored) =>
@@ -64,6 +88,13 @@ internal sealed partial class AndroidSliceShell
 
     private void SetLanguageAppLanguage(string choice) =>
         SaveLanguageSetting(settings => settings.SetAppLanguageAsync(choice, _lifetime.Token));
+
+    /// <summary>The voice of a language shown on the Languages page.</summary>
+    private void SetLanguageVoice(string language, string voice)
+    {
+        if (_languageVoices is { } voices)
+            SaveLanguageSetting(_ => voices.SetAsync(language, voice, _lifetime.Token));
+    }
 
     private void ResetLanguageSetting(string name) =>
         SaveLanguageSetting(settings => settings.ResetAsync(name, _lifetime.Token));
@@ -96,6 +127,12 @@ internal sealed partial class AndroidSliceShell
     /// <summary>Owner change, sign-out or disposal: nothing of the earlier owner stays.</summary>
     private void ReleaseLanguageSettings()
     {
+        if (_languageVoices is { } voices)
+        {
+            _languageVoices = null;
+            voices.Changed -= OnMoreChanged;
+            voices.Dispose();
+        }
         if (_languageSettings is not { } settings)
             return;
         _languageSettings = null;

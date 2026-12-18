@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Native.Features.Settings;
 
 namespace SentenceStudio.Native.Android.Tests;
 
@@ -15,9 +17,15 @@ public sealed class AndroidHiddenReferenceTranslationsContractTests
     public void QuizSettingsDrawTheHideReferenceTranslationsSwitchThatEditsTheDraft()
     {
         var settings = Source("AndroidSliceShell.Settings.Compose.cs");
+        // The switch of a setting is titled and tagged by the setting's name.
         var row = Regex.Match(settings,
-            @"SettingSwitch\(Localize\(""Settings_HideReferenceTranslations""\),\s*""native\.settings\.quiz\.hide-reference-translations"",\s*quiz\.HideReferenceTranslations,\s*value => EditQuizSettings\(draft => draft with \{ HideReferenceTranslations = value \}\)");
+            @"Switch\(LearnerSettings\.ReferenceTranslationsHidden,\s*quiz\.HideReferenceTranslations,\s*value => draft => draft with \{ HideReferenceTranslations = value \}\)");
         Assert.True(row.Success);
+        Assert.Contains("value, chosen => EditQuizSettings(change(chosen)), enabled, palette));", settings);
+        Assert.Equal("Settings_HideReferenceTranslations",
+            QuizSettingsView.TitleKey(LearnerSettings.ReferenceTranslationsHidden));
+        Assert.Equal("native.settings.quiz.hide-reference-translations",
+            NativeQuizSettingsAccess.Control(LearnerSettings.ReferenceTranslationsHidden));
     }
 
     [Fact]

@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native;
+using SentenceStudio.Native.Features.Settings;
 
 namespace SentenceStudio.Native.Android.Tests;
 
@@ -43,6 +45,7 @@ public sealed class AndroidMoreScreensContractTests
         // profile row and ends with About and Sign out; each page opens its section.
         var pages = Source("AndroidSliceShell.SettingsPages.Compose.cs");
         AssertInOrder(pages, "SettingsProfileRow(palette,", "\"native.settings.row.appearance\"",
+            "\"native.settings.row.languages\"",
             "\"native.settings.row.voice-quiz\"", "\"native.settings.row.learning-mode\"",
             "\"native.settings.row.coach\"", "SyncNowRow(palette)", "\"native.settings.row.about\"");
         // Settings' Sync now runs the monitor's sync and loads Study again after a confirmed one.
@@ -55,7 +58,8 @@ public sealed class AndroidMoreScreensContractTests
         Assert.Equal(2, Source("AndroidSliceShell.Profile.Compose.cs")
             .Split("viewport.Add(SettingsSignOut(palette));", StringSplitOptions.None).Length - 1);
         Assert.Contains("if (_preview)\n            viewport.Add(SettingsSignOut(palette));", pages);
-        foreach (var section in new[] { "RenderAppearanceSection(palette)", "RenderQuizSettingsSection(",
+        foreach (var section in new[] { "RenderAppearanceSection(palette)", "LanguageSettingsCards(palette)",
+                     "QuizSettingsCards(state, quiz, palette)",
                      "RenderLearningModeSection(palette)", "RenderSamSettings(palette)",
                      "SettingsAbout(palette)", "RenderProfile(palette)" })
             Assert.Contains(section, pages);
@@ -136,15 +140,31 @@ public sealed class AndroidMoreScreensContractTests
     public void QuizSettingsOfferEveryPreferenceAndTheApproved19Durations()
     {
         var quiz = Source("AndroidSliceShell.Settings.Compose.cs");
-        foreach (var tag in new[]
+        // Each control is tagged by its setting's shared ID (NativeQuizSettingsAccess.Control):
+        // the switches through one helper, the direction and the duration by themselves.
+        Assert.Contains("rows.Add(SettingSwitch(Localize(QuizSettingsView.TitleKey(name)), "
+            + "NativeQuizSettingsAccess.Control(name),", quiz);
+        foreach (var (setting, value) in new[]
                  {
-                     "native.settings.quiz.voice-language", "native.settings.quiz.voice",
-                     "native.settings.quiz.direction", "native.settings.quiz.autoplay",
-                     "native.settings.quiz.mnemonics", "native.settings.quiz.text",
-                     "native.settings.quiz.audio", "native.settings.quiz.photo",
-                     "native.settings.quiz.duration", "native.settings.quiz.save",
+                     (nameof(LearnerSettings.QuizAutoplayWord), "quiz.AutoplayAudio"),
+                     (nameof(LearnerSettings.QuizMnemonic), "quiz.ShowMnemonics"),
+                     (nameof(LearnerSettings.QuizPromptText), "quiz.TextPrompt"),
+                     (nameof(LearnerSettings.QuizPromptAudio), "quiz.AudioPrompt"),
+                     (nameof(LearnerSettings.QuizPromptPhoto), "quiz.PhotoPrompt"),
                  })
-            Assert.Contains($"\"{tag}\"", quiz);
+            Assert.Contains($"Switch(LearnerSettings.{setting}, {value},", quiz);
+        Assert.Contains("MoreSegments(NativeQuizSettingsAccess.Control(LearnerSettings.QuizDirection),", quiz);
+        Assert.Contains(".TestTag(NativeQuizSettingsAccess.Control(LearnerSettings.QuizAdvanceMs))", quiz);
+        Assert.Contains("\"native.settings.quiz.save\"", quiz);
+        // The IDs the controls had before the settings were by language.
+        foreach (var (setting, id) in new[]
+                 {
+                     (LearnerSettings.QuizDirection, "direction"), (LearnerSettings.QuizAutoplayWord, "autoplay"),
+                     (LearnerSettings.QuizMnemonic, "mnemonics"), (LearnerSettings.QuizPromptText, "text"),
+                     (LearnerSettings.QuizPromptAudio, "audio"), (LearnerSettings.QuizPromptPhoto, "photo"),
+                     (LearnerSettings.QuizAdvanceMs, "duration"),
+                 })
+            Assert.Equal("native.settings.quiz." + id, NativeQuizSettingsAccess.Control(setting));
         foreach (var direction in new[] { "TargetToNative", "NativeToTarget", "Mixed" })
             Assert.Contains($"(\"{direction}\"", quiz);
         Assert.Contains("ValueRange = new FloatRange(1f, 10f)", quiz);

@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Native.Features.Settings;
 
 namespace SentenceStudio.Native.Android.Tests;
 
@@ -14,9 +16,14 @@ public sealed class AndroidHiddenChoicesContractTests
     public void QuizSettingsDrawTheHideChoicesSwitchThatEditsTheDraft()
     {
         var settings = Source("AndroidSliceShell.Settings.Compose.cs");
+        // The switch of a setting is titled and tagged by the setting's name.
         var row = Regex.Match(settings,
-            @"SettingSwitch\(Localize\(""Settings_HideQuizChoices""\),\s*""native\.settings\.quiz\.hide-choices"",\s*quiz\.HideChoices,\s*value => EditQuizSettings\(draft => draft with \{ HideChoices = value \}\)");
+            @"Switch\(LearnerSettings\.QuizChoicesHidden,\s*quiz\.HideChoices,\s*value => draft => draft with \{ HideChoices = value \}\)");
         Assert.True(row.Success);
+        Assert.Contains("value, chosen => EditQuizSettings(change(chosen)), enabled, palette));", settings);
+        Assert.Equal("Settings_HideQuizChoices", QuizSettingsView.TitleKey(LearnerSettings.QuizChoicesHidden));
+        Assert.Equal("native.settings.quiz.hide-choices",
+            NativeQuizSettingsAccess.Control(LearnerSettings.QuizChoicesHidden));
     }
 
     [Fact]
