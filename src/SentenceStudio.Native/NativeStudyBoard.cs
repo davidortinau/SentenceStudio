@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Data;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native;
@@ -205,28 +206,18 @@ public static class NativeStudyBoard
             ? SelfStudyPrefix + today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
             : "TodaysPlan";
 
-    /// <summary>
-    /// The languages the Study header offers, in the app's own order: the current target
-    /// language, the profile's other target languages (comma-separated) and the languages of
-    /// the owner's resources, each only when the app supports it.
-    /// </summary>
+    /// <summary>The languages the Study header offers (<see cref="StudyLanguageChoices.Languages"/>).</summary>
     public static ImmutableArray<string> Languages(
         string? current, string? profileLanguages, IEnumerable<string> resourceLanguages)
-        => [.. LearnerProfileOptions.StudyLanguages(current, profileLanguages, resourceLanguages)];
+        => StudyLanguageChoices.Languages(current, profileLanguages, resourceLanguages);
 
     /// <summary>
-    /// The languages the Study header's switch offers under "Add a language", in the app's own
-    /// order: those the app teaches, without the ones already in the switch
-    /// (<paramref name="studyLanguages"/>) and the learner's native language.
+    /// The languages the Study header's switch offers under "Add a language"
+    /// (<see cref="StudyLanguageChoices.AddableLanguages"/>).
     /// </summary>
     public static ImmutableArray<string> AddableLanguages(
         IEnumerable<string> studyLanguages, string? nativeLanguage)
-    {
-        var native = LearnerProfileOptions.NormalizeLanguage(nativeLanguage);
-        return [.. LearnerProfileOptions.TargetLanguages.Where(language =>
-            !studyLanguages.Contains(language, StringComparer.OrdinalIgnoreCase)
-            && !string.Equals(language, native, StringComparison.OrdinalIgnoreCase))];
-    }
+        => StudyLanguageChoices.AddableLanguages(studyLanguages, nativeLanguage);
 
     /// <summary>
     /// The resource key of a study language's name in the display language ("한국어" in

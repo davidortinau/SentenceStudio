@@ -5863,15 +5863,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to There is no starter pack for {0} yet. Choose “Add a Resource” to create your own..
-        /// </summary>
-        internal static string Dashboard_StarterUnavailable {
-            get {
-                return ResourceManager.GetString("Dashboard_StarterUnavailable", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to There is nothing to study in {0} yet. Have a starter set made for you, or add your own..
         /// </summary>
         internal static string Dashboard_StartLanguageDescription {
@@ -12901,15 +12892,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Language Settings.
-        /// </summary>
-        internal static string Profile_LanguageSettings {
-            get {
-                return ResourceManager.GetString("Profile_LanguageSettings", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Failed to load profile..
         /// </summary>
         internal static string Profile_LoadFailed {
@@ -13041,15 +13023,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Profile_SaveProfile {
             get {
                 return ResourceManager.GetString("Profile_SaveProfile", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Target Language.
-        /// </summary>
-        internal static string Profile_TargetLanguage {
-            get {
-                return ResourceManager.GetString("Profile_TargetLanguage", resourceCulture);
             }
         }
 

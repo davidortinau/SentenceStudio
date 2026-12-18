@@ -605,17 +605,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Email address</value>
     <comment>Profile: Email placeholder</comment>
   </data>
-  <data name="Profile_LanguageSettings" xml:space="preserve">
-    <value>Language Settings</value>
-    <comment>Profile: Language settings section</comment>
-  </data>
   <data name="Profile_NativeLanguage" xml:space="preserve">
     <value>Native Language</value>
     <comment>Profile: Native language label</comment>
-  </data>
-  <data name="Profile_TargetLanguage" xml:space="preserve">
-    <value>Target Language</value>
-    <comment>Profile: Target language label</comment>
   </data>
   <data name="Profile_SaveProfile" xml:space="preserve">
     <value>Save Profile</value>
@@ -944,10 +936,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Dashboard_StarterGenericError" xml:space="preserve">
     <value>Something went wrong creating the starter resource. Please try again.</value>
     <comment>Dashboard: starter generic error</comment>
-  </data>
-  <data name="Dashboard_StarterUnavailable" xml:space="preserve">
-    <value>There is no starter pack for {0} yet. Choose “Add a Resource” to create your own.</value>
-    <comment>Dashboard: no starter pack for the learner's target language. {0}=language</comment>
   </data>
   <data name="Dashboard_DayStreak" xml:space="preserve">
     <value>{0} day streak</value>

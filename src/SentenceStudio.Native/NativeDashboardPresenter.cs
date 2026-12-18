@@ -822,19 +822,10 @@ public sealed partial class NativeDashboardPresenter(
         _recentSelfStudy = [];
     }
 
-    // Whether the owner has anything to study in the language: a resource of their own (the
-    // app's smart lists do not count), a skill, or a word.
-    private static async Task<bool> HasStudyContentAsync(
+    // Whether the owner has anything to study in the language (the rule every client shares).
+    private static Task<bool> HasStudyContentAsync(
         ApplicationDbContext db, string owner, string language, CancellationToken cancellationToken) =>
-        await db.LearningResources.AsNoTracking()
-            .Where(resource => resource.UserProfileId == owner && !resource.IsSmartResource)
-            .InLanguage(language).AnyAsync(cancellationToken)
-        || await db.SkillProfiles.AsNoTracking()
-            .Where(skill => skill.UserProfileId == owner)
-            .InLanguage(language).AnyAsync(cancellationToken)
-        || await db.VocabularyWords.AsNoTracking()
-            .Where(word => word.UserProfileId == owner)
-            .InLanguage(language).AnyAsync(cancellationToken);
+        StudyLanguageChoices.HasStudyContentAsync(db, owner, language, cancellationToken);
 
     private async Task LoadNumberContextsAsync(
         ApplicationDbContext db, string owner, CancellationToken cancellationToken)

@@ -1168,6 +1168,43 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         return await query.AnyAsync();
     }
 
+    /// <summary>
+    /// Starter words in <paramref name="targetLanguage"/> made by the AI from the starter prompt
+    /// (the one the native heads use): each word once, with both terms, tagged with the language
+    /// and not yet saved. Empty when the AI answered nothing it could read, or the device is
+    /// offline; a failed request throws.
+    /// </summary>
+    public async Task<List<VocabularyWord>> GenerateStarterVocabularyAsync(
+        string nativeLanguage, string targetLanguage, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nativeLanguage);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetLanguage);
+        var prompt = await RenderStarterVocabularyPromptAsync(nativeLanguage, targetLanguage, cancellationToken);
+        var response = await AiService.SendPrompt<string>(prompt, cancellationToken);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return VocabularyWord.ParseVocabularyWords(response ?? string.Empty)
+            .Where(word => !string.IsNullOrWhiteSpace(word.TargetLanguageTerm)
+                && !string.IsNullOrWhiteSpace(word.NativeLanguageTerm)
+                && seen.Add(word.TargetLanguageTerm.Trim()))
+            .Select(word =>
+            {
+                word.TargetLanguageTerm = word.TargetLanguageTerm!.Trim();
+                word.NativeLanguageTerm = word.NativeLanguageTerm!.Trim();
+                word.Language = targetLanguage;
+                return word;
+            })
+            .ToList();
+    }
+
+    private async Task<string> RenderStarterVocabularyPromptAsync(
+        string nativeLanguage, string targetLanguage, CancellationToken cancellationToken = default)
+    {
+        using Stream templateStream = await _fileSystem.OpenAppPackageFileAsync("GetStarterVocabulary.scriban-txt");
+        using StreamReader reader = new StreamReader(templateStream);
+        var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
+        return await template.RenderAsync(new { native_language = nativeLanguage, target_language = targetLanguage });
+    }
+
     public async Task GetStarterVocabulary(string nativeLanguage, string targetLanguage)
     {
         // Guard: don't create duplicates
@@ -1177,13 +1214,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             return;
         }
 
-        var prompt = string.Empty;
-        using Stream templateStream = await _fileSystem.OpenAppPackageFileAsync("GetStarterVocabulary.scriban-txt");
-        using (StreamReader reader = new StreamReader(templateStream))
-        {
-            var template = Template.Parse(await reader.ReadToEndAsync());
-            prompt = await template.RenderAsync(new { native_language = nativeLanguage, target_language = targetLanguage });
-        }
+        var prompt = await RenderStarterVocabularyPromptAsync(nativeLanguage, targetLanguage);
 
         try
         {

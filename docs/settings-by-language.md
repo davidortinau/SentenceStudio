@@ -323,6 +323,9 @@ Sam reads and writes the same values, for the language being studied, by the sig
    voice"); each client's Settings screen and its apply calls follow.
 2. Done: the Android Study header has the language switch, as iOS has ("Native heads: quiz and
    voice (step 3)", "The Android head").
+3. Done: the web and MAUI Study page has the language switch, "Add a language" and the start
+   view of a language with nothing to study, and the web Profile no longer has Target Language
+   ("Web and MAUI: the Study language switch"). Not yet run in the MAUI apps on a device.
 
 ## Checks run
 
@@ -445,8 +448,8 @@ Save Preferences is gone from this page: it only wrote the quiz and voice prefer
 Two resource keys lost their last reader and are removed: `SavePreferences` (no prefix) and
 `Profile_LearningPreferences` (the Languages card's earlier title). `Settings_SavePreferences`
 stays for the native apps; `Settings_VoiceQuizSection` went when the native heads renamed
-their page Quiz. The Profile page keeps its target
-language field: the web and MAUI apps have no other way to change the language being studied.
+their page Quiz. The language being studied is changed on the Study page ("Web and MAUI: the
+Study language switch").
 
 **Automation IDs.**
 
@@ -484,8 +487,8 @@ studied; a refusal is said and the picker goes back).
 | `Pages/HowDoYouSay.razor`, `Pages/Conversation.razor`, `Pages/Shadowing.razor`, `Pages/NumberDrill.razor` | the voice |
 | `Shared/LanguageStudySettings.razor`, `Shared/LanguageQuizSettings.razor` | the first apply's move, before the rows are shown |
 
-and `Pages/Profile.razor` applies after a save, which is where the web and MAUI apps change the
-language being studied. That covers the four cases: the first read of a web circuit or a MAUI
+and `Pages/Index.razor` (the Study page) applies after its language switch, which is where the
+web and MAUI apps change the language being studied. That covers the four cases: the first read of a web circuit or a MAUI
 app start with the owner known, a studied-language change, a page opening on the web (another
 device may have changed a row), and a MAUI sync: `ISyncService` has no event for a finished
 sync other than the first one, so the MAUI apps apply at each of these pages instead. An apply
@@ -504,7 +507,7 @@ with nothing changed reads the learner's settings once and writes nothing.
   value and its reset; All languages writing the row for all languages and showing the note;
   one study language with no Language control; the value already shown stored nowhere; a
   refused value said and the control back on the stored value; a studied-language change on the
-  Profile page changing what the quiz reads; the first apply's move of the voices a device held.
+  Study page changing what the quiz reads; the first apply's move of the voices a device held.
 - `VocabQuizHiddenChoicesTests`, `ReferenceSentenceTranslationHidingTests`,
   `HowDoYouSayPageTests`: a row stored elsewhere is what the quiz and the word editor show when
   they open, for the language being studied and that learner only; the How Do You Say voice is
@@ -523,6 +526,80 @@ with nothing changed reads the learner's settings once and writes nothing.
   page changed the studied language, and back. The stack has no speech provider, so no voice
   was heard.
 - Not run: the MAUI apps on a device.
+
+## Web and MAUI: the Study language switch
+
+The shared Razor UI's Study page (`Pages/Index.razor`) now does what the native Study header
+does. The rules are shared by every client in `StudyLanguageChoices`
+(`src/SentenceStudio.Shared/Data/StudyLanguageChoices.cs`); `NativeStudyBoard.Languages`,
+`NativeStudyBoard.AddableLanguages` and the native dashboard's content check forward to it.
+
+- **The heading** (`Shared/StudyLanguageSwitch.razor`) is the language being studied, above the
+  focus switcher. With another language to switch to or to add it is a Bootstrap dropdown menu
+  (the dropdown is the level-2 heading, since Bootstrap finds the menu beside its button):
+  "Switch language" with the languages studied (`menuitemradio`, the current one checked),
+  then "Add a language" with the languages the app teaches less those studied and the
+  learner's own. While a switch or Quick Start is running the menu is disabled and busy.
+- **A choice** is checked against the switch read again from the database for the signed-in
+  learner (a language it does not offer, or no learner, is refused, logged and said), then saved
+  as the Profile page saves: `UserProfileRepository.GetAsync` for the active learner, the
+  target language set, `SaveAsync`. Then, as a Profile save did, `LearnerDeviceSettings.ApplyAsync`,
+  Sam's name, and the app language (`DisplayCultureApplier`, only when the culture changes: on
+  the web that reloads the page); then the page reads everything again. A save that did not
+  take keeps the stored language and shows `Study_LanguageUnavailable` under the heading. Only
+  the target language changes: a language chosen and left empty is not in the profile's
+  languages and is offered under "Add a language" again once another is chosen.
+- **Offline.** The web app's database is the server's, so the switch has no offline case of its
+  own: a database that cannot be reached is a failed save. The MAUI apps save on the device,
+  as the Profile page did, and the profile syncs up with the next sync.
+- **The start view.** A learner with no resource of their own and no word keeps the welcome
+  ("Start Your Language Journey"). Otherwise, when the language being studied has no resource
+  of the learner's own (smart lists do not count), no skill and no word, the page shows "Start
+  studying German" and its description (`Dashboard_StartLanguageTitle`,
+  `Dashboard_StartLanguageDescription`) with Quick Start and Create Your Own; the switch is
+  above it whenever it is a menu, in both views.
+- **Quick Start** works in every language. Korean keeps the vetted pack
+  (`DashboardStarterPack`); any other language gets the AI starter list the native heads use
+  (`GetStarterVocabulary.scriban-txt`, through `LearningResourceRepository.GenerateStarterVocabularyAsync`),
+  each word once, tagged with the language. Either is saved with its words in one transaction,
+  and then "{language} Basics" is made when the learner has no skill in that language (the
+  skills of other languages do not count; before this, the web made it only for a learner with
+  no skills at all). A failed pack makes no skill, so the start view stays. An empty AI answer
+  (offline included) says `Dashboard_StarterCreateFailed` and saves nothing.
+  `Dashboard_StarterUnavailable` lost its reader and is removed.
+- **Profile.** No Target Language; Native Language is in Personal Information under Email. A
+  save sends the stored target language unchanged, and a save that did not take now says so
+  (`NativeProfile_SaveFailed`). `Profile_TargetLanguage` and `Profile_LanguageSettings` lost
+  their last reader and are removed. Onboarding still sets the first target language.
+
+**Automation IDs** (`data-testid`, and `id` on the controls): `study-language`,
+`study-language-menu`, `study-language-heading` (no menu), `study-language-option-<language>`,
+`study-language-add-<language>`, `study-language-error`; the start view `study-start`,
+`study-start-title`, `study-start-description`, `study-start-language`,
+`study-start-quick-start`; Profile `profile-native-language`.
+
+**Checks run.** `StudyLanguageSwitchTests` (the real page and repositories on SQLite with two
+learners): the switch's languages and "Add a language" per learner; a language's content by a
+resource of the learner's own, a skill or a word, smart lists and the other learner's content
+not counting; the menu with the current language checked and the learner's own language not
+offered; the plain heading and the busy menu; Korean to Spanish saving only the signed-in
+learner's target language and showing Spanish's start view; German added and left, offered
+again; a refused save keeping Korean with the message; a language not offered and no learner
+refused; the welcome for a learner with nothing; Quick Start in German with the AI's words and
+"German Basics" beside a Korean skill; an empty AI answer saving nothing; the Profile page.
+`DashboardStarterCreationTests` (the AI list for Spanish and French, the skill after the pack)
+and `LanguageQuizSettingsTests` (the quiz following the Study switch).
+
+In Chromium against an isolated stack (`scripts/session-stack.sh`, `seed languages`, the
+stand-in AI), with the stack's `UserProfile` read after each step: the menu opening with Korean
+checked and English not offered; Korean to Spanish set the server's target language to Spanish
+(Spanish has content, so its dashboard); German added set it to German and showed "Start
+studying German" with the switch in the view; back on Korean, German was under "Add a
+language" and not among the studied; the other test learner's language unchanged; Quick Start
+in German made "German Starter Pack" (one word: the stand-in's fixed reply) and "German
+Basics"; the Profile page without Target Language, a name save keeping the target language;
+the menu and Profile in Korean (언어 전환, 언어 추가); no console or page errors. Not run: the
+MAUI apps.
 
 ## Native heads: quiz and voice (step 3)
 
