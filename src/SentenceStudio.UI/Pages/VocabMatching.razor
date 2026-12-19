@@ -101,7 +101,7 @@ else
     [SupplyParameterFromQuery(Name = "FocusVocabularyIds")]
     public string? FocusVocabularyIdsParam { get; set; }
 
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private UserActivityRepository ActivityRepo { get; set; } = default!;
     [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;

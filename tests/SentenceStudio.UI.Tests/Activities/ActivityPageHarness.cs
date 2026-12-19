@@ -77,6 +77,7 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         services.AddTieredChatClients(configuration, "fixture-only");
         services.AddSingleton<AiService>();
         services.AddSingleton<LearningResourceRepository>();
+        services.AddSingleton<SentenceStudio.Data.Stores.ILearningResourceAppStore>(sp => sp.GetRequiredService<LearningResourceRepository>());
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<UserProfileRepository>();
         services.AddSingleton<SkillProfileRepository>();

@@ -229,7 +229,7 @@
     [SupplyParameterFromQuery(Name = "FocusVocabularyIds")]
     public string? FocusVocabularyIdsParam { get; set; }
 
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private ElevenLabsSpeechService SpeechService { get; set; } = default!;
     [Inject] private TranslationService TranslationSvc { get; set; } = default!;
     [Inject] private VocabularyLookupRepository LookupRepo { get; set; } = default!;

@@ -22,7 +22,7 @@ public class ClozureService
     private readonly ILogger<ClozureService> _logger;
     private AiService _aiService;
     private SkillProfileRepository _skillRepository;
-    private LearningResourceRepository _resourceRepository;
+    private SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
     private ISyncService? _syncService;
     private readonly IFileSystemService _fileSystem;
     private readonly IPreferencesService? _preferences;
@@ -36,7 +36,7 @@ public class ClozureService
         _logger = logger;
         _aiService = serviceProvider.GetRequiredService<AiService>();
         _skillRepository = serviceProvider.GetRequiredService<SkillProfileRepository>();
-        _resourceRepository = serviceProvider.GetRequiredService<LearningResourceRepository>();
+        _resourceRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
         _syncService = serviceProvider.GetService<ISyncService>();
         _fileSystem = serviceProvider.GetRequiredService<IFileSystemService>();
         _preferences = serviceProvider.GetService<IPreferencesService>();

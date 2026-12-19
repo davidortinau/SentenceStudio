@@ -844,6 +844,7 @@ public sealed class VocabQuizSentenceShortcutTests
         services.AddSingleton<AiService>();
         services.AddSingleton<TeacherService>();
         services.AddSingleton<LearningResourceRepository>();
+        services.AddSingleton<SentenceStudio.Data.Stores.ILearningResourceAppStore>(sp => sp.GetRequiredService<LearningResourceRepository>());
         services.AddSingleton<SkillProfileRepository>();
         // The store seam (IDeviceSliceStores.cs) the quiz validator and adapters take.
         services.AddSingleton<SentenceStudio.Data.Stores.ILearningResourceStore>(sp => sp.GetRequiredService<LearningResourceRepository>());

@@ -90,7 +90,7 @@ else
     public string? PlanItemId { get; set; }
 
     [Inject] private VideoWatchingService VideoSvc { get; set; } = default!;
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<VideoWatching> Logger { get; set; } = default!;

@@ -13,7 +13,7 @@ public class ShadowingService
 {
     private readonly AiService _aiService;
     private readonly ElevenLabsSpeechService _speechService;
-    private readonly LearningResourceRepository _resourceRepository;
+    private readonly SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
     private readonly SkillProfileRepository _skillRepository;
     private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _userProfileRepository;
     private readonly TranscriptSentenceExtractor _sentenceExtractor;
@@ -35,7 +35,7 @@ public class ShadowingService
     {
         _aiService = service.GetRequiredService<AiService>();
         _speechService = service.GetRequiredService<ElevenLabsSpeechService>();
-        _resourceRepository = service.GetRequiredService<LearningResourceRepository>();
+        _resourceRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
         _skillRepository = service.GetRequiredService<SkillProfileRepository>();
         _userProfileRepository = service.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
         _sentenceExtractor = service.GetRequiredService<TranscriptSentenceExtractor>();
