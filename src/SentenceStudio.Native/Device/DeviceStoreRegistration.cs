@@ -1,0 +1,28 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using SentenceStudio.Data.Stores;
+using SentenceStudio.DeviceData;
+using SentenceStudio.Native.Device.Stores;
+using SentenceStudio.Services.Plans;
+
+namespace SentenceStudio.Native.Device;
+
+public static class DeviceStoreRegistration
+{
+    /// <summary>
+    /// The device (plain SQL) implementations of the slice's four stores. The head registers
+    /// <see cref="DeviceDatabases"/>, <see cref="IUserScopeProvider"/> and <see cref="IPlanDateContext"/>.
+    /// </summary>
+    public static IServiceCollection AddDeviceSliceStores(this IServiceCollection services)
+    {
+        services.AddSingleton<DeviceUserProfileStore>();
+        services.AddSingleton<IUserProfileStore>(sp => sp.GetRequiredService<DeviceUserProfileStore>());
+        services.AddSingleton<ILearningResourceStore, DeviceLearningResourceStore>();
+        services.AddSingleton<ISkillProfileStore, DeviceSkillProfileStore>();
+        services.AddSingleton<IVocabularyProgressStore>(sp => new DeviceVocabularyProgressStore(
+            sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
+            () => sp.GetRequiredService<IPlanDateContext>(),
+            sp.GetRequiredService<ILogger<DeviceVocabularyProgressStore>>()));
+        return services;
+    }
+}
