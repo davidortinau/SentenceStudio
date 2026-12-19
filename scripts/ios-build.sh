@@ -110,6 +110,9 @@ for dll in "$APP"/SentenceStudio*.dll; do
 done
 if [ -z "$STALE" ] && [ "$COUNT" -gt 0 ]; then
   ok "$COUNT SentenceStudio assemblies are current"
+elif [ "$COUNT" -eq 0 ] && [ -x "$APP/SentenceStudio.Native.iOS" ] && [ "$APP/SentenceStudio.Native.iOS" -nt "$MARK" ]; then
+  # NativeAOT compiles every assembly into the executable, so the app has no .dll to check.
+  ok "NativeAOT executable written by this build"
 else
   fail "assemblies older than their project's output:$STALE"
 fi
