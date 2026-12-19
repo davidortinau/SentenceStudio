@@ -15,6 +15,8 @@ using SentenceStudio.Shared.Models;
 using SentenceStudio.Shared.Services;
 using Receipts = SentenceStudio.Native.Adapters.NativeQuizAttemptCommitterAdapter;
 
+using SentenceStudio.Native.Device.Plans;
+
 namespace SentenceStudio.Native.Device.Quiz;
 
 /// <summary>
@@ -315,7 +317,7 @@ public sealed class DeviceQuizAttemptCommitter(
                 adHoc, snapshot.FocusVocabularyIds, cancellationToken).ConfigureAwait(false);
             return new ApprovedPending(null, adHoc, directWord);
         }
-        var plan = await PlanOfItemAsync(connection, transaction, userId, date, snapshot.PlanItemId,
+        var plan = await DevicePlanRows.PlanOfItemAsync(connection, transaction, userId, date, snapshot.PlanItemId,
             cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Quiz scoring requires an owned plan for its local day.");
         // Only the one active row of the logical item can authorize a new attempt.
@@ -450,18 +452,6 @@ public sealed class DeviceQuizAttemptCommitter(
     }
 
     /// <summary>PlanLanguage.PlanOfItem: the owner's plan for the day in the item's language, newest first.</summary>
-    internal static Task<PlanRow?> PlanOfItemAsync(SqliteConnection connection, SqliteTransaction? transaction,
-        string userId, string date, string planItemId, CancellationToken cancellationToken) =>
-        connection.FirstOrDefaultAsync(transaction,
-            """
-            SELECT p."Id", p."FocusVocabularyFacts", p."NarrativeFacts" FROM "DailyPlan" p
-            WHERE p."UserProfileId" = @owner AND substr(p."Date", 1, 10) = @date
-              AND EXISTS (SELECT 1 FROM "DailyPlanCompletion" c
-                          WHERE c."UserProfileId" = @owner AND substr(c."Date", 1, 10) = @date
-                            AND c."PlanItemId" = @item AND c."Language" IS p."Language")
-            ORDER BY p."GeneratedAtUtc" DESC LIMIT 1
-            """, r => new PlanRow(r.Str("Id"), r.StrOrNull("FocusVocabularyFacts"), r.StrOrNull("NarrativeFacts")),
-            cancellationToken, ("@owner", userId), ("@date", date), ("@item", planItemId));
 
     private const string CardSelect =
         "SELECT \"Id\", \"PlanItemId\", \"ActivityType\", \"ResourceId\", \"SkillId\", \"IsCompleted\", "
@@ -501,7 +491,6 @@ public sealed class DeviceQuizAttemptCommitter(
             throw new InvalidOperationException("Quiz receipt requires a valid launch context and stable turn ID.");
     }
 
-    internal sealed record PlanRow(string Id, string? FocusVocabularyFacts, string? NarrativeFacts);
 
     private sealed record Card(string Id, string PlanItemId, string ActivityType, string? ResourceId,
         string? SkillId, bool IsCompleted, DateTime? CompletedAt);

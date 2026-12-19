@@ -90,4 +90,26 @@ public sealed class DeviceAdHocSessionTests
         var delete = Assert.Single(await db.OutboxAsync(Owner), q => q.Kind == SyncChangeKinds.RowDelete);
         Assert.Equal(SyncIds.DailyPlanCompletion(Owner, Today, untouched), delete.Row);
     }
+
+    [Fact]
+    public async Task The_owner_less_members_the_MAUI_timer_calls_act_for_the_signed_in_learner_only()
+    {
+        using var db = new DeviceTestDatabase();
+        await db.SeedLearnerAsync(Owner);
+        var progress = Progress(db);
+
+        var item = await progress.StartAdHocSessionAsync(PlanActivityType.Writing, null, null);
+        Assert.StartsWith("adhoc-", item);
+        await progress.UpdatePlanItemProgressAsync(item, 4);
+        var minutes = await db.QueryAsync(Owner, "SELECT \"MinutesSpent\" FROM \"DailyPlanCompletion\"", r => r.Int("MinutesSpent"));
+        Assert.Equal([4], minutes);
+        progress.InvalidateCachedPlan();
+
+        // Nobody signed in: nothing is written, and the start says so with an empty ID.
+        db.Scope.Owner = null;
+        Assert.Equal(string.Empty, await progress.StartAdHocSessionAsync(PlanActivityType.Reading, null, null));
+        await progress.UpdatePlanItemProgressAsync(item, 9);
+        db.Scope.Owner = Owner;
+        Assert.Equal([4], await db.QueryAsync(Owner, "SELECT \"MinutesSpent\" FROM \"DailyPlanCompletion\"", r => r.Int("MinutesSpent")));
+    }
 }

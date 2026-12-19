@@ -1,3 +1,4 @@
+using SentenceStudio.Native.Device.Plans;
 using System.Collections.Immutable;
 using System.Data;
 using System.Text.Json;
@@ -177,7 +178,7 @@ public sealed class DeviceQuizSentenceCommitter(
         var date = DeviceValues.Date(stored.PlanDate);
         if (!string.IsNullOrWhiteSpace(snapshot.PlanItemId))
         {
-            var plan = await DeviceQuizAttemptCommitter.PlanOfItemAsync(connection, transaction, owner, date,
+            var plan = await DevicePlanRows.PlanOfItemAsync(connection, transaction, owner, date,
                 snapshot.PlanItemId, cancellationToken).ConfigureAwait(false);
             var card = await DeviceQuizRows.SingleOrDefaultAsync(connection, transaction,
                 CardSelect + """

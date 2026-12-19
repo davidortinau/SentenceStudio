@@ -61,7 +61,7 @@ public sealed class DeviceProgressService(
         var date = DeviceValues.Date(Today());
         var database = await databases.ForOwnerAsync(owner, ct).ConfigureAwait(false);
         await using var connection = await database.OpenAsync(ct).ConfigureAwait(false);
-        var plan = await DeviceQuizAttemptCommitter.PlanOfItemAsync(connection, null, owner, date, item, ct)
+        var plan = await DevicePlanRows.PlanOfItemAsync(connection, null, owner, date, item, ct)
             .ConfigureAwait(false);
         if (plan is null)
         {
@@ -322,18 +322,40 @@ public sealed class DeviceProgressService(
         throw NotOnDevice(nameof(GetCachedPlanAsync));
     public Task ClearCachedPlanAsync(DateTime? date = null, CancellationToken ct = default) =>
         throw NotOnDevice(nameof(ClearCachedPlanAsync));
-    public void InvalidateCachedPlan(DateTime? date = null) =>
-        throw NotOnDevice(nameof(InvalidateCachedPlan));
+    // The device keeps no plan in memory: every read comes from the owner's database.
+    public void InvalidateCachedPlan(DateTime? date = null) { }
     public Task MarkPlanItemCompleteAsync(string planItemId, int minutesSpent, CancellationToken ct = default) =>
         throw NotOnDevice(nameof(MarkPlanItemCompleteAsync));
-    public Task UpdatePlanItemProgressAsync(string planItemId, int minutesSpent, CancellationToken ct = default) =>
-        throw NotOnDevice("UpdatePlanItemProgressAsync (active user)");
+
+    // The signed-in learner, for the members that take no owner (the MAUI activity timer's).
+    private string? ActiveOwner() =>
+        userScope.TryGetUserProfileId(out var active) ? Normalize(active) : null;
+
+    public async Task UpdatePlanItemProgressAsync(string planItemId, int minutesSpent, CancellationToken ct = default)
+    {
+        if (ActiveOwner() is not { } owner)
+        {
+            logger.LogWarning("Plan progress update with no signed-in learner: nothing written.");
+            return;
+        }
+        await UpdatePlanItemProgressAsync(owner, planItemId, minutesSpent, ct).ConfigureAwait(false);
+    }
+
     public Task<string> StartAdHocSessionAsync(PlanActivityType activityType, string? resourceId, string? skillId,
         int estimatedMinutes = 10, CancellationToken ct = default) =>
-        throw NotOnDevice(nameof(StartAdHocSessionAsync));
-    public Task<string> StartAdHocSessionAsync(PlanActivityType activityType, string? resourceId, string? skillId,
-        IReadOnlyCollection<string>? vocabularyWordIds, int estimatedMinutes = 10, CancellationToken ct = default) =>
-        throw NotOnDevice(nameof(StartAdHocSessionAsync));
+        StartAdHocSessionAsync(activityType, resourceId, skillId, vocabularyWordIds: null, estimatedMinutes, ct);
+
+    public async Task<string> StartAdHocSessionAsync(PlanActivityType activityType, string? resourceId, string? skillId,
+        IReadOnlyCollection<string>? vocabularyWordIds, int estimatedMinutes = 10, CancellationToken ct = default)
+    {
+        if (ActiveOwner() is not { } owner)
+        {
+            logger.LogWarning("Choose My Own start with no signed-in learner: nothing written.");
+            return string.Empty;
+        }
+        return await StartAdHocSessionAsync(owner, activityType, resourceId, skillId, vocabularyWordIds,
+            estimatedMinutes, ct).ConfigureAwait(false);
+    }
     public Task<List<ActivityLogWeek>> GetActivityLogAsync(DateTime fromUtc, DateTime toUtc,
         ActivityCategory? filter = null, CancellationToken ct = default) =>
         throw NotOnDevice(nameof(GetActivityLogAsync));

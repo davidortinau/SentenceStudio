@@ -185,4 +185,20 @@ internal static class DevicePlanRows
             || !string.Equals(rowOwner, owner, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("A plan row is written only for its own owner.");
     }
+
+    /// <summary>The owner's plan for <paramref name="date"/> that holds <paramref name="planItemId"/>.</summary>
+    internal static Task<PlanRow?> PlanOfItemAsync(SqliteConnection connection, SqliteTransaction? transaction,
+        string userId, string date, string planItemId, CancellationToken cancellationToken) =>
+        connection.FirstOrDefaultAsync(transaction,
+            """
+            SELECT p."Id", p."FocusVocabularyFacts", p."NarrativeFacts" FROM "DailyPlan" p
+            WHERE p."UserProfileId" = @owner AND substr(p."Date", 1, 10) = @date
+              AND EXISTS (SELECT 1 FROM "DailyPlanCompletion" c
+                          WHERE c."UserProfileId" = @owner AND substr(c."Date", 1, 10) = @date
+                            AND c."PlanItemId" = @item AND c."Language" IS p."Language")
+            ORDER BY p."GeneratedAtUtc" DESC LIMIT 1
+            """, r => new PlanRow(r.Str("Id"), r.StrOrNull("FocusVocabularyFacts"), r.StrOrNull("NarrativeFacts")),
+            cancellationToken, ("@owner", userId), ("@date", date), ("@item", planItemId));
+
+    internal sealed record PlanRow(string Id, string? FocusVocabularyFacts, string? NarrativeFacts);
 }
