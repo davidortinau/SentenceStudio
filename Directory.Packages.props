@@ -21,8 +21,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
-    <!-- 10.0.11 is the first that asks for Microsoft.OpenApi 2.7.5, the first 2.x without
-         GHSA-v5pm-xwqc-g5wc (high; issue 653). 10.0.1 through 10.0.10 ask for 2.0.0. -->
+    <!-- 11.0.1 asks for Microsoft.OpenApi 3.11.0 or later; the 2.x line before 2.7.5 has
+         GHSA-v5pm-xwqc-g5wc (high; issue 653). -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
 
     <!-- Entity Framework Core -->
