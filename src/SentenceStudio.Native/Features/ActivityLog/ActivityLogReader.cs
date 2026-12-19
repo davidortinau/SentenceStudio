@@ -1,7 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using SentenceStudio.Data;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 
@@ -31,48 +29,23 @@ internal sealed class ActivityLogReader(
         // The source requests eight weeks initially, then four more per tap.
         var fromDate = toUtc.AddDays(-weeksLoaded * 7).Date;
         var toDate = toUtc.Date;
-        using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var completions = await db.DailyPlanCompletions.AsNoTracking()
-            .Where(row => row.UserProfileId == userId
-                && row.Date >= fromDate && row.Date <= toDate)
-            .OrderBy(row => row.Date)
-            .ThenBy(row => row.CreatedAt)
-            .ThenBy(row => row.Id)
-            .ToListAsync(cancellationToken);
-
         var eligibleTypes = filter is { } category
             ? KnownActivityTypes.Where(name =>
                 ActivityCategoryMapper.Categorize(
                     Enum.Parse<PlanActivityType>(name)) == category).ToArray()
             : KnownActivityTypes;
-        var hasMore = await db.DailyPlanCompletions.AsNoTracking()
-            .AnyAsync(row => row.UserProfileId == userId
-                && row.Date < fromDate
-                && eligibleTypes.Contains(row.ActivityType), cancellationToken);
+        using var scope = scopes.CreateScope();
+        // The device build registers its own source; every other build reads through EF.
+        var source = scope.ServiceProvider.GetService<IActivityLogSource>()
+            ?? new EfActivityLogSource(scope.ServiceProvider);
+        var read = await source.ReadAsync(
+            userId, fromDate, toDate, eligibleTypes, cancellationToken);
+        var completions = read.Completions;
+        var hasMore = read.HasMore;
         if (completions.Count == 0)
             return new([], hasMore);
-
-        var resourceIds = completions
-            .Where(row => !string.IsNullOrWhiteSpace(row.ResourceId))
-            .Select(row => row.ResourceId!).Distinct(StringComparer.Ordinal)
-            .ToArray();
-        var skillIds = completions
-            .Where(row => !string.IsNullOrWhiteSpace(row.SkillId))
-            .Select(row => row.SkillId!).Distinct(StringComparer.Ordinal)
-            .ToArray();
-        var resourceNames = await db.LearningResources.AsNoTracking()
-            .Where(resource => resource.UserProfileId == userId
-                && resourceIds.Contains(resource.Id))
-            .ToDictionaryAsync(resource => resource.Id,
-                resource => resource.Title, cancellationToken);
-        // The source uses SkillProfileRepository.ListAsync's default, which
-        // excludes archived skills even when an older completion is retained.
-        var skillNames = await db.SkillProfiles.AsNoTracking()
-            .Where(skill => skill.UserProfileId == userId && !skill.IsArchived
-                && skillIds.Contains(skill.Id))
-            .ToDictionaryAsync(skill => skill.Id,
-                skill => skill.Title, cancellationToken);
+        var resourceNames = read.ResourceNames;
+        var skillNames = read.SkillNames;
 
         var days = new Dictionary<DateTime, ActivityLogDay>();
         foreach (var dayRows in completions.GroupBy(row => row.Date.Date))

@@ -46,7 +46,7 @@ internal sealed class ProfileCoordinator : IDisposable
     private const int MaxNameLength = 200;
 
     private readonly object _gate = new();
-    private readonly UserProfileRepository _repository;
+    private readonly SentenceStudio.Data.Stores.IUserProfileWriteStore _repository;
     private readonly DeviceUserScopeProvider _userScope;
     private readonly INativeProfileRemoteStore _remote;
     private readonly DeviceStudySettings _studySettings;
@@ -67,7 +67,7 @@ internal sealed class ProfileCoordinator : IDisposable
     private Task<bool>? _inflightSave;
 
     internal ProfileCoordinator(
-        UserProfileRepository repository, DeviceUserScopeProvider userScope,
+        SentenceStudio.Data.Stores.IUserProfileWriteStore repository, DeviceUserScopeProvider userScope,
         ILogger<ProfileCoordinator> logger, DeviceStudySettings studySettings,
         INativeProfileRemoteStore? remote = null)
     {

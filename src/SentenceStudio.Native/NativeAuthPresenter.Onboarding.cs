@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
@@ -42,9 +43,8 @@ public sealed partial class NativeAuthPresenter
                 return new(NativeOnboardingOutcome.Blocked,
                     NativeText.InvalidCredentials);
 
-            // Onboarding still saves through EF; the device data layer has no profile write yet.
-            var writes = profileWrites ?? profiles as UserProfileRepository
-                ?? throw new NotSupportedException("Saving the onboarding profile is not on the device data layer yet.");
+            var writes = profileWrites ?? profiles as SentenceStudio.Data.Stores.IUserProfileWriteStore
+                ?? throw new NotSupportedException("The profile store has no onboarding write.");
             var changed = await writes.SaveOnboardingProfileForOwnerAsync(
                 owner, draft.Name, draft.NativeLanguage, draft.TargetLanguage,
                 draft.PreferredSessionMinutes, draft.TargetCefrLevel, auth.UserName,
@@ -226,7 +226,7 @@ public sealed partial class NativeAuthPresenter
             && scope.TryGetUserProfileId(out var active)
             && string.Equals(active, scopedOwner, StringComparison.Ordinal)
             && string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 scopedOwner, StringComparison.Ordinal))
         {
             owner = scopedOwner;

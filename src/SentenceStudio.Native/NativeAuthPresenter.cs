@@ -19,14 +19,14 @@ public sealed partial class NativeAuthPresenter(
     INativeSyncReadiness sync,
     NativePendingWrites pendingWrites,
     NativeResourcePresenter resources,
-    SkillProfileRepository skills,
+    SentenceStudio.Data.Stores.ISkillProfileEditStore skills,
     ILogger<NativeAuthPresenter> logger,
     INativeProfileRemoteStore? profileRemote = null,
     Adapters.NativeOwnerStores? ownerStores = null,
     INativeOnboardingNames? onboardingNames = null,
     Adapters.NativeServerReachability? reachability = null,
     DeviceStudySettings? studySettings = null,
-    UserProfileRepository? profileWrites = null)
+    SentenceStudio.Data.Stores.IUserProfileWriteStore? profileWrites = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _trustedOwnerId;
@@ -40,7 +40,7 @@ public sealed partial class NativeAuthPresenter(
         _state is { UserId: { } owner }
         && (!string.Equals(_trustedOwnerId, owner, StringComparison.Ordinal)
             || !auth.IsSignedIn
-            || preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) != owner
+            || preferences.Get(ActiveProfile.PreferenceKey, string.Empty) != owner
             || (_state.Phase == NativePhase.Ready
                 ? _published is not { } published
                   || published.PublishedOwner != owner
@@ -141,7 +141,7 @@ public sealed partial class NativeAuthPresenter(
                 && rememberMe && _published is { } published
                 && scope.IsCurrent(published)
                 && preferences.Get(
-                    UserProfileRepository.ActiveProfileIdKey, string.Empty) == signedInOwner)
+                    ActiveProfile.PreferenceKey, string.Empty) == signedInOwner)
             {
                 preferences.Set("remember_me", true);
                 preferences.Set("remember_email", email.Trim());
@@ -233,12 +233,12 @@ public sealed partial class NativeAuthPresenter(
             if (_trustedOwnerId is not { } owner)
             {
                 if (auth.IsSignedIn || !string.IsNullOrWhiteSpace(
-                        preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty)))
+                        preferences.Get(ActiveProfile.PreferenceKey, string.Empty)))
                     return RefuseChangedOwner();
                 return SetState(new(NativePhase.Ready, NativeDestination.SignIn));
             }
             if (!string.Equals(
-                    preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                    preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                     owner, StringComparison.Ordinal)
                 || _published is { } published && !scope.IsCurrent(published)
                 || _transition is { } transition && !scope.IsCurrent(transition))
@@ -269,7 +269,7 @@ public sealed partial class NativeAuthPresenter(
             || !scope.IsCurrent(transition)
             || !string.Equals(
                 owner,
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 StringComparison.Ordinal))
         {
             logger.LogWarning("Native sign-in refused an absent or mismatched token owner.");
@@ -403,7 +403,7 @@ public sealed partial class NativeAuthPresenter(
             preferences.Set("is_onboarded", true);
         if (!scope.IsCurrent(published)
             || preferences.Get(
-                UserProfileRepository.ActiveProfileIdKey, string.Empty) != owner)
+                ActiveProfile.PreferenceKey, string.Empty) != owner)
             return RefuseChangedOwner();
         if (outcome == NativeSyncOutcome.Confirmed)
             pendingWrites.MarkConfirmedIfUnchanged(owner, syncRevision);
@@ -440,7 +440,7 @@ public sealed partial class NativeAuthPresenter(
                 && scope.IsCurrent(published)))
         && auth.IsSignedIn
         && string.Equals(
-            preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
             userId,
             StringComparison.Ordinal);
 
@@ -466,7 +466,7 @@ public sealed partial class NativeAuthPresenter(
             || scopedOwner != owner
             || !auth.IsSignedIn
             || preferences.Get(
-                UserProfileRepository.ActiveProfileIdKey, string.Empty) != owner)
+                ActiveProfile.PreferenceKey, string.Empty) != owner)
             return false;
 
         var token = await auth.GetAccessTokenAsync([]);
@@ -474,7 +474,7 @@ public sealed partial class NativeAuthPresenter(
         return auth.IsSignedIn && ParseOwnerClaim(token) == owner
             && scope.IsCurrent(published)
             && preferences.Get(
-                UserProfileRepository.ActiveProfileIdKey, string.Empty) == owner;
+                ActiveProfile.PreferenceKey, string.Empty) == owner;
     }
 
     private bool BeginAuthentication()

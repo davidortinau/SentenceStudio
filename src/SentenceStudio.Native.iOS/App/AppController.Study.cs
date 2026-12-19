@@ -92,7 +92,7 @@ internal sealed partial class AppController
                     DashboardStarterErrorKey = "Dashboard_StarterCreateFailed";
                     return;
                 }
-                var profile = await _services.Provider.GetRequiredService<UserProfileRepository>()
+                var profile = await _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>()
                     .GetByIdAsync(owner, _lifetime.Token);
                 if (profile is null)
                 {

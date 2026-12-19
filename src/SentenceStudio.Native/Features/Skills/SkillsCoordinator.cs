@@ -34,7 +34,7 @@ internal sealed record SkillProfileFormState(
 
 internal sealed class SkillsCoordinator : IDisposable
 {
-    private readonly SkillProfileRepository _repository;
+    private readonly SentenceStudio.Data.Stores.ISkillProfileEditStore _repository;
     private readonly DeviceUserScopeProvider _userScope;
     private readonly ILogger<SkillsCoordinator> _logger;
     private string? _owner;
@@ -69,7 +69,7 @@ internal sealed class SkillsCoordinator : IDisposable
     private string _loadedDescription = string.Empty;
 
     internal SkillsCoordinator(
-        SkillProfileRepository repository,
+        SentenceStudio.Data.Stores.ISkillProfileEditStore repository,
         DeviceUserScopeProvider userScope,
         ILogger<SkillsCoordinator> logger)
     {

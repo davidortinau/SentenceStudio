@@ -278,7 +278,7 @@ internal sealed partial class AppController
         Run(async () =>
         {
             using var profile = new ProfileCoordinator(
-                _services.Provider.GetRequiredService<UserProfileRepository>(), scope,
+                _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>(), scope,
                 _services.Provider.GetRequiredService<ILogger<ProfileCoordinator>>(),
                 _services.Provider.GetRequiredService<DeviceStudySettings>(),
                 _services.Provider.GetRequiredService<INativeProfileRemoteStore>());

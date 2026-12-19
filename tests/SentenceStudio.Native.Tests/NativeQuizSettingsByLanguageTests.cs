@@ -861,6 +861,8 @@ public sealed class NativeQuizSettingsByLanguageTests
             services.AddSingleton<VocabularyQuizPreferences>();
             services.AddSingleton<DeviceStudySettings>();
             services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileStore>(sp => sp.GetRequiredService<SentenceStudio.Data.UserProfileRepository>());
+            services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileWriteStore>(sp => sp.GetRequiredService<SentenceStudio.Data.UserProfileRepository>());
+            services.TryAddSingleton<SentenceStudio.Data.Stores.ISkillProfileEditStore>(sp => sp.GetRequiredService<SentenceStudio.Data.SkillProfileRepository>());
             services.AddSingleton<NativeQuizSettings>();
             _services = services.BuildServiceProvider();
         }

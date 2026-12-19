@@ -44,7 +44,7 @@ internal sealed partial class AppController
         }
         if (_onboardingOwner == owner)
             return;
-        var profile = await _services.Provider.GetRequiredService<UserProfileRepository>()
+        var profile = await _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>()
             .GetByIdAsync(owner, _lifetime.Token);
         if (_auth?.State is not
             {
