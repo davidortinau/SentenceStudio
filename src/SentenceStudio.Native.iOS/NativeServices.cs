@@ -176,6 +176,12 @@ public sealed class NativeServices : IDisposable
         services.AddDeviceStudyStores();
         services.AddDevicePlanStores();
         services.AddDeviceQuizStores();
+        services.AddDeviceAnswerStores();
+        // Phase 2 batches (docs/nativeaot-phase2-plan.md), one registration file each.
+        services.AddDeviceProfileStores();
+        services.AddDeviceLibraryStores();
+        services.AddDeviceActivityStores();
+        services.AddDeviceActivityTableStores();
         if (endpoint is not null)
             services.AddDeviceSync(deviceRoot, endpoint);
 #else
