@@ -2894,12 +2894,12 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         if (!hasTable)
             return;
         var now = DateTime.UtcNow;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             UPDATE "SyncWordMerge" SET "KeeperId" = {keeperWordId}
             WHERE "OwnerId" = {userId} AND "KeeperId" = ANY({removedWordIds.ToArray()})
             """, ct);
         foreach (var removed in removedWordIds)
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO "SyncWordMerge" ("MergedId", "KeeperId", "OwnerId", "MergedAt")
                 VALUES ({removed}, {keeperWordId}, {userId}, {now})
                 ON CONFLICT ("MergedId") DO UPDATE SET "KeeperId" = excluded."KeeperId", "MergedAt" = excluded."MergedAt"
