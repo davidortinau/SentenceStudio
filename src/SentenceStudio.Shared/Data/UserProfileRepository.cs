@@ -14,7 +14,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     private readonly TimeProvider _clock;
 
     /// <summary>Preference key storing the active profile's ID (set during login).</summary>
-    public const string ActiveProfileIdKey = "active_profile_id";
+    public const string ActiveProfileIdKey = SentenceStudio.Services.ActiveProfile.PreferenceKey;
 
     public UserProfileRepository(IServiceProvider serviceProvider, ILogger<UserProfileRepository> logger)
     {

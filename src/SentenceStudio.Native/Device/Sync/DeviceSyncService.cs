@@ -84,7 +84,7 @@ public sealed class DeviceSyncService(
         auth.IsSignedIn
         && scope.TryGetLeasedReadinessOwner(out var current)
         && string.Equals(current, owner, StringComparison.Ordinal)
-        && string.Equals(preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+        && string.Equals(preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
             owner, StringComparison.Ordinal);
 
     /// <summary>One ID per install; the server records it with each change this device sends.</summary>

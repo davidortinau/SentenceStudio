@@ -175,12 +175,9 @@ internal static class DeviceQuizRows
             .ConfigureAwait(false);
     }
 
-    // ApplicationDbContext.StageOf, which lives on the EF context. A new row is New before.
-    internal static VocabularyStage StageOf(LearningMode mode, VocabularyProgress? p) => p is null
-        ? VocabularyStage.New :
-        VocabularyKnownRule.IsKnown(mode, p.VerificationState, p.MasteryScore, p.ProductionInStreak, p.TotalAttempts)
-            ? VocabularyStage.Known
-            : p.TotalAttempts > 0 ? VocabularyStage.Learning : VocabularyStage.New;
+    // A new row is New before.
+    internal static VocabularyStage StageOf(LearningMode mode, VocabularyProgress? p) =>
+        VocabularyKnownRule.StageOf(mode, p);
 
     internal static Task<int> MarkProvisionalAsync(SqliteConnection connection, SqliteTransaction transaction,
         string table, string id, CancellationToken cancellationToken) =>

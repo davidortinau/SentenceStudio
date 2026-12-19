@@ -562,7 +562,7 @@ public class VocabularyProgressService : IVocabularyProgressService
     /// <summary>
     /// Helper method to calculate difficulty weight for legacy calls
     /// </summary>
-    private float CalculateLegacyDifficultyWeight(InputMode inputMode)
+    public static float CalculateLegacyDifficultyWeight(InputMode inputMode)
     {
         return inputMode switch
         {
@@ -596,8 +596,44 @@ public class VocabularyProgressService : IVocabularyProgressService
         float difficultyWeight,
         float? penaltyOverride = null)
     {
+        var results = new List<VocabScoringResult>();
+        foreach (var (matched, attempt, vocabItem) in MatchGradedVocabulary(vocabularyAnalysis, userVocabulary,
+                     userId, activity, difficultyWeight, penaltyOverride))
+        {
+            var updatedProgress = await RecordAttemptAsync(attempt);
+
+            results.Add(new VocabScoringResult
+            {
+                Word = matched,
+                UpdatedProgress = updatedProgress,
+                WasCorrect = vocabItem.UsageCorrect,
+                UsedForm = vocabItem.UsedForm,
+                UsageExplanation = vocabItem.UsageExplanation
+            });
+        }
+
+        _logger.LogInformation("ExtractAndScoreVocabulary: {Activity} scored {Count} words for user {UserId}",
+            activity, results.Count, userId);
+
+        return results;
+    }
+
+    /// <summary>
+    /// The words of an AI grading response that are in the learner's vocabulary, each with the
+    /// attempt that scores it, in the response's order. Every client's progress service scores
+    /// exactly these.
+    /// </summary>
+    public static List<(VocabularyWord Word, VocabularyAttempt Attempt, VocabularyAnalysis Analysis)> MatchGradedVocabulary(
+        List<VocabularyAnalysis>? vocabularyAnalysis,
+        List<VocabularyWord> userVocabulary,
+        string userId,
+        string activity,
+        float difficultyWeight,
+        float? penaltyOverride)
+    {
+        var matches = new List<(VocabularyWord, VocabularyAttempt, VocabularyAnalysis)>();
         if (vocabularyAnalysis == null || !vocabularyAnalysis.Any())
-            return new List<VocabScoringResult>();
+            return matches;
 
         // Deduplicate by DictionaryForm — first occurrence wins. A form is compared without
         // the white space around it, so the same form given twice, once with a trailing
@@ -606,8 +642,6 @@ public class VocabularyProgressService : IVocabularyProgressService
             .Where(v => !string.IsNullOrWhiteSpace(v.DictionaryForm))
             .DistinctBy(v => v.DictionaryForm.Trim())
             .ToList();
-
-        var results = new List<VocabScoringResult>();
 
         foreach (var vocabItem in deduplicated)
         {
@@ -625,7 +659,7 @@ public class VocabularyProgressService : IVocabularyProgressService
             if (matched == null)
                 continue;
 
-            var attempt = new VocabularyAttempt
+            matches.Add((matched, new VocabularyAttempt
             {
                 VocabularyWordId = matched.Id,
                 UserId = userId,
@@ -637,24 +671,9 @@ public class VocabularyProgressService : IVocabularyProgressService
                 ContextType = "Application",
                 UserInput = vocabItem.UsedForm ?? dictionaryForm,
                 ExpectedAnswer = dictionaryForm
-            };
-
-            var updatedProgress = await RecordAttemptAsync(attempt);
-
-            results.Add(new VocabScoringResult
-            {
-                Word = matched,
-                UpdatedProgress = updatedProgress,
-                WasCorrect = vocabItem.UsageCorrect,
-                UsedForm = vocabItem.UsedForm,
-                UsageExplanation = vocabItem.UsageExplanation
-            });
+            }, vocabItem));
         }
-
-        _logger.LogInformation("ExtractAndScoreVocabulary: {Activity} scored {Count} words for user {UserId}",
-            activity, results.Count, userId);
-
-        return results;
+        return matches;
     }
 
     /// <summary>
