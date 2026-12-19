@@ -331,7 +331,7 @@ else
     [Parameter] public string Id { get; set; } = "";
 
     [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private AiService AiSvc { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;

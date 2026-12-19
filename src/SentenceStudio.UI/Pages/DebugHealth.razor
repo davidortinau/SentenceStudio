@@ -116,7 +116,7 @@ else
 
     [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
     [Inject] private IPreferencesService Preferences { get; set; } = default!;
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Services.IAuthService AuthService { get; set; } = default!;
     [Inject] private ILogger<DebugHealth> Logger { get; set; } = default!;
     [Inject] private IHttpClientFactory HttpClientFactory { get; set; } = default!;

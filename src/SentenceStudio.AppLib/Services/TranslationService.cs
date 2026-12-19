@@ -51,7 +51,7 @@ namespace SentenceStudio.Services
             var watch = new Stopwatch();
             watch.Start();
 
-            var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+            var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
             var userProfile = await userProfileRepo.GetAsync();
             string nativeLanguage = userProfile?.NativeLanguage ?? "English";
             string targetLanguage = userProfile?.TargetLanguage ?? "Korean";

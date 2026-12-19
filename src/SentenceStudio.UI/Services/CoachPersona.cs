@@ -247,7 +247,7 @@ public interface ICoachPersonaLanguageSource
 /// The shipped source: the signed-in learner's profile.
 /// </summary>
 public sealed class UserProfileCoachPersonaLanguageSource(
-    SentenceStudio.Data.UserProfileRepository profiles) : ICoachPersonaLanguageSource
+    SentenceStudio.Data.Stores.IUserProfileAppStore profiles) : ICoachPersonaLanguageSource
 {
     public async Task<string?> GetStudyLanguageAsync(CancellationToken cancellationToken = default)
     {

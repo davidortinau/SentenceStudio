@@ -40,7 +40,7 @@ namespace SentenceStudio.Services
             var watch = new Stopwatch();
             watch.Start();
 
-            var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+            var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
             var userProfile = await userProfileRepo.GetAsync();
             var resource = await _resourceRepo.GetResourceAsync(resourceId, userProfile?.Id);
             if (resource is null || resource.Vocabulary is null)

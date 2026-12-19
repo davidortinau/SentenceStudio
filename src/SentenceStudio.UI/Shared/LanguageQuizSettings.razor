@@ -6,7 +6,7 @@
 @using SentenceStudio.Contracts.Profiles
 @implements IDisposable
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
-@inject UserProfileRepository ProfileRepo
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
 @inject LearnerDeviceSettings DeviceSettings
 @inject ToastService Toast
 @inject ILogger<LanguageQuizSettings> Logger

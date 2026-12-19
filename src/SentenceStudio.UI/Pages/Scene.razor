@@ -228,7 +228,7 @@ else
 
     [Inject] private SceneImageService SceneSvc { get; set; } = default!;
     [Inject] private TeacherService TeacherSvc { get; set; } = default!;
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private UserActivityRepository ActivityRepo { get; set; } = default!;
     [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
     [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;

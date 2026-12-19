@@ -15,7 +15,7 @@ public class ShadowingService
     private readonly ElevenLabsSpeechService _speechService;
     private readonly LearningResourceRepository _resourceRepository;
     private readonly SkillProfileRepository _skillRepository;
-    private readonly UserProfileRepository _userProfileRepository;
+    private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _userProfileRepository;
     private readonly TranscriptSentenceExtractor _sentenceExtractor;
     private readonly IFileSystemService _fileSystem;
     private readonly ILogger<ShadowingService> _logger;
@@ -37,7 +37,7 @@ public class ShadowingService
         _speechService = service.GetRequiredService<ElevenLabsSpeechService>();
         _resourceRepository = service.GetRequiredService<LearningResourceRepository>();
         _skillRepository = service.GetRequiredService<SkillProfileRepository>();
-        _userProfileRepository = service.GetRequiredService<UserProfileRepository>();
+        _userProfileRepository = service.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
         _sentenceExtractor = service.GetRequiredService<TranscriptSentenceExtractor>();
         _fileSystem = service.GetRequiredService<IFileSystemService>();
         _logger = service.GetRequiredService<ILogger<ShadowingService>>();

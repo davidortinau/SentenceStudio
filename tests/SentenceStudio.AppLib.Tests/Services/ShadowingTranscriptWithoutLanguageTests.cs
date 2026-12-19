@@ -62,6 +62,7 @@ public sealed class ShadowingTranscriptWithoutLanguageTests : IDisposable
         services.AddSingleton<SkillProfileRepository>();
         services.AddSingleton<UserProfileRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         services.AddSingleton<VocabularyLearningContextRepository>();
         services.AddSingleton<VocabularyProgressService>();
         services.AddSingleton<TranscriptSentenceExtractor>();

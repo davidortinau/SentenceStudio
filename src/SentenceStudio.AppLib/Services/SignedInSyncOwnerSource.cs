@@ -57,7 +57,7 @@ public sealed class SignedInSyncOwnerSource(IAuthService auth, IPreferencesServi
         var owner = JwtOwnerClaim.Parse(token);
         if (owner is null || !Guid.TryParse(owner, out var id) || id == Guid.Empty
             || !auth.IsSignedIn
-            || !string.Equals(preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            || !string.Equals(preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal))
             return null;
         return new SyncOwnerCredentials(owner, token!);

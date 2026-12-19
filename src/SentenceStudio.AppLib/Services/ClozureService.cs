@@ -258,7 +258,7 @@ public class ClozureService
         }
 
         // Get user profile for target language
-        var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+        var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
         var userProfile = await userProfileRepo.GetAsync();
         string targetLanguage = userProfile?.TargetLanguage ?? "Korean";
 
@@ -294,7 +294,7 @@ public class ClozureService
         }
 
         // Get user's native language and use provided target language or fall back to user profile
-        var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+        var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
         var userProfile = await userProfileRepo.GetAsync();
         string nativeLanguage = userProfile?.NativeLanguage ?? "English";
         targetLanguage = targetLanguage ?? userProfile?.TargetLanguage ?? "Korean";

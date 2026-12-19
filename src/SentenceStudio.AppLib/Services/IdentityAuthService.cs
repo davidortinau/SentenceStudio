@@ -27,7 +27,7 @@ public sealed partial class IdentityAuthService : IAuthService
     private readonly IPreferencesService _preferences;
     private readonly ILogger<IdentityAuthService> _logger;
     private readonly ISyncService? _syncService;
-    private readonly UserProfileRepository? _userProfileRepo;
+    private readonly SentenceStudio.Data.Stores.IUserProfileAppStore? _userProfileRepo;
 
     /// <summary>
     /// Present only on heads whose keychain service name is shared with other applications
@@ -63,7 +63,7 @@ public sealed partial class IdentityAuthService : IAuthService
         IPreferencesService preferences,
         ILogger<IdentityAuthService> logger,
         ISyncService? syncService = null,
-        UserProfileRepository? userProfileRepo = null,
+        SentenceStudio.Data.Stores.IUserProfileAppStore? userProfileRepo = null,
         SentenceStudio.Abstractions.Keychain.LegacyCredentialAdoption? legacyAdoption = null)
     {
         _http = httpClientFactory.CreateClient("AuthClient");
@@ -984,7 +984,7 @@ public sealed partial class IdentityAuthService : IAuthService
     {
         if (_userProfileRepo is null)
         {
-            _logger.LogDebug("ApplyLocaleFromActiveProfileAsync: UserProfileRepository not available, skipping locale application.");
+            _logger.LogDebug("ApplyLocaleFromActiveProfileAsync: SentenceStudio.Data.Stores.IUserProfileAppStore not available, skipping locale application.");
             return;
         }
 

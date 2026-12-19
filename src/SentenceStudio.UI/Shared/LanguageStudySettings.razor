@@ -5,7 +5,7 @@
 @using System.Globalization
 @using SentenceStudio.Contracts.Profiles
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
-@inject UserProfileRepository ProfileRepo
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject DisplayCultureApplier Culture
 @inject LearnerDeviceSettings DeviceSettings
@@ -203,7 +203,7 @@
     // The languages the app has voice lists for.
     private static readonly string[] VoiceLanguages = ["Korean", "English", "French", "German", "Spanish"];
 
-    private string Owner => Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+    private string Owner => Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
 
     private bool ShowPicker => overview is { Languages.Count: > 1 };
 

@@ -753,7 +753,7 @@ else
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.IProgressService PlanProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
-    [Inject] private UserProfileRepository UserProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore UserProfileRepo { get; set; } = default!;
     [Inject] private IActivitySessionService SessionService { get; set; } = default!;
     [Inject] private VocabularyLearningContextRepository LearningContexts { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Plans.IPlanDateContext PlanDateContext { get; set; } = default!;
@@ -1709,7 +1709,7 @@ else
         if (string.IsNullOrWhiteSpace(expectedUserId))
             return false;
 
-        var currentUserId = Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+        var currentUserId = Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
         return string.Equals(currentUserId, expectedUserId, StringComparison.Ordinal);
     }
 

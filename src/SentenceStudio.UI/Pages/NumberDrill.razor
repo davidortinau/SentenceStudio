@@ -8,7 +8,7 @@
 @inject IServiceProvider CoachScreenServices
 @inject NumberSessionService SessionService
 @inject ApplicationDbContext Db
-@inject UserProfileRepository ProfileRepo
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject NavigationManager NavManager
 @inject IJSRuntime JS
@@ -761,7 +761,7 @@
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
     
     private string ActiveOwnerId() =>
-        Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) ?? string.Empty;
+        Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty) ?? string.Empty;
 
     /// <summary>The page's learner, when it is still the active profile.</summary>
     private bool TryOwner(out string userId)

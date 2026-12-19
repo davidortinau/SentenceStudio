@@ -19,7 +19,7 @@ public sealed class LearnerDeviceSettings(
     DeviceStudySettings settings, IPreferencesService preferences, ILogger<LearnerDeviceSettings> logger)
 {
     /// <summary>The signed-in learner; empty when there is none.</summary>
-    public string Owner => preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+    public string Owner => preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
 
     /// <summary>
     /// Copies the learner's rows onto the preferences. False, logged and with the preferences

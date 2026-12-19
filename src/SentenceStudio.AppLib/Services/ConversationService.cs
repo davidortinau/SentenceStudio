@@ -53,7 +53,7 @@ namespace SentenceStudio.Services
             // Get target language if not provided
             if (string.IsNullOrEmpty(targetLanguage))
             {
-                var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                 var userProfile = await userProfileRepo.GetAsync();
                 targetLanguage = userProfile?.TargetLanguage ?? "Korean";
             }
@@ -99,7 +99,7 @@ namespace SentenceStudio.Services
                 // Get target language if not provided
                 if (string.IsNullOrEmpty(targetLanguage))
                 {
-                    var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                    var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                     var userProfile = await userProfileRepo.GetAsync();
                     targetLanguage = userProfile?.TargetLanguage ?? "Korean";
                 }
@@ -161,7 +161,7 @@ namespace SentenceStudio.Services
                 // Get target language if not provided
                 if (string.IsNullOrEmpty(targetLanguage))
                 {
-                    var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                    var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                     var userProfile = await userProfileRepo.GetAsync();
                     targetLanguage = userProfile?.TargetLanguage ?? "Korean";
                 }

@@ -3,7 +3,7 @@
 @implements IDisposable
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject SentenceStudio.WebUI.Services.CoachPersona Persona
-@inject UserProfileRepository ProfileRepo
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
 @inject ToastService Toast
 @inject IJSRuntime JS
 @inject IAppState AppState

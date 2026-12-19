@@ -99,7 +99,7 @@
     public const string ActiveProfileIdKey = "active_profile_id";
 
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private IAppState AppState { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;

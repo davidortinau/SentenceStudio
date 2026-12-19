@@ -32,7 +32,7 @@ public class DiaryService
         {
             if (string.IsNullOrEmpty(targetLanguage) || string.IsNullOrEmpty(nativeLanguage))
             {
-                var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                 var userProfile = await userProfileRepo.GetAsync();
                 targetLanguage ??= userProfile?.TargetLanguage ?? "Korean";
                 nativeLanguage ??= userProfile?.NativeLanguage ?? "English";
@@ -67,7 +67,7 @@ public class DiaryService
         {
             if (string.IsNullOrEmpty(targetLanguage) || string.IsNullOrEmpty(nativeLanguage))
             {
-                var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                 var userProfile = await userProfileRepo.GetAsync();
                 targetLanguage ??= userProfile?.TargetLanguage ?? "Korean";
                 nativeLanguage ??= userProfile?.NativeLanguage ?? "English";

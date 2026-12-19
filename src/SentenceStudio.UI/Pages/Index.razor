@@ -595,7 +595,7 @@ else
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.ISyncService? SyncService { get; set; }
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private ApplicationDbContext Db { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
@@ -1345,7 +1345,7 @@ else
         var appStateProfileId = AppState?.CurrentUserProfile?.Id;
         return !string.IsNullOrWhiteSpace(appStateProfileId)
             ? appStateProfileId
-            : Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+            : Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
     }
 
     private bool ResetChooseOwnStateIfProfileChanged(string? activeProfileId)

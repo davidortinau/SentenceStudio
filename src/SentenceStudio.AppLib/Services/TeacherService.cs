@@ -38,7 +38,7 @@ namespace SentenceStudio.Services
             var watch = new Stopwatch();
             watch.Start();
 
-            var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+            var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
             var userProfile = await userProfileRepo.GetAsync();
             var resource = await _resourceRepository.GetResourceAsync(resourceID, userProfile?.Id);
 
@@ -146,7 +146,7 @@ namespace SentenceStudio.Services
                 // Get language context if not provided
                 if (string.IsNullOrEmpty(targetLanguage) || string.IsNullOrEmpty(nativeLanguage))
                 {
-                    var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                    var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                     var userProfile = await userProfileRepo.GetAsync();
                     nativeLanguage ??= userProfile?.NativeLanguage ?? "English";
                     targetLanguage ??= userProfile?.TargetLanguage ?? "Korean";
@@ -228,7 +228,7 @@ namespace SentenceStudio.Services
                 // Get language context if not provided
                 if (string.IsNullOrEmpty(targetLanguage) || string.IsNullOrEmpty(nativeLanguage))
                 {
-                    var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                    var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                     var userProfile = await userProfileRepo.GetAsync();
                     nativeLanguage ??= userProfile?.NativeLanguage ?? "English";
                     targetLanguage ??= userProfile?.TargetLanguage ?? "Korean";
@@ -271,7 +271,7 @@ namespace SentenceStudio.Services
                 // Get language context if not provided
                 if (string.IsNullOrEmpty(targetLanguage) || string.IsNullOrEmpty(nativeLanguage))
                 {
-                    var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                    var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                     var userProfile = await userProfileRepo.GetAsync();
                     nativeLanguage ??= userProfile?.NativeLanguage ?? "English";
                     targetLanguage ??= userProfile?.TargetLanguage ?? "Korean";
