@@ -14,21 +14,21 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
 {
     public void RequireRegenerationSupport(NativeStudyScope scope)
     {
-        if (!scope.Lease.Database.Database.IsSqlite())
+        if (!scope.Lease.RequireDatabase().Database.IsSqlite())
             throw new NotSupportedException("Native plan regeneration requires SQLite.");
     }
 
     public async Task<INativeStudyTransaction> BeginRegenerationAsync(
         NativeStudyScope scope, CancellationToken cancellationToken) =>
-        new EfTransaction(await scope.Lease.Database.Database.BeginTransactionAsync(
+        new EfTransaction(await scope.Lease.RequireDatabase().Database.BeginTransactionAsync(
             IsolationLevel.Serializable, cancellationToken));
 
     public async Task<NativeResourcePresence> GetResourcePresenceAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken)
     {
-        var any = await scope.Lease.Database.LearningResources.AsNoTracking()
+        var any = await scope.Lease.RequireDatabase().LearningResources.AsNoTracking()
             .AnyAsync(resource => resource.UserProfileId == owner, cancellationToken);
-        var own = any && await scope.Lease.Database.LearningResources.AsNoTracking()
+        var own = any && await scope.Lease.RequireDatabase().LearningResources.AsNoTracking()
             .AnyAsync(resource => resource.UserProfileId == owner && !resource.IsSmartResource,
                 cancellationToken);
         return new(any, own);
@@ -36,17 +36,17 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
 
     public Task<bool> HasVocabularyWordsAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken) =>
-        scope.Lease.Database.VocabularyWords.AsNoTracking()
+        scope.Lease.RequireDatabase().VocabularyWords.AsNoTracking()
             .AnyAsync(word => word.UserProfileId == owner, cancellationToken);
 
     public Task<string?> GetTargetLanguageAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken) =>
-        TargetLanguageScope.ForOwnerAsync(scope.Lease.Database, owner, cancellationToken);
+        TargetLanguageScope.ForOwnerAsync(scope.Lease.RequireDatabase(), owner, cancellationToken);
 
     public async Task<bool> HasStudyContentAsync(
         NativeStudyScope scope, string owner, string language, CancellationToken cancellationToken)
     {
-        var db = scope.Lease.Database;
+        var db = scope.Lease.RequireDatabase();
         return await db.LearningResources.AsNoTracking()
                 .Where(resource => resource.UserProfileId == owner && !resource.IsSmartResource)
                 .InLanguage(language).AnyAsync(cancellationToken)
@@ -60,7 +60,7 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
 
     public async Task<NativeStudyProfile?> GetStudyProfileAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken) =>
-        await scope.Lease.Database.UserProfiles.AsNoTracking()
+        await scope.Lease.RequireDatabase().UserProfiles.AsNoTracking()
             .Where(profile => profile.Id == owner)
             .Select(profile => new NativeStudyProfile(
                 profile.Name, profile.TargetLanguage, profile.TargetLanguages, profile.NativeLanguage))
@@ -68,11 +68,11 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
 
     public Task<IReadOnlyList<string>> ContentLanguagesAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken) =>
-        TargetLanguageScope.ContentLanguagesAsync(scope.Lease.Database, owner, cancellationToken);
+        TargetLanguageScope.ContentLanguagesAsync(scope.Lease.RequireDatabase(), owner, cancellationToken);
 
     public async Task<IReadOnlyList<NativeNumberMasteryRow>> GetKoreanNumberMasteryAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken) =>
-        await scope.Lease.Database.NumberMasteryProgresses.AsNoTracking()
+        await scope.Lease.RequireDatabase().NumberMasteryProgresses.AsNoTracking()
             .Where(progress => progress.UserProfileId == owner && progress.LanguageCode == "ko")
             .Select(progress => new NativeNumberMasteryRow(
                 progress.ContextCode, progress.CorrectCount, progress.TotalCount, progress.DueDate))
@@ -83,7 +83,7 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
         CancellationToken cancellationToken)
     {
         var ids = resourceIds.ToArray();
-        var rows = await scope.Lease.Database.LearningResources.AsNoTracking()
+        var rows = await scope.Lease.RequireDatabase().LearningResources.AsNoTracking()
             .Where(resource => resource.UserProfileId == owner && ids.Contains(resource.Id))
             .Select(resource => new { resource.Id, resource.Title })
             .ToListAsync(cancellationToken);
@@ -93,7 +93,7 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
     public async Task<IReadOnlyList<NativeStageChange>> GetStageChangesSinceAsync(
         NativeStudyScope scope, string owner, DateTime sinceUtc, CancellationToken cancellationToken)
     {
-        var db = scope.Lease.Database;
+        var db = scope.Lease.RequireDatabase();
         var words = db.VocabularyWords.InLanguage(
             await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken));
         return await db.VocabularyStageChanges.AsNoTracking()
@@ -106,7 +106,7 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
 
     public async Task<IReadOnlyList<SelfStudyRecent>> GetRecentSelfStudyAsync(
         NativeStudyScope scope, string owner, string language, int take, CancellationToken cancellationToken) =>
-        await scope.Lease.Database.SelfStudyRecents.AsNoTracking()
+        await scope.Lease.RequireDatabase().SelfStudyRecents.AsNoTracking()
             .Where(row => row.UserProfileId == owner && row.Language == language)
             .OrderByDescending(row => row.LastStudiedAt)
             .Take(take)
@@ -116,7 +116,7 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
         NativeStudyScope scope, string owner, string id, string language, string resourceIds, string? skillId,
         DateTime now, CancellationToken cancellationToken)
     {
-        var db = scope.Lease.Database;
+        var db = scope.Lease.RequireDatabase();
         var row = await db.SelfStudyRecents.SingleOrDefaultAsync(
             recent => recent.Id == id && recent.UserProfileId == owner, cancellationToken);
         if (row is null)

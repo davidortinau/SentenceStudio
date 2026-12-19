@@ -175,6 +175,10 @@ internal sealed class FakePlanStores : IUserProfileStore, ILearningResourceStore
     public Task<LearnerSettingsOverview?> GetLanguageSettingsAsync(string? owner, CancellationToken cancellationToken = default) =>
         Task.FromResult<LearnerSettingsOverview?>(null);
 
+    public Task<bool> SetLanguageSettingAsync(string? owner, string? language, string name, string? value,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public Task<bool> AddDeviceSettingsWhereAbsentAsync(string? owner,
         IReadOnlyCollection<(string Language, string Name, string Value)> values, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
