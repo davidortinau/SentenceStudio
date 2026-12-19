@@ -9,9 +9,10 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Native.Device.Stores;
 
 /// <summary><see cref="ILearningResourceStore"/> in plain SQL on the owner's device database.</summary>
-public sealed class DeviceLearningResourceStore(
-    DeviceDatabases databases, IUserScopeProvider scope, ILogger<DeviceLearningResourceStore> logger)
-    : ILearningResourceStore
+public sealed partial class DeviceLearningResourceStore(
+    DeviceDatabases databases, IUserScopeProvider scope, ILogger<DeviceLearningResourceStore> logger,
+    IServiceProvider? services = null)
+    : ILearningResourceStore, ILearningResourceAppStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
 

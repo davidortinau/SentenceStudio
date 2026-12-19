@@ -1,3 +1,4 @@
+using static SentenceStudio.Native.Device.Library.DeviceLibraryWrites;
 using Microsoft.Data.Sqlite;
 using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;

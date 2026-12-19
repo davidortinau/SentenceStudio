@@ -1,3 +1,4 @@
+using static SentenceStudio.Native.Device.Library.DeviceLibraryWrites;
 using Microsoft.Data.Sqlite;
 using SentenceStudio.Data;
 using SentenceStudio.DeviceData;
@@ -171,39 +172,11 @@ public sealed partial class DeviceResourceStore
     private Task<NativeVocabularyMarkResult> BulkEditAsync(string owner, IReadOnlyCollection<string> wordIds,
         Func<VocabularyWord, (string Column, object? Value, object? Before)?> change, CancellationToken cancellationToken) =>
         WriteAsync(owner, new NativeVocabularyMarkResult(0), async (connection, transaction) =>
-        {
-            if (wordIds is null || wordIds.Count == 0)
-                return new NativeVocabularyMarkResult(0);
-            var changed = 0;
-            foreach (var chunk in wordIds.Distinct(StringComparer.Ordinal).Chunk(500))
-            {
-                var ids = Sql.InList("w", chunk);
-                var words = await connection.QueryAsync(transaction,
-                    $"SELECT * FROM \"VocabularyWord\" WHERE \"UserProfileId\" = @owner AND \"Id\" IN ({ids.Placeholders})",
-                    DeviceRows.ReadVocabularyWord, cancellationToken, [("@owner", owner), .. ids.Args]).ConfigureAwait(false);
-                foreach (var word in words)
-                {
-                    if (change(word) is not { } edit)
-                        continue;
-                    var now = Later(word.UpdatedAt);
-                    await connection.ExecuteAsync(transaction,
-                        $"UPDATE \"VocabularyWord\" SET \"{edit.Column}\" = @value, \"UpdatedAt\" = @now WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
-                        cancellationToken, ("@value", edit.Value), ("@now", now), ("@id", word.Id), ("@owner", owner))
-                        .ConfigureAwait(false);
-                    await DeviceOutbox.EnqueueVocabularyUpdateAsync(connection, transaction, owner, word.Id,
-                        [(edit.Column, edit.Value, edit.Before)], now, cancellationToken).ConfigureAwait(false);
-                    changed++;
-                }
-            }
-            return new NativeVocabularyMarkResult(changed);
-        }, cancellationToken);
+            wordIds is null || wordIds.Count == 0
+                ? new NativeVocabularyMarkResult(0)
+                : new NativeVocabularyMarkResult(await BulkEditWordsAsync(connection, transaction, owner, wordIds, change,
+                    cancellationToken).ConfigureAwait(false)), cancellationToken);
 
-    /// <summary>Now, or just after <paramref name="stored"/> when the clock is behind it, so an edit always moves the time on.</summary>
-    private static DateTime Later(DateTime stored)
-    {
-        var now = DateTime.UtcNow;
-        return now <= stored ? stored.AddTicks(10) : now;
-    }
 
     public Task<NativeVocabularySaveStatus> SaveOwnedVocabularyAsync(
         string owner, NativeVocabularyEditDraft draft, CancellationToken cancellationToken) =>
@@ -245,7 +218,7 @@ public sealed partial class DeviceResourceStore
             if (selected.Any(resource => resource.Smart && !currentIds.Contains(resource.Id))
                 || current.Any(row => row.Smart && !selectedIds.Contains(row.Id)))
                 return NativeVocabularySaveStatus.Invalid;
-            if (await HasOwnedDuplicateAsync(connection, transaction, owner, draft, cancellationToken).ConfigureAwait(false))
+            if (await HasOwnedDuplicateAsync(connection, transaction, owner, draft.Id, draft.TargetTerm, draft.NativeTerm, cancellationToken).ConfigureAwait(false))
                 return NativeVocabularySaveStatus.Duplicate;
 
             var edited = new List<(string Column, object? Value, object? Before)>();
@@ -320,7 +293,7 @@ public sealed partial class DeviceResourceStore
                     return new NativeVocabularyCreateResult(NativeVocabularySaveStatus.NotFoundOrForbidden);
                 if (selected.Any(resource => resource.Smart))
                     return new NativeVocabularyCreateResult(NativeVocabularySaveStatus.Invalid);
-                if (await HasOwnedDuplicateAsync(connection, transaction, owner, draft, cancellationToken).ConfigureAwait(false))
+                if (await HasOwnedDuplicateAsync(connection, transaction, owner, draft.Id, draft.TargetTerm, draft.NativeTerm, cancellationToken).ConfigureAwait(false))
                     return new NativeVocabularyCreateResult(NativeVocabularySaveStatus.Duplicate);
                 var now = DateTime.UtcNow;
                 var word = new VocabularyWord
@@ -360,27 +333,9 @@ public sealed partial class DeviceResourceStore
             return NativeVocabularyDeleteStatus.Deleted;
         }, cancellationToken);
 
-    /// <summary>Removes the word's row, links, phrase parts and minimal pairs; answers and progress stay (history is kept).</summary>
-    private static async Task HideWordAsync(SqliteConnection connection, SqliteTransaction transaction, string owner,
-        string wordId, CancellationToken cancellationToken)
-    {
-        await connection.ExecuteAsync(transaction,
-            """
-            DELETE FROM "ResourceVocabularyMapping" WHERE "VocabularyWordId" = @id
-              AND "ResourceId" IN (SELECT "Id" FROM "LearningResource" WHERE "UserProfileId" = @owner);
-            DELETE FROM "PhraseConstituent" WHERE "PhraseWordId" = @id OR "ConstituentWordId" = @id;
-            DELETE FROM "MinimalPair" WHERE "UserId" = @owner AND (@id IN ("VocabularyWordAId", "VocabularyWordBId"));
-            DELETE FROM "VocabularyWord" WHERE "Id" = @id AND "UserProfileId" = @owner;
-            """, cancellationToken, ("@id", wordId), ("@owner", owner)).ConfigureAwait(false);
-    }
 
     // Reads shared by the browser, the examples and the duplicates.
 
-    internal static async Task<VocabularyWord?> OwnedWordAsync(SqliteConnection connection, SqliteTransaction? transaction,
-        string owner, string wordId, CancellationToken cancellationToken) =>
-        await connection.FirstOrDefaultAsync(transaction,
-            "SELECT * FROM \"VocabularyWord\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
-            DeviceRows.ReadVocabularyWord, cancellationToken, ("@id", wordId), ("@owner", owner)).ConfigureAwait(false);
 
     private static Task<List<NativeVocabularyResource>> OwnedResourcesAsync(SqliteConnection connection,
         SqliteTransaction? transaction, string owner, CancellationToken cancellationToken) =>
@@ -391,32 +346,7 @@ public sealed partial class DeviceResourceStore
             """, r => new NativeVocabularyResource(r.Str("Id"), r.StrOrNull("Title") ?? string.Empty,
                 r.StrOrNull("Language"), r.Bool("IsSmartResource")), cancellationToken, ("@owner", owner));
 
-    private static async Task<List<(string Id, bool Smart)>> ResourcesByIdAsync(SqliteConnection connection,
-        SqliteTransaction? transaction, string owner, IReadOnlyCollection<string> ids, CancellationToken cancellationToken)
-    {
-        if (ids.Count == 0)
-            return [];
-        var list = Sql.InList("r", ids);
-        return await connection.QueryAsync(transaction,
-            $"SELECT \"Id\", \"IsSmartResource\" FROM \"LearningResource\" WHERE \"UserProfileId\" = @owner AND \"Id\" IN ({list.Placeholders})",
-            r => (r.Str("Id"), r.Bool("IsSmartResource")), cancellationToken, [("@owner", owner), .. list.Args])
-            .ConfigureAwait(false);
-    }
 
-    /// <summary>One of the owner's other words has the draft's terms (the shared duplicate rule on normalized terms).</summary>
-    private static async Task<bool> HasOwnedDuplicateAsync(SqliteConnection connection, SqliteTransaction transaction,
-        string owner, NativeVocabularyEditDraft draft, CancellationToken cancellationToken)
-    {
-        var targetKey = VocabularyDuplicatePolicy.NormalizeTargetTerm(draft.TargetTerm);
-        var nativeKey = VocabularyDuplicatePolicy.NormalizeKeyPart(draft.NativeTerm);
-        var candidates = await connection.QueryAsync(transaction,
-            "SELECT \"TargetLanguageTerm\", \"NativeLanguageTerm\" FROM \"VocabularyWord\" WHERE \"UserProfileId\" = @owner AND \"Id\" <> @id",
-            r => (Target: r.StrOrNull("TargetLanguageTerm"), Native: r.StrOrNull("NativeLanguageTerm")),
-            cancellationToken, ("@owner", owner), ("@id", draft.Id ?? string.Empty)).ConfigureAwait(false);
-        return candidates.Any(candidate =>
-            VocabularyDuplicatePolicy.NormalizeTargetTerm(candidate.Target) == targetKey
-            && VocabularyDuplicatePolicy.NormalizeKeyPart(candidate.Native) == nativeKey);
-    }
 
     private static NativeVocabularyEntry VocabularyEntry(VocabularyWord word,
         IReadOnlyList<NativeVocabularyResource> resources, VocabularyProgress? progress, int exampleCount, LearningMode mode)
