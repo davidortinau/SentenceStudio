@@ -255,10 +255,35 @@ internal sealed class DeviceNativeStudyQueries(DeviceDatabases databases, ILogge
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    // Skills are not rows a device writes through sync (docs/nativeaot-phase0.md), so a device build
-    // cannot save the Quick Start's skill without losing it.
-    public Task<string> SaveStarterSkillAsync(SkillProfile skill, string owner, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("The device build cannot save a skill profile yet: skills do not sync from a device.");
+    /// <summary>
+    /// The Quick Start's skill, as the EF path's <c>SkillProfileRepository.SaveAsync</c> saves a
+    /// new one: the owner's row, queued as a <c>row.upsert</c>. Empty when there is no owner.
+    /// </summary>
+    public async Task<string> SaveStarterSkillAsync(SkillProfile skill, string owner, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        var database = await _access.DatabaseAsync(owner, nameof(SaveStarterSkillAsync), cancellationToken)
+            .ConfigureAwait(false);
+        if (database is null)
+            return string.Empty;
+        var id = string.IsNullOrWhiteSpace(skill.Id) ? Guid.NewGuid().ToString() : skill.Id;
+        var now = DateTime.UtcNow;
+        await database.WriteAsync(async (connection, transaction) =>
+        {
+            await connection.ExecuteAsync(transaction,
+                """
+                INSERT INTO "SkillProfile" ("Id", "Title", "Description", "Language", "UserProfileId", "CreatedAt", "UpdatedAt", "IsArchived")
+                VALUES (@id, @title, @description, @language, @owner, @now, @now, 0)
+                """, cancellationToken,
+                ("@id", id), ("@title", skill.Title), ("@description", skill.Description),
+                ("@language", skill.Language), ("@owner", owner), ("@now", now)).ConfigureAwait(false);
+            await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "SkillProfile", id,
+                [("UserProfileId", owner), ("Title", skill.Title), ("Description", skill.Description),
+                 ("Language", skill.Language), ("IsArchived", false), ("CreatedAt", now), ("UpdatedAt", now)],
+                now, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+        return id;
+    }
 
     private static VocabularyStage Stage(string name) =>
         Enum.TryParse<VocabularyStage>(name, ignoreCase: false, out var stage)

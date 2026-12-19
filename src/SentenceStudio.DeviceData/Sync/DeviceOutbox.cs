@@ -53,6 +53,110 @@ public static class DeviceOutbox
         EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.PlanProgress, "DailyPlanCompletion",
             progress.Id, JsonSerializer.Serialize(progress, SyncJson.Default.SyncPlanProgress), at, cancellationToken);
 
+    /// <summary>
+    /// Queues a new word (<see cref="SyncChangeKinds.VocabularyCreate"/>) with its links to
+    /// <paramref name="resourceIds"/>. The device makes its link rows under
+    /// <c>SyncIds.ResourceLink</c> IDs, so they are the server's rows too.
+    /// </summary>
+    public static Task<string> EnqueueVocabularyCreateAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string wordId, IReadOnlyList<(string Column, object? Value)> fields,
+        IReadOnlyList<string>? resourceIds, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.VocabularyCreate, "VocabularyWord", wordId,
+            JsonSerializer.Serialize(new SyncVocabularyCreate(wordId, Fields(fields), resourceIds),
+                SyncJson.Default.SyncVocabularyCreate), at, cancellationToken);
+
+    /// <summary>
+    /// Queues a word's edited fields (<see cref="SyncChangeKinds.VocabularyUpdate"/>), each with the
+    /// value the device held before the edit, so the server merges them field by field.
+    /// </summary>
+    public static Task<string> EnqueueVocabularyUpdateAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string wordId, IReadOnlyList<(string Column, object? Value, object? Before)> fields,
+        DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.VocabularyUpdate, "VocabularyWord", wordId,
+            JsonSerializer.Serialize(FieldsUpdate(wordId, fields), SyncJson.Default.SyncFieldsUpdate), at,
+            cancellationToken);
+
+    /// <summary>Queues a deleted word (<see cref="SyncChangeKinds.VocabularyDelete"/>): hidden on the server, its history kept.</summary>
+    public static Task<string> EnqueueVocabularyDeleteAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string wordId, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.VocabularyDelete, "VocabularyWord", wordId,
+            JsonSerializer.Serialize(new SyncVocabularyDelete(wordId), SyncJson.Default.SyncVocabularyDelete), at,
+            cancellationToken);
+
+    /// <summary>Queues a duplicate merge (<see cref="SyncChangeKinds.VocabularyMerge"/>), run on the server.</summary>
+    public static Task<string> EnqueueVocabularyMergeAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string keeperId, IReadOnlyList<string> mergedIds, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.VocabularyMerge, "VocabularyWord", keeperId,
+            JsonSerializer.Serialize(new SyncVocabularyMerge(keeperId, mergedIds), SyncJson.Default.SyncVocabularyMerge),
+            at, cancellationToken);
+
+    /// <summary>
+    /// Queues the learner's mark on one word (<see cref="SyncChangeKinds.VocabularyMark"/>,
+    /// <see cref="SyncVocabularyMarks"/>). Queued under the word's progress, like an answer, so a
+    /// pull does not replace the device's marked progress before the mark is sent.
+    /// </summary>
+    public static Task<string> EnqueueVocabularyMarkAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string wordId, string mark, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.VocabularyMark, "VocabularyProgress", wordId,
+            JsonSerializer.Serialize(new SyncVocabularyMark([wordId], mark), SyncJson.Default.SyncVocabularyMark), at,
+            cancellationToken);
+
+    /// <summary>Queues a new resource with its new words and linked words (<see cref="SyncChangeKinds.ResourceCreate"/>).</summary>
+    public static Task<string> EnqueueResourceCreateAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string resourceId, IReadOnlyList<(string Column, object? Value)> fields,
+        IReadOnlyList<(string Id, IReadOnlyList<(string Column, object? Value)> Fields)>? words,
+        IReadOnlyList<string>? linkWordIds, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.ResourceCreate, "LearningResource", resourceId,
+            JsonSerializer.Serialize(new SyncResourceCreate(resourceId, Fields(fields),
+                words?.Select(word => new SyncVocabularyCreate(word.Id, Fields(word.Fields))).ToList(), linkWordIds),
+                SyncJson.Default.SyncResourceCreate), at, cancellationToken);
+
+    /// <summary>Queues a deleted resource (<see cref="SyncChangeKinds.ResourceDelete"/>): its words stay.</summary>
+    public static Task<string> EnqueueResourceDeleteAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string resourceId, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.ResourceDelete, "LearningResource", resourceId,
+            JsonSerializer.Serialize(new SyncResourceDelete(resourceId), SyncJson.Default.SyncResourceDelete), at,
+            cancellationToken);
+
+    /// <summary>
+    /// Queues words linked to (<see cref="SyncChangeKinds.ResourceLink"/>) or unlinked from
+    /// (<see cref="SyncChangeKinds.ResourceUnlink"/>) a resource.
+    /// </summary>
+    public static Task<string> EnqueueResourceLinksAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string resourceId, IReadOnlyList<string> wordIds, bool link, DateTime at,
+        CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, link ? SyncChangeKinds.ResourceLink : SyncChangeKinds.ResourceUnlink,
+            "LearningResource", resourceId,
+            JsonSerializer.Serialize(new SyncResourceLinks(resourceId, wordIds), SyncJson.Default.SyncResourceLinks), at,
+            cancellationToken);
+
+    /// <summary>Queues a phrase's parts (<see cref="SyncChangeKinds.PhraseSetParts"/>).</summary>
+    public static Task<string> EnqueuePhrasePartsAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string phraseWordId, IReadOnlyList<string> partWordIds, DateTime at,
+        CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.PhraseSetParts, "VocabularyWord", phraseWordId,
+            JsonSerializer.Serialize(new SyncPhraseParts(phraseWordId, partWordIds), SyncJson.Default.SyncPhraseParts),
+            at, cancellationToken);
+
+    /// <summary>Queues a history row (<see cref="SyncChangeKinds.HistoryAdd"/>), kept once by its ID.</summary>
+    public static Task<string> EnqueueHistoryAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string table, string id, IReadOnlyList<(string Column, object? Value)> fields, DateTime at,
+        CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.HistoryAdd, table, id,
+            JsonSerializer.Serialize(new SyncHistoryAdd(table, id, Fields(fields)), SyncJson.Default.SyncHistoryAdd), at,
+            cancellationToken);
+
+    /// <summary>
+    /// Queues the learner's own profile fields (<see cref="SyncChangeKinds.ProfileUpdate"/>), each
+    /// with the value the device held before the edit.
+    /// </summary>
+    public static Task<string> EnqueueProfileUpdateAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, IReadOnlyList<(string Column, object? Value, object? Before)> fields, DateTime at,
+        CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.ProfileUpdate, "UserProfile", ownerId,
+            JsonSerializer.Serialize(FieldsUpdate(ownerId, fields), SyncJson.Default.SyncFieldsUpdate), at,
+            cancellationToken);
+
     /// <summary>Queues an answer (<see cref="SyncChangeKinds.VocabularyAttempt"/>).</summary>
     public static Task<string> EnqueueAttemptAsync(SqliteConnection connection, SqliteTransaction transaction,
         string ownerId, SyncVocabularyAttempt attempt, CancellationToken cancellationToken) =>
@@ -111,6 +215,18 @@ public static class DeviceOutbox
             }
         }
         writer.WriteEndObject();
+    }
+
+    private static SyncFieldsUpdate FieldsUpdate(string id,
+        IReadOnlyList<(string Column, object? Value, object? Before)> fields) =>
+        new(id, Fields([.. fields.Select(field => (field.Column, field.Value))]),
+            Fields([.. fields.Select(field => (field.Column, field.Before))]));
+
+    /// <summary>Columns and values as the JSON object the sync messages carry.</summary>
+    private static JsonElement Fields(IReadOnlyList<(string Column, object? Value)> fields)
+    {
+        using var document = JsonDocument.Parse(WriteJson(writer => WriteFields(writer, fields)));
+        return document.RootElement.Clone();
     }
 
     private static string WriteJson(Action<Utf8JsonWriter> write)

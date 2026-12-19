@@ -106,6 +106,9 @@ public sealed class DeviceSyncClient(
                                     ("@id", refusedRow)).ConfigureAwait(false);
                             await ApplyAsync(connection, transaction, current, cancellationToken).ConfigureAwait(false);
                         }
+                        // A change of several rows (a word with its links, a merge): each comes back.
+                        foreach (var row in result.Rows ?? [])
+                            await ApplyAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false);
                     }
                     else
                     {

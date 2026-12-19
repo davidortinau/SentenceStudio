@@ -305,6 +305,42 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
         Assert.Equal("item", sent[1].Data.GetProperty("planItemId").GetString());
     }
 
+    [Fact]
+    public async Task A_refused_change_of_several_rows_puts_each_of_the_servers_copies_in_place()
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            await connection.ExecuteAsync(transaction,
+                """
+                INSERT INTO "VocabularyWord" ("Id", "CreatedAt", "UpdatedAt", "UserProfileId", "TargetLanguageTerm")
+                VALUES ('new', '2026-12-18 12:00:00.0000000', '2026-12-18 12:00:00.0000000', @owner, '사과'),
+                       ('kept', '2026-12-18 12:00:00.0000000', '2026-12-18 12:00:00.0000000', @owner, 'mine')
+                """, CancellationToken.None, ("@owner", Owner));
+            await connection.ExecuteAsync(transaction,
+                """INSERT INTO "ResourceVocabularyMapping" VALUES ('rl:link', 'resource', 'new')""", CancellationToken.None);
+            await DeviceOutbox.EnqueueVocabularyCreateAsync(connection, transaction, Owner, "new",
+                [("TargetLanguageTerm", "사과")], ["resource"], DateTime.UtcNow, CancellationToken.None);
+            await DeviceOutbox.EnqueueVocabularyUpdateAsync(connection, transaction, Owner, "kept",
+                [("TargetLanguageTerm", "mine", "server")], DateTime.UtcNow, CancellationToken.None);
+        }, CancellationToken.None);
+        _server.PushAnswer = _ => SyncPushStatus.Refused;
+        _server.PushRows = change => change.Kind == SyncChangeKinds.VocabularyCreate
+            ? [new SyncPulledRow("VocabularyWord", "new", null), new SyncPulledRow("ResourceVocabularyMapping", "rl:link", null)]
+            : [new SyncPulledRow("VocabularyWord", "kept", JsonDocument.Parse(
+                $$"""{"Id":"kept","UserProfileId":"{{Owner}}","TargetLanguageTerm":"server","CreatedAt":"2026-12-18T12:00:00","UpdatedAt":"2026-12-18T12:00:00","LexicalUnitType":0}""").RootElement.Clone())];
+        _server.Pulls.Enqueue(Page(more: false, position: 1, cursor: null));
+
+        var result = await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(2, result.Refused);
+        Assert.Equal(["kept|server"], await ValuesAsync("SELECT \"Id\" || '|' || \"TargetLanguageTerm\" FROM \"VocabularyWord\""));
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"ResourceVocabularyMapping\""));
+        var sent = Assert.Single(_server.PushRequests).Changes;
+        Assert.Equal([SyncChangeKinds.VocabularyCreate, SyncChangeKinds.VocabularyUpdate], sent.Select(change => change.Kind));
+        Assert.Equal(["resource"], sent[0].Data.GetProperty("resourceIds").EnumerateArray().Select(id => id.GetString()));
+        Assert.Equal("server", sent[1].Data.GetProperty("base").GetProperty("TargetLanguageTerm").GetString());
+    }
+
     private DeviceSyncClient Client() => new(_database,
         new HttpClient(_server) { BaseAddress = new Uri("http://sync.invalid/") },
         _ => Task.FromResult<string?>("token"), "device", NullLogger<DeviceSyncClient>.Instance);
@@ -367,6 +403,7 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
         public Func<SyncPushedChange, string?> PushAnswer { get; set; } = _ => SyncPushStatus.Applied;
         public Func<Task>? DuringPull { get; set; }
         public Func<SyncPushedChange, SyncPulledRow?> PushCurrent { get; set; } = _ => null;
+        public Func<SyncPushedChange, IReadOnlyList<SyncPulledRow>?> PushRows { get; set; } = _ => null;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -390,7 +427,8 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
                 var results = push.Changes
                     .Select(change => (change, status: PushAnswer(change)))
                     .Where(item => item.status is not null)
-                    .Select(item => new SyncPushResult(item.change.ChangeId, item.status!, null, PushCurrent(item.change)))
+                    .Select(item => new SyncPushResult(item.change.ChangeId, item.status!, null, PushCurrent(item.change),
+                        PushRows(item.change)))
                     .ToList();
                 json = JsonSerializer.Serialize(new SyncPushResponse(results), Web);
             }
