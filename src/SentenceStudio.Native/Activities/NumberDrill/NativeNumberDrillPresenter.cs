@@ -1,10 +1,8 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using SentenceStudio.Data;
 using SentenceStudio.Services.Numbers;
 
 namespace SentenceStudio.Native;
@@ -26,6 +24,7 @@ public sealed class NativeNumberDrillPresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
     IServiceScopeFactory scopes,
+    INativeNumberDrillData data,
     INativeQuizMedia media,
     NativePendingWrites pendingWrites,
     ILogger<NativeNumberDrillPresenter> logger) : IDisposable
@@ -45,7 +44,7 @@ public sealed class NativeNumberDrillPresenter(
     private NativeNumberDrillState _state = new(NativePhase.Idle);
     private List<NativeNumberChoice> _allSubModes = [];
     private IServiceScope? _sessionScope;
-    private NumberSessionService? _sessions;
+    private INumberSessionService? _sessions;
     private NumberSession? _session;
     private NumberItem? _item;
     private string? _lastErrorClass;
@@ -162,7 +161,7 @@ public sealed class NativeNumberDrillPresenter(
             try
             {
                 _sessionScope = scopes.CreateScope();
-                _sessions = _sessionScope.ServiceProvider.GetRequiredService<NumberSessionService>();
+                _sessions = _sessionScope.ServiceProvider.GetRequiredService<INumberSessionService>();
                 var session = await _sessions.StartSessionAsync(userId, LanguageCode,
                     new NumberSessionRequest(
                         ContextCode: setup.SelectedContext,
@@ -584,16 +583,8 @@ public sealed class NativeNumberDrillPresenter(
         return Regex.Replace(hint, "(시|분|초|살|개|명|마리|권|잔|병|장|번|원|년|월|일)", "___$1");
     }
 
-    private async Task<bool> IsKoreanLearnerAsync(string userId, CancellationToken cancellationToken)
-    {
-        using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var target = await db.UserProfiles.AsNoTracking()
-            .Where(profile => profile.Id == userId)
-            .Select(profile => profile.TargetLanguage)
-            .SingleOrDefaultAsync(cancellationToken);
-        return string.Equals(target, "Korean", StringComparison.OrdinalIgnoreCase);
-    }
+    private Task<bool> IsKoreanLearnerAsync(string userId, CancellationToken cancellationToken) =>
+        data.IsKoreanLearnerAsync(userId, cancellationToken);
 
     /// <summary>Source LoadSetupDataAsync, after seeding the shared reference content as the MAUI heads do at startup.</summary>
     private async Task<NativeNumberDrillState> LoadSetupCoreAsync(CancellationToken cancellationToken)
@@ -601,33 +592,20 @@ public sealed class NativeNumberDrillPresenter(
         var userId = _launch!.UserId;
         try
         {
-            using (var seedScope = scopes.CreateScope())
+            try
             {
-                try
-                {
-                    await seedScope.ServiceProvider.GetRequiredService<NumberContentSeeder>()
-                        .SeedAsync(LanguageCode, cancellationToken);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    logger.LogWarning(ex, "Number content seeding failed; the drill picker may be empty.");
-                }
+                await data.SeedAsync(LanguageCode, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Number content seeding failed; the drill picker may be empty.");
             }
             if (!owner.IsActive(userId))
                 return Refuse();
-            using var scope = scopes.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var contexts = await db.NumberContexts.AsNoTracking()
-                .Where(context => context.IsActive)
-                .OrderBy(context => context.SortOrder)
-                .Select(context => new NativeNumberChoice(context.Code, context.DisplayName))
-                .ToListAsync(cancellationToken);
+            var contexts = await data.ListContextsAsync(cancellationToken);
             // The source query has no ORDER BY, so SQLite returns key order; keep
             // the seed order (lib/content/numbers/ko.json) deterministic instead.
-            _allSubModes = (await db.NumberSubModes.AsNoTracking()
-                    .Where(mode => mode.IsActive && mode.Phase <= 2)
-                    .Select(mode => new { mode.Code, mode.DisplayName, mode.Phase })
-                    .ToListAsync(cancellationToken))
+            _allSubModes = (await data.ListSubModesAsync(cancellationToken))
                 .OrderBy(mode => mode.Phase)
                 .ThenBy(mode => SeedOrder(mode.Code))
                 .ThenBy(mode => mode.Code, StringComparer.Ordinal)

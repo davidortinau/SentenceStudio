@@ -1,0 +1,254 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Abstractions;
+using SentenceStudio.Native;
+using SentenceStudio.Native.Device.ActivityTables;
+using SentenceStudio.Native.Device.History;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
+using SentenceStudio.Shared.Models;
+using Xunit.Abstractions;
+
+namespace SentenceStudio.Sync.Simulation.Tests;
+
+/// <summary>
+/// The activity tables of phase 2 batch D in the simulation (docs/nativeaot-phase2-plan.md): the
+/// diary's per-day entry edited on two devices (the later edit wins) and Minimal Pairs made,
+/// answered and deleted on two devices, against the API's own sync endpoints on scratch
+/// PostgreSQL. Seeded steps over two devices of one learner, then every device syncs until
+/// nothing moves and the checks run.
+/// </summary>
+public sealed class ActivityTableSimulationTests(SyncSimulationTests.Server server, ITestOutputHelper output)
+    : IClassFixture<SyncSimulationTests.Server>
+{
+    private const int Steps = 120;
+    private static readonly DateTime Day = new(2026, 12, 19, 9, 30, 0, DateTimeKind.Utc);
+
+    public static TheoryData<int> Seeds()
+    {
+        var data = new TheoryData<int>();
+        if (int.TryParse(Environment.GetEnvironmentVariable("SYNC_SIMULATION_SEED"), out var one))
+        {
+            data.Add(one);
+            return data;
+        }
+        for (var seed = 1; seed <= 10; seed++)
+            data.Add(seed);
+        return data;
+    }
+
+    [SimulationTheory]
+    [MemberData(nameof(Seeds))]
+    public async Task Diary_edits_and_minimal_pairs_converge_and_keep_their_history(int seed)
+    {
+        var random = new Random(seed);
+        var owner = Guid.NewGuid().ToString();
+        var folder = Path.Combine(Path.GetTempPath(), "ss-sync-simulation-activity", $"{seed}-{Guid.NewGuid():N}");
+        var log = new List<string>();
+        var words = await server.SeedLearnerAsync(owner, 30);
+        var devices = new[]
+        {
+            server.Device("activity-device1", owner, folder),
+            server.Device("activity-device2", owner, folder),
+        };
+        var stores = devices.Select(d => new Stores(d)).ToArray();
+        try
+        {
+            foreach (var device in devices)
+                await device.SyncAsync();
+
+            // What the learner did, kept here: the latest diary text and its time per language, and
+            // each pair made, its answers and whether it was deleted.
+            var diary = new Dictionary<string, (string Content, DateTime At)>();
+            var pairs = new Dictionary<string, (string A, string B, bool Deleted)>();
+            var answers = new List<string>();
+            for (var step = 0; step < Steps; step++)
+            {
+                var index = random.Next(2);
+                var device = devices[index];
+                var store = stores[index];
+                string what;
+                switch (random.Next(100))
+                {
+                    case < 10:
+                        device.Online = !device.Online;
+                        what = device.Online ? "comes online" : "goes offline";
+                        break;
+                    case < 30:
+                        what = $"sync {(await device.SyncAsync() is { } r ? $"pushed {r.Pushed} pulled {r.Pulled}" : "(offline)")}";
+                        break;
+                    case < 34:
+                        device.Restart();
+                        stores[index] = new Stores(device);
+                        what = "restarts";
+                        break;
+                    case < 55:
+                    {
+                        var language = random.Next(2) == 0 ? "Korean" : "Japanese";
+                        var content = $"{device.Name} step {step} " + string.Join(' ', Enumerable.Range(0, random.Next(1, 8)).Select(_ => "word"));
+                        var saved = await store.Diary.UpsertAsync(owner, new DiaryEntry
+                        {
+                            EntryDate = Day, Language = language, PromptText = "p", Content = content, WordGoal = 50,
+                        }, default);
+                        diary[language] = (content, saved.UpdatedAt);
+                        what = $"diary {language}: {content}";
+                        break;
+                    }
+                    case < 70:
+                    {
+                        var a = words[random.Next(words.Count)];
+                        var b = words[random.Next(words.Count)];
+                        var made = await store.Pairs.CreatePairAsync(owner, a, b, null, default);
+                        if (made is not null && !pairs.ContainsKey(made.Id))
+                            pairs[made.Id] = (made.VocabularyWordAId, made.VocabularyWordBId, false);
+                        what = made is null ? $"pair {a[..4]}/{b[..4]} refused" : $"pair {made.Id[..8]} made";
+                        break;
+                    }
+                    case < 90:
+                    {
+                        var live = pairs.Where(p => !p.Value.Deleted).Select(p => p.Key).ToList();
+                        if (live.Count == 0)
+                        {
+                            what = "no pair to answer";
+                            break;
+                        }
+                        var id = live[random.Next(live.Count)];
+                        var session = await store.Pairs.StartSessionAsync(owner, "Focus", 5, default);
+                        var attempt = await store.Pairs.RecordAttemptAsync(owner, session.Id, id,
+                            pairs[id].A, pairs[id].A, true, default);
+                        await store.Pairs.EndSessionAsync(owner, session.Id, default);
+                        // The device may not have the pair row (deleted on this device after sync); then nothing is recorded.
+                        if (attempt is not null)
+                            answers.Add(attempt.Id);
+                        what = attempt is null ? $"answer on {id[..8]} refused" : $"answer {attempt.Id[..8]} on {id[..8]}";
+                        break;
+                    }
+                    default:
+                    {
+                        var live = pairs.Where(p => !p.Value.Deleted).Select(p => p.Key).ToList();
+                        if (live.Count == 0)
+                        {
+                            what = "no pair to delete";
+                            break;
+                        }
+                        var id = live[random.Next(live.Count)];
+                        var deleted = await store.Pairs.DeletePairAsync(owner, id, default);
+                        if (deleted)
+                            pairs[id] = pairs[id] with { Deleted = true };
+                        what = deleted ? $"pair {id[..8]} deleted" : $"pair {id[..8]} not on this device";
+                        break;
+                    }
+                }
+                log.Add($"{step,3} {device.Name}: {what}");
+            }
+
+            foreach (var device in devices)
+                device.Online = true;
+            for (var round = 0; ; round++)
+            {
+                var moved = 0;
+                foreach (var device in devices)
+                {
+                    var result = await device.SyncAsync();
+                    moved += result!.Pushed + result.Refused + result.Pulled;
+                }
+                if (moved == 0)
+                    break;
+                if (round == 10)
+                    throw new InvalidOperationException("Sync did not settle in 10 rounds.");
+            }
+
+            await using var db = server.Harness.NewContext();
+            // Diary: one row per day and language, under the shared ID, holding the latest edit.
+            var rows = await db.Database.SqlQueryRaw<DiaryRow>(
+                "SELECT \"Id\", \"Language\", \"Content\" FROM \"DiaryEntry\" WHERE \"UserProfileId\" = {0}", owner).ToListAsync();
+            Assert.Equal(diary.Keys.Order(), rows.Select(r => r.Language).Order());
+            foreach (var row in rows)
+            {
+                Assert.Equal(SyncIds.DiaryEntry(owner, Day.Date, row.Language), row.Id);
+                Assert.Equal(diary[row.Language].Content, row.Content);
+            }
+
+            // Pairs: every pair made is on the server once; every answer is kept, deleted pairs or not.
+            var serverPairs = await db.Database.SqlQueryRaw<IdRow>(
+                "SELECT \"Id\" FROM \"MinimalPair\" WHERE \"UserId\" = {0}", owner).ToListAsync();
+            Assert.Equal(pairs.Keys.Order(), serverPairs.Select(p => p.Id).Order());
+            var hidden = await db.Database.SqlQueryRaw<IdRow>(
+                "SELECT \"RowId\" AS \"Id\" FROM \"SyncHiddenRow\" WHERE \"TableName\" = 'MinimalPair' AND \"OwnerId\" = {0}", owner).ToListAsync();
+            Assert.Equal(pairs.Where(p => p.Value.Deleted).Select(p => p.Key).Order(), hidden.Select(h => h.Id).Order());
+            var attempts = await db.Database.SqlQueryRaw<IdRow>(
+                "SELECT \"Id\" FROM \"MinimalPairAttempt\" WHERE \"UserId\" = {0}", owner).ToListAsync();
+            Assert.Equal(answers.Order(), attempts.Select(a => a.Id).Order());
+
+            foreach (var device in devices)
+                Assert.Equal(0, await device.PendingAsync());
+        }
+        catch (Exception)
+        {
+            output.WriteLine($"Seed {seed} failed. Steps:");
+            foreach (var line in log)
+                output.WriteLine(line);
+            throw;
+        }
+        finally
+        {
+            foreach (var device in devices)
+                device.Dispose();
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed record DiaryRow(string Id, string Language, string Content);
+
+    private sealed record IdRow(string Id);
+
+    /// <summary>The batch's stores on a device's databases, for the device's signed-in learner.</summary>
+    private sealed class Stores
+    {
+        public Stores(SimulatedDevice device)
+        {
+            var scope = new SignedIn(device.Owner);
+            var preferences = new Preferences();
+            // The binding to the preference store is internal to the Native project, which this project
+            // is not a friend of; the diary store only needs it to mark the owner's writes pending.
+            var pending = new NativePendingWrites();
+            typeof(NativePendingWrites).GetMethod("UsePersistentStore",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(pending, [preferences]);
+            Pairs = new DeviceMinimalPairStore(device.Databases, scope,
+                new DeviceHistoryWriter(device.Databases, scope, NullLogger<DeviceHistoryWriter>.Instance),
+                NullLogger<DeviceMinimalPairStore>.Instance);
+            Diary = new DeviceDiaryStore(device.Databases, scope, pending, NullLogger<DeviceDiaryStore>.Instance);
+        }
+
+        public DeviceMinimalPairStore Pairs { get; }
+        public DeviceDiaryStore Diary { get; }
+    }
+
+    private sealed class SignedIn(string owner) : IUserScopeProvider
+    {
+        public string UserProfileId => owner;
+
+        public bool TryGetUserProfileId(out string userProfileId)
+        {
+            userProfileId = owner;
+            return true;
+        }
+    }
+
+    private sealed class Preferences : IPreferencesService
+    {
+        private readonly Dictionary<string, object?> _values = [];
+
+        public T Get<T>(string key, T defaultValue) =>
+            _values.TryGetValue(key, out var value) && value is T typed ? typed : defaultValue;
+
+        public void Set<T>(string key, T value) => _values[key] = value;
+
+        public void Remove(string key) => _values.Remove(key);
+
+        public void Clear() => _values.Clear();
+    }
+}

@@ -113,6 +113,7 @@ public static class NativeSliceRegistration
         services.AddTransient<NativeScenePresenter>();
         services.AddTransient<NativeMinimalPairStore>();
         services.AddTransient<NativeMinimalPairsPresenter>();
+        services.AddNativeActivityTableDefaults();
         services.TryAddScoped<IPlanCopyProvider, EnglishPlanCopyProvider>();
         services.AddSingleton<NativePlanLeaseFactory>();
         services.TryAddSingleton<INativeProfileRemoteStore>(sp =>

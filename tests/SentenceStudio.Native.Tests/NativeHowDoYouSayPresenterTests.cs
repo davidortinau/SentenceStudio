@@ -381,7 +381,7 @@ public sealed class NativeHowDoYouSayPresenterTests
             Voices(fixture), history, NullLogger<NativeShadowingSpeech>.Instance,
             source, new ScratchSignedIn());
         return new NativeHowDoYouSayPresenter(owner,
-            provider.GetRequiredService<UserProfileRepository>(), history, Voices(fixture),
+            provider.GetRequiredService<UserProfileRepository>(), new EfNativeStreamHistoryLog(history), Voices(fixture),
             fixture.StudySettings, provider.GetRequiredService<IFileSystemService>(), speech, player,
             NullLogger<NativeHowDoYouSayPresenter>.Instance, source);
     }
@@ -434,7 +434,7 @@ public sealed class NativeHowDoYouSayPresenterTests
             source, new ScratchSignedIn());
         var player = new ScratchShadowingPlayer();
         var presenter = new NativeHowDoYouSayPresenter(owner,
-            provider.GetRequiredService<UserProfileRepository>(), history, Voices(fixture),
+            provider.GetRequiredService<UserProfileRepository>(), new EfNativeStreamHistoryLog(history), Voices(fixture),
             fixture.StudySettings, provider.GetRequiredService<IFileSystemService>(), speech, player,
             NullLogger<NativeHowDoYouSayPresenter>.Instance, source);
         return new(presenter, source, player);

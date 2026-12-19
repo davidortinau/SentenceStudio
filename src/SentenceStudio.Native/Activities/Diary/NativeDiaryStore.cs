@@ -16,6 +16,7 @@ namespace SentenceStudio.Native;
 /// (SharedSyncRegistration) and the server attributes it by UserProfileId.
 /// </summary>
 public sealed class NativeDiaryStore(IServiceScopeFactory scopes, NativePendingWrites pendingWrites)
+    : INativeDiaryStore
 {
     public async Task<List<DiaryEntry>> ListAsync(string owner, CancellationToken cancellationToken)
     {
