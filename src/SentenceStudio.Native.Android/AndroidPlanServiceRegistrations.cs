@@ -25,6 +25,7 @@ internal static class AndroidPlanServiceRegistrations
         services.AddScoped<LearningResourceRepository>();
         services.AddScoped<SkillProfileRepository>();
         services.AddScoped<VocabularyProgressRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Scoped);
     }
 
     /// <summary>

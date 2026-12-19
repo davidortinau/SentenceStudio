@@ -75,7 +75,6 @@ public static class CoreServiceExtensions
         // Repositories
         services.AddSingleton<StoryRepository>();
         services.AddSingleton<UserProfileRepository>();
-        services.AddSingleton<SentenceStudio.Data.Stores.IUserProfileStore>(sp => sp.GetRequiredService<UserProfileRepository>());
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<DiaryEntryRepository>();
         services.AddSingleton<ConversationRepository>();
@@ -89,6 +88,7 @@ public static class CoreServiceExtensions
         services.AddSingleton<StreamHistoryRepository>();
         services.AddSingleton<VocabularyLookupRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         services.AddSingleton<VocabularyLearningContextRepository>();
         services.AddSingleton<VocabularyProgressService>();
         services.AddSingleton<IVocabularyProgressService>(provider =>

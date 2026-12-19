@@ -90,6 +90,9 @@ public sealed class NativeServices : IDisposable
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<StreamHistoryRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
+#if !DEVICE_DATA
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
+#endif
         services.AddSingleton<VocabularyLearningContextRepository>();
         services.AddSingleton<VocabularyProgressService>();
         services.AddSingleton<IVocabularyProgressService>(sp =>

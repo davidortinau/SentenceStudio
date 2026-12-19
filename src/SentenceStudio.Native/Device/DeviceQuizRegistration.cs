@@ -22,7 +22,7 @@ public static class DeviceQuizRegistration
         services.RemoveAll<INativeQuizQueries>();
         services.AddSingleton<INativeQuizQueries, DeviceQuizQueries>();
         services.RemoveAll<IActivitySessionService>();
-        services.AddSingleton<IActivitySessionService, DeviceActivitySessionService>();
+        services.AddSingleton<IActivitySessionService, Study.DeviceActivitySessionService>();
         services.RemoveAll<IProgressService>();
         services.AddSingleton<IProgressService, DeviceProgressService>();
         return services;
