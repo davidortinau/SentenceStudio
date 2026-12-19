@@ -215,6 +215,32 @@ public static class SyncIds
     }
 
     /// <summary>
+    /// A word linked to a resource by a device (<c>resource.link</c>, <c>resource.create</c>,
+    /// <c>vocabulary.create</c>; docs/sync-contract.md). "rl:" and the first 16 bytes, as
+    /// lower-case hex, of the SHA-256 of the UTF-8 text <c>resource U+001F word</c>. A device
+    /// makes its own copy of the link under this ID, so the server's row and the device's are one.
+    /// Links made any other way keep the GUID they were made with; a pair is linked once whatever
+    /// its ID.
+    /// </summary>
+    public static string ResourceLink(string resourceId, string vocabularyWordId)
+    {
+        Require(resourceId, nameof(resourceId));
+        Require(vocabularyWordId, nameof(vocabularyWordId));
+        return HashedId("rl:", resourceId, vocabularyWordId);
+    }
+
+    /// <summary>
+    /// A part of a phrase set by a device (<c>phrase.setParts</c>). "pp:" and the first 16 bytes,
+    /// as lower-case hex, of the SHA-256 of the UTF-8 text <c>phrase U+001F part</c>, both word IDs.
+    /// </summary>
+    public static string PhrasePart(string phraseWordId, string constituentWordId)
+    {
+        Require(phraseWordId, nameof(phraseWordId));
+        Require(constituentWordId, nameof(constituentWordId));
+        return HashedId("pp:", phraseWordId, constituentWordId);
+    }
+
+    /// <summary>
     /// One Recent row per learner, language, resources and skill (Study dashboard redesign).
     /// "ss:" and the first 16 bytes, as lower-case hex, of the SHA-256 of the UTF-8 text
     /// <c>owner U+001F language U+001F resources U+001F skill</c>, where resources is

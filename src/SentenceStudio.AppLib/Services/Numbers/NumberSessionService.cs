@@ -195,64 +195,15 @@ public class NumberSessionService
 
         if (progress == null)
         {
-            progress = new NumberMasteryProgress
-            {
-                // One row per learner and bucket on every device and the web, so sync
-                // merges practice from all of them into this row.
-                Id = NumberSyncIdentity.MasteryId(userProfileId, "ko", item.ContextCode,
-                    item.CounterId, item.System, item.Bucket),
-                UserProfileId = userProfileId,
-                LanguageCode = "ko",
-                ContextCode = item.ContextCode,
-                CounterId = item.CounterId,
-                System = item.System,
-                Bucket = item.Bucket,
-                CorrectCount = 0,
-                TotalCount = 0,
-                MedianLatencyMs = 0,
-                EaseFactor = 2.5,
-                Interval = 1,
-                Repetitions = 0,
-                DueDate = DateTime.UtcNow
-            };
+            // One row per learner and bucket on every device and the web, so sync
+            // merges practice from all of them into this row.
+            progress = NumberMasteryFold.NewProgress(userProfileId, "ko", item.ContextCode,
+                item.CounterId, item.System, item.Bucket, DateTime.UtcNow);
             _db.NumberMasteryProgresses.Add(progress);
         }
 
-        // Update counts
-        progress.TotalCount++;
-        if (gradeResult.IsCorrect)
-        {
-            progress.CorrectCount++;
-        }
-
-        // Update median latency (running mean approximation)
-        // NOTE: This is a simplified "mean" stored as "MedianLatencyMs" for Phase 1.
-        // Phase 2+ should track a proper median or percentile distribution.
-        if (progress.TotalCount == 1)
-        {
-            progress.MedianLatencyMs = latencyMs;
-        }
-        else
-        {
-            progress.MedianLatencyMs = (progress.MedianLatencyMs * (progress.TotalCount - 1) + latencyMs) / progress.TotalCount;
-        }
-
-        // Compute SM-2 quality from correctness and latency
-        int sm2Quality = ComputeSm2Quality(gradeResult.IsCorrect, latencyMs);
         var prior = new NumberSm2State(progress.EaseFactor, progress.Interval, progress.Repetitions, progress.DueDate);
-
-        // Update SM-2 schedule
-        var sm2Result = Sm2Scheduler.Update(
-            progress.EaseFactor,
-            progress.Interval,
-            progress.Repetitions,
-            sm2Quality);
-
-        progress.EaseFactor = sm2Result.EaseFactor;
-        progress.Interval = sm2Result.Interval;
-        progress.Repetitions = sm2Result.Repetitions;
-        progress.DueDate = sm2Result.DueDate;
-        progress.LastReviewed = DateTime.UtcNow;
+        NumberMasteryFold.Apply(progress, gradeResult.IsCorrect, latencyMs, DateTime.UtcNow);
 
         await _db.SaveChangesAsync(ct);
 
@@ -357,7 +308,7 @@ public class NumberSessionService
 
         // The receipt must describe the wrong grade this attempt applied ...
         var wrong = Sm2Scheduler.Update(receipt.Prior.EaseFactor, receipt.Prior.Interval,
-            receipt.Prior.Repetitions, ComputeSm2Quality(false, attempt.LatencyMs));
+            receipt.Prior.Repetitions, NumberMasteryFold.Sm2Quality(false, attempt.LatencyMs));
         var receiptConsistent = wrong.EaseFactor == receipt.After.EaseFactor
             && wrong.Interval == receipt.After.Interval
             && wrong.Repetitions == receipt.After.Repetitions;
@@ -379,7 +330,7 @@ public class NumberSessionService
         }
 
         var correct = Sm2Scheduler.Update(receipt.Prior.EaseFactor, receipt.Prior.Interval,
-            receipt.Prior.Repetitions, ComputeSm2Quality(true, attempt.LatencyMs));
+            receipt.Prior.Repetitions, NumberMasteryFold.Sm2Quality(true, attempt.LatencyMs));
         attempt.IsCorrect = true;
         progress.CorrectCount++;
         progress.EaseFactor = correct.EaseFactor;
@@ -474,27 +425,6 @@ public class NumberSessionService
         return sorted.Length % 2 == 1
             ? sorted[middle]
             : (int)Math.Round((sorted[middle - 1] + (long)sorted[middle]) / 2.0);
-    }
-
-    // Latency-to-SM2-quality mapping
-    // Phase 1: simple thresholds based on automaticity research (Segalowitz)
-    private static int ComputeSm2Quality(bool isCorrect, int latencyMs)
-    {
-        if (!isCorrect)
-        {
-            // Incorrect answers: 1 (complete failure) or 2 (minor error with partial recall)
-            // For now, all incorrect = 1. Phase 2 can distinguish based on ErrorClass.
-            return 1;
-        }
-
-        // Correct answers: quality based on latency
-        // 5 = perfect (fast), 4 = good (acceptable), 3 = passing (slow but correct)
-        return latencyMs switch
-        {
-            <= 8000 => 5,   // Fluent (automaticity threshold)
-            <= 15000 => 4,  // Acceptable
-            _ => 3          // Slow but correct
-        };
     }
 }
 

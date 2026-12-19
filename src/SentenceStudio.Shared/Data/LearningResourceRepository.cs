@@ -2723,6 +2723,33 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         });
     }
 
+    /// <summary>
+    /// One merge in the caller's open transaction on <paramref name="db"/>, saved but not
+    /// committed, with no sync asked for: the device sync endpoint runs a synced merge in the
+    /// transaction that records the change. The caller opens it serializable, as
+    /// <see cref="MergeWithoutSyncAsync"/> does, and commits only when the result changed.
+    /// </summary>
+    public async Task<VocabularyMergeResult> MergeInCallerTransactionAsync(ApplicationDbContext db,
+        string keeperWordId, IReadOnlyCollection<string> deleteWordIds, string userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var copies = deleteWordIds.Where(id => !string.IsNullOrWhiteSpace(id) && id != keeperWordId)
+            .Distinct(StringComparer.Ordinal).ToList();
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(keeperWordId) || copies.Count == 0)
+            return VocabularyMergeResult.Refused("Vocabulary_MergeRefusedNothingToMove");
+        var recorded = db.RecordsStageChanges;
+        // Moving progress between copies is not learning: no stage change is recorded.
+        db.RecordsStageChanges = false;
+        try
+        {
+            return await MergeWithinTransactionAsync(db, keeperWordId, copies, userId, ct);
+        }
+        finally
+        {
+            db.RecordsStageChanges = recorded;
+        }
+    }
+
     private async Task<VocabularyMergeResult> MergeWithinTransactionAsync(ApplicationDbContext db,
         string keeperWordId, List<string> deleteWordIds, string userId, CancellationToken ct)
     {
