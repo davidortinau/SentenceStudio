@@ -295,7 +295,6 @@ public sealed class NativeResourcePresenterTests
                 fixture.ResourceId(NativeSliceFixture.UserA)).ToQueryString();
             Assert.Contains("substr(", detailSql, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("240", detailSql);
-            Assert.Contains("CAST(", detailSql, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("UpdatedAt", detailSql);
         }
         var detail = await presenter.OpenAsync(fixture.ResourceId(NativeSliceFixture.UserA));

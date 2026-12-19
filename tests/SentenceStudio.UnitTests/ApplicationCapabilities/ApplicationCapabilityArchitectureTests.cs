@@ -109,7 +109,7 @@ public sealed class ApplicationCapabilityArchitectureTests
         var projectReferences = project.Value
             .GetProperty("restore")
             .GetProperty("frameworks")
-            .GetProperty("net10.0")
+            .GetProperty("net11.0")
             .GetProperty("projectReferences");
 
         var evaluatedReferences = projectReferences

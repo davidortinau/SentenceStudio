@@ -37,7 +37,7 @@ namespace SentenceStudio.UnitTests.Services.Agents;
 /// The registration, page, and cross-project checks are source-level scans
 /// because <c>CoreServiceExtensions</c> and the hosts live in net11.0 projects
 /// (<c>SentenceStudio.AppLib</c> / <c>SentenceStudio.WebApp</c>) that this
-/// net10.0 test project cannot reference, so the DI container cannot be built
+/// net11.0 test project cannot reference, so the DI container cannot be built
 /// here. Same convention as <c>PlanDateContextBannedSymbolsTests</c> and
 /// <c>Concern2TimezoneRegressionTests</c>.
 ///

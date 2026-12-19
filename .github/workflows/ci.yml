@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '11.0.100-rc.1.26425.128'
+          dotnet-version: '11.0.x'
       - name: Install read-only Linux build sandbox
         run: |
           if ! command -v bwrap >/dev/null; then
@@ -117,35 +117,23 @@ jobs:
         include:
           - project: Api
             path: src/SentenceStudio.Api/SentenceStudio.Api.csproj
-            sdk: net10
           # The production reviewer path for the Sam opportunity ledger. Built here so it cannot
           # bit-rot against the CoachDbContext model it projects — a digest tool that stops
           # compiling is a reviewer path that quietly stops existing.
           - project: SamOpportunityDigest
             path: tools/SamOpportunityDigest/SamOpportunityDigest.csproj
-            sdk: net10
           - project: WebApp
             path: src/SentenceStudio.WebApp/SentenceStudio.WebApp.csproj
-            sdk: net11-preview
           - project: AppLib
             path: src/SentenceStudio.AppLib/SentenceStudio.AppLib.csproj
-            sdk: net11-preview
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup .NET 10 SDK
-        if: matrix.sdk == 'net10'
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Setup .NET 11 preview SDK
-        if: matrix.sdk == 'net11-preview'
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: 'preview'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -181,7 +169,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -271,12 +259,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Api.Tests targets net10.0 and its whole graph (Api, Shared, ServiceDefaults) is
-      # net10.0. Validated locally: full suite green under SDK 10.0.101 in Release.
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -343,15 +329,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # UI.Tests targets net11.0 because SentenceStudio.UI is a net11.0 Razor class library.
-      # A 10.0.x SDK fails this project with NETSDK1045 ("does not support targeting .NET 11.0"),
-      # verified locally — so this job needs the same preview SDK the WebApp/AppLib builds use.
-      # Validated locally: full suite green under SDK 11.0.100-preview.7 in Release.
-      - name: Setup .NET 11 preview SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: 'preview'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -408,11 +389,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup .NET 11 preview SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: 'preview'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -468,11 +448,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup .NET 11 preview SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: 'preview'
 
       - name: Install the Android workload
         run: dotnet workload install android
@@ -541,11 +520,10 @@ jobs:
 
       # This project sets JsonSerializerIsReflectionEnabledByDefault=false, as the
       # NativeAOT heads do, and runs the real auth and sync-resend request paths.
-      - name: Setup .NET 11 preview SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: 'preview'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -656,13 +634,10 @@ jobs:
           echo "::error::The isolated WebApp PostgreSQL service did not start with its owner marker."
           exit 1
 
-      # WebApp.Tests targets net11.0 to match SentenceStudio.WebApp, so it needs the same preview
-      # SDK the UI.Tests job uses.
-      - name: Setup .NET 11 preview SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: 'preview'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4

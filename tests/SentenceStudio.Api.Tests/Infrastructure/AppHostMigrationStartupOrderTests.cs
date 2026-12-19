@@ -84,7 +84,6 @@ public sealed class AppHostMigrationStartupOrderTests
         startupLockSource.Should().Contain("await connection.OpenAsync(")
             .And.Contain("await connection.DisposeAsync(")
             .And.Contain("Pooling = false")
-            .And.Contain("Multiplexing = false")
             .And.Contain("FROM pg_locks")
             .And.Contain("await _connection.BeginTransactionAsync(cancellationToken)")
             .And.Contain("provider.ApplyProvisionAsync(_connection, transaction, cancellationToken)")

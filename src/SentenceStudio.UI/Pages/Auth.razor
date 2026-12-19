@@ -211,7 +211,7 @@
             //
             // WHY EVERY MEMBER ACCESS BELOW GOES THROUGH REFLECTION. SentenceStudio.UI is a plain
             // net11.0 assembly that is ALSO bundled into the native heads. It compiles against
-            // SentenceStudio.Shared's net10.0 slice, where ApplicationUser derives from
+            // SentenceStudio.Shared's net11.0 slice, where ApplicationUser derives from
             // IdentityUser; the native heads load Shared's platform slice, where ApplicationUser
             // is a plain DTO and no ASP.NET Identity assembly exists at all. So one compile-time
             // member access that binds to the IdentityUser base is enough to put

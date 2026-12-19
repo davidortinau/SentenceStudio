@@ -889,7 +889,7 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
     ///
     /// Defined outside the IOS/ANDROID/MACCATALYST conditional so it's reachable
     /// from the unit-test project (which builds against the Shared project's
-    /// <c>net10.0</c> target). It's still only invoked from <c>PatchMissingColumnsAsync</c>
+    /// <c>net11.0</c> target). It's still only invoked from <c>PatchMissingColumnsAsync</c>
     /// on mobile platforms.
     ///
     /// References:

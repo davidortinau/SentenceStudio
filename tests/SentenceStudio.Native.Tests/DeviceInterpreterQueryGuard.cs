@@ -42,8 +42,7 @@ internal sealed class DeviceInterpreterQueryGuard(
         Expression query,
         Dictionary<string, object?> parameters,
         IDiagnosticsLogger<DbLoggerCategory.Query> logger,
-        bool compiledQuery = false,
-        bool generateContextAccessors = false)
+        bool compiledQuery = false)
     {
         if (ClientDispatchFinder.Find(query) is { } finding)
         {
@@ -64,7 +63,7 @@ internal sealed class DeviceInterpreterQueryGuard(
                 + "CoreCLR's iOS interpreter (see docs/native-shared-foundation.md). Read it into "
                 + $"a local before the query: {finding}");
         }
-        return base.ExtractParameters(query, parameters, logger, compiledQuery, generateContextAccessors);
+        return base.ExtractParameters(query, parameters, logger, compiledQuery);
     }
 
     private static readonly object LogGate = new();

@@ -29,10 +29,6 @@
 		<PackageReference Include="OpenTelemetry.Instrumentation.Http" />
 		<PackageReference Include="CoreSync.Http.Client" />
 		<PackageReference Include="CoreSync.Sqlite" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Tasks">
-			<PrivateAssets>all</PrivateAssets>
-			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-		</PackageReference>
 	</ItemGroup>
 
 	<ItemGroup>

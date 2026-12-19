@@ -383,7 +383,7 @@ if len(versions) != 1:
     raise SystemExit("Expected one resolved Microsoft.EntityFrameworkCore.Design version")
 print(versions[0])
 ' "$assets")
-    assembly="$HOME/.nuget/packages/microsoft.entityframeworkcore.design/$version/lib/net10.0/Microsoft.EntityFrameworkCore.Design.dll"
+    assembly="$HOME/.nuget/packages/microsoft.entityframeworkcore.design/$version/lib/net11.0/Microsoft.EntityFrameworkCore.Design.dll"
     if [[ ! -f "$assembly" ]]; then
         fail "Resolved EF design assembly is missing: $assembly"
         return 1

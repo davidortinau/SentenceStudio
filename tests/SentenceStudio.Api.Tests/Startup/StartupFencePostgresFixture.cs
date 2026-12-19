@@ -382,7 +382,6 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         }
 
         connection.Pooling = false;
-        connection.Multiplexing = false;
         connection.Timeout = 5;
         connection.CommandTimeout = 180;
         connection.Enlist = false;
@@ -415,7 +414,7 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         var actual = new NpgsqlConnectionStringBuilder(connection.ConnectionString);
         if (actual.Host != approved.Host || actual.Port != approved.Port ||
             actual.Database != approved.Database || actual.Username != OwnerRole ||
-            actual.ApplicationName != actor || actual.Pooling || actual.Multiplexing ||
+            actual.ApplicationName != actor || actual.Pooling ||
             actual.Enlist || actual.SearchPath != "public")
         {
             throw new InvalidOperationException(
