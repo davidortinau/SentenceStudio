@@ -210,44 +210,37 @@ public sealed class DeviceNumberSessionService(
                 return NumberOverrideResult.Refused;
             }
 
-            // The receipt must describe the wrong grade this attempt applied, and the row must
-            // still be exactly as that attempt left it.
-            var wrong = Sm2Scheduler.Update(receipt.Prior.EaseFactor, receipt.Prior.Interval,
-                receipt.Prior.Repetitions, NumberMasteryFold.Sm2Quality(false, attempt.LatencyMs));
-            var receiptConsistent = wrong.EaseFactor == receipt.After.EaseFactor
-                && wrong.Interval == receipt.After.Interval
-                && wrong.Repetitions == receipt.After.Repetitions;
-            var unchanged = progress.EaseFactor == receipt.After.EaseFactor
-                && progress.Interval == receipt.After.Interval
-                && progress.Repetitions == receipt.After.Repetitions
-                && SameInstant(progress.DueDate, receipt.After.DueDate)
-                && SameInstant(progress.LastReviewed, receipt.LastReviewed)
-                && progress.CorrectCount == receipt.CorrectCount
-                && progress.TotalCount == receipt.TotalCount;
-            if (!receiptConsistent || !unchanged)
-            {
-                logger.LogWarning(
-                    "NumberDrill override refused: mastery row {ProgressId} changed since the attempt.", progress.Id);
-                return NumberOverrideResult.Refused;
-            }
-
-            var correct = Sm2Scheduler.Update(receipt.Prior.EaseFactor, receipt.Prior.Interval,
-                receipt.Prior.Repetitions, NumberMasteryFold.Sm2Quality(true, attempt.LatencyMs));
-            progress.CorrectCount++;
-            progress.EaseFactor = correct.EaseFactor;
-            progress.Interval = correct.Interval;
-            progress.Repetitions = correct.Repetitions;
-            progress.DueDate = (progress.LastReviewed ?? DateTime.UtcNow).AddDays(correct.Interval);
+            // The mastery is folded again from every answer this device holds in the bucket, with this
+            // one now correct: the same fold the server runs on the correction. A row a sync has
+            // replaced with the server's copy (or that later answers moved on) is no reason to refuse.
             await connection.ExecuteAsync(transaction,
                 "UPDATE \"NumberAttempt\" SET \"IsCorrect\" = 1 WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
                 ct, ("@id", attempt.Id), ("@owner", userProfileId)).ConfigureAwait(false);
+            var answers = await connection.QueryAsync(transaction,
+                """
+                SELECT * FROM "NumberAttempt"
+                WHERE "UserProfileId" = @owner AND "LanguageCode" = @language AND "ContextCode" = @context
+                  AND "CounterId" IS @counter AND "System" = @system AND "Bucket" = @bucket
+                """, ReadAttempt, ct, ("@owner", userProfileId), ("@language", attempt.LanguageCode),
+                ("@context", attempt.ContextCode), ("@counter", attempt.CounterId),
+                ("@system", attempt.System.ToString()), ("@bucket", attempt.Bucket)).ConfigureAwait(false);
+            answers = answers.OrderBy(row => row.AttemptedAt).ThenBy(row => row.Id, StringComparer.Ordinal).ToList();
+            var folded = NumberMasteryFold.NewProgress(userProfileId, attempt.LanguageCode, attempt.ContextCode,
+                attempt.CounterId, attempt.System, attempt.Bucket, answers[0].AttemptedAt);
+            foreach (var answer in answers)
+                NumberMasteryFold.Apply(folded, answer.IsCorrect, answer.LatencyMs, answer.AttemptedAt);
+            folded.Id = progress.Id;
+            progress = folded;
             await connection.ExecuteAsync(transaction,
                 """
-                UPDATE "NumberMasteryProgress" SET "CorrectCount" = @correct, "EaseFactor" = @ease,
-                    "Interval" = @interval, "Repetitions" = @repetitions, "DueDate" = @due
+                UPDATE "NumberMasteryProgress" SET "CorrectCount" = @correct, "TotalCount" = @total,
+                    "MedianLatencyMs" = @latency, "EaseFactor" = @ease, "Interval" = @interval,
+                    "Repetitions" = @repetitions, "DueDate" = @due, "LastReviewed" = @reviewed
                 WHERE "Id" = @id AND "UserProfileId" = @owner
-                """, ct, ("@correct", progress.CorrectCount), ("@ease", progress.EaseFactor),
+                """, ct, ("@correct", progress.CorrectCount), ("@total", progress.TotalCount),
+                ("@latency", progress.MedianLatencyMs), ("@ease", progress.EaseFactor),
                 ("@interval", progress.Interval), ("@repetitions", progress.Repetitions), ("@due", progress.DueDate),
+                ("@reviewed", progress.LastReviewed),
                 ("@id", progress.Id), ("@owner", userProfileId)).ConfigureAwait(false);
             await DeviceQuizRows.MarkProvisionalAsync(connection, transaction, "NumberMasteryProgress", progress.Id, ct)
                 .ConfigureAwait(false);
@@ -322,12 +315,6 @@ public sealed class DeviceNumberSessionService(
 
     private static MasteryProgressSnapshot Snapshot(NumberMasteryProgress progress) =>
         new(progress.CorrectCount, progress.TotalCount, progress.MedianLatencyMs, progress.DueDate);
-
-    // PostgreSQL keeps microseconds; compare stored instants to the millisecond.
-    private static bool SameInstant(DateTime? a, DateTime? b) =>
-        a is null || b is null
-            ? a is null && b is null
-            : Math.Abs((a.Value - b.Value).TotalMilliseconds) < 1;
 
     private static string? SummaryErrorClass(NumberItem item, GradeResult grade)
     {

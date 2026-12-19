@@ -98,6 +98,29 @@ public sealed class DeviceNumberSessionServiceTests
     }
 
     [Fact]
+    public async Task A_correction_after_a_sync_replaced_the_mastery_row_still_applies_and_refolds()
+    {
+        // Seen on the simulator (phase 3): the answer synced, the pull brought the server's mastery
+        // row (its own due date and review time), and "I was correct" was refused.
+        using var db = new DeviceTestDatabase();
+        var service = Service(db);
+        var session = await service.StartSessionAsync(Owner, "ko", Request);
+        var wrong = await service.SubmitAnswerAsync(Owner, session.SessionId, session.Items[0], "definitely wrong", 900);
+        await db.ExecAsync(Owner, "DELETE FROM \"_sync_outbox\"");
+        await db.ExecAsync(Owner,
+            "UPDATE \"NumberMasteryProgress\" SET \"DueDate\" = '2030-01-01 00:00:00.0000000', \"LastReviewed\" = '2030-01-01 00:00:00.0000000'");
+
+        var overridden = await service.OverrideAttemptAsync(Owner, wrong.Receipt!);
+
+        Assert.Equal(NumberOverrideOutcome.Applied, overridden.Outcome);
+        Assert.Equal((1, 1), (overridden.Snapshot!.CorrectCount, overridden.Snapshot.TotalCount));
+        var row = (await db.QueryAsync(Owner, "SELECT \"CorrectCount\", \"TotalCount\" FROM \"NumberMasteryProgress\"",
+            r => (Correct: r.Int("CorrectCount"), Total: r.Int("TotalCount")))).Single();
+        Assert.Equal((1, 1), row);
+        Assert.Equal(SyncChangeKinds.HistoryCorrect, Assert.Single(await db.OutboxAsync(Owner)).Kind);
+    }
+
+    [Fact]
     public async Task Another_owner_and_a_signed_out_device_write_and_correct_nothing()
     {
         using var db = new DeviceTestDatabase();
