@@ -80,7 +80,7 @@ public sealed class AndroidPlanServiceCompositionTests
             services.BuildServiceProvider(
                 new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }));
         Assert.Contains("Cannot consume scoped service", exception.ToString());
-        Assert.Contains(nameof(UserProfileRepository), exception.ToString());
+        Assert.Contains(nameof(SentenceStudio.Data.Stores.IUserProfileStore), exception.ToString());
     }
 
     private static ServiceCollection CreateProductionServices()

@@ -34,22 +34,23 @@ public class DeterministicPlanBuilder
     private readonly ILogger<DeterministicPlanBuilder> _logger;
 
     /// <summary>
-    /// Reads through the store interfaces and <see cref="IPlanBuildQueries"/> when the host
-    /// registers them (the native device build), else through the EF repositories and
-    /// <see cref="EfPlanBuildQueries"/>, which every other host registers.
+    /// The stores come through the constructor so scope validation sees their lifetimes (a
+    /// singleton builder over a scoped store fails at build). Hosts on EF map them with
+    /// <see cref="EfStoreRegistration.AddEfStores"/>. <see cref="IPlanBuildQueries"/> falls back
+    /// to <see cref="EfPlanBuildQueries"/>, which opens its own scope per query.
     /// </summary>
     public DeterministicPlanBuilder(
+        IUserProfileStore userProfileRepo,
+        ILearningResourceStore resourceRepo,
+        ISkillProfileStore skillRepo,
+        IVocabularyProgressStore vocabProgressRepo,
         IServiceProvider serviceProvider,
         ILogger<DeterministicPlanBuilder> logger)
     {
-        _userProfileRepo = serviceProvider.GetService<IUserProfileStore>()
-            ?? serviceProvider.GetRequiredService<UserProfileRepository>();
-        _resourceRepo = serviceProvider.GetService<ILearningResourceStore>()
-            ?? serviceProvider.GetRequiredService<LearningResourceRepository>();
-        _skillRepo = serviceProvider.GetService<ISkillProfileStore>()
-            ?? serviceProvider.GetRequiredService<SkillProfileRepository>();
-        _vocabProgressRepo = serviceProvider.GetService<IVocabularyProgressStore>()
-            ?? serviceProvider.GetRequiredService<VocabularyProgressRepository>();
+        _userProfileRepo = userProfileRepo;
+        _resourceRepo = resourceRepo;
+        _skillRepo = skillRepo;
+        _vocabProgressRepo = vocabProgressRepo;
         _queries = serviceProvider.GetService<IPlanBuildQueries>() ?? new EfPlanBuildQueries(serviceProvider);
         _serviceProvider = serviceProvider;
         _logger = logger;

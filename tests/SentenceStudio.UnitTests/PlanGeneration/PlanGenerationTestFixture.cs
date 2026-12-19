@@ -72,6 +72,7 @@ public class PlanGenerationTestFixture : IDisposable
         services.AddScoped<LearningResourceRepository>();
         services.AddScoped<SkillProfileRepository>();
         services.AddScoped<VocabularyProgressRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Scoped);
 
         // The builder under test
         services.AddScoped<DeterministicPlanBuilder>();

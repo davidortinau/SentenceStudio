@@ -433,6 +433,8 @@ builder.Services.AddScoped<SentenceStudio.Services.Plans.IPlanService,
 
 // Vocabulary progress services
 builder.Services.AddSingleton<VocabularyProgressRepository>();
+// The store interfaces the plan builder takes, answered by the repositories above.
+SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(builder.Services, ServiceLifetime.Singleton);
 builder.Services.AddSingleton<VocabularyLearningContextRepository>();
 builder.Services.AddSingleton<VocabularyProgressService>();
 builder.Services.AddSingleton<VocabularyClassificationBackfillService>();

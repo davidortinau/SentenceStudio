@@ -70,7 +70,7 @@ public sealed class AndroidStudySettingsCompositionTests : IDisposable
         services.AddSingleton<DeviceStudySettings>();
         var exception = Assert.Throws<AggregateException>(() => services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }));
-        Assert.Contains("Cannot consume scoped service 'SentenceStudio.Data.UserProfileRepository' from singleton "
+        Assert.Contains("Cannot consume scoped service 'SentenceStudio.Data.Stores.IUserProfileStore' from singleton "
             + "'SentenceStudio.Services.DeviceStudySettings'", exception.ToString());
     }
 
