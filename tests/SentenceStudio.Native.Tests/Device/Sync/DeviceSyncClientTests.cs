@@ -1,0 +1,259 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Contracts.Sync;
+using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Sync;
+
+namespace SentenceStudio.Native.Tests.Device.Sync;
+
+/// <summary>
+/// The device side of the sync protocol on a real device database, with the server's answers
+/// scripted: what a pull writes, what it leaves alone, and what a push removes from the outbox.
+/// </summary>
+public sealed class DeviceSyncClientTests : IAsyncLifetime
+{
+    private static readonly string Owner = Guid.NewGuid().ToString();
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "ss-device-sync-tests", Guid.NewGuid().ToString("N"));
+    private DeviceDatabase _database = null!;
+    private readonly ScriptedServer _server = new();
+
+    public async Task InitializeAsync()
+    {
+        _database = new DeviceDatabase(Path.Combine(_directory, "device.sqlite"), NullLogger<DeviceDatabase>.Instance);
+        await _database.MigrateAsync(CancellationToken.None);
+    }
+
+    public Task DisposeAsync()
+    {
+        _database.Dispose();
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(_directory, recursive: true);
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task A_pull_writes_every_page_and_keeps_the_position()
+    {
+        _server.Pulls.Enqueue(Page(more: true, position: 5, cursor: "copy1:5:0:x",
+            Setting("s1", "quiz.mode", "text")));
+        _server.Pulls.Enqueue(Page(more: false, position: 5, cursor: null,
+            Setting("s2", "quiz.audio", "on")));
+
+        var result = await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(2, result.Pulled);
+        Assert.Equal(5, result.Position);
+        Assert.Equal(["quiz.audio", "quiz.mode"], await ValuesAsync("SELECT \"Name\" FROM \"LearnerSetting\" ORDER BY \"Name\""));
+        Assert.Equal(["5"], await ValuesAsync("SELECT \"Position\" FROM \"_sync_state\""));
+        // The second request carried the first page's cursor.
+        Assert.Equal("copy1:5:0:x", _server.PullRequests[1].Cursor);
+    }
+
+    [Fact]
+    public async Task A_pulled_row_with_a_queued_change_here_is_left_alone()
+    {
+        await _database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            """INSERT INTO "LearnerSetting" VALUES ('s1', @owner, 'ko', 'quiz.mode', 'old', @at)""",
+            CancellationToken.None, ("@owner", Owner), ("@at", DateTime.UtcNow)), CancellationToken.None);
+        _server.Pulls.Enqueue(Page(more: false, position: 9, cursor: null, Setting("s1", "quiz.mode", "server")));
+        // The learner changes the setting while the pull is on its way: the server's copy predates it.
+        _server.DuringPull = () => _database.WriteAsync(async (connection, transaction) =>
+        {
+            await connection.ExecuteAsync(transaction,
+                """UPDATE "LearnerSetting" SET "Value" = 'mine' WHERE "Id" = 's1'""", CancellationToken.None);
+            await DeviceOutbox.EnqueueRowAsync(connection, transaction, Owner, "LearnerSetting", "s1",
+                [("Value", "mine")], DateTime.UtcNow, CancellationToken.None);
+        }, CancellationToken.None);
+
+        var result = await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(0, result.Pulled);
+        Assert.Equal(["mine"], await ValuesAsync("SELECT \"Value\" FROM \"LearnerSetting\""));
+        Assert.Equal(["1"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_outbox\""));
+    }
+
+    [Fact]
+    public async Task A_push_removes_answered_changes_including_refused_ones()
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            await DeviceOutbox.EnqueueRowAsync(connection, transaction, Owner, "LearnerSetting", "a",
+                [("Value", "1")], DateTime.UtcNow, CancellationToken.None);
+            await DeviceOutbox.EnqueueRowAsync(connection, transaction, Owner, "VocabularyWord", "b",
+                [("TargetLanguageTerm", "x")], DateTime.UtcNow, CancellationToken.None);
+        }, CancellationToken.None);
+        _server.PushAnswer = change => change.Data.GetProperty("table").GetString() == "VocabularyWord"
+            ? SyncPushStatus.Refused : SyncPushStatus.Applied;
+        _server.Pulls.Enqueue(Page(more: false, position: 1, cursor: null));
+
+        var result = await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(1, result.Pushed);
+        Assert.Equal(1, result.Refused);
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_outbox\""));
+    }
+
+    [Fact]
+    public async Task A_change_the_server_did_not_answer_stays_queued()
+    {
+        await _database.WriteAsync((connection, transaction) =>
+            DeviceOutbox.EnqueueRowAsync(connection, transaction, Owner, "LearnerSetting", "a",
+                [("Value", "1")], DateTime.UtcNow, CancellationToken.None), CancellationToken.None);
+        _server.PushAnswer = _ => null;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Client().SyncAsync(Owner, CancellationToken.None));
+
+        Assert.Equal(["1"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_outbox\""));
+    }
+
+    [Fact]
+    public async Task The_servers_progress_replaces_this_devices_provisional_row_and_history_follows_it()
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            await connection.ExecuteAsync(transaction, InsertSql("VocabularyProgress", await FullRowAsync(connection, transaction,
+                "VocabularyProgress", new() { ["Id"] = "local", ["UserId"] = Owner, ["VocabularyWordId"] = "w1" })),
+                CancellationToken.None);
+            await connection.ExecuteAsync(transaction,
+                """INSERT INTO "_sync_provisional" VALUES ('VocabularyProgress', 'local')""", CancellationToken.None);
+            await connection.ExecuteAsync(transaction, InsertSql("VocabularyLearningContext", await FullRowAsync(connection, transaction,
+                "VocabularyLearningContext", new() { ["Id"] = "c1", ["VocabularyProgressId"] = "local" })),
+                CancellationToken.None);
+        }, CancellationToken.None);
+        JsonObject server;
+        await using (var connection = await _database.OpenAsync(CancellationToken.None))
+            server = await FullRowAsync(connection, null, "VocabularyProgress",
+                new() { ["Id"] = "server", ["UserId"] = Owner, ["VocabularyWordId"] = "w1", ["MasteryScore"] = 0.5 });
+        _server.Pulls.Enqueue(Page(more: false, position: 3, cursor: null, ("VocabularyProgress", "server", server)));
+
+        await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(["server"], await ValuesAsync("SELECT \"Id\" FROM \"VocabularyProgress\""));
+        Assert.Equal(["server"], await ValuesAsync("SELECT \"VocabularyProgressId\" FROM \"VocabularyLearningContext\""));
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_provisional\""));
+    }
+
+    [Fact]
+    public async Task A_deleted_row_is_removed_and_a_table_not_kept_here_is_ignored()
+    {
+        await _database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            """INSERT INTO "LearnerSetting" VALUES ('s1', @owner, 'ko', 'n', 'v', @at)""",
+            CancellationToken.None, ("@owner", Owner), ("@at", DateTime.UtcNow)), CancellationToken.None);
+        using var unknown = JsonDocument.Parse("""{"Id":"z"}""");
+        _server.Pulls.Enqueue(new SyncPullResponse(
+            [new SyncPulledRow("LearnerSetting", "s1", null), new SyncPulledRow("NotATable", "z", unknown.RootElement.Clone()),
+             new SyncPulledRow("_sync_outbox", "z", unknown.RootElement.Clone())], 4, null, false));
+
+        var result = await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(1, result.Pulled);
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"LearnerSetting\""));
+    }
+
+    [Fact]
+    public async Task No_token_sends_nothing()
+    {
+        var client = new DeviceSyncClient(_database, new HttpClient(_server) { BaseAddress = new Uri("http://sync.invalid/") },
+            _ => Task.FromResult<string?>(null), "device", NullLogger<DeviceSyncClient>.Instance);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => client.SyncAsync(Owner, CancellationToken.None));
+        Assert.Empty(_server.PullRequests);
+    }
+
+    private DeviceSyncClient Client() => new(_database,
+        new HttpClient(_server) { BaseAddress = new Uri("http://sync.invalid/") },
+        _ => Task.FromResult<string?>("token"), "device", NullLogger<DeviceSyncClient>.Instance);
+
+    private (string, string, JsonObject) Setting(string id, string name, string value) =>
+        ("LearnerSetting", id, new JsonObject
+        {
+            ["Id"] = id, ["UserProfileId"] = Owner, ["Language"] = "ko", ["Name"] = name, ["Value"] = value,
+            ["UpdatedAt"] = "2026-12-18T12:00:00.123456+00:00",
+        });
+
+    private static SyncPullResponse Page(bool more, long position, string? cursor,
+        params (string Table, string Id, JsonObject Row)[] rows) =>
+        new(rows.Select(row => new SyncPulledRow(row.Table, row.Id,
+            JsonDocument.Parse(row.Row.ToJsonString()).RootElement.Clone())).ToList(), position, cursor, more);
+
+    /// <summary>A row with every NOT NULL column filled, as the server's full rows are.</summary>
+    private static async Task<JsonObject> FullRowAsync(SqliteConnection connection, SqliteTransaction? transaction,
+        string table, Dictionary<string, JsonNode?> values)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"PRAGMA table_info(\"{table}\")";
+        var row = new JsonObject();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var name = reader.GetString(1);
+            var type = reader.GetString(2);
+            if (values.TryGetValue(name, out var given))
+                row[name] = given?.DeepClone();
+            else if (reader.GetInt32(3) == 1)
+                row[name] = type == "TEXT" ? JsonValue.Create(name.EndsWith("At") ? "2026-12-18 12:00:00.0000000" : "x")
+                    : JsonValue.Create(0);
+        }
+        return row;
+    }
+
+    private static string InsertSql(string table, JsonObject row) =>
+        $"INSERT INTO \"{table}\" ("
+        + string.Join(", ", row.Select(p => $"\"{p.Key}\""))
+        + ") VALUES ("
+        + string.Join(", ", row.Select(p => p.Value is null ? "NULL" : p.Value.GetValueKind() == JsonValueKind.String
+            ? "'" + p.Value.GetValue<string>().Replace("'", "''") + "'" : p.Value.ToJsonString()))
+        + ")";
+
+    private async Task<List<string>> ValuesAsync(string sql)
+    {
+        await using var connection = await _database.OpenAsync(CancellationToken.None);
+        return await connection.QueryAsync(sql, reader => Convert.ToString(reader.GetValue(0))!, CancellationToken.None);
+    }
+
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    private sealed class ScriptedServer : HttpMessageHandler
+    {
+        public Queue<SyncPullResponse> Pulls { get; } = new();
+        public List<SyncPullRequest> PullRequests { get; } = [];
+        public Func<SyncPushedChange, string?> PushAnswer { get; set; } = _ => SyncPushStatus.Applied;
+        public Func<Task>? DuringPull { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            string json;
+            if (request.RequestUri!.AbsolutePath.EndsWith("/pull"))
+            {
+                PullRequests.Add(JsonSerializer.Deserialize<SyncPullRequest>(body, Web)!);
+                if (DuringPull is { } during)
+                {
+                    DuringPull = null;
+                    await during();
+                }
+                json = JsonSerializer.Serialize(Pulls.Dequeue(), Web);
+            }
+            else
+            {
+                var push = JsonSerializer.Deserialize<SyncPushRequest>(body, Web)!;
+                var results = push.Changes
+                    .Select(change => (change, status: PushAnswer(change)))
+                    .Where(item => item.status is not null)
+                    .Select(item => new SyncPushResult(item.change.ChangeId, item.status!, null))
+                    .ToList();
+                json = JsonSerializer.Serialize(new SyncPushResponse(results), Web);
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+}
