@@ -322,6 +322,7 @@ public sealed class NativeDashboardProjectionTests
             services.GetRequiredService<VocabularyProgressRepository>(),
             services.GetRequiredService<LearningResourceRepository>(),
             services.GetRequiredService<SkillProfileRepository>(),
+            services.GetRequiredService<INativeStudyQueries>(),
             services.GetRequiredService<ILogger<NativeDashboardPresenter>>());
 
         var state = await dashboard.LoadAsync();
