@@ -22,6 +22,13 @@ public static class DeviceActivityStoreRegistration
         services.AddTransient<DeviceMinimalPairStore>();
         services.AddTransient<IMinimalPairStore>(sp => sp.GetRequiredService<DeviceMinimalPairStore>());
         services.AddTransient<IMinimalPairSessionStore>(sp => sp.GetRequiredService<DeviceMinimalPairStore>());
+        // The lookup history; the host registers the resource write it adds words with.
+        services.RemoveAll<IVocabularyLookupStore>();
+        services.AddSingleton<IVocabularyLookupStore>(sp => new Library.DeviceVocabularyLookupRepository(
+            sp.GetRequiredService<SentenceStudio.DeviceData.DeviceDatabases>(),
+            sp.GetRequiredService<SentenceStudio.Services.Plans.IUserScopeProvider>(),
+            sp.GetRequiredService<Library.IDeviceLookupVocabularyWriter>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SentenceStudio.Data.VocabularyLookupRepository>>()));
         return services;
     }
 }

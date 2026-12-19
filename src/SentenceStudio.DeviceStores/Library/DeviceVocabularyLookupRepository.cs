@@ -21,7 +21,7 @@ namespace SentenceStudio.Native.Device.Library;
 public sealed class DeviceVocabularyLookupRepository(
     DeviceDatabases databases,
     IUserScopeProvider scope,
-    DeviceResourceStore resources,
+    IDeviceLookupVocabularyWriter resources,
     ILogger<VocabularyLookupRepository> logger,
     TimeProvider? clock = null) : INativeLookupStore
 {
@@ -167,18 +167,9 @@ public sealed class DeviceVocabularyLookupRepository(
         }
         if (!VocabularyLookupRepository.LanguagesMatch(lookup.Language, resource.Language))
             return ResourceVocabularyWriteStatus.Invalid;
-        var added = await resources.CreateVocabularyAsync(owner, resourceId,
-            new NativeResourceVocabularyRow(string.Empty, lookup.TargetTerm, lookup.NativeTerm),
-            string.IsNullOrWhiteSpace(resource.Language) ? null! : resource.Language, cancellationToken)
+        return await resources.AddWordAsync(owner, resourceId, lookup.TargetTerm, lookup.NativeTerm,
+            string.IsNullOrWhiteSpace(resource.Language) ? null : resource.Language, cancellationToken)
             .ConfigureAwait(false);
-        return added switch
-        {
-            NativeResourceMutationResult.Success => ResourceVocabularyWriteStatus.Success,
-            NativeResourceMutationResult.AlreadyPresent => ResourceVocabularyWriteStatus.AlreadyPresent,
-            NativeResourceMutationResult.SmartReadOnly => ResourceVocabularyWriteStatus.SmartReadOnly,
-            NativeResourceMutationResult.Invalid => ResourceVocabularyWriteStatus.Invalid,
-            _ => ResourceVocabularyWriteStatus.NotFoundOrForbidden,
-        };
     }
 
     private static VocabularyLookup ReadLookup(SqliteDataReader r) => new()

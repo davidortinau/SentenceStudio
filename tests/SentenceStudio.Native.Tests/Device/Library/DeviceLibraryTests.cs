@@ -328,7 +328,7 @@ public sealed class DeviceLibraryTests : IDisposable
         await _db.SeedLearnerAsync(A);
         await _db.SeedLearnerAsync(B);
         var repository = new DeviceVocabularyLookupRepository(_db.Databases, _db.Scope,
-            _store, NullLogger<VocabularyLookupRepository>.Instance);
+            new DeviceLookupVocabularyWriter(_store), NullLogger<VocabularyLookupRepository>.Instance);
         var entry = new VocabularyLookupEntry("사과", "apple", VocabularyLookupOrigin.OwnedTargetTerm, "Reading", null, "Korean");
 
         Assert.Equal(VocabularyLookupRecordStatus.Recorded, await repository.RecordAsync(A, entry, default));

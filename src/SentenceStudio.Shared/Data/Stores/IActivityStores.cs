@@ -34,3 +34,18 @@ public interface IMinimalPairSessionStore
         string promptWordId, string selectedWordId, bool isCorrect);
     Task<bool> EndSessionAsync(string userId, string sessionId);
 }
+
+/// <summary>The learner's lookup history: what Reading and Writing record and Recent lookups shows.
+/// The web answers it with <see cref="VocabularyLookupRepository"/>.</summary>
+public interface IVocabularyLookupStore
+{
+    Task<VocabularyLookupRecordStatus> RecordAsync(
+        string expectedOwner, VocabularyLookupEntry entry, CancellationToken cancellationToken = default);
+
+    Task<VocabularyLookupPage> GetRecentAsync(
+        string expectedOwner, int limit = VocabularyLookupRepository.DefaultLimit,
+        CancellationToken cancellationToken = default);
+
+    Task<ResourceVocabularyWriteStatus> AddToVocabularyAsync(
+        string expectedOwner, string lookupId, string resourceId, CancellationToken cancellationToken = default);
+}

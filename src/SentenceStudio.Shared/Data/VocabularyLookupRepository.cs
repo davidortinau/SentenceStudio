@@ -61,7 +61,7 @@ public sealed record VocabularyLookupPage(
 /// owner the caller expects; otherwise it is refused and logged, never widened. Shared by the web,
 /// MAUI and native clients.
 /// </summary>
-public class VocabularyLookupRepository
+public class VocabularyLookupRepository : SentenceStudio.Data.Stores.IVocabularyLookupStore
 {
     /// <summary>Every client lists the newest 100 lookups (no paging).</summary>
     public const int DefaultLimit = 100;
