@@ -72,7 +72,8 @@ Answer, one result per change in the same order:
 ```json
 { "results": [
   { "changeId": "4b8f9a1e-...", "status": "applied" },
-  { "changeId": "9a0e7d6c-...", "status": "refused", "reason": "The row is another learner's." }
+  { "changeId": "9a0e7d6c-...", "status": "refused", "reason": "A value does not fit its column.",
+    "current": { "table": "DailyPlan", "id": "5e6f...", "row": { "Id": "5e6f...", "...": "every column" } } }
 ] }
 ```
 
@@ -80,14 +81,21 @@ Answer, one result per change in the same order:
   `refused`: it can never apply (another learner's row, a table devices do not write, a value of the
   wrong type, a second plan for the same day). A refusal records nothing, so sending it again is
   refused again.
-- The device removes every answered change from its outbox, refused ones included; the next pull
-  brings the server's row in place of the device's copy. A change with no answer stays queued.
+- A refused `row.upsert` carries `current`: the server's copy of the row, in the pull's row form
+  (`row: null` when the server has none, or it is another learner's). The device removes every
+  answered change from its outbox, refused ones included, and puts `current` in place of its own
+  copy, so a refused edit does not linger on the device. A change with no answer stays queued.
+- A value the database rejects (PostgreSQL SQL state class 22 or 23: wrong type, NOT NULL, unique,
+  foreign key) refuses that change only; the rest of the batch still applies.
 - A server error (HTTP 5xx, a timeout) answers nothing: everything stays queued and is sent again
   with the same change IDs.
 - `vocabulary.attempt`: kept once under `contextId` and scored into the word's progress with the
   shared scoring (`VocabularyProgressService.ApplyAttemptScoring`). The word must be the learner's.
-- `row.upsert`: makes the row when absent, otherwise sets only the named fields. The owner column is
-  set by the server; naming another owner is refused.
+- `row.upsert`: when the row exists (read `FOR UPDATE`) an `UPDATE` of only the named fields; when
+  absent, an `INSERT` of the named fields. Not `INSERT ... ON CONFLICT`: PostgreSQL checks NOT NULL
+  on the proposed row before the conflict, which refused every partial update of a row with required
+  columns. A new row therefore names every required field. The owner column is set by the server;
+  naming another owner is refused.
 
 ### `POST /api/sync/v2/pull`
 
@@ -112,7 +120,9 @@ Answer, one result per change in the same order:
   learner's change log moved after `position`, newest state only.
 - `row: null` means the row is gone (deleted, or no longer the learner's).
 - A row is every column of the table under its database name. Times are UTC; the device stores them
-  as fixed-width text `yyyy-MM-dd HH:mm:ss.fffffff`. Booleans are `true`/`false` (stored 1/0).
+  as fixed-width text `yyyy-MM-dd HH:mm:ss.fffffff`. A PostgreSQL `date` column (`DailyPlan.Date`,
+  `DailyPlanCompletion.Date`) is sent as that day's midnight, a time like every other, so the device
+  compares it with what it wrote. Booleans are `true`/`false` (stored 1/0).
 - The device writes each page and the returned `position`/`cursor` in one transaction, so a pull
   interrupted at any point resumes where it stopped.
 - A device skips a pulled row while it holds a queued change to it (for `VocabularyProgress`, a
@@ -124,7 +134,9 @@ Answer, one result per change in the same order:
 `20261219060000_AddSyncChangeLog` (PostgreSQL): a counter per learner (`SyncOwnerVersion`), one
 entry per changed row (`SyncChange`: owner, table, row, version, deleted), and applied change IDs
 (`SyncAppliedChange`). A trigger on every synced table records each insert, update and delete for
-the row's owner (and, when a row moves between learners, a delete for the old one).
+the row's owner (and, when a row moves between learners, a delete for the old one). The triggers are
+`DEFERRABLE INITIALLY DEFERRED` constraint triggers: they run at commit, so a transaction holds a
+learner's counter row only for the moment of its commit and two writers cannot deadlock on it.
 
 Tests: `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncPostgresTests.cs` (two learners on PostgreSQL),
 `tests/SentenceStudio.Native.Tests/Device/Sync/DeviceSyncClientTests.cs` (the device side on SQLite).
