@@ -5,6 +5,7 @@ using System.Reflection;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Native.Adapters;
+using SentenceStudio.Native.Device;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Services;
 using SentenceStudio.Services.PlanGeneration;
@@ -63,6 +64,7 @@ public sealed class NativeServices : IDisposable
         // One database (and CoreSync store) per signed-in owner; the existing
         // file stays in place for the owner its rows prove.
         var preview = PreviewSchemaEnabled();
+#if !DEVICE_DATA
         services.AddNativeOwnerSqlite(sp => preview
             ? NativeOwnerStores.Fixed(database,
                 sp.GetRequiredService<DeviceUserScopeProvider>(),
@@ -71,6 +73,7 @@ public sealed class NativeServices : IDisposable
                 sp.GetRequiredService<DeviceUserScopeProvider>(),
                 sp.GetRequiredService<ILogger<NativeOwnerStores>>(),
                 afterMigrate: context => context.EnableWalMode()));
+#endif
         services.AddSingleton<IPreferencesService, NativePreferences>();
         services.AddSingleton<ISecureStorageService, NativeKeychain>();
         services.AddSingleton<IConnectivityService, NativeConnectivity>();
@@ -125,15 +128,21 @@ public sealed class NativeServices : IDisposable
 
         if (endpoint is not null)
         {
+#if !DEVICE_DATA
             services.AddSyncServices(database, endpoint, downloadOnlyProfile: true);
             services.AddSingleton<ISyncService, SyncService>();
+#endif
             services.AddHttpClient("AuthClient", client =>
             {
                 client.BaseAddress = endpoint;
                 client.Timeout = TimeSpan.FromSeconds(15);
             });
+#if DEVICE_DATA
+            services.AddSingleton<INativeProfileBootstrap, DeviceProfileBootstrap>();
+#else
             services.AddSingleton<NativeProfileBootstrap>();
             services.AddSingleton<INativeProfileBootstrap>(sp => sp.GetRequiredService<NativeProfileBootstrap>());
+#endif
             services.AddSingleton<IdentityAuthService>(sp =>
                 new IdentityAuthService(
                     sp.GetRequiredService<IHttpClientFactory>(),
@@ -154,8 +163,22 @@ public sealed class NativeServices : IDisposable
         // Conversation voice mode: microphone and speaker (offered only with an API origin).
         services.AddTransient<INativeVoiceAudio, NativeVoiceAudio>();
         services.AddSentenceStudioNativeSlice();
+#if DEVICE_DATA
+        // Plain SQL on one database per owner, and the device sync protocol (docs/sync-contract.md).
+        // Registered after the slice so these replace its EF registrations.
+        var deviceRoot = Path.Combine(folder, "device");
+        services.AddSingleton(sp => new SentenceStudio.DeviceData.DeviceDatabases(
+            deviceRoot, sp.GetRequiredService<ILoggerFactory>()));
+        services.AddDeviceSliceStores();
+        services.AddDeviceStudyStores();
+        services.AddDevicePlanStores();
+        services.AddDeviceQuizStores();
+        if (endpoint is not null)
+            services.AddDeviceSync(deviceRoot, endpoint);
+#else
         if (endpoint is not null)
             services.AddOwnerBoundNativeSyncReadiness();
+#endif
         var provider = services.BuildServiceProvider(validateScopes: true);
         NativeAppLog.WatchUnhandled(provider.GetRequiredService<ILogger<NativeServices>>());
         return new NativeServices(provider, database);

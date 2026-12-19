@@ -32,6 +32,12 @@
     <PublishAot>true</PublishAot>
   </PropertyGroup>
 
+  <!-- The device data layer without EF Core (docs/nativeaot-phase0.md): -p:NativeDataLayer=Device.
+       EF stays the default until the device layer covers every screen. -->
+  <PropertyGroup Condition="'$(NativeDataLayer)' == 'Device'">
+    <DefineConstants>$(DefineConstants);DEVICE_DATA</DefineConstants>
+  </PropertyGroup>
+
   <!-- A Release build for the simulator (a Release or NativeAOT trial against a local stack)
        may use a loopback HTTP API, as a Debug build does. A device build never may. -->
   <PropertyGroup Condition="'$(Configuration)' != 'Debug' and $(RuntimeIdentifier.StartsWith('iossimulator'))">
