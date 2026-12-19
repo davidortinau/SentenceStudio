@@ -31,7 +31,7 @@ internal sealed partial class AndroidSliceShell
             return;
 
         var profile = await _scope.ServiceProvider
-            .GetRequiredService<UserProfileRepository>()
+            .GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>()
             .GetByIdAsync(owner, cancellationToken);
         if (!trusted.TryGetUserProfileId(out active)
             || !string.Equals(active, owner, StringComparison.Ordinal))

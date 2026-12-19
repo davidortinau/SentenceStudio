@@ -21,12 +21,14 @@ internal sealed class AndroidServiceHost : IDisposable
     private readonly ServiceProvider _provider;
     private readonly string _databasePath;
     private readonly bool _preview;
+    private readonly bool _deviceData;
 
-    private AndroidServiceHost(ServiceProvider provider, string databasePath, bool preview)
+    private AndroidServiceHost(ServiceProvider provider, string databasePath, bool preview, bool deviceData)
     {
         _provider = provider;
         _databasePath = databasePath;
         _preview = preview;
+        _deviceData = deviceData;
     }
 
     public IServiceScope CreateScope() => _provider.CreateScope();
@@ -87,17 +89,26 @@ internal sealed class AndroidServiceHost : IDisposable
         services.AddSingleton<IUserScopeProvider>(sp =>
             sp.GetRequiredService<DeviceUserScopeProvider>());
 
+#if DEVICE_DATA
+        // The device data layer has no EF database; the Debug preview keeps its EF fixture.
+        var deviceData = !preview;
+#else
+        var deviceData = false;
+#endif
         // One database (and CoreSync store) per signed-in owner; the existing
         // file stays in place for the owner its rows prove.
-        services.AddNativeOwnerSqlite(sp => preview
-            ? NativeOwnerStores.Fixed(databasePath,
-                sp.GetRequiredService<DeviceUserScopeProvider>(),
-                sp.GetRequiredService<ILogger<NativeOwnerStores>>())
-            : new NativeOwnerStores(dataRoot, Path.GetFileName(databasePath),
-                sp.GetRequiredService<DeviceUserScopeProvider>(),
-                sp.GetRequiredService<ILogger<NativeOwnerStores>>(),
-                // Copies go to the no-backup folder so they don't count toward Auto Backup's 25 MB cap.
-                global::Android.App.Application.Context.NoBackupFilesDir?.AbsolutePath));
+        if (!deviceData)
+        {
+            services.AddNativeOwnerSqlite(sp => preview
+                ? NativeOwnerStores.Fixed(databasePath,
+                    sp.GetRequiredService<DeviceUserScopeProvider>(),
+                    sp.GetRequiredService<ILogger<NativeOwnerStores>>())
+                : new NativeOwnerStores(dataRoot, Path.GetFileName(databasePath),
+                    sp.GetRequiredService<DeviceUserScopeProvider>(),
+                    sp.GetRequiredService<ILogger<NativeOwnerStores>>(),
+                    // Copies go to the no-backup folder so they don't count toward Auto Backup's 25 MB cap.
+                    global::Android.App.Application.Context.NoBackupFilesDir?.AbsolutePath));
+        }
         services.AddHttpClient("AuthClient", client =>
         {
             client.BaseAddress = apiUri;
@@ -105,8 +116,11 @@ internal sealed class AndroidServiceHost : IDisposable
         });
         if (!preview)
         {
-            services.AddSyncServices(databasePath, apiUri, downloadOnlyProfile: true);
-            services.AddSingleton<ISyncService, SyncService>();
+            if (!deviceData)
+            {
+                services.AddSyncServices(databasePath, apiUri, downloadOnlyProfile: true);
+                services.AddSingleton<ISyncService, SyncService>();
+            }
             services.AddOwnerBoundNativeAiGateway(apiUri);
             // Owner-bound sentence grading (Reasoning tier) for Translation and Writing.
             services.AddOwnerBoundNativeSentenceGateway(apiUri);
@@ -132,7 +146,7 @@ internal sealed class AndroidServiceHost : IDisposable
         {
             AndroidPlanServiceRegistrations.AddProduction(services);
         }
-        AndroidPlanServiceRegistrations.AddCommon(services);
+        AndroidPlanServiceRegistrations.AddCommon(services, efStores: !deviceData);
         services.AddScoped<UserActivityRepository>();
         services.AddScoped<StreamHistoryRepository>();
         // Conversation voice mode: microphone and speaker (offered only with an API origin).
@@ -141,9 +155,13 @@ internal sealed class AndroidServiceHost : IDisposable
         services.AddTransient<INativeShadowingPlayer>(_ => new AndroidShadowingPlayer(
             Path.Combine(context.CacheDir?.AbsolutePath ?? dataRoot, "shadowing")));
         services.AddScoped<VocabularyLearningContextRepository>();
-        services.AddScoped<VocabularyProgressService>();
-        services.AddScoped<IVocabularyProgressService>(sp =>
-            sp.GetRequiredService<VocabularyProgressService>());
+        // The device data layer registers its own IVocabularyProgressService.
+        if (!deviceData)
+        {
+            services.AddScoped<VocabularyProgressService>();
+            services.AddScoped<IVocabularyProgressService>(sp =>
+                sp.GetRequiredService<VocabularyProgressService>());
+        }
         services.AddSingleton<ProgressCacheService>();
         services.AddScoped<ILlmPlanGenerationService, UnavailableNativeLlmPlanGeneration>();
         services.AddScoped<IProgressService, ProgressService>();
@@ -151,7 +169,7 @@ internal sealed class AndroidServiceHost : IDisposable
         services.AddScoped<ActivitySessionService>();
         services.AddScoped<IActivitySessionService>(sp =>
             sp.GetRequiredService<ActivitySessionService>());
-        AndroidPlanServiceRegistrations.AddStudySettings(services);
+        AndroidPlanServiceRegistrations.AddStudySettings(services, deviceData);
         services.AddScoped<IPostLoginRouter, PostLoginRouter>();
         services.AddSingleton<INativePlanCreation, NativePlanCreationAdapter>();
         services.AddSingleton<INativeQuizAttemptCommitter, NativeQuizAttemptCommitterAdapter>();
@@ -183,7 +201,8 @@ internal sealed class AndroidServiceHost : IDisposable
         if (!preview)
         {
             services.AddSentenceStudioNativeProductionAdapters();
-            services.AddOwnerBoundNativeSyncReadiness();
+            if (!deviceData)
+                services.AddOwnerBoundNativeSyncReadiness();
             // The source GradeSentence template and Reasoning tier, through the
             // owner-bound sentence gateway registered above. Scoped because its
             // LearningResourceRepository is scoped in this head.
@@ -191,10 +210,14 @@ internal sealed class AndroidServiceHost : IDisposable
                 NativeQuizSentenceGrader>());
         }
 
+        if (deviceData)
+            AndroidDeviceDataRegistrations.AddDeviceData(services,
+                Path.Combine(dataRoot, "device"), apiUri);
+
         var provider = services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateScopes = true });
         AndroidTelemetry.WatchUnhandled(provider.GetRequiredService<ILogger<AndroidServiceHost>>());
-        return new AndroidServiceHost(provider, databasePath, preview);
+        return new AndroidServiceHost(provider, databasePath, preview, deviceData);
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -210,6 +233,9 @@ internal sealed class AndroidServiceHost : IDisposable
             return;
         }
 #endif
+        // The device data layer migrates each owner's database when it is first opened.
+        if (_deviceData)
+            return;
         // GetMigrations reads the compiled model only; no owner database is opened here.
         await using var probe = new ApplicationDbContext(
             new DbContextOptionsBuilder<ApplicationDbContext>()

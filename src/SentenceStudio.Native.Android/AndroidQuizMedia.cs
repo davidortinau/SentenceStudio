@@ -72,7 +72,7 @@ internal sealed class AndroidQuizMedia(
         {
             using var scope = scopes.CreateScope();
             return await scope.ServiceProvider
-                .GetRequiredService<StreamHistoryRepository>()
+                .GetRequiredService<SentenceStudio.Data.Stores.IStreamHistoryStore>()
                 .GetStreamHistoryByPhraseAndVoiceAsync(text, voice);
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -101,7 +101,7 @@ internal sealed class AndroidQuizMedia(
         {
             using var scope = scopes.CreateScope();
             var clips = new NativeShadowingSpeech(_owner, connectivity, files, voices,
-                scope.ServiceProvider.GetRequiredService<StreamHistoryRepository>(),
+                scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IStreamHistoryStore>(),
                 loggers.CreateLogger<NativeShadowingSpeech>(), speech, auth);
             return await clips.GetAsync(owner, text, language, cancellationToken);
         }, cancellationToken);
