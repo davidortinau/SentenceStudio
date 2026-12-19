@@ -3,7 +3,8 @@ using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Data;
 
-public partial class UserProfileRepository : SentenceStudio.Application.Learners.ILearnerProfileQueries
+public partial class UserProfileRepository : SentenceStudio.Application.Learners.ILearnerProfileQueries,
+    SentenceStudio.Data.Stores.IUserProfileStore
 {
     private readonly IServiceProvider _serviceProvider;
     private ISyncService? _syncService;

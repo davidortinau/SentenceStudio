@@ -5,7 +5,8 @@ using SentenceStudio.Abstractions;
 
 namespace SentenceStudio.Data;
 
-public partial class LearningResourceRepository : SentenceStudio.Application.Resources.ILearningResourceQueries
+public partial class LearningResourceRepository : SentenceStudio.Application.Resources.ILearningResourceQueries,
+    SentenceStudio.Data.Stores.ILearningResourceStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<LearningResourceRepository> _logger;

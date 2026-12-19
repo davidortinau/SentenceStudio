@@ -1,0 +1,123 @@
+# NativeAOT data plan, phase 0: the proof slice
+
+Working notes and results of phase 0 of `docs/nativeaot-data-plan-2026-12.md`. Branch
+`nativeaot-data-phase0` (worktree `~/work/copilot-worktrees/SentenceStudio/nativeaot-data`), started
+2026-12-18 at 11:00 PM CST. Measurements and scratch files: `~/work/sstudio-nativeaot-2026-12/`.
+
+The goal: the iOS app built with NativeAOT on a simulator signs in, pulls 3,000 words, shows Study,
+answers one quiz question, and a second simulator shows the result. On the way: measure today's
+app, and find every package other than EF that blocks NativeAOT.
+
+## What is built
+
+| Part | Where | State |
+|---|---|---|
+| Sync messages (pull, push, change kinds) | `src/SentenceStudio.Contracts/Sync/SyncContract.cs` | done |
+| Server change log: per-owner counter, one trigger on every synced table, applied-change IDs | `src/SentenceStudio.Shared/Migrations/20261219060000_AddSyncChangeLog.cs` (PostgreSQL only, no model change) | done, applied on a session stack |
+| Server endpoints `POST /api/sync/v2/pull` and `/push` | `src/SentenceStudio.Api/Sync/V2/` | done, checked with curl (below) |
+| Device database, schema script, SQL helpers, outbox, sync client | `src/SentenceStudio.DeviceData/` (`IsAotCompatible`) | done, not yet run on a device |
+| Store interfaces the presenters move onto | `src/SentenceStudio.Shared/Data/Stores/IDeviceSliceStores.cs` | defined; EF repositories implement them |
+| Device (SQL) implementations of the stores and the slice's queries | `src/SentenceStudio.Native/Device/` | in progress |
+| iOS head on the device layer, NativeAOT build | `src/SentenceStudio.Native.iOS` | not started |
+
+## Rules for code on the device layer
+
+These hold for every file under `src/SentenceStudio.Native/Device/` and `src/SentenceStudio.DeviceData/`.
+
+- **No EF Core.** Plain SQL through `SentenceStudio.DeviceData.Sql` (`QueryAsync`, `ExecuteAsync`,
+  `CountAsync`, `ExistsAsync`, reader helpers `Str`, `Time`, `Bool` ...). No reflection, no
+  `dynamic`, no `Expression.Compile`, no reflection-based JSON (use a `JsonSerializerContext`).
+- **One database per owner:** `DeviceDatabases.ForOwnerAsync(owner)`. Reads open a connection
+  (`database.OpenAsync`); writes go through `database.WriteAsync((connection, transaction) => ...)`,
+  one writer at a time.
+- **Owner scoping as in the EF repositories:** an explicit owner argument, else the active owner from
+  `IUserScopeProvider` (what the EF repositories call `ActiveUserId`). No owner: no rows and no
+  write, logged. Never an unfiltered query, never a guessed owner. Every query filters by owner in SQL.
+- **Same answers as EF.** A device method returns what its EF twin returns for the same rows: same
+  filters (owner, target language, archived), same order, same defaults for absent data. Read the EF
+  method first and port its semantics, including its edge cases. Each device method gets a parity test
+  that runs the EF implementation and the device implementation over the same SQLite rows.
+- **Values:** times are stored by `DeviceValues.Time` (UTC, fixed width) and read with `reader.Time`;
+  pass `DateTime`, `DateOnly`, `bool` and enums as parameters directly (`DeviceValues.ToDb` converts
+  them). The EF-created SQLite files used in tests store times in EF's format, which `reader.Time` reads.
+- **Writes and sync.** Tables are of three kinds (plan, "Sync"):
+  - *Editable* rows a device writes (`LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`,
+    `ActivitySession`, `SelfStudyRecent`, `StreamHistory`): write the row locally and, in the same
+    transaction, `DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, table, id, fields, at)`
+    with the fields that changed (all fields for a new row).
+  - *History*: an answer is `DeviceOutbox.EnqueueAttemptAsync` (a `SyncVocabularyAttempt` whose
+    `ContextId` is the ID of the `VocabularyLearningContext` row written locally).
+  - *Calculated* rows (`VocabularyProgress`, `VocabularyStageChange`): written locally so the app works
+    offline, recorded in `_sync_provisional`, never queued. The server calculates its own from the
+    history; the next pull replaces the device's copy.
+  - Device-only rows (the quiz's `NativeAttemptReceipt` sessions) are never queued.
+- **Shared rules stay shared.** Scoring (`VocabularyProgressService.ApplyAttemptScoring`,
+  `CreateNewProgress`, `CreateLearningContext`), plan building rules, grading: call the shared code;
+  only the queries differ.
+- **The head chooses.** Shared and Native are compiled once; nothing in them is `#if`. A head registers
+  either the EF stores (today's build) or the device stores, in its own DI. Device registrations are
+  extension methods in `src/SentenceStudio.Native/Device/` (for example `AddDevicePlanStores`).
+- **Tests** go in `tests/SentenceStudio.Native.Tests/Device/`. An EF-created SQLite file can be read by
+  the device layer after `PRAGMA user_version = 1` (so `DeviceDatabase.MigrateAsync` treats it as
+  current): that gives the parity tests one set of rows for both implementations.
+
+## Measurements
+
+All on Lilliput, iPad Pro 11-inch (M5) simulator, iOS 27.2, against a session stack seeded with
+`scripts/session-stack.sh seed many` (3,010 words, 306 answered). Times from the launch command to the
+app's own `Startup:` log lines (`scripts`-free: `~/work/sstudio-nativeaot-2026-12/coldstart.sh`).
+
+| | Today (CoreCLR, interpreter, R2R) | NativeAOT, EF still in (Sign In only) |
+|---|---|---|
+| Launch to Sign In shown, signed out | not measured separately | 2.9 s (Main at about 2.4 s) |
+| Launch to Study ready, signed in | 6.1 s (5.95 to 6.27, 3 runs) | blocked by EF |
+| Main to services ready | 489 ms | 391 ms |
+| Sign-in tap to Study ready, first sync of 3,010 words | 5.3 s, of which CoreSync 2.6 s | blocked by EF |
+| Simulator app bundle | 983 MB (899 MB R2R framework) | 358 MB (one 367 MB unstripped executable) |
+
+Simulator numbers say little about a phone: the time before `Main` was about 2.5 s in both builds
+here, mostly the simulator's own launch. Device numbers come in phase 5.
+
+Server side, local stack: a full pull of the account (6,977 rows: 3,010 words and links, 306
+progress rows, their history) took 0.11 s in 7 pages, 2.9 MB of JSON.
+
+## NativeAOT warnings of today's app, by package (the go/stop check)
+
+`dotnet build -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:NativeAot=true
+-p:_IsPublishing=true -p:TrimmerSingleWarn=false`: 983 warning lines
+(`~/work/sstudio-nativeaot-2026-12/aot-today-warnings.txt`).
+
+| Source | Warnings | Fate |
+|---|---|---|
+| EF Core (Query, Metadata, Infrastructure, Storage, ...) | about 750 | leaves the device in this plan |
+| MessagePack, CoreSync | about 90 | leave with CoreSync |
+| Our EF queries (`Expression.New` in LINQ projections) | about 40 | move to SQL in this plan |
+| **Scriban** (`Template.Render` reads the model by reflection; `DynamicCustomFunction` uses `dynamic`) | 25 | **to fix**: give templates a `ScriptObject` of values instead of an object, or root the model types. Without it, prompts could render with empty fields once trimmed |
+| `MaxLengthAttribute` on models | 8 | harmless (validation attribute) |
+| Microsoft.Extensions.AI, OpenAI, ElevenLabs, YoutubeExplode, Azure Monitor, NAudio | 0 | none |
+
+Verdict: nothing outside EF and CoreSync blocks NativeAOT; Scriban needs a change in how prompts are
+rendered. Android NativeAOT readiness for .NET 11 is not yet checked.
+
+## Protocol check on the session stack (2026-12-18, 11:45 PM CST)
+
+- Full pull from position 0: 6,977 rows by table, position 3,011.
+- Push of an answer, an `ActivitySession` row and a `VocabularyWord` change: applied, applied,
+  refused ("Devices do not write VocabularyWord rows this way"). The same push again: duplicate,
+  duplicate, refused.
+- Pull after 3,011: three rows (the session, the new history row, the word's progress).
+- On the first API start after the migration, start-up backfills on a freshly seeded stack wrote 3,008
+  words and three learner settings once; a second restart wrote nothing.
+
+## Open questions and gaps (phase 1 material)
+
+- Progress is calculated on the server by applying each answer once, in arrival order. A full replay
+  of history in answer order (two devices offline) needs `ReplayAttemptScoring` over all of a word's
+  history, and older progress was not all recorded as history.
+- The native commit's phrase-part exposures (`RecordDirectConstituentExposuresAsync`) are not applied
+  by the server yet.
+- Two devices that each make today's plan offline: the second plan is refused by the server's unique
+  day index, and the pull replaces it. Its completions then point at a plan item that may differ.
+- Editable rows are written generically by field with an owner check; per-table rules (the five
+  `*UploadMerge` classes) are not ported.
+- A row moving between owners is recorded as a delete for the old owner; not tested yet.
