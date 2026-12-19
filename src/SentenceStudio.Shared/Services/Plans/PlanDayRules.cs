@@ -302,6 +302,9 @@ public static class PlanDayRules
         };
     }
 
+    /// <summary>True when the plan's focus words were chosen through Sam (<see cref="PlanFactsSerializer.IsCoachFocus"/>).</summary>
+    public static bool IsCoachFocus(string? focusVocabularyFacts) => PlanFactsSerializer.IsCoachFocus(focusVocabularyFacts);
+
     public static TodaysPlanDto BuildDto(
         DailyPlan plan, IEnumerable<DailyPlanCompletion> completions, StreakDto streak, IPlanCopyProvider copy)
     {

@@ -4,6 +4,7 @@ using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Device.Plans;
 using SentenceStudio.Services;
+using SentenceStudio.Services.PlanGeneration;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
@@ -11,8 +12,8 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Native.Device.Quiz;
 
 /// <summary>
-/// The members of <see cref="ProgressService"/> the plan quiz uses, on the owner's device
-/// database, with the same checks. Every other member throws <see cref="NotSupportedException"/>
+/// The members of <see cref="ProgressService"/> the plan quiz and the shared pages use (today's
+/// plan, the vocabulary tiles, the activity log), on the owner's device database, with the same checks. Every other member throws <see cref="NotSupportedException"/>
 /// until a caller on the device needs it: a refusal, never a silent empty answer.
 /// </summary>
 public sealed class DeviceProgressService(
@@ -312,16 +313,8 @@ public sealed class DeviceProgressService(
         throw NotOnDevice(nameof(GetRecentSkillProgressAsync));
     public Task<SkillProgress?> GetSkillProgressAsync(string skillId, CancellationToken ct = default) =>
         throw NotOnDevice(nameof(GetSkillProgressAsync));
-    public Task<VocabProgressSummary> GetVocabSummaryAsync(DateTime fromUtc, CancellationToken ct = default) =>
-        throw NotOnDevice(nameof(GetVocabSummaryAsync));
     public Task<IReadOnlyList<PracticeHeatPoint>> GetPracticeHeatAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) =>
         throw NotOnDevice(nameof(GetPracticeHeatAsync));
-    public Task<TodaysPlan> GenerateTodaysPlanAsync(CancellationToken ct = default) =>
-        throw NotOnDevice(nameof(GenerateTodaysPlanAsync));
-    public Task<TodaysPlan?> GetCachedPlanAsync(DateTime? date = null, CancellationToken ct = default) =>
-        throw NotOnDevice(nameof(GetCachedPlanAsync));
-    public Task ClearCachedPlanAsync(DateTime? date = null, CancellationToken ct = default) =>
-        throw NotOnDevice(nameof(ClearCachedPlanAsync));
     // The device keeps no plan in memory: every read comes from the owner's database.
     public void InvalidateCachedPlan(DateTime? date = null) { }
     public Task MarkPlanItemCompleteAsync(string planItemId, int minutesSpent, CancellationToken ct = default) =>
@@ -356,9 +349,160 @@ public sealed class DeviceProgressService(
         return await StartAdHocSessionAsync(owner, activityType, resourceId, skillId, vocabularyWordIds,
             estimatedMinutes, ct).ConfigureAwait(false);
     }
-    public Task<List<ActivityLogWeek>> GetActivityLogAsync(DateTime fromUtc, DateTime toUtc,
-        ActivityCategory? filter = null, CancellationToken ct = default) =>
-        throw NotOnDevice(nameof(GetActivityLogAsync));
+
+    /// <summary>
+    /// Today's plan, made once a day: an existing plan is read, never regenerated, and a new one
+    /// takes the day's sync ID (<see cref="DevicePlanService"/>'s create-if-absent, in one write).
+    /// </summary>
+    public async Task<TodaysPlan> GenerateTodaysPlanAsync(CancellationToken ct = default)
+    {
+        if (ActiveOwner() is not { } owner)
+        {
+            logger.LogWarning("Today's plan asked for with no signed-in learner: nothing made.");
+            throw new UnauthorizedAccessException("Today's plan needs a signed-in learner.");
+        }
+        using var scope = scopes.CreateScope();
+        var (plans, date) = Plans(scope);
+        var today = date.UserLocalDate;
+        await plans.CreateIfAbsentAsync(today, () =>
+        {
+            if (ActiveOwner() != owner)
+                throw new UnauthorizedAccessException("The signed-in learner changed while today's plan was made.");
+        }, ct).ConfigureAwait(false);
+        return await ReadPlanAsync(plans, owner, today, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Today's plan was made but could not be read back.");
+    }
+
+    /// <summary>The plan for a day (today when none is named), read from the database; null when there is none.</summary>
+    public async Task<TodaysPlan?> GetCachedPlanAsync(DateTime? date = null, CancellationToken ct = default)
+    {
+        if (ActiveOwner() is not { } owner)
+        {
+            logger.LogWarning("A plan read with no signed-in learner: nothing read.");
+            return null;
+        }
+        using var scope = scopes.CreateScope();
+        var (plans, dateContext) = Plans(scope);
+        var day = date is { } named ? DateOnly.FromDateTime(named) : dateContext.UserLocalDate;
+        return await ReadPlanAsync(plans, owner, day, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Takes the day's plan out of view for a regeneration; its items' time stays in the history.</summary>
+    public async Task ClearCachedPlanAsync(DateTime? date = null, CancellationToken ct = default)
+    {
+        if (ActiveOwner() is null)
+        {
+            logger.LogWarning("A plan clear with no signed-in learner: nothing written.");
+            return;
+        }
+        using var scope = scopes.CreateScope();
+        var (plans, dateContext) = Plans(scope);
+        var day = date is { } named ? DateOnly.FromDateTime(named) : dateContext.UserLocalDate;
+        if (await plans.ClearDayAsync(day, ct).ConfigureAwait(false))
+            logger.LogInformation("Cleared the active plan for {Day:yyyy-MM-dd}.", day);
+    }
+
+    /// <summary>The vocabulary tiles, from the device's progress store (ProgressService.GetVocabSummaryAsync).</summary>
+    public async Task<VocabProgressSummary> GetVocabSummaryAsync(DateTime fromUtc, CancellationToken ct = default)
+    {
+        if (ActiveOwner() is not { } owner)
+        {
+            logger.LogWarning("The vocabulary summary asked for with no signed-in learner: nothing read.");
+            return new VocabProgressSummary(0, 0, 0, 0, 0, 0);
+        }
+        using var scope = scopes.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IVocabularyProgressStore>();
+        var (newCount, learning, familiar, review, known) = await store.GetVocabSummaryCountsAsync(owner).ConfigureAwait(false);
+        var success = await store.GetSuccessRate7dAsync(owner).ConfigureAwait(false);
+        return new VocabProgressSummary(newCount, learning, familiar, review, known, success);
+    }
+
+    /// <summary>
+    /// The activity log from the learner's plan rows, active and archived, in every language, as
+    /// ProgressService reads them; the grouping is the shared <see cref="ActivityLogBuilder"/>.
+    /// </summary>
+    public async Task<List<ActivityLogWeek>> GetActivityLogAsync(DateTime fromUtc, DateTime toUtc,
+        ActivityCategory? filter = null, CancellationToken ct = default)
+    {
+        if (ActiveOwner() is not { } owner)
+        {
+            logger.LogWarning("The activity log asked for with no signed-in learner: nothing read.");
+            return [];
+        }
+        var database = await databases.ForOwnerAsync(owner, ct).ConfigureAwait(false);
+        await using var connection = await database.OpenAsync(ct).ConfigureAwait(false);
+        var completions = await connection.QueryAsync(null,
+            $"""
+            SELECT {DevicePlanRows.CompletionColumns} FROM "DailyPlanCompletion"
+            WHERE "UserProfileId" = @owner AND substr("Date", 1, 10) BETWEEN @from AND @to
+            ORDER BY "Date", "CreatedAt"
+            """,
+            DevicePlanRows.ReadCompletion, ct, ("@owner", owner),
+            ("@from", DeviceValues.Date(DateOnly.FromDateTime(fromUtc))),
+            ("@to", DeviceValues.Date(DateOnly.FromDateTime(toUtc)))).ConfigureAwait(false);
+        if (completions.Count == 0)
+            return [];
+        var resources = await TitlesAsync(connection, "LearningResource", owner, null, ct).ConfigureAwait(false);
+        var skills = await TitlesAsync(connection, "SkillProfile", owner, null, ct).ConfigureAwait(false);
+        return ActivityLogBuilder.Build(completions, fromUtc, toUtc, filter, resources, skills, logger);
+    }
+
+    private (DevicePlanService Plans, IPlanDateContext Date) Plans(IServiceScope scope)
+    {
+        var services = scope.ServiceProvider;
+        var date = services.GetRequiredService<IPlanDateContext>();
+        return (new DevicePlanService(databases, userScope, date,
+            services.GetRequiredService<IDeterministicPlanGenerator>(),
+            services.GetRequiredService<IPlanCopyProvider>(),
+            services.GetRequiredService<ILogger<DevicePlanService>>()), date);
+    }
+
+    // The plan payload as the shared pages take it, with its items' resource and skill titles.
+    private async Task<TodaysPlan?> ReadPlanAsync(DevicePlanService plans, string owner, DateOnly day, CancellationToken ct)
+    {
+        var (dto, coachFocus) = await plans.GetDayAsync(day, ct).ConfigureAwait(false);
+        if (dto is null)
+            return null;
+        var plan = PlanConverter.FromDto(dto, coachFocus);
+        var database = await databases.ForOwnerAsync(owner, ct).ConfigureAwait(false);
+        await using var connection = await database.OpenAsync(ct).ConfigureAwait(false);
+        var resources = await TitlesAsync(connection, "LearningResource", owner,
+            plan.Items.Select(i => i.ResourceId).OfType<string>().ToList(), ct).ConfigureAwait(false);
+        var skills = await TitlesAsync(connection, "SkillProfile", owner,
+            plan.Items.Select(i => i.SkillId).OfType<string>().ToList(), ct).ConfigureAwait(false);
+        return plan with
+        {
+            Items = plan.Items.Select(i => i with
+            {
+                ResourceTitle = i.ResourceTitle ?? (i.ResourceId is { } r ? resources.GetValueOrDefault(r) : null),
+                SkillName = i.SkillName ?? (i.SkillId is { } k ? skills.GetValueOrDefault(k) : null),
+            }).ToList(),
+        };
+    }
+
+    // The owner's titles in a table ("LearningResource" or "SkillProfile"), all of them or the IDs named.
+    private static async Task<Dictionary<string, string>> TitlesAsync(Microsoft.Data.Sqlite.SqliteConnection connection,
+        string table, string owner, IReadOnlyCollection<string>? ids, CancellationToken ct)
+    {
+        if (ids is { Count: 0 })
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        var rows = ids is null
+            ? await connection.QueryAsync(null,
+                $"SELECT \"Id\", \"Title\" FROM \"{table}\" WHERE \"UserProfileId\" = @owner",
+                r => (Id: r.Str("Id"), Title: r.StrOrNull("Title")), ct, ("@owner", owner)).ConfigureAwait(false)
+            : await QueryIdsAsync(connection, table, owner, ids, ct).ConfigureAwait(false);
+        return rows.GroupBy(r => r.Id, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Title ?? string.Empty, StringComparer.Ordinal);
+    }
+
+    private static Task<List<(string Id, string? Title)>> QueryIdsAsync(Microsoft.Data.Sqlite.SqliteConnection connection,
+        string table, string owner, IReadOnlyCollection<string> ids, CancellationToken ct)
+    {
+        var list = Sql.InList("i", ids.Distinct(StringComparer.Ordinal));
+        return connection.QueryAsync(null,
+            $"SELECT \"Id\", \"Title\" FROM \"{table}\" WHERE \"UserProfileId\" = @owner AND \"Id\" IN ({list.Placeholders})",
+            r => (Id: r.Str("Id"), Title: r.StrOrNull("Title")), ct, [("@owner", owner), .. list.Args]);
+    }
 
     private sealed record PlanCard(string PlanItemId, string ActivityType, string? ResourceId, string? SkillId,
         int MinutesSpent, int EstimatedMinutes);

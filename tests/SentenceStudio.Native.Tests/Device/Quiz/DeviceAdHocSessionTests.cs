@@ -92,6 +92,29 @@ public sealed class DeviceAdHocSessionTests
     }
 
     [Fact]
+    public async Task The_vocabulary_tiles_are_the_device_stores_counts_for_the_signed_in_learner()
+    {
+        using var db = new DeviceTestDatabase();
+        await db.SeedLearnerAsync(Owner, words: ["w1", "w2", "w3"]);
+        var services = new ServiceCollection();
+        Func<IPlanDateContext> date = () => new PlanDateContext(TimeZoneInfo.Utc);
+        services.AddSingleton<IPlanDateContext>(_ => date());
+        var store = new SentenceStudio.Native.Device.Stores.DeviceVocabularyProgressStore(db.Databases, db.Scope, date,
+            NullLogger<SentenceStudio.Native.Device.Stores.DeviceVocabularyProgressStore>.Instance);
+        services.AddSingleton<SentenceStudio.Data.Stores.IVocabularyProgressStore>(store);
+        var progress = new DeviceProgressService(db.Databases,
+            services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), db.Scope,
+            NullLogger<DeviceProgressService>.Instance);
+
+        var summary = await progress.GetVocabSummaryAsync(DateTime.UtcNow);
+
+        var counts = await store.GetVocabSummaryCountsAsync(Owner);
+        Assert.Equal(new VocabProgressSummary(counts.New, counts.Learning, counts.Familiar, counts.Review, counts.Known,
+            await store.GetSuccessRate7dAsync(Owner)), summary);
+        Assert.Equal(3, summary.New);
+    }
+
+    [Fact]
     public async Task The_owner_less_members_the_MAUI_timer_calls_act_for_the_signed_in_learner_only()
     {
         using var db = new DeviceTestDatabase();
