@@ -104,7 +104,11 @@ public sealed class DeviceLearnerWritesTests
     }
 
     private static DeviceQuizLearnerWrites Writes(StudyDeviceHarness harness) =>
-        new(harness.Databases, null!, NullLogger<DeviceQuizLearnerWrites>.Instance);
+        new(harness.Databases, null!,
+            new SentenceStudio.Native.Device.Stores.DeviceUserProfileStore(harness.Databases,
+                new DeviceTestDatabase.SignedInLearner { Owner = Owner },
+                NullLogger<SentenceStudio.Native.Device.Stores.DeviceUserProfileStore>.Instance),
+            NullLogger<DeviceQuizLearnerWrites>.Instance);
 
     private static async Task SeedAsync(StudyDeviceHarness harness, string mode)
     {

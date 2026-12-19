@@ -18,36 +18,13 @@ namespace SentenceStudio.Native.Device.Quiz;
 public sealed class DeviceQuizLearnerWrites(
     DeviceDatabases databases,
     IVocabularyProgressStore progress,
+    SentenceStudio.Native.Device.Stores.DeviceUserProfileStore profiles,
     ILogger<DeviceQuizLearnerWrites> logger) : INativeQuizLearnerWrites
 {
-    public async Task<bool> SaveShowTextWithPhotoAsync(string owner, bool showText)
-    {
-        if (!IsOwner(owner, nameof(SaveShowTextWithPhotoAsync)))
-            return false;
-        var database = await databases.ForOwnerAsync(owner, CancellationToken.None).ConfigureAwait(false);
-        return await database.WriteAsync(async (connection, transaction) =>
-        {
-            var before = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT \"VocabQuizShowTextWithPhoto\" FROM \"UserProfile\" WHERE \"Id\" = @owner",
-                reader => (bool?)reader.Bool("VocabQuizShowTextWithPhoto"), CancellationToken.None,
-                ("@owner", owner)).ConfigureAwait(false);
-            if (before is null)
-            {
-                logger.LogWarning("The quiz photo-text choice was not saved: the learner's profile is not on this device.");
-                return false;
-            }
-            if (before == showText)
-                return true;
-            var now = DateTime.UtcNow;
-            await connection.ExecuteAsync(transaction,
-                "UPDATE \"UserProfile\" SET \"VocabQuizShowTextWithPhoto\" = @value WHERE \"Id\" = @owner",
-                CancellationToken.None, ("@value", showText), ("@owner", owner)).ConfigureAwait(false);
-            await DeviceOutbox.EnqueueProfileUpdateAsync(connection, transaction, owner,
-                [("VocabQuizShowTextWithPhoto", showText, before.Value)], now, CancellationToken.None)
-                .ConfigureAwait(false);
-            return true;
-        }, CancellationToken.None).ConfigureAwait(false);
-    }
+    public Task<bool> SaveShowTextWithPhotoAsync(string owner, bool showText) =>
+        IsOwner(owner, nameof(SaveShowTextWithPhotoAsync))
+            ? profiles.SaveVocabQuizShowTextWithPhotoAsync(owner, showText)
+            : Task.FromResult(false);
 
     /// <summary>
     /// As <see cref="VocabularyProgressRepository.ApplyLearnerActionAsync(IReadOnlyCollection{string}, VocabularyLearnerAction, string, CancellationToken)"/>

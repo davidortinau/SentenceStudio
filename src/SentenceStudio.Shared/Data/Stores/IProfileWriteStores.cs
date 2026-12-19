@@ -39,6 +39,36 @@ public interface IUserProfileWriteStore : IUserProfileStore
         string? owner, string displayLanguage, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// The profile calls the shared Razor pages and the app services make (MAUI and the web), beside
+/// <see cref="IUserProfileWriteStore"/>: the active profile and whole-profile saves. The EF
+/// repository answers them on the web; the device data layer answers them on MAUI.
+/// </summary>
+public interface IUserProfileAppStore : IUserProfileWriteStore
+{
+    /// <summary>The signed-in learner's profile, or null when there is none.</summary>
+    Task<UserProfile> GetAsync();
+
+    /// <summary>The active profile, or a new one with the app's default languages.</summary>
+    Task<UserProfile> GetOrCreateDefaultAsync();
+
+    Task<List<UserProfile>> ListAsync();
+
+    /// <summary>Saves the profile's fields; rows written, or -1 when it was refused or failed.</summary>
+    Task<int> SaveAsync(UserProfile item);
+
+    /// <summary>Rows removed, or -1 when it was refused or failed.</summary>
+    Task<int> DeleteAsync(UserProfile item);
+
+    Task<bool> SaveVocabQuizShowTextWithPhotoAsync(string userId, bool showTextWithPhoto);
+
+    /// <summary>
+    /// The EF database's own repair of rows saved before profiles had owners. The device data
+    /// layer has no such rows: the server owns its data.
+    /// </summary>
+    Task EnsureMultiUserBackfillAsync() => Task.CompletedTask;
+}
+
 /// <summary>The learner's skills, listed and edited (<see cref="SkillProfileRepository"/>).</summary>
 public interface ISkillProfileEditStore : ISkillProfileStore
 {

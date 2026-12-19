@@ -19,6 +19,8 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<SkillProfileRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IUserProfileWriteStore),
             sp => sp.GetRequiredService<UserProfileRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IUserProfileAppStore),
+            sp => sp.GetRequiredService<UserProfileRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(ISkillProfileEditStore),
             sp => sp.GetRequiredService<SkillProfileRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IVocabularyProgressStore),

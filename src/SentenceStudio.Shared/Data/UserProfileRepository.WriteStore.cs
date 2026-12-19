@@ -1,5 +1,5 @@
 namespace SentenceStudio.Data;
 
-public partial class UserProfileRepository : SentenceStudio.Data.Stores.IUserProfileWriteStore
+public partial class UserProfileRepository : SentenceStudio.Data.Stores.IUserProfileAppStore
 {
 }
