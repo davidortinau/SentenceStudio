@@ -2,7 +2,7 @@
 @attribute [Authorize]
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
-@inject LearningResourceRepository ResourceRepo
+@inject SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo
 @inject SkillProfileRepository SkillRepo
 @inject NameGenerationService NameGen
 @inject AiService AiService

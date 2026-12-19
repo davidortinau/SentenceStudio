@@ -18,7 +18,9 @@ public static class DeviceStoreRegistration
         services.AddSingleton<DeviceUserProfileStore>();
         services.AddSingleton<IUserProfileStore>(sp => sp.GetRequiredService<DeviceUserProfileStore>());
         services.AddSingleton<IUserProfileAppStore>(sp => sp.GetRequiredService<DeviceUserProfileStore>());
-        services.AddSingleton<ILearningResourceStore, DeviceLearningResourceStore>();
+        services.AddSingleton<DeviceLearningResourceStore>();
+        services.AddSingleton<ILearningResourceStore>(sp => sp.GetRequiredService<DeviceLearningResourceStore>());
+        services.AddSingleton<ILearningResourceAppStore>(sp => sp.GetRequiredService<DeviceLearningResourceStore>());
         services.AddSingleton<ISkillProfileStore, DeviceSkillProfileStore>();
         services.AddSingleton<IStreamHistoryStore, DeviceStreamHistoryStore>();
         services.AddSingleton<IVocabularyProgressStore>(sp => new DeviceVocabularyProgressStore(

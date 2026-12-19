@@ -7,7 +7,7 @@ using SentenceStudio.Abstractions;
 namespace SentenceStudio.Data;
 
 public partial class LearningResourceRepository : SentenceStudio.Application.Resources.ILearningResourceQueries,
-    SentenceStudio.Data.Stores.ILearningResourceStore
+    SentenceStudio.Data.Stores.ILearningResourceStore, SentenceStudio.Data.Stores.ILearningResourceAppStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<LearningResourceRepository> _logger;

@@ -472,7 +472,7 @@ else
     [SupplyParameterFromQuery(Name = "initialTargetTerm")]
     public string? InitialTargetTerm { get; set; }
 
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private VocabularyLearningContextRepository ContextRepo { get; set; } = default!;

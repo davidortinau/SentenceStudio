@@ -129,7 +129,7 @@ else
 }
 
 @code {
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore UserProfileRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;

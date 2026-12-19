@@ -10,7 +10,7 @@ namespace SentenceStudio.Services;
 /// their owner-bound gateway.
 /// </summary>
 public sealed class VocabularyDuplicateAiCleanup(
-    LearningResourceRepository repository, ILogger<VocabularyDuplicateAiCleanup> logger)
+    SentenceStudio.Data.Stores.ILearningResourceAppStore repository, ILogger<VocabularyDuplicateAiCleanup> logger)
 {
     /// <param name="leaveOut">
     /// Copies the learner left out or skipped on the page: the rules never merge them and the AI

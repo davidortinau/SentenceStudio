@@ -1,3 +1,4 @@
+using static SentenceStudio.Native.Device.Library.DeviceLibraryWrites;
 using System.Collections.Immutable;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -246,84 +247,26 @@ public sealed partial class DeviceResourceStore(
         string owner, LearningResource resource, IReadOnlyList<VocabularyWord> words, CancellationToken cancellationToken) =>
         WriteAsync(owner, new NativeResourceCreateResult(NativeResourceMutationResult.NotFoundOrForbidden),
             async (connection, transaction) =>
-            {
-                if (words.Any(word => string.IsNullOrWhiteSpace(word.Id) || string.IsNullOrWhiteSpace(word.TargetLanguageTerm))
-                    || words.Select(word => word.Id).Distinct(StringComparer.Ordinal).Count() != words.Count
-                    || words.Select(word => word.TargetLanguageTerm!.Trim())
-                        .Distinct(StringComparer.OrdinalIgnoreCase).Count() != words.Count)
-                    return new NativeResourceCreateResult(NativeResourceMutationResult.Invalid,
-                        ErrorKey: "NativeResources_SaveInvalid");
-                if (!await connection.ExistsAsync(transaction, "SELECT 1 FROM \"UserProfile\" WHERE \"Id\" = @owner",
-                        cancellationToken, ("@owner", owner)).ConfigureAwait(false))
-                    return new NativeResourceCreateResult(NativeResourceMutationResult.NotFoundOrForbidden);
-                if (await connection.ExistsAsync(transaction, "SELECT 1 FROM \"LearningResource\" WHERE \"Id\" = @id",
-                        cancellationToken, ("@id", resource.Id)).ConfigureAwait(false))
-                    return new NativeResourceCreateResult(NativeResourceMutationResult.AlreadyPresent);
-                foreach (var word in words)
-                    if (await connection.ExistsAsync(transaction, "SELECT 1 FROM \"VocabularyWord\" WHERE \"Id\" = @id",
-                            cancellationToken, ("@id", word.Id)).ConfigureAwait(false))
-                        return new NativeResourceCreateResult(NativeResourceMutationResult.AlreadyPresent);
-                if (resource.Tags?.Contains("starter", StringComparison.OrdinalIgnoreCase) == true
-                    && await connection.ExistsAsync(transaction,
-                        """
-                        SELECT 1 FROM "LearningResource" WHERE "UserProfileId" = @owner AND "Language" IS @language
-                          AND "Tags" LIKE '%starter%'
-                        """, cancellationToken, ("@owner", owner), ("@language", resource.Language)).ConfigureAwait(false))
-                    return new NativeResourceCreateResult(NativeResourceMutationResult.AlreadyPresent);
-
-                await connection.ExecuteAsync(transaction,
-                    """
-                    INSERT INTO "LearningResource" ("Id", "SkillID", "IsSmartResource", "CreatedAt", "UpdatedAt",
-                        "UserProfileId", "Title", "Description", "MediaType", "MediaUrl", "Transcript", "Translation",
-                        "Language", "Tags")
-                    VALUES (@id, @skill, 0, @created, @updated, @owner, @title, @description, @mediaType, @mediaUrl,
-                        @transcript, @translation, @language, @tags)
-                    """, cancellationToken,
-                    ("@id", resource.Id), ("@skill", resource.SkillID), ("@created", resource.CreatedAt),
-                    ("@updated", resource.UpdatedAt), ("@owner", owner), ("@title", resource.Title),
-                    ("@description", resource.Description), ("@mediaType", resource.MediaType),
-                    ("@mediaUrl", resource.MediaUrl), ("@transcript", resource.Transcript),
-                    ("@translation", resource.Translation), ("@language", resource.Language),
-                    ("@tags", resource.Tags)).ConfigureAwait(false);
-                foreach (var word in words)
+                await InsertResourceAsync(connection, transaction, owner, resource, words, null, cancellationToken)
+                    .ConfigureAwait(false) switch
                 {
-                    await DeviceLibraryRows.InsertWordAsync(connection, transaction, word, cancellationToken)
-                        .ConfigureAwait(false);
-                    await DeviceLibraryRows.LinkAsync(connection, transaction, resource.Id, word.Id, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                await DeviceOutbox.EnqueueResourceCreateAsync(connection, transaction, owner, resource.Id,
-                    DeviceLibraryRows.ResourceFields(resource),
-                    words.Select(word => (word.Id, DeviceLibraryRows.WordFields(word))).ToList(), null,
-                    resource.CreatedAt, cancellationToken).ConfigureAwait(false);
-                return new NativeResourceCreateResult(NativeResourceMutationResult.Success, resource.Id);
-            }, cancellationToken);
+                    ResourceCreationStatus.Success => new NativeResourceCreateResult(NativeResourceMutationResult.Success, resource.Id),
+                    ResourceCreationStatus.Invalid => new NativeResourceCreateResult(NativeResourceMutationResult.Invalid,
+                        ErrorKey: "NativeResources_SaveInvalid"),
+                    ResourceCreationStatus.AlreadyExists => new NativeResourceCreateResult(NativeResourceMutationResult.AlreadyPresent),
+                    _ => new NativeResourceCreateResult(NativeResourceMutationResult.NotFoundOrForbidden),
+                }, cancellationToken);
 
     public Task<NativeResourceMutationResult> DeleteAsync(
         string owner, string resourceId, CancellationToken cancellationToken) =>
         WriteAsync(owner, NativeResourceMutationResult.NotFoundOrForbidden, async (connection, transaction) =>
-        {
-            if (string.IsNullOrWhiteSpace(resourceId))
-                return NativeResourceMutationResult.NotFoundOrForbidden;
-            var smart = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT \"IsSmartResource\" FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
-                r => (bool?)r.Bool("IsSmartResource"), cancellationToken, ("@id", resourceId), ("@owner", owner))
-                .ConfigureAwait(false);
-            if (smart is null)
-                return NativeResourceMutationResult.NotFoundOrForbidden;
-            if (smart.Value)
-                return NativeResourceMutationResult.SmartReadOnly;
-            // Its links go; its words stay, with their progress and history.
-            await connection.ExecuteAsync(transaction,
-                "DELETE FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = @id", cancellationToken,
-                ("@id", resourceId)).ConfigureAwait(false);
-            await connection.ExecuteAsync(transaction,
-                "DELETE FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner", cancellationToken,
-                ("@id", resourceId), ("@owner", owner)).ConfigureAwait(false);
-            await DeviceOutbox.EnqueueResourceDeleteAsync(connection, transaction, owner, resourceId, DateTime.UtcNow,
-                cancellationToken).ConfigureAwait(false);
-            return NativeResourceMutationResult.Success;
-        }, cancellationToken);
+            await DeleteOwnedResourceAsync(connection, transaction, owner, resourceId, cancellationToken)
+                .ConfigureAwait(false) switch
+            {
+                ResourceVocabularyWriteStatus.Success => NativeResourceMutationResult.Success,
+                ResourceVocabularyWriteStatus.SmartReadOnly => NativeResourceMutationResult.SmartReadOnly,
+                _ => NativeResourceMutationResult.NotFoundOrForbidden,
+            }, cancellationToken);
 
     // Words in a resource (the resource form).
 
@@ -473,51 +416,6 @@ public sealed partial class DeviceResourceStore(
                 };
             }, cancellationToken);
 
-    /// <summary>
-    /// Links the learner's word with these terms and language to the resource, or makes it. A reused
-    /// word's ID is added to <paramref name="linkedExisting"/> (the caller queues one link change; null
-    /// for a single add, which queues its own); a new word is queued with
-    /// its own <c>vocabulary.create</c> naming the resource. True when the word is new.
-    /// </summary>
-    private static async Task<bool> AttachNewOrReusedAsync(SqliteConnection connection, SqliteTransaction transaction,
-        string owner, string resourceId, VocabularyWord word, string target, string? language,
-        List<string>? linkedExisting, CancellationToken cancellationToken)
-    {
-        var reusable = await connection.FirstOrDefaultAsync(transaction,
-            """
-            SELECT "Id" FROM "VocabularyWord"
-            WHERE "UserProfileId" = @owner AND "TargetLanguageTerm" = @term AND "Language" IS @language
-            ORDER BY "Id" LIMIT 1
-            """, r => r.Str("Id"), cancellationToken, ("@owner", owner), ("@term", target), ("@language", language))
-            .ConfigureAwait(false);
-        var now = DateTime.UtcNow;
-        if (reusable is null)
-        {
-            word.Id = Guid.NewGuid().ToString();
-            word.UserProfileId = owner;
-            word.TargetLanguageTerm = target;
-            word.NativeLanguageTerm = word.NativeLanguageTerm?.Trim() ?? string.Empty;
-            word.Language = language;
-            word.CreatedAt = now;
-            word.UpdatedAt = now;
-            if (word.LexicalUnitType == LexicalUnitType.Unknown)
-                word.LexicalUnitType = VocabularyClassificationBackfillService.ClassifyHeuristic(target, word.Tags);
-            await DeviceLibraryRows.InsertWordAsync(connection, transaction, word, cancellationToken).ConfigureAwait(false);
-            await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, word.Id, cancellationToken)
-                .ConfigureAwait(false);
-            await DeviceOutbox.EnqueueVocabularyCreateAsync(connection, transaction, owner, word.Id,
-                DeviceLibraryRows.WordFields(word), [resourceId], now, cancellationToken).ConfigureAwait(false);
-            return true;
-        }
-        await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, reusable, cancellationToken)
-            .ConfigureAwait(false);
-        if (linkedExisting is not null)
-            linkedExisting.Add(reusable);
-        else
-            await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [reusable], true, now,
-                cancellationToken).ConfigureAwait(false);
-        return false;
-    }
 
     public Task<NativeResourceMutationResult> RemoveVocabularyAsync(
         string owner, string resourceId, string wordId, CancellationToken cancellationToken) =>

@@ -7,7 +7,7 @@ namespace SentenceStudio.Services
     public class StorytellerService
     {
         private AiService _aiService;
-        private LearningResourceRepository _resourceRepo;
+        private SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepo;
         private SkillProfileRepository _skillRepository;
         private StoryRepository _storyRepository;
         private readonly IServiceProvider _serviceProvider;
@@ -26,7 +26,7 @@ namespace SentenceStudio.Services
         public StorytellerService(IServiceProvider service, ILogger<StorytellerService> logger, ISyncService? syncService = null)
         {
             _aiService = service.GetRequiredService<AiService>();
-            _resourceRepo = service.GetRequiredService<LearningResourceRepository>();
+            _resourceRepo = service.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
             _skillRepository = service.GetRequiredService<SkillProfileRepository>();
             _storyRepository = service.GetRequiredService<StoryRepository>();
             _serviceProvider = service;
