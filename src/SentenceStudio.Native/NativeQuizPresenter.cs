@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
@@ -22,9 +23,12 @@ public sealed partial class NativeQuizPresenter(
     NativePlanLeaseFactory plans,
     DeviceUserScopeProvider userScope,
     IPreferencesService preferences,
-    UserProfileRepository profiles,
-    LearningResourceRepository resources,
-    VocabularyProgressRepository progress,
+    IUserProfileStore profiles,
+    ILearningResourceStore resources,
+    IVocabularyProgressStore progress,
+    UserProfileRepository profileWrites,
+    VocabularyProgressRepository progressMarks,
+    INativeQuizQueries quizQueries,
     IServiceScopeFactory scopes,
     VocabQuizLaunchValidator validator,
     IProgressService planProgress,
@@ -250,13 +254,8 @@ public sealed partial class NativeQuizPresenter(
                                 ? "the card is no longer in today's plan"
                                 : "the card's words, resource, skill or completion changed since it was launched");
 
-                    _planItemRowId = await lease.Database.DailyPlanCompletions.AsNoTracking()
-                        .Where(row => row.UserProfileId == launch.UserId
-                            && row.Date == launch.PlanDate.ToDateTime(
-                                TimeOnly.MinValue, DateTimeKind.Utc)
-                            && row.PlanItemId == launch.PlanItemId && !row.IsArchived)
-                        .Select(row => row.Id)
-                        .SingleOrDefaultAsync(cancellationToken);
+                    _planItemRowId = await quizQueries.FindActivePlanRowIdAsync(
+                        launch.UserId, launch.PlanDate, launch.PlanItemId, cancellationToken);
                     if (string.IsNullOrWhiteSpace(_planItemRowId))
                         return RefuseLaunch("the card's plan row is missing or archived");
                 }
@@ -386,16 +385,9 @@ public sealed partial class NativeQuizPresenter(
                 // received yet.
                 if (direct && _stored.AdHocPlanItemId is not null)
                 {
-                    using var lease = plans.ForOwner(launch.UserId);
-                    var row = await lease.Database.DailyPlanCompletions.AsNoTracking()
-                        .SingleOrDefaultAsync(item => item.Id == _stored.PlanItemRowId
-                            && item.UserProfileId == launch.UserId
-                            && item.Date == launch.PlanDate.ToDateTime(
-                                TimeOnly.MinValue, DateTimeKind.Utc)
-                            && item.PlanItemId == _stored.AdHocPlanItemId
-                            && item.PlanItemId.StartsWith("adhoc-")
-                            && item.ActivityType == ActivityType && !item.IsArchived,
-                            cancellationToken);
+                    var row = await quizQueries.FindAdHocRowAsync(
+                        launch.UserId, launch.PlanDate, _stored.PlanItemRowId ?? string.Empty,
+                        _stored.AdHocPlanItemId, cancellationToken);
                     if (row is null && savedHere)
                         throw new InvalidOperationException(
                             "A direct quiz lost its owner-scoped activity row.");

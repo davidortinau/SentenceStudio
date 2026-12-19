@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 
@@ -15,14 +16,14 @@ public sealed record VocabQuizRouteValidation(
 
 public sealed class VocabQuizLaunchValidator
 {
-    private readonly LearningResourceRepository _resourceRepository;
-    private readonly SkillProfileRepository _skillRepository;
+    private readonly ILearningResourceStore _resourceRepository;
+    private readonly ISkillProfileStore _skillRepository;
     private readonly IPreferencesService _preferences;
     private readonly ILogger<VocabQuizLaunchValidator> _logger;
 
     public VocabQuizLaunchValidator(
-        LearningResourceRepository resourceRepository,
-        SkillProfileRepository skillRepository,
+        ILearningResourceStore resourceRepository,
+        ISkillProfileStore skillRepository,
         IPreferencesService preferences,
         ILogger<VocabQuizLaunchValidator> logger)
     {
@@ -165,6 +166,13 @@ public sealed class VocabQuizLaunchValidator
     /// A native writer can validate a plan inside its own SQLite transaction
     /// without opening the separately scoped PlanService.
     /// </summary>
+    /// <summary>
+    /// A plan's stored focus words alone (ProgressService.ValidatePlanItemAsync's reading), for
+    /// data layers outside this assembly.
+    /// </summary>
+    public static IReadOnlyList<string> GetStoredFocusVocabularyIds(string? focusVocabularyFacts) =>
+        PlanFactsSerializer.DeserializeFocusVocabularyFacts(focusVocabularyFacts);
+
     public static IReadOnlyList<string> GetPlanFocusVocabularyIds(
         string? focusVocabularyFacts, string? narrativeFacts)
     {

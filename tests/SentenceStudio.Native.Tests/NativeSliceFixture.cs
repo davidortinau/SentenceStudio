@@ -450,6 +450,16 @@ internal sealed class NativeSliceFixture : IDisposable
         else
             services.AddSingleton<LearningResourceRepository>();
         services.AddSingleton<SkillProfileRepository>();
+        // The store seam (IDeviceSliceStores.cs) aliases the EF repositories, at their lifetime.
+        services.AddSingleton<SentenceStudio.Data.Stores.IUserProfileStore>(sp =>
+            sp.GetRequiredService<UserProfileRepository>());
+        services.Add(new ServiceDescriptor(typeof(SentenceStudio.Data.Stores.ILearningResourceStore),
+            sp => sp.GetRequiredService<LearningResourceRepository>(),
+            _scopedResourceRepository ? ServiceLifetime.Scoped : ServiceLifetime.Singleton));
+        services.AddSingleton<SentenceStudio.Data.Stores.ISkillProfileStore>(sp =>
+            sp.GetRequiredService<SkillProfileRepository>());
+        services.AddSingleton<SentenceStudio.Data.Stores.IVocabularyProgressStore>(sp =>
+            sp.GetRequiredService<VocabularyProgressRepository>());
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
         services.AddSingleton<VocabularyLearningContextRepository>();

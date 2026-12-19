@@ -306,7 +306,7 @@ public sealed partial class NativeQuizPresenter
                 || State.Phase is not (NativePhase.Ready or NativePhase.Feedback)
                 || State.Overlay != NativeQuizOverlay.None)
                 return RefuseInvalidAction();
-            if (!await profiles.SaveVocabQuizShowTextWithPhotoAsync(
+            if (!await profileWrites.SaveVocabQuizShowTextWithPhotoAsync(
                     _launch.UserId, showText))
                 return SetState(State with { ErrorKey = NativeText.SaveFailed });
             if (!HasOwner(_launch.UserId))
@@ -948,7 +948,8 @@ public sealed partial class NativeQuizPresenter
                 return SetState(State with {
                     Phase = NativePhase.Blocked, ErrorKey = NativeText.QuizUnavailable });
             }
-            catch (DbUpdateException ex)
+            // DbException: the device build writes through Microsoft.Data.Sqlite, not EF.
+            catch (Exception ex) when (ex is DbUpdateException or System.Data.Common.DbException)
             {
                 logger.LogError(ex, "Quiz attempt write failed; question and pending attempt retained.");
                 _needsResumeAfterCommitFailure = _pending is null;
@@ -984,7 +985,7 @@ public sealed partial class NativeQuizPresenter
             // must not leave the word marked with the question still on screen.
             try
             {
-                var marked = await progress.ApplyLearnerActionAsync(
+                var marked = await progressMarks.ApplyLearnerActionAsync(
                     [item.Word.Id], SentenceStudio.Data.VocabularyLearnerAction.MarkKnown, owner, _lifetime.Token);
                 if (!HasOwner(owner))
                     return RefuseLaunch();
@@ -1015,7 +1016,7 @@ public sealed partial class NativeQuizPresenter
                         return RefuseLaunch();
                     return await AdvanceCommittedAsync(receipt, _lifetime.Token);
                 }
-                item.Progress = await progress.GetByWordIdAndUserIdAsync(item.Word.Id, owner)
+                item.Progress = await progressMarks.GetByWordIdAndUserIdAsync(item.Word.Id, owner)
                     ?? item.Progress;
                 if (!HasOwner(owner))
                     return RefuseLaunch();
