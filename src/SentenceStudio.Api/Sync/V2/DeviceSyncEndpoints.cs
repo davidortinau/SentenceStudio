@@ -690,32 +690,26 @@ public static partial class DeviceSyncEndpoints
             return null;
         }
 
-        // An absent row the device deleted (or another device did) stays deleted unless this edit
-        // is later than the delete.
-        await using (var tombstone = new NpgsqlCommand(
+        // An absent row that was deleted (by a device, the web, a cascade or CoreSync: the deletion
+        // log has them all) stays deleted unless this edit is later than the last delete. A
+        // device's delete is timed by the device, any other by the server.
+        await using (var deleted = new NpgsqlCommand(
             """
-            SELECT "OwnerId", @changed > "DeletedAt" FROM "SyncTombstone"
-            WHERE "TableName" = @table AND "RowId" = @id FOR UPDATE
+            SELECT "OwnerId", @changed > COALESCE("ChangedAt", "DeletedAt") FROM "SyncDeletion"
+            WHERE "TableName" = @table AND "RowId" = @id ORDER BY "Id" DESC LIMIT 1
             """, connection, transaction))
         {
-            tombstone.Parameters.AddWithValue("table", table.Name);
-            tombstone.Parameters.AddWithValue("id", upsert.Id);
-            tombstone.Parameters.Add(TimeParameter("changed", "timestamp with time zone", changedAt));
-            await using var reader = await tombstone.ExecuteReaderAsync(cancellationToken);
+            deleted.Parameters.AddWithValue("table", table.Name);
+            deleted.Parameters.AddWithValue("id", upsert.Id);
+            deleted.Parameters.Add(TimeParameter("changed", "timestamp with time zone", changedAt));
+            await using var reader = await deleted.ExecuteReaderAsync(cancellationToken);
             if (await reader.ReadAsync(cancellationToken))
             {
-                if (!string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
+                if (!reader.IsDBNull(0) && !string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
                     return new Refusal("The row is another learner's.");
                 if (!reader.GetBoolean(1))
                     return new Refusal($"The {table.Name} row was deleted after this edit.");
             }
-        }
-        await using (var revive = new NpgsqlCommand(
-            "DELETE FROM \"SyncTombstone\" WHERE \"TableName\" = @table AND \"RowId\" = @id", connection, transaction))
-        {
-            revive.Parameters.AddWithValue("table", table.Name);
-            revive.Parameters.AddWithValue("id", upsert.Id);
-            await revive.ExecuteNonQueryAsync(cancellationToken);
         }
 
         // INSERT .. ON CONFLICT would not do for the update above: PostgreSQL checks NOT NULL on the
@@ -851,7 +845,7 @@ public static partial class DeviceSyncEndpoints
 
     /// <summary>
     /// An editable row removed, unless the stored row was changed after the delete. The delete is
-    /// remembered (<c>SyncTombstone</c>), so an older edit that arrives later does not bring the
+    /// remembered (the deletion log, <c>SyncDeletion</c>), so an older edit that arrives later does not bring the
     /// row back. Deleting a row the server does not hold is still remembered.
     /// </summary>
     private static async Task<Refusal?> DeleteRowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
@@ -894,6 +888,21 @@ public static partial class DeviceSyncEndpoints
             return null;
         }
 
+        // A row the server does not hold may have been deleted for another learner already.
+        if (!exists)
+        {
+            await using var earlier = new NpgsqlCommand(
+                """
+                SELECT "OwnerId" FROM "SyncDeletion"
+                WHERE "TableName" = @table AND "RowId" = @id ORDER BY "Id" DESC LIMIT 1
+                """, connection, transaction);
+            earlier.Parameters.AddWithValue("table", table.Name);
+            earlier.Parameters.AddWithValue("id", delete.Id);
+            if (await earlier.ExecuteScalarAsync(cancellationToken) is string earlierOwner
+                && !string.Equals(earlierOwner, owner, StringComparison.Ordinal))
+                return new Refusal("The row is another learner's.");
+        }
+
         await using (var remove = new NpgsqlCommand(
             $"DELETE FROM \"{table.Name}\" WHERE \"Id\" = @id AND \"{ownerColumn}\" = @owner", connection, transaction))
         {
@@ -901,20 +910,38 @@ public static partial class DeviceSyncEndpoints
             remove.Parameters.AddWithValue("owner", owner);
             await remove.ExecuteNonQueryAsync(cancellationToken);
         }
-        await using var remember = new NpgsqlCommand(
+        await RecordDeviceDeleteAsync(connection, transaction, table.Name, delete.Id, owner, at, cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// Adds the device's time to the deletion log row this transaction's delete wrote (the table's
+    /// BEFORE DELETE trigger, AddSyncDeletionLog), or writes one when there was none: a row the
+    /// server never held, or a table without the trigger. A later device delete of the same row
+    /// keeps the later time, as the log's newest row is the one compared.
+    /// </summary>
+    private static async Task RecordDeviceDeleteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string tableName, string rowId, string owner, DateTime at, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
             """
-            INSERT INTO "SyncTombstone" AS s ("TableName", "RowId", "OwnerId", "DeletedAt")
-            VALUES (@table, @id, @owner, @at)
-            ON CONFLICT ("TableName", "RowId") DO UPDATE SET "DeletedAt" = GREATEST(s."DeletedAt", excluded."DeletedAt")
-            WHERE s."OwnerId" = excluded."OwnerId"
+            WITH latest AS (
+                SELECT "Id", COALESCE("ChangedAt", "DeletedAt") AS "When", "DeletedAt" = now() AS "Mine"
+                FROM "SyncDeletion" WHERE "TableName" = @table AND "RowId" = @id
+                ORDER BY "Id" DESC LIMIT 1),
+            stamped AS (
+                UPDATE "SyncDeletion" d SET "ChangedAt" = @at, "OwnerId" = COALESCE(d."OwnerId", @owner)
+                FROM latest WHERE d."Id" = latest."Id" AND latest."Mine" AND d."ChangedAt" IS NULL
+                RETURNING d."Id")
+            INSERT INTO "SyncDeletion" ("TableName", "RowId", "OwnerId", "ChangedAt")
+            SELECT @table, @id, @owner, GREATEST(@at, COALESCE((SELECT "When" FROM latest), @at))
+            WHERE NOT EXISTS (SELECT 1 FROM stamped)
             """, connection, transaction);
-        remember.Parameters.AddWithValue("table", table.Name);
-        remember.Parameters.AddWithValue("id", delete.Id);
-        remember.Parameters.AddWithValue("owner", owner);
-        remember.Parameters.Add(TimeParameter("at", "timestamp with time zone", at));
-        return await remember.ExecuteNonQueryAsync(cancellationToken) == 0
-            ? new Refusal("The row is another learner's.")
-            : null;
+        command.Parameters.AddWithValue("table", tableName);
+        command.Parameters.AddWithValue("id", rowId);
+        command.Parameters.AddWithValue("owner", owner);
+        command.Parameters.Add(TimeParameter("at", "timestamp with time zone", at));
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <summary>

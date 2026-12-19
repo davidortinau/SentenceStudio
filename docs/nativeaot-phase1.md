@@ -10,20 +10,28 @@ no shipped app uses it.
 | Step | What | Commits |
 |---|---|---|
 | 1. The later edit wins | Each device-writable table has a write rule (`DeviceSyncTables.cs`): a row's time column, or the change's time, must be at least the stored row's; the five CoreSync `*UploadMerge` rules carried over. A refused change gets the server's row back. | fae47951, 45b6fb56, 311d6656 |
-| 2. Deletes | `row.delete`: the row goes and a tombstone (`SyncTombstone`) refuses older edits; a later edit brings it back. Words and minimal pairs are hidden, never erased (`SyncHiddenRow`), so their answers and progress stay. | as above, 1149b14d |
+| 2. Deletes | `row.delete`: the row goes and the existing deletion log (`SyncDeletion`, now with the device's time) refuses older edits, whoever deleted it; a later edit brings it back. Words and minimal pairs are hidden, never erased (`SyncHiddenRow`), so their answers and progress stay. | as above, 1149b14d |
 | 3. One plan per day | Per-day IDs (`SyncIds.DailyPlan`, `DailyPlanCompletion`, `DiaryEntry`); the first plan the server receives for a day stands and a second device adopts it. `plan.progress` adds minutes instead of overwriting them. | as step 1 |
 | 4. Change kinds | `vocabulary.create/update/delete/merge/mark`, `resource.create/delete/link/unlink`, `phrase.setParts`, `history.add`, `profile.update`: one transaction each, owner-checked, applied once per change ID; words and the profile merge field by field (`SyncFieldTime`). Smart lists are the server's. | d8e031e8, 1149b14d, 6b4b98e8, 12969e59 |
 | 5. Server repairs | Word classification, phrase parts and the smart lists' words run on the server (at API startup and after a push that changed words), never on a device on sync v2. | 1b0ab19d, a3c7d841, 563a921a |
 
-## Schema changes that need the Captain's approval before production
+## Schema changes (approved by the Captain, 2026-12-19, before production)
 
-All three are PostgreSQL only, with no change to the EF model, so the shipped apps and their SQLite
+All are PostgreSQL only, with no change to the EF model, so the shipped apps and their SQLite
 databases are untouched; only the sync v2 endpoints read or write them.
 
 - `20261219060000_AddSyncChangeLog`: the change log and its triggers (phase 0).
-- `20261219180000_AddSyncTombstone`: rows devices deleted.
+- `20261219180000_AddSyncDeletionChangedAt`: the device's time of a delete, added to the existing
+  deletion log (`SyncDeletion`). It replaced a separate tombstone table that duplicated that log.
 - `20261219220000_AddSyncHiddenRowAndFieldTime`: words and minimal pairs devices deleted, and when a
   device last set each merged field.
+- `20261220000000_AddSyncWordMerge` (phase 2): which word each merge removed and the word kept.
+
+Checked against existing tables (2026-12-19): only the tombstone table duplicated one
+(`SyncDeletion`). `SyncHiddenRow` has no counterpart (no model has a hidden or deleted flag for
+words or pairs); `SyncFieldTime` has none (no per-field times exist); `SyncWordMerge` is not
+`VocabularyDuplicateDecision`, which records only duplicate-scan decisions with their undo data,
+holds the merged copies as one joined string, and is not written by every merge.
 
 The MAUI startup's Known-schedule fix does not move to the server: it decides Known from the score
 alone, which `KnownRuleGuardTests` forbids outside the one rule, and the rows it repairs (scheduled
@@ -39,8 +47,8 @@ Product-neutral, to do in phase 2 or when the feature that needs them moves:
   API and the WebApp, 87 of them through `OwnedBy`, and `SyncHiddenRow` is not in the EF model.
   Adding it to the model is a schema change for both providers. Smart lists (step 5) and sync v2 pulls
   already leave hidden words out.
-- **Deletes made on the web or the API leave no tombstone,** so a device's older full copy can bring
-  the row back.
+- ~~Deletes made on the web or the API leave no tombstone~~: closed. Deletes use the existing
+  deletion log, which every delete path writes.
 - **Nothing on a device queues `row.delete` yet;** no device feature deletes those tables today.
 - **Plan time:** a device can undercount its own minutes if a pull raised an item's minutes while its
   timer ran; a device whose plan lost keeps its minutes only for items in the surviving plan.

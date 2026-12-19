@@ -100,9 +100,12 @@ Answer, one result per change in the same order:
   refused every partial update of a row with required columns. A new row therefore names every
   required field. The owner column is set by the server; naming another owner is refused.
 - `row.delete` (`{ "table", "id" }`, timed by the change's `at`): removes the learner's row unless it
-  was changed after `at`; other devices pull it as `row: null`. The server remembers the delete
-  (`SyncTombstone`): a `row.upsert` of that ID timed before the delete is refused, one timed after it
-  makes the row again. Deleting a row the server does not hold is remembered too. Rows with history
+  was changed after `at`; other devices pull it as `row: null`. Every delete is in the server's
+  deletion log (`SyncDeletion`, AddSyncDeletionLog, filled by a trigger on each owned table for every
+  delete path: devices, the web, cascades, CoreSync). A device's delete adds its own time
+  (`ChangedAt`); any other is timed by the server (`DeletedAt`). A `row.upsert` of a deleted ID timed
+  before the latest delete is refused, one timed after it makes the row again. Deleting a row the
+  server does not hold is logged too, and an ID last deleted for another learner is refused. Rows with history
   of their own (words, minimal pairs) are not deleted this way: they are hidden by change kinds of
   their own, and keep their history (Captain, 2026-12-19).
 - `plan.progress` (`{ "id", "date", "planItemId", "addMinutes", "completed" }`, timed by `at`): the
@@ -271,8 +274,9 @@ the row's owner (and, when a row moves between learners, a delete for the old on
 `DEFERRABLE INITIALLY DEFERRED` constraint triggers: they run at commit, so a transaction holds a
 learner's counter row only for the moment of its commit and two writers cannot deadlock on it.
 
-`20261219180000_AddSyncTombstone` (PostgreSQL, no model change): the rows devices deleted
-(`SyncTombstone`: table, row, owner, when), read and written only by the push endpoint.
+`20261219180000_AddSyncDeletionChangedAt` (PostgreSQL, no model change): adds `ChangedAt` to the
+existing deletion log (`SyncDeletion`), the device's time of a `row.delete`. An earlier build of this
+branch made a separate tombstone table; the migration drops it where a local database has it.
 
 `20261219220000_AddSyncHiddenRowAndFieldTime` (PostgreSQL, no model change): the words and minimal
 pairs devices deleted (`SyncHiddenRow`), and when a device last set each field it merges field by
@@ -287,10 +291,10 @@ that removes a word removes the progress and stage changes the device calculated
 Not covered yet: the web, MAUI and the server's own services (plans, Sam) still show a word a device
 hid; a link one device removes comes back if another device that has not heard of it links the pair
 again; the server does not yet refill smart
-resources when words change. A row deleted by the web or the API leaves no tombstone, so a device's full copy of
-it sent later makes it again; a device's own minutes on an item can be undercounted when a pull
+resources when words change. A row the web or the API deletes is compared by the server's time of the
+delete, so an offline device's edit made before it is refused even if the device's clock is behind; a device's own minutes on an item can be undercounted when a pull
 raised the item's minutes while its timer ran (the device sends only what passes the larger value);
-the change log and the tombstones are not yet cleared when a learner's account is deleted.
+the change log and the deletion log are not yet cleared when a learner's account is deleted.
 
 Tests: `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncPostgresTests.cs` and
 `DeviceSyncKindsPostgresTests.cs` (two learners on PostgreSQL),

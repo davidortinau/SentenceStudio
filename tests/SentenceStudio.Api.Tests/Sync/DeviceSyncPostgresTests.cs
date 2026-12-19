@@ -306,6 +306,73 @@ public sealed class DeviceSyncPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task A_web_delete_is_in_the_same_log_so_an_older_device_edit_does_not_bring_the_row_back()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_webdelete");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var row = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext())
+        {
+            db.StreamHistories.Add(new StreamHistory { Id = row, UserProfileId = a, Phrase = "p", CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+        // Deleted on the web (EF): the deletion log's trigger records it with the server's time.
+        await using (var db = harness.NewContext())
+        {
+            db.StreamHistories.Remove(await db.StreamHistories.SingleAsync(item => item.Id == row));
+            await db.SaveChangesAsync();
+        }
+
+        var later = DateTime.UtcNow.AddMinutes(5);
+        var fields = new { UserProfileId = a, Phrase = "p", CreatedAt = Monday, Duration = 0 };
+        var pushed = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            // Edited offline before the web delete: the row stays deleted.
+            Upsert("1", "StreamHistory", row, new { fields.UserProfileId, fields.Phrase, fields.CreatedAt, fields.Duration, UpdatedAt = Monday.AddHours(1) }),
+        ]));
+        pushed.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
+        pushed.Results.Single().Current.Should().BeEquivalentTo(new SyncPulledRow("StreamHistory", row, null));
+
+        // Another learner's device cannot claim the deleted row's ID.
+        var other = await PushAsync(harness, b, new SyncPushRequest("device-b",
+        [
+            Upsert("2", "StreamHistory", row, new { UserProfileId = b, fields.Phrase, fields.CreatedAt, fields.Duration, UpdatedAt = later }),
+        ]));
+        other.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
+
+        // An edit made after the delete brings it back.
+        var revived = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            Upsert("3", "StreamHistory", row, new { fields.UserProfileId, fields.Phrase, fields.CreatedAt, fields.Duration, UpdatedAt = later }),
+        ]));
+        revived.Results.Single().Status.Should().Be(SyncPushStatus.Applied, revived.Results.Single().Reason);
+
+        // A device delete records the device's time on the log row its own delete wrote.
+        var deleted = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            Delete("4", "StreamHistory", row, later.AddMinutes(1)),
+        ]));
+        deleted.Results.Single().Status.Should().Be(SyncPushStatus.Applied, deleted.Results.Single().Reason);
+        await using var check = harness.NewContext();
+        var log = await check.Database.SqlQueryRaw<DeletionLogRow>(
+            """
+            SELECT "OwnerId", "ChangedAt" FROM "SyncDeletion"
+            WHERE "TableName" = 'StreamHistory' AND "RowId" = {0} ORDER BY "Id"
+            """, row).ToListAsync();
+        log.Should().HaveCount(2);
+        log[0].ChangedAt.Should().BeNull();
+        log[1].OwnerId.Should().Be(a);
+        log[1].ChangedAt!.Value.ToUniversalTime().Should().BeCloseTo(later.AddMinutes(1), TimeSpan.FromMilliseconds(1));
+    }
+
+    private sealed class DeletionLogRow
+    {
+        public string? OwnerId { get; set; }
+        public DateTime? ChangedAt { get; set; }
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task The_first_plan_for_a_day_stands_and_the_other_device_takes_it()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_planday");
