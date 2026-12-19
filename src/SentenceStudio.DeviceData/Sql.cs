@@ -168,15 +168,27 @@ public static class DeviceValues
     public static string Date(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     public static DateTime ParseTime(string value) =>
-        DateTime.Parse(value, CultureInfo.InvariantCulture,
+        Infinity(value) ?? DateTime.Parse(value, CultureInfo.InvariantCulture,
             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+
+    // PostgreSQL keeps DateTime.MinValue and MaxValue written through Npgsql as -infinity and
+    // infinity, and to_jsonb sends them as those words. Production has such rows.
+    private static DateTime? Infinity(string value) => value switch
+    {
+        "-infinity" => DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc),
+        "infinity" => DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc),
+        _ => null,
+    };
 
     /// <summary>
     /// A time sent by the server (ISO 8601, with or without an offset, any number of fraction
-    /// digits) in the stored form; null when <paramref name="value"/> is not a time.
+    /// digits, or PostgreSQL's -infinity and infinity) in the stored form; null when
+    /// <paramref name="value"/> is not a time.
     /// </summary>
     public static string? NormalizeTime(string value)
     {
+        if (Infinity(value) is { } bound)
+            return Time(bound);
         if (value.Length < 19 || value[4] != '-' || value[7] != '-' || (value[10] != 'T' && value[10] != ' ')
             || value[13] != ':' || value[16] != ':')
             return null;
