@@ -30,7 +30,8 @@ public static class DeviceLibraryRegistration
         services.RemoveAll<INativeLookupStore>();
         services.AddSingleton<INativeLookupStore>(sp => new DeviceVocabularyLookupRepository(
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
-            sp.GetRequiredService<DeviceResourceStore>(), sp.GetRequiredService<ILogger<VocabularyLookupRepository>>()));
+            new DeviceLookupVocabularyWriter(sp.GetRequiredService<DeviceResourceStore>()),
+            sp.GetRequiredService<ILogger<VocabularyLookupRepository>>()));
 
         services.RemoveAll<INativeResourceStudySummaries>();
         services.AddSingleton<INativeResourceStudySummaries>(sp => new DeviceResourceStudySummaryService(

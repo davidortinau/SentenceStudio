@@ -44,6 +44,29 @@ public sealed class DeviceMinimalPairStoreTests
     }
 
     [Fact]
+    public async Task The_shared_pages_stores_create_read_practise_and_delete_a_pair()
+    {
+        using var db = new DeviceTestDatabase();
+        await db.SeedLearnerAsync(Owner, words: ["b-word", "a-word"]);
+        var store = Store(db);
+        SentenceStudio.Data.Stores.IMinimalPairStore pairs = store;
+        SentenceStudio.Data.Stores.IMinimalPairSessionStore sessions = store;
+
+        var pair = await pairs.CreatePairAsync(Owner, "a-word", "b-word");
+
+        Assert.NotNull(pair);
+        Assert.Equal(pair.Id, Assert.Single(await pairs.GetUserPairsAsync(Owner)).Id);
+        Assert.Equal(pair.Id, (await pairs.GetPairByIdAsync(Owner, pair.Id))!.Id);
+        Assert.Null(await pairs.GetPairByIdAsync(Other, pair.Id));
+        var session = await sessions.StartSessionAsync(Owner, "Mixed", 4);
+        Assert.NotNull(session);
+        Assert.NotNull(await sessions.RecordAttemptAsync(Owner, session.Id, pair.Id, "a-word", "a-word", true));
+        Assert.True(await sessions.EndSessionAsync(Owner, session.Id));
+        Assert.True(await pairs.DeletePairAsync(Owner, pair.Id));
+        Assert.Empty(await pairs.GetUserPairsAsync(Owner));
+    }
+
+    [Fact]
     public async Task A_pair_of_the_same_word_or_of_a_word_that_is_not_the_owners_is_refused()
     {
         using var db = new DeviceTestDatabase();

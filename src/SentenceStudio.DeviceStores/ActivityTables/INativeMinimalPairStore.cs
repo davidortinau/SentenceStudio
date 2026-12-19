@@ -4,7 +4,7 @@ namespace SentenceStudio.Native;
 
 /// <summary>
 /// Owner-bound Minimal Pairs reads and writes. Every call takes the owner, refuses an empty one
-/// and never touches another owner's rows. <see cref="NativeMinimalPairStore"/> is the EF build's;
+/// and never touches another owner's rows. NativeMinimalPairStore is the EF build's;
 /// the device build's is in plain SQL on the owner's device database.
 /// </summary>
 public interface INativeMinimalPairStore

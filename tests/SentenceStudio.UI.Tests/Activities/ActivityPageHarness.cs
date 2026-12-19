@@ -113,6 +113,8 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         // Every page's header carries Sam's entry; with no overlay host attached it draws nothing.
         services.AddSingleton<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
         services.AddSingleton<CoachPersona>();
+        // The store interfaces the pages inject, answered by the repositories above (as the web host does).
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         configure?.Invoke(services);
         Services = services.BuildServiceProvider();
 

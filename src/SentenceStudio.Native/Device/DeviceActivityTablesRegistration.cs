@@ -21,6 +21,8 @@ public static class DeviceActivityTablesRegistration
     {
         services.RemoveAll<INativeMinimalPairStore>();
         services.AddTransient<INativeMinimalPairStore, DeviceMinimalPairStore>();
+        services.TryAddSingleton<SentenceStudio.Native.Device.Stores.IDevicePendingWrites>(sp =>
+            sp.GetRequiredService<NativePendingWrites>());
         services.RemoveAll<INativeDiaryStore>();
         services.AddTransient<INativeDiaryStore, DeviceDiaryStore>();
         services.RemoveAll<INativeNumberDrillData>();

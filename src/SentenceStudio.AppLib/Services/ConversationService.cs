@@ -30,8 +30,8 @@ namespace SentenceStudio.Services
         /// <c>ConversationChunk</c> directly, so there is no path here that can
         /// read or write another learner's conversation.
         /// </summary>
-        private ConversationRepository Repository =>
-            _serviceProvider.GetRequiredService<ConversationRepository>();
+        private SentenceStudio.Data.Stores.IConversationStore Repository =>
+            _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IConversationStore>();
 
 
         /// <summary>

@@ -1,7 +1,7 @@
 @page "/diary/today"
 @attribute [Authorize]
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
-@inject DiaryEntryRepository DiaryRepo
+@inject SentenceStudio.Data.Stores.IDiaryEntryStore DiaryRepo
 @inject DiaryService DiaryAi
 @inject SentenceStudio.Data.Stores.IUserProfileAppStore UserProfileRepo
 @inject NavigationManager NavManager

@@ -9,7 +9,7 @@ namespace SentenceStudio.Services;
 /// nothing. Images saved before they had an owner stay visible only on the device that holds
 /// them, never on the multi-tenant server, and never sync (phase 3, D3).
 /// </summary>
-public class SceneImageService
+public class SceneImageService : SentenceStudio.Data.Stores.ISceneImageStore
 {
     private readonly IServiceProvider _serviceProvider;
     private ISyncService? _syncService;

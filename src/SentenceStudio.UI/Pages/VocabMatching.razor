@@ -102,7 +102,7 @@ else
     public string? FocusVocabularyIdsParam { get; set; }
 
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
-    [Inject] private UserActivityRepository ActivityRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserActivityStore ActivityRepo { get; set; } = default!;
     [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;

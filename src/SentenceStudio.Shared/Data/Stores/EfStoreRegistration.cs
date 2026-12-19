@@ -29,6 +29,23 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<StreamHistoryRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(ILearningResourceAppStore),
             sp => sp.GetRequiredService<LearningResourceRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IDiaryEntryStore),
+            sp => sp.GetRequiredService<DiaryEntryRepository>(), lifetime));
+        // The minimal pair repositories are scoped wherever a host registers them.
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IMinimalPairStore),
+            sp => sp.GetRequiredService<SentenceStudio.Repositories.MinimalPairRepository>(), ServiceLifetime.Scoped));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IMinimalPairSessionStore),
+            sp => sp.GetRequiredService<SentenceStudio.Repositories.MinimalPairSessionRepository>(), ServiceLifetime.Scoped));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IVocabularyLookupStore),
+            sp => sp.GetRequiredService<VocabularyLookupRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IUserActivityStore),
+            sp => sp.GetRequiredService<UserActivityRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IStreamHistoryPageStore),
+            sp => sp.GetRequiredService<StreamHistoryRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(ISceneImageStore),
+            sp => sp.GetRequiredService<SentenceStudio.Services.SceneImageService>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IConversationStore),
+            sp => sp.GetRequiredService<ConversationRepository>(), lifetime));
         return services;
     }
 }

@@ -14,13 +14,6 @@ namespace SentenceStudio.Native;
 // (Device/Activities, docs/nativeaot-phase2-plan.md batch C). Owner scoping is the same in both:
 // every call names its owner, and an absent or other owner reads nothing and writes nothing.
 
-/// <summary>Writes the learner's UserActivity answer record (<c>history.add</c> on the device).</summary>
-public interface INativeUserActivityWriter
-{
-    /// <summary>The rows saved (1), or -1 when nothing was saved, as <see cref="UserActivityRepository.SaveAsync"/>.</summary>
-    Task<int> SaveAsync(UserActivity item);
-}
-
 /// <summary>Owned-vocabulary lookups and the one write Reading's "Remember this word" makes.</summary>
 public interface INativeActivityVocabulary
 {
@@ -56,23 +49,6 @@ public interface INativeWordAssociationScoreStore
     Task<int> BestScoreAsync(string owner, DateTime? sinceUtc, CancellationToken cancellationToken);
 
     Task AddAsync(WordAssociationScore round, CancellationToken cancellationToken);
-}
-
-/// <summary>The Scene gallery's rows; <see cref="NativeSceneImageStore"/> adds the files and downloads.</summary>
-public interface INativeSceneImageRows
-{
-    /// <summary>The owner's images and those saved before images had an owner, by ID.</summary>
-    Task<IReadOnlyList<SceneImage>> ListAsync(string owner, CancellationToken cancellationToken);
-
-    /// <summary>Saves a new image for the owner and returns the stored copy.</summary>
-    Task<SceneImage> AddAsync(string owner, SceneImage image, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Removes the owner's images with these IDs; returns the rows removed. <paramref name="stillOwner"/>
-    /// is asked after the rows are found and before any is removed; false removes nothing.
-    /// </summary>
-    Task<IReadOnlyList<SceneImage>> DeleteAsync(
-        string owner, IReadOnlyCollection<string> ids, Func<bool> stillOwner, CancellationToken cancellationToken);
 }
 
 /// <summary>The EF implementations the native apps use outside the device data layer.</summary>

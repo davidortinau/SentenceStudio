@@ -11,7 +11,7 @@ namespace SentenceStudio.Repositories;
 /// Every call takes the owner explicitly: an empty owner reads nothing and writes
 /// nothing, and another owner's sessions, pairs and attempts are never touched.
 /// </summary>
-public class MinimalPairSessionRepository
+public class MinimalPairSessionRepository : SentenceStudio.Data.Stores.IMinimalPairSessionStore
 {
     private readonly ApplicationDbContext _context;
     private readonly ILogger<MinimalPairSessionRepository> _logger;

@@ -51,6 +51,25 @@ public sealed class DeviceDiaryStoreTests
     }
 
     [Fact]
+    public async Task The_shared_pages_store_reads_and_writes_for_the_signed_in_learner_only()
+    {
+        using var db = new DeviceTestDatabase();
+        SentenceStudio.Data.Stores.IDiaryEntryStore pages = Store(db);
+
+        var saved = await pages.UpsertAsync(Entry("hello world"));
+
+        Assert.Equal(Owner, saved.UserProfileId);
+        Assert.Equal(saved.Id, (await pages.GetByDateAsync(Today, "Korean"))!.Id);
+        Assert.Equal(saved.Id, Assert.Single(await pages.ListAsync()).Id);
+        Assert.NotNull(await pages.SaveFeedbackAsync(saved.Id, "better", "notes", "good"));
+
+        using var signedOut = new DeviceTestDatabase(signedIn: null);
+        SentenceStudio.Data.Stores.IDiaryEntryStore none = Store(signedOut);
+        Assert.Empty(await none.ListAsync());
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => none.UpsertAsync(Entry("x")));
+    }
+
+    [Fact]
     public async Task A_later_save_of_the_same_day_edits_the_same_row_and_queues_the_edit()
     {
         using var db = new DeviceTestDatabase();

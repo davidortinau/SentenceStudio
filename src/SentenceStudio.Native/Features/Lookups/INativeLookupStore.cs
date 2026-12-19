@@ -4,24 +4,6 @@ using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
 
-/// <summary>
-/// The learner's lookup history: what Reading and Writing record and the Recent lookups screen
-/// shows. An interface, not the shared repository, so the device build references no EF code
-/// (NativeAOT compiles whatever a registered type can reach; docs/nativeaot-phase5.md).
-/// </summary>
-public interface INativeLookupStore
-{
-    Task<VocabularyLookupRecordStatus> RecordAsync(
-        string expectedOwner, VocabularyLookupEntry entry, CancellationToken cancellationToken = default);
-
-    Task<VocabularyLookupPage> GetRecentAsync(
-        string expectedOwner, int limit = VocabularyLookupRepository.DefaultLimit,
-        CancellationToken cancellationToken = default);
-
-    Task<ResourceVocabularyWriteStatus> AddToVocabularyAsync(
-        string expectedOwner, string lookupId, string resourceId, CancellationToken cancellationToken = default);
-}
-
 /// <summary>A Learning Resource's study history (issue #219), for the same reason an interface.</summary>
 public interface INativeResourceStudySummaries
 {

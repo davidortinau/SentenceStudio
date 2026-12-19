@@ -22,7 +22,9 @@ public static class DeviceStoreRegistration
         services.AddSingleton<ILearningResourceStore>(sp => sp.GetRequiredService<DeviceLearningResourceStore>());
         services.AddSingleton<ILearningResourceAppStore>(sp => sp.GetRequiredService<DeviceLearningResourceStore>());
         services.AddSingleton<ISkillProfileStore, DeviceSkillProfileStore>();
-        services.AddSingleton<IStreamHistoryStore, DeviceStreamHistoryStore>();
+        services.AddSingleton<DeviceStreamHistoryStore>();
+        services.AddSingleton<IStreamHistoryStore>(sp => sp.GetRequiredService<DeviceStreamHistoryStore>());
+        services.AddSingleton<IStreamHistoryPageStore>(sp => sp.GetRequiredService<DeviceStreamHistoryStore>());
         services.AddSingleton<IVocabularyProgressStore>(sp => new DeviceVocabularyProgressStore(
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
             () => sp.GetRequiredService<IPlanDateContext>(),

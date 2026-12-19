@@ -197,7 +197,7 @@ else
     public string? SkillIdParam { get; set; }
 
     [Inject] private WordAssociationService WordAssocSvc { get; set; } = default!;
-    [Inject] private UserActivityRepository ActivityRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserActivityStore ActivityRepo { get; set; } = default!;
     [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;

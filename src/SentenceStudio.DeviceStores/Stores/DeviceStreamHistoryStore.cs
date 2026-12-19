@@ -13,7 +13,7 @@ namespace SentenceStudio.Native.Device.Stores;
 /// </summary>
 public sealed class DeviceStreamHistoryStore(
     DeviceDatabases databases, IUserScopeProvider scope, ILogger<DeviceStreamHistoryStore> logger)
-    : IStreamHistoryStore
+    : IStreamHistoryPageStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
 
@@ -88,6 +88,61 @@ public sealed class DeviceStreamHistoryStore(
                 .ConfigureAwait(false);
             await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "StreamHistory", streamHistory.Id,
                 fields, now, CancellationToken.None).ConfigureAwait(false);
+            return 1;
+        }, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    public string? ActiveOwnerId() =>
+        string.IsNullOrWhiteSpace(_access.ActiveOwner) ? null : _access.ActiveOwner;
+
+    public async Task<List<StreamHistory>> GetAllStreamHistoryAsync()
+    {
+        var owner = _access.ActiveOwner;
+        await using var connection = await _access.OpenAsync(owner, nameof(GetAllStreamHistoryAsync),
+            CancellationToken.None).ConfigureAwait(false);
+        if (connection is null)
+            return [];
+        return await connection.QueryAsync(
+            "SELECT * FROM \"StreamHistory\" WHERE \"UserProfileId\" = @owner ORDER BY \"CreatedAt\" DESC",
+            Read, CancellationToken.None, ("@owner", owner)).ConfigureAwait(false);
+    }
+
+    public async Task<StreamHistory?> GetStreamHistoryAsync(string id)
+    {
+        var owner = _access.ActiveOwner;
+        await using var connection = await _access.OpenAsync(owner, nameof(GetStreamHistoryAsync),
+            CancellationToken.None).ConfigureAwait(false);
+        if (connection is null)
+            return null;
+        return await connection.FirstOrDefaultAsync(
+            "SELECT * FROM \"StreamHistory\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+            Read, CancellationToken.None, ("@id", id), ("@owner", owner)).ConfigureAwait(false);
+    }
+
+    public async Task<int> DeleteStreamHistoryAsync(StreamHistory streamHistory)
+    {
+        ArgumentNullException.ThrowIfNull(streamHistory);
+        var owner = _access.ActiveOwner;
+        if (await _access.DatabaseAsync(owner, nameof(DeleteStreamHistoryAsync), CancellationToken.None)
+                .ConfigureAwait(false) is not { } database)
+            return 0;
+        if (!string.IsNullOrWhiteSpace(streamHistory.UserProfileId)
+            && !string.Equals(streamHistory.UserProfileId, owner, StringComparison.Ordinal))
+        {
+            logger.LogWarning("DeleteStreamHistoryAsync refused: the supplied owner differs from the active user.");
+            return 0;
+        }
+        return await database.WriteAsync(async (connection, transaction) =>
+        {
+            if (await connection.ExecuteAsync(transaction,
+                    "DELETE FROM \"StreamHistory\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+                    CancellationToken.None, ("@id", streamHistory.Id), ("@owner", owner)).ConfigureAwait(false) == 0)
+            {
+                logger.LogWarning("DeleteStreamHistoryAsync refused: history entry is absent or owned by another user.");
+                return 0;
+            }
+            await DeviceOutbox.EnqueueDeleteAsync(connection, transaction, owner, "StreamHistory", streamHistory.Id,
+                DateTime.UtcNow, CancellationToken.None).ConfigureAwait(false);
             return 1;
         }, CancellationToken.None).ConfigureAwait(false);
     }

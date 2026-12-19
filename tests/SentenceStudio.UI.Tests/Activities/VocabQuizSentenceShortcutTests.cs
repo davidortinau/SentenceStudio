@@ -853,6 +853,7 @@ public sealed class VocabQuizSentenceShortcutTests
         services.AddSingleton<VocabularyProgressRepository>();
         services.AddSingleton<VocabularyLearningContextRepository>();
         services.AddSingleton<VocabularyProgressService>();
+        services.AddSingleton<IVocabularyProgressService>(sp => sp.GetRequiredService<VocabularyProgressService>());
         services.AddSingleton<ProgressCacheService>();
         services.AddSingleton<IProgressService>(ThrowingStub<IProgressService>.Create());
         services.AddSingleton<IActivitySessionService, ActivitySessionService>();
