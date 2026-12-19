@@ -234,13 +234,18 @@ nothing. The server runs each of them, and devices receive what they change thro
 |---|---|---|
 | Word classification (`VocabularyClassificationBackfillService`) | API startup (fenced session); after a push that applied a change to words | all learners at startup; the pusher after a push |
 | Phrase parts (same service) | API startup; after a push, for the phrases it created, changed or answered that have no parts | as above |
-| Known words' 60-day schedule (`KnownScheduleRepair`, `Services/Spaced/KnownScheduleRepair.cs`) | API startup | all learners |
 | Smart lists' words (`SmartResourceService.RefreshAllSmartResourcesAsync`) | after a push that applied an answer, a word change, a resource made with words, or a profile edit | the pusher |
 
 After a push the repairs run in `DeviceSyncRepairs` (`src/SentenceStudio.Api/Sync/V2/DeviceSyncRepairs.cs`)
 once the push's changes are committed, so the device's pull in the same round carries their result.
 A repair that fails leaves the push's results as they are; it is logged and runs again after the
 learner's next such push. Smart lists never hold a word a device deleted (`SyncHiddenRow`).
+
+The MAUI startup's third repair, moving Known words' reviews to 60 days (`FixKnownWordSchedulesAsync`),
+does not move to the server: it decides Known from the score alone, against `VocabularyKnownRule`
+and the learner's own marks (`KnownRuleGuardTests`). It repairs rows scheduled before PR #155, which
+the MAUI devices have repaired and uploaded at every start since; the server's scheduler and the
+web never write such a schedule.
 
 ## Server side
 

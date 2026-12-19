@@ -8,7 +8,6 @@ using SentenceStudio.Api.Tests.AppOperations;
 using SentenceStudio.Contracts.Sync;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
-using SentenceStudio.Services.Spaced;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Api.Tests.Sync;
@@ -103,41 +102,6 @@ public sealed class DeviceSyncRepairsPostgresTests
         await using var check = harness.NewContext();
         (await check.VocabularyWords.AsNoTracking().SingleAsync(w => w.Id == word)).LexicalUnitType
             .Should().Be(LexicalUnitType.Unknown);
-    }
-
-    [ApplicationOperationPostgresFact]
-    public async Task The_known_schedule_repair_moves_known_words_once_and_a_pull_carries_them()
-    {
-        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_knownrepair");
-        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
-        await SeedProfilesAsync(harness, a, b);
-        var (known, learning) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
-        await using (var db = harness.NewContext())
-        {
-            db.VocabularyWords.AddRange(
-                new VocabularyWord { Id = known, UserProfileId = a, TargetLanguageTerm = "사과", CreatedAt = Monday, UpdatedAt = Monday },
-                new VocabularyWord { Id = learning, UserProfileId = a, TargetLanguageTerm = "배", CreatedAt = Monday, UpdatedAt = Monday });
-            db.VocabularyProgresses.AddRange(
-                new VocabularyProgress { Id = Guid.NewGuid().ToString(), UserId = a, VocabularyWordId = known, MasteryScore = 0.9f, ProductionInStreak = 2, ReviewInterval = 3, NextReviewDate = Monday.AddDays(3), CreatedAt = Monday, UpdatedAt = Monday },
-                new VocabularyProgress { Id = Guid.NewGuid().ToString(), UserId = a, VocabularyWordId = learning, MasteryScore = 0.4f, ProductionInStreak = 0, ReviewInterval = 3, NextReviewDate = Monday.AddDays(3), CreatedAt = Monday, UpdatedAt = Monday });
-            await db.SaveChangesAsync();
-        }
-        var position = (await PullAllAsync(harness, a, 0)).Position;
-
-        await using (var db = harness.NewContext())
-        {
-            (await KnownScheduleRepair.ApplyAsync(db)).Should().Be(1);
-            (await KnownScheduleRepair.ApplyAsync(db)).Should().Be(0, "a repaired row no longer matches");
-        }
-
-        await using (var check = harness.NewContext())
-        {
-            (await check.VocabularyProgresses.AsNoTracking().SingleAsync(p => p.VocabularyWordId == known)).ReviewInterval.Should().Be(60);
-            (await check.VocabularyProgresses.AsNoTracking().SingleAsync(p => p.VocabularyWordId == learning)).ReviewInterval.Should().Be(3);
-        }
-        var pulled = (await PullAllAsync(harness, a, position)).Rows;
-        pulled.Should().ContainSingle(row => row.Table == "VocabularyProgress")
-            .Which.Row!.Value.GetProperty("VocabularyWordId").GetString().Should().Be(known);
     }
 
     private static async Task SeedProfilesAsync(ApplicationOperationPostgresHarness harness, string a, string b)

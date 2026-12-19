@@ -13,7 +13,7 @@ no shipped app uses it.
 | 2. Deletes | `row.delete`: the row goes and a tombstone (`SyncTombstone`) refuses older edits; a later edit brings it back. Words and minimal pairs are hidden, never erased (`SyncHiddenRow`), so their answers and progress stay. | as above, 1149b14d |
 | 3. One plan per day | Per-day IDs (`SyncIds.DailyPlan`, `DailyPlanCompletion`, `DiaryEntry`); the first plan the server receives for a day stands and a second device adopts it. `plan.progress` adds minutes instead of overwriting them. | as step 1 |
 | 4. Change kinds | `vocabulary.create/update/delete/merge/mark`, `resource.create/delete/link/unlink`, `phrase.setParts`, `history.add`, `profile.update`: one transaction each, owner-checked, applied once per change ID; words and the profile merge field by field (`SyncFieldTime`). Smart lists are the server's. | d8e031e8, 1149b14d, 6b4b98e8, 12969e59 |
-| 5. Server repairs | Word classification, phrase parts, the Known words' 60-day schedule and the smart lists' words run on the server (at API startup and after a push that changed words), never on a device on sync v2. | this step's commits |
+| 5. Server repairs | Word classification, phrase parts and the smart lists' words run on the server (at API startup and after a push that changed words), never on a device on sync v2. | 1b0ab19d, a3c7d841, 563a921a |
 
 ## Schema changes that need the Captain's approval before production
 
@@ -25,8 +25,10 @@ databases are untouched; only the sync v2 endpoints read or write them.
 - `20261219220000_AddSyncHiddenRowAndFieldTime`: words and minimal pairs devices deleted, and when a
   device last set each merged field.
 
-Step 5 also makes the API run `KnownScheduleRepair` at startup: a data write on every deploy, the
-same update every MAUI device already makes at its own startup and uploads through CoreSync.
+The MAUI startup's Known-schedule fix does not move to the server: it decides Known from the score
+alone, which `KnownRuleGuardTests` forbids outside the one rule, and the rows it repairs (scheduled
+before PR #155) have been repaired by the MAUI devices and uploaded (`docs/sync-contract.md`,
+"Server repairs").
 
 ## Gaps
 
@@ -71,5 +73,4 @@ step's commit message and the session notes carry its counts. Step 5's
 `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncRepairsPostgresTests.cs` pushes a phrase without a
 classification, with an answer and a deleted second phrase, and checks the classification, its
 parts, the Phrases list (holding the phrase and not the deleted one, the other learner's list
-untouched) and that one pull carries all three; and that the Known repair moves only Known words,
-once.
+untouched) and that one pull carries all three; and that a push of plan time alone repairs nothing.

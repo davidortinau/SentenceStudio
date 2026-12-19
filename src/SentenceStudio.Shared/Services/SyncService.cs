@@ -566,7 +566,33 @@ public class SyncService : ISyncService, IRemoteSyncCompletion
     {
         try
         {
-            var affected = await SentenceStudio.Services.Spaced.KnownScheduleRepair.ApplyAsync(dbContext);
+            var isPostgres = dbContext.Database.ProviderName?.Contains("Npgsql") == true;
+
+            string sql;
+            if (isPostgres)
+            {
+                sql = @"
+                    UPDATE ""VocabularyProgress""
+                    SET ""ReviewInterval"" = 60,
+                        ""NextReviewDate"" = NOW() + INTERVAL '60 days',
+                        ""UpdatedAt"" = NOW()
+                    WHERE ""MasteryScore"" >= 0.85
+                      AND ""ProductionInStreak"" >= 2
+                      AND (""ReviewInterval"" < 60 OR ""ReviewInterval"" IS NULL)";
+            }
+            else
+            {
+                sql = @"
+                    UPDATE VocabularyProgress
+                    SET ReviewInterval = 60,
+                        NextReviewDate = datetime('now', '+60 days'),
+                        UpdatedAt = datetime('now')
+                    WHERE MasteryScore >= 0.85
+                      AND ProductionInStreak >= 2
+                      AND (ReviewInterval < 60 OR ReviewInterval IS NULL)";
+            }
+
+            var affected = await dbContext.Database.ExecuteSqlRawAsync(sql);
             if (affected > 0)
             {
                 _logger.LogInformation(
