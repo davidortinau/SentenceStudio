@@ -55,16 +55,17 @@ public sealed class DeviceSyncClient(
         int pushed = 0, refused = 0;
         while (true)
         {
-            List<(long Seq, SyncPushedChange Change)> batch;
+            List<(long Seq, SyncPushedChange Change, string? Table, string? Row)> batch;
             await using (var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false))
             {
                 batch = await connection.QueryAsync(
                     """
-                    SELECT "Seq", "ChangeId", "Kind", "Data", "At" FROM "_sync_outbox"
+                    SELECT "Seq", "ChangeId", "Kind", "Data", "At", "TableName", "RowId" FROM "_sync_outbox"
                     WHERE "OwnerId" = @owner ORDER BY "Seq" LIMIT @limit
                     """,
                     row => (row.Long("Seq"), new SyncPushedChange(row.Str("ChangeId"), row.Str("Kind"),
-                        JsonDocument.Parse(row.Str("Data")).RootElement.Clone(), row.Time("At"))),
+                        JsonDocument.Parse(row.Str("Data")).RootElement.Clone(), row.Time("At")),
+                        row.StrOrNull("TableName"), row.StrOrNull("RowId")),
                     cancellationToken, ("@owner", ownerId), ("@limit", PushBatch)).ConfigureAwait(false);
             }
             if (batch.Count == 0)
@@ -78,24 +79,27 @@ public sealed class DeviceSyncClient(
 
             await database.WriteAsync(async (connection, transaction) =>
             {
-                foreach (var (seq, change) in batch)
+                foreach (var (seq, change, refusedTable, refusedRow) in batch)
                 {
                     if (!answered.TryGetValue(change.ChangeId, out var result))
                         throw new InvalidOperationException($"The server did not answer change {change.ChangeId}.");
+                    await connection.ExecuteAsync(transaction, "DELETE FROM \"_sync_outbox\" WHERE \"Seq\" = @seq",
+                        cancellationToken, ("@seq", seq)).ConfigureAwait(false);
                     if (result.Status == SyncPushStatus.Refused)
                     {
                         refused++;
-                        // A refusal is final (not the owner's, or malformed); the next pull brings
-                        // the server's row in place of the device's copy.
-                        logger.LogWarning("Device sync: the server refused a {Kind} change: {Reason}",
-                            change.Kind, result.Reason);
+                        // A refusal is final (not the owner's, or malformed) and changes nothing on
+                        // the server, so no pull will send the row: the server's copy comes with the
+                        // answer and replaces the device's (a null row removes it).
+                        logger.LogWarning("Device sync: the server refused a {Kind} change to {Table} {Row}: {Reason}",
+                            change.Kind, refusedTable, refusedRow, result.Reason);
+                        if (result.Current is { } current)
+                            await ApplyAsync(connection, transaction, current, cancellationToken).ConfigureAwait(false);
                     }
                     else
                     {
                         pushed++;
                     }
-                    await connection.ExecuteAsync(transaction, "DELETE FROM \"_sync_outbox\" WHERE \"Seq\" = @seq",
-                        cancellationToken, ("@seq", seq)).ConfigureAwait(false);
                 }
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -205,6 +209,22 @@ public sealed class DeviceSyncClient(
             WHERE "UserId" = @user AND "VocabularyWordId" = @word AND "Id" <> @id
             """, reader => reader.Str("Id"), cancellationToken,
             ("@user", user.GetString()), ("@word", word.GetString()), ("@id", serverId)).ConfigureAwait(false);
+        // No answer for this word is queued here (the pull skips the row otherwise), so the server's
+        // row includes every answer this device sent, and the server recorded its own stage changes
+        // for them: the ones this device calculated are superseded. Phrase-part exposures stay; the
+        // server does not record those yet (docs/nativeaot-phase0.md).
+        await connection.ExecuteAsync(transaction,
+            """
+            DELETE FROM "VocabularyStageChange"
+            WHERE "UserProfileId" = @user AND "VocabularyWordId" = @word
+              AND "Id" IN (SELECT "Id" FROM "_sync_provisional" WHERE "TableName" = 'VocabularyStageChange')
+            """, cancellationToken, ("@user", user.GetString()), ("@word", word.GetString())).ConfigureAwait(false);
+        await connection.ExecuteAsync(transaction,
+            """
+            DELETE FROM "_sync_provisional"
+            WHERE "TableName" = 'VocabularyStageChange' AND "Id" NOT IN (SELECT "Id" FROM "VocabularyStageChange")
+            """, cancellationToken).ConfigureAwait(false);
+
         foreach (var id in local)
         {
             await connection.ExecuteAsync(transaction,

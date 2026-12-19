@@ -98,6 +98,77 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_refused_row_change_puts_the_servers_copy_in_place_of_the_devices()
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            await connection.ExecuteAsync(transaction,
+                """INSERT INTO "LearnerSetting" VALUES ('kept', @owner, 'ko', 'quiz.mode', 'mine', @at)""",
+                CancellationToken.None, ("@owner", Owner), ("@at", DateTime.UtcNow));
+            await connection.ExecuteAsync(transaction,
+                """INSERT INTO "LearnerSetting" VALUES ('gone', @owner, 'ko', 'quiz.audio', 'mine', @at)""",
+                CancellationToken.None, ("@owner", Owner), ("@at", DateTime.UtcNow));
+            await DeviceOutbox.EnqueueRowAsync(connection, transaction, Owner, "LearnerSetting", "kept",
+                [("Value", "mine")], DateTime.UtcNow, CancellationToken.None);
+            await DeviceOutbox.EnqueueRowAsync(connection, transaction, Owner, "LearnerSetting", "gone",
+                [("Value", "mine")], DateTime.UtcNow, CancellationToken.None);
+        }, CancellationToken.None);
+        _server.PushAnswer = _ => SyncPushStatus.Refused;
+        // The server has its own copy of one row and none of the other.
+        _server.PushCurrent = change => change.Data.GetProperty("id").GetString() == "kept"
+            ? Page(false, 0, null, Setting("kept", "quiz.mode", "server")).Rows[0]
+            : new SyncPulledRow("LearnerSetting", "gone", null);
+        // Nothing comes back in the pull: a refusal changes nothing on the server.
+        _server.Pulls.Enqueue(Page(more: false, position: 1, cursor: null));
+
+        var result = await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(2, result.Refused);
+        Assert.Equal(["kept|server"], await ValuesAsync("SELECT \"Id\" || '|' || \"Value\" FROM \"LearnerSetting\""));
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_outbox\""));
+    }
+
+    [Fact]
+    public async Task The_servers_progress_supersedes_the_stage_changes_this_device_calculated_for_the_word()
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            await connection.ExecuteAsync(transaction, InsertSql("VocabularyProgress", await FullRowAsync(connection, transaction,
+                "VocabularyProgress", new() { ["Id"] = "p1", ["UserId"] = Owner, ["VocabularyWordId"] = "w1" })),
+                CancellationToken.None);
+            await connection.ExecuteAsync(transaction, InsertSql("VocabularyStageChange", await FullRowAsync(connection, transaction,
+                "VocabularyStageChange", new() { ["Id"] = "mine", ["UserProfileId"] = Owner, ["VocabularyWordId"] = "w1" })),
+                CancellationToken.None);
+            await connection.ExecuteAsync(transaction, InsertSql("VocabularyStageChange", await FullRowAsync(connection, transaction,
+                "VocabularyStageChange", new() { ["Id"] = "synced", ["UserProfileId"] = Owner, ["VocabularyWordId"] = "w1" })),
+                CancellationToken.None);
+            await connection.ExecuteAsync(transaction, InsertSql("VocabularyLearningContext", await FullRowAsync(connection, transaction,
+                "VocabularyLearningContext", new() { ["Id"] = "exposure", ["VocabularyProgressId"] = "p1" })),
+                CancellationToken.None);
+            await connection.ExecuteAsync(transaction, InsertSql("VocabularyLearningContext", await FullRowAsync(connection, transaction,
+                "VocabularyLearningContext", new() { ["Id"] = "answer", ["VocabularyProgressId"] = "p1" })),
+                CancellationToken.None);
+            await connection.ExecuteAsync(transaction,
+                """
+                INSERT INTO "_sync_provisional" VALUES ('VocabularyStageChange', 'mine'),
+                    ('VocabularyLearningContext', 'exposure')
+                """, CancellationToken.None);
+        }, CancellationToken.None);
+        JsonObject server;
+        await using (var connection = await _database.OpenAsync(CancellationToken.None))
+            server = await FullRowAsync(connection, null, "VocabularyProgress",
+                new() { ["Id"] = "p1", ["UserId"] = Owner, ["VocabularyWordId"] = "w1", ["MasteryScore"] = 0.5 });
+        _server.Pulls.Enqueue(Page(more: false, position: 3, cursor: null, ("VocabularyProgress", "p1", server)));
+
+        await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(["synced"], await ValuesAsync("SELECT \"Id\" FROM \"VocabularyStageChange\""));
+        // The server does not record phrase-part exposures yet: the device keeps its own.
+        Assert.Equal(["answer", "exposure"], await ValuesAsync("SELECT \"Id\" FROM \"VocabularyLearningContext\" ORDER BY \"Id\""));
+        Assert.Equal(["VocabularyLearningContext"], await ValuesAsync("SELECT \"TableName\" FROM \"_sync_provisional\""));
+    }
+
+    [Fact]
     public async Task A_change_the_server_did_not_answer_stays_queued()
     {
         await _database.WriteAsync((connection, transaction) =>
@@ -224,6 +295,7 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
         public List<SyncPullRequest> PullRequests { get; } = [];
         public Func<SyncPushedChange, string?> PushAnswer { get; set; } = _ => SyncPushStatus.Applied;
         public Func<Task>? DuringPull { get; set; }
+        public Func<SyncPushedChange, SyncPulledRow?> PushCurrent { get; set; } = _ => null;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -246,7 +318,7 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
                 var results = push.Changes
                     .Select(change => (change, status: PushAnswer(change)))
                     .Where(item => item.status is not null)
-                    .Select(item => new SyncPushResult(item.change.ChangeId, item.status!, null))
+                    .Select(item => new SyncPushResult(item.change.ChangeId, item.status!, null, PushCurrent(item.change)))
                     .ToList();
                 json = JsonSerializer.Serialize(new SyncPushResponse(results), Web);
             }
