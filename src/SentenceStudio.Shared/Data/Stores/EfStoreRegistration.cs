@@ -38,6 +38,8 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<VocabularyLookupRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IUserActivityStore),
             sp => sp.GetRequiredService<UserActivityRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IStreamHistoryPageStore),
+            sp => sp.GetRequiredService<StreamHistoryRepository>(), lifetime));
         return services;
     }
 }

@@ -94,7 +94,7 @@ else
 
     [Inject] private SentenceStudio.Data.Stores.IMinimalPairStore PairRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IMinimalPairSessionStore SessionRepo { get; set; } = default!;
-    [Inject] private StreamHistoryRepository StreamHistoryRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IStreamHistoryPageStore StreamHistoryRepo { get; set; } = default!;
     [Inject] private ElevenLabsSpeechService SpeechService { get; set; } = default!;
     [Inject] private IAudioPlayerFactory AudioPlayerFactory { get; set; } = default!;
     [Inject] private SentenceStudio.Services.SpeechVoicePreferences VoicePrefs { get; set; } = default!;

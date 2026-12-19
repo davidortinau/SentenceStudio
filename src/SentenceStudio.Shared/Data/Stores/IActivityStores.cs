@@ -57,3 +57,18 @@ public interface IUserActivityStore
     /// <summary>The rows saved, or -1, logged, when nothing was saved.</summary>
     Task<int> SaveAsync(UserActivity item);
 }
+
+/// <summary>The learner's audio history as the shared pages use it (How Do You Say, the speech clip
+/// cache). The web answers it with <see cref="StreamHistoryRepository"/>.</summary>
+public interface IStreamHistoryPageStore : IStreamHistoryStore
+{
+    /// <summary>The learner this store reads and writes for now, or null when there is none.</summary>
+    string? ActiveOwnerId();
+
+    Task<List<StreamHistory>> GetAllStreamHistoryAsync();
+
+    Task<StreamHistory?> GetStreamHistoryAsync(string id);
+
+    /// <summary>1 when deleted, 0 when refused (another learner's or absent), -1 on a database error.</summary>
+    Task<int> DeleteStreamHistoryAsync(StreamHistory streamHistory);
+}

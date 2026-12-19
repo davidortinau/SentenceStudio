@@ -94,7 +94,7 @@ else if (history.Any())
 
 @code {
     [Inject] private ElevenLabsSpeechService SpeechService { get; set; } = default!;
-    [Inject] private StreamHistoryRepository HistoryRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IStreamHistoryPageStore HistoryRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Services.SpeechVoicePreferences VoicePrefs { get; set; } = default!;
     [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;

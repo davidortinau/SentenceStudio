@@ -37,7 +37,7 @@ public sealed record UiSpeechClip(
 /// </para>
 /// </summary>
 public sealed class UiSpeechClipCache(
-    StreamHistoryRepository history,
+    SentenceStudio.Data.Stores.IStreamHistoryPageStore history,
     IFileSystemService files,
     ILogger logger)
 {
