@@ -40,6 +40,8 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<UserActivityRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IStreamHistoryPageStore),
             sp => sp.GetRequiredService<StreamHistoryRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(ISceneImageStore),
+            sp => sp.GetRequiredService<SentenceStudio.Services.SceneImageService>(), lifetime));
         return services;
     }
 }

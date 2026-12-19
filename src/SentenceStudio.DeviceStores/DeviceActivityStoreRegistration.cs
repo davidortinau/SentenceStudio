@@ -24,6 +24,8 @@ public static class DeviceActivityStoreRegistration
         services.AddTransient<IMinimalPairSessionStore>(sp => sp.GetRequiredService<DeviceMinimalPairStore>());
         services.RemoveAll<IUserActivityStore>();
         services.AddSingleton<IUserActivityStore, Activities.DeviceUserActivityWriter>();
+        services.RemoveAll<ISceneImageStore>();
+        services.AddSingleton<ISceneImageStore, Activities.DeviceSceneImageRows>();
         // The lookup history; the host registers the resource write it adds words with.
         services.RemoveAll<IVocabularyLookupStore>();
         services.AddSingleton<IVocabularyLookupStore>(sp => new Library.DeviceVocabularyLookupRepository(

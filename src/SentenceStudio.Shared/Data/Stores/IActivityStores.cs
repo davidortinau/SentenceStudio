@@ -72,3 +72,17 @@ public interface IStreamHistoryPageStore : IStreamHistoryStore
     /// <summary>1 when deleted, 0 when refused (another learner's or absent), -1 on a database error.</summary>
     Task<int> DeleteStreamHistoryAsync(StreamHistory streamHistory);
 }
+
+/// <summary>The learner's Describe a Scene images as the shared Scene page uses them. The web
+/// answers it with <see cref="SentenceStudio.Services.SceneImageService"/>.</summary>
+public interface ISceneImageStore
+{
+    Task<List<SceneImage>> ListAsync();
+    Task<SceneImage?> GetRandomAsync();
+
+    /// <summary>The rows saved, or -1, logged, when nothing was saved.</summary>
+    Task<int> SaveAsync(SceneImage item);
+
+    /// <summary>The rows removed (0 when the image is not the learner's), or -1 on an error.</summary>
+    Task<int> DeleteAsync(SceneImage item);
+}
