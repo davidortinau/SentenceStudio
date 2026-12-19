@@ -61,7 +61,7 @@ public sealed record VocabularyLookupPage(
 /// owner the caller expects; otherwise it is refused and logged, never widened. Shared by the web,
 /// MAUI and native clients.
 /// </summary>
-public sealed class VocabularyLookupRepository
+public class VocabularyLookupRepository
 {
     /// <summary>Every client lists the newest 100 lookups (no paging).</summary>
     public const int DefaultLimit = 100;
@@ -88,7 +88,7 @@ public sealed class VocabularyLookupRepository
     /// A resource that is not the learner's is not stored. A database failure is thrown, so the
     /// caller logs it while the learner still sees the translation.
     /// </summary>
-    public async Task<VocabularyLookupRecordStatus> RecordAsync(
+    public virtual async Task<VocabularyLookupRecordStatus> RecordAsync(
         string expectedOwner, VocabularyLookupEntry entry, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -182,7 +182,7 @@ public sealed class VocabularyLookupRepository
     }
 
     /// <summary>The learner's lookups, newest first, and the resources they can be added to.</summary>
-    public async Task<VocabularyLookupPage> GetRecentAsync(
+    public virtual async Task<VocabularyLookupPage> GetRecentAsync(
         string expectedOwner, int limit = DefaultLimit, CancellationToken cancellationToken = default)
     {
         using var scope = _serviceProvider.CreateScope();
@@ -219,7 +219,7 @@ public sealed class VocabularyLookupRepository
     /// (a word the resource already has is <see cref="ResourceVocabularyWriteStatus.AlreadyPresent"/>).
     /// The lookup row is kept.
     /// </summary>
-    public async Task<ResourceVocabularyWriteStatus> AddToVocabularyAsync(
+    public virtual async Task<ResourceVocabularyWriteStatus> AddToVocabularyAsync(
         string expectedOwner, string lookupId, string resourceId,
         CancellationToken cancellationToken = default)
     {
@@ -274,7 +274,7 @@ public sealed class VocabularyLookupRepository
         };
 
     /// <summary>A resource with no language accepts any lookup; otherwise the languages match.</summary>
-    internal static bool LanguagesMatch(string? lookupLanguage, string? resourceLanguage) =>
+    public static bool LanguagesMatch(string? lookupLanguage, string? resourceLanguage) =>
         string.IsNullOrWhiteSpace(resourceLanguage) || string.IsNullOrWhiteSpace(lookupLanguage)
         || string.Equals(lookupLanguage.Trim(), resourceLanguage.Trim(),
             StringComparison.OrdinalIgnoreCase);

@@ -30,7 +30,8 @@ public sealed class NativeYouTubeImport(
     IYouTubeImportService youtube,
     TranscriptFormattingService formatting,
     ILoggerFactory loggers,
-    INativeYouTubeApi? api = null) : INativeYouTubeImport
+    INativeYouTubeApi? api = null,
+    SentenceStudio.Native.Device.Library.DeviceResourceStore? device = null) : INativeYouTubeImport
 {
     private readonly ILogger logger = loggers.CreateLogger<NativeYouTubeImport>();
 
@@ -45,6 +46,13 @@ public sealed class NativeYouTubeImport(
     public async Task<string?> GetTargetLanguageAsync(string owner, CancellationToken cancellationToken)
     {
         RequireOwner(owner);
+        // The device data layer reads the owner's own database; otherwise the shared repository does.
+        if (device is not null)
+        {
+            var language = await device.GetOwnerTargetLanguageAsync(owner, cancellationToken);
+            RequireOwner(owner);
+            return language;
+        }
         using var scope = services.CreateScope();
         var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
             .GetByIdAsync(owner, cancellationToken);
@@ -121,10 +129,20 @@ public sealed class NativeYouTubeImport(
             MediaType = "Video",
             Language = draft.Language
         };
-        using var scope = services.CreateScope();
-        // The owner is passed explicitly: the repository writes only for it (empty refuses).
-        var id = await scope.ServiceProvider.GetRequiredService<LearningResourceRepository>()
-            .SaveResourceAsync(resource, owner);
+        string? id;
+        if (device is not null)
+        {
+            // One resource.create on the device data layer.
+            var created = await device.SaveVideoResourceAsync(owner, resource, cancellationToken);
+            id = created.ResourceId;
+        }
+        else
+        {
+            using var scope = services.CreateScope();
+            // The owner is passed explicitly: the repository writes only for it (empty refuses).
+            id = await scope.ServiceProvider.GetRequiredService<LearningResourceRepository>()
+                .SaveResourceAsync(resource, owner);
+        }
         if (string.IsNullOrEmpty(id))
             throw new InvalidOperationException("Save returned no valid resource ID");
         // The row is committed on this device; record it for sync like every native write.
