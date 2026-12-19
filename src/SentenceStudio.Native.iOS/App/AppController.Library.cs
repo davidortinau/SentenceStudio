@@ -77,7 +77,7 @@ internal sealed partial class AppController
         {
             var provider = _services.Provider;
             _skills = new SkillsCoordinator(
-                provider.GetRequiredService<SkillProfileRepository>(),
+                provider.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>(),
                 provider.GetRequiredService<DeviceUserScopeProvider>(),
                 provider.GetRequiredService<ILogger<SkillsCoordinator>>());
             _skills.Changed += Publish;

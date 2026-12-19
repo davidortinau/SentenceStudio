@@ -59,7 +59,10 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         services.AddDevicePlanStores();
         services.AddDeviceQuizStores();
         services.AddDeviceAnswerStores();
+        services.AddDeviceProfileStores();
+        services.AddDeviceLibraryStores();
         services.AddDeviceActivityStores();
+        services.AddDeviceActivityTableStores();
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 

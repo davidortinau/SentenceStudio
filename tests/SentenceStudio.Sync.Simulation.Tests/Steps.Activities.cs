@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device.Activities;
+using SentenceStudio.Native.Device.Library;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
@@ -41,6 +42,7 @@ internal sealed class ActivitySteps(Random random, string owner)
                 [random.Next(3)];
             var term = $"새단어-{device.Name}-{_counter++}";
             var status = await new DeviceActivityVocabulary(device.Databases, scope,
+                new DeviceResourceStore(device.Databases, scope, NullLogger<DeviceResourceStore>.Instance),
                 NullLogger<DeviceActivityVocabulary>.Instance).CreateAndAttachOwnedVocabularyAsync(
                 resource, new VocabularyWord { TargetLanguageTerm = term, NativeLanguageTerm = "new word" }, "Korean", device.Owner);
             if (status != ResourceVocabularyWriteStatus.Success)
@@ -54,8 +56,9 @@ internal sealed class ActivitySteps(Random random, string owner)
         _virtualNow = _virtualNow.AddSeconds(1);
         var at = _virtualNow;
         var translation = $"{text} by {device.Name} #{_counter++}";
-        var recorded = await new DeviceLookupRecorder(device.Databases, scope, NullLogger<DeviceLookupRecorder>.Instance,
-            new FixedClock(at)).RecordAsync(device.Owner, new VocabularyLookupEntry(
+        var recorded = await new DeviceVocabularyLookupRepository(device.Databases, scope,
+            new DeviceResourceStore(device.Databases, scope, NullLogger<DeviceResourceStore>.Instance),
+            NullLogger<VocabularyLookupRepository>.Instance, new FixedClock(at)).RecordAsync(device.Owner, new VocabularyLookupEntry(
             text, translation, VocabularyLookupOrigin.OwnedTargetTerm,
             random.Next(2) == 0 ? VocabularyLookupActivity.Reading : VocabularyLookupActivity.Writing));
         if (recorded != VocabularyLookupRecordStatus.Recorded)

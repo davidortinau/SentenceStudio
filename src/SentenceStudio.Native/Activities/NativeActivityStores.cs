@@ -82,7 +82,7 @@ public static class EfNativeActivityStores
     {
         services.TryAddTransient<INativeUserActivityWriter, EfUserActivityWriter>();
         services.TryAddTransient<INativeActivityVocabulary, EfActivityVocabulary>();
-        services.TryAddTransient<INativeLookupRecorder, EfLookupRecorder>();
+        services.TryAddTransient<INativeLookupRecorder, RepositoryLookupRecorder>();
         services.TryAddTransient<INativeWordAssociationScoreStore, EfWordAssociationScoreStore>();
         services.TryAddTransient<INativeSceneImageRows, EfSceneImageRows>();
         return services;
@@ -108,7 +108,8 @@ internal sealed class EfActivityVocabulary(LearningResourceRepository repository
         repository.CreateAndAttachOwnedVocabularyAsync(resourceId, word, language, owner, cancellationToken);
 }
 
-internal sealed class EfLookupRecorder(VocabularyLookupRepository repository) : INativeLookupRecorder
+/// <summary>Forwards to the registered <see cref="VocabularyLookupRepository"/>: the EF one, or the device one.</summary>
+internal sealed class RepositoryLookupRecorder(VocabularyLookupRepository repository) : INativeLookupRecorder
 {
     public Task<VocabularyLookupRecordStatus> RecordAsync(
         string owner, VocabularyLookupEntry entry, CancellationToken cancellationToken = default) =>

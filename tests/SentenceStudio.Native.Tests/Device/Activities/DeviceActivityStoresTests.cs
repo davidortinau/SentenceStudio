@@ -4,6 +4,7 @@ using SentenceStudio.Contracts.Sync;
 using SentenceStudio.Data;
 using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device.Activities;
+using SentenceStudio.Native.Device.Library;
 using SentenceStudio.Native.Device.History;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -24,11 +25,16 @@ public sealed class DeviceActivityStoresTests
     private static DeviceHistoryWriter History(DeviceTestDatabase db) =>
         new(db.Databases, db.Scope, NullLogger<DeviceHistoryWriter>.Instance);
 
-    private static DeviceActivityVocabulary Vocabulary(DeviceTestDatabase db) =>
-        new(db.Databases, db.Scope, NullLogger<DeviceActivityVocabulary>.Instance);
+    private static DeviceResourceStore Library(DeviceTestDatabase db) =>
+        new(db.Databases, db.Scope, NullLogger<DeviceResourceStore>.Instance);
 
-    private static DeviceLookupRecorder Lookups(DeviceTestDatabase db, TimeProvider? clock = null) =>
-        new(db.Databases, db.Scope, NullLogger<DeviceLookupRecorder>.Instance, clock);
+    private static DeviceActivityVocabulary Vocabulary(DeviceTestDatabase db) =>
+        new(db.Databases, db.Scope, Library(db), NullLogger<DeviceActivityVocabulary>.Instance);
+
+    // The activities record lookups through the shared repository; on the device it is batch B's.
+    private static VocabularyLookupRepository Lookups(DeviceTestDatabase db, TimeProvider? clock = null) =>
+        new DeviceVocabularyLookupRepository(db.Databases, db.Scope, Library(db),
+            NullLogger<VocabularyLookupRepository>.Instance, clock);
 
     // ---- answer record ----
 

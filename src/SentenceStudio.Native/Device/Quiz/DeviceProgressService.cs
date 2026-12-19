@@ -151,16 +151,124 @@ public sealed class DeviceProgressService(
         }, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// ProgressService's explicit-user Choose My Own start: an <c>adhoc-</c> plan row for today, after
+    /// the same ownership checks (the resource, skill and words must be the owner's). The row takes
+    /// <c>SyncIds.DailyPlanCompletion</c>'s ID, as every plan row made on a device does, and is
+    /// queued whole. Empty when refused.
+    /// </summary>
+    public async Task<string> StartAdHocSessionAsync(string userId, PlanActivityType activityType, string? resourceId,
+        string? skillId, IReadOnlyCollection<string>? vocabularyWordIds, int estimatedMinutes = 10,
+        CancellationToken ct = default)
+    {
+        var owner = Normalize(userId);
+        if (owner is null)
+        {
+            logger.LogWarning("Explicit-user ad-hoc session refused because no user was supplied.");
+            return string.Empty;
+        }
+        var resource = Normalize(resourceId);
+        var skill = Normalize(skillId);
+        var wordIds = vocabularyWordIds?.Select(Normalize).ToList();
+        if (wordIds is not null && wordIds.Any(id => id is null))
+        {
+            logger.LogWarning("StartAdHocSessionAsync refused an invalid vocabulary identifier.");
+            return string.Empty;
+        }
+        var words = wordIds?.OfType<string>().Distinct(StringComparer.Ordinal).ToList() ?? [];
+        var today = Today();
+        var todayKey = PlanDayRules.ToDateKey(today);
+        var database = await databases.ForOwnerAsync(owner, ct).ConfigureAwait(false);
+        return await database.WriteAsync(async (connection, transaction) =>
+        {
+            if (!await connection.ExistsAsync(transaction, "SELECT 1 FROM \"UserProfile\" WHERE \"Id\" = @owner", ct,
+                    ("@owner", owner)).ConfigureAwait(false))
+            {
+                logger.LogWarning("Explicit-user ad-hoc session refused because the user does not exist.");
+                return string.Empty;
+            }
+            if (resource is not null && !await connection.ExistsAsync(transaction,
+                    "SELECT 1 FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner", ct,
+                    ("@id", resource), ("@owner", owner)).ConfigureAwait(false)
+                || skill is not null && !await connection.ExistsAsync(transaction,
+                    "SELECT 1 FROM \"SkillProfile\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner", ct,
+                    ("@id", skill), ("@owner", owner)).ConfigureAwait(false)
+                || words.Count > 0 && await CountReachableWordsAsync(connection, transaction, owner, resource, words, ct)
+                    .ConfigureAwait(false) != words.Count)
+            {
+                logger.LogWarning("StartAdHocSessionAsync refused missing, unowned, or mixed-owner activity context.");
+                return string.Empty;
+            }
+            var now = DateTime.UtcNow;
+            var planItemId = $"adhoc-{Guid.NewGuid()}";
+            var row = new DailyPlanCompletion
+            {
+                Id = SyncIds.DailyPlanCompletion(owner, todayKey, planItemId),
+                UserProfileId = owner, Date = todayKey, PlanItemId = planItemId,
+                ActivityType = activityType.ToString(), ResourceId = resource, SkillId = skill,
+                EstimatedMinutes = estimatedMinutes, Priority = 999, TitleKey = $"Activity_{activityType}",
+                DescriptionKey = string.Empty,
+#pragma warning disable CS0618 // legacy column still on the row until the drop-legacy migration
+                Rationale = string.Empty,
+#pragma warning restore CS0618
+                CreatedAt = now, UpdatedAt = now,
+            };
+            await DevicePlanRows.InsertAsync(connection, transaction, owner, DevicePlanRows.CompletionTable, row.Id,
+                DevicePlanRows.Fields(row), now, ct).ConfigureAwait(false);
+            return planItemId;
+        }, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// ProgressService's discard of an untouched Choose My Own row (no minutes, not completed, today):
+    /// removed here and queued as a <c>row.delete</c>, which the server applies only if no other
+    /// device changed the row since.
+    /// </summary>
+    public async Task<bool> DiscardAdHocSessionAsync(string userId, string planItemId, CancellationToken ct = default)
+    {
+        var owner = Normalize(userId);
+        var item = Normalize(planItemId);
+        if (owner is null || item is null || !item.StartsWith("adhoc-", StringComparison.Ordinal))
+        {
+            logger.LogWarning("DiscardAdHocSessionAsync refused an invalid session identity.");
+            return false;
+        }
+        var date = DeviceValues.Date(Today());
+        var database = await databases.ForOwnerAsync(owner, ct).ConfigureAwait(false);
+        return await database.WriteAsync(async (connection, transaction) =>
+        {
+            var id = await DeviceQuizRows.SingleOrDefaultAsync(connection, transaction,
+                """
+                SELECT "Id" FROM "DailyPlanCompletion"
+                WHERE "UserProfileId" = @owner AND substr("Date", 1, 10) = @date AND "PlanItemId" = @item
+                  AND "IsArchived" = 0 AND "MinutesSpent" = 0 AND "IsCompleted" = 0
+                """, r => r.Str("Id"), ct, ("@owner", owner), ("@date", date), ("@item", item)).ConfigureAwait(false);
+            if (id is null)
+                return false;
+            await connection.ExecuteAsync(transaction,
+                "DELETE FROM \"DailyPlanCompletion\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner", ct,
+                ("@id", id), ("@owner", owner)).ConfigureAwait(false);
+            await DeviceOutbox.EnqueueDeleteAsync(connection, transaction, owner, DevicePlanRows.CompletionTable, id,
+                DateTime.UtcNow, ct).ConfigureAwait(false);
+            return true;
+        }, ct).ConfigureAwait(false);
+    }
+
     /// <summary>ProgressService.CountReachableWordsAsync.</summary>
     private static Task<long> CountReachableWordsAsync(Microsoft.Data.Sqlite.SqliteConnection connection,
-        string owner, string? resourceId, IReadOnlyCollection<string> wordIds, CancellationToken ct)
+        string owner, string? resourceId, IReadOnlyCollection<string> wordIds, CancellationToken ct) =>
+        CountReachableWordsAsync(connection, null, owner, resourceId, wordIds, ct);
+
+    private static Task<long> CountReachableWordsAsync(Microsoft.Data.Sqlite.SqliteConnection connection,
+        Microsoft.Data.Sqlite.SqliteTransaction? transaction, string owner, string? resourceId,
+        IReadOnlyCollection<string> wordIds, CancellationToken ct)
     {
         var words = Sql.InList("w", wordIds);
         return resourceId is null
-            ? connection.CountAsync(
+            ? connection.CountAsync(transaction,
                 $"SELECT COUNT(*) FROM \"VocabularyWord\" WHERE \"UserProfileId\" = @owner AND \"Id\" IN ({words.Placeholders})",
                 ct, [("@owner", owner), .. words.Args])
-            : connection.CountAsync(
+            : connection.CountAsync(transaction,
                 $"""
                 SELECT COUNT(*) FROM "VocabularyWord" v
                 WHERE v."UserProfileId" = @owner AND v."Id" IN ({words.Placeholders})
@@ -214,12 +322,6 @@ public sealed class DeviceProgressService(
     public Task<string> StartAdHocSessionAsync(PlanActivityType activityType, string? resourceId, string? skillId,
         IReadOnlyCollection<string>? vocabularyWordIds, int estimatedMinutes = 10, CancellationToken ct = default) =>
         throw NotOnDevice(nameof(StartAdHocSessionAsync));
-    public Task<string> StartAdHocSessionAsync(string userId, PlanActivityType activityType, string? resourceId,
-        string? skillId, IReadOnlyCollection<string>? vocabularyWordIds, int estimatedMinutes = 10,
-        CancellationToken ct = default) =>
-        throw NotOnDevice("StartAdHocSessionAsync (explicit user)");
-    public Task<bool> DiscardAdHocSessionAsync(string userId, string planItemId, CancellationToken ct = default) =>
-        throw NotOnDevice(nameof(DiscardAdHocSessionAsync));
     public Task<List<ActivityLogWeek>> GetActivityLogAsync(DateTime fromUtc, DateTime toUtc,
         ActivityCategory? filter = null, CancellationToken ct = default) =>
         throw NotOnDevice(nameof(GetActivityLogAsync));
