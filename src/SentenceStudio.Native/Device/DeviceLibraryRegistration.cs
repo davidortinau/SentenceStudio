@@ -37,6 +37,11 @@ public static class DeviceLibraryRegistration
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
             sp.GetRequiredService<ILogger<ResourceStudySummaryService>>()));
 
+        // YouTube import's profile read and video resource write (one resource.create).
+        services.RemoveAll<INativeYouTubeResources>();
+        services.AddSingleton<INativeYouTubeResources>(sp => new DeviceYouTubeResources(
+            sp.GetRequiredService<DeviceResourceStore>()));
+
         services.RemoveAll<INativeContentImport>();
         services.AddSingleton<INativeContentImport>(sp => new DeviceContentImport(sp,
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),

@@ -27,6 +27,20 @@ public interface IUserProfileStore
     Task<bool> AddDeviceSettingsWhereAbsentAsync(
         string? owner, IReadOnlyCollection<(string Language, string Name, string Value)> values,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The active profile when the caller names no owner: the single-user EF path (MAUI) reads
+    /// it from preferences. Every other store has no such form and returns null.
+    /// </summary>
+    Task<UserProfile?> GetActiveProfileAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<UserProfile?>(null);
+
+    /// <summary>
+    /// Makes sure the learner's smart resources exist (plan generation). The EF repository seeds
+    /// them; on the device data layer the server owns smart resources, so this does nothing.
+    /// </summary>
+    Task EnsureSmartResourcesAsync(UserProfile profile, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 }
 
 /// <summary>Resources and their words (<see cref="LearningResourceRepository"/>).</summary>

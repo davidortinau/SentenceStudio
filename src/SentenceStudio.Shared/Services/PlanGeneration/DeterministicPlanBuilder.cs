@@ -126,7 +126,7 @@ public class DeterministicPlanBuilder
         // repository does (single-user MAUI); scoped callers never reach it.
         UserProfile? userProfile = !string.IsNullOrEmpty(userProfileId)
             ? await _userProfileRepo.GetByIdAsync(userProfileId!, ct)
-            : await _serviceProvider.GetRequiredService<UserProfileRepository>().GetAsync();
+            : await _userProfileRepo.GetActiveProfileAsync(ct);
         if (userProfile == null)
         {
             _logger.LogWarning("No user profile found for the requested scope.");
@@ -145,7 +145,8 @@ public class DeterministicPlanBuilder
         // build becomes read-only.
         if (!string.IsNullOrEmpty(userProfileId) && request.AllowWrites)
         {
-            await _serviceProvider.GetRequiredService<UserProfileRepository>().EnsureSmartResourcesAsync(userProfile);
+            // EF seeds them here; on the device data layer the server owns smart resources.
+            await _userProfileRepo.EnsureSmartResourcesAsync(userProfile, ct);
         }
 
         // Use the resolved profile id as the SOLE authority for user scoping

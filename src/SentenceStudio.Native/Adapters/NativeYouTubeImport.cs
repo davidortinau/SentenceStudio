@@ -17,12 +17,13 @@ namespace SentenceStudio.Native.Adapters;
 /// captions come from the shared <see cref="IYouTubeImportService"/> (YoutubeExplode, on the
 /// device as on MAUI); the cleanup and the AI polish from the shared
 /// <see cref="TranscriptFormattingService"/>, whose AI goes through the owner-bound API gateway;
-/// the resource is written by the shared <see cref="LearningResourceRepository"/> to the owner's
-/// device database for that owner. Channels and the import history come from the API, which
+/// the resource is written through <see cref="INativeYouTubeResources"/> (EF or the device data
+/// layer) for that owner. Channels and the import history come from the API, which
 /// scopes them to the signed-in learner. The owner must be the published device owner and the
 /// profile pointer before each call, or nothing is read or written; reads are checked again after.
 /// </summary>
 public sealed class NativeYouTubeImport(
+    INativeYouTubeResources resources,
     IServiceProvider services,
     DeviceUserScopeProvider userScope,
     IPreferencesService preferences,
@@ -30,8 +31,7 @@ public sealed class NativeYouTubeImport(
     IYouTubeImportService youtube,
     TranscriptFormattingService formatting,
     ILoggerFactory loggers,
-    INativeYouTubeApi? api = null,
-    SentenceStudio.Native.Device.Library.DeviceResourceStore? device = null) : INativeYouTubeImport
+    INativeYouTubeApi? api = null) : INativeYouTubeImport
 {
     private readonly ILogger logger = loggers.CreateLogger<NativeYouTubeImport>();
 
@@ -46,18 +46,9 @@ public sealed class NativeYouTubeImport(
     public async Task<string?> GetTargetLanguageAsync(string owner, CancellationToken cancellationToken)
     {
         RequireOwner(owner);
-        // The device data layer reads the owner's own database; otherwise the shared repository does.
-        if (device is not null)
-        {
-            var language = await device.GetOwnerTargetLanguageAsync(owner, cancellationToken);
-            RequireOwner(owner);
-            return language;
-        }
-        using var scope = services.CreateScope();
-        var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
-            .GetByIdAsync(owner, cancellationToken);
+        var language = await resources.GetTargetLanguageAsync(owner, cancellationToken);
         RequireOwner(owner);
-        return profile?.TargetLanguage;
+        return language;
     }
 
     public async Task<string?> GetVideoTitleAsync(
@@ -129,20 +120,7 @@ public sealed class NativeYouTubeImport(
             MediaType = "Video",
             Language = draft.Language
         };
-        string? id;
-        if (device is not null)
-        {
-            // One resource.create on the device data layer.
-            var created = await device.SaveVideoResourceAsync(owner, resource, cancellationToken);
-            id = created.ResourceId;
-        }
-        else
-        {
-            using var scope = services.CreateScope();
-            // The owner is passed explicitly: the repository writes only for it (empty refuses).
-            id = await scope.ServiceProvider.GetRequiredService<LearningResourceRepository>()
-                .SaveResourceAsync(resource, owner);
-        }
+        var id = await resources.SaveVideoResourceAsync(owner, resource, cancellationToken);
         if (string.IsNullOrEmpty(id))
             throw new InvalidOperationException("Save returned no valid resource ID");
         // The row is committed on this device; record it for sync like every native write.
@@ -384,6 +362,27 @@ public sealed class OwnerBoundNativeYouTubeApi(
             throw new UnauthorizedAccessException(
                 "YouTube import owner changed before the result could be applied.");
         return result;
+    }
+}
+
+/// <summary>The EF build's profile read and resource write for YouTube import.</summary>
+public sealed class EfNativeYouTubeResources(IServiceProvider services) : INativeYouTubeResources
+{
+    public async Task<string?> GetTargetLanguageAsync(string owner, CancellationToken cancellationToken)
+    {
+        using var scope = services.CreateScope();
+        var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
+            .GetByIdAsync(owner, cancellationToken);
+        return profile?.TargetLanguage;
+    }
+
+    public async Task<string?> SaveVideoResourceAsync(
+        string owner, LearningResource resource, CancellationToken cancellationToken)
+    {
+        using var scope = services.CreateScope();
+        // The owner is passed explicitly: the repository writes only for it (empty refuses).
+        return await scope.ServiceProvider.GetRequiredService<LearningResourceRepository>()
+            .SaveResourceAsync(resource, owner);
     }
 }
 

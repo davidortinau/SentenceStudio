@@ -54,7 +54,6 @@ public interface IContentImportService
 public class ContentImportService : IContentImportService
 {
     private readonly IServiceProvider _serviceProvider;
-    private readonly LearningResourceRepository _resourceRepo;
     private readonly ILogger<ContentImportService> _logger;
     private readonly IAiService _aiService;
     private readonly IFileSystemService _fileSystem;
@@ -62,13 +61,11 @@ public class ContentImportService : IContentImportService
 
     public ContentImportService(
         IServiceProvider serviceProvider,
-        LearningResourceRepository resourceRepo,
         ILogger<ContentImportService> logger,
         IAiService aiService,
         IFileSystemService fileSystem)
     {
         _serviceProvider = serviceProvider;
-        _resourceRepo = resourceRepo;
         _logger = logger;
         _aiService = aiService;
         _fileSystem = fileSystem;

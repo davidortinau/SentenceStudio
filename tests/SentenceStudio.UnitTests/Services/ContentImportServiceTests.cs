@@ -2276,11 +2276,10 @@ public class ContentImportServiceTests : IDisposable
         // Build a service with the mock logger
         using var scope = _serviceProvider.CreateScope();
         var sp = scope.ServiceProvider;
-        var resourceRepo = sp.GetRequiredService<LearningResourceRepository>();
         var aiService = sp.GetRequiredService<IAiService>();
         var fileSystem = sp.GetRequiredService<IFileSystemService>();
 
-        var service = new ContentImportService(sp, resourceRepo, mockLogger.Object, aiService, fileSystem);
+        var service = new ContentImportService(sp, mockLogger.Object, aiService, fileSystem);
 
         var preview = new ContentImportPreview
         {

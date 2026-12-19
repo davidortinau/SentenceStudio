@@ -166,6 +166,90 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
+    /// <summary>
+    /// YouTube import on the device build reads the profile and saves the video from the device
+    /// database: the EF repositories registered above throw if it reaches one.
+    /// </summary>
+    [Fact]
+    public async Task YouTube_import_saves_on_the_device_database_without_ef()
+    {
+        await SeedAsync("w1");
+        var import = _provider.GetRequiredService<SentenceStudio.Native.Features.Import.INativeYouTubeImport>();
+        Assert.Equal("Korean", await import.GetTargetLanguageAsync(Owner, default));
+        var saved = await import.SaveResourceAsync(Owner,
+            new SentenceStudio.Native.Features.Import.NativeYouTubeResourceDraft(
+                "A video", "https://www.youtube.com/watch?v=abc", "자막", "Korean"), default);
+        Assert.False(string.IsNullOrEmpty(saved.ResourceId));
+        var queued = await _db.OutboxAsync(Owner);
+        Assert.Contains(queued, q => q.Kind == SyncChangeKinds.ResourceCreate && q.Row == saved.ResourceId);
+    }
+
+    /// <summary>
+    /// A container lookup does not show in resolution, so this reads the code: no implementation
+    /// the device build registers (or any type nested in it, such as an async state machine) asks
+    /// the container for an EF repository or <c>ApplicationDbContext</c> while it runs.
+    /// </summary>
+    [Fact]
+    public void No_device_registration_looks_up_ef_at_run_time()
+    {
+        var services = new ServiceCollection();
+        foreach (var descriptor in _services)
+            ((ICollection<ServiceDescriptor>)services).Add(descriptor);
+        services.AddDeviceSync(Path.Combine(Path.GetTempPath(), "ss-device-scan"), new Uri("http://sync.invalid/"));
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var scope = provider.CreateScope();
+        // The registration the app gets for each service type: the last one.
+        var implementations = new HashSet<Type>();
+        foreach (var type in services.Select(d => d.ServiceType)
+                     .Where(t => !t.IsGenericTypeDefinition && !EfRepositories.Contains(t)).Distinct())
+        {
+            var last = services.Last(d => d.ServiceType == type);
+            var implementation = last.ImplementationType ?? last.ImplementationInstance?.GetType()
+                ?? scope.ServiceProvider.GetService(type)?.GetType();
+            if (implementation?.Assembly.GetName().Name?.StartsWith("SentenceStudio", StringComparison.Ordinal) == true)
+                implementations.Add(implementation);
+        }
+        var failures = implementations.SelectMany(EfLookups).Distinct().OrderBy(f => f).ToList();
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    private static IEnumerable<string> EfLookups(Type type)
+    {
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static
+            | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+        foreach (var t in new[] { type }.Concat(type.GetNestedTypes(all)))
+        {
+            foreach (var method in t.GetMethods(all).Cast<System.Reflection.MethodBase>().Concat(t.GetConstructors(all)))
+            {
+                var il = method.GetMethodBody()?.GetILAsByteArray();
+                if (il is null)
+                    continue;
+                for (var i = 0; i + 4 < il.Length; i++)
+                {
+                    // call (0x28) / callvirt (0x6F) followed by a method token.
+                    if (il[i] != 0x28 && il[i] != 0x6F)
+                        continue;
+                    var token = BitConverter.ToInt32(il, i + 1);
+                    System.Reflection.MethodBase? callee;
+                    try
+                    {
+                        callee = t.Module.ResolveMethod(token,
+                            t.IsGenericType ? t.GetGenericArguments() : null,
+                            method.IsGenericMethod ? method.GetGenericArguments() : null);
+                    }
+                    catch (ArgumentException)
+                    {
+                        continue;
+                    }
+                    if (callee is System.Reflection.MethodInfo { IsGenericMethod: true } generic
+                        && generic.Name is "GetRequiredService" or "GetService"
+                        && generic.GetGenericArguments().FirstOrDefault(EfRepositories.Contains) is { } ef)
+                        yield return $"{type.FullName} ({method.Name}) looks up {ef.Name}";
+                }
+            }
+        }
+    }
+
     [Fact]
     public async Task Every_activity_of_the_batch_resolves_without_an_application_db_context()
     {

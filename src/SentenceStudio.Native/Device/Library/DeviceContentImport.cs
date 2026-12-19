@@ -45,7 +45,7 @@ public sealed class DeviceContentImport(
     }
 
     private ContentImportService Service(IServiceScope scope, string owner, CancellationToken cancellationToken) =>
-        new(services, scope.ServiceProvider.GetRequiredService<LearningResourceRepository>(),
+        new(services,
             loggers.CreateLogger<ContentImportService>(),
             new OwnerBoundImportAi(owner, ai, IsActiveOwner, cancellationToken), NativeImportPrompts.Instance);
 

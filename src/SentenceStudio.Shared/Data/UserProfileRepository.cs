@@ -79,6 +79,12 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     /// existing ones, and a list that has not changed is not written. Failures are swallowed with
     /// a warning so profile load is never blocked.
     /// </summary>
+    async Task<UserProfile?> SentenceStudio.Data.Stores.IUserProfileStore.GetActiveProfileAsync(
+        CancellationToken cancellationToken) => await GetAsync();
+
+    Task SentenceStudio.Data.Stores.IUserProfileStore.EnsureSmartResourcesAsync(
+        UserProfile profile, CancellationToken cancellationToken) => EnsureSmartResourcesAsync(profile);
+
     public async Task EnsureSmartResourcesAsync(UserProfile profile)
     {
         if (profile == null || string.IsNullOrEmpty(profile.Id)) return;

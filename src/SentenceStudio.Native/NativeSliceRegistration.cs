@@ -57,6 +57,8 @@ public static class NativeSliceRegistration
         // Import Content: the shared ContentImportService for the verified owner.
         services.TryAddSingleton<SentenceStudio.Native.Features.Import.INativeContentImport,
             NativeContentImport>();
+        services.TryAddSingleton<SentenceStudio.Native.Features.Import.INativeYouTubeResources,
+            EfNativeYouTubeResources>();
         return services;
     }
 

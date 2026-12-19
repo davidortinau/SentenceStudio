@@ -285,7 +285,7 @@ public sealed class NativeYouTubeImportTests
         services.AddSingleton(ai);
         services.AddNativeSharedAi();
         var shared = services.BuildServiceProvider();
-        return new NativeYouTubeImport(fixture.Provider, fixture.UserScope,
+        return new NativeYouTubeImport(new EfNativeYouTubeResources(fixture.Provider), fixture.Provider, fixture.UserScope,
             fixture.Provider.GetRequiredService<IPreferencesService>(),
             fixture.Provider.GetRequiredService<NativePendingWrites>(), youtube,
             shared.GetRequiredService<TranscriptFormattingService>(),
