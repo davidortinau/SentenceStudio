@@ -189,16 +189,16 @@ public sealed class NativeClozeSentenceSource(
         var context = required.Count > 0
             ? words.Where(word => !requiredIds.Contains(word.Id)).ToList()
             : words;
-        var prompt = await RenderAsync(new
+        var prompt = await RenderAsync(new PromptModel
         {
-            terms = words,
-            required_terms = required,
-            context_terms = context,
-            has_required_terms = required.Count > 0,
-            number_of_sentences = count,
-            skills = skill?.Description,
-            native_language = nativeLanguage,
-            target_language = targetLanguage
+            ["terms"] = PromptModel.Words(words),
+            ["required_terms"] = PromptModel.Words(required),
+            ["context_terms"] = PromptModel.Words(context),
+            ["has_required_terms"] = required.Count > 0,
+            ["number_of_sentences"] = count,
+            ["skills"] = skill?.Description,
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage
         }, cancellationToken);
 
         using var aiScope = scopes.CreateScope();
@@ -264,7 +264,7 @@ public sealed class NativeClozeSentenceSource(
         return challenge;
     }
 
-    private static async Task<string> RenderAsync(object model, CancellationToken cancellationToken)
+    private static async Task<string> RenderAsync(PromptModel model, CancellationToken cancellationToken)
     {
         using var stream = typeof(NativeClozeSentenceSource).Assembly
             .GetManifestResourceStream(TemplateResource)
@@ -273,7 +273,7 @@ public sealed class NativeClozeSentenceSource(
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException("The source cloze prompt is invalid.");
-        return await template.RenderAsync(model);
+        return await template.RenderPromptAsync(model);
     }
 
     private void RequireOwner(string userId)

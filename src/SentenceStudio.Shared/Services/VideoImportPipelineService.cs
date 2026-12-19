@@ -406,16 +406,16 @@ public class VideoImportPipelineService : IVideoImportPipeline
         using (StreamReader reader = new StreamReader(templateStream))
         {
             var template = Template.Parse(await reader.ReadToEndAsync());
-            prompt = await template.RenderAsync(new
+            prompt = await template.RenderPromptAsync(new PromptModel
             {
-                native_language = nativeLanguage,
-                target_language = targetLanguage,
-                video_title = (string?)null,      // Could be passed from import if needed
-                channel_name = (string?)null,     // Could be passed from import if needed
-                transcript = transcript,
-                existing_terms = new List<string>(), // Empty for now - could filter known words
-                max_words = 30,                    // Default extraction limit
-                proficiency_level = (string?)null  // Optional TOPIK filter
+                ["native_language"] = nativeLanguage,
+                ["target_language"] = targetLanguage,
+                ["video_title"] = (string?)null,      // Could be passed from import if needed
+                ["channel_name"] = (string?)null,     // Could be passed from import if needed
+                ["transcript"] = transcript,
+                ["existing_terms"] = new List<string>(), // Empty for now - could filter known words
+                ["max_words"] = 30,                    // Default extraction limit
+                ["proficiency_level"] = (string?)null  // Optional TOPIK filter
             });
         }
 

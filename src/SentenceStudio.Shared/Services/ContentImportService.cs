@@ -716,12 +716,12 @@ public class ContentImportService : IContentImportService
         var scribanTemplate = Template.Parse(templateContent);
 
         // Render prompt
-        var prompt = scribanTemplate.Render(new
+        var prompt = scribanTemplate.RenderPrompt(new PromptModel
         {
-            source_text = content,
-            target_language = targetLanguage,
-            native_language = nativeLanguage,
-            format_hint = formatHint
+            ["source_text"] = content,
+            ["target_language"] = targetLanguage,
+            ["native_language"] = nativeLanguage,
+            ["format_hint"] = formatHint
         });
 
         // Call AI
@@ -800,11 +800,11 @@ public class ContentImportService : IContentImportService
         var templateContent = await reader.ReadToEndAsync(ct);
         var scribanTemplate = Template.Parse(templateContent);
 
-        var prompt = scribanTemplate.Render(new
+        var prompt = scribanTemplate.RenderPrompt(new PromptModel
         {
-            source_text = text,
-            target_language = targetLanguage,
-            native_language = nativeLanguage
+            ["source_text"] = text,
+            ["target_language"] = targetLanguage,
+            ["native_language"] = nativeLanguage
         });
 
         var response = await _aiService.SendPrompt<FreeTextVocabularyExtractionResponse>(prompt);
@@ -883,11 +883,11 @@ public class ContentImportService : IContentImportService
         var scribanTemplate = Template.Parse(templateContent);
 
         // Render prompt
-        var prompt = scribanTemplate.Render(new
+        var prompt = scribanTemplate.RenderPrompt(new PromptModel
         {
-            terms = termsToTranslate,
-            target_language = targetLanguage,
-            native_language = nativeLanguage
+            ["terms"] = termsToTranslate,
+            ["target_language"] = targetLanguage,
+            ["native_language"] = nativeLanguage
         });
 
         // Call AI
@@ -938,10 +938,10 @@ public class ContentImportService : IContentImportService
             var scribanTemplate = Template.Parse(templateContent);
 
             // Render prompt
-            var prompt = scribanTemplate.Render(new
+            var prompt = scribanTemplate.RenderPrompt(new PromptModel
             {
-                content = classificationSample,
-                format_hint = formatHint
+                ["content"] = classificationSample,
+                ["format_hint"] = formatHint
             });
 
             var response = await _aiService.SendPrompt<ContentClassificationAiResponse>(prompt);
@@ -1004,16 +1004,16 @@ public class ContentImportService : IContentImportService
         var templateContent = await reader.ReadToEndAsync();
         var scribanTemplate = Template.Parse(templateContent);
 
-        var prompt = await scribanTemplate.RenderAsync(new
+        var prompt = await scribanTemplate.RenderPromptAsync(new PromptModel
         {
-            native_language = nativeLanguage,
-            target_language = targetLanguage,
-            video_title = (string?)null,
-            channel_name = (string?)null,
-            transcript = transcript,
-            existing_terms = new List<string>(),
-            max_words = 50,
-            proficiency_level = (string?)null
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage,
+            ["video_title"] = (string?)null,
+            ["channel_name"] = (string?)null,
+            ["transcript"] = transcript,
+            ["existing_terms"] = new List<string>(),
+            ["max_words"] = 50,
+            ["proficiency_level"] = (string?)null
         });
 
         var result = await _aiService.SendPrompt<VocabularyExtractionResponse>(prompt);
@@ -1061,13 +1061,13 @@ public class ContentImportService : IContentImportService
         var templateContent = await reader.ReadToEndAsync();
         var scribanTemplate = Template.Parse(templateContent);
 
-        var prompt = await scribanTemplate.RenderAsync(new
+        var prompt = await scribanTemplate.RenderPromptAsync(new PromptModel
         {
-            native_language = nativeLanguage,
-            target_language = targetLanguage,
-            source_text = content,
-            existing_terms = new List<string>(),
-            topik_level = (string?)null
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage,
+            ["source_text"] = content,
+            ["existing_terms"] = new List<string>(),
+            ["topik_level"] = (string?)null
         });
 
         var result = await _aiService.SendPrompt<FreeTextVocabularyExtractionResponse>(prompt);
@@ -1129,16 +1129,16 @@ public class ContentImportService : IContentImportService
         var templateContent = await reader.ReadToEndAsync();
         var scribanTemplate = Template.Parse(templateContent);
 
-        var prompt = await scribanTemplate.RenderAsync(new
+        var prompt = await scribanTemplate.RenderPromptAsync(new PromptModel
         {
-            native_language = nativeLanguage,
-            target_language = targetLanguage,
-            source_text = content,
-            existing_terms = new List<string>(),
-            topik_level = (string?)null,
-            harvest_sentences = harvestSentences,
-            harvest_phrases = harvestPhrases,
-            harvest_words = harvestWords
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage,
+            ["source_text"] = content,
+            ["existing_terms"] = new List<string>(),
+            ["topik_level"] = (string?)null,
+            ["harvest_sentences"] = harvestSentences,
+            ["harvest_phrases"] = harvestPhrases,
+            ["harvest_words"] = harvestWords
         });
 
         var result = await _aiService.SendPrompt<FreeTextVocabularyExtractionResponse>(prompt);

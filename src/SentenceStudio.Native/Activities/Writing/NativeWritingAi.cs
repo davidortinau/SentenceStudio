@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Scriban;
 using SentenceStudio.Native.Adapters;
@@ -23,14 +24,14 @@ public sealed class NativeWritingAi(IServiceProvider services) : INativeWritingA
     {
         var gateway = services.GetService<IOwnerBoundNativeSentenceGateway>()
             ?? throw new InvalidOperationException("Writing grading is not available on this host.");
-        var prompt = await RenderAsync(GradeTemplate, new
+        var prompt = await RenderAsync(GradeTemplate, new PromptModel
         {
-            user_input = sentence,
-            user_meaning = string.Empty,
-            native_language = nativeLanguage,
-            target_language = targetLanguage,
-            target_word = (string?)null,
-            target_word_meaning = (string?)null
+            ["user_input"] = sentence,
+            ["user_meaning"] = string.Empty,
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage,
+            ["target_word"] = (string?)null,
+            ["target_word_meaning"] = (string?)null
         }, cancellationToken);
         return await gateway.GradeAsync(owner, prompt, cancellationToken);
     }
@@ -40,15 +41,15 @@ public sealed class NativeWritingAi(IServiceProvider services) : INativeWritingA
     {
         var gateway = services.GetService<IOwnerBoundNativeAiGateway>()
             ?? throw new InvalidOperationException("Writing translation is not available on this host.");
-        var prompt = await RenderAsync(TranslateTemplate, new
+        var prompt = await RenderAsync(TranslateTemplate, new PromptModel
         {
-            user_input = text,
-            context = string.Empty
+            ["user_input"] = text,
+            ["context"] = string.Empty
         }, cancellationToken);
         return await gateway.SendPromptAsync<string>(owner, prompt, cancellationToken);
     }
 
-    private static async Task<string> RenderAsync(string resource, object model,
+    private static async Task<string> RenderAsync(string resource, PromptModel model,
         CancellationToken cancellationToken)
     {
         using var stream = typeof(NativeWritingAi).Assembly.GetManifestResourceStream(resource)
@@ -57,6 +58,6 @@ public sealed class NativeWritingAi(IServiceProvider services) : INativeWritingA
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException($"The source prompt {resource} is invalid.");
-        return await template.RenderAsync(model);
+        return await template.RenderPromptAsync(model);
     }
 }

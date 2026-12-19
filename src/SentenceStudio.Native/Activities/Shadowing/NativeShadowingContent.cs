@@ -165,11 +165,11 @@ public sealed class NativeShadowingContent(
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException("The source shadowing template is invalid.");
-        return await template.RenderAsync(new
+        return await template.RenderPromptAsync(new PromptModel
         {
-            terms,
-            native_language = nativeLanguage,
-            target_language = targetLanguage
+            ["terms"] = PromptModel.Words(terms),
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage
         });
     }
 

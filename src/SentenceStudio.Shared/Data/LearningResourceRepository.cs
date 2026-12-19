@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Scriban;
@@ -1183,7 +1184,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         using (StreamReader reader = new StreamReader(templateStream))
         {
             var template = Template.Parse(await reader.ReadToEndAsync());
-            prompt = await template.RenderAsync(new { native_language = nativeLanguage, target_language = targetLanguage });
+            prompt = await template.RenderPromptAsync(new PromptModel { ["native_language"] = nativeLanguage, ["target_language"] = targetLanguage });
         }
 
         try

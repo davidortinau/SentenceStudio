@@ -824,10 +824,10 @@ public sealed partial class NativeReadingPresenter(
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException("The source Translate template is invalid.");
-        var prompt = await template.RenderAsync(new
+        var prompt = await template.RenderPromptAsync(new PromptModel
         {
-            user_input = text,
-            context = context ?? string.Empty
+            ["user_input"] = text,
+            ["context"] = context ?? string.Empty
         });
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken, _lifetime.Token);

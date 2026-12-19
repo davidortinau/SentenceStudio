@@ -29,37 +29,37 @@ public sealed class NativeConversationAi(IServiceProvider services) : INativeCon
         string userPrompt;
         if (scenario is not null)
         {
-            systemPrompt = await RenderAsync("Conversation.scenario.scriban-txt", new
+            systemPrompt = await RenderAsync("Conversation.scenario.scriban-txt", new PromptModel
             {
-                scenario = new
+                ["scenario"] = new PromptModel
                 {
-                    persona_name = scenario.PersonaName,
-                    persona_description = scenario.PersonaDescription,
-                    situation_description = scenario.SituationDescription,
-                    conversation_type = scenario.ConversationType.ToString(),
-                    question_bank = SentenceStudio.Services.ConversationScenarioPrompts.QuestionBankFor(scenario.QuestionBank, targetLanguage)
+                    ["persona_name"] = scenario.PersonaName,
+                    ["persona_description"] = scenario.PersonaDescription,
+                    ["situation_description"] = scenario.SituationDescription,
+                    ["conversation_type"] = scenario.ConversationType.ToString(),
+                    ["question_bank"] = SentenceStudio.Services.ConversationScenarioPrompts.QuestionBankFor(scenario.QuestionBank, targetLanguage)
                 },
-                target_language = targetLanguage
+                ["target_language"] = targetLanguage
             }, cancellationToken);
-            userPrompt = await RenderAsync("StartConversation.scenario.scriban-txt", new
+            userPrompt = await RenderAsync("StartConversation.scenario.scriban-txt", new PromptModel
             {
-                scenario = new
+                ["scenario"] = new PromptModel
                 {
-                    persona_name = scenario.PersonaName,
-                    persona_description = scenario.PersonaDescription,
-                    situation_description = scenario.SituationDescription,
-                    conversation_type = scenario.ConversationType.ToString()
+                    ["persona_name"] = scenario.PersonaName,
+                    ["persona_description"] = scenario.PersonaDescription,
+                    ["situation_description"] = scenario.SituationDescription,
+                    ["conversation_type"] = scenario.ConversationType.ToString()
                 },
-                target_language = targetLanguage
+                ["target_language"] = targetLanguage
             }, cancellationToken);
         }
         else
         {
             // Source GetSystemPromptAsync renders only the persona name.
             systemPrompt = await RenderAsync("Conversation.system.scriban-txt",
-                new { name = DefaultPersonaName }, cancellationToken);
+                new PromptModel { ["name"] = DefaultPersonaName }, cancellationToken);
             userPrompt = await RenderAsync("StartConversation.scriban-txt",
-                new { target_language = targetLanguage }, cancellationToken);
+                new PromptModel { ["target_language"] = targetLanguage }, cancellationToken);
         }
         // Source sends "SYSTEM INSTRUCTIONS:\n{system}\n\nTASK:\n{task}" as one user
         // message; Azure's prompt shield rejects that (content_filter 400, observed
@@ -73,26 +73,26 @@ public sealed class NativeConversationAi(IServiceProvider services) : INativeCon
         ConversationScenario? scenario, string targetLanguage, CancellationToken cancellationToken)
     {
         var gateway = Gateway();
-        var history = chunks.Select(chunk => new { author = chunk.Author, text = chunk.Text }).ToList();
+        var history = chunks.Select(chunk => new PromptModel { ["author"] = chunk.Author, ["text"] = chunk.Text }).ToList();
         var prompt = scenario is not null
-            ? await RenderAsync("ContinueConversation.scenario.scriban-txt", new
+            ? await RenderAsync("ContinueConversation.scenario.scriban-txt", new PromptModel
             {
-                scenario = new
+                ["scenario"] = new PromptModel
                 {
-                    persona_name = scenario.PersonaName,
-                    persona_description = scenario.PersonaDescription,
-                    situation_description = scenario.SituationDescription,
-                    conversation_type = scenario.ConversationType.ToString()
+                    ["persona_name"] = scenario.PersonaName,
+                    ["persona_description"] = scenario.PersonaDescription,
+                    ["situation_description"] = scenario.SituationDescription,
+                    ["conversation_type"] = scenario.ConversationType.ToString()
                     // Source leaves question_bank out of the continue prompt.
                 },
-                chunks = history,
-                target_language = targetLanguage
+                ["chunks"] = history,
+                ["target_language"] = targetLanguage
             }, cancellationToken)
-            : await RenderAsync("ContinueConversation.scriban-txt", new
+            : await RenderAsync("ContinueConversation.scriban-txt", new PromptModel
             {
-                name = DefaultPersonaName,
-                chunks = history,
-                target_language = targetLanguage
+                ["name"] = DefaultPersonaName,
+                ["chunks"] = history,
+                ["target_language"] = targetLanguage
             }, cancellationToken);
         return await gateway.SendPromptAsync<Reply>(owner, prompt, cancellationToken);
     }
@@ -101,7 +101,7 @@ public sealed class NativeConversationAi(IServiceProvider services) : INativeCon
         services.GetService<IOwnerBoundNativeAiGateway>()
             ?? throw new InvalidOperationException("Conversation AI is not available on this host.");
 
-    internal static async Task<string> RenderAsync(string name, object model,
+    internal static async Task<string> RenderAsync(string name, PromptModel model,
         CancellationToken cancellationToken)
     {
         var resource = Prefix + name;
@@ -111,7 +111,7 @@ public sealed class NativeConversationAi(IServiceProvider services) : INativeCon
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException($"The source prompt {resource} is invalid.");
-        return await template.RenderAsync(model);
+        return await template.RenderPromptAsync(model);
     }
 }
 

@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using Scriban;
 using SentenceStudio.Shared.Models;
 
@@ -22,19 +23,19 @@ public sealed class NativeWordAssociationAi(IOwnerBoundNativeReasoningAiGateway?
             "Word Association grading is not available on this host.");
         if (clues.Count == 0)
             return new WordAssociationGradeResponse();
-        var prompt = await RenderAsync(new
+        var prompt = await RenderAsync(new PromptModel
         {
-            native_language = nativeLanguage,
-            target_language = targetLanguage,
-            target_term = targetTerm,
-            native_term = nativeTerm,
-            entries = clues
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage,
+            ["target_term"] = targetTerm,
+            ["native_term"] = nativeTerm,
+            ["entries"] = clues
         }, cancellationToken);
         return await ai.SendReasoningPromptAsync<WordAssociationGradeResponse>(
             owner, prompt, cancellationToken);
     }
 
-    internal static async Task<string> RenderAsync(object model, CancellationToken cancellationToken)
+    internal static async Task<string> RenderAsync(PromptModel model, CancellationToken cancellationToken)
     {
         using var stream = typeof(NativeWordAssociationAi).Assembly.GetManifestResourceStream(Template)
             ?? throw new InvalidOperationException($"The source prompt {Template} is missing.");
@@ -42,6 +43,6 @@ public sealed class NativeWordAssociationAi(IOwnerBoundNativeReasoningAiGateway?
         var template = Scriban.Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException($"The source prompt {Template} is invalid.");
-        return await template.RenderAsync(model);
+        return await template.RenderPromptAsync(model);
     }
 }

@@ -49,7 +49,7 @@ public sealed partial class DeviceResourceStore
             var ai = gateway ?? throw new InvalidOperationException(
                 "Native resource starter requires an owner-bound AI gateway.");
             var prompt = await RenderPromptAsync("GetStarterVocabulary.scriban-txt",
-                new { native_language = profile.Value.Native, target_language = targetLanguage }, cancellationToken)
+                new PromptModel { ["native_language"] = profile.Value.Native, ["target_language"] = targetLanguage }, cancellationToken)
                 .ConfigureAwait(false);
             var response = await ai.SendPromptAsync<string>(owner, prompt, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
@@ -121,7 +121,7 @@ public sealed partial class DeviceResourceStore
         var ai = gateway ?? throw new InvalidOperationException(
             "Native resource generation requires an owner-bound AI gateway.");
         var prompt = await RenderPromptAsync("ExtractNativeResourceVocabulary.scriban-txt",
-            new { native_language = profile.Native, target_language = targetLanguage, transcript },
+            new PromptModel { ["native_language"] = profile.Native, ["target_language"] = targetLanguage, ["transcript"] = transcript },
             cancellationToken).ConfigureAwait(false);
         var generated = await ai.SendPromptAsync<VocabularyExtractionResponse>(owner, prompt, cancellationToken)
             .ConfigureAwait(false);
@@ -178,7 +178,7 @@ public sealed partial class DeviceResourceStore
         return VocabularyTranslationCheck.ToResult(reply, nativeTerm);
     }
 
-    private static async Task<string> RenderPromptAsync(string name, object context, CancellationToken cancellationToken)
+    private static async Task<string> RenderPromptAsync(string name, PromptModel context, CancellationToken cancellationToken)
     {
         using var stream = typeof(DeviceResourceStore).Assembly.GetManifestResourceStream(
             "SentenceStudio.Native.Prompts." + name)
@@ -187,7 +187,7 @@ public sealed partial class DeviceResourceStore
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false));
         if (template.HasErrors)
             throw new InvalidOperationException("Native resource prompt failed to parse.");
-        return await template.RenderAsync(context).ConfigureAwait(false);
+        return await template.RenderPromptAsync(context).ConfigureAwait(false);
     }
 
     private static bool IsLikelyLatinScript(string text)

@@ -199,13 +199,13 @@ public sealed class NativeTranslationPresenter(
         var cancelled = false;
         try
         {
-            var rendered = await RenderAsync(GradeTemplate, new
+            var rendered = await RenderAsync(GradeTemplate, new PromptModel
             {
-                original_sentence = prompt,
-                recommended_translation = reference,
-                user_input = input,
-                native_language = _nativeLanguage,
-                target_language = _profileTargetLanguage
+                ["original_sentence"] = prompt,
+                ["recommended_translation"] = reference,
+                ["user_input"] = input,
+                ["native_language"] = _nativeLanguage,
+                ["target_language"] = _profileTargetLanguage
             }, grading.Token);
             feedback = await ai.GradeAsync(userId, rendered, grading.Token);
         }
@@ -452,18 +452,18 @@ public sealed class NativeTranslationPresenter(
 
             var required = content.FocusWords.Where(FocusVocabularySelection.IsUsableVocabularyWord).ToList();
             var requiredIds = required.Select(word => word.Id).ToHashSet(StringComparer.Ordinal);
-            var prompt = await RenderAsync(GenerateTemplate, new
+            var prompt = await RenderAsync(GenerateTemplate, new PromptModel
             {
-                terms = words,
-                required_terms = required,
-                context_terms = required.Count > 0
-                    ? words.Where(word => !requiredIds.Contains(word.Id)).ToList()
-                    : words,
-                has_required_terms = required.Count > 0,
-                number_of_sentences = SentenceCount,
-                skills = skill?.Description,
-                native_language = content.NativeLanguage,
-                target_language = content.TargetLanguage
+                ["terms"] = PromptModel.Words(words),
+                ["required_terms"] = PromptModel.Words(required),
+                ["context_terms"] = PromptModel.Words(required.Count > 0
+                    ? words.Where(word => !requiredIds.Contains(word.Id))
+                    : words),
+                ["has_required_terms"] = required.Count > 0,
+                ["number_of_sentences"] = SentenceCount,
+                ["skills"] = skill?.Description,
+                ["native_language"] = content.NativeLanguage,
+                ["target_language"] = content.TargetLanguage
             }, cancellationToken);
             var reply = await ai.GenerateAsync(userId, prompt, cancellationToken);
             if (!owner.IsActive(userId))
@@ -652,7 +652,7 @@ public sealed class NativeTranslationPresenter(
     }
 
     private static async Task<string> RenderAsync(
-        string resourceName, object model, CancellationToken cancellationToken)
+        string resourceName, PromptModel model, CancellationToken cancellationToken)
     {
         using var stream = typeof(NativeTranslationPresenter).Assembly
             .GetManifestResourceStream(resourceName)
@@ -661,7 +661,7 @@ public sealed class NativeTranslationPresenter(
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException($"The source prompt {resourceName} is invalid.");
-        return await template.RenderAsync(model);
+        return await template.RenderPromptAsync(model);
     }
 
     private async Task<NativeTranslationState> MutateAsync(
