@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Android.Content;
 using Android.Net;
 using Android.Runtime;
@@ -30,7 +32,7 @@ internal sealed class AndroidPreferences : IPreferencesService
         var json = _preferences.GetString(key, null);
         if (json is null)
             return defaultValue;
-        return JsonSerializer.Deserialize<T>(json)
+        return JsonSerializer.Deserialize(json, AndroidPreferenceJson.For<T>())
             ?? throw new InvalidDataException($"Stored preference '{key}' could not be decoded.");
     }
 
@@ -39,7 +41,7 @@ internal sealed class AndroidPreferences : IPreferencesService
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         var editor = _preferences.Edit()
             ?? throw new InvalidOperationException("Android settings editor is unavailable.");
-        if (!editor.PutString(key, JsonSerializer.Serialize(value)).Commit())
+        if (!editor.PutString(key, JsonSerializer.Serialize(value, AndroidPreferenceJson.For<T>())).Commit())
             throw new IOException($"Could not save preference '{key}'.");
     }
 
@@ -54,6 +56,34 @@ internal sealed class AndroidPreferences : IPreferencesService
 
     public void Clear() => throw new NotSupportedException(
         "Clearing all native preferences is prohibited; remove explicit keys instead.");
+}
+
+/// <summary>
+/// The value types preferences hold, each stored as JSON text as before; source-generated so
+/// NativeAOT needs no reflection. Any other type is refused rather than serialized by reflection.
+/// </summary>
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(bool))]
+[JsonSerializable(typeof(int))]
+[JsonSerializable(typeof(long))]
+[JsonSerializable(typeof(double))]
+[JsonSerializable(typeof(float))]
+[JsonSerializable(typeof(DateTime))]
+[JsonSerializable(typeof(DateTimeOffset))]
+[JsonSerializable(typeof(Guid))]
+[JsonSerializable(typeof(bool?))]
+[JsonSerializable(typeof(int?))]
+[JsonSerializable(typeof(long?))]
+[JsonSerializable(typeof(double?))]
+[JsonSerializable(typeof(DateTime?))]
+[JsonSerializable(typeof(DateTimeOffset?))]
+[JsonSerializable(typeof(Guid?))]
+internal sealed partial class AndroidPreferenceJson : JsonSerializerContext
+{
+    internal static JsonTypeInfo<T> For<T>() =>
+        Default.GetTypeInfo(typeof(T)) as JsonTypeInfo<T>
+            ?? throw new NotSupportedException(
+                $"Preferences do not store {typeof(T).Name}; add it to AndroidPreferenceJson.");
 }
 
 internal sealed class AndroidSecureStorage : ISecureStorageService

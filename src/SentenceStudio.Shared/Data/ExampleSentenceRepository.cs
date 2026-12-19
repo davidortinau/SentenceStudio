@@ -17,7 +17,7 @@ namespace SentenceStudio.Data;
 /// </summary>
 public class ExampleSentenceRepository
 {
-    // Matches ExampleSentence.TargetSentence / NativeSentence [MaxLength(500)] — enforced by the
+    // Matches ExampleSentence.TargetSentence / NativeSentence [StringLength(500)] — enforced by the
     // Postgres provider. Guard harvest inserts against it so a run-on segment can't abort a batch.
     private const int MaxSentenceLength = 500;
     private const int MaxQuizHintWordIds = 20;
@@ -536,7 +536,7 @@ public class ExampleSentenceRepository
         if (requireTermInSentence && !SentenceContainsWordTerm(word, trimmedTargetSentence))
             return null;
 
-        // ExampleSentence.TargetSentence is [MaxLength(500)] — enforced as varchar(500) on the
+        // ExampleSentence.TargetSentence is [StringLength(500)] — enforced as varchar(500) on the
         // Postgres (WebApp/API) provider. An overlong segment (e.g. a long newline-delimited
         // transcript line with no sentence-final punctuation) would throw on insert, aborting a
         // whole harvest run. Such a run-on is a poor example anyway, so skip it rather than truncate.

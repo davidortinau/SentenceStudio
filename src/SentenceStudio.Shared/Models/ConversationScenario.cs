@@ -31,14 +31,14 @@ public partial class ConversationScenario : ObservableObject
     /// Display name for the scenario (English).
     /// </summary>
     [Required]
-    [MaxLength(100)]
+    [StringLength(100)]
     [Description("The name of this conversation scenario")]
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
     /// Display name for the scenario (Korean).
     /// </summary>
-    [MaxLength(100)]
+    [StringLength(100)]
     [Description("The Korean name of this conversation scenario")]
     public string? NameKorean { get; set; }
 
@@ -46,7 +46,7 @@ public partial class ConversationScenario : ObservableObject
     /// Name of the AI persona for this scenario.
     /// </summary>
     [Required]
-    [MaxLength(50)]
+    [StringLength(50)]
     [Description("The name of the AI conversation partner")]
     public string PersonaName { get; set; } = string.Empty;
 
@@ -54,7 +54,7 @@ public partial class ConversationScenario : ObservableObject
     /// Description/backstory of the AI persona.
     /// </summary>
     [Required]
-    [MaxLength(500)]
+    [StringLength(500)]
     [Description("A description of who the AI conversation partner is and their role")]
     public string PersonaDescription { get; set; } = string.Empty;
 
@@ -62,7 +62,7 @@ public partial class ConversationScenario : ObservableObject
     /// Context/situation description for the conversation.
     /// </summary>
     [Required]
-    [MaxLength(500)]
+    [StringLength(500)]
     [Description("The situation or context for the conversation")]
     public string SituationDescription { get; set; } = string.Empty;
 
