@@ -155,6 +155,21 @@ public sealed partial class NativeDashboardPresenter(
             HasPendingSync: pendingWrites.IsPending(owner)), owner);
     }
 
+    /// <summary>
+    /// The owner's pending writes changed (a sync confirmed them, or a write queued more): the
+    /// state's pending caption follows, without reloading Study. Android shows that caption
+    /// whenever <see cref="NativeDashboardState.HasPendingSync"/> is set, so a load taken while a
+    /// write waited would otherwise keep "Sync is pending" after the sync that confirmed it.
+    /// </summary>
+    public NativeDashboardState RefreshPendingSync()
+    {
+        if (!TryCurrentUser(out var owner) || _stateOwner != owner
+            || _state.Phase is NativePhase.Loading or NativePhase.Blocked)
+            return State;
+        var pending = pendingWrites.IsPending(owner);
+        return _state.HasPendingSync == pending ? State : SetState(_state with { HasPendingSync = pending }, owner);
+    }
+
     internal static bool NeedsSyncConfirmation(NativeDashboardState state) =>
         state is { HasPendingSync: true, Phase: NativePhase.Ready or NativePhase.Empty };
 
