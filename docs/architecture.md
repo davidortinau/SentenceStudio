@@ -1,5 +1,20 @@
 # SentenceStudio Architecture
 
+> **Current data architecture (December 2026).** The diagrams below predate PostgreSQL and the
+> native apps and are kept as history. What runs now:
+>
+> - **Server:** `SentenceStudio.Api` on PostgreSQL through EF Core; it is the only host that
+>   applies migrations, and the WebApp and Workers use the same database
+>   (`docs/deploy-runbook.md`).
+> - **Native iOS and Android apps:** no EF Core on the device. Plain SQL on
+>   `Microsoft.Data.Sqlite` (`src/SentenceStudio.DeviceData`, one `device.sqlite` per learner),
+>   synced through sync v2, `/api/sync/v2/push` and `/pull`, where the server decides
+>   (`docs/sync-contract.md`). Phone builds are NativeAOT (`docs/nativeaot-phase5.md`).
+> - **MAUI apps:** SQLite through EF Core (`sstudio.db3`), synced with CoreSync against the API,
+>   until they move onto the device data layer (`docs/maui-device-layer-plan.md`). CoreSync is
+>   retired after that.
+> - The plan behind this is `docs/nativeaot-data-plan-2026-12.md`.
+
 ## System Overview
 
 ```mermaid

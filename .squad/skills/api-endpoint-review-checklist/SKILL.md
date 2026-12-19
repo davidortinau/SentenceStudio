@@ -208,7 +208,7 @@ All data modifications (POST/PUT/DELETE) MUST work correctly in BOTH PostgreSQL 
 **Check:**
 - Does the endpoint use raw SQL? (If so, check quoting: PostgreSQL requires `"PascalCase"`, SQLite is case-insensitive)
 - Does it depend on PostgreSQL-specific features (JSONB, arrays, CTEs)?
-- Will the same operation work when synced to mobile via CoreSync?
+- Will the same operation work when synced to devices: through sync v2 for the native apps (a new table or change kind updates `DeviceSyncTables.cs`, `docs/sync-contract.md` and a simulation step), and through CoreSync for the MAUI apps until they move?
 
 **Existing pattern:** See `.squad/skills/ef-dual-provider-migrations/SKILL.md`.
 

@@ -220,7 +220,9 @@ the activity -> return -> completed plan item -> restart with state preserved`
 ### Reuse established backend paths first
 
 Per Captain, the existing Web API, authentication, daily-plan generation, and
-CoreSync paths have run in Azure and were largely reused by the Flutter client.
+sync paths have run in Azure and were largely reused by the Flutter client.
+Native clients now sync through sync v2 (`docs/sync-contract.md`); CoreSync
+serves the MAUI apps until they move to the device data layer.
 Presume these paths are reusable for native ports. Wire and exercise them first
 with authenticated, populated test accounts and real data in isolated stores.
 During integration, inspect local and server owner IDs, transferred rows, plan
@@ -490,7 +492,8 @@ This includes:
 - Git history rewriting;
 - cloud resource deletion.
 
-Cloud sync is not a backup. Preserve unsynced SQLite rows, CoreSync state,
+Cloud sync is not a backup. Preserve unsynced SQLite rows (the device outbox,
+CoreSync state),
 preferences, media, keychain entries, migration history, WAL/SHM sidecars, and
 local-only tables.
 
@@ -526,15 +529,51 @@ Required behavior: absent user ID means no data and no write.
 The Development-only Sam operator surface is owner-scoped. Rollup, list,
 detail, review, evidence, notices, and export must not cross owners.
 
+## Device Data Layer and NativeAOT
+
+The native iOS and Android apps use no EF Core on the device
+(`docs/nativeaot-data-plan-2026-12.md`; phase results in
+`docs/nativeaot-phase0.md` to `docs/nativeaot-phase5.md`):
+
+- data is plain SQL on `Microsoft.Data.Sqlite` in `src/SentenceStudio.DeviceData`
+  and the device stores under `src/SentenceStudio.Native/Device`, one
+  `device.sqlite` per signed-in learner, WAL, one writer at a time;
+- the schema is `src/SentenceStudio.DeviceData/Schema/NNN_*.sql`, applied by
+  `PRAGMA user_version`; add a file, never edit a shipped one;
+- writes queue in an outbox and sync through `/api/sync/v2/push` then `/pull`;
+  every table is history (append-only), editable (later edit wins, per field
+  where the contract says so) or calculated (the server derives it; device
+  copies are provisional);
+- builds take `-p:NativeDataLayer=Device`; phone builds add
+  `-p:NativeAot=true -p:_IsPublishing=true`.
+
+Rules:
+
+- a new synced table, write rule or change kind updates
+  `src/SentenceStudio.Api/Sync/V2/DeviceSyncTables.cs`, `docs/sync-contract.md`
+  and a step in `tests/SentenceStudio.Sync.Simulation.Tests`;
+- the server owns repairs, smart lists and calculated rows; a device never
+  computes them;
+- no reflection on device paths: source-generated JSON, `PromptModel` for
+  Scriban templates;
+- nothing registered for the device build may reach EF; the no-EF resolution
+  tests in `tests/SentenceStudio.Native.Tests` check it;
+- trimming and NativeAOT warnings are fixed, not suppressed;
+- read server values as they come: PostgreSQL sends `-infinity` and `infinity`
+  for some times, and the device reads them as the earliest and latest time.
+
 ## EF Core and Dual-Provider Migrations
 
 SentenceStudio uses:
 
 - PostgreSQL for API/WebApp;
-- SQLite for native clients.
+- SQLite through EF Core for the MAUI apps, until they move to the device data
+  layer (`docs/maui-device-layer-plan.md`).
 
-Every shared schema change requires both provider migrations unless genuinely
-provider-specific.
+Every EF schema change that reaches devices requires both provider migrations
+while MAUI is on EF, unless genuinely provider-specific. Server-only tables
+(the sync v2 change log, deletions, hidden rows, field times, word merges) are
+PostgreSQL only.
 
 Workflow:
 
@@ -564,9 +603,9 @@ Never:
 
 Use `.squad/skills/ef-dual-provider-migrations/SKILL.md`.
 
-## CoreSync and Startup Safety
+## Sync and Startup Safety
 
-- Keep synchronization owner-scoped.
+- Keep synchronization owner-scoped, in sync v2 and CoreSync alike.
 - Do not treat server sync as recovery for unsynced local-only data.
 - Preserve tracking tables, anchors, pending operations, and conflict state.
 - API startup migrations, backfills, seeding, and CoreSync provisioning must be

@@ -74,11 +74,13 @@ This targeted approach ensures your practice sessions directly reinforce what yo
 
 ### Technical Architecture
 
-- **Cross-Platform Support**: Native applications for iOS, Android, macOS, and Windows using [.NET MAUI](https://docs.microsoft.com/en-us/dotnet/maui/)
-- **Modern UI Framework**: Built with [MauiReactor](https://github.com/adospace/reactorui-maui) using Model-View-Update (MVU) architecture patterns
+- **Native apps**: iOS and macOS in .NET with SwiftUI, Android in .NET with Jetpack Compose, published with NativeAOT for phones
+- **MAUI apps**: the [.NET MAUI](https://docs.microsoft.com/en-us/dotnet/maui/) apps still ship, sharing the Blazor Razor UI with the web app
+- **Web**: a Blazor web app and an ASP.NET Core API, hosted with Aspire
 - **AI Integration**: [OpenAI API](https://platform.openai.com/) for intelligent content generation, assessment, and personalized feedback
 - **Text-to-Speech**: [ElevenLabs](https://elevenlabs.io/) integration for high-quality pronunciation modeling
-- **Data Persistence**: [SQLite](https://www.sqlite.org/) database with CoreSync for cross-device synchronization
+- **Data Persistence**: PostgreSQL with EF Core on the server; on devices, SQLite through plain SQL (native apps) or EF Core (MAUI, for now)
+- **Sync**: the server decides; native apps use the sync v2 protocol (`docs/sync-contract.md`), MAUI uses CoreSync until it moves to the same device layer
 - **Offline Capability**: Local data storage enabling practice sessions without internet connectivity
 - **Template Engine**: [Scriban](https://github.com/scriban/scriban) for dynamic prompt generation and content customization
 
@@ -241,28 +243,34 @@ SentenceStudio/
 
 ## Data Storage
 
-### SQLite Database
+### Server
 
-The application uses SQLite for local data storage, providing offline functionality and fast access to learning content. The database includes:
+PostgreSQL through EF Core in `src/SentenceStudio.Api`, the only host that applies migrations
+(`docs/deploy-runbook.md`). The server is the source of truth: it applies every change a device
+sends, computes progress from answer history, and runs the data repairs.
 
-- User progress and activity tracking
-- Vocabulary lists and learning resources
-- Exercise history and performance metrics
-- Skill profiles and learning preferences
+### Native apps (iOS, Android)
 
-**Database Location**: The SQLite database (`sstudio.db3`) is stored in the application's data directory.
+Plain SQL on `Microsoft.Data.Sqlite`, no EF Core, so the apps publish with NativeAOT:
 
-**Database Management**: For viewing and editing the database during development:
+- One database per signed-in learner, `device.sqlite`, in the app's data folder.
+- Schema in `src/SentenceStudio.DeviceData/Schema/NNN_*.sql`, applied in order by `PRAGMA user_version`.
+- Changes queue in an outbox and sync through `/api/sync/v2/push` and `/pull` (`docs/sync-contract.md`).
+- Build switch: `-p:NativeDataLayer=Device`; NativeAOT: `-p:NativeAot=true -p:_IsPublishing=true`.
+
+`tests/SentenceStudio.Sync.Simulation.Tests` runs several devices offline and online against
+the real sync code on PostgreSQL and checks they all match the server.
+
+### MAUI apps
+
+SQLite through EF Core (`sstudio.db3`), synced with
+[CoreSync](https://github.com/adospace/mauireactor-core-sync). They move onto the native apps'
+device layer next (`docs/maui-device-layer-plan.md`); CoreSync is retired after that.
+
+**Database Management**: For viewing a device database during development:
 - **macOS**: [SQLite Browser](https://sqlitebrowser.org)
 - **Windows**: [DB Browser for SQLite](https://sqlitebrowser.org)
 - **Cross-platform**: [SQLiteStudio](https://sqlitestudio.pl)
-
-### CoreSync Integration
-
-The application includes [CoreSync](https://github.com/adospace/mauireactor-core-sync) functionality for data synchronization across devices. This feature enables:
-- Cross-device progress synchronization
-- Backup and restore capabilities
-- Collaborative learning features (when implemented)
 
 ## Troubleshooting
 

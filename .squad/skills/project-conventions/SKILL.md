@@ -55,14 +55,14 @@ dotnet test
 
 ## Database Patterns
 
-- **DbContext:** `ApplicationDbContext` — SQLite on mobile, PostgreSQL on server
+- **DbContext:** `ApplicationDbContext` — PostgreSQL on the server, SQLite in the MAUI apps; the native apps use no EF (plain SQL in `src/SentenceStudio.DeviceData`, schema in `Schema/NNN_*.sql`)
 - **Table names:** SINGULAR (configured in OnModelCreating)
 - **Synced entities:** String GUID PKs with `ValueGeneratedNever()`
 - **Non-synced:** Int auto-increment PKs
 - **Migrations:** Always via `dotnet ef migrations add` — NEVER hand-write, NEVER raw SQL ALTER TABLE
 - **Data isolation:** Filter by `UserProfileId`
 - **CRITICAL:** Never call `EnsureCreatedAsync` before `MigrateAsync`
-- **Migration location:** `Migrations/` (PostgreSQL), `Migrations/Sqlite/` (mobile)
+- **Migration location:** `Migrations/` (PostgreSQL), `Migrations/Sqlite/` (MAUI while on EF), `src/SentenceStudio.DeviceData/Schema/` (native device layer)
 
 ## AI/Prompt Patterns
 
