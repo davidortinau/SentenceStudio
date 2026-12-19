@@ -86,17 +86,23 @@ public class PostLoginRouter : IPostLoginRouter
             _logger.LogWarning(ex, "PostLoginRouter: failed to load local profile — falling back to onboarding");
         }
 
+        return RouteFor(profile, _logger);
+    }
+
+    /// <summary>The route rule itself, shared with the native device data layer's router.</summary>
+    public static PostLoginRoute RouteFor(UserProfile? profile, ILogger logger)
+    {
         var hasPopulatedProfile = profile is not null
             && !string.IsNullOrEmpty(profile.TargetLanguage)
             && !string.IsNullOrEmpty(profile.NativeLanguage);
 
         if (hasPopulatedProfile)
         {
-            _logger.LogInformation("PostLoginRouter: populated profile found — routing to dashboard");
+            logger.LogInformation("PostLoginRouter: populated profile found — routing to dashboard");
             return new PostLoginRoute(Path: "/", DeferUntilSyncCompletes: false, ShouldMarkOnboarded: true);
         }
 
-        _logger.LogInformation("PostLoginRouter: profile missing or incomplete — routing to onboarding");
+        logger.LogInformation("PostLoginRouter: profile missing or incomplete — routing to onboarding");
         return new PostLoginRoute(Path: "/onboarding", DeferUntilSyncCompletes: false, ShouldMarkOnboarded: false);
     }
 }

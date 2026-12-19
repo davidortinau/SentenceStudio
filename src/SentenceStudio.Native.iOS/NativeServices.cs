@@ -133,6 +133,7 @@ public sealed class NativeServices : IDisposable
                 client.Timeout = TimeSpan.FromSeconds(15);
             });
             services.AddSingleton<NativeProfileBootstrap>();
+            services.AddSingleton<INativeProfileBootstrap>(sp => sp.GetRequiredService<NativeProfileBootstrap>());
             services.AddSingleton<IdentityAuthService>(sp =>
                 new IdentityAuthService(
                     sp.GetRequiredService<IHttpClientFactory>(),

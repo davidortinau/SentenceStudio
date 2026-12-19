@@ -109,6 +109,7 @@ ServiceProvider Build()
     registrations.AddSingleton<VocabularyQuizPreferences>();
     registrations.AddHttpClient("AuthClient", client => client.BaseAddress = api);
     registrations.AddSingleton<NativeProfileBootstrap>();
+    registrations.AddSingleton<INativeProfileBootstrap>(sp => sp.GetRequiredService<NativeProfileBootstrap>());
     registrations.AddSingleton<IdentityAuthService>(provider =>
         new IdentityAuthService(
             provider.GetRequiredService<IHttpClientFactory>(),

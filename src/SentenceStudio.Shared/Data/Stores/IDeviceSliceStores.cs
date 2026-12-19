@@ -20,6 +20,10 @@ public interface IUserProfileStore
     Task<LearnerSettingsOverview?> GetLanguageSettingsAsync(
         string? owner, CancellationToken cancellationToken = default);
 
+    Task<bool> SetLanguageSettingAsync(
+        string? owner, string? language, string name, string? value,
+        CancellationToken cancellationToken = default);
+
     Task<bool> AddDeviceSettingsWhereAbsentAsync(
         string? owner, IReadOnlyCollection<(string Language, string Name, string Value)> values,
         CancellationToken cancellationToken = default);

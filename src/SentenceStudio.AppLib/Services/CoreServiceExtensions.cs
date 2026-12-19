@@ -75,6 +75,7 @@ public static class CoreServiceExtensions
         // Repositories
         services.AddSingleton<StoryRepository>();
         services.AddSingleton<UserProfileRepository>();
+        services.AddSingleton<SentenceStudio.Data.Stores.IUserProfileStore>(sp => sp.GetRequiredService<UserProfileRepository>());
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<DiaryEntryRepository>();
         services.AddSingleton<ConversationRepository>();
