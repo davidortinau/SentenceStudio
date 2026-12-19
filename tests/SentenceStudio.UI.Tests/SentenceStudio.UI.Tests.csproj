@@ -63,6 +63,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SentenceStudio.UI\SentenceStudio.UI.csproj" />
+    <!-- The MAUI apps' device data composition (Platform/SharedUiDeviceHostTests). -->
+    <ProjectReference Include="..\..\src\SentenceStudio.Native\SentenceStudio.Native.csproj" />
     <!-- WebApp is referenced so the plan-date logging contract can be asserted against the real
          WebAppPlanDateContext rather than a copy of its log statements. -->
     <ProjectReference Include="..\..\src\SentenceStudio.WebApp\SentenceStudio.WebApp.csproj" />
