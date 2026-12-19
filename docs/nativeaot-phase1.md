@@ -74,3 +74,31 @@ step's commit message and the session notes carry its counts. Step 5's
 classification, with an answer and a deleted second phrase, and checks the classification, its
 parts, the Phrases list (holding the phrase and not the deleted one, the other learner's list
 untouched) and that one pull carries all three; and that a push of plan time alone repairs nothing.
+
+## Running (2026-12-19, 9:15–9:20 AM CST)
+
+Branch head 705a722b, on the isolated session stack (`scripts/session-stack.sh`, API
+http://localhost:53235, its own PostgreSQL), not the Captain's stack.
+
+- **Server.** The API was rebuilt and restarted in place (Aspire's `rebuild` command on the `api`
+  resource), keeping the stack's database. `__EFMigrationsHistory` lists
+  `20261219180000_AddSyncTombstone` and `20261219220000_AddSyncHiddenRowAndFieldTime`; the tables
+  `SyncTombstone`, `SyncHiddenRow` and `SyncFieldTime` exist beside `SyncChange` and CoreSync's
+  `__core_sync_ct`.
+- **App.** The Debug iOS app on the device layer (`scripts/ios-build.sh sim --api
+  http://localhost:53235 -- -p:NativeDataLayer=Device`) was installed over the existing app on the
+  Proof and Measure iPads, data kept (Proof 310 answers at position 3041, Measure 310 at 3041).
+- **Proof iPad.** Resumed the quiz and answered 우유 "milk" (3/10, "3 correct"); then More, Mark
+  Known on 토다토. The log shows `pushed 3 (0 refused)` and `pushed 2 (0 refused)`; the outbox
+  is empty. Screenshots: `~/work/sstudio-nativeaot-2026-12/phase1-proof-answer.png`,
+  `phase1-proof-markknown.png`.
+- **Server rows.** The learner has 311 answers; the progress row for 토다토
+  (word 1a470b8b…) has `IsUserDeclared` true, declared 15:17:46 UTC (9:17 AM CST).
+- **Measure iPad.** Relaunched: `pulled 5 rows, position 3048`; 311 answers and the 토다토 row
+  declared Known. Study shows "1 known of 3,010 words" and "+1 known"
+  (`phase1-measure-study.png`).
+- **Beside CoreSync.** The v2 writes are in CoreSync's change log (`__core_sync_ct` id 10631 is
+  the 토다토 progress row), so a MAUI device on CoreSync receives them. The CoreSync route
+  `/api/sync-agent/store-id` answers 403 to an anonymous call (mapped, authorization on). A full
+  MAUI sync round was not run.
+- Before Mark Known this build threw on the device layer; it now saves and syncs.
