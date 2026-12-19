@@ -97,7 +97,27 @@ progress rows, their history) took 0.11 s in 7 pages, 2.9 MB of JSON.
 | Microsoft.Extensions.AI, OpenAI, ElevenLabs, YoutubeExplode, Azure Monitor, NAudio | 0 | none |
 
 Verdict: nothing outside EF and CoreSync blocks NativeAOT; Scriban needs a change in how prompts are
-rendered. Android NativeAOT readiness for .NET 11 is not yet checked.
+rendered.
+
+## Android NativeAOT under .NET 11 (2026-12-18)
+
+SDK 11.0.100 carries `Microsoft.Android.Runtime.NativeAOT.37.android-arm64`. Today's Android head
+builds with NativeAOT:
+
+```
+dotnet build src/SentenceStudio.Native.Android -c Release -p:RuntimeIdentifier=android-arm64 \
+  -p:NativeAot=true -p:_IsPublishing=true -p:MicrosoftAndroidXComposeEnableBaselineProfile=false \
+  -p:NativeAndroidApiUrl=<HTTPS API root>
+```
+
+- About 1 minute 45 s; a 39 MB APK holding one 85 MB `libSentenceStudio.Native.Android.so` and no
+  assemblies (`~/work/sstudio-nativeaot-2026-12/android-aot-build-ok.log`).
+- `PublishAot` must be set in the head (`NativeAot=true` does that): given on the command line it
+  reaches the class libraries and fails with NETSDK1207.
+- The Compose package's baseline-profile step needs `profgen` from the Android command-line tools,
+  missing on Lilliput; it is unrelated to NativeAOT and was turned off for the trial.
+- Not run: the Release build carries the production app ID. Running it is phase 4, under a
+  development app ID on the Pixel 8 or an emulator.
 
 ## Protocol check on the session stack (2026-12-18, 11:45 PM CST)
 
