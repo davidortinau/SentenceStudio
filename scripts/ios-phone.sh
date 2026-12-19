@@ -77,7 +77,7 @@ fi
 if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1; then
   echo "FAIL: $APP was built on the old SwiftUI runtime; run again without --no-build"; exit 1
 fi
-echo "app: $APP (built $(stat -f '%Sm' "$APP/SentenceStudio.Native.iOS.dll"), commit $(git -C "$ROOT" rev-parse --short HEAD))"
+echo "app: $APP (built $(stat -f '%Sm' "$APP/SentenceStudio.Native.iOS"), commit $(git -C "$ROOT" rev-parse --short HEAD))"
 
 # A short query first: it wakes the tunnel that the longer install needs.
 xcrun devicectl device info details --device "$DEVICE" >/dev/null 2>&1 \
