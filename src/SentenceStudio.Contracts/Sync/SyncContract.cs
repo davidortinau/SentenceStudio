@@ -8,9 +8,12 @@ namespace SentenceStudio.Contracts.Sync;
 /// <summary>
 /// "Give me everything of mine that changed after <see cref="Position"/>." Position 0 with no
 /// cursor starts a full copy; the server then answers page by page with a cursor until the copy
-/// is done, and the last page's position is where the next pull continues.
+/// is done, and the last page's position is where the next pull continues. <see cref="Tables"/>
+/// limits a full copy to the named tables: a device that has just added tables copies only those,
+/// and keeps its own position for the rest.
 /// </summary>
-public sealed record SyncPullRequest(long Position, string? Cursor = null, int? Limit = null);
+public sealed record SyncPullRequest(long Position, string? Cursor = null, int? Limit = null,
+    IReadOnlyList<string>? Tables = null);
 
 /// <summary>
 /// One page of a pull. <see cref="More"/> means pull again at once with the returned position and

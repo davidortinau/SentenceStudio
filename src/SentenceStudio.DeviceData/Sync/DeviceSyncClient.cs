@@ -121,13 +121,14 @@ public sealed class DeviceSyncClient(
 
     private async Task<(int Pulled, long Position)> PullCoreAsync(string ownerId, CancellationToken cancellationToken)
     {
-        var pulled = 0;
+        var pulled = await CatchUpAsync(ownerId, cancellationToken).ConfigureAwait(false);
         while (true)
         {
             var (position, cursor) = await ReadStateAsync(ownerId, cancellationToken).ConfigureAwait(false);
             var page = await SendAsync(PullPath,
                 JsonContent.Create(new SyncPullRequest(position, cursor), SyncJson.Default.SyncPullRequest),
                 SyncJson.Default.SyncPullResponse, cancellationToken).ConfigureAwait(false);
+            var fullCopy = position <= 0 || cursor is not null;
 
             await database.WriteAsync(async (connection, transaction) =>
             {
@@ -136,6 +137,10 @@ public sealed class DeviceSyncClient(
                     if (await ApplyAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false))
                         pulled++;
                 }
+                // A finished full copy holds every table, those still waiting for a catch-up too.
+                if (fullCopy && !page.More)
+                    await connection.ExecuteAsync(transaction, "DELETE FROM \"_sync_catchup\"", cancellationToken)
+                        .ConfigureAwait(false);
                 await connection.ExecuteAsync(transaction,
                     """
                     INSERT INTO "_sync_state" ("OwnerId", "Position", "Cursor", "PulledAt")
@@ -149,6 +154,67 @@ public sealed class DeviceSyncClient(
 
             if (!page.More)
                 return (pulled, page.Position);
+        }
+    }
+
+    /// <summary>
+    /// Copies in full the tables a schema script added since this device last pulled
+    /// (<c>_sync_catchup</c>): earlier pulls moved past their rows without keeping them. The
+    /// device's own position is left as it is; changes after it come with the ordinary pull. Rows
+    /// this device still has a queued change for are left alone, as in every pull.
+    /// </summary>
+    private async Task<int> CatchUpAsync(string ownerId, CancellationToken cancellationToken)
+    {
+        List<(string Table, string? Cursor)> pending;
+        bool pulledBefore;
+        await using (var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false))
+        {
+            pending = await connection.QueryAsync(
+                "SELECT \"TableName\", \"Cursor\" FROM \"_sync_catchup\" ORDER BY \"TableName\"",
+                row => (row.Str("TableName"), row.StrOrNull("Cursor")), cancellationToken).ConfigureAwait(false);
+            pulledBefore = await connection.ExistsAsync(
+                "SELECT 1 FROM \"_sync_state\" WHERE \"OwnerId\" = @owner AND \"Cursor\" IS NULL AND \"Position\" > 0",
+                cancellationToken, ("@owner", ownerId)).ConfigureAwait(false);
+        }
+        // A device that has not finished its first full copy gets these tables with it.
+        if (pending.Count == 0 || !pulledBefore)
+            return 0;
+
+        var tables = pending.Select(item => item.Table).ToList();
+        // One copy serves every pending table; a table added after it started starts it again.
+        var cursor = pending.All(item => item.Cursor is not null && item.Cursor == pending[0].Cursor)
+            ? pending[0].Cursor
+            : null;
+        var pulled = 0;
+        while (true)
+        {
+            var page = await SendAsync(PullPath,
+                JsonContent.Create(new SyncPullRequest(0, cursor, Tables: tables), SyncJson.Default.SyncPullRequest),
+                SyncJson.Default.SyncPullResponse, cancellationToken).ConfigureAwait(false);
+            await database.WriteAsync(async (connection, transaction) =>
+            {
+                foreach (var row in page.Rows)
+                {
+                    if (tables.Contains(row.Table, StringComparer.Ordinal)
+                        && await ApplyAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false))
+                        pulled++;
+                }
+                foreach (var table in tables)
+                {
+                    await connection.ExecuteAsync(transaction,
+                        page.More
+                            ? "UPDATE \"_sync_catchup\" SET \"Cursor\" = @cursor WHERE \"TableName\" = @table"
+                            : "DELETE FROM \"_sync_catchup\" WHERE \"TableName\" = @table",
+                        cancellationToken, ("@cursor", page.Cursor), ("@table", table)).ConfigureAwait(false);
+                }
+            }, cancellationToken).ConfigureAwait(false);
+            if (!page.More)
+            {
+                logger.LogInformation("Device sync: copied {Count} tables added since the last pull, {Rows} rows",
+                    tables.Count, pulled);
+                return pulled;
+            }
+            cursor = page.Cursor;
         }
     }
 

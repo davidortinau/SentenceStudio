@@ -92,7 +92,7 @@ internal sealed class DeviceStoreParityFixture : IDisposable
         {
             connection.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA user_version = 1;";
+            command.CommandText = $"PRAGMA user_version = {DeviceDatabase.SchemaVersion};";
             command.ExecuteNonQuery();
         }
         foreach (var owner in new[] { OwnerA, OwnerB })
@@ -103,19 +103,25 @@ internal sealed class DeviceStoreParityFixture : IDisposable
         }
     }
 
-    // The EF file has the slice's tables; the device schema adds the sync tables, which the script
-    // would create on a file below version 1.
+    // The EF file has every synced table; the device schema adds the sync tables, which its scripts
+    // would create on a file below their versions.
     private static void AddSyncTables(string path)
     {
-        using var stream = typeof(DeviceDatabase).Assembly
-            .GetManifestResourceStream("SentenceStudio.DeviceData.Schema.001_initial.sql")!;
-        var script = new StreamReader(stream).ReadToEnd();
-        var sync = script[script.IndexOf("CREATE TABLE \"_sync_outbox\"", StringComparison.Ordinal)..];
         using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
         connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = sync;
-        command.ExecuteNonQuery();
+        foreach (var (script, first) in new[]
+                 {
+                     ("001_initial", "CREATE TABLE \"_sync_outbox\""),
+                     ("002_history_and_activity_tables", "CREATE TABLE \"_sync_catchup\""),
+                 })
+        {
+            using var stream = typeof(DeviceDatabase).Assembly
+                .GetManifestResourceStream($"SentenceStudio.DeviceData.Schema.{script}.sql")!;
+            var text = new StreamReader(stream).ReadToEnd();
+            using var command = connection.CreateCommand();
+            command.CommandText = text[text.IndexOf(first, StringComparison.Ordinal)..];
+            command.ExecuteNonQuery();
+        }
     }
 
     public void Activate(string? owner)

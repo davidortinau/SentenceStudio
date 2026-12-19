@@ -138,7 +138,7 @@ public sealed class DevicePlanBuildQueriesParityTests : IAsyncLifetime
                             await connection.ExecuteAsync($"UPDATE \"{table}\" SET \"{columns[i]}\" = @v WHERE rowid = @r",
                                 CancellationToken.None, ("@v", normalized), ("@r", row));
             }
-            await connection.ExecuteAsync("PRAGMA user_version = 1", CancellationToken.None);
+            await connection.ExecuteAsync($"PRAGMA user_version = {DeviceDatabase.SchemaVersion}", CancellationToken.None);
         }
         SqliteConnection.ClearAllPools();
     }

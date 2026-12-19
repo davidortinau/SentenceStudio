@@ -341,6 +341,95 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
         Assert.Equal("server", sent[1].Data.GetProperty("base").GetProperty("TargetLanguageTerm").GetString());
     }
 
+    [Fact]
+    public async Task A_device_that_pulled_before_copies_the_added_tables_and_keeps_its_position()
+    {
+        // A device that synced on schema 1 (position 40); schema 2 added tables it had skipped.
+        await _database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            """INSERT INTO "_sync_state" ("OwnerId", "Position", "Cursor") VALUES (@owner, 40, NULL)""",
+            CancellationToken.None, ("@owner", Owner)), CancellationToken.None);
+        Assert.Equal(["16"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_catchup\""));
+        var lookup = new JsonObject
+        {
+            ["Id"] = "l1", ["UserProfileId"] = Owner, ["Text"] = "사과", ["Translation"] = "apple",
+            ["Language"] = "Korean", ["Direction"] = "ToNative", ["Activity"] = "Reading",
+            ["FirstLookedUpAt"] = "2026-12-18T12:00:00+00:00", ["LastLookedUpAt"] = "2026-12-18T12:00:00+00:00",
+        };
+        _server.Pulls.Enqueue(Page(more: true, position: 0, cursor: "copy1:41:20:bA==", ("VocabularyLookup", "l1", lookup)));
+        _server.Pulls.Enqueue(Page(more: false, position: 41, cursor: null,
+            // A table that was not asked for is not taken from the catch-up copy.
+            Setting("s1", "quiz.mode", "copy")));
+        _server.Pulls.Enqueue(Page(more: false, position: 44, cursor: null, Setting("s2", "quiz.audio", "on")));
+
+        var result = await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(2, result.Pulled);
+        Assert.Equal(3, _server.PullRequests.Count);
+        var first = _server.PullRequests[0];
+        Assert.Equal(0, first.Position);
+        Assert.Null(first.Cursor);
+        Assert.Equal(16, first.Tables!.Count);
+        Assert.Contains("VocabularyLookup", first.Tables);
+        Assert.Equal("copy1:41:20:bA==", _server.PullRequests[1].Cursor);
+        Assert.Equal(first.Tables, _server.PullRequests[1].Tables);
+        // The ordinary pull continues from the device's own position.
+        Assert.Equal(40, _server.PullRequests[2].Position);
+        Assert.Null(_server.PullRequests[2].Tables);
+        Assert.Equal(["l1"], await ValuesAsync("SELECT \"Id\" FROM \"VocabularyLookup\""));
+        Assert.Equal(["s2"], await ValuesAsync("SELECT \"Id\" FROM \"LearnerSetting\""));
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_catchup\""));
+        Assert.Equal(["44"], await ValuesAsync("SELECT \"Position\" FROM \"_sync_state\""));
+
+        // Done once: the next sync is an ordinary pull.
+        _server.Pulls.Enqueue(Page(more: false, position: 44, cursor: null));
+        await Client().SyncAsync(Owner, CancellationToken.None);
+        Assert.Equal(44, _server.PullRequests[3].Position);
+    }
+
+    [Fact]
+    public async Task A_catch_up_cut_short_resumes_from_its_cursor_after_the_push()
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            await connection.ExecuteAsync(transaction,
+                """INSERT INTO "_sync_state" ("OwnerId", "Position", "Cursor") VALUES (@owner, 40, NULL)""",
+                CancellationToken.None, ("@owner", Owner));
+            await connection.ExecuteAsync(transaction,
+                """UPDATE "_sync_catchup" SET "Cursor" = 'copy1:41:20:bA=='""", CancellationToken.None);
+            await connection.ExecuteAsync(transaction,
+                """INSERT INTO "UserActivity" VALUES ('ua', 'Cloze', 'mine', 0, 0, @owner, @at, @at)""",
+                CancellationToken.None, ("@owner", Owner), ("@at", DateTime.UtcNow));
+            await DeviceOutbox.EnqueueHistoryAsync(connection, transaction, Owner, "UserActivity", "ua",
+                [("Input", "mine")], DateTime.UtcNow, CancellationToken.None);
+        }, CancellationToken.None);
+        var serverCopy = new JsonObject
+        {
+            ["Id"] = "ua", ["Activity"] = "Cloze", ["Input"] = "server", ["Fluency"] = 0, ["Accuracy"] = 0,
+            ["UserProfileId"] = Owner, ["CreatedAt"] = "2026-12-18T12:00:00+00:00", ["UpdatedAt"] = "2026-12-18T12:00:00+00:00",
+        };
+        _server.Pulls.Enqueue(Page(more: false, position: 41, cursor: null, ("UserActivity", "ua", serverCopy)));
+        _server.Pulls.Enqueue(Page(more: false, position: 40, cursor: null));
+
+        await Client().SyncAsync(Owner, CancellationToken.None);
+
+        // The push went first (the scripted server answers it applied), then the catch-up resumed.
+        Assert.Equal("copy1:41:20:bA==", _server.PullRequests[0].Cursor);
+        Assert.Equal(["server"], await ValuesAsync("SELECT \"Input\" FROM \"UserActivity\""));
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_catchup\""));
+    }
+
+    [Fact]
+    public async Task A_first_full_copy_clears_the_catch_up_list()
+    {
+        _server.Pulls.Enqueue(Page(more: false, position: 3, cursor: null, Setting("s1", "quiz.mode", "text")));
+
+        await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Single(_server.PullRequests);
+        Assert.Null(_server.PullRequests[0].Tables);
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_catchup\""));
+    }
+
     private DeviceSyncClient Client() => new(_database,
         new HttpClient(_server) { BaseAddress = new Uri("http://sync.invalid/") },
         _ => Task.FromResult<string?>("token"), "device", NullLogger<DeviceSyncClient>.Instance);

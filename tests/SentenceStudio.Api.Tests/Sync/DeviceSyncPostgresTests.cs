@@ -46,6 +46,36 @@ public sealed class DeviceSyncPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task A_copy_of_named_tables_brings_only_those_tables_rows()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_tables");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        var (wordA, _) = await SeedAsync(harness, a, b);
+        await using (var db = harness.NewContext())
+        {
+            db.UserActivities.Add(new UserActivity { Id = "ua-a", UserProfileId = a, Activity = "Cloze", CreatedAt = Monday, UpdatedAt = Monday });
+            db.UserActivities.Add(new UserActivity { Id = "ua-b", UserProfileId = b, Activity = "Cloze", CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+
+        var rows = new List<SyncPulledRow>();
+        string? cursor = null;
+        while (true)
+        {
+            await using var db = harness.NewContext();
+            var page = await DeviceSyncEndpoints.PullAsync(db, a,
+                new SyncPullRequest(0, cursor, 1, ["UserActivity", "VocabularyWord"]), CancellationToken.None);
+            rows.AddRange(page.Rows);
+            cursor = page.Cursor;
+            if (!page.More)
+                break;
+        }
+
+        rows.Select(row => (row.Table, row.Id)).Should().BeEquivalentTo(
+            [("VocabularyWord", wordA), ("UserActivity", "ua-a")]);
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task A_push_never_writes_another_learners_rows_and_a_resend_changes_nothing()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_push");

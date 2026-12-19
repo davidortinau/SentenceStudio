@@ -194,7 +194,7 @@ ID and, if the plan takes it back the same day, made active again with the time 
 ### `POST /api/sync/v2/pull`
 
 ```json
-{ "position": 3011, "cursor": null, "limit": 1000 }
+{ "position": 3011, "cursor": null, "limit": 1000, "tables": null }
 ```
 
 ```json
@@ -222,6 +222,16 @@ ID and, if the plan takes it back the same day, made active again with the time 
 - A device skips a pulled row while it holds a queued change to it (for `VocabularyProgress`, a
   queued answer for the same word). A device's provisional progress row for a word is replaced by
   the server's, and its answers are re-pointed to the server's row.
+- `tables` (optional, a list of table names) limits a full copy to those tables: the copy holds
+  only their rows, and its `cursor` pages through only them. A change-log pull ignores it.
+- **Tables a device gains.** A device schema version that adds tables lists them in its own
+  `_sync_catchup` table. Before its next ordinary pull, a device that has pulled before (position
+  above 0, no copy in progress) copies just those tables, `position: 0` with `tables`, keeping
+  each page's cursor in `_sync_catchup` so an interrupted copy resumes; when the copy ends it
+  empties the list. Its position for every other table is unchanged. A row of those tables the
+  device still has a change queued for is skipped as on any pull, so nothing unsynced is lost; a
+  change to them after the device's position arrives through the ordinary pull that follows. A
+  first full copy covers every table and empties the list too.
 
 ## Server repairs
 

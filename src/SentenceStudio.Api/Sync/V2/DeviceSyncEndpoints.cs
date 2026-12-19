@@ -60,7 +60,7 @@ public static partial class DeviceSyncEndpoints
         try
         {
             return request.Cursor is not null || request.Position <= 0
-                ? await CopyPageAsync(connection, owner, request.Cursor, limit, cancellationToken)
+                ? await CopyPageAsync(connection, owner, request.Cursor, limit, request.Tables, cancellationToken)
                 : await ChangesPageAsync(connection, owner, request.Position, limit, cancellationToken);
         }
         finally
@@ -74,11 +74,13 @@ public static partial class DeviceSyncEndpoints
     /// table. Its position is taken before the first row is read, by moving the owner's counter
     /// one on (which waits for any of the owner's writes still in progress): every change the
     /// copy might miss has a higher number and comes with the pulls after it. A change the copy
-    /// already holds may come again; applying a row twice changes nothing.
+    /// already holds may come again; applying a row twice changes nothing. With
+    /// <paramref name="only"/>, the copy skips every other table.
     /// </summary>
     private static async Task<SyncPullResponse> CopyPageAsync(NpgsqlConnection connection, string owner,
-        string? cursor, int limit, CancellationToken cancellationToken)
+        string? cursor, int limit, IReadOnlyList<string>? only, CancellationToken cancellationToken)
     {
+        var wanted = only is { Count: > 0 } ? only.ToHashSet(StringComparer.Ordinal) : null;
         long position;
         int tableIndex;
         string lastId;
@@ -103,6 +105,11 @@ public static partial class DeviceSyncEndpoints
         while (tableIndex < DeviceSyncTables.All.Count && rows.Count < limit)
         {
             var table = DeviceSyncTables.All[tableIndex];
+            if (wanted is not null && !wanted.Contains(table.Name))
+            {
+                (tableIndex, lastId) = (tableIndex + 1, string.Empty);
+                continue;
+            }
             var json = await RowJsonAsync(connection, table.Name, cancellationToken);
             await using var select = new NpgsqlCommand(
                 $"""
