@@ -69,6 +69,28 @@ with this decision.
 
 Order: a1, a2, then b and c together (both are needed before a MAUI build on the new layer starts).
 
+## Size, measured 2026-12-19 (after batch a1)
+
+- **a1 done:** `SentenceStudio.DeviceStores` holds the device profile, resource, skill, progress and
+  stream-history stores, the answer and progress writers and their registrations. Every other store
+  under `Native/Device` implements a native-only contract (`INativeResourceStore`, the quiz, plan,
+  study and activity seams) and stays there.
+- **a2, EF out of Shared:** 74 Shared files use EF outside the 73 migration files, and about 38
+  other Shared files name types declared in them. One blocks the split directly:
+  `DeterministicPlanBuilder` falls back to `new EfPlanBuildQueries(...)` when no `IPlanBuildQueries`
+  is registered; that fallback has to become a registration first. Until batch b, AppLib (and through
+  it Native) still references the EF project, so the two NativeAOT warnings go only when b lands.
+- **b and c, what MAUI's pages and AppLib use:** files in `SentenceStudio.UI` and `AppLib` that name
+  each EF-backed type: `UserProfileRepository` 36, `LearningResourceRepository` 25,
+  `VocabularyProgressService` 15, `ProgressService` 14, `SkillProfileRepository` 13,
+  `ApplicationDbContext` 9, `UserActivityRepository` 8, `StreamHistoryRepository` 7,
+  `VocabularyLookupRepository`, `NumberSessionService`, `MinimalPairRepository` and
+  `DiaryEntryRepository` 4 each, `ExampleSentenceRepository` and `ConversationService` 3,
+  `SceneImageService` 2. Each needs an interface the WebApp keeps on EF and a device
+  implementation; the existing store interfaces cover only part of `UserProfileRepository`,
+  `LearningResourceRepository` and `SkillProfileRepository`. b without c gives a MAUI app whose pages
+  fail at run time, so they land together.
+
 ## Tests
 
 - **Simulation:** a MAUI device joins `tests/SentenceStudio.Sync.Simulation.Tests` as a fourth device
