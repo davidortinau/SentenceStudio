@@ -50,7 +50,9 @@ public sealed class DeviceProfileWritesTests
         Assert.Equal(45, update.Fields.GetProperty("PreferredSessionMinutes").GetInt32());
         Assert.Equal("Korean", update.Base!.Value.GetProperty("TargetLanguage").GetString());
         Assert.False(update.Fields.TryGetProperty("NativeLanguage", out _)); // unchanged: not sent
-        // The other learner's profile and queue are untouched.
+        // The other learner's profile and queue are untouched; while A is signed in B's is not read at all.
+        Assert.Null(await Profiles(db).GetByIdAsync(B));
+        db.Scope.Owner = B;
         Assert.Equal("Learner", (await Profiles(db).GetByIdAsync(B))!.Name);
         Assert.Empty(await db.OutboxAsync(B));
     }
@@ -65,8 +67,13 @@ public sealed class DeviceProfileWritesTests
         Assert.Equal(0, await store.SaveEditableProfileForOwnerAsync(
             A, "Learner", "English", "Korean", null, null, null));
         Assert.Empty(await db.OutboxAsync(A));
+        // Another learner than the signed-in one is refused; the signed-in learner with no profile row is missing.
+        Assert.Equal(-1, await store.SaveEditableProfileForOwnerAsync(
+            B, "Learner", "English", "Korean", null, null, null));
+        db.Scope.Owner = B;
         Assert.Equal(IUserProfileWriteStore.EditableProfileSaveMissing, await store.SaveEditableProfileForOwnerAsync(
             B, "Learner", "English", "Korean", null, null, null));
+        db.Scope.Owner = A;
         Assert.Equal(-1, await store.SaveEditableProfileForOwnerAsync(
             "", "Learner", "English", "Korean", null, null, null));
         Assert.Equal(-1, await store.SaveEditableProfileForOwnerAsync(
@@ -147,6 +154,8 @@ public sealed class DeviceProfileWritesTests
         Assert.Equal("PracticeLed", updates[1].Fields.GetProperty("LearningMode").GetString());
         Assert.Equal("LearnerLed", updates[1].Base!.Value.GetProperty("LearningMode").GetString());
         Assert.Equal(20, updates[0].Base!.Value.GetProperty("PreferredSessionMinutes").GetInt32());
+        Assert.False(await store.SaveLearningModeAsync(B, LearningMode.PracticeLed)); // not the signed-in learner
+        db.Scope.Owner = B;
         Assert.Equal(LearningMode.LearnerLed, (await store.GetByIdAsync(B))!.LearningMode);
         Assert.Empty(await db.OutboxAsync(B));
     }

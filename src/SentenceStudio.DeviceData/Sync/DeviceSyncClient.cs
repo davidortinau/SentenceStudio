@@ -109,6 +109,10 @@ public sealed class DeviceSyncClient(
                         // A change of several rows (a word with its links, a merge): each comes back.
                         foreach (var row in result.Rows ?? [])
                             await ApplyAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false);
+                        if (change.Kind == SyncChangeKinds.VocabularyMark && refusedRow is not null
+                            && !(result.Rows ?? []).Any(row => row.Table == "VocabularyProgress"))
+                            await DropUnconfirmedProgressAsync(connection, transaction, ownerId, refusedRow,
+                                cancellationToken).ConfigureAwait(false);
                     }
                     else
                     {
@@ -246,6 +250,9 @@ public sealed class DeviceSyncClient(
                 cancellationToken, ("@id", pulled.Id)).ConfigureAwait(false);
             await ForgetProvisionalAsync(connection, transaction, pulled.Table, pulled.Id, cancellationToken)
                 .ConfigureAwait(false);
+            if (pulled.Table == "VocabularyWord")
+                await DropProvisionalProgressOfRemovedWordAsync(connection, transaction, pulled.Id, cancellationToken)
+                    .ConfigureAwait(false);
             return true;
         }
 
@@ -293,17 +300,8 @@ public sealed class DeviceSyncClient(
         // row includes every answer this device sent, and the server recorded its own stage changes
         // for them: the ones this device calculated are superseded. Phrase-part exposures stay; the
         // server does not record those yet (docs/nativeaot-phase0.md).
-        await connection.ExecuteAsync(transaction,
-            """
-            DELETE FROM "VocabularyStageChange"
-            WHERE "UserProfileId" = @user AND "VocabularyWordId" = @word
-              AND "Id" IN (SELECT "Id" FROM "_sync_provisional" WHERE "TableName" = 'VocabularyStageChange')
-            """, cancellationToken, ("@user", user.GetString()), ("@word", word.GetString())).ConfigureAwait(false);
-        await connection.ExecuteAsync(transaction,
-            """
-            DELETE FROM "_sync_provisional"
-            WHERE "TableName" = 'VocabularyStageChange' AND "Id" NOT IN (SELECT "Id" FROM "VocabularyStageChange")
-            """, cancellationToken).ConfigureAwait(false);
+        await DropProvisionalStageChangesAsync(connection, transaction, word.GetString()!, cancellationToken)
+            .ConfigureAwait(false);
 
         foreach (var id in local)
         {
@@ -315,6 +313,81 @@ public sealed class DeviceSyncClient(
             await ForgetProvisionalAsync(connection, transaction, "VocabularyProgress", id, cancellationToken)
                 .ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// A word merged away (or hidden) on the server: the progress row this device calculated for
+    /// it offline has an ID of its own that no pull will remove. The server holds the answers
+    /// (moved to the word kept, for a merge) and sends their rows and the progress they count in.
+    /// Kept while an answer to the word is still queued here.
+    /// </summary>
+    private static async Task DropProvisionalProgressOfRemovedWordAsync(SqliteConnection connection,
+        SqliteTransaction transaction, string wordId, CancellationToken cancellationToken)
+    {
+        if (await connection.ExistsAsync(transaction,
+                "SELECT 1 FROM \"_sync_outbox\" WHERE \"TableName\" = 'VocabularyProgress' AND \"RowId\" = @word",
+                cancellationToken, ("@word", wordId)).ConfigureAwait(false))
+            return;
+        var provisional = await connection.QueryAsync(transaction,
+            """
+            SELECT p."Id" FROM "VocabularyProgress" p
+            JOIN "_sync_provisional" s ON s."TableName" = 'VocabularyProgress' AND s."Id" = p."Id"
+            WHERE p."VocabularyWordId" = @word
+            """, reader => reader.Str("Id"), cancellationToken, ("@word", wordId)).ConfigureAwait(false);
+        foreach (var id in provisional)
+        {
+            await connection.ExecuteAsync(transaction, "DELETE FROM \"VocabularyProgress\" WHERE \"Id\" = @id",
+                cancellationToken, ("@id", id)).ConfigureAwait(false);
+            await ForgetProvisionalAsync(connection, transaction, "VocabularyProgress", id, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        await DropProvisionalStageChangesAsync(connection, transaction, wordId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A refused mark (Known while the server reads Practice-led) on a word the server holds no
+    /// progress for: the row the mark made here exists nowhere else, and no pull would remove it.
+    /// It goes, with the stage change the mark recorded, unless an answer to the word is still queued.
+    /// </summary>
+    private static async Task DropUnconfirmedProgressAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string wordId, CancellationToken cancellationToken)
+    {
+        if (await connection.ExistsAsync(transaction,
+                "SELECT 1 FROM \"_sync_outbox\" WHERE \"TableName\" = 'VocabularyProgress' AND \"RowId\" = @word",
+                cancellationToken, ("@word", wordId)).ConfigureAwait(false))
+            return;
+        var local = await connection.QueryAsync(transaction,
+            "SELECT \"Id\" FROM \"VocabularyProgress\" WHERE \"UserId\" = @owner AND \"VocabularyWordId\" = @word",
+            reader => reader.Str("Id"), cancellationToken, ("@owner", ownerId), ("@word", wordId)).ConfigureAwait(false);
+        foreach (var id in local)
+        {
+            if (await connection.ExistsAsync(transaction,
+                    "SELECT 1 FROM \"VocabularyLearningContext\" WHERE \"VocabularyProgressId\" = @id",
+                    cancellationToken, ("@id", id)).ConfigureAwait(false))
+                continue;
+            await connection.ExecuteAsync(transaction, "DELETE FROM \"VocabularyProgress\" WHERE \"Id\" = @id",
+                cancellationToken, ("@id", id)).ConfigureAwait(false);
+            await ForgetProvisionalAsync(connection, transaction, "VocabularyProgress", id, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        await DropProvisionalStageChangesAsync(connection, transaction, wordId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The stage changes this device calculated for a word; the server records its own.</summary>
+    private static async Task DropProvisionalStageChangesAsync(SqliteConnection connection,
+        SqliteTransaction transaction, string wordId, CancellationToken cancellationToken)
+    {
+        await connection.ExecuteAsync(transaction,
+            """
+            DELETE FROM "VocabularyStageChange"
+            WHERE "VocabularyWordId" = @word
+              AND "Id" IN (SELECT "Id" FROM "_sync_provisional" WHERE "TableName" = 'VocabularyStageChange')
+            """, cancellationToken, ("@word", wordId)).ConfigureAwait(false);
+        await connection.ExecuteAsync(transaction,
+            """
+            DELETE FROM "_sync_provisional"
+            WHERE "TableName" = 'VocabularyStageChange' AND "Id" NOT IN (SELECT "Id" FROM "VocabularyStageChange")
+            """, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

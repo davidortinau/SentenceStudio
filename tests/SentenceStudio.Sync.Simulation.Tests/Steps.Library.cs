@@ -15,9 +15,9 @@ namespace SentenceStudio.Sync.Simulation.Tests;
 /// <summary>
 /// Batch B's simulation steps (docs/nativeaot-phase2-plan.md): word edits, creates, deletes and merges
 /// on a device's <see cref="DeviceResourceStore"/>, and end check 5, "a deleted word is hidden on the
-/// server and every device, and its answers are all still there". They live here, and run in the
-/// library run below, until the shared <c>SyncSimulationTests.cs</c> takes them in at the merge of the
-/// batches (it calls <see cref="LibrarySteps.StepAsync"/> and <see cref="LibrarySteps.CheckAsync"/>).
+/// server and every device, and its answers are all still there". <c>SyncSimulationTests.cs</c> calls
+/// <see cref="LibrarySteps.StepAsync"/> and <see cref="LibrarySteps.CheckAsync"/>; the library run
+/// below also runs them on their own.
 /// </summary>
 internal static class LibrarySteps
 {
@@ -53,24 +53,26 @@ internal static class LibrarySteps
     }
 
     /// <summary>One library action on <paramref name="device"/>; returns what it did, for the step log.</summary>
-    public static async Task<string> StepAsync(SimulatedDevice device, Model model, Random random)
+    /// <param name="leave">Words other steps of the run depend on; these steps never edit, answer, delete or merge them.</param>
+    public static async Task<string> StepAsync(SimulatedDevice device, Model model, Random random,
+        IReadOnlySet<string>? leave = null)
     {
         var store = device.Library();
         var owner = device.Owner;
-        var known = await device.QueryAsync("SELECT \"Id\" FROM \"VocabularyWord\" ORDER BY \"TargetLanguageTerm\", \"NativeLanguageTerm\", \"Id\"", r => r.GetString(0));
-        if (known.Count < 3)
-            return "library action skipped (too few words on the device)";
-        switch (random.Next(10))
+        var known = (await device.QueryAsync(
+                "SELECT \"Id\", \"TargetLanguageTerm\" FROM \"VocabularyWord\" ORDER BY \"TargetLanguageTerm\", \"NativeLanguageTerm\", \"Id\"",
+                r => (Id: r.GetString(0), Term: r.IsDBNull(1) ? "" : r.GetString(1))))
+            .Where(word => leave?.Contains(word.Id) != true && !word.Term.StartsWith("새단어-", StringComparison.Ordinal))
+            .Select(word => word.Id).ToList();
+        if (known.Count < 3 && random.Next(10) is not (3 or 4))
+            return "library action skipped (too few words of its own on the device)";
+        switch (known.Count < 3 ? 3 : random.Next(10))
         {
             case < 3:
             {
-                // An edit made after another device's delete makes the server refuse that delete, and the refusal's
-                // answer does not bring the word's links back to the deleting device (reported in the batch B
-                // notes), so the run does not edit a word that was deleted.
-                var editable = known.Where(word => !model.Deleted.Contains(word) && !model.Removed.Contains(word)).ToList();
-                if (editable.Count == 0)
-                    return "edit skipped (no live word)";
-                var id = editable[random.Next(editable.Count)];
+                // Any word the device holds, deleted or merged away on another device or not: a later edit
+                // makes the server refuse that delete and give the deleting device the word and its links back.
+                var id = known[random.Next(known.Count)];
                 var detail = await store.GetOwnedVocabularyAsync(owner, id, default);
                 if (detail is null)
                     return $"edit {id[..8]} skipped (not the device's)";
@@ -94,12 +96,9 @@ internal static class LibrarySteps
             }
             case < 8:
             {
-                // An answer to a word another device already merged away or deleted is refused by the server
-                // and would stay only here (reported in the batch B notes); the run answers live words only.
-                var live = known.Where(word => !model.Removed.Contains(word) && !model.Deleted.Contains(word)).ToList();
-                if (live.Count == 0)
-                    return "answer skipped (no live word)";
-                var id = live[random.Next(live.Count)];
+                // Any word the device holds: one another device merged away meanwhile counts for the word kept,
+                // and one deleted elsewhere keeps the answer with its hidden word.
+                var id = known[random.Next(known.Count)];
                 await device.Progress.RecordAttemptAsync(new VocabularyAttempt
                 {
                     VocabularyWordId = id, UserId = owner, Activity = "VocabularyQuiz", InputMode = InputMode.Text.ToString(),
@@ -141,8 +140,9 @@ internal static class LibrarySteps
     /// is still on the server.
     /// </summary>
     public static async Task CheckAsync(SyncSimulationTests.Server server, string owner, Model model,
-        IReadOnlyList<SimulatedDevice> devices)
+        IReadOnlyList<SimulatedDevice> devices, IReadOnlySet<string>? leave = null)
     {
+        var others = (leave ?? new HashSet<string>()).ToList();
         await using var db = server.Harness.NewContext();
         var hidden = await db.Database.SqlQuery<string>(
             $"SELECT \"RowId\" AS \"Value\" FROM \"SyncHiddenRow\" WHERE \"OwnerId\" = {owner} AND \"TableName\" = 'VocabularyWord'")
@@ -157,7 +157,7 @@ internal static class LibrarySteps
                     r => r.GetString(0), ("@id", id)));
         }
         var answers = await db.VocabularyLearningContexts.AsNoTracking()
-            .Join(db.VocabularyProgresses.AsNoTracking().Where(p => p.UserId == owner),
+            .Join(db.VocabularyProgresses.AsNoTracking().Where(p => p.UserId == owner && !others.Contains(p.VocabularyWordId)),
                 c => c.VocabularyProgressId, p => p.Id, (c, p) => p.Id).CountAsync();
         Assert.Equal(model.Answers, answers);
     }

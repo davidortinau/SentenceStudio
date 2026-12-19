@@ -80,6 +80,14 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
         private readonly List<SimulatedDevice> _devices = [];
         private readonly Expected _expected1 = new();
         private readonly Expected _expected2 = new();
+        // The batches' steps (phase 2), per learner: profile and skills, remembered words and lookups,
+        // diary and minimal pairs, and the library's edits, deletes and merges.
+        private readonly Dictionary<SimulatedDevice, (DeviceData.DeviceDatabases Databases, ProfileSteps Steps)> _profileSteps = [];
+        private readonly Dictionary<string, List<SkillProfile>> _skills = [];
+        private readonly Dictionary<string, ActivitySteps> _activitySteps = [];
+        private readonly Dictionary<string, ActivityTableSteps> _tableSteps = [];
+        private readonly Dictionary<string, LibrarySteps.Model> _library = [];
+        private readonly Dictionary<string, HashSet<string>> _pool = [];
 
         public List<string> Log { get; } = [];
 
@@ -88,6 +96,14 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
             var clock = System.Diagnostics.Stopwatch.StartNew();
             _words[_learner1] = await server.SeedLearnerAsync(_learner1, WordsPerLearner);
             _words[_learner2] = await server.SeedLearnerAsync(_learner2, WordsPerLearner);
+            foreach (var learner in new[] { _learner1, _learner2 })
+            {
+                _pool[learner] = new HashSet<string>(_words[learner], StringComparer.Ordinal);
+                _skills[learner] = [];
+                _activitySteps[learner] = new ActivitySteps(_random, learner);
+                _tableSteps[learner] = new ActivityTableSteps(learner, _words[learner]);
+                _library[learner] = new LibrarySteps.Model();
+            }
             for (var i = 1; i <= 3; i++)
                 _devices.Add(server.Device($"learner1-device{i}", _learner1, _folder));
             var other = server.Device("learner2-device", _learner2, _folder);
@@ -148,7 +164,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                     if (lost is not null)
                         what += $": pushed {lost.Pushed}, pulled {lost.Pulled}";
                     break;
-                case < 62:
+                case < 50:
                 {
                     var word = Pick(_words[device.Owner]);
                     var correct = _random.Next(3) != 0;
@@ -162,7 +178,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                     what = $"answers {word} ({(correct ? "right" : "wrong")})";
                     break;
                 }
-                case < 67:
+                case < 54:
                 {
                     var word = Pick(_words[device.Owner]);
                     var action = _random.Next(2) == 0 ? VocabularyLearnerAction.MarkKnown : VocabularyLearnerAction.PracticeAgain;
@@ -170,7 +186,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                     what = $"{action} {word}: {(mark.RefusalKey ?? "changed")}";
                     break;
                 }
-                case < 75:
+                case < 59:
                 {
                     var id = Guid.NewGuid().ToString();
                     await device.History.AddUserActivityAsync(new UserActivity
@@ -182,7 +198,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                     what = $"activity answer {id[..8]}";
                     break;
                 }
-                case < 82:
+                case < 64:
                 {
                     var bucket = $"{_random.Next(3) * 10 + 1}-{_random.Next(3) * 10 + 10}";
                     await device.History.AddNumberAttemptAsync(new NumberAttempt
@@ -196,7 +212,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                     what = $"number answer in {bucket}";
                     break;
                 }
-                case < 85:
+                case < 66:
                 {
                     var id = Guid.NewGuid().ToString();
                     await device.History.AddWordAssociationScoreAsync(new WordAssociationScore
@@ -208,6 +224,18 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                     what = $"word association round {id[..8]}";
                     break;
                 }
+                case < 72:
+                    what = await ProfileStepsOf(device).ApplyAsync(_random, _skills[device.Owner]);
+                    break;
+                case < 78:
+                    what = await _activitySteps[device.Owner].StepAsync(device);
+                    break;
+                case < 87:
+                    what = await _tableSteps[device.Owner].StepAsync(device, _random, step);
+                    break;
+                case < 96:
+                    what = await LibrarySteps.StepAsync(device, _library[device.Owner], _random, _pool[device.Owner]);
+                    break;
                 default:
                 {
                     var value = (1000 + 500 * _random.Next(19)).ToString(CultureInfo.InvariantCulture);
@@ -252,9 +280,11 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
             await using var db = server.Harness.NewContext();
             foreach (var (owner, expected) in new[] { (_learner1, _expected1), (_learner2, _expected2) })
             {
-                // 2. Every answer made on any device is on the server exactly once.
+                // 2. Every answer made on any device is on the server exactly once (the quiz's own words
+                // here; the library's words, merged and deleted, are check 5's).
+                var pool = _pool[owner].ToList();
                 var answers = await db.VocabularyLearningContexts.AsNoTracking()
-                    .Join(db.VocabularyProgresses.AsNoTracking().Where(p => p.UserId == owner),
+                    .Join(db.VocabularyProgresses.AsNoTracking().Where(p => p.UserId == owner && pool.Contains(p.VocabularyWordId)),
                         c => c.VocabularyProgressId, p => p.Id, (c, p) => p.VocabularyWordId)
                     .GroupBy(word => word).Select(g => new { Word = g.Key, Count = g.Count() })
                     .ToDictionaryAsync(g => g.Word, g => g.Count);
@@ -270,8 +300,8 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                 var mastery = await db.NumberMasteryProgresses.AsNoTracking().Where(m => m.UserProfileId == owner)
                     .ToDictionaryAsync(m => m.Bucket, m => m.TotalCount);
                 Assert.Equal(expected.NumberAnswers.OrderBy(a => a.Key), mastery.OrderBy(a => a.Key));
-                var progress = await db.VocabularyProgresses.AsNoTracking().Where(p => p.UserId == owner)
-                    .ToListAsync();
+                var progress = await db.VocabularyProgresses.AsNoTracking()
+                    .Where(p => p.UserId == owner && pool.Contains(p.VocabularyWordId)).ToListAsync();
                 // A mark keeps the counts, so each word's attempts are its answers.
                 Assert.Equal(expected.Answers.OrderBy(a => a.Key),
                     progress.Where(p => p.TotalAttempts > 0)
@@ -286,6 +316,17 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                         .SingleAsync(s => s.UserProfileId == owner && s.Name == LearnerSettings.QuizAdvanceMs);
                     Assert.Equal(latest.Value, stored.Value);
                 }
+
+                // 5. A deleted word is hidden on the server with its answers and on no device; every
+                // library answer is kept, including one made on a word merged away meanwhile.
+                await LibrarySteps.CheckAsync(server, owner, _library[owner], _devices, _pool[owner]);
+                // 6. Remembered words, lookups (the earliest first time kept), diary and minimal pairs.
+                await _activitySteps[owner].CheckAsync(db);
+                await _tableSteps[owner].CheckAsync(server);
+                // Every skill a device saved is on the server, as the learner's.
+                var skills = await db.SkillProfiles.AsNoTracking().Where(k => k.UserProfileId == owner)
+                    .Select(k => k.Id).ToListAsync();
+                Assert.All(_skills[owner], skill => Assert.Contains(skill.Id, skills));
             }
 
             foreach (var device in _devices)
@@ -306,6 +347,16 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
         }
 
         private string Pick(List<string> words) => words[_random.Next(words.Count)];
+
+        // A restart gives the device new databases, so new stores.
+        private ProfileSteps ProfileStepsOf(SimulatedDevice device)
+        {
+            if (_profileSteps.TryGetValue(device, out var held) && ReferenceEquals(held.Databases, device.Databases))
+                return held.Steps;
+            var steps = new ProfileSteps(device);
+            _profileSteps[device] = (device.Databases, steps);
+            return steps;
+        }
 
         public void Dispose()
         {
@@ -427,6 +478,16 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
 internal sealed class SimulationTheoryAttribute : TheoryAttribute
 {
     public SimulationTheoryAttribute()
+    {
+        Skip = ApplicationOperationPostgresServer.SkipReason;
+    }
+}
+
+/// <summary>Skips, with the reason, when no scratch PostgreSQL server is configured.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class SimulationFactAttribute : FactAttribute
+{
+    public SimulationFactAttribute()
     {
         Skip = ApplicationOperationPostgresServer.SkipReason;
     }

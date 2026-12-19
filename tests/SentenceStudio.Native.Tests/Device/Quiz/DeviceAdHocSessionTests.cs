@@ -23,7 +23,7 @@ public sealed class DeviceAdHocSessionTests
         var services = new ServiceCollection();
         services.AddSingleton<IPlanDateContext>(new PlanDateContext(TimeZoneInfo.Utc));
         return new DeviceProgressService(db.Databases,
-            services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+            services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), db.Scope,
             NullLogger<DeviceProgressService>.Instance);
     }
 

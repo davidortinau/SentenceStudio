@@ -26,6 +26,8 @@ public static class DeviceActivityRegistration
         services.AddSingleton<INativeSceneImageRows, DeviceSceneImageRows>();
         services.RemoveAll<INativeConversationScenarios>();
         services.AddSingleton<INativeConversationScenarios, DeviceConversationScenarios>();
+        // The EF build's video service; the device uses only its static video-ID parser.
+        services.RemoveAll<SentenceStudio.Services.VideoWatchingService>();
         return services;
     }
 }

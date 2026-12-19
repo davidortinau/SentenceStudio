@@ -30,6 +30,7 @@ public sealed class DeviceActivityPresenterTests : IDisposable
     private readonly NativeSliceFixture.ScratchPreferences _preferences = new();
     private readonly Translator _translator = new("park");
     private readonly ServiceProvider _provider;
+    private readonly ServiceCollection _services = new();
 
     private readonly Xunit.Abstractions.ITestOutputHelper _output;
 
@@ -39,11 +40,22 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         var scope = new DeviceUserScopeProvider();
         scope.SetActiveUser(Owner);
         _preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
-        var services = new ServiceCollection();
+        var services = _services;
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning).AddProvider(new OutputLogger(output)));
         services.AddSingleton<SpeechVoicePreferences>();
-        // The Shadowing speech (batch D's file) that Conversation shares still takes the EF repository.
-        services.AddSingleton<StreamHistoryRepository>();
+        // What the iOS head registers besides the slice (NativeServices.cs), platform services aside.
+        services.AddSingleton<VocabularyQuizPreferences>();
+        services.AddSingleton<DeviceStudySettings>();
+        services.AddSingleton<VocabQuizLaunchValidator>();
+        services.AddSingleton<SentenceStudio.Services.PlanGeneration.DeterministicPlanBuilder>();
+        services.AddSingleton<IDeterministicPlanGenerator, DeterministicPlanGenerator>();
+        // The head's sign-in service (registered with an API origin); never called here.
+        services.AddSingleton(System.Reflection.DispatchProxy.Create<IAuthService, NotCalled>());
+        services.AddSingleton<IPostLoginRouter, PostLoginRouter>();
+        // The head still registers the EF repositories; on the device build any service that
+        // reaches one fails here by name.
+        foreach (var repository in EfRepositories)
+            services.AddSingleton(repository, _ => throw new InvalidOperationException($"{repository.Name} reached on the device build."));
         services.AddSingleton<IPreferencesService>(_preferences);
         services.AddSingleton<IConnectivityService>(new Online());
         services.AddSingleton<IFileSystemService>(new Files(Path.Combine(Path.GetTempPath(), "ss-device-activities")));
@@ -66,6 +78,19 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 
+    public class NotCalled : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args) =>
+            throw new NotSupportedException($"{targetMethod?.Name} is not used by this test.");
+    }
+
+    private static readonly Type[] EfRepositories =
+    [
+        typeof(UserProfileRepository), typeof(LearningResourceRepository), typeof(SkillProfileRepository),
+        typeof(UserActivityRepository), typeof(StreamHistoryRepository), typeof(VocabularyProgressRepository),
+        typeof(VocabularyLearningContextRepository), typeof(ApplicationDbContext),
+    ];
+
     public void Dispose()
     {
         _provider.Dispose();
@@ -85,10 +110,7 @@ public sealed class DeviceActivityPresenterTests : IDisposable
 
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-    /// <summary>
-    /// A plan card for the activity on today's plan: the device cannot start a "choose my own"
-    /// timer row yet (<c>DeviceProgressService.StartAdHocSessionAsync</c>), so launches here are plan items.
-    /// </summary>
+    /// <summary>A plan card for the activity on today's plan (Choose My Own is DeviceAdHocSessionTests').</summary>
     private async Task<NativeActivityLaunch> PlanLaunchAsync(string route)
     {
         var definition = NativeActivityCatalog.ForRoute(route)!;
@@ -112,11 +134,41 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         return ActivatorUtilities.CreateInstance<T>(scope.ServiceProvider);
     }
 
+    /// <summary>
+    /// Every service the device build registers (presenters, coordinators, stores, workflows)
+    /// resolves with no <c>ApplicationDbContext</c> registered: none still reaches EF on the device.
+    /// </summary>
+    [Fact]
+    public void Every_registered_service_resolves_without_an_application_db_context()
+    {
+        // The head with an API origin: the device sync client too (it signs in and syncs).
+        var services = new ServiceCollection();
+        foreach (var descriptor in _services)
+            ((ICollection<ServiceDescriptor>)services).Add(descriptor);
+        services.AddDeviceSync(Path.Combine(Path.GetTempPath(), "ss-device-resolve"), new Uri("http://sync.invalid/"));
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var scope = provider.CreateScope();
+        var failures = new List<string>();
+        foreach (var type in services.Select(d => d.ServiceType)
+                     .Where(t => !t.IsGenericTypeDefinition && !EfRepositories.Contains(t)).Distinct())
+        {
+            try
+            {
+                // The registration the app gets: the last, so the device stores replace the slice's EF ones.
+                _ = scope.ServiceProvider.GetService(type);
+            }
+            catch (Exception ex)
+            {
+                failures.Add($"{type.FullName}: {ex.Message}");
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
     [Fact]
     public async Task Every_activity_of_the_batch_resolves_without_an_application_db_context()
     {
         await SeedAsync("w1", "w2");
-        Assert.Null(_provider.GetService<ApplicationDbContext>());
         using var scope = _provider.CreateScope();
         var services = scope.ServiceProvider;
 

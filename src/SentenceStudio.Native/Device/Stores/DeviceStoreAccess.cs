@@ -7,8 +7,8 @@ namespace SentenceStudio.Native.Device.Stores;
 
 /// <summary>
 /// How the device stores find their owner and their owner's database: an explicit owner, else the
-/// active owner of the user scope (what the EF repositories read as ActiveUserId). No owner, or one
-/// that is not a profile ID, is logged and reads nothing.
+/// active owner of the user scope (what the EF repositories read as ActiveUserId). No owner, one
+/// that is not a profile ID, or one other than the signed-in learner is logged and reads nothing.
 /// </summary>
 internal sealed class DeviceStoreAccess(
     DeviceDatabases databases, IUserScopeProvider scope, ILogger logger)
@@ -22,11 +22,8 @@ internal sealed class DeviceStoreAccess(
     /// <summary>A read connection to the owner's database; null, logged, when there is no usable owner.</summary>
     public async Task<SqliteConnection?> OpenAsync(string? owner, string operation, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(owner) || !Guid.TryParse(owner, out _))
-        {
-            logger.LogWarning("{Operation} called without an active user: nothing was read.", operation);
+        if (!Usable(owner, operation))
             return null;
-        }
         var database = await databases.ForOwnerAsync(owner, cancellationToken).ConfigureAwait(false);
         return await database.OpenAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -34,12 +31,27 @@ internal sealed class DeviceStoreAccess(
     /// <summary>The owner's database for a write; null, logged, when there is no usable owner.</summary>
     public async Task<DeviceDatabase?> DatabaseAsync(string? owner, string operation, CancellationToken cancellationToken)
     {
+        if (!Usable(owner, operation))
+            return null;
+        return await databases.ForOwnerAsync(owner, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Another learner than the one signed in is refused; with nobody signed in (the sign-in
+    // bootstrap preparing the new owner's database) the explicit owner is used.
+    private bool Usable([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? owner, string operation)
+    {
         if (string.IsNullOrWhiteSpace(owner) || !Guid.TryParse(owner, out _))
         {
-            logger.LogWarning("{Operation} called without an active user: nothing was written.", operation);
-            return null;
+            logger.LogWarning("{Operation} called without an active user: nothing was done.", operation);
+            return false;
         }
-        return await databases.ForOwnerAsync(owner, cancellationToken).ConfigureAwait(false);
+        var active = ActiveOwner;
+        if (active.Length > 0 && !string.Equals(owner, active, StringComparison.Ordinal))
+        {
+            logger.LogWarning("{Operation} called for another learner than the signed-in one: nothing was done.", operation);
+            return false;
+        }
+        return true;
     }
 
     /// <summary>The owner's target language (<c>TargetLanguageScope.ForOwnerAsync</c>): trimmed, null when none.</summary>

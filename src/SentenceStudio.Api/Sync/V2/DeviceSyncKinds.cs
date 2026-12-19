@@ -703,8 +703,11 @@ public static partial class DeviceSyncEndpoints
     // The rows a refused change named, for the device to take in place of its copies.
 
     /// <summary>A refused change's rows: by ID, or every row of the owner matching some columns.</summary>
+    /// <param name="Within">Rows whose <c>Column</c> names a row of <c>Table</c> whose <c>Of</c> is <c>Value</c>
+    /// (a word's answers, through its progress).</param>
     private sealed record RowsTarget(DeviceSyncTables.Table Table, string? Id,
-        IReadOnlyList<(string Column, string Value)>? Where = null);
+        IReadOnlyList<(string Column, string Value)>? Where = null,
+        (string Column, string Table, string Of, string Value)? Within = null);
 
     private static List<RowsTarget>? TryReadRowsTargets(SyncPushedChange change)
     {
@@ -713,6 +716,21 @@ public static partial class DeviceSyncEndpoints
         static RowsTarget Link(string resource, string word) =>
             new(T("ResourceVocabularyMapping"), SyncIds.ResourceLink(resource, word));
         static bool Ok(string? id) => !string.IsNullOrWhiteSpace(id);
+        static IEnumerable<RowsTarget> MergedRows(string word) =>
+        [
+            Word(word),
+            new(T("ResourceVocabularyMapping"), null, [("VocabularyWordId", word)]),
+            new(T("ExampleSentence"), null, [("VocabularyWordId", word)]),
+            new(T("MinimalPair"), null, [("VocabularyWordAId", word)]),
+            new(T("MinimalPair"), null, [("VocabularyWordBId", word)]),
+            new(T("MinimalPairAttempt"), null, Within: ("PairId", "MinimalPair", "VocabularyWordAId", word)),
+            new(T("MinimalPairAttempt"), null, Within: ("PairId", "MinimalPair", "VocabularyWordBId", word)),
+            new(T("PhraseConstituent"), null, [("PhraseWordId", word)]),
+            new(T("PhraseConstituent"), null, [("ConstituentWordId", word)]),
+            new(T("VocabularyProgress"), null, [("VocabularyWordId", word)]),
+            new(T("VocabularyLearningContext"), null,
+                Within: ("VocabularyProgressId", "VocabularyProgress", "VocabularyWordId", word)),
+        ];
         try
         {
             switch (change.Kind)
@@ -740,8 +758,13 @@ public static partial class DeviceSyncEndpoints
                         ]
                         : null;
                 case SyncChangeKinds.VocabularyMerge:
+                    // A refused merge gives the device back every word it names and what the device's
+                    // merge moved or removed for them: links, sentences, pairs and their answers,
+                    // phrase parts, progress and its answers.
                     return change.Data.Deserialize<SyncVocabularyMerge>(Json) is { } merge
-                        ? [.. new[] { merge.KeeperId }.Concat(merge.MergedIds ?? []).Where(Ok).Select(Word)] : null;
+                        ? [.. new[] { merge.KeeperId }.Concat(merge.MergedIds ?? []).Where(Ok).Distinct(StringComparer.Ordinal)
+                            .SelectMany(MergedRows)]
+                        : null;
                 case SyncChangeKinds.VocabularyMark:
                     return change.Data.Deserialize<SyncVocabularyMark>(Json) is { } mark
                         ? [.. (mark.WordIds ?? []).Where(Ok).Select(word =>
@@ -830,6 +853,12 @@ public static partial class DeviceSyncEndpoints
                 var name = $"w{select.Parameters.Count}";
                 conditions.Add($"t.\"{column}\" = @{name}");
                 select.Parameters.AddWithValue(name, value);
+            }
+            if (target.Within is { } within)
+            {
+                var name = $"w{select.Parameters.Count}";
+                conditions.Add($"t.\"{within.Column}\" IN (SELECT \"Id\" FROM \"{within.Table}\" WHERE \"{within.Of}\" = @{name})");
+                select.Parameters.AddWithValue(name, within.Value);
             }
             select.CommandText = $"""
                 SELECT t."Id", {json}::text FROM "{table.Name}" t

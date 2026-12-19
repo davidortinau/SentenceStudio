@@ -8,12 +8,15 @@ namespace SentenceStudio.Native.Device.Profile;
 
 /// <summary>
 /// The reads of the Library counts and the Activity Log on the owner's device database
-/// (docs/nativeaot-phase2-plan.md, batch A). An absent owner reads nothing, logged.
+/// (docs/nativeaot-phase2-plan.md, batch A). An absent owner, or another than the signed-in learner, reads nothing, logged.
 /// </summary>
-internal sealed class DeviceProfileReads(DeviceDatabases databases, ILogger<DeviceProfileReads> logger)
+internal sealed class DeviceProfileReads(DeviceDatabases databases, IUserScopeProvider scope,
+    ILogger<DeviceProfileReads> logger)
     : ILibraryCountSource, IActivityLogSource
 {
-    private static bool IsUsable(string? owner) => !string.IsNullOrWhiteSpace(owner) && Guid.TryParse(owner, out _);
+    // The signed-in learner only: another learner's ID reads nothing, as no owner does.
+    private bool IsUsable(string? owner) => !string.IsNullOrWhiteSpace(owner) && Guid.TryParse(owner, out _)
+        && scope.TryGetUserProfileId(out var active) && string.Equals(active, owner, StringComparison.Ordinal);
 
     public async Task<NativeLibraryCountSet> CountAsync(string owner, CancellationToken cancellationToken)
     {

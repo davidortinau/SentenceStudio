@@ -20,6 +20,8 @@ public static class DeviceQuizRegistration
         services.RemoveAll<INativeQuizAttemptCommitter>();
         services.AddSingleton<INativeQuizAttemptCommitter, DeviceQuizAttemptCommitter>();
         services.RemoveAll<INativeQuizQueries>();
+        // The EF build's sentence repository; the device quiz queries read sentences themselves.
+        services.RemoveAll<SentenceStudio.Data.ExampleSentenceRepository>();
         services.AddSingleton<INativeQuizQueries, DeviceQuizQueries>();
         services.RemoveAll<IActivitySessionService>();
         services.AddSingleton<IActivitySessionService, Study.DeviceActivitySessionService>();

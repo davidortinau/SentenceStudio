@@ -2886,6 +2886,12 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         if (removedWordIds.Count == 0
             || db.Database.ProviderName?.Contains("Npgsql", StringComparison.Ordinal) != true)
             return;
+        // A database made from the model without the migrations (EnsureCreated, in tests) has no
+        // device sync tables, and no device syncs with it.
+        var hasTable = await db.Database.SqlQueryRaw<bool>(
+            "SELECT to_regclass('\"SyncWordMerge\"') IS NOT NULL AS \"Value\"").SingleAsync(ct);
+        if (!hasTable)
+            return;
         var now = DateTime.UtcNow;
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "SyncWordMerge" SET "KeeperId" = {keeperWordId}

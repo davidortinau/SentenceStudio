@@ -17,7 +17,7 @@ public sealed class DeviceProfileReadsTests
     private const string B = DeviceTestDatabase.OwnerB;
 
     private static DeviceProfileReads Reads(DeviceTestDatabase db) =>
-        new(db.Databases, NullLogger<DeviceProfileReads>.Instance);
+        new(db.Databases, db.Scope, NullLogger<DeviceProfileReads>.Instance);
 
     private static Task AddCompletionAsync(DeviceTestDatabase db, string id, string owner, DateTime date,
         string type, string? resource = null, string? skill = null, DateTime? created = null) =>

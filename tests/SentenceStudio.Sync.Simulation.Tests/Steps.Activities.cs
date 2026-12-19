@@ -19,7 +19,7 @@ namespace SentenceStudio.Sync.Simulation.Tests;
 /// Answers, activity rows and rounds of these activities are batch 0's steps. The generator in
 /// <see cref="SyncSimulationTests"/> picks <see cref="ActivitySteps.StepAsync"/> and calls
 /// <see cref="ActivitySteps.CheckAsync"/> at the end; <see cref="ActivityStepsSimulationTests"/>
-/// runs them on their own until the batches are merged.
+/// also runs them on their own.
 /// </summary>
 internal sealed class ActivitySteps(Random random, string owner)
 {
@@ -87,11 +87,8 @@ internal sealed class ActivitySteps(Random random, string owner)
             Assert.Equal(SyncIds.VocabularyLookup(owner, "Korean", VocabularyLookupDirection.ToNative, lookup.Text), lookup.Id);
             Assert.Equal(_last[lookup.Text].Translation, lookup.Translation);
             Assert.Equal(_last[lookup.Text].At, lookup.LastLookedUpAt, TimeSpan.FromMilliseconds(1));
-            // The server keeps the earlier first-lookup time only of edits it accepts, and refuses a lookup
-            // older than the stored one whole, so an offline device's earlier first lookup can be lost
-            // (a gap for the server's rule, docs/nativeaot-phase2-plan.md): it is never earlier than the
-            // first made nor later than the last.
-            Assert.InRange(lookup.FirstLookedUpAt, _first[lookup.Text].AddMilliseconds(-1), lookup.LastLookedUpAt);
+            // The earliest first lookup made on any device, kept even from an edit the server refused.
+            Assert.Equal(_first[lookup.Text], lookup.FirstLookedUpAt, TimeSpan.FromMilliseconds(1));
         }
     }
 

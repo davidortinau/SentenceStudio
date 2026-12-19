@@ -18,13 +18,25 @@ namespace SentenceStudio.Native.Device.Quiz;
 public sealed class DeviceProgressService(
     DeviceDatabases databases,
     IServiceScopeFactory scopes,
+    IUserScopeProvider userScope,
     ILogger<DeviceProgressService> logger) : IProgressService
 {
+    // The signed-in learner only: another learner's ID (or none signed in) is refused as an empty one.
+    private string? SignedIn(string? owner)
+    {
+        if (owner is null)
+            return null;
+        if (userScope.TryGetUserProfileId(out var active) && string.Equals(active, owner, StringComparison.Ordinal))
+            return owner;
+        logger.LogWarning("A plan progress call named another learner than the signed-in one: refused.");
+        return null;
+    }
+
     public async Task<ValidatedPlanItemProgress?> ValidatePlanItemAsync(
         string userId, string planItemId, PlanActivityType expectedActivityType, string? resourceId,
         string? skillId, IReadOnlyCollection<string>? vocabularyWordIds, CancellationToken ct = default)
     {
-        var owner = Normalize(userId);
+        var owner = SignedIn(Normalize(userId));
         var item = Normalize(planItemId);
         if (owner is null || item is null)
         {
@@ -100,7 +112,7 @@ public sealed class DeviceProgressService(
     public async Task<bool> UpdatePlanItemProgressAsync(
         string userId, string planItemId, int minutesSpent, CancellationToken ct = default)
     {
-        var owner = Normalize(userId);
+        var owner = SignedIn(Normalize(userId));
         var item = Normalize(planItemId);
         if (owner is null || item is null)
         {
@@ -161,7 +173,7 @@ public sealed class DeviceProgressService(
         string? skillId, IReadOnlyCollection<string>? vocabularyWordIds, int estimatedMinutes = 10,
         CancellationToken ct = default)
     {
-        var owner = Normalize(userId);
+        var owner = SignedIn(Normalize(userId));
         if (owner is null)
         {
             logger.LogWarning("Explicit-user ad-hoc session refused because no user was supplied.");
@@ -226,7 +238,7 @@ public sealed class DeviceProgressService(
     /// </summary>
     public async Task<bool> DiscardAdHocSessionAsync(string userId, string planItemId, CancellationToken ct = default)
     {
-        var owner = Normalize(userId);
+        var owner = SignedIn(Normalize(userId));
         var item = Normalize(planItemId);
         if (owner is null || item is null || !item.StartsWith("adhoc-", StringComparison.Ordinal))
         {

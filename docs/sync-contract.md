@@ -122,13 +122,14 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `vocabulary.create` | `{ "id", "fields", "resourceIds" }` | makes the word when absent (the device's columns; `CreatedAt`/`UpdatedAt` default to `at`), then links it to each resource under `SyncIds.ResourceLink` |
 | `vocabulary.update` | `{ "id", "fields", "base" }` | merges field by field (below) |
 | `vocabulary.delete` | `{ "id" }` | hides the word (below); refused when the word was changed after `at` |
-| `vocabulary.merge` | `{ "keeperId", "mergedIds" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go |
+| `vocabulary.merge` | `{ "keeperId", "mergedIds" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go, and each copy is recorded in `SyncWordMerge` (copy, keeper). A refused merge (a word hidden or another learner's) sends back every word it names with their links, sentences, minimal pairs and pair answers, phrase parts, progress and answers |
 | `vocabulary.mark` | `{ "wordIds", "mark" }` (`known`, `practiceAgain`, `startOver`) | sets progress as the web does (`VocabularyProgressRepository.ApplyLearnerActionAsync`); Mark Known is refused in Practice-led |
 | `resource.create` | `{ "id", "fields", "words", "linkWordIds" }` | makes the resource, each new word (linked to it), and links the existing words |
 | `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay |
 | `resource.link`, `resource.unlink` | `{ "resourceId", "wordIds" }` | adds each pair once (under `SyncIds.ResourceLink`), or removes the pairs |
 | `phrase.setParts` | `{ "phraseWordId", "partWordIds" }` | replaces the phrase's parts that are the learner's words, as the web's phrase editor does (under `SyncIds.PhrasePart`) |
-| `history.add` | `{ "table", "id", "fields" }` | keeps a `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a Number Drill answer also moves the learner's mastery of its bucket (`NumberMasteryFold`), calculated here |
+| `history.add` | `{ "table", "id", "fields" }` | keeps a `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a word it names that was merged away (`SyncWordMerge`, followed to the last keeper) counts for the keeper; a Number Drill answer refolds the mastery of its bucket from every answer in it (`NumberMasteryFold`), calculated here |
+| `history.correct` | `{ "table", "id" }` | a Number Drill answer the learner overrode as correct after it was sent: sets `IsCorrect` and refolds the bucket once; refused for a missing answer or another learner's, nothing changes when it is already correct |
 | `profile.update` | `{ "id", "fields", "base" }` | the learner's own profile, merged field by field; only the fields a learner edits (not `Email`, `Id`, `CreatedAt`) |
 
 - **Field by field.** A field applies when the server's copy still holds the value the device last
@@ -140,7 +141,10 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 - **Hidden, not erased.** A deleted word or minimal pair stays on the server with its answers and
   progress (Captain, 2026-12-19), listed in `SyncHiddenRow`; a pull sends it as `row: null` and a full
   copy leaves it out. Deleting a word also removes its links to the learner's resources and its
-  phrase parts, and hides its minimal pairs. An edit, link or merge of a hidden row is refused.
+  phrase parts, and hides its minimal pairs. An edit, link or merge of a hidden row is refused;
+  a refused delete (the word was changed after it) sends back the word with its links and minimal
+  pairs. A minimal pair made again after its delete (a `CreatedAt` later than when it was hidden)
+  comes back with its answers.
 - **Smart resources are the server's.** A device never makes one (`IsSmartResource` and
   `SmartResourceType` are the server's), and an edit, delete, link or unlink of one is refused: the
   server chooses their words (Captain, 2026-12-19).
@@ -170,7 +174,8 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 
 - **Later edit wins.** An edit of a stored row applies when its time (the rule's column as sent, or
   the change's `at` when it does not name it) is the stored one's or later; otherwise it is refused
-  and the server's row comes back. PostgreSQL compares the times at the microsecond it keeps. Times
+  and the server's row comes back. A refused older edit still lowers the `KeepEarliest` columns
+  it sent (a lookup's first time). PostgreSQL compares the times at the microsecond it keeps. Times
   are the devices' clocks; the server's own writes use the server's.
 - **First creation wins.** A device's new plan or plan item has the ID every device makes for that
   learner, day (and item or language) (`SyncIds.DailyPlan`, `SyncIds.DailyPlanCompletion`;
@@ -271,12 +276,17 @@ learner's counter row only for the moment of its commit and two writers cannot d
 
 `20261219220000_AddSyncHiddenRowAndFieldTime` (PostgreSQL, no model change): the words and minimal
 pairs devices deleted (`SyncHiddenRow`), and when a device last set each field it merges field by
-field (`SyncFieldTime`).
+field (`SyncFieldTime`). `20261220000000_AddSyncWordMerge` (PostgreSQL, no model change): each word a
+merge removed and the word kept (`SyncWordMerge`), so a later answer to the copy reaches the keeper.
+
+On the device: a refused `vocabulary.mark` for a word the server holds no progress for removes the
+row the mark made there (and its stage change), unless an answer to the word is still queued; a pull
+that removes a word removes the progress and stage changes the device calculated for it offline
+(the server sends the rows its answers now count in).
 
 Not covered yet: the web, MAUI and the server's own services (plans, Sam) still show a word a device
 hid; a link one device removes comes back if another device that has not heard of it links the pair
-again; a refused `vocabulary.mark` for a word the server has no progress row for leaves the device's
-provisional Known in place until the word's next answer; the server does not yet refill smart
+again; the server does not yet refill smart
 resources when words change. A row deleted by the web or the API leaves no tombstone, so a device's full copy of
 it sent later makes it again; a device's own minutes on an item can be undercounted when a pull
 raised the item's minutes while its timer ran (the device sends only what passes the larger value);

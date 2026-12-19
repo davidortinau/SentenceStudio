@@ -191,6 +191,7 @@ public sealed class DeviceQuizAttemptCommitterTests
             : setup.Launch.FocusVocabularyIds.ToArray();
         var progress = new DeviceProgressService(setup.Databases,
             scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
+            scope.ServiceProvider.GetRequiredService<IUserScopeProvider>(),
             NullLogger<DeviceProgressService>.Instance);
         var efProgress = scope.ServiceProvider.GetRequiredService<IProgressService>();
         var resource = setup.Launch.ResourceIds.IsDefaultOrEmpty ? null : setup.Launch.ResourceIds[0];

@@ -28,6 +28,9 @@ public static class DeviceActivityTablesRegistration
         // One instance per drill: it keeps the drill's sessions in memory.
         services.RemoveAll<INumberSessionService>();
         services.AddScoped<INumberSessionService, DeviceNumberSessionService>();
+        // The EF build's Number Drill services; nothing on the device reaches them, and none may.
+        services.RemoveAll<NumberSessionService>();
+        services.RemoveAll<NumberContentSeeder>();
         services.RemoveAll<INativeStreamHistoryLog>();
         services.AddTransient<INativeStreamHistoryLog, DeviceStreamHistoryLog>();
 

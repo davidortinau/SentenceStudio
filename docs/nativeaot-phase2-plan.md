@@ -255,6 +255,31 @@ that the device build resolves every presenter and calls one method of each with
 `ApplicationDbContext` registered. Every new query has a test on a real SQLite file. The EF build's
 tests stay green, and Native, iOS and Android suites pass.
 
+### Batches A-D: merged (2026-12-19)
+
+Batches A-D merged into `nativeaot-data-phase0` with no conflicts, then:
+
+- One word-add path (`DeviceActivityVocabulary` delegates to `DeviceResourceStore`) and one lookup
+  writer (`DeviceVocabularyLookupRepository`); Choose My Own starts and discards its timer row on
+  the device (`DeviceProgressService.StartAdHocSessionAsync`, `DiscardAdHocSessionAsync`).
+- Server: `history.correct` for a Number Drill override after the answer was sent; answers to a
+  merged-away word count for the keeper (`SyncWordMerge`, migration `20261220000000`, **needs the
+  Captain's approval before production**); a minimal pair made again after its delete comes back;
+  an older lookup keeps its earlier first time; a refused delete or merge sends back what the
+  device's delete or merge changed.
+- Device: owner checks. `DeviceStoreAccess`, `DeviceProgressService` and `DeviceProfileReads` serve
+  only the signed-in learner. The EF build's `ExampleSentenceRepository`, `NumberContentSeeder`,
+  `NumberSessionService` and `VideoWatchingService` are no longer registered on the device build;
+  `DeviceActivityPresenterTests.Every_registered_service_resolves_without_an_application_db_context`
+  resolves every registration with the EF repositories set to throw.
+- The simulation found three more cases, fixed with tests (`DeviceRefusalTests`): a refused Mark
+  Known left a progress row only on the device; a refused merge into a word deleted elsewhere lost
+  the copy's link on the merging device; an offline answer to a word merged away elsewhere left
+  device-only progress and stage changes.
+
+Left: the Android skills screen still takes the concrete EF repository (Android registers EF
+stores as scoped, phase 4); conversations still have no write rule (below).
+
 ## The simulation test
 
 A new test project, `tests/SentenceStudio.Sync.Simulation.Tests`, run in CI with the existing
@@ -310,6 +335,12 @@ minutes, word edits, deletes and merges with check 5 (batch B), and plans with c
 seeds take about 40 seconds. Removing the device's write of pulled `NumberMasteryProgress` rows
 makes seed 3 fail with "learner1-device1 NumberMasteryProgress differs from the server", so the
 comparison catches a lost row.
+
+**Since the merge of batches A-D**, one run takes every batch's steps (`Steps.*.cs`): profile and
+skills, remembered words and lookups, diary and minimal pairs, and the library's creates, edits,
+deletes and merges, including edits and answers on words deleted or merged on another device. End
+checks 1-5, 7 and 8 run, with each batch's own checks (the lookup's earliest first time exactly).
+Still to come: skewed clocks, and plans with check 6.
 
 **Seeds.** CI runs 20 fixed seeds; a failure prints its seed and the step list, and a test
 parameter replays one seed. A nightly run tries 200 new seeds. Target: 20 seeds in under 3
