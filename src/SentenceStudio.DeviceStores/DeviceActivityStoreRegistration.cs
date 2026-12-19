@@ -17,6 +17,11 @@ public static class DeviceActivityStoreRegistration
     {
         services.RemoveAll<IDiaryEntryStore>();
         services.AddTransient<IDiaryEntryStore, DeviceDiaryStore>();
+        services.RemoveAll<IMinimalPairStore>();
+        services.RemoveAll<IMinimalPairSessionStore>();
+        services.AddTransient<DeviceMinimalPairStore>();
+        services.AddTransient<IMinimalPairStore>(sp => sp.GetRequiredService<DeviceMinimalPairStore>());
+        services.AddTransient<IMinimalPairSessionStore>(sp => sp.GetRequiredService<DeviceMinimalPairStore>());
         return services;
     }
 }

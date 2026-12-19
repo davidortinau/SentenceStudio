@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Device.History;
@@ -22,7 +23,7 @@ public sealed class DeviceMinimalPairStore(
     DeviceDatabases databases,
     IUserScopeProvider scope,
     DeviceHistoryWriter history,
-    ILogger<DeviceMinimalPairStore> logger) : INativeMinimalPairStore
+    ILogger<DeviceMinimalPairStore> logger) : INativeMinimalPairStore, IMinimalPairStore, IMinimalPairSessionStore
 {
     private readonly ActivityTableAccess _access = new(databases, scope, logger);
 
@@ -223,6 +224,34 @@ public sealed class DeviceMinimalPairStore(
             return true;
         }, cancellationToken).ConfigureAwait(false);
     }
+
+    // The shared pages' calls (IMinimalPairStore, IMinimalPairSessionStore): they pass the owner.
+    Task<MinimalPair?> IMinimalPairStore.CreatePairAsync(string userId, string wordAId, string wordBId,
+        string? contrastLabel) => CreatePairAsync(userId, wordAId, wordBId, contrastLabel, CancellationToken.None);
+
+    Task<List<MinimalPair>> IMinimalPairStore.GetUserPairsAsync(string userId) =>
+        ListPairsAsync(userId, CancellationToken.None);
+
+    async Task<MinimalPair?> IMinimalPairStore.GetPairByIdAsync(string userId, string pairId) =>
+        string.IsNullOrWhiteSpace(pairId)
+            ? null
+            : (await GetPairsAsync(userId, [pairId], CancellationToken.None).ConfigureAwait(false)).FirstOrDefault();
+
+    Task<bool> IMinimalPairStore.DeletePairAsync(string userId, string pairId) =>
+        DeletePairAsync(userId, pairId, CancellationToken.None);
+
+    async Task<MinimalPairSession?> IMinimalPairSessionStore.StartSessionAsync(string userId, string mode,
+        int? plannedTrialCount) =>
+        string.IsNullOrWhiteSpace(userId)
+            ? null
+            : await StartSessionAsync(userId, mode, plannedTrialCount, CancellationToken.None).ConfigureAwait(false);
+
+    Task<MinimalPairAttempt?> IMinimalPairSessionStore.RecordAttemptAsync(string userId, string sessionId,
+        string pairId, string promptWordId, string selectedWordId, bool isCorrect) =>
+        RecordAttemptAsync(userId, sessionId, pairId, promptWordId, selectedWordId, isCorrect, CancellationToken.None);
+
+    Task<bool> IMinimalPairSessionStore.EndSessionAsync(string userId, string sessionId) =>
+        EndSessionAsync(userId, sessionId, CancellationToken.None);
 
     private static bool InPair(MinimalPair pair, string wordId) =>
         pair.VocabularyWordAId == wordId || pair.VocabularyWordBId == wordId;

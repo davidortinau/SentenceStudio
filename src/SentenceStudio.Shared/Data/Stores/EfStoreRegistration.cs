@@ -29,6 +29,11 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<StreamHistoryRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IDiaryEntryStore),
             sp => sp.GetRequiredService<DiaryEntryRepository>(), lifetime));
+        // The minimal pair repositories are scoped wherever a host registers them.
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IMinimalPairStore),
+            sp => sp.GetRequiredService<SentenceStudio.Repositories.MinimalPairRepository>(), ServiceLifetime.Scoped));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IMinimalPairSessionStore),
+            sp => sp.GetRequiredService<SentenceStudio.Repositories.MinimalPairSessionRepository>(), ServiceLifetime.Scoped));
         return services;
     }
 }

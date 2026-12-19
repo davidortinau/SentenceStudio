@@ -115,7 +115,7 @@ else
 }
 
 @code {
-    [Inject] private MinimalPairRepository PairRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IMinimalPairStore PairRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
