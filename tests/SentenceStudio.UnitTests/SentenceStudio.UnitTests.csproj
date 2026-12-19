@@ -40,7 +40,6 @@
     <!-- <ProjectReference Include="..\..\src\SentenceStudio\SentenceStudio.csproj" /> -->
     <ProjectReference Include="..\..\src\SentenceStudio.Application\SentenceStudio.Application.csproj" />
     <ProjectReference Include="..\..\src\SentenceStudio.Shared\SentenceStudio.Shared.csproj" />
-    <ProjectReference Include="..\..\src\SentenceStudio.DeviceData\SentenceStudio.DeviceData.csproj" />
     <ProjectReference Include="..\..\src\SentenceStudio.Sharing\SentenceStudio.Sharing.csproj" />
     <ProjectReference Include="..\..\src\SentenceStudio.Workers\SentenceStudio.Workers.csproj" />
   </ItemGroup>
