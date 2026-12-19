@@ -361,9 +361,14 @@ public class SmartResourceService
     /// writes, so a refresh that throws may already have stored one: a caller that tracks what
     /// waits for sync learns of it here, not from the result it never gets.
     /// </param>
+    /// <param name="excludedWordIds">
+    /// Words the list must not hold whatever the rule picks: the server passes the words a device
+    /// deleted (kept, hidden, for their history), which the repositories' queries cannot see.
+    /// </param>
     /// <returns>Whether a link was written: false for a list that already held the right words.</returns>
     public async Task<bool> RefreshSmartResourceAsync(
-        string resourceId, string userId = "", Action? linksWritten = null)
+        string resourceId, string userId = "", Action? linksWritten = null,
+        IReadOnlySet<string>? excludedWordIds = null)
     {
         try
         {
@@ -396,6 +401,8 @@ public class SmartResourceService
             // would upload the whole list again each time; a list that has not changed writes
             // nothing.
             var wanted = vocabularyWordIds.ToHashSet(StringComparer.Ordinal);
+            if (excludedWordIds is { Count: > 0 })
+                wanted.ExceptWith(excludedWordIds);
             var existingWords = await _resourceRepo.GetVocabularyWordsByResourceAsync(resourceId, userId);
             var existingWordIds = existingWords.Select(w => w.Id).ToHashSet(StringComparer.Ordinal);
 
@@ -439,7 +446,9 @@ public class SmartResourceService
     /// <see cref="UserProfileRepository.EnsureSmartResourcesAsync"/> create them.
     /// </summary>
     /// <returns>How many lists had a link written.</returns>
-    public async Task<int> RefreshAllSmartResourcesAsync(string userId = "", Action? linksWritten = null)
+    /// <param name="excludedWordIds">See <see cref="RefreshSmartResourceAsync"/>.</param>
+    public async Task<int> RefreshAllSmartResourcesAsync(string userId = "", Action? linksWritten = null,
+        IReadOnlySet<string>? excludedWordIds = null)
     {
         _logger.LogInformation("Refreshing all smart resources");
 
@@ -450,7 +459,7 @@ public class SmartResourceService
             var changed = 0;
             foreach (var resource in smartResources)
             {
-                if (await RefreshSmartResourceAsync(resource.Id, userId, linksWritten))
+                if (await RefreshSmartResourceAsync(resource.Id, userId, linksWritten, excludedWordIds))
                 {
                     changed++;
                 }
