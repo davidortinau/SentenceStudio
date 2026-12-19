@@ -8,6 +8,7 @@ using SentenceStudio.Contracts.Sync;
 using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Adapters;
+using SentenceStudio.Native.Device.Progress;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
@@ -141,38 +142,9 @@ public sealed class DeviceQuizAttemptCommitter(
             var approved = await RequireApprovedPendingAsync(connection, transaction, userId, launchContextKey,
                 turnId, stored, frozenAttempt, cancellationToken).ConfigureAwait(false);
 
-            var mode = await DeviceQuizRows.LearningModeAsync(connection, transaction, userId, cancellationToken)
-                .ConfigureAwait(false);
-            var storedProgress = await DeviceQuizRows.FindProgressAsync(connection, transaction, userId,
-                frozenAttempt.VocabularyWordId, cancellationToken).ConfigureAwait(false);
-            // EF reads the stage before the save from the stored row (StageChanges.cs).
-            var stageBefore = DeviceQuizRows.StageOf(mode, storedProgress);
-            var progress = storedProgress
-                ?? VocabularyProgressService.CreateNewProgress(userId, frozenAttempt.VocabularyWordId, DateTime.UtcNow);
-            VocabularyProgressService.ApplyAttemptScoring(progress, frozenAttempt, DateTime.UtcNow, mode);
-            // VocabularyProgressRepository.SaveAsync also refreshes UpdatedAt.
-            progress.UpdatedAt = DateTime.UtcNow;
             RequireOwner(userId, cancellationToken);
-            await DeviceQuizRows.SaveProgressAsync(connection, transaction, progress, storedProgress is not null,
-                cancellationToken).ConfigureAwait(false);
-            await DeviceQuizRows.RecordStageChangeAsync(connection, transaction, stageBefore, progress, mode,
-                DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
-
-            await RecordDirectConstituentExposuresAsync(connection, transaction, userId, approved.Word,
-                frozenAttempt, mode, cancellationToken).ConfigureAwait(false);
-            var context = VocabularyProgressService.CreateLearningContext(progress.Id, frozenAttempt, DateTime.UtcNow);
-            // Match the source repository's new-context timestamp treatment.
-            context.UpdatedAt = DateTime.UtcNow;
-            context.CreatedAt = DateTime.UtcNow;
-            await DeviceQuizRows.InsertContextAsync(connection, transaction, context, cancellationToken)
-                .ConfigureAwait(false);
-            // The answer is history: the server scores it again from this.
-            await DeviceOutbox.EnqueueAttemptAsync(connection, transaction, userId, new SyncVocabularyAttempt(
-                context.Id, frozenAttempt.VocabularyWordId, frozenAttempt.Activity, frozenAttempt.InputMode,
-                frozenAttempt.WasCorrect, frozenAttempt.DifficultyWeight, frozenAttempt.ContextType,
-                frozenAttempt.LearningResourceId, frozenAttempt.UserInput, frozenAttempt.ExpectedAnswer,
-                frozenAttempt.ResponseTimeMs, frozenAttempt.UserConfidence, frozenAttempt.PenaltyOverride,
-                context.LearnedAt), cancellationToken).ConfigureAwait(false);
+            var (progress, context) = await DeviceAnswerScoring.RecordAsync(connection, transaction, userId,
+                frozenAttempt, approved.Word.LexicalUnitType, cancellationToken).ConfigureAwait(false);
 
             var nowUtc = DateTime.UtcNow;
             var journal = new Receipts.StoredAttemptReceipt
@@ -475,47 +447,6 @@ public sealed class DeviceQuizAttemptCommitter(
             throw new InvalidOperationException(
                 "Quiz pending answer does not match the persisted word and direction.");
         return word;
-    }
-
-    /// <summary>
-    /// The phrase's parts get a passive exposure, as the EF adapter's
-    /// RecordDirectConstituentExposuresAsync. The server does not apply these yet, so the device
-    /// writes them as its own calculated rows (provisional, not queued).
-    /// </summary>
-    private static async Task RecordDirectConstituentExposuresAsync(
-        SqliteConnection connection, SqliteTransaction transaction, string userId, QuizWord word,
-        VocabularyAttempt attempt, LearningMode mode, CancellationToken cancellationToken)
-    {
-        var activity = VocabularyProgressService.CreateConstituentCascadeActivity(word.LexicalUnitType, attempt);
-        if (activity is null)
-            return;
-        // Only parts recorded to the learner (the one ownership rule).
-        var constituentIds = await connection.QueryAsync(transaction,
-            """
-            SELECT pc."ConstituentWordId" AS "Id" FROM "PhraseConstituent" pc
-            WHERE pc."PhraseWordId" = @phrase AND pc."ConstituentWordId" IS NOT NULL
-              AND pc."ConstituentWordId" IN (SELECT "Id" FROM "VocabularyWord" WHERE "UserProfileId" = @owner)
-            """, r => r.Str("Id"), cancellationToken, ("@phrase", word.Id), ("@owner", userId)).ConfigureAwait(false);
-        foreach (var constituentId in constituentIds)
-        {
-            var stored = await DeviceQuizRows.FindProgressAsync(connection, transaction, userId, constituentId,
-                cancellationToken).ConfigureAwait(false);
-            var stageBefore = DeviceQuizRows.StageOf(mode, stored);
-            var child = stored ?? VocabularyProgressService.CreateNewProgress(userId, constituentId, DateTime.UtcNow);
-            var exposedAt = DateTime.UtcNow;
-            var context = VocabularyProgressService.CreatePassiveExposureContext(child.Id, activity, exposedAt);
-            context.CreatedAt = exposedAt;
-            context.UpdatedAt = exposedAt;
-            VocabularyProgressService.ApplyPassiveExposure(child, exposedAt);
-            await DeviceQuizRows.SaveProgressAsync(connection, transaction, child, stored is not null,
-                cancellationToken).ConfigureAwait(false);
-            await DeviceQuizRows.RecordStageChangeAsync(connection, transaction, stageBefore, child, mode, exposedAt,
-                cancellationToken).ConfigureAwait(false);
-            await DeviceQuizRows.InsertContextAsync(connection, transaction, context, cancellationToken)
-                .ConfigureAwait(false);
-            await DeviceQuizRows.MarkProvisionalAsync(connection, transaction, "VocabularyLearningContext",
-                context.Id, cancellationToken).ConfigureAwait(false);
-        }
     }
 
     /// <summary>PlanLanguage.PlanOfItem: the owner's plan for the day in the item's language, newest first.</summary>

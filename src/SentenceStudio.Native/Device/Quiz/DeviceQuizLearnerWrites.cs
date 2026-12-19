@@ -58,38 +58,9 @@ public sealed class DeviceQuizLearnerWrites(
         if (!IsOwner(owner, nameof(MarkKnownAsync)) || string.IsNullOrWhiteSpace(wordId))
             return VocabularyMarkResult.Refused("Vocabulary_MarkRefusedNotYours");
         var database = await databases.ForOwnerAsync(owner, cancellationToken).ConfigureAwait(false);
-        return await database.WriteAsync(async (connection, transaction) =>
-        {
-            var mode = await DeviceQuizRows.LearningModeAsync(connection, transaction, owner, cancellationToken)
-                .ConfigureAwait(false);
-            if (mode != LearningMode.LearnerLed)
-            {
-                logger.LogWarning("Mark Known refused: the learner is in Practice-led, where marks are not read.");
-                return VocabularyMarkResult.Refused("Vocabulary_MarkKnownPracticeLed");
-            }
-            if (!await connection.ExistsAsync(transaction,
-                    "SELECT 1 FROM \"VocabularyWord\" WHERE \"Id\" = @word AND \"UserProfileId\" = @owner",
-                    cancellationToken, ("@word", wordId), ("@owner", owner)).ConfigureAwait(false))
-                return VocabularyMarkResult.Refused("Vocabulary_MarkRefusedNotYours");
-
-            var now = DateTime.UtcNow;
-            var stored = await DeviceQuizRows.FindProgressAsync(connection, transaction, owner, wordId, cancellationToken)
-                .ConfigureAwait(false);
-            var stageBefore = DeviceQuizRows.StageOf(mode, stored);
-            var marked = stored ?? new VocabularyProgress
-            {
-                VocabularyWordId = wordId, UserId = owner, FirstSeenAt = now, LastPracticedAt = now,
-                CreatedAt = now, UpdatedAt = now, ReviewInterval = 1, EaseFactor = 2.5f,
-            };
-            VocabularyKnownMarks.MarkKnown(marked, now);
-            await DeviceQuizRows.SaveProgressAsync(connection, transaction, marked, exists: stored is not null,
-                cancellationToken).ConfigureAwait(false);
-            await DeviceQuizRows.RecordStageChangeAsync(connection, transaction, stageBefore, marked, mode, now,
-                cancellationToken).ConfigureAwait(false);
-            await DeviceOutbox.EnqueueVocabularyMarkAsync(connection, transaction, owner, wordId,
-                SyncVocabularyMarks.Known, now, cancellationToken).ConfigureAwait(false);
-            return new VocabularyMarkResult(1);
-        }, cancellationToken).ConfigureAwait(false);
+        return await database.WriteAsync((connection, transaction) => Progress.DeviceLearnerMarks.ApplyAsync(
+            connection, transaction, owner, [wordId], VocabularyLearnerAction.MarkKnown, logger, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<VocabularyProgress?> GetProgressAsync(string wordId, string owner) =>
