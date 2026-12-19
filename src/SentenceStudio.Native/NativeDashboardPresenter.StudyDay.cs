@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
@@ -20,24 +19,20 @@ public sealed partial class NativeDashboardPresenter
     // Read with the rest of a load. A failure leaves the header's day counts and the Recent
     // list out; the rest of the screen still shows.
     private async Task LoadStudyDayAsync(
-        ApplicationDbContext db, string owner, DateTime dayStartUtc, CancellationToken cancellationToken)
+        NativePlanLease lease, string owner, CancellationToken cancellationToken)
     {
         if (!ShowsBothFocuses)
             return;
         try
         {
             // The target language's words only, like every other count (TargetLanguageScope).
-            var words = db.VocabularyWords.InLanguage(await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken));
-            var changes = await db.VocabularyStageChanges.AsNoTracking()
-                .Where(change => change.UserProfileId == owner && change.ChangedAt >= dayStartUtc
-                    && words.Any(word => word.Id == change.VocabularyWordId && word.UserProfileId == owner))
-                .Select(change => new { change.VocabularyWordId, change.FromStage, change.ToStage, change.ChangedAt })
-                .ToListAsync(cancellationToken);
+            var changes = await queries.GetStageChangesSinceAsync(
+                new NativeStudyScope(lease), owner, lease.DayStartUtc, cancellationToken);
             // The owner may have changed while this read: another owner's counts are never kept.
             if (!TryCurrentUser(out var current) || current != owner)
                 return;
             _studyToday = Today(changes.Select(change =>
-                (change.VocabularyWordId, change.FromStage, change.ToStage, change.ChangedAt)));
+                (change.WordId, change.From, change.To, change.At)));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -52,11 +47,8 @@ public sealed partial class NativeDashboardPresenter
         {
             var language = _targetLanguage ?? string.Empty;
             // More than are shown: the current choice is left out of the list.
-            var rows = await db.SelfStudyRecents.AsNoTracking()
-                .Where(row => row.UserProfileId == owner && row.Language == language)
-                .OrderByDescending(row => row.LastStudiedAt)
-                .Take(RecentShown + 1)
-                .ToListAsync(cancellationToken);
+            var rows = await queries.GetRecentSelfStudyAsync(
+                new NativeStudyScope(lease), owner, language, RecentShown + 1, cancellationToken);
             if (!TryCurrentUser(out var current) || current != owner)
                 return;
             _recentSelfStudy = [.. rows.Select(row => new NativeSelfStudyRecent(
@@ -110,37 +102,15 @@ public sealed partial class NativeDashboardPresenter
         try
         {
             using var lease = plans.ForOwner(owner);
-            var db = lease.Database;
-            var language = await db.UserProfiles.AsNoTracking()
-                .Where(profile => profile.Id == owner)
-                .Select(profile => profile.TargetLanguage)
-                .SingleOrDefaultAsync(cancellationToken);
+            var language = (await queries.GetStudyProfileAsync(new NativeStudyScope(lease), owner, cancellationToken))?.TargetLanguage;
             if (string.IsNullOrWhiteSpace(language) || !TryCurrentUser(out var current) || current != owner)
                 return;
             var id = SyncIds.SelfStudyRecent(owner, language, resources, selection.SkillId);
             var stored = SyncIds.SelfStudyResourceIds(resources);
             var skill = string.IsNullOrWhiteSpace(selection.SkillId) ? null : selection.SkillId.Trim();
             var now = DateTime.UtcNow;
-            var row = await db.SelfStudyRecents.SingleOrDefaultAsync(
-                recent => recent.Id == id && recent.UserProfileId == owner, cancellationToken);
-            if (row is null)
-            {
-                db.SelfStudyRecents.Add(new SelfStudyRecent
-                {
-                    Id = id,
-                    UserProfileId = owner,
-                    Language = language.Trim(),
-                    ResourceIds = stored,
-                    SkillId = skill,
-                    LastStudiedAt = now,
-                    CreatedAt = now,
-                });
-            }
-            else
-            {
-                row.LastStudiedAt = now;
-            }
-            await db.SaveChangesAsync(cancellationToken);
+            await queries.RecordSelfStudyAsync(
+                new NativeStudyScope(lease), owner, id, language.Trim(), stored, skill, now, cancellationToken);
             if (!TryCurrentUser(out current) || current != owner || _stateOwner != owner
                 || !string.Equals(language.Trim(), _targetLanguage?.Trim(), StringComparison.Ordinal))
                 return;

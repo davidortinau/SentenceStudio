@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
@@ -25,14 +24,11 @@ public sealed partial class NativeDashboardPresenter
 
         string? target;
         using (var lease = plans.ForOwner(owner))
-            target = await lease.Database.UserProfiles.AsNoTracking()
-                .Where(profile => profile.Id == owner)
-                .Select(profile => profile.TargetLanguage)
-                .SingleOrDefaultAsync(cancellationToken);
+            target = (await queries.GetStudyProfileAsync(new NativeStudyScope(lease), owner, cancellationToken))?.TargetLanguage;
         if (string.IsNullOrWhiteSpace(target))
             return false;
 
-        var owned = await skills.ListAsync(owner);
+        var owned = await skills.ListInTargetLanguageAsync(owner, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (!TryCurrentUser(out var current) || current != owner)
             return false;
@@ -41,12 +37,12 @@ public sealed partial class NativeDashboardPresenter
         if (owned.Any(skill => TargetLanguageScope.IsSkillIn(skill, target)))
             return true;
 
-        var saved = await skills.SaveAsync(new SkillProfile
+        var saved = await queries.SaveStarterSkillAsync(new SkillProfile
         {
             Title = $"{target} Basics",
             Description = $"Foundational {target} vocabulary and grammar",
             Language = target
-        }, owner, triggerSync: false);
+        }, owner, cancellationToken);
         if (string.IsNullOrWhiteSpace(saved))
         {
             logger.LogWarning("Native starter skill profile could not be saved.");

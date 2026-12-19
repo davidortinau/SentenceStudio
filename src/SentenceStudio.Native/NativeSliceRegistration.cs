@@ -119,6 +119,7 @@ public static class NativeSliceRegistration
                 : new UnavailableNativeProfileRemoteStore());
         services.TryAddSingleton<INativeOnboardingNames, NativeOnboardingNames>();
         services.AddTransient<NativeAuthPresenter>();
+        services.AddEfNativeStudyQueries();
         services.AddTransient<NativeDashboardPresenter>();
         services.AddTransient<NativeQuizPresenter>();
         services.TryAddSingleton<INativeResourceStore, NativeResourceStore>();
