@@ -438,6 +438,8 @@ SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(builder.Services, Ser
 builder.Services.AddSingleton<VocabularyLearningContextRepository>();
 builder.Services.AddSingleton<VocabularyProgressService>();
 builder.Services.AddSingleton<VocabularyClassificationBackfillService>();
+// The repairs devices on sync v2 no longer run themselves (docs/sync-contract.md, "Server repairs").
+builder.Services.AddSingleton<SentenceStudio.Api.Sync.V2.DeviceSyncRepairs>();
 builder.Services.AddSingleton<IVocabularyProgressService>(provider =>
     provider.GetRequiredService<VocabularyProgressService>());
 builder.Services.AddSingleton<ActivitySessionService>();
@@ -591,6 +593,11 @@ if (!skipDatabaseInitialization)
         assertSession();
         await backfillService.BackfillPhraseConstituentsAsync(db, assertSession, startupToken);
         assertSession();
+        // MAUI devices run this at their startup; the server runs it so devices on sync v2, which
+        // run no repairs, receive the moved schedules through their pull.
+        var knownMoved = await SentenceStudio.Services.Spaced.KnownScheduleRepair.ApplyAsync(db, startupToken);
+        assertSession();
+        app.Logger.LogInformation("Known words moved to a 60-day review: {Count}", knownMoved);
         var wordOwnership = await VocabularyWordOwnership.BackfillAsync(
             db, assertSession, startupToken);
         assertSession();

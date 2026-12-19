@@ -36,10 +36,10 @@ public static partial class DeviceSyncEndpoints
             .RequireAuthorization();
         app.MapPost("/api/sync/v2/push", async (SyncPushRequest request, ClaimsPrincipal user,
                 ApplicationDbContext db, ILoggerFactory loggers, LearningResourceRepository resources,
-                CancellationToken cancellationToken) =>
+                DeviceSyncRepairs repairs, CancellationToken cancellationToken) =>
                 Owner(user) is { } owner
                     ? Results.Ok(await PushAsync(db, owner, request,
-                        loggers.CreateLogger("DeviceSync"), cancellationToken, resources))
+                        loggers.CreateLogger("DeviceSync"), cancellationToken, resources, repairs))
                     : Results.Unauthorized())
             .RequireAuthorization();
         return app;
@@ -219,14 +219,19 @@ public static partial class DeviceSyncEndpoints
     private sealed record Refusal(string Reason, bool KeepWrites = false);
 
     /// <param name="resources">Runs <c>vocabulary.merge</c> (the web's merge); without it a merge is refused.</param>
+    /// <param name="repairs">
+    /// The server's repairs after the push's changes are applied (<see cref="DeviceSyncRepairs"/>);
+    /// without it none run.
+    /// </param>
     internal static async Task<SyncPushResponse> PushAsync(ApplicationDbContext db, string owner,
         SyncPushRequest request, ILogger logger, CancellationToken cancellationToken,
-        LearningResourceRepository? resources = null)
+        LearningResourceRepository? resources = null, DeviceSyncRepairs? repairs = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         if (string.IsNullOrWhiteSpace(request.DeviceId))
             throw new BadHttpRequestException("A push names the device it comes from.");
         var results = new List<SyncPushResult>(request.Changes.Count);
+        var touched = new DeviceSyncRepairs.Touched();
         foreach (var change in request.Changes)
         {
             if (string.IsNullOrWhiteSpace(change.ChangeId) || change.ChangeId.Length > 100)
@@ -245,8 +250,14 @@ public static partial class DeviceSyncEndpoints
                 else if (TryReadRowsTargets(change) is { Count: > 0 } targets)
                     result = result with { Rows = await CurrentRowsAsync(db, owner, targets, cancellationToken) };
             }
+            else if (result.Status == SyncPushStatus.Applied)
+            {
+                touched.Add(change);
+            }
             results.Add(result);
         }
+        if (repairs is not null)
+            await repairs.RunAsync(db, owner, touched, cancellationToken);
         return new SyncPushResponse(results);
     }
 
