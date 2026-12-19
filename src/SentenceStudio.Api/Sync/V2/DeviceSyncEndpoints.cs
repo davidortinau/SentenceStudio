@@ -101,9 +101,10 @@ public static class DeviceSyncEndpoints
         while (tableIndex < DeviceSyncTables.All.Count && rows.Count < limit)
         {
             var table = DeviceSyncTables.All[tableIndex];
+            var json = await RowJsonAsync(connection, table.Name, cancellationToken);
             await using var select = new NpgsqlCommand(
                 $"""
-                SELECT t."Id", to_jsonb(t)::text FROM "{table.Name}" t
+                SELECT t."Id", {json}::text FROM "{table.Name}" t
                 WHERE {table.OwnerCondition} AND t."Id" > @last
                 ORDER BY t."Id" LIMIT @limit
                 """, connection);
@@ -154,9 +155,10 @@ public static class DeviceSyncEndpoints
         {
             if (DeviceSyncTables.Find(group.Key) is not { } table)
                 continue;
+            var json = await RowJsonAsync(connection, table.Name, cancellationToken);
             await using var select = new NpgsqlCommand(
                 $"""
-                SELECT t."Id", to_jsonb(t)::text FROM "{table.Name}" t
+                SELECT t."Id", {json}::text FROM "{table.Name}" t
                 WHERE t."Id" = ANY(@ids) AND {table.OwnerCondition}
                 """, connection);
             select.Parameters.AddWithValue("ids", group.Select(change => change.Id).ToArray());
@@ -195,7 +197,14 @@ public static class DeviceSyncEndpoints
             || !int.TryParse(parts[2], CultureInfo.InvariantCulture, out var tableIndex)
             || tableIndex < 0 || tableIndex > DeviceSyncTables.All.Count)
             throw new BadHttpRequestException("The pull cursor is not one this server gave.");
-        return (position, tableIndex, System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts[3])));
+        try
+        {
+            return (position, tableIndex, System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts[3])));
+        }
+        catch (FormatException)
+        {
+            throw new BadHttpRequestException("The pull cursor is not one this server gave.");
+        }
     }
 
     // Push
@@ -215,10 +224,47 @@ public static class DeviceSyncEndpoints
                     "A change needs an ID of at most 100 characters."));
                 continue;
             }
-            results.Add(await ApplyOneAsync(db, owner, request.DeviceId, change, logger, cancellationToken));
+            var result = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, cancellationToken);
             db.ChangeTracker.Clear();
+            if (result.Status == SyncPushStatus.Refused && change.Kind == SyncChangeKinds.RowUpsert
+                && TryReadUpsertTarget(change.Data) is { } target)
+                result = result with { Current = await CurrentRowAsync(db, owner, target.Table, target.Id, cancellationToken) };
+            results.Add(result);
         }
         return new SyncPushResponse(results);
+    }
+
+    private static (DeviceSyncTables.Table Table, string Id)? TryReadUpsertTarget(JsonElement data)
+    {
+        try
+        {
+            return data.Deserialize<SyncRowUpsert>(Json) is { Id: { Length: > 0 } id } upsert
+                && DeviceSyncTables.Find(upsert.Table) is { } table
+                ? (table, id) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The owner's row as a pull would send it; a null row when the server has none for them.</summary>
+    private static async Task<SyncPulledRow> CurrentRowAsync(ApplicationDbContext db, string owner,
+        DeviceSyncTables.Table table, string id, CancellationToken cancellationToken)
+    {
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+            await connection.OpenAsync(cancellationToken);
+        var json = await RowJsonAsync(connection, table.Name, cancellationToken);
+        await using var select = new NpgsqlCommand(
+            $"""
+            SELECT {json}::text FROM "{table.Name}" t
+            WHERE t."Id" = @id AND {table.OwnerCondition}
+            """, connection);
+        select.Parameters.AddWithValue("id", id);
+        select.Parameters.AddWithValue("owner", owner);
+        return new SyncPulledRow(table.Name, id,
+            await select.ExecuteScalarAsync(cancellationToken) is string row ? Parse(row) : null);
     }
 
     private static async Task<SyncPushResult> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
@@ -261,13 +307,12 @@ public static class DeviceSyncEndpoints
             {
                 refusal = $"The change's data could not be read: {ex.Message}";
             }
-            catch (PostgresException ex) when (ex.SqlState.StartsWith("22", StringComparison.Ordinal)
-                || ex.SqlState.StartsWith("23", StringComparison.Ordinal))
+            catch (Exception ex) when (DataRefusal(ex) is { } data)
             {
                 // Data or integrity errors (a value of the wrong kind, a second plan for the same
                 // day): this change can never apply. Server errors of any other kind are not
                 // caught, so the device keeps the change and tries again.
-                refusal = $"The server's data refuses it ({ex.SqlState}): {ex.MessageText}";
+                refusal = $"The server's data refuses it ({data.SqlState}): {data.MessageText}";
             }
 
             if (refusal is not null)
@@ -280,6 +325,12 @@ public static class DeviceSyncEndpoints
             return new SyncPushResult(change.ChangeId, SyncPushStatus.Applied);
         });
     }
+
+    private static PostgresException? DataRefusal(Exception ex) =>
+        (ex as PostgresException ?? ex.InnerException as PostgresException) is { } postgres
+        && (postgres.SqlState.StartsWith("22", StringComparison.Ordinal)
+            || postgres.SqlState.StartsWith("23", StringComparison.Ordinal))
+            ? postgres : null;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -350,14 +401,16 @@ public static class DeviceSyncEndpoints
         if (string.IsNullOrWhiteSpace(upsert.Id) || upsert.Fields.ValueKind != JsonValueKind.Object)
             return "A row change needs the row's ID and its fields.";
 
+        bool exists;
         await using (var stored = new NpgsqlCommand(
             $"SELECT t.\"{ownerColumn}\" FROM \"{table.Name}\" t WHERE t.\"Id\" = @id FOR UPDATE",
             connection, transaction))
         {
             stored.Parameters.AddWithValue("id", upsert.Id);
-            if (await stored.ExecuteScalarAsync(cancellationToken) is string storedOwner
-                && !string.Equals(storedOwner, owner, StringComparison.Ordinal))
+            var storedOwner = await stored.ExecuteScalarAsync(cancellationToken);
+            if (storedOwner is string text && !string.Equals(text, owner, StringComparison.Ordinal))
                 return "The row is another learner's.";
+            exists = storedOwner is not null;
         }
 
         var types = await ColumnTypesAsync(connection, transaction, table.Name, cancellationToken);
@@ -383,11 +436,24 @@ public static class DeviceSyncEndpoints
             values.Add(Parameter($"p{values.Count}", type, field.Value));
         }
 
-        var columns = string.Join(", ", names.Select(name => $"\"{name}\""));
-        var parameters = string.Join(", ", values.Select(value => "@" + value.ParameterName));
-        var updates = names.Skip(2).Select(name => $"\"{name}\" = excluded.\"{name}\"").ToList();
-        var sql = $"INSERT INTO \"{table.Name}\" ({columns}) VALUES ({parameters}) ON CONFLICT (\"Id\") "
-            + (updates.Count == 0 ? "DO NOTHING" : "DO UPDATE SET " + string.Join(", ", updates));
+        // A stored row (locked above) is updated in the named fields only. INSERT .. ON CONFLICT would
+        // not do: PostgreSQL checks NOT NULL on the proposed new row before it finds the conflict, so
+        // a change that names some fields of a stored row would be refused.
+        string sql;
+        if (exists)
+        {
+            if (names.Count == 2)
+                return null;
+            var sets = names.Select((name, index) => (name, index)).Skip(2)
+                .Select(column => $"\"{column.name}\" = @{values[column.index].ParameterName}");
+            sql = $"UPDATE \"{table.Name}\" SET {string.Join(", ", sets)} WHERE \"Id\" = @p0 AND \"{ownerColumn}\" = @p1";
+        }
+        else
+        {
+            var columns = string.Join(", ", names.Select(name => $"\"{name}\""));
+            var parameters = string.Join(", ", values.Select(value => "@" + value.ParameterName));
+            sql = $"INSERT INTO \"{table.Name}\" ({columns}) VALUES ({parameters})";
+        }
         await using var write = new NpgsqlCommand(sql, connection, transaction);
         write.Parameters.AddRange(values.ToArray());
         await write.ExecuteNonQueryAsync(cancellationToken);
@@ -396,8 +462,24 @@ public static class DeviceSyncEndpoints
 
     private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> Columns = new();
 
+    /// <summary>
+    /// A row as JSON. A <c>date</c> column is sent as a midnight time: the models hold those days as
+    /// times (<c>DailyPlan.Date</c>), so every client stores and compares them as times
+    /// (docs/sync-contract.md).
+    /// </summary>
+    private static async Task<string> RowJsonAsync(NpgsqlConnection connection, string table,
+        CancellationToken cancellationToken)
+    {
+        var dates = (await ColumnTypesAsync(connection, null, table, cancellationToken))
+            .Where(column => column.Value == "date")
+            .Select(column => $"'{column.Key}', t.\"{column.Key}\"::timestamp")
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        return dates.Count == 0 ? "to_jsonb(t)" : $"(to_jsonb(t) || jsonb_build_object({string.Join(", ", dates)}))";
+    }
+
     private static async Task<IReadOnlyDictionary<string, string>> ColumnTypesAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, string table, CancellationToken cancellationToken)
+        NpgsqlTransaction? transaction, string table, CancellationToken cancellationToken)
     {
         if (Columns.TryGetValue(table, out var known))
             return known;
@@ -416,6 +498,19 @@ public static class DeviceSyncEndpoints
 
     /// <summary>A JSON value as a parameter of the column's PostgreSQL type.</summary>
     private static NpgsqlParameter Parameter(string name, string type, JsonElement value)
+    {
+        try
+        {
+            return ParameterCore(name, type, value);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException or ArgumentException)
+        {
+            // A value of the wrong kind can never be written: the change is refused, not retried.
+            throw new JsonException($"A value for a {type} column is not one: {ex.Message}", ex);
+        }
+    }
+
+    private static NpgsqlParameter ParameterCore(string name, string type, JsonElement value)
     {
         if (value.ValueKind == JsonValueKind.Null)
             return new NpgsqlParameter(name, DBNull.Value);

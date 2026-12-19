@@ -92,6 +92,80 @@ public sealed class DeviceSyncPostgresTests
         (await check.VocabularyLearningContexts.CountAsync(c => c.VocabularyProgressId == progress.Id)).Should().Be(1);
     }
 
+    [ApplicationOperationPostgresFact]
+    public async Task A_plan_day_arrives_as_a_midnight_time_like_every_other_time()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_dates");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var plan = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext())
+        {
+            db.DailyPlans.Add(new DailyPlan { Id = plan, UserProfileId = a, Date = new DateTime(2026, 12, 19), CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+
+        var pulled = await PullAllAsync(harness, a, 0);
+
+        pulled.Rows.Single(row => row.Id == plan).Row!.Value.GetProperty("Date").GetString()
+            .Should().Be("2026-12-19T00:00:00");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_refused_row_change_brings_back_the_servers_copy_and_a_bad_value_is_refused_not_failed()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_refusal");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var kept = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext())
+        {
+            db.DailyPlans.Add(new DailyPlan { Id = kept, UserProfileId = a, Date = new DateTime(2026, 12, 19), CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+        var second = Guid.NewGuid().ToString();
+
+        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            // A second plan for a day that has one: the server has no row with this ID.
+            Upsert("c1", "DailyPlan", second, new { Date = "2026-12-19 00:00:00.0000000", CreatedAt = Monday, UpdatedAt = Monday }),
+            // A value of the wrong kind for an existing row: refused, and the server's row comes back.
+            Upsert("c2", "DailyPlan", kept, new { CreatedAt = "not a time" }),
+        ]));
+
+        response.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Refused, SyncPushStatus.Refused);
+        response.Results[0].Current.Should().BeEquivalentTo(new SyncPulledRow("DailyPlan", second, null));
+        response.Results[1].Current!.Row!.Value.GetProperty("Id").GetString().Should().Be(kept);
+        response.Results[1].Current!.Row!.Value.GetProperty("Date").GetString().Should().Be("2026-12-19T00:00:00");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_change_naming_some_fields_of_a_stored_row_sets_only_those()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_partial");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var session = "as:" + Guid.NewGuid().ToString("N");
+
+        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            Upsert("c1", "ActivitySession", session, new
+            {
+                UserId = a, ActivityType = "VocabularyReview", LaunchContextKey = "plan", StateJson = "{}",
+                Status = "InProgress", StartedAt = Monday, UpdatedAt = Monday, CompletedAt = (DateTime?)null,
+            }),
+            // What a snapshot sends: the fields it changed, not the NOT NULL ones it left alone.
+            Upsert("c2", "ActivitySession", session, new { StateJson = "{\"turn\":2}", UpdatedAt = Monday.AddMinutes(1) }),
+        ]));
+
+        response.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Applied);
+        await using var db = harness.NewContext();
+        var stored = await db.ActivitySessions.AsNoTracking().SingleAsync(row => row.Id == session);
+        stored.ActivityType.Should().Be("VocabularyReview");
+        stored.StateJson.Should().Be("{\"turn\":2}");
+        stored.UpdatedAt.ToUniversalTime().Should().Be(Monday.AddMinutes(1));
+    }
+
     private static async Task<(string WordA, string WordB)> SeedAsync(
         ApplicationOperationPostgresHarness harness, string a, string b)
     {

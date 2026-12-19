@@ -38,8 +38,14 @@ public sealed record SyncPushedChange(string ChangeId, string Kind, JsonElement 
 
 public sealed record SyncPushResponse(IReadOnlyList<SyncPushResult> Results);
 
-/// <summary><see cref="SyncPushStatus"/> for each change, with a reason when it was refused.</summary>
-public sealed record SyncPushResult(string ChangeId, string Status, string? Reason = null);
+/// <summary>
+/// <see cref="SyncPushStatus"/> for each change, with a reason when it was refused. A refused
+/// <c>row.upsert</c> also carries the server's own copy of that row (<see cref="SyncPulledRow.Row"/>
+/// null when the server has none for this owner): no later pull would send it, because a refusal
+/// changes nothing on the server, so the device puts it in place of its copy now.
+/// </summary>
+public sealed record SyncPushResult(string ChangeId, string Status, string? Reason = null,
+    SyncPulledRow? Current = null);
 
 public static class SyncPushStatus
 {

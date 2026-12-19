@@ -161,9 +161,13 @@ namespace SentenceStudio.Shared.Migrations
                 END $$;
                 """);
 
+            // Deferred to commit: the owner's counter is then locked only while the transaction
+            // commits, so it cannot join a lock cycle with the rows the transaction writes, and a
+            // version is still never visible before an earlier one.
             foreach (var (table, owner) in Tables)
                 migrationBuilder.Sql($"""
-                    CREATE TRIGGER sync_change_log AFTER INSERT OR UPDATE OR DELETE ON "{table}"
+                    CREATE CONSTRAINT TRIGGER sync_change_log AFTER INSERT OR UPDATE OR DELETE ON "{table}"
+                    DEFERRABLE INITIALLY DEFERRED
                     FOR EACH ROW EXECUTE FUNCTION sync_change_record('{owner}');
                     """);
         }
