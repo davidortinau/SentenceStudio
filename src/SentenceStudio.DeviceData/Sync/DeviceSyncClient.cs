@@ -129,9 +129,11 @@ public sealed class DeviceSyncClient(
         while (true)
         {
             var (position, cursor) = await ReadStateAsync(ownerId, cancellationToken).ConfigureAwait(false);
+            var pageClock = Stopwatch.StartNew();
             var page = await SendAsync(PullPath,
                 JsonContent.Create(new SyncPullRequest(position, cursor), SyncJson.Default.SyncPullRequest),
                 SyncJson.Default.SyncPullResponse, cancellationToken).ConfigureAwait(false);
+            var fetched = pageClock.ElapsedMilliseconds;
             var fullCopy = position <= 0 || cursor is not null;
 
             await database.WriteAsync(async (connection, transaction) =>
@@ -155,6 +157,10 @@ public sealed class DeviceSyncClient(
                     ("@owner", ownerId), ("@position", page.Position), ("@cursor", page.Cursor),
                     ("@at", DateTime.UtcNow)).ConfigureAwait(false);
             }, cancellationToken).ConfigureAwait(false);
+            // Fetch and apply apart, so a slow first sync shows which side the time is on.
+            if (page.Rows.Count > 0)
+                logger.LogInformation("Device sync: pull page of {Rows} rows, fetched in {Fetch} ms, applied in {Apply} ms",
+                    page.Rows.Count, fetched, pageClock.ElapsedMilliseconds - fetched);
 
             if (!page.More)
                 return (pulled, page.Position);

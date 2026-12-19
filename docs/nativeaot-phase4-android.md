@@ -109,12 +109,31 @@ unchanged.
 
 ## Gaps left for later
 
-- **The first pull on the emulator took 22.5 s for 7,022 rows; iOS took 1.2 s.** Each page's HTTP
-  call took 13–80 ms, so the time is in applying rows on the device. Measure it on the Pixel 8
-  before phase 5.
+- **The first pull on the emulator took 22.5 s for 7,022 rows; iOS took 1.2 s.** Not reproduced on
+  the committed build (see "First pull, measured again" below). Measure it on the Pixel 8 before
+  phase 5.
 - **Pixel 8:** a journey needs the relay to accept this user's build, or the Captain's go for a
   direct install of the session app on the dev phone.
 - `Onboarding`, `VideoWatching`, offline, and the AI and speech screens with a real model, as in
   phase 3.
 - The emulator now holds the EF build (the last install). Its device-layer data stays in the
   app's `files/device/` folder.
+
+## First pull, measured again (2026-12-19, 12:29–12:31 PM CST)
+
+The 22.5 s first pull did not come back on the committed build (d29333a4 plus a log line). The
+sync client now logs each pull page with rows: rows, fetch time and apply time. Three fresh first
+pulls of 7,080 rows on `SessionPhone` against the isolated stack, with the app's data cleared
+(`pm clear` on the session app) and signed in through `session-android.sh emulator signin`:
+
+| Run | Emulator | Whole sync | Pages (1,000 rows each): fetch / apply |
+|---|---|---|---|
+| 1 | warm | 1,101 ms | 578/36 first, then 20–62 / 20–57 ms |
+| 2 | warm | 1,074 ms | (page lines not kept) |
+| 3 | cold boot (`emulator down`, `up`) | 1,362 ms | 50–174 / 34–145 ms |
+
+Applying 1,000 rows takes 20–145 ms, the same order as iOS (1.2 s for 6,988 rows). The app showed
+its signed-in screen 4 s after `signin` began. The earlier 22.5 s came from a build made during
+phase 4 before its fixes (the device build then still registered EF services, cc8d1be7); with no
+log of that run the cause is not proven. No timing test was added: a wall-clock bound would be
+flaky on CI hosts; the per-page log line is the guard.
