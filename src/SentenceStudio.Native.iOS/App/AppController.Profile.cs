@@ -396,11 +396,11 @@ internal sealed partial class AppController
             return;
         try
         {
-            var profile = await _services.Provider.GetRequiredService<UserProfileRepository>()
+            var profile = await _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>()
                 .GetByIdAsync(owner, _lifetime.Token);
             if (profile is null || Auth.UserId != owner)
                 return;
-            var languageSettings = await _services.Provider.GetRequiredService<UserProfileRepository>()
+            var languageSettings = await _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>()
                 .GetLanguageSettingsAsync(owner, _lifetime.Token);
             if (Auth.UserId != owner)
                 return;

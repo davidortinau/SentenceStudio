@@ -122,6 +122,7 @@ public static class NativeSliceRegistration
         services.AddTransient<NativeAuthPresenter>();
         services.AddEfNativeStudyQueries();
         services.AddTransient<NativeDashboardPresenter>();
+        services.TryAddTransient<INativeQuizLearnerWrites, EfNativeQuizLearnerWrites>();
         services.AddTransient<NativeQuizPresenter>();
         services.TryAddSingleton<INativeResourceStore, NativeResourceStore>();
         services.AddTransient<NativeResourcePresenter>();

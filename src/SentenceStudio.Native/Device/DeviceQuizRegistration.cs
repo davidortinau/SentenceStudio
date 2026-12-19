@@ -23,6 +23,13 @@ public static class DeviceQuizRegistration
         services.AddSingleton<INativeQuizQueries, DeviceQuizQueries>();
         services.RemoveAll<IActivitySessionService>();
         services.AddSingleton<IActivitySessionService, Study.DeviceActivitySessionService>();
+        // Sentence questions still grade and commit through EF (docs/nativeaot-phase0.md, open gaps).
+        services.RemoveAll<INativeQuizSentenceGrader>();
+        services.AddSingleton<INativeQuizSentenceGrader, UnavailableNativeQuizSentenceGrader>();
+        services.RemoveAll<INativeQuizSentenceCommitter>();
+        services.AddSingleton<INativeQuizSentenceCommitter, UnavailableNativeQuizSentenceCommitter>();
+        services.RemoveAll<INativeQuizLearnerWrites>();
+        services.AddSingleton<INativeQuizLearnerWrites, DeviceQuizLearnerWrites>();
         services.RemoveAll<IProgressService>();
         services.AddSingleton<IProgressService, DeviceProgressService>();
         return services;

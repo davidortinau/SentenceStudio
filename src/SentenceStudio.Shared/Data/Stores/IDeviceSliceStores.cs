@@ -75,3 +75,11 @@ public interface ISkillProfileStore
     Task<SkillProfile?> GetSkillProfileAsync(
         string skillID, string? userProfileId = null, bool includeArchived = false);
 }
+
+/// <summary>Spoken phrases cached on this device (<see cref="StreamHistoryRepository"/>), for the active owner.</summary>
+public interface IStreamHistoryStore
+{
+    Task<StreamHistory?> GetStreamHistoryByPhraseAndVoiceAsync(string phrase, string voiceId);
+
+    Task<int> SaveStreamHistoryAsync(StreamHistory streamHistory);
+}

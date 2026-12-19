@@ -306,8 +306,17 @@ public sealed partial class NativeQuizPresenter
                 || State.Phase is not (NativePhase.Ready or NativePhase.Feedback)
                 || State.Overlay != NativeQuizOverlay.None)
                 return RefuseInvalidAction();
-            if (!await profileWrites.SaveVocabQuizShowTextWithPhotoAsync(
-                    _launch.UserId, showText))
+            bool saved;
+            try
+            {
+                saved = await learnerWrites.SaveShowTextWithPhotoAsync(_launch.UserId, showText);
+            }
+            catch (NotSupportedException ex)
+            {
+                logger.LogWarning(ex, "The quiz photo-text choice was not saved.");
+                saved = false;
+            }
+            if (!saved)
                 return SetState(State with { ErrorKey = NativeText.SaveFailed });
             if (!HasOwner(_launch.UserId))
                 return RefuseLaunch();
@@ -985,8 +994,7 @@ public sealed partial class NativeQuizPresenter
             // must not leave the word marked with the question still on screen.
             try
             {
-                var marked = await progressMarks.ApplyLearnerActionAsync(
-                    [item.Word.Id], SentenceStudio.Data.VocabularyLearnerAction.MarkKnown, owner, _lifetime.Token);
+                var marked = await learnerWrites.MarkKnownAsync(item.Word.Id, owner, _lifetime.Token);
                 if (!HasOwner(owner))
                     return RefuseLaunch();
                 if (marked.Changed == 0)
@@ -996,7 +1004,7 @@ public sealed partial class NativeQuizPresenter
                         ErrorKey = marked.RefusalKey ?? "Vocabulary_MarkRefusedNotYours" });
                 }
             }
-            catch (DbUpdateException ex)
+            catch (Exception ex) when (ex is DbUpdateException or NotSupportedException)
             {
                 logger.LogError(ex, "Quiz Mark Known was not saved; the question stays.");
                 return SetState(State with { ErrorKey = NativeText.SaveFailed });
@@ -1016,7 +1024,7 @@ public sealed partial class NativeQuizPresenter
                         return RefuseLaunch();
                     return await AdvanceCommittedAsync(receipt, _lifetime.Token);
                 }
-                item.Progress = await progressMarks.GetByWordIdAndUserIdAsync(item.Word.Id, owner)
+                item.Progress = await learnerWrites.GetProgressAsync(item.Word.Id, owner)
                     ?? item.Progress;
                 if (!HasOwner(owner))
                     return RefuseLaunch();

@@ -13,7 +13,7 @@ namespace SentenceStudio.Data;
 /// never turns a query into an unfiltered read or a write into an orphan row.
 /// Legacy rows without per-row ownership evidence remain inaccessible.
 /// </summary>
-public class StreamHistoryRepository
+public class StreamHistoryRepository : SentenceStudio.Data.Stores.IStreamHistoryStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ISyncService? _syncService;

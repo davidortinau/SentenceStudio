@@ -42,7 +42,10 @@ public sealed partial class NativeAuthPresenter
                 return new(NativeOnboardingOutcome.Blocked,
                     NativeText.InvalidCredentials);
 
-            var changed = await profiles.SaveOnboardingProfileForOwnerAsync(
+            // Onboarding still saves through EF; the device data layer has no profile write yet.
+            var writes = profileWrites ?? profiles as UserProfileRepository
+                ?? throw new NotSupportedException("Saving the onboarding profile is not on the device data layer yet.");
+            var changed = await writes.SaveOnboardingProfileForOwnerAsync(
                 owner, draft.Name, draft.NativeLanguage, draft.TargetLanguage,
                 draft.PreferredSessionMinutes, draft.TargetCefrLevel, auth.UserName,
                 cancellationToken);

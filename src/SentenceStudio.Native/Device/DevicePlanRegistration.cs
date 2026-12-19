@@ -19,7 +19,7 @@ public static class DevicePlanRegistration
     public static IServiceCollection AddDevicePlanStores(this IServiceCollection services)
     {
         services.Replace(ServiceDescriptor.Singleton<IPlanBuildQueries, DevicePlanBuildQueries>());
-        services.Replace(ServiceDescriptor.Singleton<DevicePlanServiceFactory, DevicePlanServiceFactory>());
+        services.Replace(ServiceDescriptor.Scoped<DevicePlanServiceFactory, DevicePlanServiceFactory>());
         return services;
     }
 }

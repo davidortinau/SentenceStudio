@@ -124,7 +124,7 @@ public sealed class NativeServices : IDisposable
                 sp.GetRequiredService<IConnectivityService>(),
                 sp.GetRequiredService<IFileSystemService>(),
                 sp.GetRequiredService<SpeechVoicePreferences>(),
-                sp.GetRequiredService<StreamHistoryRepository>(),
+                sp.GetRequiredService<SentenceStudio.Data.Stores.IStreamHistoryStore>(),
                 sp.GetService<IAuthService>(),
                 sp.GetService<INativeQuizSpeechSource>(),
                 endpoint));

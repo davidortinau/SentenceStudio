@@ -13,7 +13,7 @@ namespace SentenceStudio.Native;
 public sealed partial class NativeAuthPresenter(
     IAuthService auth,
     IPreferencesService preferences,
-    UserProfileRepository profiles,
+    SentenceStudio.Data.Stores.IUserProfileStore profiles,
     DeviceUserScopeProvider scope,
     IPostLoginRouter postLogin,
     INativeSyncReadiness sync,
@@ -25,7 +25,8 @@ public sealed partial class NativeAuthPresenter(
     Adapters.NativeOwnerStores? ownerStores = null,
     INativeOnboardingNames? onboardingNames = null,
     Adapters.NativeServerReachability? reachability = null,
-    DeviceStudySettings? studySettings = null)
+    DeviceStudySettings? studySettings = null,
+    UserProfileRepository? profileWrites = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _trustedOwnerId;
