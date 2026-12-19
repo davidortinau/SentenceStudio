@@ -441,3 +441,21 @@ The two other merge rules named in the plan: `VocabularyProgressConcurrentMerge`
 plus only the uploaded answers the server lacks, re-scored) and `NativeProgressIdentityReconciler`
 (two devices' first progress rows for one word adopt one ID on download). Both disappear once
 progress is Calculated.
+
+## Decisions (Captain, 2026-12-19)
+
+1. **Today's plan made on two devices offline.** Plans are built on the device by
+   `DeterministicPlanBuilder`; `LlmPlanGenerator` (`Shared/Services/Plans/LlmPlanGenerator.cs`) is a
+   placeholder that calls the same builder, so no AI is involved and an offline plan is possible.
+   Rule: the first plan the server receives for an owner and day stands; the other device switches
+   to it, and the minutes it recorded still count.
+2. **Deleting a word or minimal pair keeps its answer history.** The row is hidden, not erased.
+3. **Two offline edits of the same diary entry or resource text:** the later edit wins.
+4. **Smart-resource word links are computed on the server.**
+5. **Media lives in Azure storage, cached on the device** for offline use and quick playback.
+   Speech clips already work this way (`Api/Speech/SpeechClipStore.cs` blob container; the device
+   keeps them in `AudioCache` and regenerates a missing one,
+   `Native/Activities/Shadowing/NativeShadowingAudio.cs:112`). Scene photos taken on a device
+   stay on that device today (`SharedSyncRegistration.cs:53-54`); they need an upload to storage.
+6. **MAUI is not retired.** It moves onto the new layer when cheapest: after iOS and Android are
+   proven, before CoreSync is retired (phase 6).
