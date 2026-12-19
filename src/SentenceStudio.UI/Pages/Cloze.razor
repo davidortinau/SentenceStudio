@@ -165,7 +165,7 @@ else
 
     [Inject] private ClozureService ClozureSvc { get; set; } = default!;
     [Inject] private UserActivityRepository ActivityRepo { get; set; } = default!;
-    [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
+    [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Cloze> Logger { get; set; } = default!;

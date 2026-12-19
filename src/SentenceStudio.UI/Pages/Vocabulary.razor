@@ -795,7 +795,7 @@ else
 
 @code {
     [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
-    [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
+    [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private ISearchQueryParser SearchParser { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;

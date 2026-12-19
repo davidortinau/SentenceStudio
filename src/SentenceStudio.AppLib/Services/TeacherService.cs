@@ -7,7 +7,7 @@ namespace SentenceStudio.Services
     public class TeacherService
     {
         private AiService _aiService;
-        private SkillProfileRepository _skillRepository;
+        private SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
         private LearningResourceRepository _resourceRepository;
         private readonly IServiceProvider _serviceProvider;
         private readonly ISyncService? _syncService;
@@ -25,7 +25,7 @@ namespace SentenceStudio.Services
         public TeacherService(IServiceProvider service, ILogger<TeacherService> logger, ISyncService? syncService = null)
         {
             _aiService = service.GetRequiredService<AiService>();
-            _skillRepository = service.GetRequiredService<SkillProfileRepository>();
+            _skillRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
             _resourceRepository = service.GetRequiredService<LearningResourceRepository>();
             _serviceProvider = service;
             _syncService = syncService;

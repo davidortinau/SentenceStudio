@@ -733,9 +733,9 @@ else
     public string? FocusVocabularyIdsParam { get; set; }
 
     [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
-    [Inject] private SkillProfileRepository SkillRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
     [Inject] private VocabQuizLaunchValidator LaunchValidator { get; set; } = default!;
-    [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
+    [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private TeacherService TeacherSvc { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
