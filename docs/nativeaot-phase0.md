@@ -98,7 +98,12 @@ app's own `Startup:` log lines (`scripts`-free: `~/work/sstudio-nativeaot-2026-1
 | NativeAOT warning lines | 983 | 983 | 860 (EF about 730, our code about 80, Scriban 10; no CoreSync or MessagePack) |
 
 In the signed-in cold start, about 1.2 s passes between "database ready" and "session restored"
-(`aot-device-coldstart.txt`); not looked into yet. EF is still compiled in for the screens not yet on
+(`aot-device-coldstart.txt`). It is the shared sign-in readiness
+(`NativeAuthPresenter.ResolveReadinessAsync`, `src/SentenceStudio.Native/NativeAuthPresenter.cs:331`):
+it runs a sync round before routing even when a populated profile is already on the device. The empty
+pull took 375 ms on a cold connection and routing followed about 550 ms later (not yet broken down).
+Routing from local data and syncing after would save most of it; it changes sign-in behaviour for
+every native head and its owner checks, so it waits for phase 3 and the Captain's go. EF is still compiled in for the screens not yet on
 the device layer, which is most of the remaining warnings and size.
 
 Simulator numbers say little about a phone: the time before `Main` was about 2.5 s in both builds
