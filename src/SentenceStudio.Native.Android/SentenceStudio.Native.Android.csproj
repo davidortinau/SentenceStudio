@@ -20,6 +20,11 @@
     <RestoreConfigFile>$(MSBuildProjectDirectory)/NuGet.Sources.config</RestoreConfigFile>
     <NativeAndroidApiUrl Condition="'$(NativeAndroidApiUrl)' == '' and '$(Configuration)' == 'Debug'">http://10.0.2.2:5081/</NativeAndroidApiUrl>
   </PropertyGroup>
+  <!-- NativeAOT trial (docs/nativeaot-phase0.md): -c Release -r android-arm64 -p:NativeAot=true.
+       Set here, not globally, so referenced libraries are not compiled ahead of time on their own. -->
+  <PropertyGroup Condition="'$(NativeAot)' == 'true'">
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
   <!-- Application Insights (issue 630; AndroidTelemetry.cs), as the iOS head's project does
        (issue 545). Only a Release build made against the production API is given the
        connection string, so no Debug or emulator build can put a line into the production
