@@ -8,7 +8,7 @@ namespace SentenceStudio.Services
     {
         private AiService _aiService;
         private SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepo;
-        private SkillProfileRepository _skillRepository;
+        private SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
         private StoryRepository _storyRepository;
         private readonly IServiceProvider _serviceProvider;
         private readonly ISyncService? _syncService;
@@ -27,7 +27,7 @@ namespace SentenceStudio.Services
         {
             _aiService = service.GetRequiredService<AiService>();
             _resourceRepo = service.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
-            _skillRepository = service.GetRequiredService<SkillProfileRepository>();
+            _skillRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
             _storyRepository = service.GetRequiredService<StoryRepository>();
             _serviceProvider = service;
             _syncService = syncService;

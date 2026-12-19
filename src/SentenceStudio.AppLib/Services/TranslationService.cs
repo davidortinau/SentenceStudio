@@ -17,13 +17,13 @@ namespace SentenceStudio.Services
         private readonly IServiceProvider _serviceProvider;
         private readonly AiService _aiService;
         private readonly SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepo;
-        private readonly SkillProfileRepository _skillRepository;
+        private readonly SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
         private readonly ISyncService? _syncService;
         private readonly IFileSystemService _fileSystem;
         private readonly ILogger<TranslationService> _logger;
         private readonly IPreferencesService? _preferences;
 
-        private readonly VocabularyProgressService _progressService;
+        private readonly IVocabularyProgressService _progressService;
         private string ActiveUserId => _preferences?.Get("active_profile_id", string.Empty) ?? string.Empty;
 
         public TranslationService(IServiceProvider serviceProvider, ILogger<TranslationService> logger)
@@ -32,11 +32,11 @@ namespace SentenceStudio.Services
             _logger = logger;
             _aiService = serviceProvider.GetRequiredService<AiService>();
             _resourceRepo = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
-            _skillRepository = serviceProvider.GetRequiredService<SkillProfileRepository>();
+            _skillRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
             _syncService = serviceProvider.GetService<ISyncService>();
             _fileSystem = serviceProvider.GetRequiredService<IFileSystemService>();
             _preferences = serviceProvider.GetService<IPreferencesService>();
-            _progressService = serviceProvider.GetRequiredService<VocabularyProgressService>();
+            _progressService = serviceProvider.GetRequiredService<IVocabularyProgressService>();
         }
 
         public async Task<List<Challenge>> GetTranslationSentences(

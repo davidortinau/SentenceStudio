@@ -16,7 +16,7 @@ public class WordAssociationService
     private readonly SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
     private readonly IFileSystemService _fileSystem;
 
-    private readonly VocabularyProgressService _progressService;
+    private readonly IVocabularyProgressService _progressService;
 
     public WordAssociationService(IServiceProvider serviceProvider, ILogger<WordAssociationService> logger)
     {
@@ -25,7 +25,7 @@ public class WordAssociationService
         _aiService = serviceProvider.GetRequiredService<AiService>();
         _resourceRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
         _fileSystem = serviceProvider.GetRequiredService<IFileSystemService>();
-        _progressService = serviceProvider.GetRequiredService<VocabularyProgressService>();
+        _progressService = serviceProvider.GetRequiredService<IVocabularyProgressService>();
     }
 
     /// <summary>

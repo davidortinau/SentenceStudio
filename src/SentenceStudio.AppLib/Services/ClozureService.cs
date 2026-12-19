@@ -21,13 +21,13 @@ public class ClozureService
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<ClozureService> _logger;
     private AiService _aiService;
-    private SkillProfileRepository _skillRepository;
+    private SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
     private SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
     private ISyncService? _syncService;
     private readonly IFileSystemService _fileSystem;
     private readonly IPreferencesService? _preferences;
 
-    private readonly VocabularyProgressService _progressService;
+    private readonly IVocabularyProgressService _progressService;
     private string ActiveUserId => _preferences?.Get("active_profile_id", string.Empty) ?? string.Empty;
 
     public ClozureService(IServiceProvider serviceProvider, ILogger<ClozureService> logger)
@@ -35,12 +35,12 @@ public class ClozureService
         _serviceProvider = serviceProvider;
         _logger = logger;
         _aiService = serviceProvider.GetRequiredService<AiService>();
-        _skillRepository = serviceProvider.GetRequiredService<SkillProfileRepository>();
+        _skillRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
         _resourceRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
         _syncService = serviceProvider.GetService<ISyncService>();
         _fileSystem = serviceProvider.GetRequiredService<IFileSystemService>();
         _preferences = serviceProvider.GetService<IPreferencesService>();
-        _progressService = serviceProvider.GetRequiredService<VocabularyProgressService>();
+        _progressService = serviceProvider.GetRequiredService<IVocabularyProgressService>();
     }
 
     /// <summary>

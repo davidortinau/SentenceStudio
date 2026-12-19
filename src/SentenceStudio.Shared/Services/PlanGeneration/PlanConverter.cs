@@ -78,6 +78,73 @@ public static class PlanConverter
         );
     }
 
+    /// <summary>
+    /// The plan the shared pages show, from the plan service's payload (the device build's
+    /// <c>IPlanService</c>): keys and routes as a reconstructed plan has them, and the completion
+    /// percentage by minutes, as <c>ProgressService</c> computes it.
+    /// </summary>
+    public static TodaysPlan FromDto(SentenceStudio.Contracts.Plans.TodaysPlanDto dto, bool focusChosenByLearner)
+    {
+        var items = dto.Items
+            .OrderBy(i => i.Priority)
+            .Select(item =>
+            {
+                var activityType = Enum.TryParse<PlanActivityType>(item.ActivityType, out var parsed)
+                    ? parsed
+                    : PlanActivityType.VocabularyReview;
+                var focus = NormalizeFocusVocabularyIds(item.FocusVocabularyIds);
+                return new DailyPlanItem(
+                    Id: item.Id,
+                    TitleKey: GetTitleKeyForActivity(activityType),
+                    DescriptionKey: GetDescriptionKeyForActivity(activityType),
+                    ActivityType: activityType,
+                    EstimatedMinutes: item.EstimatedMinutes,
+                    Priority: item.Priority,
+                    IsCompleted: item.IsCompleted,
+                    CompletedAt: item.CompletedAtUtc,
+                    Route: GetRouteForActivity(activityType),
+                    RouteParameters: BuildRouteParameters(activityType, item.ResourceId, item.SkillId, focus),
+                    ResourceId: item.ResourceId,
+                    ResourceTitle: item.ResourceTitle,
+                    SkillId: item.SkillId,
+                    SkillName: item.SkillName,
+                    VocabDueCount: item.VocabDueCount,
+                    DifficultyLevel: item.DifficultyLevel,
+                    MinutesSpent: item.MinutesSpent,
+                    FocusVocabularyIds: focus);
+            })
+            .ToList();
+
+        var spent = items.Sum(i => i.MinutesSpent);
+        var estimated = items.Sum(i => i.EstimatedMinutes);
+        var narrative = dto.Narrative is not { } n ? null : new PlanNarrative(
+            Resources: n.Resources.Select(r => new PlanResourceSummary(r.Id, r.Title, r.MediaType, r.SelectionReason)).ToList(),
+            VocabInsight: n.VocabInsight is not { } v ? null : new VocabInsight(
+                v.TotalDue, v.ReviewCount, v.NewCount, v.AverageMastery,
+                v.StrugglingCategories.Select(t => new TagInsight(t.Tag, t.WordCount, t.AverageAccuracy, t.TotalAttempts)).ToList(),
+                v.SampleStrugglingWords.ToList(),
+                v.PatternInsight,
+                v.PreviewWords.Select(w => new PlanPreviewWord(w.WordId, w.TargetTerm, w.NativeTerm)).ToList()),
+            Story: n.Story,
+            FocusAreas: n.FocusAreas.ToList());
+
+        return new TodaysPlan(
+            GeneratedForDate: SentenceStudio.Services.Plans.PlanDayRules.ToDateKey(dto.GeneratedForDate),
+            Items: items,
+            EstimatedTotalMinutes: estimated,
+            CompletedCount: items.Count(i => i.IsCompleted),
+            TotalCount: items.Count,
+            CompletionPercentage: estimated > 0 ? Math.Min(100, spent / (double)estimated * 100) : 0,
+            Streak: new StreakInfo(dto.Streak.CurrentStreak, dto.Streak.LongestStreak,
+                dto.Streak.LastPracticeDate is { } last ? SentenceStudio.Services.Plans.PlanDayRules.ToDateKey(last) : null),
+            Rationale: dto.Rationale,
+            Narrative: narrative,
+            FocusVocabularyIds: dto.FocusVocabularyIds.Count > 0
+                ? NormalizeFocusVocabularyIds(dto.FocusVocabularyIds)
+                : NormalizeFocusVocabularyIds(items.SelectMany(i => i.FocusVocabularyIds ?? Array.Empty<string>()).ToList()),
+            FocusChosenByLearner: focusChosenByLearner);
+    }
+
     private static PlanActivityType ParseActivityType(string activityType)
     {
         return activityType switch

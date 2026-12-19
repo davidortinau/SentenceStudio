@@ -90,7 +90,7 @@ else
 @code {
     [Parameter] public string Id { get; set; } = "";
 
-    [Inject] private SkillProfileRepository SkillRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;

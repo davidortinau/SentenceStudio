@@ -14,12 +14,12 @@ public class ShadowingService
     private readonly AiService _aiService;
     private readonly ElevenLabsSpeechService _speechService;
     private readonly SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
-    private readonly SkillProfileRepository _skillRepository;
+    private readonly SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
     private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _userProfileRepository;
     private readonly TranscriptSentenceExtractor _sentenceExtractor;
     private readonly IFileSystemService _fileSystem;
     private readonly ILogger<ShadowingService> _logger;
-    private readonly VocabularyProgressService _progressService;
+    private readonly IVocabularyProgressService _progressService;
     private List<VocabularyWord> _words = new();
 
     /// <summary>
@@ -36,12 +36,12 @@ public class ShadowingService
         _aiService = service.GetRequiredService<AiService>();
         _speechService = service.GetRequiredService<ElevenLabsSpeechService>();
         _resourceRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
-        _skillRepository = service.GetRequiredService<SkillProfileRepository>();
+        _skillRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
         _userProfileRepository = service.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
         _sentenceExtractor = service.GetRequiredService<TranscriptSentenceExtractor>();
         _fileSystem = service.GetRequiredService<IFileSystemService>();
         _logger = service.GetRequiredService<ILogger<ShadowingService>>();
-        _progressService = service.GetRequiredService<VocabularyProgressService>();
+        _progressService = service.GetRequiredService<IVocabularyProgressService>();
     }
 
     /// <summary>

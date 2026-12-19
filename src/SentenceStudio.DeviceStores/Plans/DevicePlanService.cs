@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Contracts.Plans;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
@@ -171,6 +172,63 @@ public sealed class DevicePlanService(
         var completions = await CompletionsInAsync(connection, null, owner, todayKey, language, ct).ConfigureAwait(false);
         var plan = await PlanInAsync(connection, null, owner, todayKey, language, ct).ConfigureAwait(false);
         return PlanSnapshot.FromCompletions(todayLocal, completions) with { PlanId = plan?.Id };
+    }
+
+    /// <summary>The owner's plan for one day, as <see cref="GetTodayAsync"/> reads today's.</summary>
+    internal async Task<(TodaysPlanDto? Plan, bool FocusChosenByLearner)> GetDayAsync(DateOnly day, CancellationToken ct)
+    {
+        var owner = scope.UserProfileId;
+        var database = await databases.ForOwnerAsync(owner, ct).ConfigureAwait(false);
+        await using var connection = await database.OpenAsync(ct).ConfigureAwait(false);
+        var language = await LanguageInAsync(connection, null, owner, ct).ConfigureAwait(false);
+        var plan = await PlanInAsync(connection, null, owner, PlanDayRules.ToDateKey(day), language, ct)
+            .ConfigureAwait(false);
+        var dto = await TodayInAsync(connection, null, owner, day, ct).ConfigureAwait(false);
+        return (dto, PlanDayRules.IsCoachFocus(plan?.FocusVocabularyFacts));
+    }
+
+    /// <summary>
+    /// Takes a day's plan out of view for a regeneration, as <c>ProgressService.ClearCachedPlanAsync</c>
+    /// does: the plan row in the target language is deleted (queued as <c>row.delete</c>) and its
+    /// active items, Choose My Own included, are archived (queued as <c>row.upsert</c>), so their
+    /// time stays in the history. Another language's plan stays. A regeneration makes the plan
+    /// again under the same day ID and brings back an archived item it plans again.
+    /// </summary>
+    internal async Task<bool> ClearDayAsync(DateOnly day, CancellationToken ct)
+    {
+        var owner = scope.UserProfileId;
+        var nowUtc = dateContext.UtcNow;
+        var dateKey = PlanDayRules.ToDateKey(day);
+        var database = await databases.ForOwnerAsync(owner, ct).ConfigureAwait(false);
+        return await database.WriteAsync(async (connection, transaction) =>
+        {
+            var language = await LanguageInAsync(connection, transaction, owner, ct).ConfigureAwait(false);
+            var plan = await PlanInAsync(connection, transaction, owner, dateKey, language, ct).ConfigureAwait(false);
+            var active = await connection.QueryAsync(transaction,
+                $"""
+                SELECT {DevicePlanRows.CompletionColumns} FROM "DailyPlanCompletion"
+                WHERE "UserProfileId" = @owner AND "Date" = @date AND "Language" IS @language AND "IsArchived" = 0
+                """,
+                DevicePlanRows.ReadCompletion, ct, ("@owner", owner), ("@date", dateKey), ("@language", language))
+                .ConfigureAwait(false);
+            if (plan is not null)
+            {
+                await connection.ExecuteAsync(transaction,
+                    "DELETE FROM \"DailyPlan\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner", ct,
+                    ("@id", plan.Id), ("@owner", owner)).ConfigureAwait(false);
+                await DeviceOutbox.EnqueueDeleteAsync(connection, transaction, owner, DevicePlanRows.PlanTable,
+                    plan.Id, nowUtc, ct).ConfigureAwait(false);
+            }
+            foreach (var row in active)
+            {
+                var before = DevicePlanRows.Fields(row);
+                row.IsArchived = true;
+                row.UpdatedAt = nowUtc;
+                await DevicePlanRows.UpdateChangedAsync(connection, transaction, owner, DevicePlanRows.CompletionTable,
+                    row.Id, before, DevicePlanRows.Fields(row), nowUtc, ct).ConfigureAwait(false);
+            }
+            return plan is not null || active.Count > 0;
+        }, ct).ConfigureAwait(false);
     }
 
     public Task ResetTodayAsync(CancellationToken ct = default) =>
