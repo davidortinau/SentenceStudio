@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Device.History;
 using SentenceStudio.Native.Device.Quiz;
 using SentenceStudio.Services.Numbers;
@@ -250,7 +251,11 @@ public sealed class DeviceNumberSessionService(
                 ("@id", progress.Id), ("@owner", userProfileId)).ConfigureAwait(false);
             await DeviceQuizRows.MarkProvisionalAsync(connection, transaction, "NumberMasteryProgress", progress.Id, ct)
                 .ConfigureAwait(false);
-            await CorrectQueuedAttemptAsync(connection, transaction, attempt.Id, ct).ConfigureAwait(false);
+            // Not sent yet: the queued answer now says correct. Already sent: a correction follows it,
+            // and the server recalculates the mastery, so every device ends up with the same.
+            if (!await CorrectQueuedAttemptAsync(connection, transaction, attempt.Id, ct).ConfigureAwait(false))
+                await DeviceOutbox.EnqueueHistoryCorrectAsync(connection, transaction, userProfileId, "NumberAttempt",
+                    attempt.Id, DateTime.UtcNow, ct).ConfigureAwait(false);
             MarkSessionAttemptCorrect(attempt.Id);
             return new NumberOverrideResult(NumberOverrideOutcome.Applied, Snapshot(progress));
         }, ct).ConfigureAwait(false);
@@ -275,8 +280,11 @@ public sealed class DeviceNumberSessionService(
         return Task.FromResult(summary);
     }
 
-    /// <summary>The queued change of an attempt that has not been sent now says it was correct.</summary>
-    private static async Task CorrectQueuedAttemptAsync(SqliteConnection connection, SqliteTransaction transaction,
+    /// <summary>
+    /// The queued change of an attempt that has not been sent now says it was correct. False when
+    /// no such change is queued (the answer was sent).
+    /// </summary>
+    private static async Task<bool> CorrectQueuedAttemptAsync(SqliteConnection connection, SqliteTransaction transaction,
         string attemptId, CancellationToken ct)
     {
         var queued = await connection.FirstOrDefaultAsync(transaction,
@@ -285,7 +293,7 @@ public sealed class DeviceNumberSessionService(
             WHERE "Kind" = 'history.add' AND "TableName" = 'NumberAttempt' AND "RowId" = @id
             """, r => (Id: r.Str("ChangeId"), Data: r.Str("Data")), ct, ("@id", attemptId)).ConfigureAwait(false);
         if (queued.Data is null)
-            return;
+            return false;
         if (JsonNode.Parse(queued.Data) is JsonObject { } change && change["fields"] is JsonObject fields)
         {
             fields["IsCorrect"] = JsonValue.Create(true);
@@ -293,6 +301,7 @@ public sealed class DeviceNumberSessionService(
                 "UPDATE \"_sync_outbox\" SET \"Data\" = @data WHERE \"ChangeId\" = @id", ct,
                 ("@data", change.ToJsonString()), ("@id", queued.Id)).ConfigureAwait(false);
         }
+        return true;
     }
 
     private async Task<NumberMasteryProgress?> ReadMasteryAsync(string owner, string id, CancellationToken ct)

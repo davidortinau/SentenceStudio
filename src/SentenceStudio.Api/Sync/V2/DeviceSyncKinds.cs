@@ -319,30 +319,115 @@ public static partial class DeviceSyncEndpoints
             cancellationToken);
         if (exists)
             return rowOwner == owner ? null : new Refusal("The row is another learner's.");
-        if (await ReferenceRefusalAsync(connection, transaction, owner, table.History!.References, add.Fields,
+        // An answer made offline on a word merged away since goes to the word it was merged into.
+        var fields = await FollowWordMergesAsync(connection, transaction, owner, table.History!.References, add.Fields,
+            cancellationToken);
+        if (await ReferenceRefusalAsync(connection, transaction, owner, table.History!.References, fields,
                 cancellationToken) is { } badReference)
             return badReference;
-        if (await InsertRowAsync(connection, transaction, table.Name, table.OwnerColumn!, owner, add.Id, add.Fields,
+        if (await InsertRowAsync(connection, transaction, table.Name, table.OwnerColumn!, owner, add.Id, fields,
                 ["Id"], at, cancellationToken) is { } refused)
             return refused;
 
         if (table.Name == "NumberAttempt")
-        {
-            var attempt = await db.NumberAttempts.AsNoTracking().SingleAsync(row => row.Id == add.Id, cancellationToken);
-            var progress = await db.NumberMasteryProgresses.FirstOrDefaultAsync(row =>
-                row.UserProfileId == owner && row.LanguageCode == attempt.LanguageCode
-                && row.ContextCode == attempt.ContextCode && row.CounterId == attempt.CounterId
-                && row.System == attempt.System && row.Bucket == attempt.Bucket, cancellationToken);
-            if (progress is null)
-            {
-                progress = NumberMasteryFold.NewProgress(owner, attempt.LanguageCode, attempt.ContextCode,
-                    attempt.CounterId, attempt.System, attempt.Bucket, attempt.AttemptedAt);
-                db.NumberMasteryProgresses.Add(progress);
-            }
-            NumberMasteryFold.Apply(progress, attempt.IsCorrect, attempt.LatencyMs, attempt.AttemptedAt);
-            await db.SaveChangesAsync(cancellationToken);
-        }
+            await RefoldNumberMasteryAsync(db, owner, add.Id, cancellationToken);
         return null;
+    }
+
+    /// <summary>
+    /// A Number Drill answer the learner corrected to correct after it was sent: marked correct, and
+    /// the mastery of its bucket recalculated. Already correct: nothing changes (the change can
+    /// arrive twice). Refused when the server has no such answer of this learner's.
+    /// </summary>
+    private static async Task<Refusal?> CorrectHistoryAsync(ApplicationDbContext db, string owner,
+        SyncHistoryCorrect correction, CancellationToken cancellationToken)
+    {
+        if (correction.Table != "NumberAttempt")
+            return new Refusal($"Devices do not correct {correction.Table} rows.");
+        if (string.IsNullOrWhiteSpace(correction.Id))
+            return new Refusal("A correction needs the answer's ID.");
+        var attempt = await db.NumberAttempts.SingleOrDefaultAsync(row => row.Id == correction.Id, cancellationToken);
+        if (attempt is null || attempt.UserProfileId != owner)
+            return new Refusal("The server has no such answer of this learner's.");
+        if (attempt.IsCorrect)
+            return null;
+        attempt.IsCorrect = true;
+        await db.SaveChangesAsync(cancellationToken);
+        await RefoldNumberMasteryAsync(db, owner, attempt.Id, cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// The mastery of the bucket <paramref name="attemptId"/> answered, folded again from every one of
+    /// the learner's answers in it, oldest first (<see cref="NumberMasteryFold"/>). The same answers give
+    /// the same mastery whatever order they reached the server in, and a corrected answer counts as
+    /// corrected. The row keeps its ID.
+    /// </summary>
+    private static async Task RefoldNumberMasteryAsync(ApplicationDbContext db, string owner, string attemptId,
+        CancellationToken cancellationToken)
+    {
+        var attempt = await db.NumberAttempts.AsNoTracking().SingleAsync(row => row.Id == attemptId, cancellationToken);
+        var answers = await db.NumberAttempts.AsNoTracking()
+            .Where(row => row.UserProfileId == owner && row.LanguageCode == attempt.LanguageCode
+                && row.ContextCode == attempt.ContextCode && row.CounterId == attempt.CounterId
+                && row.System == attempt.System && row.Bucket == attempt.Bucket)
+            .ToListAsync(cancellationToken);
+        answers = answers.OrderBy(row => row.AttemptedAt).ThenBy(row => row.Id, StringComparer.Ordinal).ToList();
+        var folded = NumberMasteryFold.NewProgress(owner, attempt.LanguageCode, attempt.ContextCode,
+            attempt.CounterId, attempt.System, attempt.Bucket, answers[0].AttemptedAt);
+        foreach (var answer in answers)
+            NumberMasteryFold.Apply(folded, answer.IsCorrect, answer.LatencyMs, answer.AttemptedAt);
+
+        var progress = await db.NumberMasteryProgresses.FirstOrDefaultAsync(row =>
+            row.UserProfileId == owner && row.LanguageCode == attempt.LanguageCode
+            && row.ContextCode == attempt.ContextCode && row.CounterId == attempt.CounterId
+            && row.System == attempt.System && row.Bucket == attempt.Bucket, cancellationToken);
+        if (progress is null)
+            db.NumberMasteryProgresses.Add(folded);
+        else
+        {
+            var id = progress.Id;
+            db.Entry(progress).CurrentValues.SetValues(folded);
+            progress.Id = id;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The word a merged-away copy went into (following later merges), or null when
+    /// <paramref name="wordId"/> was never merged away for this learner (migration AddSyncWordMerge).
+    /// </summary>
+    private static async Task<string?> KeeperOfMergedWordAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string owner, string wordId, CancellationToken cancellationToken)
+    {
+        await using var select = new NpgsqlCommand(
+            "SELECT \"KeeperId\" FROM \"SyncWordMerge\" WHERE \"MergedId\" = @id AND \"OwnerId\" = @owner",
+            connection, transaction);
+        select.Parameters.AddWithValue("id", wordId);
+        select.Parameters.AddWithValue("owner", owner);
+        return await select.ExecuteScalarAsync(cancellationToken) as string;
+    }
+
+    /// <summary>The fields with each word reference to a merged-away copy pointed at its keeper.</summary>
+    private static async Task<JsonElement> FollowWordMergesAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string owner, IReadOnlyList<DeviceSyncTables.Reference>? references,
+        JsonElement fields, CancellationToken cancellationToken)
+    {
+        Dictionary<string, string>? moved = null;
+        foreach (var reference in references ?? [])
+        {
+            if (reference.Table != "VocabularyWord" || !fields.TryGetProperty(reference.Column, out var value)
+                || value.ValueKind != JsonValueKind.String || value.GetString() is not { Length: > 0 } word)
+                continue;
+            if (await KeeperOfMergedWordAsync(connection, transaction, owner, word, cancellationToken) is { } keeper)
+                (moved ??= [])[reference.Column] = keeper;
+        }
+        if (moved is null)
+            return fields;
+        var node = System.Text.Json.Nodes.JsonNode.Parse(fields.GetRawText())!.AsObject();
+        foreach (var (column, keeper) in moved)
+            node[column] = keeper;
+        return JsonSerializer.SerializeToElement(node);
     }
 
     /// <summary>The learner's own profile, merged field by field. It has no row time of its own.</summary>
@@ -643,8 +728,17 @@ public static partial class DeviceSyncEndpoints
                     return change.Data.Deserialize<SyncFieldsUpdate>(Json) is { Id: { Length: > 0 } updated }
                         ? [Word(updated)] : null;
                 case SyncChangeKinds.VocabularyDelete:
+                    // A refused delete gives the device back the word and what its delete removed or hid
+                    // there: its resource links and its minimal pairs.
                     return change.Data.Deserialize<SyncVocabularyDelete>(Json) is { Id: { Length: > 0 } deleted }
-                        ? [Word(deleted)] : null;
+                        ?
+                        [
+                            Word(deleted),
+                            new RowsTarget(T("ResourceVocabularyMapping"), null, [("VocabularyWordId", deleted)]),
+                            new RowsTarget(T("MinimalPair"), null, [("VocabularyWordAId", deleted)]),
+                            new RowsTarget(T("MinimalPair"), null, [("VocabularyWordBId", deleted)]),
+                        ]
+                        : null;
                 case SyncChangeKinds.VocabularyMerge:
                     return change.Data.Deserialize<SyncVocabularyMerge>(Json) is { } merge
                         ? [.. new[] { merge.KeeperId }.Concat(merge.MergedIds ?? []).Where(Ok).Select(Word)] : null;
@@ -691,6 +785,10 @@ public static partial class DeviceSyncEndpoints
                     return change.Data.Deserialize<SyncHistoryAdd>(Json) is { Id: { Length: > 0 } row } add
                         && DeviceSyncTables.Find(add.Table) is { } history
                         ? [new RowsTarget(history, row)] : null;
+                case SyncChangeKinds.HistoryCorrect:
+                    return change.Data.Deserialize<SyncHistoryCorrect>(Json) is { Id: { Length: > 0 } corrected } fix
+                        && DeviceSyncTables.Find(fix.Table) is { } correctedTable
+                        ? [new RowsTarget(correctedTable, corrected)] : null;
                 case SyncChangeKinds.ProfileUpdate:
                     return change.Data.Deserialize<SyncFieldsUpdate>(Json) is { Id: { Length: > 0 } profile }
                         ? [new RowsTarget(T("UserProfile"), profile)] : null;

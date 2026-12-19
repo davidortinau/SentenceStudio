@@ -429,6 +429,8 @@ public static partial class DeviceSyncEndpoints
                         Read<SyncPhraseParts>(change), at, cancellationToken),
                     SyncChangeKinds.HistoryAdd => await AddHistoryAsync(db, owner, Read<SyncHistoryAdd>(change), at,
                         cancellationToken),
+                    SyncChangeKinds.HistoryCorrect => await CorrectHistoryAsync(db, owner, Read<SyncHistoryCorrect>(change),
+                        cancellationToken),
                     SyncChangeKinds.ProfileUpdate => await UpdateProfileAsync(connection, npgsqlTransaction, owner,
                         Read<SyncFieldsUpdate>(change), at, cancellationToken),
                     _ => new Refusal($"This server does not know changes of kind '{change.Kind}'."),
@@ -496,6 +498,16 @@ public static partial class DeviceSyncEndpoints
             return null;
         var wordOwner = await db.VocabularyWords.Where(word => word.Id == answer.VocabularyWordId)
             .Select(word => word.UserProfileId).SingleOrDefaultAsync(cancellationToken);
+        // An answer made offline on a word merged away since counts for the word it went into.
+        if (wordOwner is null
+            && await KeeperOfMergedWordAsync((NpgsqlConnection)db.Database.GetDbConnection(),
+                (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction(), owner, answer.VocabularyWordId,
+                cancellationToken) is { } keeper)
+        {
+            answer = answer with { VocabularyWordId = keeper };
+            wordOwner = await db.VocabularyWords.Where(word => word.Id == keeper)
+                .Select(word => word.UserProfileId).SingleOrDefaultAsync(cancellationToken);
+        }
         if (!string.Equals(wordOwner, owner, StringComparison.Ordinal))
             return "The word is not this learner's.";
 
@@ -590,19 +602,26 @@ public static partial class DeviceSyncEndpoints
         // The stored row, locked to the end of this change: whose it is, whether this edit is not
         // older, and whether it is the same creation (PostgreSQL compares both times at its own
         // microsecond precision, as it stored them).
-        bool exists, newer = true, sameCreation = true, readOnly = false, hidden = false;
+        bool exists, newer = true, sameCreation = true, readOnly = false, hidden = false, madeAgain = false;
         await using (var stored = new NpgsqlCommand(
             $"""
             SELECT t."{ownerColumn}", (@changed >= t."{rule.ChangedAt}") IS NOT FALSE,
                    {(created is null ? "TRUE" : "t.\"CreatedAt\" IS NOT DISTINCT FROM @created")},
                    ({rule.ReadOnlyWhen ?? "FALSE"}) IS TRUE,
-                   EXISTS (SELECT 1 FROM "SyncHiddenRow" h WHERE h."TableName" = @table AND h."RowId" = t."Id")
+                   EXISTS (SELECT 1 FROM "SyncHiddenRow" h WHERE h."TableName" = @table AND h."RowId" = t."Id"),
+                   EXISTS (SELECT 1 FROM "SyncHiddenRow" h WHERE h."TableName" = @table AND h."RowId" = t."Id"
+                           AND h."HiddenAt" < @madeAt)
             FROM "{table.Name}" t WHERE t."Id" = @id FOR UPDATE
             """, connection, transaction))
         {
             stored.Parameters.AddWithValue("id", upsert.Id);
             stored.Parameters.AddWithValue("table", table.Name);
             stored.Parameters.Add(TimeParameter("changed", changedType, changedAt));
+            // A hidden row sent with a creation time after it was hidden was made again.
+            stored.Parameters.Add(upsert.Fields.TryGetProperty("CreatedAt", out var madeAt)
+                && madeAt.ValueKind != JsonValueKind.Null && types.ContainsKey("CreatedAt")
+                ? TimeParameter("madeAt", "timestamp with time zone", ReadUtc(madeAt))
+                : new NpgsqlParameter("madeAt", NpgsqlTypes.NpgsqlDbType.TimestampTz) { Value = DBNull.Value });
             if (created is not null)
                 stored.Parameters.Add(created);
             await using var reader = await stored.ExecuteReaderAsync(cancellationToken);
@@ -616,6 +635,7 @@ public static partial class DeviceSyncEndpoints
                 sameCreation = reader.GetBoolean(2);
                 readOnly = reader.GetBoolean(3);
                 hidden = reader.GetBoolean(4);
+                madeAgain = reader.GetBoolean(5);
             }
         }
 
@@ -623,8 +643,20 @@ public static partial class DeviceSyncEndpoints
         {
             if (readOnly)
                 return new Refusal($"This {table.Name} row is kept by the server; a device does not change it.");
-            if (hidden)
+            // A hidden row (a deleted minimal pair) stays deleted against an edit, but the learner
+            // making it again (sent with a creation time after it was hidden; a pair's ID is the
+            // same every time) brings it back, with its earlier answers.
+            if (hidden && !madeAgain)
                 return new Refusal($"The {table.Name} row was deleted.");
+            if (hidden)
+            {
+                await using var unhide = new NpgsqlCommand(
+                    "DELETE FROM \"SyncHiddenRow\" WHERE \"TableName\" = @table AND \"RowId\" = @id",
+                    connection, transaction);
+                unhide.Parameters.AddWithValue("table", table.Name);
+                unhide.Parameters.AddWithValue("id", upsert.Id);
+                await unhide.ExecuteNonQueryAsync(cancellationToken);
+            }
             if (!sameCreation)
                 return new Refusal($"Another device made this {table.Name} row first; the server keeps that one.");
             if (table.Name == "ActivitySession"
@@ -633,7 +665,14 @@ public static partial class DeviceSyncEndpoints
                 return new Refusal("A later save of another run of this activity is kept; this run is kept as its own record.",
                     KeepWrites: true);
             if (!newer)
-                return new Refusal($"The server's {table.Name} row was changed after this edit; the later edit is kept.");
+            {
+                // An older edit loses, but a column that keeps the earliest value still takes an earlier
+                // one it carries (a lookup made first on a device that was offline).
+                var keptEarliest = await KeepEarliestAsync(connection, transaction, table.Name, ownerColumn,
+                    rule.KeepEarliest, names, values, cancellationToken);
+                return new Refusal($"The server's {table.Name} row was changed after this edit; the later edit is kept.",
+                    KeepWrites: keptEarliest);
+            }
             if (rule.AddedTo?.FirstOrDefault(names.Contains) is { } counter)
                 return new Refusal($"{table.Name}.{counter} is only added to (plan.progress), never set on a stored row.");
             if (names.Count == 2)
@@ -689,6 +728,31 @@ public static partial class DeviceSyncEndpoints
         insert.Parameters.AddRange(values.ToArray());
         await insert.ExecuteNonQueryAsync(cancellationToken);
         return null;
+    }
+
+    /// <summary>
+    /// Applies only the rule's keep-the-earliest columns the change sent, as <c>LEAST</c> with the
+    /// stored value. True when one was sent (the refusal then keeps that write).
+    /// </summary>
+    private static async Task<bool> KeepEarliestAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string tableName, string ownerColumn, IReadOnlyList<string>? keepEarliest, List<string> names,
+        List<NpgsqlParameter> values, CancellationToken cancellationToken)
+    {
+        var columns = names.Select((name, index) => (name, index)).Skip(2)
+            .Where(column => keepEarliest?.Contains(column.name) == true).ToList();
+        if (columns.Count == 0)
+            return false;
+        var sets = columns.Select(column =>
+            $"\"{column.name}\" = LEAST(\"{column.name}\", @{values[column.index].ParameterName})");
+        await using var update = new NpgsqlCommand(
+            $"UPDATE \"{tableName}\" SET {string.Join(", ", sets)} WHERE \"Id\" = @p0 AND \"{ownerColumn}\" = @p1",
+            connection, transaction);
+        update.Parameters.Add(values[0].Clone());
+        update.Parameters.Add(values[1].Clone());
+        foreach (var column in columns)
+            update.Parameters.Add(values[column.index].Clone());
+        await update.ExecuteNonQueryAsync(cancellationToken);
+        return true;
     }
 
     /// <summary>

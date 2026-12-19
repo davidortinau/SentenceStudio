@@ -24,4 +24,5 @@ namespace SentenceStudio.DeviceData.Sync;
 [JsonSerializable(typeof(SyncResourceLinks))]
 [JsonSerializable(typeof(SyncPhraseParts))]
 [JsonSerializable(typeof(SyncHistoryAdd))]
+[JsonSerializable(typeof(SyncHistoryCorrect))]
 internal sealed partial class SyncJson : JsonSerializerContext;

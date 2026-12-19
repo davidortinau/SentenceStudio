@@ -147,6 +147,16 @@ public static class DeviceOutbox
             cancellationToken);
 
     /// <summary>
+    /// Queues a correction of a history row already sent (<see cref="SyncChangeKinds.HistoryCorrect"/>):
+    /// the server marks it correct and recalculates what it moved.
+    /// </summary>
+    public static Task<string> EnqueueHistoryCorrectAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string table, string id, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.HistoryCorrect, table, id,
+            JsonSerializer.Serialize(new SyncHistoryCorrect(table, id), SyncJson.Default.SyncHistoryCorrect), at,
+            cancellationToken);
+
+    /// <summary>
     /// Queues the learner's own profile fields (<see cref="SyncChangeKinds.ProfileUpdate"/>), each
     /// with the value the device held before the edit.
     /// </summary>

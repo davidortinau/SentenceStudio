@@ -150,6 +150,13 @@ public static class SyncChangeKinds
     public const string HistoryAdd = "history.add";
 
     /// <summary>
+    /// A Number Drill answer the learner said was correct after it was sent:
+    /// <see cref="SyncHistoryCorrect"/>. The server marks the answer correct and recalculates the
+    /// mastery it moved; a second correction of the same answer changes nothing.
+    /// </summary>
+    public const string HistoryCorrect = "history.correct";
+
+    /// <summary>
     /// The learner's own profile edited: <see cref="SyncFieldsUpdate"/> with the profile's ID,
     /// merged field by field like <see cref="VocabularyUpdate"/>.
     /// </summary>
@@ -213,6 +220,9 @@ public sealed record SyncPhraseParts(string PhraseWordId, IReadOnlyList<string> 
 /// UserActivity): its columns by name. The owner is the signed-in learner.
 /// </summary>
 public sealed record SyncHistoryAdd(string Table, string Id, JsonElement Fields);
+
+/// <summary>A history row of <see cref="Table"/> (only NumberAttempt) the learner corrected to correct.</summary>
+public sealed record SyncHistoryCorrect(string Table, string Id);
 
 /// <summary>An editable row removed by the device.</summary>
 public sealed record SyncRowDelete(string Table, string Id);

@@ -78,6 +78,26 @@ public sealed class DeviceNumberSessionServiceTests
     }
 
     [Fact]
+    public async Task A_correction_after_the_answer_was_sent_queues_a_correction_for_the_server()
+    {
+        using var db = new DeviceTestDatabase();
+        var service = Service(db);
+        var session = await service.StartSessionAsync(Owner, "ko", Request);
+        var wrong = await service.SubmitAnswerAsync(Owner, session.SessionId, session.Items[0], "definitely wrong", 900);
+        var attemptId = Assert.Single(await db.OutboxAsync(Owner)).Row;
+        // The answer went to the server.
+        await db.ExecAsync(Owner, "DELETE FROM \"_sync_outbox\"");
+
+        Assert.Equal(NumberOverrideOutcome.Applied, (await service.OverrideAttemptAsync(Owner, wrong.Receipt!)).Outcome);
+
+        var queued = Assert.Single(await db.OutboxAsync(Owner));
+        Assert.Equal((SentenceStudio.Contracts.Sync.SyncChangeKinds.HistoryCorrect, "NumberAttempt", attemptId),
+            (queued.Kind, queued.Table, queued.Row));
+        Assert.Equal(NumberOverrideOutcome.AlreadyCorrect, (await service.OverrideAttemptAsync(Owner, wrong.Receipt!)).Outcome);
+        Assert.Single(await db.OutboxAsync(Owner));
+    }
+
+    [Fact]
     public async Task Another_owner_and_a_signed_out_device_write_and_correct_nothing()
     {
         using var db = new DeviceTestDatabase();

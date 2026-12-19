@@ -2845,6 +2845,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         changed |= await MergeLearningProgressAsync(db, keeperWordId, mergeableDeleteWordIds, userId, ct);
         changed |= await ReparentDependentVocabularyArtifactsAsync(db, keeperWordId, mergeableDeleteWordIds, unsharedDeleteWordIds, userId, ct);
 
+        var removedWordIds = new List<string>();
         foreach (var deleteId in mergeableDeleteWordIds)
         {
             if (deleteWordIdsWithOtherUserReferences.Contains(deleteId))
@@ -2854,6 +2855,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             if (word != null)
             {
                 db.VocabularyWords.Remove(word);
+                removedWordIds.Add(deleteId);
                 deleted++;
                 changed = true;
             }
@@ -2866,9 +2868,36 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             // contexts before deleting the old duplicate progress rows, so no learning history
             // is lost to the cascade.
             await db.SaveChangesAsync(ct);
+            await RecordWordMergesAsync(db, keeperWordId, removedWordIds, userId, ct);
         }
 
         return new VocabularyMergeResult(deleted, changed);
+    }
+
+    /// <summary>
+    /// On the server (PostgreSQL), remembers which word each removed copy went into, and moves any
+    /// earlier copy that went into one of them on to the keeper, so the device sync endpoints can
+    /// apply an answer a device made offline on a copy to the word that has its history now
+    /// (migration AddSyncWordMerge). Devices' SQLite databases have no such table and need none.
+    /// </summary>
+    private static async Task RecordWordMergesAsync(ApplicationDbContext db, string keeperWordId,
+        IReadOnlyCollection<string> removedWordIds, string userId, CancellationToken ct)
+    {
+        if (removedWordIds.Count == 0
+            || db.Database.ProviderName?.Contains("Npgsql", StringComparison.Ordinal) != true)
+            return;
+        var now = DateTime.UtcNow;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "SyncWordMerge" SET "KeeperId" = {keeperWordId}
+            WHERE "OwnerId" = {userId} AND "KeeperId" = ANY({removedWordIds.ToArray()})
+            """, ct);
+        foreach (var removed in removedWordIds)
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "SyncWordMerge" ("MergedId", "KeeperId", "OwnerId", "MergedAt")
+                VALUES ({removed}, {keeperWordId}, {userId}, {now})
+                ON CONFLICT ("MergedId") DO UPDATE SET "KeeperId" = excluded."KeeperId", "MergedAt" = excluded."MergedAt"
+                WHERE "SyncWordMerge"."OwnerId" = excluded."OwnerId"
+                """, ct);
     }
 
     private static async Task<bool> ReparentDependentVocabularyArtifactsAsync(
