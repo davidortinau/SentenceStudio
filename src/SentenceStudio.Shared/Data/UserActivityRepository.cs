@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Data;
 
-public class UserActivityRepository
+public class UserActivityRepository : SentenceStudio.Data.Stores.IUserActivityStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ISyncService? _syncService;

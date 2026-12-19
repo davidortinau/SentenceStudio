@@ -54,6 +54,12 @@ public sealed class DeviceSharedPageStoresTests
         Assert.NotNull(await provider.GetRequiredService<IMinimalPairStore>()
             .CreatePairAsync(DeviceTestDatabase.OwnerA, "a-word", "b-word"));
 
+        var activities = provider.GetRequiredService<IUserActivityStore>();
+        Assert.IsType<SentenceStudio.Native.Device.Activities.DeviceUserActivityWriter>(activities);
+        Assert.Equal(1, await activities.SaveAsync(new() { UserProfileId = DeviceTestDatabase.OwnerA, Activity = "Writing" }));
+        Assert.Equal(-1, await activities.SaveAsync(new() { UserProfileId = DeviceTestDatabase.OwnerB, Activity = "Writing" }));
+        Assert.Single(await db.QueryAsync(DeviceTestDatabase.OwnerA, "SELECT 1 FROM \"UserActivity\"", r => 1));
+
         var lookups = provider.GetRequiredService<IVocabularyLookupStore>();
         Assert.IsType<DeviceVocabularyLookupRepository>(lookups);
         Assert.Empty((await lookups.GetRecentAsync(DeviceTestDatabase.OwnerA)).Items);

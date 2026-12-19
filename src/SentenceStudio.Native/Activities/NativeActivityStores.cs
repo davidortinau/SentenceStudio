@@ -14,13 +14,6 @@ namespace SentenceStudio.Native;
 // (Device/Activities, docs/nativeaot-phase2-plan.md batch C). Owner scoping is the same in both:
 // every call names its owner, and an absent or other owner reads nothing and writes nothing.
 
-/// <summary>Writes the learner's UserActivity answer record (<c>history.add</c> on the device).</summary>
-public interface INativeUserActivityWriter
-{
-    /// <summary>The rows saved (1), or -1 when nothing was saved, as <see cref="UserActivityRepository.SaveAsync"/>.</summary>
-    Task<int> SaveAsync(UserActivity item);
-}
-
 /// <summary>Owned-vocabulary lookups and the one write Reading's "Remember this word" makes.</summary>
 public interface INativeActivityVocabulary
 {

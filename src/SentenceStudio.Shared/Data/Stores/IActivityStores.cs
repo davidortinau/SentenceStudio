@@ -49,3 +49,11 @@ public interface IVocabularyLookupStore
     Task<ResourceVocabularyWriteStatus> AddToVocabularyAsync(
         string expectedOwner, string lookupId, string resourceId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Saves an activity's UserActivity answer record. The web answers it with
+/// <see cref="UserActivityRepository"/>.</summary>
+public interface IUserActivityStore
+{
+    /// <summary>The rows saved, or -1, logged, when nothing was saved.</summary>
+    Task<int> SaveAsync(UserActivity item);
+}

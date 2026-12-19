@@ -36,6 +36,8 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<SentenceStudio.Repositories.MinimalPairSessionRepository>(), ServiceLifetime.Scoped));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IVocabularyLookupStore),
             sp => sp.GetRequiredService<VocabularyLookupRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IUserActivityStore),
+            sp => sp.GetRequiredService<UserActivityRepository>(), lifetime));
         return services;
     }
 }
