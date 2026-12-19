@@ -10,6 +10,7 @@ using SentenceStudio.Contracts;
 using SentenceStudio.Contracts.Sync;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Api.Sync.V2;
@@ -209,6 +210,13 @@ public static class DeviceSyncEndpoints
 
     // Push
 
+    /// <summary>
+    /// Why a change was refused. <see cref="KeepWrites"/>: what the change wrote before it was
+    /// refused stays (a losing run kept as its own record), but the change is not recorded as
+    /// applied, so a resend is refused again and brings the server's row back again.
+    /// </summary>
+    private sealed record Refusal(string Reason, bool KeepWrites = false);
+
     internal static async Task<SyncPushResponse> PushAsync(ApplicationDbContext db, string owner,
         SyncPushRequest request, ILogger logger, CancellationToken cancellationToken)
     {
@@ -226,21 +234,44 @@ public static class DeviceSyncEndpoints
             }
             var result = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, cancellationToken);
             db.ChangeTracker.Clear();
-            if (result.Status == SyncPushStatus.Refused && change.Kind == SyncChangeKinds.RowUpsert
-                && TryReadUpsertTarget(change.Data) is { } target)
-                result = result with { Current = await CurrentRowAsync(db, owner, target.Table, target.Id, cancellationToken) };
+            if (result.Status == SyncPushStatus.Refused && TryReadTarget(change) is { } target)
+                result = result with { Current = await CurrentRowAsync(db, owner, target, cancellationToken) };
             results.Add(result);
         }
         return new SyncPushResponse(results);
     }
 
-    private static (DeviceSyncTables.Table Table, string Id)? TryReadUpsertTarget(JsonElement data)
+    /// <summary>The row a change is about: by ID, else by the table's key in <see cref="KeyFields"/>.</summary>
+    private sealed record Target(DeviceSyncTables.Table Table, string Id, JsonElement? KeyFields);
+
+    private static Target? TryReadTarget(SyncPushedChange change)
     {
         try
         {
-            return data.Deserialize<SyncRowUpsert>(Json) is { Id: { Length: > 0 } id } upsert
-                && DeviceSyncTables.Find(upsert.Table) is { } table
-                ? (table, id) : null;
+            switch (change.Kind)
+            {
+                case SyncChangeKinds.RowUpsert:
+                    return change.Data.Deserialize<SyncRowUpsert>(Json) is { Id: { Length: > 0 } id } upsert
+                        && DeviceSyncTables.Find(upsert.Table) is { } table
+                        ? new Target(table, id, upsert.Fields.ValueKind == JsonValueKind.Object ? upsert.Fields : null)
+                        : null;
+                case SyncChangeKinds.RowDelete:
+                    return change.Data.Deserialize<SyncRowDelete>(Json) is { Id: { Length: > 0 } deletedId } delete
+                        && DeviceSyncTables.Find(delete.Table) is { } deletedTable
+                        ? new Target(deletedTable, deletedId, null)
+                        : null;
+                case SyncChangeKinds.PlanProgress:
+                    return change.Data.Deserialize<SyncPlanProgress>(Json) is { Id: { Length: > 0 } rowId } progress
+                        && DeviceSyncTables.Find("DailyPlanCompletion") is { } completions
+                        ? new Target(completions, rowId, JsonSerializer.SerializeToElement(new Dictionary<string, object>
+                        {
+                            ["Date"] = progress.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                            ["PlanItemId"] = progress.PlanItemId,
+                        }))
+                        : null;
+                default:
+                    return null;
+            }
         }
         catch (JsonException)
         {
@@ -248,23 +279,59 @@ public static class DeviceSyncEndpoints
         }
     }
 
-    /// <summary>The owner's row as a pull would send it; a null row when the server has none for them.</summary>
+    /// <summary>
+    /// The owner's row as a pull would send it: the row with the change's ID, else the row that
+    /// holds the same key (another device's plan for that day), else a null row under the
+    /// change's ID.
+    /// </summary>
     private static async Task<SyncPulledRow> CurrentRowAsync(ApplicationDbContext db, string owner,
-        DeviceSyncTables.Table table, string id, CancellationToken cancellationToken)
+        Target target, CancellationToken cancellationToken)
     {
+        var table = target.Table;
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         if (connection.State != System.Data.ConnectionState.Open)
             await connection.OpenAsync(cancellationToken);
         var json = await RowJsonAsync(connection, table.Name, cancellationToken);
-        await using var select = new NpgsqlCommand(
+        await using (var select = new NpgsqlCommand(
             $"""
             SELECT {json}::text FROM "{table.Name}" t
             WHERE t."Id" = @id AND {table.OwnerCondition}
-            """, connection);
-        select.Parameters.AddWithValue("id", id);
-        select.Parameters.AddWithValue("owner", owner);
-        return new SyncPulledRow(table.Name, id,
-            await select.ExecuteScalarAsync(cancellationToken) is string row ? Parse(row) : null);
+            """, connection))
+        {
+            select.Parameters.AddWithValue("id", target.Id);
+            select.Parameters.AddWithValue("owner", owner);
+            if (await select.ExecuteScalarAsync(cancellationToken) is string row)
+                return new SyncPulledRow(table.Name, target.Id, Parse(row));
+        }
+
+        if (table.Write?.Key is { } key && target.KeyFields is { ValueKind: JsonValueKind.Object } fields)
+        {
+            var types = await ColumnTypesAsync(connection, null, table.Name, cancellationToken);
+            await using var byKey = new NpgsqlCommand { Connection = connection };
+            var conditions = new List<string> { table.OwnerCondition };
+            byKey.Parameters.AddWithValue("owner", owner);
+            foreach (var column in key)
+            {
+                if (column == table.OwnerColumn)
+                    continue;
+                if (!fields.TryGetProperty(column, out var value) || !types.TryGetValue(column, out var type))
+                    return new SyncPulledRow(table.Name, target.Id, null);
+                var parameter = Parameter($"k{byKey.Parameters.Count}", type, value);
+                byKey.Parameters.Add(parameter);
+                conditions.Add($"t.\"{column}\" IS NOT DISTINCT FROM @{parameter.ParameterName}");
+            }
+            if (table.Write.KeyCondition is { } condition)
+                conditions.Add(condition);
+            byKey.CommandText = $"""
+                SELECT t."Id", {json}::text FROM "{table.Name}" t
+                WHERE {string.Join(" AND ", conditions)}
+                ORDER BY t."Id" LIMIT 1
+                """;
+            await using var reader = await byKey.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+                return new SyncPulledRow(table.Name, reader.GetString(0), Parse(reader.GetString(1)));
+        }
+        return new SyncPulledRow(table.Name, target.Id, null);
     }
 
     private static async Task<SyncPushResult> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
@@ -291,35 +358,52 @@ public static class DeviceSyncEndpoints
                     return new SyncPushResult(change.ChangeId, SyncPushStatus.Duplicate);
             }
 
-            string? refusal;
+            var at = Utc(change.At);
+            Refusal? refusal;
             try
             {
                 refusal = change.Kind switch
                 {
                     SyncChangeKinds.RowUpsert => await UpsertRowAsync(connection, npgsqlTransaction, owner,
-                        change.Data.Deserialize<SyncRowUpsert>(Json) ?? throw Malformed(), cancellationToken),
+                        change.Data.Deserialize<SyncRowUpsert>(Json) ?? throw Malformed(), at, cancellationToken),
+                    SyncChangeKinds.RowDelete => await DeleteRowAsync(connection, npgsqlTransaction, owner,
+                        change.Data.Deserialize<SyncRowDelete>(Json) ?? throw Malformed(), at, cancellationToken),
+                    SyncChangeKinds.PlanProgress => await ApplyPlanProgressAsync(connection, npgsqlTransaction, owner,
+                        change.Data.Deserialize<SyncPlanProgress>(Json) ?? throw Malformed(), at, cancellationToken),
                     SyncChangeKinds.VocabularyAttempt => await ApplyAttemptAsync(db, owner,
-                        change.Data.Deserialize<SyncVocabularyAttempt>(Json) ?? throw Malformed(), cancellationToken),
-                    _ => $"This server does not know changes of kind '{change.Kind}'.",
+                        change.Data.Deserialize<SyncVocabularyAttempt>(Json) ?? throw Malformed(), cancellationToken)
+                            is { } reason ? new Refusal(reason) : null,
+                    _ => new Refusal($"This server does not know changes of kind '{change.Kind}'."),
                 };
             }
             catch (JsonException ex)
             {
-                refusal = $"The change's data could not be read: {ex.Message}";
+                refusal = new Refusal($"The change's data could not be read: {ex.Message}");
             }
             catch (Exception ex) when (DataRefusal(ex) is { } data)
             {
                 // Data or integrity errors (a value of the wrong kind, a second plan for the same
                 // day): this change can never apply. Server errors of any other kind are not
                 // caught, so the device keeps the change and tries again.
-                refusal = $"The server's data refuses it ({data.SqlState}): {data.MessageText}";
+                refusal = new Refusal($"The server's data refuses it ({data.SqlState}): {data.MessageText}");
             }
 
-            if (refusal is not null)
+            if (refusal is { KeepWrites: true })
+            {
+                await using var forget = new NpgsqlCommand(
+                    "DELETE FROM \"SyncAppliedChange\" WHERE \"ChangeId\" = @change", connection, npgsqlTransaction);
+                forget.Parameters.AddWithValue("change", change.ChangeId);
+                await forget.ExecuteNonQueryAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            else if (refusal is not null)
             {
                 await transaction.RollbackAsync(cancellationToken);
-                logger.LogWarning("Device sync: refused a {Kind} change: {Reason}", change.Kind, refusal);
-                return new SyncPushResult(change.ChangeId, SyncPushStatus.Refused, refusal);
+            }
+            if (refusal is not null)
+            {
+                logger.LogWarning("Device sync: refused a {Kind} change: {Reason}", change.Kind, refusal.Reason);
+                return new SyncPushResult(change.ChangeId, SyncPushStatus.Refused, refusal.Reason);
             }
             await transaction.CommitAsync(cancellationToken);
             return new SyncPushResult(change.ChangeId, SyncPushStatus.Applied);
@@ -333,6 +417,8 @@ public static class DeviceSyncEndpoints
             ? postgres : null;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static readonly JsonElement NullValue = JsonDocument.Parse("null").RootElement.Clone();
 
     private static JsonException Malformed() => new("The change has no data.");
 
@@ -390,28 +476,18 @@ public static class DeviceSyncEndpoints
     }
 
     /// <summary>
-    /// An editable row: made when absent, otherwise only the named fields set. Returns a refusal,
-    /// or null when applied.
+    /// An editable row, settled by its table's <see cref="DeviceSyncTables.WriteRule"/>: made when
+    /// absent (unless deleted later than this edit), otherwise the named fields set when this edit
+    /// is not older than the stored row. Returns a refusal, or null when applied.
     /// </summary>
-    private static async Task<string?> UpsertRowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string owner, SyncRowUpsert upsert, CancellationToken cancellationToken)
+    private static async Task<Refusal?> UpsertRowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string owner, SyncRowUpsert upsert, DateTime at, CancellationToken cancellationToken)
     {
-        if (DeviceSyncTables.Find(upsert.Table) is not { DeviceWritable: true, OwnerColumn: { } ownerColumn } table)
-            return $"Devices do not write {upsert.Table} rows this way.";
+        if (DeviceSyncTables.Find(upsert.Table) is not { DeviceWritable: true } table)
+            return new Refusal($"Devices do not write {upsert.Table} rows this way.");
+        var (rule, ownerColumn) = (table.Write!, table.OwnerColumn!);
         if (string.IsNullOrWhiteSpace(upsert.Id) || upsert.Fields.ValueKind != JsonValueKind.Object)
-            return "A row change needs the row's ID and its fields.";
-
-        bool exists;
-        await using (var stored = new NpgsqlCommand(
-            $"SELECT t.\"{ownerColumn}\" FROM \"{table.Name}\" t WHERE t.\"Id\" = @id FOR UPDATE",
-            connection, transaction))
-        {
-            stored.Parameters.AddWithValue("id", upsert.Id);
-            var storedOwner = await stored.ExecuteScalarAsync(cancellationToken);
-            if (storedOwner is string text && !string.Equals(text, owner, StringComparison.Ordinal))
-                return "The row is another learner's.";
-            exists = storedOwner is not null;
-        }
+            return new Refusal("A row change needs the row's ID and its fields.");
 
         var types = await ColumnTypesAsync(connection, transaction, table.Name, cancellationToken);
         var names = new List<string> { "Id", ownerColumn };
@@ -427,38 +503,334 @@ public static class DeviceSyncEndpoints
             if (field.Name == ownerColumn)
             {
                 if (field.Value.ValueKind != JsonValueKind.String || field.Value.GetString() != owner)
-                    return "A row cannot be given to another learner.";
+                    return new Refusal("A row cannot be given to another learner.");
                 continue;
             }
             if (!types.TryGetValue(field.Name, out var type))
-                return $"{table.Name} has no column {field.Name}.";
+                return new Refusal($"{table.Name} has no column {field.Name}.");
             names.Add(field.Name);
             values.Add(Parameter($"p{values.Count}", type, field.Value));
         }
 
-        // A stored row (locked above) is updated in the named fields only. INSERT .. ON CONFLICT would
-        // not do: PostgreSQL checks NOT NULL on the proposed new row before it finds the conflict, so
-        // a change that names some fields of a stored row would be refused.
-        string sql;
+        // When the device made this edit: the rule's column as sent, else the change's own time.
+        var changedAt = upsert.Fields.TryGetProperty(rule.ChangedAt, out var sent) && sent.ValueKind != JsonValueKind.Null
+            ? ReadUtc(sent)
+            : at;
+        var changedType = types[rule.ChangedAt];
+        var created = rule.FirstCreationWins && upsert.Fields.TryGetProperty("CreatedAt", out var sentCreated)
+            && sentCreated.ValueKind != JsonValueKind.Null
+            ? Parameter("created", types["CreatedAt"], sentCreated) : null;
+
+        // The stored row, locked to the end of this change: whose it is, whether this edit is not
+        // older, and whether it is the same creation (PostgreSQL compares both times at its own
+        // microsecond precision, as it stored them).
+        bool exists, newer = true, sameCreation = true;
+        await using (var stored = new NpgsqlCommand(
+            $"""
+            SELECT t."{ownerColumn}", (@changed >= t."{rule.ChangedAt}") IS NOT FALSE,
+                   {(created is null ? "TRUE" : "t.\"CreatedAt\" IS NOT DISTINCT FROM @created")}
+            FROM "{table.Name}" t WHERE t."Id" = @id FOR UPDATE
+            """, connection, transaction))
+        {
+            stored.Parameters.AddWithValue("id", upsert.Id);
+            stored.Parameters.Add(TimeParameter("changed", changedType, changedAt));
+            if (created is not null)
+                stored.Parameters.Add(created);
+            await using var reader = await stored.ExecuteReaderAsync(cancellationToken);
+            exists = await reader.ReadAsync(cancellationToken);
+            if (exists)
+            {
+                if (!string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
+                    return new Refusal("The row is another learner's.");
+                newer = reader.GetBoolean(1);
+                sameCreation = reader.GetBoolean(2);
+            }
+        }
+
         if (exists)
         {
+            if (!sameCreation)
+                return new Refusal($"Another device made this {table.Name} row first; the server keeps that one.");
+            if (table.Name == "ActivitySession"
+                && await KeepOtherRunAsync(connection, transaction, owner, upsert.Id, upsert.Fields, newer, types,
+                    cancellationToken))
+                return new Refusal("A later save of another run of this activity is kept; this run is kept as its own record.",
+                    KeepWrites: true);
+            if (!newer)
+                return new Refusal($"The server's {table.Name} row was changed after this edit; the later edit is kept.");
+            if (rule.AddedTo?.FirstOrDefault(names.Contains) is { } counter)
+                return new Refusal($"{table.Name}.{counter} is only added to (plan.progress), never set on a stored row.");
             if (names.Count == 2)
                 return null;
+            var earliest = rule.KeepEarliest ?? [];
             var sets = names.Select((name, index) => (name, index)).Skip(2)
-                .Select(column => $"\"{column.name}\" = @{values[column.index].ParameterName}");
-            sql = $"UPDATE \"{table.Name}\" SET {string.Join(", ", sets)} WHERE \"Id\" = @p0 AND \"{ownerColumn}\" = @p1";
+                .Select(column => earliest.Contains(column.name)
+                    ? $"\"{column.name}\" = LEAST(\"{column.name}\", @{values[column.index].ParameterName})"
+                    : $"\"{column.name}\" = @{values[column.index].ParameterName}");
+            await using var update = new NpgsqlCommand(
+                $"UPDATE \"{table.Name}\" SET {string.Join(", ", sets)} WHERE \"Id\" = @p0 AND \"{ownerColumn}\" = @p1",
+                connection, transaction);
+            update.Parameters.AddRange(values.ToArray());
+            await update.ExecuteNonQueryAsync(cancellationToken);
+            return null;
+        }
+
+        // An absent row the device deleted (or another device did) stays deleted unless this edit
+        // is later than the delete.
+        await using (var tombstone = new NpgsqlCommand(
+            """
+            SELECT "OwnerId", @changed > "DeletedAt" FROM "SyncTombstone"
+            WHERE "TableName" = @table AND "RowId" = @id FOR UPDATE
+            """, connection, transaction))
+        {
+            tombstone.Parameters.AddWithValue("table", table.Name);
+            tombstone.Parameters.AddWithValue("id", upsert.Id);
+            tombstone.Parameters.Add(TimeParameter("changed", "timestamp with time zone", changedAt));
+            await using var reader = await tombstone.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                if (!string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
+                    return new Refusal("The row is another learner's.");
+                if (!reader.GetBoolean(1))
+                    return new Refusal($"The {table.Name} row was deleted after this edit.");
+            }
+        }
+        await using (var revive = new NpgsqlCommand(
+            "DELETE FROM \"SyncTombstone\" WHERE \"TableName\" = @table AND \"RowId\" = @id", connection, transaction))
+        {
+            revive.Parameters.AddWithValue("table", table.Name);
+            revive.Parameters.AddWithValue("id", upsert.Id);
+            await revive.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        // INSERT .. ON CONFLICT would not do for the update above: PostgreSQL checks NOT NULL on the
+        // proposed new row before it finds the conflict, so a change that names some fields of a
+        // stored row would be refused. A new row therefore names every required field.
+        var columns = string.Join(", ", names.Select(name => $"\"{name}\""));
+        var parameters = string.Join(", ", values.Select(value => "@" + value.ParameterName));
+        await using var insert = new NpgsqlCommand(
+            $"INSERT INTO \"{table.Name}\" ({columns}) VALUES ({parameters})", connection, transaction);
+        insert.Parameters.AddRange(values.ToArray());
+        await insert.ExecuteNonQueryAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// A quiz run row is one per learner, activity and launch, so two devices can each save a
+    /// different run under one ID (ActivitySessionUploadMerge, carried over). The run that loses
+    /// is kept as its own record (<see cref="SyncIds.ActivitySessionRecord"/>), ended if it was in
+    /// progress. True when the sent run lost and was kept that way.
+    /// </summary>
+    private static async Task<bool> KeepOtherRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string owner, string id, JsonElement fields, bool sentWins, IReadOnlyDictionary<string, string> types,
+        CancellationToken cancellationToken)
+    {
+        if (!fields.TryGetProperty("StartedAt", out var sentStarted) || sentStarted.ValueKind == JsonValueKind.Null)
+            return false;
+        DateTime storedStarted;
+        await using (var select = new NpgsqlCommand(
+            "SELECT \"StartedAt\" FROM \"ActivitySession\" WHERE \"Id\" = @id AND \"UserId\" = @owner",
+            connection, transaction))
+        {
+            select.Parameters.AddWithValue("id", id);
+            select.Parameters.AddWithValue("owner", owner);
+            storedStarted = (DateTime)(await select.ExecuteScalarAsync(cancellationToken))!;
+        }
+        var storedRecord = SyncIds.ActivitySessionRecord(id, storedStarted);
+        var sentRecord = SyncIds.ActivitySessionRecord(id, ReadUtc(sentStarted));
+        // The same run saved twice: the older save is only an earlier position.
+        if (storedRecord == sentRecord)
+            return false;
+
+        const string Columns = "\"ActivityType\", \"LaunchContextKey\", \"StateJson\", \"Status\", \"StartedAt\", \"UpdatedAt\", \"CompletedAt\"";
+        var recordId = sentWins ? storedRecord : sentRecord;
+        string? state;
+        if (sentWins)
+        {
+            await using var read = new NpgsqlCommand(
+                "SELECT \"StateJson\" FROM \"ActivitySession\" WHERE \"Id\" = @id", connection, transaction);
+            read.Parameters.AddWithValue("id", id);
+            state = (string?)await read.ExecuteScalarAsync(cancellationToken);
         }
         else
         {
-            var columns = string.Join(", ", names.Select(name => $"\"{name}\""));
-            var parameters = string.Join(", ", values.Select(value => "@" + value.ParameterName));
-            sql = $"INSERT INTO \"{table.Name}\" ({columns}) VALUES ({parameters})";
+            string? Text(string name) => fields.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString() : null;
+            if (Text("ActivityType") is not { Length: > 0 } activityType || ActivitySessionTypes.IsDeviceOnly(activityType, id)
+                || Text("LaunchContextKey") is null || Text("StateJson") is null || Text("Status") is null
+                || Text("UpdatedAt") is null)
+                return false;
+            state = Text("StateJson");
         }
-        await using var write = new NpgsqlCommand(sql, connection, transaction);
-        write.Parameters.AddRange(values.ToArray());
-        await write.ExecuteNonQueryAsync(cancellationToken);
-        return null;
+
+        // A record already kept with the same state is the same run kept twice: one row. A
+        // different run that started in the same second gets an ID of its own.
+        await using (var existing = new NpgsqlCommand(
+            "SELECT \"StateJson\" FROM \"ActivitySession\" WHERE \"Id\" = @record", connection, transaction))
+        {
+            existing.Parameters.AddWithValue("record", recordId);
+            if (await existing.ExecuteScalarAsync(cancellationToken) is string kept)
+            {
+                if (kept == state)
+                    return !sentWins;
+                recordId = Guid.NewGuid().ToString();
+            }
+        }
+
+        const string Ended = "CASE WHEN {0} = 'InProgress' THEN 'Abandoned' ELSE {0} END";
+        await using var insert = new NpgsqlCommand { Connection = connection, Transaction = transaction };
+        insert.Parameters.AddWithValue("record", recordId);
+        insert.Parameters.AddWithValue("owner", owner);
+        if (sentWins)
+        {
+            insert.CommandText = $"""
+                INSERT INTO "ActivitySession" ("Id", "UserId", {Columns})
+                SELECT @record, "UserId", "ActivityType", "LaunchContextKey", "StateJson",
+                       {string.Format(CultureInfo.InvariantCulture, Ended, "\"Status\"")},
+                       "StartedAt", "UpdatedAt", "CompletedAt"
+                FROM "ActivitySession" WHERE "Id" = @id AND "UserId" = @owner
+                """;
+            insert.Parameters.AddWithValue("id", id);
+        }
+        else
+        {
+            var names = new[] { "ActivityType", "LaunchContextKey", "StateJson", "Status", "StartedAt", "UpdatedAt", "CompletedAt" };
+            foreach (var name in names)
+                insert.Parameters.Add(Parameter("r" + name, types[name],
+                    fields.TryGetProperty(name, out var value) ? value : NullValue));
+            insert.CommandText = $"""
+                INSERT INTO "ActivitySession" ("Id", "UserId", {Columns})
+                VALUES (@record, @owner, @rActivityType, @rLaunchContextKey, @rStateJson,
+                        {string.Format(CultureInfo.InvariantCulture, Ended, "@rStatus")},
+                        @rStartedAt, @rUpdatedAt, @rCompletedAt)
+                """;
+        }
+        await insert.ExecuteNonQueryAsync(cancellationToken);
+        return !sentWins;
     }
+
+    /// <summary>
+    /// An editable row removed, unless the stored row was changed after the delete. The delete is
+    /// remembered (<c>SyncTombstone</c>), so an older edit that arrives later does not bring the
+    /// row back. Deleting a row the server does not hold is still remembered.
+    /// </summary>
+    private static async Task<Refusal?> DeleteRowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string owner, SyncRowDelete delete, DateTime at, CancellationToken cancellationToken)
+    {
+        if (DeviceSyncTables.Find(delete.Table) is not { DeviceWritable: true } table)
+            return new Refusal($"Devices do not delete {delete.Table} rows this way.");
+        if (string.IsNullOrWhiteSpace(delete.Id))
+            return new Refusal("A delete needs the row's ID.");
+        var (rule, ownerColumn) = (table.Write!, table.OwnerColumn!);
+        var types = await ColumnTypesAsync(connection, transaction, table.Name, cancellationToken);
+
+        await using (var stored = new NpgsqlCommand(
+            $"""
+            SELECT t."{ownerColumn}", (@changed >= t."{rule.ChangedAt}") IS NOT FALSE
+            FROM "{table.Name}" t WHERE t."Id" = @id FOR UPDATE
+            """, connection, transaction))
+        {
+            stored.Parameters.AddWithValue("id", delete.Id);
+            stored.Parameters.Add(TimeParameter("changed", types[rule.ChangedAt], at));
+            await using var reader = await stored.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                if (!string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
+                    return new Refusal("The row is another learner's.");
+                if (!reader.GetBoolean(1))
+                    return new Refusal($"The {table.Name} row was changed after it was deleted; the later edit is kept.");
+            }
+        }
+
+        await using (var remove = new NpgsqlCommand(
+            $"DELETE FROM \"{table.Name}\" WHERE \"Id\" = @id AND \"{ownerColumn}\" = @owner", connection, transaction))
+        {
+            remove.Parameters.AddWithValue("id", delete.Id);
+            remove.Parameters.AddWithValue("owner", owner);
+            await remove.ExecuteNonQueryAsync(cancellationToken);
+        }
+        await using var remember = new NpgsqlCommand(
+            """
+            INSERT INTO "SyncTombstone" AS s ("TableName", "RowId", "OwnerId", "DeletedAt")
+            VALUES (@table, @id, @owner, @at)
+            ON CONFLICT ("TableName", "RowId") DO UPDATE SET "DeletedAt" = GREATEST(s."DeletedAt", excluded."DeletedAt")
+            WHERE s."OwnerId" = excluded."OwnerId"
+            """, connection, transaction);
+        remember.Parameters.AddWithValue("table", table.Name);
+        remember.Parameters.AddWithValue("id", delete.Id);
+        remember.Parameters.AddWithValue("owner", owner);
+        remember.Parameters.Add(TimeParameter("at", "timestamp with time zone", at));
+        return await remember.ExecuteNonQueryAsync(cancellationToken) == 0
+            ? new Refusal("The row is another learner's.")
+            : null;
+    }
+
+    /// <summary>
+    /// Time on a plan item: the minutes are added to the server's (capped as every client caps
+    /// them), and a completion keeps the earliest completion time. The item is found by day and
+    /// plan item, so it counts even when the server's row for it has another ID.
+    /// </summary>
+    private static async Task<Refusal?> ApplyPlanProgressAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string owner, SyncPlanProgress progress, DateTime at,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(progress.PlanItemId))
+            return new Refusal("Plan progress needs its plan item.");
+        if (progress.AddMinutes is < 0 or > PlanDayRules.MaxMinutesSpent)
+            return new Refusal($"Plan progress adds 0 to {PlanDayRules.MaxMinutesSpent} minutes.");
+        var types = await ColumnTypesAsync(connection, transaction, "DailyPlanCompletion", cancellationToken);
+        await using var update = new NpgsqlCommand(
+            """
+            UPDATE "DailyPlanCompletion" t SET
+                "MinutesSpent" = LEAST(t."MinutesSpent" + @add, @max),
+                "IsCompleted" = t."IsCompleted" OR @completed,
+                "CompletedAt" = CASE WHEN @completed THEN LEAST(COALESCE(t."CompletedAt", @at), @at) ELSE t."CompletedAt" END,
+                "UpdatedAt" = GREATEST(t."UpdatedAt", @updated)
+            WHERE t."UserProfileId" = @owner AND t."Date" = @date AND t."PlanItemId" = @item AND t."IsArchived" = FALSE
+            """, connection, transaction);
+        update.Parameters.AddWithValue("add", progress.AddMinutes);
+        update.Parameters.AddWithValue("max", PlanDayRules.MaxMinutesSpent);
+        update.Parameters.AddWithValue("completed", progress.Completed);
+        update.Parameters.Add(TimeParameter("at", types["CompletedAt"], at));
+        update.Parameters.Add(TimeParameter("updated", types["UpdatedAt"], at));
+        update.Parameters.AddWithValue("owner", owner);
+        update.Parameters.Add(TimeParameter("date", types["Date"], Utc(progress.Date)));
+        update.Parameters.AddWithValue("item", progress.PlanItemId);
+        return await update.ExecuteNonQueryAsync(cancellationToken) == 0
+            ? new Refusal("The server's plan has no such item that day.")
+            : null;
+    }
+
+    private static DateTime Utc(DateTime time) => time.Kind switch
+    {
+        DateTimeKind.Local => time.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(time, DateTimeKind.Utc),
+    };
+
+    /// <summary>A sent time, as UTC; a value that is not one refuses the change.</summary>
+    private static DateTime ReadUtc(JsonElement value)
+    {
+        try
+        {
+            return DateTime.Parse(value.GetString()!, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException or ArgumentException)
+        {
+            throw new JsonException($"A time is not one: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>A UTC time as a parameter of a time column's PostgreSQL type.</summary>
+    private static NpgsqlParameter TimeParameter(string name, string type, DateTime utc) => type switch
+    {
+        "timestamp with time zone" => new NpgsqlParameter(name, NpgsqlDbType.TimestampTz)
+            { Value = DateTime.SpecifyKind(utc, DateTimeKind.Utc) },
+        "timestamp without time zone" => new NpgsqlParameter(name, NpgsqlDbType.Timestamp)
+            { Value = DateTime.SpecifyKind(utc, DateTimeKind.Unspecified) },
+        "date" => new NpgsqlParameter(name, NpgsqlDbType.Date) { Value = DateOnly.FromDateTime(utc) },
+        _ => throw new InvalidOperationException($"A {type} column does not order edits."),
+    };
 
     private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> Columns = new();
 

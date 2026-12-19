@@ -70,7 +70,31 @@ public static class SyncChangeKinds
     /// (kept once by its ID); the word's progress is calculated from it by the server.
     /// </summary>
     public const string VocabularyAttempt = "vocabulary.attempt";
+
+    /// <summary>
+    /// An editable row removed: <see cref="SyncRowDelete"/>. Applies unless the server's row was
+    /// changed after the delete; the server remembers the delete, so an older edit sent later does
+    /// not bring the row back.
+    /// </summary>
+    public const string RowDelete = "row.delete";
+
+    /// <summary>
+    /// Time spent on a plan item, and whether it was completed: <see cref="SyncPlanProgress"/>.
+    /// The minutes are added to the server's, so two devices' time on one item both count.
+    /// </summary>
+    public const string PlanProgress = "plan.progress";
 }
+
+/// <summary>An editable row removed by the device.</summary>
+public sealed record SyncRowDelete(string Table, string Id);
+
+/// <summary>
+/// Minutes spent on the owner's plan item for a day, added to the server's, and whether the
+/// device completed it. <see cref="Id"/> is the device's row for the item; the server finds its
+/// own by <see cref="Date"/> and <see cref="PlanItemId"/>, so a row the server made under another
+/// ID still counts the time.
+/// </summary>
+public sealed record SyncPlanProgress(string Id, DateTime Date, string PlanItemId, int AddMinutes, bool Completed);
 
 /// <summary>
 /// One answer, with everything the server needs to score it as the device did.

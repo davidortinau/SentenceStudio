@@ -71,6 +71,45 @@ public static class SyncIds
     }
 
     /// <summary>
+    /// One plan per learner, day and language, made on a device (docs/sync-contract.md, "Rows
+    /// that are one per day"). "dp:" and the first 16 bytes, as lower-case hex, of the SHA-256 of
+    /// the UTF-8 text <c>owner U+001F day U+001F language</c>, where day is <c>yyyy-MM-dd</c> and
+    /// language is trimmed and lower-cased (invariant), empty when the plan has none. Two devices
+    /// that plan the same day offline make the same ID, so the server sees one row twice. Plans
+    /// the server or the web make keep the GUID they were made with.
+    /// </summary>
+    public static string DailyPlan(string userId, DateTime day, string? language)
+    {
+        Require(userId, nameof(userId));
+        return HashedId("dp:", userId, Day(day), (language ?? string.Empty).Trim().ToLowerInvariant());
+    }
+
+    /// <summary>
+    /// One plan item's row per learner, day and plan item ("dc:", as <see cref="DailyPlan"/>, of
+    /// <c>owner U+001F day U+001F planItemId</c>). The plan item ID is already stable
+    /// (<c>PlanConverter.GeneratePlanItemId</c>).
+    /// </summary>
+    public static string DailyPlanCompletion(string userId, DateTime day, string planItemId)
+    {
+        Require(userId, nameof(userId));
+        Require(planItemId, nameof(planItemId));
+        return HashedId("dc:", userId, Day(day), planItemId);
+    }
+
+    /// <summary>
+    /// One diary entry per learner, day and language ("de:", as <see cref="DailyPlan"/>, of
+    /// <c>owner U+001F day U+001F language</c>). Entries made before this ID keep theirs.
+    /// </summary>
+    public static string DiaryEntry(string userId, DateTime day, string? language)
+    {
+        Require(userId, nameof(userId));
+        return HashedId("de:", userId, Day(day), (language ?? string.Empty).Trim().ToLowerInvariant());
+    }
+
+    private static string Day(DateTime day) =>
+        day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// One lookup per learner, language, direction and normalized text.
     /// "lk:" and the first 16 bytes, as lower-case hex, of the SHA-256 of the
     /// UTF-8 text <c>owner U+001F language U+001F direction U+001F text</c>, where language is

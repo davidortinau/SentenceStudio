@@ -166,6 +166,239 @@ public sealed class DeviceSyncPostgresTests
         stored.UpdatedAt.ToUniversalTime().Should().Be(Monday.AddMinutes(1));
     }
 
+    [ApplicationOperationPostgresFact]
+    public async Task The_later_edit_is_kept_and_an_older_one_brings_back_the_servers_row()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_later");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var setting = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext())
+        {
+            db.LearnerSettings.Add(new LearnerSetting
+            {
+                Id = setting, UserProfileId = a, Language = "Korean", Name = "quiz.mode", Value = "web", UpdatedAt = Monday.AddMinutes(10),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            // Made offline before the web's edit: the web's stays.
+            Upsert("old", "LearnerSetting", setting, new { Value = "offline", UpdatedAt = Monday.AddMinutes(5) }),
+            // No change time named: the change's own time (Monday) is older too.
+            Upsert("untimed", "LearnerSetting", setting, new { Value = "untimed" }),
+            Upsert("new", "LearnerSetting", setting, new { Value = "later", UpdatedAt = Monday.AddMinutes(20) }),
+        ]));
+
+        response.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Refused, SyncPushStatus.Refused, SyncPushStatus.Applied);
+        response.Results[0].Current!.Row!.Value.GetProperty("Value").GetString().Should().Be("web");
+        await using var check = harness.NewContext();
+        (await check.LearnerSettings.SingleAsync(row => row.Id == setting)).Value.Should().Be("later");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_lookup_keeps_its_first_time_when_a_later_copy_arrives()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_lookup");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var id = "lk:" + Guid.NewGuid().ToString("N");
+        await using (var db = harness.NewContext())
+        {
+            db.VocabularyLookups.Add(new VocabularyLookup
+            {
+                Id = id, UserProfileId = a, Text = "사과", Translation = "apple", Language = "Korean", Activity = "Reading",
+                FirstLookedUpAt = Monday, LastLookedUpAt = Monday,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            Upsert("1", "VocabularyLookup", id, new { FirstLookedUpAt = Monday.AddDays(1), LastLookedUpAt = Monday.AddDays(1), Activity = "Quiz" }),
+        ]));
+
+        response.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        await using var check = harness.NewContext();
+        var stored = await check.VocabularyLookups.AsNoTracking().SingleAsync(row => row.Id == id);
+        stored.FirstLookedUpAt.ToUniversalTime().Should().Be(Monday);
+        stored.LastLookedUpAt.ToUniversalTime().Should().Be(Monday.AddDays(1));
+        stored.Activity.Should().Be("Quiz");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_delete_is_remembered_so_an_older_edit_does_not_bring_the_row_back()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_delete");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var (mine, edited, theirs) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await using (var db = harness.NewContext())
+        {
+            db.StreamHistories.AddRange(
+                new StreamHistory { Id = mine, UserProfileId = a, Phrase = "p", CreatedAt = Monday, UpdatedAt = Monday },
+                new StreamHistory { Id = edited, UserProfileId = a, Phrase = "p", CreatedAt = Monday, UpdatedAt = Monday.AddHours(2) },
+                new StreamHistory { Id = theirs, UserProfileId = b, Phrase = "p", CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+        var position = (await PullAllAsync(harness, a, 0)).Position;
+
+        var deletes = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            Delete("1", "StreamHistory", mine, Monday.AddHours(1)),
+            // Edited elsewhere after this device deleted it: the edit is kept.
+            Delete("2", "StreamHistory", edited, Monday.AddHours(1)),
+            Delete("3", "StreamHistory", theirs, Monday.AddHours(1)),
+        ]));
+        deletes.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused);
+        deletes.Results[1].Current!.Row.Should().NotBeNull();
+        deletes.Results[2].Current!.Row.Should().BeNull();
+
+        // Another device pulls the delete.
+        (await PullAllAsync(harness, a, position)).Rows.Should().ContainSingle(row => row.Id == mine && row.Row == null);
+
+        var full = new { UserProfileId = a, Phrase = "p", CreatedAt = Monday };
+        var revive = await PushAsync(harness, a, new SyncPushRequest("device-b",
+        [
+            // An edit made before the delete, sent after it: the row stays deleted.
+            Upsert("4", "StreamHistory", mine, new { full.UserProfileId, full.Phrase, full.CreatedAt, Duration = 0, UpdatedAt = Monday.AddMinutes(30) }),
+            // An edit made after the delete brings it back.
+            Upsert("5", "StreamHistory", mine, new { full.UserProfileId, full.Phrase, full.CreatedAt, Duration = 0, UpdatedAt = Monday.AddHours(3) }),
+        ]));
+        revive.Results.Select(result => result.Status).Should().Equal([SyncPushStatus.Refused, SyncPushStatus.Applied], revive.Results[1].Reason);
+        revive.Results[0].Current.Should().BeEquivalentTo(new SyncPulledRow("StreamHistory", mine, null));
+
+        await using var check = harness.NewContext();
+        (await check.StreamHistories.CountAsync(row => row.Id == mine || row.Id == edited || row.Id == theirs)).Should().Be(3);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task The_first_plan_for_a_day_stands_and_the_other_device_takes_it()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_planday");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var day = new DateTime(2026, 12, 19);
+        var planId = SentenceStudio.Services.SyncIds.DailyPlan(a, day, "korean");
+        object Plan(DateTime made, string strategy) => new
+        {
+            UserProfileId = a, Date = "2026-12-19 00:00:00.0000000", Language = "korean", GeneratedAtUtc = made,
+            Strategy = strategy, CreatedAt = made, UpdatedAt = made,
+        };
+
+        var first = await PushAsync(harness, a, new SyncPushRequest("device-a", [Upsert("a", "DailyPlan", planId, Plan(Monday, "first"))]));
+        // The second device planned the same day offline, later: same ID, its own creation.
+        var second = await PushAsync(harness, a, new SyncPushRequest("device-b",
+            [Upsert("b", "DailyPlan", planId, Plan(Monday.AddMinutes(5), "second"))]));
+        // The first device sends its own plan again (its answer was lost): the same creation.
+        var resent = await PushAsync(harness, a, new SyncPushRequest("device-a",
+            [Upsert("a2", "DailyPlan", planId, Plan(Monday, "first"))]));
+
+        first.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        second.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
+        second.Results.Single().Current!.Row!.Value.GetProperty("Strategy").GetString().Should().Be("first");
+        resent.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+
+        // A plan the web made for another language under its own ID: a device's plan for that day
+        // and language is refused and the web's comes back in its place.
+        var webPlan = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext())
+        {
+            db.DailyPlans.Add(new DailyPlan { Id = webPlan, UserProfileId = a, Date = day, Language = "german", Strategy = "web", CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+        var german = await PushAsync(harness, a, new SyncPushRequest("device-b",
+        [
+            Upsert("g", "DailyPlan", SentenceStudio.Services.SyncIds.DailyPlan(a, day, "german"), new
+            {
+                UserProfileId = a, Date = "2026-12-19 00:00:00.0000000", Language = "german", GeneratedAtUtc = Monday,
+                Strategy = "device", CreatedAt = Monday, UpdatedAt = Monday,
+            }),
+        ]));
+        german.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
+        german.Results.Single().Current!.Id.Should().Be(webPlan);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task Time_on_a_plan_item_from_two_devices_adds_up_and_the_first_completion_time_stays()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_minutes");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var day = new DateTime(2026, 12, 19);
+        var serverRow = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext())
+        {
+            db.DailyPlanCompletions.Add(new DailyPlanCompletion
+            {
+                Id = serverRow, UserProfileId = a, Date = day, PlanItemId = "item", ActivityType = "VocabularyReview",
+                EstimatedMinutes = 10, MinutesSpent = 2, CreatedAt = Monday, UpdatedAt = Monday,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            // The devices' rows have their own IDs; the item is found by day and plan item.
+            Progress("1", "dc:device-a", day, "item", 4, completed: false, Monday.AddMinutes(10)),
+            Progress("2", "dc:device-b", day, "item", 5, completed: true, Monday.AddMinutes(30)),
+            Progress("3", "dc:device-a", day, "item", 1, completed: true, Monday.AddMinutes(20)),
+            Progress("4", "dc:device-a", day, "no-such-item", 1, completed: false, Monday),
+            Progress("5", "dc:device-a", day, "item", -3, completed: false, Monday),
+            // A total would overwrite the other device's time: never set on a stored row.
+            Upsert("6", "DailyPlanCompletion", serverRow, new { MinutesSpent = 1, UpdatedAt = Monday.AddHours(1) }),
+        ]));
+
+        response.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Applied,
+            SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused, SyncPushStatus.Refused);
+        response.Results[3].Current.Should().BeEquivalentTo(new SyncPulledRow("DailyPlanCompletion", "dc:device-a", null));
+        await using var check = harness.NewContext();
+        var stored = await check.DailyPlanCompletions.AsNoTracking().SingleAsync(row => row.Id == serverRow);
+        stored.MinutesSpent.Should().Be(12);
+        stored.IsCompleted.Should().BeTrue();
+        stored.CompletedAt!.Value.ToUniversalTime().Should().Be(Monday.AddMinutes(20));
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task Another_run_of_the_same_launch_is_kept_as_its_own_record()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_runs");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var run = "as:" + Guid.NewGuid().ToString("N");
+        object Run(DateTime started, DateTime saved, string state) => new
+        {
+            UserId = a, ActivityType = "VocabularyReview", LaunchContextKey = "plan", StateJson = state,
+            Status = "InProgress", StartedAt = started, UpdatedAt = saved, CompletedAt = (DateTime?)null,
+        };
+
+        var stored = await PushAsync(harness, a, new SyncPushRequest("device-a",
+            [Upsert("1", "ActivitySession", run, Run(Monday, Monday.AddMinutes(10), "{\"device\":\"a\"}"))]));
+        // Device B started its own run of the launch earlier and saved it before A's last save: A's stays.
+        var older = await PushAsync(harness, a, new SyncPushRequest("device-b",
+            [Upsert("2", "ActivitySession", run, Run(Monday.AddMinutes(1), Monday.AddMinutes(5), "{\"device\":\"b\"}"))]));
+        // Device C's run was saved last: it takes the row, and A's run is kept as a record.
+        var newer = await PushAsync(harness, a, new SyncPushRequest("device-c",
+            [Upsert("3", "ActivitySession", run, Run(Monday.AddMinutes(2), Monday.AddMinutes(20), "{\"device\":\"c\"}"))]));
+
+        stored.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        older.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
+        older.Results.Single().Current!.Row!.Value.GetProperty("StateJson").GetString().Should().Contain("\"a\"");
+        newer.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+
+        await using var check = harness.NewContext();
+        var rows = await check.ActivitySessions.AsNoTracking().Where(row => row.UserId == a).ToListAsync();
+        rows.Single(row => row.Id == run).StateJson.Should().Contain("\"c\"");
+        rows.Single(row => row.Id == SentenceStudio.Services.SyncIds.ActivitySessionRecord(run, Monday.AddMinutes(1)))
+            .Should().Match<ActivitySession>(row => row.StateJson.Contains("\"b\"") && row.Status == ActivitySessionStatus.Abandoned);
+        rows.Single(row => row.Id == SentenceStudio.Services.SyncIds.ActivitySessionRecord(run, Monday))
+            .Should().Match<ActivitySession>(row => row.StateJson.Contains("\"a\"") && row.Status == ActivitySessionStatus.Abandoned);
+        rows.Should().HaveCount(3);
+    }
+
     private static async Task<(string WordA, string WordB)> SeedAsync(
         ApplicationOperationPostgresHarness harness, string a, string b)
     {
@@ -209,6 +442,15 @@ public sealed class DeviceSyncPostgresTests
         new($"change-{id}-{Guid.NewGuid():N}", SyncChangeKinds.RowUpsert,
             JsonSerializer.SerializeToElement(new { table, id = rowId, fields = JsonSerializer.SerializeToElement(fields) }, Web),
             Monday);
+
+    private static SyncPushedChange Delete(string id, string table, string rowId, DateTime at) =>
+        new($"change-{id}-{Guid.NewGuid():N}", SyncChangeKinds.RowDelete,
+            JsonSerializer.SerializeToElement(new SyncRowDelete(table, rowId), Web), at);
+
+    private static SyncPushedChange Progress(string id, string rowId, DateTime day, string item, int minutes,
+        bool completed, DateTime at) =>
+        new($"change-{id}-{Guid.NewGuid():N}", SyncChangeKinds.PlanProgress,
+            JsonSerializer.SerializeToElement(new SyncPlanProgress(rowId, day, item, minutes, completed), Web), at);
 
     private static SyncPushedChange Attempt(string id, string word) =>
         new($"change-{id}-{Guid.NewGuid():N}", SyncChangeKinds.VocabularyAttempt,
