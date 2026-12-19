@@ -231,8 +231,9 @@ public sealed class DevicePlanService(
         }, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Today's plan out of view, as <see cref="ClearDayAsync"/> clears any day.</summary>
     public Task ResetTodayAsync(CancellationToken ct = default) =>
-        throw new NotSupportedException("Resetting today's plan deletes its row, which device sync cannot carry yet.");
+        ClearDayAsync(dateContext.UserLocalDate, ct);
 
     public Task<TodaysPlanDto?> RegenerateTodayAsync(CancellationToken ct = default) =>
         throw new NotSupportedException(

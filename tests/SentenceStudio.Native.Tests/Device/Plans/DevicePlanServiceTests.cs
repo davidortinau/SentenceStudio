@@ -271,6 +271,30 @@ public sealed class DevicePlanServiceTests : IDisposable
 
     private static readonly JsonElement Empty = JsonDocument.Parse("{}").RootElement.Clone();
 
+    [Fact]
+    public async Task Reset_today_deletes_the_plan_archives_its_items_and_queues_both()
+    {
+        await _host.SeedOwnerAsync(A);
+        _host.Activate(A);
+        var created = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
+        var database = await _host.DatabaseAsync(A);
+        string planId;
+        await using (var connection = await database.OpenAsync(CancellationToken.None))
+            planId = (await connection.FirstOrDefaultAsync(null, "SELECT \"Id\" FROM \"DailyPlan\"",
+                r => r.Str("Id"), CancellationToken.None))!;
+
+        using (var lease = _host.Lease(A))
+            await lease.Service.ResetTodayAsync();
+
+        await using var after = await database.OpenAsync(CancellationToken.None);
+        Assert.Equal(0, await after.CountAsync("SELECT COUNT(*) FROM \"DailyPlan\"", CancellationToken.None));
+        Assert.Equal(created.Plan.Items.Count, await after.CountAsync(
+            "SELECT COUNT(*) FROM \"DailyPlanCompletion\" WHERE \"IsArchived\" = 1", CancellationToken.None));
+        var outbox = await Outbox(after);
+        Assert.Contains(outbox, change => change.Kind == SyncChangeKinds.RowDelete && change.Row == planId);
+        Assert.All(outbox, change => Assert.Equal(A, change.Owner));
+    }
+
     private static async Task<List<OutboxChange>> Outbox(Microsoft.Data.Sqlite.SqliteConnection connection) =>
         await connection.QueryAsync(
             "SELECT \"OwnerId\", \"Kind\", \"TableName\", \"RowId\", \"Data\" FROM \"_sync_outbox\" ORDER BY \"Seq\"",
