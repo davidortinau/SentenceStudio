@@ -24,7 +24,7 @@ public sealed class NativeClozePresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
     NativeClozeSentenceSource sentences,
-    UserActivityRepository activities,
+    INativeUserActivityWriter activities,
     IServiceScopeFactory scopes,
     NativePendingWrites pendingWrites,
     ILogger<NativeClozePresenter> logger) : IDisposable

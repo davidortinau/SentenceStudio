@@ -54,19 +54,32 @@ public class VideoWatchingService
 
         _logger.LogDebug("Extracting video ID from URL: {Url}", url);
 
-        // Try each pattern until we find a match
+        var videoId = TryExtractVideoId(url);
+        if (videoId is not null)
+        {
+            _logger.LogInformation("Successfully extracted video ID: {VideoId}", videoId);
+            return videoId;
+        }
+
+        _logger.LogWarning("Could not extract video ID from URL: {Url}", url);
+        return null;
+    }
+
+    /// <summary>
+    /// The YouTube video ID in <paramref name="url"/> (watch, short, embed and timestamp forms), or
+    /// null. Needs no repository, so the native apps use it without the EF services this class's
+    /// constructor resolves.
+    /// </summary>
+    public static string? TryExtractVideoId(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
         foreach (var pattern in YouTubePatterns)
         {
             var match = pattern.Match(url);
             if (match.Success && match.Groups.Count > 1)
-            {
-                var videoId = match.Groups[1].Value;
-                _logger.LogInformation("Successfully extracted video ID: {VideoId}", videoId);
-                return videoId;
-            }
+                return match.Groups[1].Value;
         }
-
-        _logger.LogWarning("Could not extract video ID from URL: {Url}", url);
         return null;
     }
 

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
 
 namespace SentenceStudio.Native;
@@ -22,8 +23,7 @@ public sealed record NativeVideoChoice(NativeActivityLaunch? Launch, ImmutableAr
 public sealed class NativeVideoChooser(
     NativeActivityOwner owner,
     NativePlanLeaseFactory plans,
-    LearningResourceRepository resources,
-    VideoWatchingService videos,
+    ILearningResourceStore resources,
     ILogger<NativeVideoChooser> logger)
 {
     /// <summary>How many recently added videos the picker offers.</summary>
@@ -77,7 +77,7 @@ public sealed class NativeVideoChooser(
         return [.. owned
             .Where(resource => resource.UserProfileId == userId
                 && !string.IsNullOrWhiteSpace(resource.MediaUrl)
-                && videos.ExtractYouTubeVideoId(resource.MediaUrl) is not null)
+                && VideoWatchingService.TryExtractVideoId(resource.MediaUrl) is not null)
             .OrderByDescending(resource => resource.CreatedAt)
             .Select(resource => new NativeVideoOption(resource.Id, resource.Title ?? string.Empty, resource.CreatedAt))];
     }
