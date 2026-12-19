@@ -467,6 +467,7 @@ internal sealed class NativeSliceFixture : IDisposable
         services.AddSingleton<SpeechVoicePreferences>();
         services.AddSingleton<VocabularyQuizPreferences>();
         services.AddSingleton<DeviceStudySettings>();
+        services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileStore>(sp => sp.GetRequiredService<SentenceStudio.Data.UserProfileRepository>());
         services.AddSingleton<IPostLoginRouter, PostLoginRouter>();
         services.AddSingleton<INativeSyncReadiness>(Sync);
         services.AddSingleton<INativePlanCreation, ScratchPlanCreation>();
