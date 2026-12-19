@@ -69,7 +69,7 @@ public static partial class DeviceSyncEndpoints
 
     /// <summary>
     /// A word deleted on a device: hidden, not erased, so its answers and progress stay on the
-    /// server (Captain, 2026-12-19). Its links to the learner's resources and its phrase parts go;
+    /// server. Its links to the learner's resources and its phrase parts go;
     /// its minimal pairs are hidden with it. Refused when the word was changed after the delete.
     /// </summary>
     private static async Task<Refusal?> DeleteWordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,

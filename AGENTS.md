@@ -15,8 +15,9 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - **The MAUI apps still ship.** API, sync, schema, shared-service and shared Razor UI changes keep
   the MAUI heads building, migrating device databases without losing rows, and syncing with the
   same owner checks. MAUI still runs EF Core and CoreSync; it moves onto the device data layer in
-  one cut-over with no build switch, and a moved install starts fresh from a full pull (Captain,
-  2026-12-19; `docs/maui-device-layer-plan.md`). CoreSync retires after that, with his go. MAUI gets features only through the shared Razor UI. `MauiCompatibility` and
+  one cut-over with no build switch, and a moved install starts fresh from a full pull
+  (`docs/maui-device-layer-plan.md`). CoreSync retires after that, with his go. MAUI gets
+  features only through the shared Razor UI. `MauiCompatibility` and
   `MauiServiceDefaults` never become dependencies of the WebApp, API, Workers, shared libraries,
   tests or native heads.
 - Windows and Linux native heads are out of scope until the Captain adds them.
@@ -154,8 +155,7 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   cleanup, deleting files outside task scratch, history rewriting, cloud deletion): make and
   verify a backup, name the step and the data at risk, ask the Captain in that turn, and prefer a
   non-destructive option. Cloud sync is not a backup: preserve unsynced rows (the device outbox,
-  CoreSync state),
-  preferences, media, keychain entries, migration history and WAL/SHM files.
+  CoreSync state), preferences, media, keychain entries, migration history and WAL/SHM files.
 - **Azure:** no commands or deploys without the Captain's go (Claude asks before `az`, `azd` and
   the production scripts). Production database queries are read-only unless he approves a write.
   Schema changes need his approval.
