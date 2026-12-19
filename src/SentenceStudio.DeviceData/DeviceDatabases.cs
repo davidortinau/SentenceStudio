@@ -14,6 +14,12 @@ public sealed class DeviceDatabases(string root, ILoggerFactory loggers) : IDisp
 
     public string Root { get; } = root;
 
+    /// <summary>
+    /// Raised with the owner's ID after a write of theirs queued a change for the server (see
+    /// <see cref="DeviceDatabase.OutboxQueued"/>), so the app can schedule a sync.
+    /// </summary>
+    public event Action<string>? OutboxQueued;
+
     public Task<DeviceDatabase> ForOwnerAsync(string ownerId, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(ownerId, out var owner))
@@ -26,6 +32,8 @@ public sealed class DeviceDatabases(string root, ILoggerFactory loggers) : IDisp
     private async Task<DeviceDatabase> OpenAsync(string key)
     {
         var database = new DeviceDatabase(Path.Combine(Root, key, FileName), loggers.CreateLogger<DeviceDatabase>());
+        var ownerId = Guid.ParseExact(key, "N").ToString();
+        database.OutboxQueued += () => OutboxQueued?.Invoke(ownerId);
         try
         {
             await database.MigrateAsync(CancellationToken.None).ConfigureAwait(false);

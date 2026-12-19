@@ -86,20 +86,41 @@ public sealed class DeviceDatabase : IDisposable
         if (!_ready)
             throw new InvalidOperationException("The device database is not migrated yet.");
         await _writer.WaitAsync(cancellationToken).ConfigureAwait(false);
+        T result;
+        bool queued;
         try
         {
             await using var connection = await OpenCoreAsync(cancellationToken).ConfigureAwait(false);
             await using var transaction = (SqliteTransaction)await connection
                 .BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            var result = await work(connection, transaction).ConfigureAwait(false);
+            var before = await LastQueuedAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            result = await work(connection, transaction).ConfigureAwait(false);
+            queued = await LastQueuedAsync(connection, transaction, cancellationToken).ConfigureAwait(false) > before;
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return result;
         }
         finally
         {
             _writer.Release();
         }
+        if (queued)
+        {
+            // The write has committed: a failing listener must not report it as failed.
+            try { OutboxQueued?.Invoke(); }
+            catch (Exception ex) { _logger.LogError(ex, "Device database: an outbox listener failed"); }
+        }
+        return result;
     }
+
+    /// <summary>
+    /// Raised after a write transaction that queued a change for the server has committed, so
+    /// the app can schedule a sync (every store writes through <see cref="WriteAsync{T}"/>).
+    /// Raised on the writer's thread, outside the writer lock.
+    /// </summary>
+    public event Action? OutboxQueued;
+
+    private static Task<long> LastQueuedAsync(SqliteConnection connection, SqliteTransaction transaction,
+        CancellationToken cancellationToken) =>
+        connection.CountAsync(transaction, "SELECT COALESCE(MAX(\"Seq\"), 0) FROM \"_sync_outbox\"", cancellationToken);
 
     public Task WriteAsync(Func<SqliteConnection, SqliteTransaction, Task> work, CancellationToken cancellationToken) =>
         WriteAsync<bool>(async (connection, transaction) =>

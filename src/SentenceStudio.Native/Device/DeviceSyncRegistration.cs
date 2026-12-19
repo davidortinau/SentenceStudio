@@ -20,7 +20,7 @@ public static class DeviceSyncRegistration
     public static IServiceCollection AddDeviceSync(
         this IServiceCollection services, string root, Uri endpoint)
     {
-        services.TryAddSingleton(sp => new DeviceDatabases(root, sp.GetRequiredService<ILoggerFactory>()));
+        services.TryAddSingleton(sp => CreateDatabases(sp, root));
         services.TryAddSingleton<NativeSyncDownloads>();
         services.TryAddSingleton<NativeServerReachability>();
         services.TryAddSingleton<DeviceSyncService>();
@@ -46,5 +46,18 @@ public static class DeviceSyncRegistration
             .AddHttpMessageHandler<NativeServerReachabilityHandler>();
         services.Replace(ServiceDescriptor.Singleton<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>());
         return services;
+    }
+
+    /// <summary>
+    /// The device databases under <paramref name="root"/>, wired so a write that queues a change for
+    /// the server marks the owner's writes pending; <see cref="NativeSyncMonitor"/> then syncs a few
+    /// seconds later, as the EF repositories' own sync trigger did.
+    /// </summary>
+    public static DeviceDatabases CreateDatabases(IServiceProvider services, string root)
+    {
+        var databases = new DeviceDatabases(root, services.GetRequiredService<ILoggerFactory>());
+        if (services.GetService<NativePendingWrites>() is { } pending)
+            databases.OutboxQueued += pending.MarkPending;
+        return databases;
     }
 }

@@ -170,8 +170,7 @@ public sealed class NativeServices : IDisposable
         // Plain SQL on one database per owner, and the device sync protocol (docs/sync-contract.md).
         // Registered after the slice so these replace its EF registrations.
         var deviceRoot = Path.Combine(folder, "device");
-        services.AddSingleton(sp => new SentenceStudio.DeviceData.DeviceDatabases(
-            deviceRoot, sp.GetRequiredService<ILoggerFactory>()));
+        services.AddSingleton(sp => SentenceStudio.Native.Device.DeviceSyncRegistration.CreateDatabases(sp, deviceRoot));
         services.AddDeviceSliceStores();
         services.AddDeviceStudyStores();
         services.AddDevicePlanStores();
