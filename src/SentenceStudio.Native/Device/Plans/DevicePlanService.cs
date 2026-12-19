@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Contracts.Plans;
 using SentenceStudio.DeviceData;
+using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 
@@ -115,10 +116,10 @@ public sealed class DevicePlanService(
                 .ConfigureAwait(false);
             if (row is null)
                 return false;
-            var before = DevicePlanRows.Fields(row);
+            var before = Copy(row);
             PlanDayRules.ApplyProgress(row, minutesSpent, nowUtc);
-            await DevicePlanRows.UpdateChangedAsync(connection, transaction, owner, DevicePlanRows.CompletionTable,
-                row.Id, before, DevicePlanRows.Fields(row), nowUtc, ct).ConfigureAwait(false);
+            await DevicePlanRows.RecordProgressAsync(connection, transaction, owner, before, row, nowUtc, ct)
+                .ConfigureAwait(false);
             return true;
         }, ct).ConfigureAwait(false);
     }
@@ -136,10 +137,10 @@ public sealed class DevicePlanService(
                 .ConfigureAwait(false);
             if (row is null)
                 return null;
-            var before = DevicePlanRows.Fields(row);
+            var before = Copy(row);
             PlanDayRules.ApplyCompletion(row, minutesSpent, nowUtc);
-            await DevicePlanRows.UpdateChangedAsync(connection, transaction, owner, DevicePlanRows.CompletionTable,
-                row.Id, before, DevicePlanRows.Fields(row), nowUtc, ct).ConfigureAwait(false);
+            await DevicePlanRows.RecordProgressAsync(connection, transaction, owner, before, row, nowUtc, ct)
+                .ConfigureAwait(false);
 
             // The plan the item belongs to: the owner's plan that day in the item's language,
             // newest first (PlanLanguage.PlanOfItem).
@@ -217,9 +218,15 @@ public sealed class DevicePlanService(
             planRow, existing, projected, skeleton, PlanDayRules.ResolveStrategy("deterministic"),
             owner, todayKey, language, nowUtc);
 
+        // A plan and its items made here take the IDs every device makes for that day and item
+        // (SyncIds), so two devices that plan the same day offline meet as one row on the server,
+        // which keeps the first and sends it to the other (docs/sync-contract.md).
         if (merge.PlanIsNew)
+        {
+            merge.Plan.Id = SyncIds.DailyPlan(owner, todayKey, language);
             await DevicePlanRows.InsertAsync(connection, transaction, owner, DevicePlanRows.PlanTable,
                 merge.Plan.Id, DevicePlanRows.Fields(merge.Plan), nowUtc, ct).ConfigureAwait(false);
+        }
         else
             await DevicePlanRows.UpdateChangedAsync(connection, transaction, owner, DevicePlanRows.PlanTable,
                 merge.Plan.Id, planBefore!, DevicePlanRows.Fields(merge.Plan), nowUtc, ct).ConfigureAwait(false);
@@ -227,8 +234,33 @@ public sealed class DevicePlanService(
             await DevicePlanRows.UpdateChangedAsync(connection, transaction, owner, DevicePlanRows.CompletionTable,
                 existing[i].Id, existingBefore[i], DevicePlanRows.Fields(existing[i]), nowUtc, ct).ConfigureAwait(false);
         foreach (var added in merge.Added)
-            await DevicePlanRows.InsertAsync(connection, transaction, owner, DevicePlanRows.CompletionTable,
-                added.Id, DevicePlanRows.Fields(added), nowUtc, ct).ConfigureAwait(false);
+        {
+            added.Id = SyncIds.DailyPlanCompletion(owner, todayKey, added.PlanItemId);
+            // An item the plan dropped earlier today and has again: its archived row has this ID,
+            // and comes back with the time already logged on it.
+            var archived = await connection.FirstOrDefaultAsync(transaction,
+                $"""
+                SELECT {DevicePlanRows.CompletionColumns} FROM "DailyPlanCompletion"
+                WHERE "Id" = @id AND "UserProfileId" = @owner
+                """,
+                DevicePlanRows.ReadCompletion, ct, ("@id", added.Id), ("@owner", owner)).ConfigureAwait(false);
+            if (archived is null)
+            {
+                await DevicePlanRows.InsertAsync(connection, transaction, owner, DevicePlanRows.CompletionTable,
+                    added.Id, DevicePlanRows.Fields(added), nowUtc, ct).ConfigureAwait(false);
+                continue;
+            }
+            var archivedBefore = DevicePlanRows.Fields(archived);
+            archived.IsArchived = false;
+            archived.ActivityType = added.ActivityType;
+            archived.ResourceId = added.ResourceId;
+            archived.SkillId = added.SkillId;
+            archived.EstimatedMinutes = added.EstimatedMinutes;
+            archived.Priority = added.Priority;
+            archived.UpdatedAt = nowUtc;
+            await DevicePlanRows.UpdateChangedAsync(connection, transaction, owner, DevicePlanRows.CompletionTable,
+                archived.Id, archivedBefore, DevicePlanRows.Fields(archived), nowUtc, ct).ConfigureAwait(false);
+        }
 
         var streak = await StreakInAsync(connection, transaction, owner, todayLocal, ct).ConfigureAwait(false);
         var final = await CompletionsInAsync(connection, transaction, owner, todayKey, language, ct).ConfigureAwait(false);
@@ -281,6 +313,17 @@ public sealed class DevicePlanService(
             ORDER BY "Priority", "PlanItemId"
             """,
             DevicePlanRows.ReadCompletion, ct, ("@owner", owner), ("@date", dateKey), ("@language", language));
+
+    private static DailyPlanCompletion Copy(DailyPlanCompletion row) => new()
+    {
+        Id = row.Id,
+        UserProfileId = row.UserProfileId,
+        Date = row.Date,
+        PlanItemId = row.PlanItemId,
+        MinutesSpent = row.MinutesSpent,
+        IsCompleted = row.IsCompleted,
+        CompletedAt = row.CompletedAt,
+    };
 
     private static Task<DailyPlanCompletion?> ActiveItemAsync(SqliteConnection connection,
         SqliteTransaction transaction, string owner, DateOnly planDate, string planItemId, CancellationToken ct) =>

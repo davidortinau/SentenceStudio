@@ -34,6 +34,25 @@ public static class DeviceOutbox
             cancellationToken);
     }
 
+    /// <summary>
+    /// Queues an editable row's removal (<see cref="SyncChangeKinds.RowDelete"/>), timed
+    /// <paramref name="at"/>: the server keeps the row instead when it was changed later.
+    /// </summary>
+    public static Task<string> EnqueueDeleteAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string table, string id, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.RowDelete, table, id,
+            JsonSerializer.Serialize(new SyncRowDelete(table, id), SyncJson.Default.SyncRowDelete), at,
+            cancellationToken);
+
+    /// <summary>
+    /// Queues time spent on a plan item (<see cref="SyncChangeKinds.PlanProgress"/>): the server
+    /// adds the minutes to its own, so time from several devices all counts.
+    /// </summary>
+    public static Task<string> EnqueuePlanProgressAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, SyncPlanProgress progress, DateTime at, CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.PlanProgress, "DailyPlanCompletion",
+            progress.Id, JsonSerializer.Serialize(progress, SyncJson.Default.SyncPlanProgress), at, cancellationToken);
+
     /// <summary>Queues an answer (<see cref="SyncChangeKinds.VocabularyAttempt"/>).</summary>
     public static Task<string> EnqueueAttemptAsync(SqliteConnection connection, SqliteTransaction transaction,
         string ownerId, SyncVocabularyAttempt attempt, CancellationToken cancellationToken) =>

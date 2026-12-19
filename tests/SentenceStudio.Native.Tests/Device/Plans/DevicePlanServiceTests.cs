@@ -1,6 +1,9 @@
 using System.Text.Json;
+using SentenceStudio.Contracts.Sync;
 using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device.Plans;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 
 namespace SentenceStudio.Native.Tests.Device.Plans;
 
@@ -159,10 +162,17 @@ public sealed class DevicePlanServiceTests : IDisposable
         Assert.NotEmpty(archived);
         Assert.All(archived, change => Assert.Equal(
             ["IsArchived", "UpdatedAt"], change.Fields.EnumerateObject().Select(p => p.Name).Order().ToArray()));
-        // Progress queued the minutes and the time; the lower value the second time changed nothing.
-        Assert.Contains(outbox, change => change.Table == "DailyPlanCompletion"
-            && change.Fields.TryGetProperty("MinutesSpent", out var minutes) && minutes.GetInt32() == 4
-            && change.Fields.EnumerateObject().Count() == 2);
+        // Progress queued the minutes it added, not a total; the lower value the second time
+        // changed nothing and queued nothing.
+        var queued = Assert.Single(outbox, change => change.Kind == SyncChangeKinds.PlanProgress);
+        Assert.Equal(4, queued.Data.GetProperty("addMinutes").GetInt32());
+        Assert.False(queued.Data.GetProperty("completed").GetBoolean());
+        Assert.Equal(review.Id, queued.Data.GetProperty("planItemId").GetString());
+        // The plan and its items have the IDs every device makes for that day and item.
+        var dateKey = PlanDayRules.ToDateKey(TodayLocal);
+        Assert.Equal(SyncIds.DailyPlanCompletion(A, dateKey, review.Id), queued.Row);
+        Assert.Contains(outbox, change => change.Table == "DailyPlan"
+            && change.Row == SyncIds.DailyPlan(A, dateKey, PlanLanguage.Normalize("Korean")));
         // The plan row update carries the refreshed facts, not its identity.
         var planUpdate = outbox.Last(change => change.Table == "DailyPlan");
         Assert.False(planUpdate.Fields.TryGetProperty("UserProfileId", out _));
@@ -202,11 +212,10 @@ public sealed class DevicePlanServiceTests : IDisposable
 
         var database = await _host.DatabaseAsync(A);
         await using var connection = await database.OpenAsync(CancellationToken.None);
-        var completion = (await Outbox(connection)).Single(change =>
-            change.Fields.TryGetProperty("IsCompleted", out var flag) && flag.GetBoolean()
-            && change.Fields.EnumerateObject().Count() < 19);
-        Assert.Equal(["CompletedAt", "IsCompleted", "MinutesSpent", "UpdatedAt"],
-            completion.Fields.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        // One completion queued, with the minutes it added; the second call changed nothing.
+        var completion = Assert.Single(await Outbox(connection), change => change.Kind == SyncChangeKinds.PlanProgress);
+        Assert.True(completion.Data.GetProperty("completed").GetBoolean());
+        Assert.Equal(7, completion.Data.GetProperty("addMinutes").GetInt32());
     }
 
     [Fact]
@@ -254,12 +263,18 @@ public sealed class DevicePlanServiceTests : IDisposable
         Assert.Null(await german.Service.GetTodayAsync());
     }
 
-    private sealed record OutboxChange(string Owner, string? Table, string? Row, JsonElement Fields);
+    private sealed record OutboxChange(string Owner, string Kind, string? Table, string? Row, JsonElement Data)
+    {
+        /// <summary>A row change's fields; an empty object for other kinds.</summary>
+        public JsonElement Fields => Data.TryGetProperty("fields", out var fields) ? fields : Empty;
+    }
+
+    private static readonly JsonElement Empty = JsonDocument.Parse("{}").RootElement.Clone();
 
     private static async Task<List<OutboxChange>> Outbox(Microsoft.Data.Sqlite.SqliteConnection connection) =>
         await connection.QueryAsync(
-            "SELECT \"OwnerId\", \"TableName\", \"RowId\", \"Data\" FROM \"_sync_outbox\" ORDER BY \"Seq\"",
-            reader => new OutboxChange(reader.Str("OwnerId"), reader.StrOrNull("TableName"), reader.StrOrNull("RowId"),
-                JsonDocument.Parse(reader.Str("Data")).RootElement.GetProperty("fields").Clone()),
+            "SELECT \"OwnerId\", \"Kind\", \"TableName\", \"RowId\", \"Data\" FROM \"_sync_outbox\" ORDER BY \"Seq\"",
+            reader => new OutboxChange(reader.Str("OwnerId"), reader.Str("Kind"), reader.StrOrNull("TableName"),
+                reader.StrOrNull("RowId"), JsonDocument.Parse(reader.Str("Data")).RootElement.Clone()),
             CancellationToken.None);
 }

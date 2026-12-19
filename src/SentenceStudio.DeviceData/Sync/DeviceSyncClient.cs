@@ -94,7 +94,18 @@ public sealed class DeviceSyncClient(
                         logger.LogWarning("Device sync: the server refused a {Kind} change to {Table} {Row}: {Reason}",
                             change.Kind, refusedTable, refusedRow, result.Reason);
                         if (result.Current is { } current)
+                        {
+                            // The server's copy is another row (its plan for the same day): this
+                            // device's own row gives way to it.
+                            if (refusedTable is not null && refusedRow is not null
+                                && current.Table == refusedTable && current.Id != refusedRow
+                                && (await ColumnsAsync(connection, transaction, refusedTable, cancellationToken)
+                                    .ConfigureAwait(false)).Count > 0)
+                                await connection.ExecuteAsync(transaction,
+                                    $"DELETE FROM {Quote(refusedTable)} WHERE \"Id\" = @id", cancellationToken,
+                                    ("@id", refusedRow)).ConfigureAwait(false);
                             await ApplyAsync(connection, transaction, current, cancellationToken).ConfigureAwait(false);
+                        }
                     }
                     else
                     {

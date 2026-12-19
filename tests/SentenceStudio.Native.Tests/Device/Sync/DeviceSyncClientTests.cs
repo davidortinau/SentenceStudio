@@ -235,6 +235,76 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
         Assert.Empty(_server.PullRequests);
     }
 
+    [Fact]
+    public async Task A_refused_new_plan_gives_way_to_the_servers_plan_for_that_day()
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            var mine = await FullRowAsync(connection, transaction, "DailyPlan", new()
+            {
+                ["Id"] = "dp:mine", ["UserProfileId"] = Owner, ["Date"] = "2026-12-19 00:00:00.0000000",
+                ["Language"] = "korean", ["Strategy"] = "mine",
+            });
+            await connection.ExecuteAsync(transaction, InsertSql("DailyPlan", mine), CancellationToken.None);
+            await DeviceOutbox.EnqueueRowAsync(connection, transaction, Owner, "DailyPlan", "dp:mine",
+                [("Strategy", "mine")], DateTime.UtcNow, CancellationToken.None);
+        }, CancellationToken.None);
+        JsonObject? theirs = null;
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            theirs = await FullRowAsync(connection, transaction, "DailyPlan", new()
+            {
+                ["Id"] = "web-plan", ["UserProfileId"] = Owner, ["Date"] = "2026-12-19T00:00:00",
+                ["Language"] = "korean", ["Strategy"] = "server",
+            });
+        }, CancellationToken.None);
+        _server.PushAnswer = _ => SyncPushStatus.Refused;
+        // Another client planned the day first, under its own ID.
+        _server.PushCurrent = _ => Page(false, 0, null, ("DailyPlan", "web-plan", theirs!)).Rows[0];
+        _server.Pulls.Enqueue(Page(more: false, position: 1, cursor: null));
+
+        await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(["web-plan|server"], await ValuesAsync("SELECT \"Id\" || '|' || \"Strategy\" FROM \"DailyPlan\""));
+    }
+
+    [Fact]
+    public async Task Deletes_and_plan_time_go_as_their_own_kinds_and_queued_time_holds_the_row()
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            await DeviceOutbox.EnqueueDeleteAsync(connection, transaction, Owner, "StreamHistory", "clip",
+                DateTime.UtcNow, CancellationToken.None);
+            await DeviceOutbox.EnqueuePlanProgressAsync(connection, transaction, Owner,
+                new SyncPlanProgress("dc:item", new DateTime(2026, 12, 19), "item", 3, false), DateTime.UtcNow,
+                CancellationToken.None);
+        }, CancellationToken.None);
+        // While the pull is on its way the learner spends more time on the item: the pulled row
+        // predates that time, so it is left alone until the time is sent.
+        await _database.WriteAsync(async (connection, transaction) =>
+        {
+            var row = await FullRowAsync(connection, transaction, "DailyPlanCompletion", new()
+            {
+                ["Id"] = "dc:item", ["UserProfileId"] = Owner, ["PlanItemId"] = "item", ["MinutesSpent"] = 9,
+            });
+            _server.Pulls.Enqueue(Page(more: false, position: 2, cursor: null, ("DailyPlanCompletion", "dc:item", row)));
+        }, CancellationToken.None);
+        _server.DuringPull = () => _database.WriteAsync((connection, transaction) =>
+            DeviceOutbox.EnqueuePlanProgressAsync(connection, transaction, Owner,
+                new SyncPlanProgress("dc:item", new DateTime(2026, 12, 19), "item", 1, false), DateTime.UtcNow,
+                CancellationToken.None), CancellationToken.None);
+
+        var result = await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(2, result.Pushed);
+        Assert.Equal(0, result.Pulled);
+        var sent = Assert.Single(_server.PushRequests).Changes;
+        Assert.Equal([SyncChangeKinds.RowDelete, SyncChangeKinds.PlanProgress], sent.Select(change => change.Kind));
+        Assert.Equal("clip", sent[0].Data.GetProperty("id").GetString());
+        Assert.Equal(3, sent[1].Data.GetProperty("addMinutes").GetInt32());
+        Assert.Equal("item", sent[1].Data.GetProperty("planItemId").GetString());
+    }
+
     private DeviceSyncClient Client() => new(_database,
         new HttpClient(_server) { BaseAddress = new Uri("http://sync.invalid/") },
         _ => Task.FromResult<string?>("token"), "device", NullLogger<DeviceSyncClient>.Instance);
@@ -293,6 +363,7 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
     {
         public Queue<SyncPullResponse> Pulls { get; } = new();
         public List<SyncPullRequest> PullRequests { get; } = [];
+        public List<SyncPushRequest> PushRequests { get; } = [];
         public Func<SyncPushedChange, string?> PushAnswer { get; set; } = _ => SyncPushStatus.Applied;
         public Func<Task>? DuringPull { get; set; }
         public Func<SyncPushedChange, SyncPulledRow?> PushCurrent { get; set; } = _ => null;
@@ -315,6 +386,7 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
             else
             {
                 var push = JsonSerializer.Deserialize<SyncPushRequest>(body, Web)!;
+                PushRequests.Add(push);
                 var results = push.Changes
                     .Select(change => (change, status: PushAnswer(change)))
                     .Where(item => item.status is not null)

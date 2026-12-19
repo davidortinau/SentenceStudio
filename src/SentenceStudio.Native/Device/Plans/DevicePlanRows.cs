@@ -146,6 +146,38 @@ internal static class DevicePlanRows
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Writes a plan item's time and completion (<paramref name="after"/>, changed from
+    /// <paramref name="before"/>) and queues them as plan progress: the minutes this device added,
+    /// which the server adds to its own, never a total that would overwrite another device's time.
+    /// Nothing when neither changed.
+    /// </summary>
+    public static async Task RecordProgressAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string owner, DailyPlanCompletion before, DailyPlanCompletion after, DateTime at, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        if (!string.Equals(after.UserProfileId, owner, StringComparison.Ordinal))
+            throw new UnauthorizedAccessException("A plan row is written only for its own owner.");
+        var added = Math.Max(0, after.MinutesSpent - before.MinutesSpent);
+        var completes = after.IsCompleted && !before.IsCompleted;
+        if (added == 0 && !completes)
+            return;
+        var count = await connection.ExecuteAsync(transaction,
+            """
+            UPDATE "DailyPlanCompletion" SET "MinutesSpent" = @minutes, "IsCompleted" = @completed,
+                "CompletedAt" = @completedAt, "UpdatedAt" = @updated
+            WHERE "Id" = @id AND "UserProfileId" = @owner
+            """, ct,
+            ("@minutes", before.MinutesSpent + added), ("@completed", after.IsCompleted),
+            ("@completedAt", after.CompletedAt), ("@updated", after.UpdatedAt), ("@id", after.Id), ("@owner", owner))
+            .ConfigureAwait(false);
+        if (count != 1)
+            throw new InvalidOperationException($"The owner's {CompletionTable} row to update was not found.");
+        await DeviceOutbox.EnqueuePlanProgressAsync(connection, transaction, owner,
+            new SentenceStudio.Contracts.Sync.SyncPlanProgress(after.Id, after.Date, after.PlanItemId, added, completes),
+            completes ? after.CompletedAt ?? at : at, ct).ConfigureAwait(false);
+    }
+
     private static void RequireOwner(string owner, List<(string Column, object? Value)> fields)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);

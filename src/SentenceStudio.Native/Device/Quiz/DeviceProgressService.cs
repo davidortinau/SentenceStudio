@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;
+using SentenceStudio.Native.Device.Plans;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
@@ -112,30 +113,40 @@ public sealed class DeviceProgressService(
         {
             var existing = await DeviceQuizRows.SingleOrDefaultAsync(connection, transaction,
                 """
-                SELECT "Id", "IsCompleted", "EstimatedMinutes" FROM "DailyPlanCompletion"
+                SELECT "Id", "UserProfileId", "Date", "PlanItemId", "MinutesSpent", "IsCompleted", "CompletedAt",
+                       "EstimatedMinutes"
+                FROM "DailyPlanCompletion"
                 WHERE substr("Date", 1, 10) = @date AND "PlanItemId" = @item AND "UserProfileId" = @owner
                   AND "IsArchived" = 0
-                """, r => new PlanRowProgress(r.Str("Id"), r.Bool("IsCompleted"), r.Int("EstimatedMinutes")),
+                """, r => new PlanRowProgress(new DailyPlanCompletion
+                {
+                    Id = r.Str("Id"), UserProfileId = r.Str("UserProfileId"), Date = r.Time("Date"),
+                    PlanItemId = r.Str("PlanItemId"), MinutesSpent = r.Int("MinutesSpent"),
+                    IsCompleted = r.Bool("IsCompleted"), CompletedAt = r.TimeOrNull("CompletedAt"),
+                }, r.Int("EstimatedMinutes")),
                 ct, ("@date", date), ("@item", item), ("@owner", owner)).ConfigureAwait(false);
-            if (existing is not { } row)
+            if (existing is not { } found)
             {
                 logger.LogWarning("Explicit-user plan progress update refused a missing current-plan item.");
                 return false;
             }
             var now = DateTime.UtcNow;
-            var fields = new List<(string Column, object? Value)> { ("MinutesSpent", minutesSpent), ("UpdatedAt", now) };
-            if (!row.IsCompleted && minutesSpent >= row.EstimatedMinutes)
+            var before = found.Row;
+            // Minutes never go back: time another device logged, pulled since, stays, and only
+            // what this device adds is sent (PlanDayRules.ApplyProgress).
+            var after = new DailyPlanCompletion
             {
-                fields.Add(("IsCompleted", true));
-                fields.Add(("CompletedAt", now));
+                Id = before.Id, UserProfileId = before.UserProfileId, Date = before.Date, PlanItemId = before.PlanItemId,
+                MinutesSpent = Math.Max(before.MinutesSpent, Math.Clamp(minutesSpent, 0, PlanDayRules.MaxMinutesSpent)),
+                IsCompleted = before.IsCompleted, CompletedAt = before.CompletedAt, UpdatedAt = now,
+            };
+            if (!after.IsCompleted && after.MinutesSpent >= found.Estimate)
+            {
+                after.IsCompleted = true;
+                after.CompletedAt = now;
             }
-            var set = string.Join(", ", fields.Select((field, index) => $"\"{field.Column}\" = @v{index}"));
-            await connection.ExecuteAsync(transaction,
-                $"UPDATE \"DailyPlanCompletion\" SET {set} WHERE \"Id\" = @id AND \"UserProfileId\" = @owner", ct,
-                [.. fields.Select((field, index) => ($"@v{index}", field.Value)), ("@id", row.Id), ("@owner", owner)])
+            await DevicePlanRows.RecordProgressAsync(connection, transaction, owner, before, after, now, ct)
                 .ConfigureAwait(false);
-            await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "DailyPlanCompletion", row.Id,
-                fields, now, ct).ConfigureAwait(false);
             return true;
         }, ct).ConfigureAwait(false);
     }
@@ -216,5 +227,5 @@ public sealed class DeviceProgressService(
     private sealed record PlanCard(string PlanItemId, string ActivityType, string? ResourceId, string? SkillId,
         int MinutesSpent, int EstimatedMinutes);
 
-    private sealed record PlanRowProgress(string Id, bool IsCompleted, int EstimatedMinutes);
+    private sealed record PlanRowProgress(DailyPlanCompletion Row, int Estimate);
 }
