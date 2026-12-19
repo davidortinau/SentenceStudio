@@ -17,7 +17,7 @@ Each synced table is one of three kinds (`DeviceSyncTables.cs` lists them):
 | Kind | Tables | A device |
 |---|---|---|
 | History | `VocabularyLearningContext` (answers) | sends what happened (`vocabulary.attempt`); never edits |
-| Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory` | sends the fields it changed (`row.upsert`) |
+| Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
 | Calculated or server-owned | `VocabularyProgress`, `VocabularyStageChange`, words, resources, skills, profile, ... | only reads; a local copy made offline is provisional and replaced by the next pull |
 
 What a pull brings replaces the device's copy, except a row the device still has a change queued for.
@@ -91,11 +91,62 @@ Answer, one result per change in the same order:
   with the same change IDs.
 - `vocabulary.attempt`: kept once under `contextId` and scored into the word's progress with the
   shared scoring (`VocabularyProgressService.ApplyAttemptScoring`). The word must be the learner's.
-- `row.upsert`: when the row exists (read `FOR UPDATE`) an `UPDATE` of only the named fields; when
-  absent, an `INSERT` of the named fields. Not `INSERT ... ON CONFLICT`: PostgreSQL checks NOT NULL
-  on the proposed row before the conflict, which refused every partial update of a row with required
-  columns. A new row therefore names every required field. The owner column is set by the server;
-  naming another owner is refused.
+- `row.upsert`: when the row exists (read `FOR UPDATE`) an `UPDATE` of only the named fields, if the
+  table's write rule allows it (below); when absent, an `INSERT` of the named fields. Not
+  `INSERT ... ON CONFLICT`: PostgreSQL checks NOT NULL on the proposed row before the conflict, which
+  refused every partial update of a row with required columns. A new row therefore names every
+  required field. The owner column is set by the server; naming another owner is refused.
+- `row.delete` (`{ "table", "id" }`, timed by the change's `at`): removes the learner's row unless it
+  was changed after `at`; other devices pull it as `row: null`. The server remembers the delete
+  (`SyncTombstone`): a `row.upsert` of that ID timed before the delete is refused, one timed after it
+  makes the row again. Deleting a row the server does not hold is remembered too. Rows with history
+  of their own (words, minimal pairs) are not deleted this way: they are hidden by change kinds of
+  their own, and keep their history (Captain, 2026-12-19).
+- `plan.progress` (`{ "id", "date", "planItemId", "addMinutes", "completed" }`, timed by `at`): the
+  minutes this device spent on the item since it last sent any, added to the server's (0 to 240, the
+  total capped at 240 as every client caps it), so two devices' time on one item both count; a
+  completion keeps the earliest completion time. The item is found by learner, day and plan item,
+  not by `id`, so time counts on the server's row even when that row has another ID. A refusal (no
+  such item that day) brings back the server's row for the item, or a null row under `id`.
+
+### Write rules
+
+`DeviceSyncTables.cs` gives every editable table a rule; they carry over the CoreSync upload merges
+(`Api/Sync/*UploadMerge.cs`).
+
+| Table | Edits ordered by | Also |
+|---|---|---|
+| `LearnerSetting` | `UpdatedAt` | |
+| `SelfStudyRecent` | `LastStudiedAt` | |
+| `StreamHistory` | `UpdatedAt` | |
+| `ActivitySession` | `UpdatedAt` | another run of the same launch (another `StartedAt` second) that loses is kept as its own record (`SyncIds.ActivitySessionRecord`), abandoned if it was in progress |
+| `DailyPlan` | `UpdatedAt` | one per day: first creation wins; key (owner, `Date`, `Language`) |
+| `DailyPlanCompletion` | `UpdatedAt` | one per day and item: first creation wins; key (owner, `Date`, `PlanItemId`) among rows not archived; `MinutesSpent` only through `plan.progress` |
+| `DiaryEntry` | `UpdatedAt` | key (owner, `EntryDate`, `Language`); the later edit wins (Captain, 2026-12-19) |
+| `VocabularyLookup` | `LastLookedUpAt` | `FirstLookedUpAt` keeps the earlier time |
+
+- **Later edit wins.** An edit of a stored row applies when its time (the rule's column as sent, or
+  the change's `at` when it does not name it) is the stored one's or later; otherwise it is refused
+  and the server's row comes back. PostgreSQL compares the times at the microsecond it keeps. Times
+  are the devices' clocks; the server's own writes use the server's.
+- **First creation wins.** A device's new plan or plan item has the ID every device makes for that
+  learner, day (and item or language) (`SyncIds.DailyPlan`, `SyncIds.DailyPlanCompletion`;
+  `SyncIds.DiaryEntry` for diaries). A second device's new row under that ID, told apart by another
+  `CreatedAt`, is refused, and that device takes the server's row; the time it logged still counts
+  through `plan.progress`. The same device sending its own new row again is the same creation.
+- **Same key, another ID.** A new row the server refuses while it holds another row with the same
+  key (a plan the web made for that day under a GUID) brings that row back as `current`; the device
+  removes its own row and keeps the server's.
+
+### Rows that are one per day
+
+`SyncIds.DailyPlan`, `SyncIds.DailyPlanCompletion` and `SyncIds.DiaryEntry`
+(`src/SentenceStudio.Shared/Services/SyncIds.cs`) are "dp:", "dc:" and "de:" and the first 16
+bytes, as lower-case hex, of the SHA-256 of `owner U+001F yyyy-MM-dd U+001F language` (trimmed,
+lower-case, empty when none) or `owner U+001F yyyy-MM-dd U+001F planItemId`. Every client that makes
+these rows builds them the same way. Rows made before, and rows the server or the web make, keep
+their GUIDs; the key rule above covers them. An item a regenerated plan drops is archived under its
+ID and, if the plan takes it back the same day, made active again with the time already on it.
 
 ### `POST /api/sync/v2/pull`
 
@@ -137,6 +188,14 @@ entry per changed row (`SyncChange`: owner, table, row, version, deleted), and a
 the row's owner (and, when a row moves between learners, a delete for the old one). The triggers are
 `DEFERRABLE INITIALLY DEFERRED` constraint triggers: they run at commit, so a transaction holds a
 learner's counter row only for the moment of its commit and two writers cannot deadlock on it.
+
+`20261219180000_AddSyncTombstone` (PostgreSQL, no model change): the rows devices deleted
+(`SyncTombstone`: table, row, owner, when), read and written only by the push endpoint.
+
+Not covered yet: a row deleted by the web or the API leaves no tombstone, so a device's full copy of
+it sent later makes it again; a device's own minutes on an item can be undercounted when a pull
+raised the item's minutes while its timer ran (the device sends only what passes the larger value);
+the change log and the tombstones are not yet cleared when a learner's account is deleted.
 
 Tests: `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncPostgresTests.cs` (two learners on PostgreSQL),
 `tests/SentenceStudio.Native.Tests/Device/Sync/DeviceSyncClientTests.cs` (the device side on SQLite).
