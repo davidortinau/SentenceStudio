@@ -20,7 +20,7 @@ namespace SentenceStudio.Api.Sync.V2;
 /// POST /api/sync/v2/push. The owner is the bearer's profile; every read filters by it in SQL and
 /// every write is checked against it. No owner, no data and no write.
 /// </summary>
-public static class DeviceSyncEndpoints
+public static partial class DeviceSyncEndpoints
 {
     internal const int DefaultPageSize = 1000;
     internal const int MaxPageSize = 5000;
@@ -35,10 +35,11 @@ public static class DeviceSyncEndpoints
                     : Results.Unauthorized())
             .RequireAuthorization();
         app.MapPost("/api/sync/v2/push", async (SyncPushRequest request, ClaimsPrincipal user,
-                ApplicationDbContext db, ILoggerFactory loggers, CancellationToken cancellationToken) =>
+                ApplicationDbContext db, ILoggerFactory loggers, LearningResourceRepository resources,
+                CancellationToken cancellationToken) =>
                 Owner(user) is { } owner
                     ? Results.Ok(await PushAsync(db, owner, request,
-                        loggers.CreateLogger("DeviceSync"), cancellationToken))
+                        loggers.CreateLogger("DeviceSync"), cancellationToken, resources))
                     : Results.Unauthorized())
             .RequireAuthorization();
         return app;
@@ -217,8 +218,10 @@ public static class DeviceSyncEndpoints
     /// </summary>
     private sealed record Refusal(string Reason, bool KeepWrites = false);
 
+    /// <param name="resources">Runs <c>vocabulary.merge</c> (the web's merge); without it a merge is refused.</param>
     internal static async Task<SyncPushResponse> PushAsync(ApplicationDbContext db, string owner,
-        SyncPushRequest request, ILogger logger, CancellationToken cancellationToken)
+        SyncPushRequest request, ILogger logger, CancellationToken cancellationToken,
+        LearningResourceRepository? resources = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         if (string.IsNullOrWhiteSpace(request.DeviceId))
@@ -232,10 +235,16 @@ public static class DeviceSyncEndpoints
                     "A change needs an ID of at most 100 characters."));
                 continue;
             }
-            var result = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, cancellationToken);
+            var result = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, resources,
+                cancellationToken);
             db.ChangeTracker.Clear();
-            if (result.Status == SyncPushStatus.Refused && TryReadTarget(change) is { } target)
-                result = result with { Current = await CurrentRowAsync(db, owner, target, cancellationToken) };
+            if (result.Status == SyncPushStatus.Refused)
+            {
+                if (TryReadTarget(change) is { } target)
+                    result = result with { Current = await CurrentRowAsync(db, owner, target, cancellationToken) };
+                else if (TryReadRowsTargets(change) is { Count: > 0 } targets)
+                    result = result with { Rows = await CurrentRowsAsync(db, owner, targets, cancellationToken) };
+            }
             results.Add(result);
         }
         return new SyncPushResponse(results);
@@ -335,12 +344,19 @@ public static class DeviceSyncEndpoints
     }
 
     private static async Task<SyncPushResult> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
-        SyncPushedChange change, ILogger logger, CancellationToken cancellationToken)
+        SyncPushedChange change, ILogger logger, LearningResourceRepository? resources,
+        CancellationToken cancellationToken)
     {
         var strategy = db.Database.CreateExecutionStrategy();
+        // A merge reads which rows other learners use before it moves or removes any: it runs
+        // serializable, as the web's merge does, so a row added meanwhile fails it instead.
+        var isolation = change.Kind == SyncChangeKinds.VocabularyMerge
+            ? System.Data.IsolationLevel.Serializable
+            : System.Data.IsolationLevel.ReadCommitted;
         return await strategy.ExecuteAsync(async () =>
         {
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(isolation, cancellationToken);
             var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             var npgsqlTransaction = (NpgsqlTransaction)transaction.GetDbTransaction();
 
@@ -373,6 +389,30 @@ public static class DeviceSyncEndpoints
                     SyncChangeKinds.VocabularyAttempt => await ApplyAttemptAsync(db, owner,
                         change.Data.Deserialize<SyncVocabularyAttempt>(Json) ?? throw Malformed(), cancellationToken)
                             is { } reason ? new Refusal(reason) : null,
+                    SyncChangeKinds.VocabularyCreate => await CreateWordAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncVocabularyCreate>(change), null, at, cancellationToken),
+                    SyncChangeKinds.VocabularyUpdate => await UpdateWordAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncFieldsUpdate>(change), at, cancellationToken),
+                    SyncChangeKinds.VocabularyDelete => await DeleteWordAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncVocabularyDelete>(change), at, cancellationToken),
+                    SyncChangeKinds.VocabularyMerge => await MergeWordsAsync(db, resources, owner,
+                        Read<SyncVocabularyMerge>(change), cancellationToken),
+                    SyncChangeKinds.VocabularyMark => await MarkWordsAsync(db, owner,
+                        Read<SyncVocabularyMark>(change), logger, cancellationToken),
+                    SyncChangeKinds.ResourceCreate => await CreateResourceAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncResourceCreate>(change), at, cancellationToken),
+                    SyncChangeKinds.ResourceDelete => await DeleteRowAsync(connection, npgsqlTransaction, owner,
+                        new SyncRowDelete("LearningResource", Read<SyncResourceDelete>(change).Id), at, cancellationToken),
+                    SyncChangeKinds.ResourceLink => await LinkAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncResourceLinks>(change), cancellationToken),
+                    SyncChangeKinds.ResourceUnlink => await UnlinkAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncResourceLinks>(change), cancellationToken),
+                    SyncChangeKinds.PhraseSetParts => await SetPhrasePartsAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncPhraseParts>(change), at, cancellationToken),
+                    SyncChangeKinds.HistoryAdd => await AddHistoryAsync(db, owner, Read<SyncHistoryAdd>(change), at,
+                        cancellationToken),
+                    SyncChangeKinds.ProfileUpdate => await UpdateProfileAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncFieldsUpdate>(change), at, cancellationToken),
                     _ => new Refusal($"This server does not know changes of kind '{change.Kind}'."),
                 };
             }
@@ -421,6 +461,9 @@ public static class DeviceSyncEndpoints
     private static readonly JsonElement NullValue = JsonDocument.Parse("null").RootElement.Clone();
 
     private static JsonException Malformed() => new("The change has no data.");
+
+    private static T Read<T>(SyncPushedChange change) where T : class =>
+        change.Data.Deserialize<T>(Json) ?? throw Malformed();
 
     /// <summary>
     /// An answer: kept once as history under its ID, and scored into the word's progress the way
@@ -508,9 +551,14 @@ public static class DeviceSyncEndpoints
             }
             if (!types.TryGetValue(field.Name, out var type))
                 return new Refusal($"{table.Name} has no column {field.Name}.");
+            if (rule.Fixed?.Contains(field.Name) == true)
+                return new Refusal($"{table.Name}.{field.Name} is kept by the server; a device does not set it.");
             names.Add(field.Name);
             values.Add(Parameter($"p{values.Count}", type, field.Value));
         }
+        if (await ReferenceRefusalAsync(connection, transaction, owner, rule.References, upsert.Fields,
+                cancellationToken) is { } badReference)
+            return badReference;
 
         // When the device made this edit: the rule's column as sent, else the change's own time.
         var changedAt = upsert.Fields.TryGetProperty(rule.ChangedAt, out var sent) && sent.ValueKind != JsonValueKind.Null
@@ -524,15 +572,18 @@ public static class DeviceSyncEndpoints
         // The stored row, locked to the end of this change: whose it is, whether this edit is not
         // older, and whether it is the same creation (PostgreSQL compares both times at its own
         // microsecond precision, as it stored them).
-        bool exists, newer = true, sameCreation = true;
+        bool exists, newer = true, sameCreation = true, readOnly = false, hidden = false;
         await using (var stored = new NpgsqlCommand(
             $"""
             SELECT t."{ownerColumn}", (@changed >= t."{rule.ChangedAt}") IS NOT FALSE,
-                   {(created is null ? "TRUE" : "t.\"CreatedAt\" IS NOT DISTINCT FROM @created")}
+                   {(created is null ? "TRUE" : "t.\"CreatedAt\" IS NOT DISTINCT FROM @created")},
+                   ({rule.ReadOnlyWhen ?? "FALSE"}) IS TRUE,
+                   EXISTS (SELECT 1 FROM "SyncHiddenRow" h WHERE h."TableName" = @table AND h."RowId" = t."Id")
             FROM "{table.Name}" t WHERE t."Id" = @id FOR UPDATE
             """, connection, transaction))
         {
             stored.Parameters.AddWithValue("id", upsert.Id);
+            stored.Parameters.AddWithValue("table", table.Name);
             stored.Parameters.Add(TimeParameter("changed", changedType, changedAt));
             if (created is not null)
                 stored.Parameters.Add(created);
@@ -540,15 +591,22 @@ public static class DeviceSyncEndpoints
             exists = await reader.ReadAsync(cancellationToken);
             if (exists)
             {
-                if (!string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
+                // A row nobody owns (a legacy resource or skill) is no device's to change.
+                if (reader.IsDBNull(0) || !string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
                     return new Refusal("The row is another learner's.");
                 newer = reader.GetBoolean(1);
                 sameCreation = reader.GetBoolean(2);
+                readOnly = reader.GetBoolean(3);
+                hidden = reader.GetBoolean(4);
             }
         }
 
         if (exists)
         {
+            if (readOnly)
+                return new Refusal($"This {table.Name} row is kept by the server; a device does not change it.");
+            if (hidden)
+                return new Refusal($"The {table.Name} row was deleted.");
             if (!sameCreation)
                 return new Refusal($"Another device made this {table.Name} row first; the server keeps that one.");
             if (table.Name == "ActivitySession"
@@ -724,9 +782,11 @@ public static class DeviceSyncEndpoints
         var (rule, ownerColumn) = (table.Write!, table.OwnerColumn!);
         var types = await ColumnTypesAsync(connection, transaction, table.Name, cancellationToken);
 
+        var exists = false;
         await using (var stored = new NpgsqlCommand(
             $"""
-            SELECT t."{ownerColumn}", (@changed >= t."{rule.ChangedAt}") IS NOT FALSE
+            SELECT t."{ownerColumn}", (@changed >= t."{rule.ChangedAt}") IS NOT FALSE,
+                   ({rule.ReadOnlyWhen ?? "FALSE"}) IS TRUE
             FROM "{table.Name}" t WHERE t."Id" = @id FOR UPDATE
             """, connection, transaction))
         {
@@ -735,11 +795,21 @@ public static class DeviceSyncEndpoints
             await using var reader = await stored.ExecuteReaderAsync(cancellationToken);
             if (await reader.ReadAsync(cancellationToken))
             {
-                if (!string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
+                exists = true;
+                if (reader.IsDBNull(0) || !string.Equals(reader.GetString(0), owner, StringComparison.Ordinal))
                     return new Refusal("The row is another learner's.");
+                if (reader.GetBoolean(2))
+                    return new Refusal($"This {table.Name} row is kept by the server; a device does not delete it.");
                 if (!reader.GetBoolean(1))
                     return new Refusal($"The {table.Name} row was changed after it was deleted; the later edit is kept.");
             }
+        }
+
+        // A row whose history must stay is hidden, not removed (a minimal pair and its answers).
+        if (exists && rule.HideOnDelete)
+        {
+            await HideAsync(connection, transaction, owner, table, [delete.Id], at, cancellationToken);
+            return null;
         }
 
         await using (var remove = new NpgsqlCommand(

@@ -40,12 +40,14 @@ public sealed record SyncPushResponse(IReadOnlyList<SyncPushResult> Results);
 
 /// <summary>
 /// <see cref="SyncPushStatus"/> for each change, with a reason when it was refused. A refused
-/// <c>row.upsert</c> also carries the server's own copy of that row (<see cref="SyncPulledRow.Row"/>
-/// null when the server has none for this owner): no later pull would send it, because a refusal
-/// changes nothing on the server, so the device puts it in place of its copy now.
+/// change also carries the server's own copy of the rows it named: <see cref="Current"/> for a
+/// change about one row (<c>row.upsert</c>, <c>row.delete</c>, <c>plan.progress</c>),
+/// <see cref="Rows"/> for the other kinds. <see cref="SyncPulledRow.Row"/> is null when the server
+/// has no such row for this owner. No later pull would send them, because a refusal changes
+/// nothing on the server, so the device puts them in place of its copies now.
 /// </summary>
 public sealed record SyncPushResult(string ChangeId, string Status, string? Reason = null,
-    SyncPulledRow? Current = null);
+    SyncPulledRow? Current = null, IReadOnlyList<SyncPulledRow>? Rows = null);
 
 public static class SyncPushStatus
 {
@@ -83,7 +85,131 @@ public static class SyncChangeKinds
     /// The minutes are added to the server's, so two devices' time on one item both count.
     /// </summary>
     public const string PlanProgress = "plan.progress";
+
+    /// <summary>
+    /// A new word: <see cref="SyncVocabularyCreate"/>, linked to the named resources in the same
+    /// change. Creating a word the server already holds changes nothing but the links.
+    /// </summary>
+    public const string VocabularyCreate = "vocabulary.create";
+
+    /// <summary>
+    /// A word edited: <see cref="SyncFieldsUpdate"/>, merged field by field. A field the server's
+    /// copy still holds as the device last saw it (<see cref="SyncFieldsUpdate.Base"/>) takes the
+    /// edit; otherwise the later edit of that field wins.
+    /// </summary>
+    public const string VocabularyUpdate = "vocabulary.update";
+
+    /// <summary>
+    /// A word deleted: <see cref="SyncVocabularyDelete"/>. The word is hidden, not erased: its
+    /// answer history stays on the server, its resource links and phrase parts go, and its
+    /// minimal pairs are hidden with it. Devices receive it as removed.
+    /// </summary>
+    public const string VocabularyDelete = "vocabulary.delete";
+
+    /// <summary>
+    /// Duplicate words merged into one: <see cref="SyncVocabularyMerge"/>. The server runs the
+    /// same merge the web runs: links, history and progress move to the keeper, the copies go.
+    /// </summary>
+    public const string VocabularyMerge = "vocabulary.merge";
+
+    /// <summary>
+    /// The learner's mark on words (<see cref="SyncVocabularyMarks"/>): <see cref="SyncVocabularyMark"/>.
+    /// The server sets the words' progress as the web does.
+    /// </summary>
+    public const string VocabularyMark = "vocabulary.mark";
+
+    /// <summary>
+    /// A new resource with its words: <see cref="SyncResourceCreate"/>, all in one change. A device
+    /// never makes a smart resource; the server keeps those.
+    /// </summary>
+    public const string ResourceCreate = "resource.create";
+
+    /// <summary>
+    /// A resource deleted: <see cref="SyncResourceDelete"/>. Its links go with it; its words, and
+    /// their history, stay. Applies unless the resource was changed after the delete.
+    /// </summary>
+    public const string ResourceDelete = "resource.delete";
+
+    /// <summary>Words linked to a resource: <see cref="SyncResourceLinks"/>. Never a smart resource's.</summary>
+    public const string ResourceLink = "resource.link";
+
+    /// <summary>Words unlinked from a resource: <see cref="SyncResourceLinks"/>. Never a smart resource's.</summary>
+    public const string ResourceUnlink = "resource.unlink";
+
+    /// <summary>A phrase's parts replaced: <see cref="SyncPhraseParts"/>.</summary>
+    public const string PhraseSetParts = "phrase.setParts";
+
+    /// <summary>
+    /// A history row (an answer or a finished round): <see cref="SyncHistoryAdd"/>, kept once by
+    /// its ID and never changed. A Number Drill answer also moves the learner's mastery, which the
+    /// server calculates.
+    /// </summary>
+    public const string HistoryAdd = "history.add";
+
+    /// <summary>
+    /// The learner's own profile edited: <see cref="SyncFieldsUpdate"/> with the profile's ID,
+    /// merged field by field like <see cref="VocabularyUpdate"/>.
+    /// </summary>
+    public const string ProfileUpdate = "profile.update";
 }
+
+/// <summary>The learner's marks a <c>vocabulary.mark</c> change carries.</summary>
+public static class SyncVocabularyMarks
+{
+    /// <summary>Mark Known (Learner-led only).</summary>
+    public const string Known = "known";
+    /// <summary>Practice again: a Known word back to Learning.</summary>
+    public const string PracticeAgain = "practiceAgain";
+    /// <summary>Start over from a score of zero.</summary>
+    public const string StartOver = "startOver";
+}
+
+/// <summary>
+/// A new word. <see cref="Fields"/> are its columns by name (the owner is the signed-in learner,
+/// never sent); <see cref="ResourceIds"/> are the learner's resources it is linked to, under
+/// <c>SyncIds.ResourceLink</c> IDs.
+/// </summary>
+public sealed record SyncVocabularyCreate(string Id, JsonElement Fields, IReadOnlyList<string>? ResourceIds = null);
+
+/// <summary>
+/// Fields of one row, merged field by field. <see cref="Base"/> holds, for each field in
+/// <see cref="Fields"/>, the value the device's copy had before the edit.
+/// </summary>
+public sealed record SyncFieldsUpdate(string Id, JsonElement Fields, JsonElement? Base = null);
+
+/// <summary>A word the learner deleted.</summary>
+public sealed record SyncVocabularyDelete(string Id);
+
+/// <summary>Duplicate words: <see cref="MergedIds"/> fold into <see cref="KeeperId"/>.</summary>
+public sealed record SyncVocabularyMerge(string KeeperId, IReadOnlyList<string> MergedIds);
+
+/// <summary>A mark (<see cref="SyncVocabularyMarks"/>) on the learner's words.</summary>
+public sealed record SyncVocabularyMark(IReadOnlyList<string> WordIds, string Mark);
+
+/// <summary>
+/// A new resource: its columns, the new words made with it (each linked to it), and the
+/// learner's existing words linked to it.
+/// </summary>
+public sealed record SyncResourceCreate(string Id, JsonElement Fields,
+    IReadOnlyList<SyncVocabularyCreate>? Words = null, IReadOnlyList<string>? LinkWordIds = null);
+
+/// <summary>A resource the learner deleted.</summary>
+public sealed record SyncResourceDelete(string Id);
+
+/// <summary>Words linked to or unlinked from one of the learner's resources.</summary>
+public sealed record SyncResourceLinks(string ResourceId, IReadOnlyList<string> WordIds);
+
+/// <summary>
+/// A phrase's parts: the learner's words it is built from, replacing the parts it had
+/// (under <c>SyncIds.PhrasePart</c> IDs).
+/// </summary>
+public sealed record SyncPhraseParts(string PhraseWordId, IReadOnlyList<string> PartWordIds);
+
+/// <summary>
+/// A history row of <see cref="Table"/> (NumberAttempt, WordAssociationScore, MinimalPairAttempt,
+/// UserActivity): its columns by name. The owner is the signed-in learner.
+/// </summary>
+public sealed record SyncHistoryAdd(string Table, string Id, JsonElement Fields);
 
 /// <summary>An editable row removed by the device.</summary>
 public sealed record SyncRowDelete(string Table, string Id);

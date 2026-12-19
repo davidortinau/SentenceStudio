@@ -11,10 +11,23 @@ internal static class DeviceSyncTables
     /// A table: its owner condition on alias <c>t</c> and parameter <c>@owner</c>, its owner column,
     /// and how a device writes it (null: devices do not).
     /// </summary>
-    internal sealed record Table(string Name, string OwnerCondition, string? OwnerColumn, WriteRule? Write = null)
+    internal sealed record Table(string Name, string OwnerCondition, string? OwnerColumn, WriteRule? Write = null,
+        HistoryRule? History = null)
     {
         public bool DeviceWritable => Write is not null && OwnerColumn is not null;
+
+        /// <summary>A history table: devices add rows (<c>history.add</c>), never change them.</summary>
+        public bool DeviceAppends => History is not null && OwnerColumn is not null;
     }
+
+    /// <summary>
+    /// A column that holds the ID of a row in another table with an owner column of its own: a
+    /// device may only point it at a row of the same learner (or leave it null).
+    /// </summary>
+    internal sealed record Reference(string Column, string Table);
+
+    /// <summary>How a device adds rows to a history table, and what its rows may point at.</summary>
+    internal sealed record HistoryRule(IReadOnlyList<Reference>? References = null);
 
     /// <summary>
     /// How the server settles a device's change to a row it holds (docs/sync-contract.md, "Write
@@ -38,12 +51,32 @@ internal static class DeviceSyncTables
     /// The columns that make a row one of a kind (a unique index), with the index's condition. A
     /// new row refused because the server holds another row with the same key brings that row back.
     /// </param>
+    /// <param name="References">Columns that must point at the learner's own rows.</param>
+    /// <param name="Fixed">Columns a device never sets: the server keeps them.</param>
+    /// <param name="ReadOnlyWhen">
+    /// A condition on the stored row (alias <c>t</c>) under which a device may not change or
+    /// delete it (a smart resource, which the server keeps).
+    /// </param>
+    /// <param name="HideOnDelete">
+    /// A delete hides the row instead of removing it, so its history stays (<c>SyncHiddenRow</c>).
+    /// </param>
     internal sealed record WriteRule(string ChangedAt, IReadOnlyList<string>? KeepEarliest = null,
         bool FirstCreationWins = false, IReadOnlyList<string>? Key = null, string? KeyCondition = null,
-        IReadOnlyList<string>? AddedTo = null);
+        IReadOnlyList<string>? AddedTo = null, IReadOnlyList<Reference>? References = null,
+        IReadOnlyList<string>? Fixed = null, string? ReadOnlyWhen = null, bool HideOnDelete = false);
 
-    private static Table Direct(string name, string column, WriteRule? write = null) =>
-        new(name, $"t.\"{column}\" = @owner", column, write);
+    private static Table Direct(string name, string column, WriteRule? write = null, HistoryRule? history = null) =>
+        new(name, $"t.\"{column}\" = @owner", column, write, history);
+
+    /// <summary>
+    /// A table whose rows a delete hides (<see cref="WriteRule.HideOnDelete"/>): a hidden row is
+    /// not the owner's as far as devices are concerned, so a pull sends it as removed.
+    /// </summary>
+    private static Table Hideable(string name, string column, WriteRule? write = null) =>
+        new(name, $"t.\"{column}\" = @owner AND NOT EXISTS (SELECT 1 FROM \"SyncHiddenRow\" h "
+            + $"WHERE h.\"TableName\" = '{name}' AND h.\"RowId\" = t.\"Id\")", column, write);
+
+    private static readonly Reference Word = new("VocabularyWordId", "VocabularyWord");
 
     private static readonly WriteRule ByUpdatedAt = new("UpdatedAt");
 
@@ -55,16 +88,21 @@ internal static class DeviceSyncTables
     [
         Direct("UserProfile", "Id"),
         Direct("LearnerSetting", "UserProfileId", ByUpdatedAt),
-        Direct("SkillProfile", "UserProfileId"),
-        Direct("LearningResource", "UserProfileId"),
-        Direct("VocabularyWord", "UserProfileId"),
+        Direct("SkillProfile", "UserProfileId", ByUpdatedAt),
+        // Smart resources and their links are the server's (Captain, 2026-12-19): a device
+        // neither makes one nor changes one.
+        Direct("LearningResource", "UserProfileId", new WriteRule("UpdatedAt",
+            Fixed: ["IsSmartResource", "SmartResourceType"], ReadOnlyWhen: "t.\"IsSmartResource\"")),
+        // Written through vocabulary.* changes only, never row.upsert.
+        Hideable("VocabularyWord", "UserProfileId"),
         new("ResourceVocabularyMapping",
             "EXISTS (SELECT 1 FROM \"LearningResource\" r WHERE r.\"Id\" = t.\"ResourceId\" AND r.\"UserProfileId\" = @owner)",
             null),
         new("PhraseConstituent",
             "EXISTS (SELECT 1 FROM \"VocabularyWord\" w WHERE w.\"Id\" = t.\"PhraseWordId\" AND w.\"UserProfileId\" = @owner)",
             null),
-        Direct("ExampleSentence", "UserProfileId"),
+        Direct("ExampleSentence", "UserProfileId", new WriteRule("UpdatedAt",
+            References: [Word, new("LearningResourceId", "LearningResource")])),
         Direct("VocabularyProgress", "UserId"),
         new("VocabularyLearningContext",
             "EXISTS (SELECT 1 FROM \"VocabularyProgress\" p WHERE p.\"Id\" = t.\"VocabularyProgressId\" AND p.\"UserId\" = @owner)",
@@ -78,13 +116,19 @@ internal static class DeviceSyncTables
         Direct("ActivitySession", "UserId", ByUpdatedAt),
         Direct("SelfStudyRecent", "UserProfileId", new WriteRule("LastStudiedAt")),
         Direct("NumberMasteryProgress", "UserProfileId"),
-        Direct("NumberAttempt", "UserProfileId"),
+        Direct("NumberAttempt", "UserProfileId", history: new HistoryRule()),
         Direct("StreamHistory", "UserProfileId", ByUpdatedAt),
-        Direct("UserActivity", "UserProfileId"),
-        Direct("WordAssociationScore", "UserProfileId"),
-        Direct("MinimalPair", "UserId"),
-        Direct("MinimalPairSession", "UserId"),
-        Direct("MinimalPairAttempt", "UserId"),
+        Direct("UserActivity", "UserProfileId", history: new HistoryRule()),
+        Direct("WordAssociationScore", "UserProfileId", history: new HistoryRule()),
+        Hideable("MinimalPair", "UserId", new WriteRule("UpdatedAt",
+            References: [new("VocabularyWordAId", "VocabularyWord"), new("VocabularyWordBId", "VocabularyWord")],
+            HideOnDelete: true)),
+        Direct("MinimalPairSession", "UserId", ByUpdatedAt),
+        Direct("MinimalPairAttempt", "UserId", history: new HistoryRule(
+        [
+            new("SessionId", "MinimalPairSession"), new("PairId", "MinimalPair"),
+            new("PromptWordId", "VocabularyWord"), new("SelectedWordId", "VocabularyWord"),
+        ])),
         Direct("Conversation", "UserProfileId"),
         Direct("ConversationChunk", "UserProfileId"),
         Direct("ConversationMemoryState", "UserProfileId"),
