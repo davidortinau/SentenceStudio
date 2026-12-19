@@ -261,7 +261,7 @@ public sealed partial class NativeAuthPresenter
         if (_trustedOwnerId is not { } owner
             || State is not { Phase: NativePhase.Ready or NativePhase.PendingSync, UserId: { } current }
             || !string.Equals(current, owner, StringComparison.Ordinal)
-            || !string.Equals(preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            || !string.Equals(preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal)
             || _published is { } published && !scope.IsCurrent(published))
             return OwnerCheck.Changed;

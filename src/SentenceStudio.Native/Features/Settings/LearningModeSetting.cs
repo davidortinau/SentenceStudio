@@ -15,8 +15,8 @@ internal sealed record LearningModeState(LearningMode? Mode, bool Saving, string
 /// mode saves the setting and nothing else: no word or mark is rewritten.
 /// </summary>
 internal sealed class LearningModeSetting(
-    DeviceUserScopeProvider scope, VocabularyProgressRepository progress,
-    UserProfileRepository profiles, INativeProfileRemoteStore remote,
+    DeviceUserScopeProvider scope, SentenceStudio.Data.Stores.IVocabularyProgressStore progress,
+    SentenceStudio.Data.Stores.IUserProfileWriteStore profiles, INativeProfileRemoteStore remote,
     ILogger<LearningModeSetting> logger) : IDisposable
 {
     public const string SaveFailedKey = "LearningMode_SaveFailed";

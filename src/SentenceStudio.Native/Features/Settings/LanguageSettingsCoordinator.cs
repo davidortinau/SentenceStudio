@@ -89,7 +89,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
     internal const string SavingKey = "LanguageSettings_Saving";
 
     private readonly object _gate = new();
-    private readonly UserProfileRepository _repository;
+    private readonly SentenceStudio.Data.Stores.IUserProfileWriteStore _repository;
     private readonly DeviceUserScopeProvider _userScope;
     private readonly INativeProfileRemoteStore _remote;
     private readonly DeviceStudySettings _studySettings;
@@ -112,7 +112,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
     private int _viewVersion;
 
     internal LanguageSettingsCoordinator(
-        UserProfileRepository repository, DeviceUserScopeProvider userScope,
+        SentenceStudio.Data.Stores.IUserProfileWriteStore repository, DeviceUserScopeProvider userScope,
         ILogger<LanguageSettingsCoordinator> logger, DeviceStudySettings studySettings,
         INativeProfileRemoteStore? remote = null)
     {

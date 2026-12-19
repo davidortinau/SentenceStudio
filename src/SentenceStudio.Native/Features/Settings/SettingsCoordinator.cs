@@ -65,7 +65,7 @@ internal static class SettingsOwnerAccess
     {
         try
         {
-            return preferences.Get(UserProfileRepository.ActiveProfileIdKey,
+            return preferences.Get(ActiveProfile.PreferenceKey,
                 string.Empty) == owner;
         }
         catch (Exception ex)
@@ -943,7 +943,7 @@ internal sealed class SettingsCoordinator : IDisposable
     {
         try
         {
-            return _preferences.Get(UserProfileRepository.ActiveProfileIdKey,
+            return _preferences.Get(ActiveProfile.PreferenceKey,
                 string.Empty) == owner;
         }
         catch (Exception ex)
