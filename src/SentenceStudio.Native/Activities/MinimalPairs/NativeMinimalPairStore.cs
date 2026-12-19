@@ -22,6 +22,7 @@ namespace SentenceStudio.Native;
 /// </para>
 /// </summary>
 public sealed class NativeMinimalPairStore(IServiceScopeFactory scopes, ILogger<NativeMinimalPairStore> logger)
+    : INativeMinimalPairStore
 {
     /// <summary>
     /// The owner's vocabulary (words recorded to them) in their target language, ordered by

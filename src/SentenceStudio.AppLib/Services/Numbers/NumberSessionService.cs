@@ -7,7 +7,7 @@ using SentenceStudio.Shared.Models.Numbers;
 
 namespace SentenceStudio.Services.Numbers;
 
-public class NumberSessionService
+public class NumberSessionService : INumberSessionService
 {
     private readonly INumberItemGenerator _generator;
     private readonly INumberAnswerGrader _grader;

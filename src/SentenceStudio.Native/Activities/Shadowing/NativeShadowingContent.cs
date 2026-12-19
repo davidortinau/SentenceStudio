@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Scriban;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -26,8 +27,8 @@ public sealed record NativeShadowingContentResult(
 /// </summary>
 public sealed class NativeShadowingContent(
     NativeActivityOwner owner,
-    LearningResourceRepository resources,
-    UserProfileRepository profiles,
+    ILearningResourceStore resources,
+    IUserProfileStore profiles,
     IServiceScopeFactory scopes,
     ILogger<NativeShadowingContent> logger,
     IOwnerBoundNativeAiGateway? ai = null)
