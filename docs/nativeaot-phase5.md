@@ -124,11 +124,26 @@ dotnet build src/SentenceStudio.Native.Android -c Release -p:RuntimeIdentifier=a
   | NativeAOT | 199, 216, 204 ms (first set: 356, 361, 234 ms) | 28.8 MB |
   | Same Release build without NativeAOT (app ID `…compose.jitcheck`) | 460, 442, 418 ms | 48.9 MB |
 
-- **Not run on Android: sign-in, Study and a synced answer.** A Release build refuses an HTTP API
-  (`AndroidServiceHost.GetApiUri`, "Native Release requires an HTTPS API URL"). The session stack serves
-  only HTTP, and an emulator would not trust its development certificate. Doing it needs an HTTPS
-  session stack with a certificate the emulator trusts, or a Debug NativeAOT build. A Debug build keeps
-  the EF preview and Ailoha, so its times would not be representative.
+- **Sign-in, Study and a synced answer on the NativeAOT Release build (2026-12-19, 1:36 to 1:40 PM CST).**
+  A Release build refuses an HTTP API (`AndroidServiceHost.GetApiUri`), and the session stack serves only
+  HTTP, so the run went through an HTTPS front instead of loosening that rule. The Release binary is the
+  build above with `-p:NativeAndroidApiUrl=https://localhost:8443/`; nothing in it changed.
+  - **The HTTPS front** (scratch, `~/work/sstudio-nativeaot-2026-12/tlsproxy/`): a 30-line Kestrel
+    reverse proxy on the Mac's `localhost:8443` in front of the session API (`http://localhost:53235`),
+    with a server certificate for `localhost` from a scratch CA made for this run.
+  - **Trust:** on my own rooted `SS_Fold` emulator (Google APIs image, `adb root`), the scratch CA was
+    added to the system store. Android 14 and later read it from the Conscrypt APEX, so the store was
+    copied to a tmpfs and bind-mounted into the zygote namespaces (`trust.sh`). It lasts until the
+    emulator reboots. `adb reverse tcp:8443 tcp:8443` lets the app's `localhost` reach the Mac.
+  - **Sign-in** as e2e@test.local (fields filled by their tags through `uiautomator`, since Release has
+    no Ailoha): Study showed Today's Plan about 3 s after the tap. The first pull brought 7,082 rows in
+    422 ms ("pushed 0 (0 refused), pulled 7082 rows, position 3607, 422 ms").
+  - **A quiz answer** (Choose My Own, Vocabulary Quiz, resumed at 3/10): "pushed 3 (0 refused), pulled 4
+    rows, position 3612" 6 s after the tap. The quiz shows "Cannot reach the server" only because
+    `/api/v1/speech/synthesize` returns 502: the session stack has no speech service, as on iOS.
+  - **Signed-in cold start,** 3 runs, from the process start to the router sending the app to Study (logcat
+    timestamps): 337, 311 and 354 ms; the sync round before it ended at 266, 225 and 284 ms. `am start -W`
+    TotalTime to the first frame: 243, 237 and 244 ms.
 
 ## Tests and builds (2026-12-19, about 1:15 PM CST)
 
@@ -150,15 +165,15 @@ The test changes follow the new seams:
 
 ## Left for later
 
-- **YouTube import on the device builds.** `NativeYouTubeImport` resolves `UserProfileRepository` and
-  `LearningResourceRepository` from the container
-  (`src/SentenceStudio.Native/Adapters/NativeYouTubeImport.cs:57`, `:143`). The device builds no longer
-  register those EF repositories, so YouTube import would fail there. It has no device-layer twin yet.
-  Looking a type up in the container does not keep its code, so NativeAOT gives no warning for this. A
-  `DeviceYouTubeImport` over the device stores is the fix, together with a composition test that
-  resolves every `INative*` service on the device build.
-- **Android on the session stack.** Sign-in, Study and a synced answer need an HTTPS session API that
-  the emulator trusts (see Android above).
+- **YouTube import on the device builds:** done (ffd35b80). It writes through `INativeYouTubeResources`,
+  with `DeviceYouTubeResources` on the device layer. The same composition check found two more lookups
+  of the same kind, now fixed: content import asked for `LearningResourceRepository` (which
+  `ContentImportService` never used), and plan generation asked for `UserProfileRepository` for the
+  active profile and smart resources (now `IUserProfileStore`; the server owns smart resources on the
+  device layer). `DeviceActivityPresenterTests.No_device_registration_looks_up_ef_at_run_time` reads the
+  code of every implementation the device build registers, and fails on any run-time lookup of an EF
+  repository or `ApplicationDbContext`.
+- **Android on the session stack:** done through the HTTPS front (Android, above).
 
 - **The EF build's registration split.** `AddEfNativeSliceData` holds what the slice registered for EF
   before. Native heads without `NativeDataLayer=Device` behave as before.
