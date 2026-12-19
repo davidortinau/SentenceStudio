@@ -192,6 +192,56 @@ file of each batch's own under `Device/`, so no two batches edit the same regist
 | C. Vocabulary-driven activities | `Activities/{Cloze,Matching,Translation,Writing,Reading,WordAssociation,Scene,Conversation,VideoWatching}/*`, `Activities/NativeActivityRecords.cs` | `Device/DeviceActivityRegistration.cs` |
 | D. Activities with their own tables, quiz sentences, preview | `Activities/{MinimalPairs,Diary,NumberDrill,Shadowing,HowDoYouSay}/*`, `Adapters/NativeQuizSentence*.cs`, `Native.iOS/Platform/NativePreviewFixture.cs` | `Device/DeviceActivityTablesRegistration.cs` |
 
+### Batch 0: done (2026-12-19)
+
+What landed, and what the parallel batches build on:
+
+- `DeviceData/Schema/002_history_and_activity_tables.sql`: the 16 tables (`UserActivity`,
+  `NumberAttempt`, `WordAssociationScore`, `MinimalPair`, `MinimalPairSession`,
+  `MinimalPairAttempt`, `DiaryEntry`, `VocabularyLookup`, `SceneImage`, `Conversation`,
+  `ConversationChunk`, `ConversationMemoryState`, `ConversationScenario`, `MonitoredChannel`,
+  `VideoImport`, `VocabularyDuplicateDecision`) and `_sync_catchup`. A device that pulled before
+  copies only those tables once (`SyncPullRequest.Tables`), keeping its position for the rest and
+  every queued change; the rule is in `docs/sync-contract.md` under the pull.
+- `Device/Progress/DeviceVocabularyProgressService.cs` (`IVocabularyProgressService`),
+  `DeviceAnswerScoring.cs` (one scoring path, also used by `DeviceQuizAttemptCommitter`) and
+  `DeviceLearnerMarks.cs` (Mark Known, Practice again, Start over).
+- `Device/History/DeviceHistoryWriter.cs`: `AddUserActivityAsync`, `AddNumberAttemptAsync`
+  (folds provisional mastery as the server does), `AddWordAssociationScoreAsync`,
+  `AddMinimalPairAttemptAsync`; each writes once, queues `history.add` and refuses another owner.
+- `ActiveProfile.PreferenceKey` (Shared `Services/ActiveProfile.cs`) and
+  `VocabularyKnownRule.StageOf` replace `UserProfileRepository.ActiveProfileIdKey` and
+  `ApplicationDbContext.StageOf` in device code. Batches use the new names; the old ones forward.
+- `tests/SentenceStudio.Native.Tests/Device/DeviceTestDatabase.cs`: a real device database in a
+  temp folder, a switchable signed-in learner, `SeedLearnerAsync`, `OutboxAsync`,
+  `ProvisionalAsync`.
+- `tests/SentenceStudio.Sync.Simulation.Tests`: the simulation below, first version; CI runs it in
+  the Api.Tests job.
+
+**File ownership for the parallel batches.** `Native.iOS/NativeServices.cs` already calls
+`AddDeviceAnswerStores()` and all four batch methods under `DEVICE_DATA`; no batch edits it.
+Each batch registers only in its own file, which today is an empty stub:
+
+| Batch | Registration method | File (only this batch edits it) |
+|---|---|---|
+| A | `AddDeviceProfileStores()` | `Native/Device/DeviceProfileRegistration.cs` |
+| B | `AddDeviceLibraryStores()` | `Native/Device/DeviceLibraryRegistration.cs` |
+| C | `AddDeviceActivityStores()` | `Native/Device/DeviceActivityRegistration.cs` |
+| D | `AddDeviceActivityTableStores()` | `Native/Device/DeviceActivityTablesRegistration.cs` |
+
+Batch 0's files are shared and read-only for the batches: `Device/DeviceAnswerRegistration.cs`,
+`Device/Progress/*`, `Device/History/*`, `DeviceData/Schema/*`, `DeviceData/Sync/*`,
+`Contracts/Sync/*`, `Api/Sync/V2/*` and `DeviceTestDatabase.cs`. A batch that needs a change
+there (a history table the writer lacks, a new column) records it in its report rather than
+editing it, so two batches never touch one file. New device code goes in a folder the batch owns:
+A `Device/Profile/`, B `Device/Library/`, C `Device/Activities/`, D `Device/ActivityTables/`, with
+tests under the same names in `tests/SentenceStudio.Native.Tests/Device/`. Batch A also owns
+`Device/Stores/*` as the table above says. Each batch adds its simulation steps in a file of its
+own in `tests/SentenceStudio.Sync.Simulation.Tests/` (`Steps.Profile.cs`, `Steps.Library.cs`,
+`Steps.Activities.cs`, `Steps.ActivityTables.cs`); the shared `SyncSimulationTests.cs` gains them
+when the batches are merged. `NativeReadingPresenter.Panel.cs` still calls
+`ApplicationDbContext.StageOf`; batch C switches it.
+
 A presenter that takes a concrete EF repository in its constructor changes to the store interface
 (as phase 0 did for the plan builder), so the EF build keeps working through `AddEfStores`.
 
@@ -248,6 +298,18 @@ to 240.
 7. Every outbox is empty, and nothing is left provisional.
 8. Learner 2's device and rows are untouched by anything learner 1 did, and never received
    learner 1's rows.
+
+**First version (batch 0).** Two learners, 3 + 1 devices, 300 words in 3 resources, 500 steps
+of offline/online, sync, restart, a lost push answer, answering a word, Mark Known or Practice
+again, an activity answer, a Number Drill answer, a Word Association round and a quiz setting
+edit. It calls `DeviceSyncEndpoints` in process (through JSON, over each device's `HttpClient`)
+rather than through `WebApplicationFactory`: the endpoints are what is under test, and the
+sign-in in front of them is covered by the API tests. End checks 1, 2, 3 (progress attempts and
+number mastery), 4 (the setting), 7 and 8 run. Still to come: device clocks skewed by ±2
+minutes, word edits, deletes and merges with check 5 (batch B), and plans with check 6. The 20
+seeds take about 40 seconds. Removing the device's write of pulled `NumberMasteryProgress` rows
+makes seed 3 fail with "learner1-device1 NumberMasteryProgress differs from the server", so the
+comparison catches a lost row.
 
 **Seeds.** CI runs 20 fixed seeds; a failure prints its seed and the step list, and a test
 parameter replays one seed. A nightly run tries 200 new seeds. Target: 20 seeds in under 3
