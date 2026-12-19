@@ -1,0 +1,291 @@
+using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
+using SentenceStudio.Contracts.Sync;
+
+namespace SentenceStudio.DeviceData.Sync;
+
+public sealed record DeviceSyncResult(int Pushed, int Refused, int Pulled, long Position, TimeSpan Elapsed);
+
+/// <summary>
+/// One device's side of the sync protocol (docs/sync-contract.md): send this device's queued
+/// changes, then bring the device up to the server's position. The server decides: what a pull
+/// brings replaces the device's copy, except a row whose own change is still queued here.
+/// </summary>
+public sealed class DeviceSyncClient(
+    DeviceDatabase database,
+    HttpClient http,
+    Func<CancellationToken, Task<string?>> accessToken,
+    string deviceId,
+    ILogger<DeviceSyncClient> logger)
+{
+    public const string PullPath = "api/sync/v2/pull";
+    public const string PushPath = "api/sync/v2/push";
+    private const int PushBatch = 200;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Dictionary<string, HashSet<string>> _columns = new(StringComparer.Ordinal);
+
+    /// <summary>Push, then pull. One sync at a time; a second caller waits for the first.</summary>
+    public async Task<DeviceSyncResult> SyncAsync(string ownerId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            var (pushed, refused) = await PushCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
+            var (pulled, position) = await PullCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
+            var result = new DeviceSyncResult(pushed, refused, pulled, position, clock.Elapsed);
+            logger.LogInformation(
+                "Device sync: pushed {Pushed} ({Refused} refused), pulled {Pulled} rows, position {Position}, {Elapsed} ms",
+                pushed, refused, pulled, position, (long)clock.Elapsed.TotalMilliseconds);
+            return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<(int Pushed, int Refused)> PushCoreAsync(string ownerId, CancellationToken cancellationToken)
+    {
+        int pushed = 0, refused = 0;
+        while (true)
+        {
+            List<(long Seq, SyncPushedChange Change)> batch;
+            await using (var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false))
+            {
+                batch = await connection.QueryAsync(
+                    """
+                    SELECT "Seq", "ChangeId", "Kind", "Data", "At" FROM "_sync_outbox"
+                    WHERE "OwnerId" = @owner ORDER BY "Seq" LIMIT @limit
+                    """,
+                    row => (row.Long("Seq"), new SyncPushedChange(row.Str("ChangeId"), row.Str("Kind"),
+                        JsonDocument.Parse(row.Str("Data")).RootElement.Clone(), row.Time("At"))),
+                    cancellationToken, ("@owner", ownerId), ("@limit", PushBatch)).ConfigureAwait(false);
+            }
+            if (batch.Count == 0)
+                return (pushed, refused);
+
+            var request = new SyncPushRequest(deviceId, batch.Select(item => item.Change).ToList());
+            var response = await SendAsync(PushPath,
+                JsonContent.Create(request, SyncJson.Default.SyncPushRequest),
+                SyncJson.Default.SyncPushResponse, cancellationToken).ConfigureAwait(false);
+            var answered = response.Results.ToDictionary(result => result.ChangeId, StringComparer.Ordinal);
+
+            await database.WriteAsync(async (connection, transaction) =>
+            {
+                foreach (var (seq, change) in batch)
+                {
+                    if (!answered.TryGetValue(change.ChangeId, out var result))
+                        throw new InvalidOperationException($"The server did not answer change {change.ChangeId}.");
+                    if (result.Status == SyncPushStatus.Refused)
+                    {
+                        refused++;
+                        // A refusal is final (not the owner's, or malformed); the next pull brings
+                        // the server's row in place of the device's copy.
+                        logger.LogWarning("Device sync: the server refused a {Kind} change: {Reason}",
+                            change.Kind, result.Reason);
+                    }
+                    else
+                    {
+                        pushed++;
+                    }
+                    await connection.ExecuteAsync(transaction, "DELETE FROM \"_sync_outbox\" WHERE \"Seq\" = @seq",
+                        cancellationToken, ("@seq", seq)).ConfigureAwait(false);
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<(int Pulled, long Position)> PullCoreAsync(string ownerId, CancellationToken cancellationToken)
+    {
+        var pulled = 0;
+        while (true)
+        {
+            var (position, cursor) = await ReadStateAsync(ownerId, cancellationToken).ConfigureAwait(false);
+            var page = await SendAsync(PullPath,
+                JsonContent.Create(new SyncPullRequest(position, cursor), SyncJson.Default.SyncPullRequest),
+                SyncJson.Default.SyncPullResponse, cancellationToken).ConfigureAwait(false);
+
+            await database.WriteAsync(async (connection, transaction) =>
+            {
+                foreach (var row in page.Rows)
+                {
+                    if (await ApplyAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false))
+                        pulled++;
+                }
+                await connection.ExecuteAsync(transaction,
+                    """
+                    INSERT INTO "_sync_state" ("OwnerId", "Position", "Cursor", "PulledAt")
+                    VALUES (@owner, @position, @cursor, @at)
+                    ON CONFLICT ("OwnerId") DO UPDATE SET
+                        "Position" = excluded."Position", "Cursor" = excluded."Cursor", "PulledAt" = excluded."PulledAt"
+                    """, cancellationToken,
+                    ("@owner", ownerId), ("@position", page.Position), ("@cursor", page.Cursor),
+                    ("@at", DateTime.UtcNow)).ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
+
+            if (!page.More)
+                return (pulled, page.Position);
+        }
+    }
+
+    private async Task<(long Position, string? Cursor)> ReadStateAsync(string ownerId, CancellationToken cancellationToken)
+    {
+        await using var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false);
+        var state = await connection.FirstOrDefaultAsync(
+            "SELECT \"Position\", \"Cursor\" FROM \"_sync_state\" WHERE \"OwnerId\" = @owner",
+            row => (row.Long("Position"), row.StrOrNull("Cursor")), cancellationToken, ("@owner", ownerId))
+            .ConfigureAwait(false);
+        return state;
+    }
+
+    /// <summary>Applies one pulled row; false when it was left alone or the table is not kept here.</summary>
+    private async Task<bool> ApplyAsync(SqliteConnection connection, SqliteTransaction transaction,
+        SyncPulledRow pulled, CancellationToken cancellationToken)
+    {
+        var columns = await ColumnsAsync(connection, transaction, pulled.Table, cancellationToken).ConfigureAwait(false);
+        if (columns.Count == 0)
+            return false;
+        var table = Quote(pulled.Table);
+
+        if (await HasQueuedChangeAsync(connection, transaction, pulled, cancellationToken).ConfigureAwait(false))
+            return false;
+
+        if (pulled.Row is not { ValueKind: JsonValueKind.Object } row)
+        {
+            await connection.ExecuteAsync(transaction, $"DELETE FROM {table} WHERE \"Id\" = @id",
+                cancellationToken, ("@id", pulled.Id)).ConfigureAwait(false);
+            await ForgetProvisionalAsync(connection, transaction, pulled.Table, pulled.Id, cancellationToken)
+                .ConfigureAwait(false);
+            return true;
+        }
+
+        if (pulled.Table == "VocabularyProgress")
+            await ReplaceProvisionalProgressAsync(connection, transaction, pulled.Id, row, cancellationToken)
+                .ConfigureAwait(false);
+
+        var names = new List<string>();
+        var args = new List<(string, object?)>();
+        foreach (var property in row.EnumerateObject())
+        {
+            if (!columns.Contains(property.Name))
+                continue;
+            names.Add(property.Name);
+            args.Add(($"@p{args.Count}", FromJson(property.Value)));
+        }
+        if (!names.Contains("Id"))
+            return false;
+        // REPLACE also removes a local row that holds the same natural key under another ID (a
+        // plan this device made for the same day): the server's row wins.
+        var sql = $"INSERT OR REPLACE INTO {table} ({string.Join(", ", names.Select(Quote))}) "
+            + $"VALUES ({string.Join(", ", args.Select(arg => arg.Item1))})";
+        await connection.ExecuteAsync(transaction, sql, cancellationToken, args.ToArray()).ConfigureAwait(false);
+        await ForgetProvisionalAsync(connection, transaction, pulled.Table, pulled.Id, cancellationToken)
+            .ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// A word's progress row made here offline has its own ID; the server's row for the same
+    /// learner and word replaces it, and the device's history rows follow the server's ID.
+    /// </summary>
+    private static async Task ReplaceProvisionalProgressAsync(SqliteConnection connection,
+        SqliteTransaction transaction, string serverId, JsonElement row, CancellationToken cancellationToken)
+    {
+        if (!row.TryGetProperty("UserId", out var user) || !row.TryGetProperty("VocabularyWordId", out var word))
+            return;
+        var local = await connection.QueryAsync(transaction,
+            """
+            SELECT "Id" FROM "VocabularyProgress"
+            WHERE "UserId" = @user AND "VocabularyWordId" = @word AND "Id" <> @id
+            """, reader => reader.Str("Id"), cancellationToken,
+            ("@user", user.GetString()), ("@word", word.GetString()), ("@id", serverId)).ConfigureAwait(false);
+        foreach (var id in local)
+        {
+            await connection.ExecuteAsync(transaction,
+                "UPDATE \"VocabularyLearningContext\" SET \"VocabularyProgressId\" = @server WHERE \"VocabularyProgressId\" = @local",
+                cancellationToken, ("@server", serverId), ("@local", id)).ConfigureAwait(false);
+            await connection.ExecuteAsync(transaction, "DELETE FROM \"VocabularyProgress\" WHERE \"Id\" = @local",
+                cancellationToken, ("@local", id)).ConfigureAwait(false);
+            await ForgetProvisionalAsync(connection, transaction, "VocabularyProgress", id, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// True when this device still has an unsent change to the row: the server's copy predates
+    /// it, and taking it now would undo the learner's change until the next sync.
+    /// </summary>
+    private static Task<bool> HasQueuedChangeAsync(SqliteConnection connection, SqliteTransaction transaction,
+        SyncPulledRow pulled, CancellationToken cancellationToken)
+    {
+        if (pulled.Table == "VocabularyProgress")
+        {
+            // An answer is queued under the word: the progress row it changes may not exist yet.
+            var word = pulled.Row is { ValueKind: JsonValueKind.Object } row
+                && row.TryGetProperty("VocabularyWordId", out var value) ? value.GetString() : null;
+            return connection.ExistsAsync(transaction,
+                """
+                SELECT 1 FROM "_sync_outbox" WHERE "TableName" = 'VocabularyProgress' AND "RowId" = @word
+                """, cancellationToken, ("@word", word));
+        }
+        return connection.ExistsAsync(transaction,
+            "SELECT 1 FROM \"_sync_outbox\" WHERE \"TableName\" = @table AND \"RowId\" = @id",
+            cancellationToken, ("@table", pulled.Table), ("@id", pulled.Id));
+    }
+
+    private static Task ForgetProvisionalAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string table, string id, CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(transaction,
+            "DELETE FROM \"_sync_provisional\" WHERE \"TableName\" = @table AND \"Id\" = @id",
+            cancellationToken, ("@table", table), ("@id", id));
+
+    private async Task<HashSet<string>> ColumnsAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string table, CancellationToken cancellationToken)
+    {
+        if (_columns.TryGetValue(table, out var known))
+            return known;
+        // Table names come from the server; only names of this database's own tables are used in SQL.
+        var exists = await connection.ExistsAsync(transaction,
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = @table AND name NOT LIKE '\\_%' ESCAPE '\\'",
+            cancellationToken, ("@table", table)).ConfigureAwait(false);
+        var columns = exists
+            ? (await connection.QueryAsync(transaction, $"PRAGMA table_info({Quote(table)})",
+                reader => reader.Str("name"), cancellationToken).ConfigureAwait(false))
+                .ToHashSet(StringComparer.Ordinal)
+            : [];
+        _columns[table] = columns;
+        return columns;
+    }
+
+    private static object? FromJson(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null or JsonValueKind.Undefined => null,
+        JsonValueKind.True => 1L,
+        JsonValueKind.False => 0L,
+        JsonValueKind.Number => value.TryGetInt64(out var whole) ? whole : value.GetDouble(),
+        JsonValueKind.String => value.GetString() is { } text ? DeviceValues.NormalizeTime(text) ?? text : null,
+        _ => value.GetRawText(),
+    };
+
+    private static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
+
+    private async Task<T> SendAsync<T>(string path, HttpContent content,
+        System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
+        var token = await accessToken(cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(token))
+            throw new UnauthorizedAccessException("Sync needs a signed-in owner.");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync(type, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The server sent no answer to {path}.");
+    }
+}

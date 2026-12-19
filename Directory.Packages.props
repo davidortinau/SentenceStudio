@@ -34,6 +34,9 @@
     <!-- EF Core 11.0.1's minimum, pinned so every client and the server load one build of every
          SQLitePCLRaw assembly: a mixed set made CoreCLR on an iOS device abort on its first database
          open (2.1.12, DX24, 2026-11-05). Referenced from SentenceStudio.Shared. -->
+    <!-- The device data layer's SQLite access without EF Core (SentenceStudio.DeviceData); the
+         same version EF Core 11.0.1 brings. -->
+    <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="11.0.1" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageVersion Include="SQLitePCLRaw.core" Version="3.0.5" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />

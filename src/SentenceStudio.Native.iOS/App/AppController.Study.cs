@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
+using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.iOS.App;
@@ -50,6 +51,7 @@ internal sealed partial class AppController
         Dashboard = new(NativePhase.Loading);
         Publish();
         Dashboard = await _dashboard.LoadAfterSignInAsync(_lifetime.Token);
+        StartupClock.MarkOnce(_logger, $"Study loaded ({Dashboard.Phase})", 0);
         // Source ApplicationController.cs:332: Sam's availability and persona name after sign-in.
         RunSam(sam => sam.RefreshAvailabilityAsync(_lifetime.Token));
     }

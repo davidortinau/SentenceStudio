@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The device's data: SQLite through Microsoft.Data.Sqlite with plain SQL, and the sync client
+       (docs/nativeaot-data-plan-2026-12.md). No EF Core and no reflection: IsAotCompatible makes
+       the compiler refuse code that NativeAOT cannot run. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SentenceStudio.DeviceData.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Schema/*.sql" LogicalName="SentenceStudio.DeviceData.Schema.%(Filename).sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+    <PackageReference Include="SQLitePCLRaw.core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../SentenceStudio.Contracts/SentenceStudio.Contracts.csproj" />
+  </ItemGroup>
+</Project>

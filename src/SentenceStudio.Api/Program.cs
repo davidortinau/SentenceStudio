@@ -1073,6 +1073,8 @@ app.MapPost("/api/v1/ai/analyze-image", async (AnalyzeImageRequest request, [Fro
 
 // Devices re-request their own rows of newly synced tables (docs/sync-all-tables-plan.md).
 SentenceStudio.Api.Sync.SyncResendEndpoint.MapSyncResend(app);
+// The device sync protocol that replaces CoreSync for the native apps (docs/sync-contract.md).
+SentenceStudio.Api.Sync.V2.DeviceSyncEndpoints.MapDeviceSync(app);
 
 app.MapPost("/api/v1/speech/synthesize", async (
         SynthesizeRequest request,

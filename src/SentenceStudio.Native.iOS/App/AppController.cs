@@ -60,12 +60,14 @@ internal sealed partial class AppController : IDisposable
         {
             _services = NativeServices.Create();
             _logger = _services.Provider.GetRequiredService<ILogger<AppController>>();
+            StartupClock.Mark(_logger, "services ready");
             NativeAudioSession.UsePlayback(_logger);
             var preferences = _services.Provider.GetRequiredService<IPreferencesService>();
             RememberMe = preferences.Get("remember_me", false);
             if (RememberMe)
                 Email = preferences.Get("remember_email", string.Empty);
             await _services.InitializeDatabaseAsync(_lifetime.Token);
+            StartupClock.Mark(_logger, "database ready");
             if (NativeApiEndpoint.FromAssembly() is null)
             {
                 Auth = new(NativePhase.Blocked, NativeDestination.SignIn,
@@ -78,6 +80,7 @@ internal sealed partial class AppController : IDisposable
             _auth = _services.Provider.GetRequiredService<NativeAuthPresenter>();
             _auth.StateChanged += OnAuthChanged;
             Auth = await _auth.RestoreAsync(_lifetime.Token);
+            StartupClock.Mark(_logger, $"session restored ({Auth.Destination})");
         }
         finally
         {

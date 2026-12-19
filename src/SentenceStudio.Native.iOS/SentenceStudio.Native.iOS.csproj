@@ -16,7 +16,7 @@
     <ApplicationId Condition="'$(Configuration)' != 'Debug'">com.simplyprofound.sentencestudio.native.preview</ApplicationId>
     <ApplicationTitle Condition="'$(ApplicationId)' == 'com.simplyprofound.sentencestudio.native.pageui.kaylee'">SS Review</ApplicationTitle>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
-    <UseInterpreter>true</UseInterpreter>
+    <UseInterpreter Condition="'$(NativeAot)' != 'true'">true</UseInterpreter>
     <UseMauiEssentials>true</UseMauiEssentials>
     <!-- The .NET 11 GA iOS pack (MT7199) requires a UIApplicationSceneManifest for the UIKit
          scene lifecycle. This app starts through the Next runtime's SwiftUI App,
@@ -30,6 +30,13 @@
        reaches the plain net11.0 libraries, which fail restore with NETSDK1203. -->
   <PropertyGroup Condition="'$(NativeAot)' == 'true'">
     <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <!-- A Release build for the simulator (a Release or NativeAOT trial against a local stack)
+       may use a loopback HTTP API, as a Debug build does. A device build never may. -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug' and $(RuntimeIdentifier.StartsWith('iossimulator'))">
+    <_SimulatorLocalHttp>true</_SimulatorLocalHttp>
+    <DefineConstants>$(DefineConstants);SIMULATOR_LOCAL_HTTP</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(NativeApiBaseUrl)' != ''">
@@ -110,7 +117,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <ProjectReference Include="../SentenceStudio.Native/SentenceStudio.Native.csproj" />
     <ProjectReference Include="../SentenceStudio.Shared/SentenceStudio.Shared.csproj" />
-    <PartialAppManifest Include="DebugNetworking.plist" Condition="'$(Configuration)' == 'Debug'" />
+    <PartialAppManifest Include="DebugNetworking.plist" Condition="'$(Configuration)' == 'Debug' or '$(_SimulatorLocalHttp)' == 'true'" />
   </ItemGroup>
 
   <ItemGroup>

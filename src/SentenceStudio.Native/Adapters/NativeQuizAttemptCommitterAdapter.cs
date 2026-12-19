@@ -638,24 +638,8 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         }
     }
 
-    internal static VocabularyProgress CreateNewProgress(string userId, string wordId)
-    {
-        var now = DateTime.UtcNow;
-        return new VocabularyProgress
-        {
-            UserId = userId,
-            VocabularyWordId = wordId,
-            FirstSeenAt = now,
-            LastPracticedAt = now,
-            CreatedAt = now,
-            UpdatedAt = now,
-#pragma warning disable CS0618
-            CurrentPhase = LearningPhase.Recognition,
-#pragma warning restore CS0618
-            ReviewInterval = 1,
-            EaseFactor = 2.5f
-        };
-    }
+    internal static VocabularyProgress CreateNewProgress(string userId, string wordId) =>
+        VocabularyProgressService.CreateNewProgress(userId, wordId, DateTime.UtcNow);
 
     private void RequireRequest(
         string userId, string launchContextKey, string turnId,

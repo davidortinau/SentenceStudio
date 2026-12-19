@@ -178,6 +178,26 @@ public class VocabularyProgressService : IVocabularyProgressService
     }
 
     /// <summary>
+    /// A learner's first progress row for a word, before its first scored attempt: the same
+    /// starting values wherever one is made (the native quiz commit, the device sync's answer
+    /// on the server, the device data layer).
+    /// </summary>
+    public static VocabularyProgress CreateNewProgress(string userId, string wordId, DateTime now) => new()
+    {
+        UserId = userId,
+        VocabularyWordId = wordId,
+        FirstSeenAt = now,
+        LastPracticedAt = now,
+        CreatedAt = now,
+        UpdatedAt = now,
+#pragma warning disable CS0618
+        CurrentPhase = LearningPhase.Recognition,
+#pragma warning restore CS0618
+        ReviewInterval = 1,
+        EaseFactor = 2.5f
+    };
+
+    /// <summary>
     /// Builds the same detailed attempt context for both the source service
     /// and transactional native scoring. The caller persists it with progress.
     /// </summary>
