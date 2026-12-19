@@ -27,6 +27,8 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<VocabularyProgressRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IStreamHistoryStore),
             sp => sp.GetRequiredService<StreamHistoryRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IDiaryEntryStore),
+            sp => sp.GetRequiredService<DiaryEntryRepository>(), lifetime));
         return services;
     }
 }

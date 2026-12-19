@@ -4,7 +4,7 @@ namespace SentenceStudio.Native;
 
 /// <summary>
 /// Owner-bound diary reads and writes. Every call takes the owner, refuses an empty one and a row
-/// of another owner. <see cref="NativeDiaryStore"/> is the EF build's; the device build's is in
+/// of another owner. NativeDiaryStore is the EF build's; the device build's is in
 /// plain SQL on the owner's device database.
 /// </summary>
 public interface INativeDiaryStore

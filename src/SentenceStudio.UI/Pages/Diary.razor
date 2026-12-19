@@ -3,7 +3,7 @@
 @using SentenceStudio.Shared.Models
 @using SentenceStudio.Data
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
-@inject DiaryEntryRepository DiaryRepo
+@inject SentenceStudio.Data.Stores.IDiaryEntryStore DiaryRepo
 @inject NavigationManager NavManager
 @inject ILogger<Diary> Logger
 @implements IDisposable

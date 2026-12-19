@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
+using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Services;
@@ -20,8 +22,8 @@ namespace SentenceStudio.Native.Device.ActivityTables;
 public sealed class DeviceDiaryStore(
     DeviceDatabases databases,
     IUserScopeProvider scope,
-    NativePendingWrites pendingWrites,
-    ILogger<DeviceDiaryStore> logger) : INativeDiaryStore
+    IDevicePendingWrites pendingWrites,
+    ILogger<DeviceDiaryStore> logger) : INativeDiaryStore, IDiaryEntryStore
 {
     private readonly ActivityTableAccess _access = new(databases, scope, logger);
 
@@ -178,6 +180,23 @@ public sealed class DeviceDiaryStore(
             pendingWrites.MarkPending(owner);
         return saved;
     }
+
+    // The shared pages' calls (IDiaryEntryStore): the signed-in learner is the owner.
+    Task<List<DiaryEntry>> IDiaryEntryStore.ListAsync() =>
+        ListAsync(_access.ActiveOwner, CancellationToken.None);
+
+    Task<DiaryEntry?> IDiaryEntryStore.GetByDateAsync(DateTime date, string language) =>
+        GetByDateAsync(_access.ActiveOwner, date, language, CancellationToken.None);
+
+    Task<DiaryEntry?> IDiaryEntryStore.GetByIdAsync(string id) =>
+        GetByIdAsync(_access.ActiveOwner, id, CancellationToken.None);
+
+    Task<DiaryEntry> IDiaryEntryStore.UpsertAsync(DiaryEntry entry) =>
+        UpsertAsync(_access.ActiveOwner, entry, CancellationToken.None);
+
+    Task<DiaryEntry?> IDiaryEntryStore.SaveFeedbackAsync(string id, string? recommended, string? notes,
+        string? strengths) =>
+        SaveFeedbackAsync(_access.ActiveOwner, id, recommended, notes, strengths, CancellationToken.None);
 
     private static Task<DiaryEntry?> ByDayAsync(SqliteConnection connection, SqliteTransaction? transaction,
         string owner, DateTime day, string? language, CancellationToken cancellationToken) =>

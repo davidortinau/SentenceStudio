@@ -1,0 +1,22 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using SentenceStudio.Data.Stores;
+using SentenceStudio.Native.Device.ActivityTables;
+
+namespace SentenceStudio.Native.Device;
+
+/// <summary>
+/// The device implementations of the activity stores the shared pages use (diary, minimal pairs,
+/// lookups, history and the rest), for a host on the device data layer. Needs
+/// <see cref="SentenceStudio.DeviceData.DeviceDatabases"/>, the user scope and
+/// <see cref="Stores.IDevicePendingWrites"/> registered.
+/// </summary>
+public static class DeviceActivityStoreRegistration
+{
+    public static IServiceCollection AddDeviceSharedPageStores(this IServiceCollection services)
+    {
+        services.RemoveAll<IDiaryEntryStore>();
+        services.AddTransient<IDiaryEntryStore, DeviceDiaryStore>();
+        return services;
+    }
+}

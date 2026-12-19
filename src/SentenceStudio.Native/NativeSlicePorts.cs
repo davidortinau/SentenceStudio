@@ -147,7 +147,7 @@ internal sealed class UnconfirmedNativeSyncReadiness(
     }
 }
 
-public sealed class NativePendingWrites
+public sealed class NativePendingWrites : SentenceStudio.Native.Device.Stores.IDevicePendingWrites
 {
     private const string PendingKeyPrefix = "native_sync_pending_v1_";
     private const string RevisionKeyPrefix = "native_sync_revision_v1_";
@@ -204,6 +204,8 @@ public sealed class NativePendingWrites
         }
         Changed?.Invoke(userId);
     }
+
+    void SentenceStudio.Native.Device.Stores.IDevicePendingWrites.MarkPending(string owner) => MarkPending(owner);
 
     internal void MarkPending(string userId)
     {
