@@ -49,6 +49,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SentenceStudio.MauiCompatib
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SentenceStudio.DeviceData", "SentenceStudio.DeviceData\SentenceStudio.DeviceData.csproj", "{BBD41EEF-438D-4343-AF5E-4EB199202247}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SentenceStudio.DeviceStores", "SentenceStudio.DeviceStores\SentenceStudio.DeviceStores.csproj", "{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -335,6 +337,18 @@ Global
 		{BBD41EEF-438D-4343-AF5E-4EB199202247}.Release|x64.Build.0 = Release|Any CPU
 		{BBD41EEF-438D-4343-AF5E-4EB199202247}.Release|x86.ActiveCfg = Release|Any CPU
 		{BBD41EEF-438D-4343-AF5E-4EB199202247}.Release|x86.Build.0 = Release|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Debug|x64.Build.0 = Debug|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Debug|x86.Build.0 = Debug|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Release|x64.ActiveCfg = Release|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Release|x64.Build.0 = Release|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Release|x86.ActiveCfg = Release|Any CPU
+		{7E070643-57D1-4AF3-BF4C-6C8267B26CA1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

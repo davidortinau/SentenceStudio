@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The device implementations of the shared store interfaces (profile, resources, skills,
+       progress, stream history) and the device's answer and progress writers, over
+       SentenceStudio.DeviceData. No platform UI: the native heads (through SentenceStudio.Native)
+       and the MAUI apps (through AppLib) both use it (docs/maui-device-layer-plan.md, batch a1).
+       Namespaces kept from their old home under Native/Device. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SentenceStudio.Native" />
+    <InternalsVisibleTo Include="SentenceStudio.AppLib" />
+    <InternalsVisibleTo Include="SentenceStudio.Native.iOS" />
+    <InternalsVisibleTo Include="SentenceStudio.Native.Android" />
+    <InternalsVisibleTo Include="SentenceStudio.Native.Tests" />
+    <InternalsVisibleTo Include="SentenceStudio.Native.iOS.Tests" />
+    <InternalsVisibleTo Include="SentenceStudio.Native.Android.Tests" />
+    <InternalsVisibleTo Include="SentenceStudio.Sync.Simulation.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../SentenceStudio.Shared/SentenceStudio.Shared.csproj" />
+    <ProjectReference Include="../SentenceStudio.Contracts/SentenceStudio.Contracts.csproj" />
+    <ProjectReference Include="../SentenceStudio.DeviceData/SentenceStudio.DeviceData.csproj" />
+  </ItemGroup>
+</Project>

@@ -34,6 +34,7 @@
     <!-- The device data layer without EF Core (docs/nativeaot-data-plan-2026-12.md); the heads
          choose it or the EF stores at registration. -->
     <ProjectReference Include="../SentenceStudio.DeviceData/SentenceStudio.DeviceData.csproj" />
+    <ProjectReference Include="../SentenceStudio.DeviceStores/SentenceStudio.DeviceStores.csproj" />
   </ItemGroup>
 
   <ItemGroup>
