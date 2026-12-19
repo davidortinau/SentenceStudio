@@ -58,6 +58,9 @@ public static class NativeSliceRegistration
         services.TryAddScoped<ExampleSentenceRepository>();
         services.TryAddSingleton<INativeQuizQueries, EfNativeQuizQueries>();
         services.TryAddSingleton<VocabularyLookupRepository>();
+        // The activities' answer record, owned-word, lookup, round and gallery storage (EF here; the
+        // device data layer replaces them in AddDeviceActivityStores).
+        services.AddEfNativeActivityStores();
         services.TryAddSingleton<NativeQuizSettings>();
         services.AddTransient<NativeQuizLaunchService>();
         services.TryAddSingleton<NativeActivityOwner>();

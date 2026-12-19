@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
@@ -353,11 +354,11 @@ public sealed partial class NativeReadingPresenter
             return null;
         try
         {
-            var row = await progress.GetByWordIdAndUserIdAsync(wordId, userId);
+            var row = (await progress.GetByWordIdsForUserAsync([wordId], userId)).FirstOrDefault();
             if (row is null)
                 return VocabularyStage.New;
             _learningMode ??= await progress.GetLearningModeAsync(userId, cancellationToken);
-            return ApplicationDbContext.StageOf(_learningMode.Value, row.VerificationState, row.MasteryScore,
+            return VocabularyKnownRule.StageOf(_learningMode.Value, row.VerificationState, row.MasteryScore,
                 row.ProductionInStreak, row.TotalAttempts);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

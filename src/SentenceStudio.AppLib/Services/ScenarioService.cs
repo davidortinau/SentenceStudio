@@ -294,11 +294,13 @@ public class ScenarioService : IScenarioService
 
     #region Seeding
 
-    public async Task SeedPredefinedScenariosAsync()
+    /// <summary>
+    /// The built-in scenarios, each with its fixed ID (<see cref="SyncIds.BuiltInScenario"/>), the
+    /// same on every client. A new list each call: the caller may store the instances.
+    /// </summary>
+    public static ConversationScenario[] PredefinedScenarios()
     {
-        // Built-ins have the same fixed ID on every client (phase 3, docs/sync-all-tables-plan.md);
-        // a store gets any it lacks, and never a second copy.
-        var predefinedScenarios = new[]
+        var scenarios = new[]
         {
             new ConversationScenario
             {
@@ -356,9 +358,15 @@ public class ScenarioService : IScenarioService
                 IsPredefined = true
             }
         };
-
-        foreach (var scenario in predefinedScenarios)
+        foreach (var scenario in scenarios)
             scenario.Id = SyncIds.BuiltInScenario(scenario.Name);
+        return scenarios;
+    }
+
+    public async Task SeedPredefinedScenariosAsync()
+    {
+        // A store gets any it lacks, and never a second copy.
+        var predefinedScenarios = PredefinedScenarios();
         var added = await _repository.AddMissingBuiltInsAsync(predefinedScenarios);
 
         if (added > 0)

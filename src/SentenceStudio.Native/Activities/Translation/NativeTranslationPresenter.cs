@@ -1,3 +1,4 @@
+using SentenceStudio.Data.Stores;
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -25,9 +26,9 @@ public sealed class NativeTranslationPresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
     INativeTranslationAi ai,
-    UserProfileRepository profiles,
-    LearningResourceRepository resources,
-    SkillProfileRepository skills,
+    IUserProfileStore profiles,
+    ILearningResourceStore resources,
+    ISkillProfileStore skills,
     IServiceScopeFactory scopes,
     NativePendingWrites pendingWrites,
     ILogger<NativeTranslationPresenter> logger) : IDisposable
@@ -338,7 +339,7 @@ public sealed class NativeTranslationPresenter(
         try
         {
             using var scope = scopes.CreateScope();
-            var activities = scope.ServiceProvider.GetRequiredService<UserActivityRepository>();
+            var activities = scope.ServiceProvider.GetRequiredService<INativeUserActivityWriter>();
             var saved = await activities.SaveAsync(NativeUserActivity.Create(
                 userId, Activity.Translation, input, feedback.Accuracy, feedback.Fluency));
             if (saved < 0)

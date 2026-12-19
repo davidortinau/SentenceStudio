@@ -1,3 +1,4 @@
+using SentenceStudio.Data.Stores;
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,7 +23,8 @@ namespace SentenceStudio.Native;
 public sealed class NativeWritingPresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
-    LearningResourceRepository resources,
+    ILearningResourceStore resources,
+    INativeActivityVocabulary vocabularyWords,
     INativeWritingAi ai,
     IServiceScopeFactory scopes,
     NativePendingWrites pendingWrites,
@@ -299,12 +301,12 @@ public sealed class NativeWritingPresenter(
         Exception? failure = null;
         try
         {
-            var existing = await resources.GetWordByTargetTermAsync(text, userId);
+            var existing = await vocabularyWords.GetWordByTargetTermAsync(text, userId);
             if (!string.IsNullOrEmpty(existing?.NativeLanguageTerm))
                 translation = existing.NativeLanguageTerm;
             else
             {
-                existing = await resources.GetWordByNativeTermAsync(text, userId);
+                existing = await vocabularyWords.GetWordByNativeTermAsync(text, userId);
                 if (!string.IsNullOrEmpty(existing?.TargetLanguageTerm))
                 {
                     translation = existing.TargetLanguageTerm;
@@ -387,7 +389,7 @@ public sealed class NativeWritingPresenter(
         try
         {
             using var scope = scopes.CreateScope();
-            var status = await scope.ServiceProvider.GetRequiredService<VocabularyLookupRepository>()
+            var status = await scope.ServiceProvider.GetRequiredService<INativeLookupRecorder>()
                 .RecordAsync(userId, entry);
             if (status == VocabularyLookupRecordStatus.Recorded)
                 pendingWrites.MarkPending(userId);
@@ -496,7 +498,7 @@ public sealed class NativeWritingPresenter(
         {
             try
             {
-                var activities = scope.ServiceProvider.GetRequiredService<UserActivityRepository>();
+                var activities = scope.ServiceProvider.GetRequiredService<INativeUserActivityWriter>();
                 var saved = await activities.SaveAsync(NativeUserActivity.Create(
                     userId, Activity.Writer, sentence, grade.Accuracy, grade.Fluency));
                 if (saved < 0)
@@ -550,7 +552,7 @@ public sealed class NativeWritingPresenter(
     private async Task<(string Target, string Native)> LanguagesAsync(string userId)
     {
         using var scope = scopes.CreateScope();
-        var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
+        var profile = await scope.ServiceProvider.GetRequiredService<IUserProfileStore>()
             .GetByIdAsync(userId);
         return (string.IsNullOrWhiteSpace(profile?.TargetLanguage) ? "Korean" : profile.TargetLanguage,
             string.IsNullOrWhiteSpace(profile?.NativeLanguage) ? "English" : profile.NativeLanguage);

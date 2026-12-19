@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
@@ -17,8 +18,7 @@ namespace SentenceStudio.Native;
 public sealed class NativeVideoWatchingPresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
-    LearningResourceRepository resources,
-    VideoWatchingService videos,
+    ILearningResourceStore resources,
     NativePendingWrites pendingWrites,
     ILogger<NativeVideoWatchingPresenter> logger) : IDisposable
 {
@@ -80,7 +80,7 @@ public sealed class NativeVideoWatchingPresenter(
                 return new(NativePhase.Blocked, ErrorKey: NativeVideoWatchingText.Unavailable);
             if (resource is null || resource.UserProfileId != launch.UserId)
                 return Failure(NativeVideoWatchingText.ResourceNotFound);
-            var videoId = videos.ExtractYouTubeVideoId(resource.MediaUrl);
+            var videoId = VideoWatchingService.TryExtractVideoId(resource.MediaUrl);
             if (string.IsNullOrEmpty(videoId))
                 return Failure(NativeVideoWatchingText.NoVideoId);
             return new(NativePhase.Ready,

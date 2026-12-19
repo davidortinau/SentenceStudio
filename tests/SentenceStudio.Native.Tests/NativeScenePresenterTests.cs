@@ -408,7 +408,7 @@ public sealed class NativeScenePresenterTests
         await SignInAsync(fixture, "scene-a@example.invalid");
         var files = fixture.Provider.GetRequiredService<IFileSystemService>();
         using var store = new NativeSceneImageStore(
-            fixture.Provider.GetRequiredService<IServiceScopeFactory>(),
+            fixture.Provider.GetRequiredService<INativeSceneImageRows>(),
             fixture.Provider.GetRequiredService<NativeActivityOwner>(), files,
             NullLogger<NativeSceneImageStore>.Instance);
         var none = CancellationToken.None;

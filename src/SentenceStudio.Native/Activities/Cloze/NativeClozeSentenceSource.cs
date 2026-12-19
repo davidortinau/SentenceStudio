@@ -1,3 +1,4 @@
+using SentenceStudio.Data.Stores;
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -24,9 +25,9 @@ public sealed class NativeClozeGenerationException(string message, Exception? in
 /// </summary>
 public sealed class NativeClozeSentenceSource(
     NativeActivityOwner owner,
-    LearningResourceRepository resources,
-    SkillProfileRepository skills,
-    UserProfileRepository profiles,
+    ILearningResourceStore resources,
+    ISkillProfileStore skills,
+    IUserProfileStore profiles,
     IServiceScopeFactory scopes,
     ILogger<NativeClozeSentenceSource> logger,
     TimeProvider? clock = null)
