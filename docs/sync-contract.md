@@ -223,6 +223,25 @@ ID and, if the plan takes it back the same day, made active again with the time 
   queued answer for the same word). A device's provisional progress row for a word is replaced by
   the server's, and its answers are re-pointed to the server's row.
 
+## Server repairs
+
+Devices on sync v2 run no data repairs. A MAUI device still runs them at its startup
+(`SyncService.InitializeDatabaseAsync`, `src/SentenceStudio.Shared/Services/SyncService.cs`) until
+it moves to this protocol; the device layer's `DeviceSyncService.InitializeDatabaseAsync` does
+nothing. The server runs each of them, and devices receive what they change through their pull:
+
+| Repair | When the server runs it | For whom |
+|---|---|---|
+| Word classification (`VocabularyClassificationBackfillService`) | API startup (fenced session); after a push that applied a change to words | all learners at startup; the pusher after a push |
+| Phrase parts (same service) | API startup; after a push, for the phrases it created, changed or answered that have no parts | as above |
+| Known words' 60-day schedule (`KnownScheduleRepair`, `Services/Spaced/KnownScheduleRepair.cs`) | API startup | all learners |
+| Smart lists' words (`SmartResourceService.RefreshAllSmartResourcesAsync`) | after a push that applied an answer, a word change, a resource made with words, or a profile edit | the pusher |
+
+After a push the repairs run in `DeviceSyncRepairs` (`src/SentenceStudio.Api/Sync/V2/DeviceSyncRepairs.cs`)
+once the push's changes are committed, so the device's pull in the same round carries their result.
+A repair that fails leaves the push's results as they are; it is logged and runs again after the
+learner's next such push. Smart lists never hold a word a device deleted (`SyncHiddenRow`).
+
 ## Server side
 
 `20261219060000_AddSyncChangeLog` (PostgreSQL): a counter per learner (`SyncOwnerVersion`), one
