@@ -13,6 +13,7 @@
          logging, contract scanning). Their tests belong next to the behaviour they guard,
          so the unit test assembly is given access rather than widening the API surface. -->
     <InternalsVisibleTo Include="SentenceStudio.Api.Tests" />
+    <InternalsVisibleTo Include="SentenceStudio.Sync.Simulation.Tests" />
   </ItemGroup>
 
   <ItemGroup>

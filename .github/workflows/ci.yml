@@ -306,6 +306,21 @@ jobs:
           fi
           echo "Coach PostgreSQL tests ran against the service container."
 
+      # The sync simulation (docs/nativeaot-phase2-plan.md): device databases syncing with the
+      # API's endpoints on this job's PostgreSQL, 20 fixed seeds. After the API tests, never beside
+      # them: the two builds share Shared's and Api's obj folders.
+      - name: Run the sync simulation
+        env:
+          APP_OPERATION_PG_TEST_CONNECTION: Host=localhost;Port=55432;Username=postgres;Password=postgres;Database=postgres
+        run: |
+          dotnet restore tests/SentenceStudio.Sync.Simulation.Tests/SentenceStudio.Sync.Simulation.Tests.csproj --configfile src/NuGet.config -p:IncludeMobileTargets=false -p:Configuration=Release
+          dotnet build tests/SentenceStudio.Sync.Simulation.Tests/SentenceStudio.Sync.Simulation.Tests.csproj --no-restore -c Release -p:IncludeMobileTargets=false
+          dotnet test tests/SentenceStudio.Sync.Simulation.Tests/SentenceStudio.Sync.Simulation.Tests.csproj --no-build -c Release -p:IncludeMobileTargets=false --logger "trx;LogFileName=sync-simulation.trx" --results-directory ./test-results
+          if grep -qE "PostgreSQL server (configured|unavailable)" test-results/sync-simulation.trx; then
+            echo "::error::The sync simulation skipped: APP_OPERATION_PG_TEST_CONNECTION did not reach the service container."
+            exit 1
+          fi
+
       - name: Upload test results
         uses: actions/upload-artifact@v4
         if: always()

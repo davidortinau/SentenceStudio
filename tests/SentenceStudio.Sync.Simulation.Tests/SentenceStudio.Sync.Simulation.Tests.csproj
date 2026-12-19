@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The sync simulation (docs/nativeaot-phase2-plan.md): several real device databases and the
+       real sync endpoints on scratch PostgreSQL, driven by seeded random steps. Skips without a
+       scratch server (APP_OPERATION_PG_TEST_CONNECTION). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SentenceStudio.Api\SentenceStudio.Api.csproj" />
+    <ProjectReference Include="..\..\src\SentenceStudio.Application\SentenceStudio.Application.csproj" />
+    <ProjectReference Include="..\..\src\SentenceStudio.Native\SentenceStudio.Native.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <!-- The scratch PostgreSQL harness of the API tests, shared rather than copied. -->
+    <Compile Include="..\SentenceStudio.Api.Tests\AppOperations\ApplicationOperationPostgresHarness.cs"
+             Link="ApplicationOperationPostgresHarness.cs" />
+  </ItemGroup>
+
+</Project>
