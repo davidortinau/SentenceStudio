@@ -18,8 +18,10 @@ public static class DeviceActivityRegistration
         services.AddSingleton<INativeUserActivityWriter, DeviceUserActivityWriter>();
         services.RemoveAll<INativeActivityVocabulary>();
         services.AddSingleton<INativeActivityVocabulary, DeviceActivityVocabulary>();
-        // Lookups: the shared forwarder stays; it reaches the device lookup repository batch B registers
-        // in place of the EF one (DeviceLibraryRegistration), so there is one device lookup writer.
+        // Lookups: the shared forwarder to the device lookup repository batch B registers in place of
+        // the EF one (DeviceLibraryRegistration), so there is one device lookup writer.
+        services.RemoveAll<INativeLookupRecorder>();
+        services.AddTransient<INativeLookupRecorder, RepositoryLookupRecorder>();
         services.RemoveAll<INativeWordAssociationScoreStore>();
         services.AddSingleton<INativeWordAssociationScoreStore, DeviceWordAssociationScoreStore>();
         services.RemoveAll<INativeSceneImageRows>();

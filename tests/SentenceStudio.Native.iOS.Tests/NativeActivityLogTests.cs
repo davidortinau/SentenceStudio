@@ -573,6 +573,9 @@ public sealed class NativeActivityLogTests
                 if (interceptor is not null)
                     options.AddInterceptors(interceptor);
             });
+            // The EF build's history source, as AddEfNativeSliceData registers it.
+            services.AddTransient<SentenceStudio.Native.Features.ActivityLog.IActivityLogSource>(sp =>
+                new SentenceStudio.Native.Features.ActivityLog.EfActivityLogSource(sp));
             _services = services.BuildServiceProvider();
             using var scope = _services.CreateScope();
             scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()

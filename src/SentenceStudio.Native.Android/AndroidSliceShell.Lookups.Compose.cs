@@ -35,7 +35,7 @@ internal sealed partial class AndroidSliceShell
         _moreMenu = null;
         var provider = _scope.ServiceProvider;
         var lookups = new RecentLookupsCoordinator(
-            provider.GetRequiredService<VocabularyLookupRepository>(),
+            provider.GetRequiredService<INativeLookupStore>(),
             provider.GetRequiredService<DeviceUserScopeProvider>(),
             provider.GetRequiredService<NativePendingWrites>(),
             provider.GetRequiredService<ILogger<RecentLookupsCoordinator>>());

@@ -108,8 +108,8 @@ internal sealed class EfActivityVocabulary(LearningResourceRepository repository
         repository.CreateAndAttachOwnedVocabularyAsync(resourceId, word, language, owner, cancellationToken);
 }
 
-/// <summary>Forwards to the registered <see cref="VocabularyLookupRepository"/>: the EF one, or the device one.</summary>
-internal sealed class RepositoryLookupRecorder(VocabularyLookupRepository repository) : INativeLookupRecorder
+/// <summary>Forwards to the registered <see cref="INativeLookupStore"/>: the EF one, or the device one.</summary>
+internal sealed class RepositoryLookupRecorder(INativeLookupStore repository) : INativeLookupRecorder
 {
     public Task<VocabularyLookupRecordStatus> RecordAsync(
         string owner, VocabularyLookupEntry entry, CancellationToken cancellationToken = default) =>

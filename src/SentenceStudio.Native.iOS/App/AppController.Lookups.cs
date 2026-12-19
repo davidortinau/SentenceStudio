@@ -31,7 +31,7 @@ internal sealed partial class AppController
             return;
         }
         _recentLookups ??= new RecentLookupsCoordinator(
-            provider.GetRequiredService<VocabularyLookupRepository>(), scope,
+            provider.GetRequiredService<INativeLookupStore>(), scope,
             provider.GetRequiredService<NativePendingWrites>(),
             provider.GetRequiredService<ILogger<RecentLookupsCoordinator>>());
         _recentLookups.Changed -= OnRecentLookupsChanged;

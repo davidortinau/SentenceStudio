@@ -36,16 +36,8 @@ public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
                     date.UserLocalDate, dayStartUtc);
             }
 
-            var db = services.GetRequiredService<ApplicationDbContext>();
-            var plan = new PlanService(
-                db,
-                new FixedOwnerScope(owner),
-                date,
-                services.GetRequiredService<IDeterministicPlanGenerator>(),
-                services.GetRequiredService<IPlanCopyProvider>(),
-                services.GetRequiredService<ILogger<PlanService>>(),
-                services.GetService<ILlmPlanGenerator>());
-            return new NativePlanLease(scope, db, plan, plan.GenerateNativeTodayAsync, date.UserLocalDate, dayStartUtc);
+            return services.GetRequiredService<EfPlanLeaseSource>()
+                .Create(scope, new FixedOwnerScope(owner), date, dayStartUtc);
         }
         catch
         {
@@ -54,7 +46,7 @@ public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
         }
     }
 
-    private sealed class FixedOwnerScope(string owner) : IUserScopeProvider
+    internal sealed class FixedOwnerScope(string owner) : IUserScopeProvider
     {
         public string UserProfileId => owner;
 
@@ -63,6 +55,29 @@ public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
             userProfileId = owner;
             return true;
         }
+    }
+}
+
+/// <summary>
+/// The EF build's plan service for a lease, registered by <c>AddEfNativeSliceData</c>. A registered type,
+/// not inline code in the factory, so the device build references no EF (docs/nativeaot-phase5.md).
+/// </summary>
+internal sealed class EfPlanLeaseSource
+{
+    public NativePlanLease Create(IServiceScope scope, IUserScopeProvider owner, IPlanDateContext date,
+        DateTime dayStartUtc)
+    {
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var plan = new PlanService(
+            db,
+            owner,
+            date,
+            services.GetRequiredService<IDeterministicPlanGenerator>(),
+            services.GetRequiredService<IPlanCopyProvider>(),
+            services.GetRequiredService<ILogger<PlanService>>(),
+            services.GetService<ILlmPlanGenerator>());
+        return new NativePlanLease(scope, db, plan, plan.GenerateNativeTodayAsync, date.UserLocalDate, dayStartUtc);
     }
 }
 

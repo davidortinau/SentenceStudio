@@ -35,9 +35,8 @@ internal sealed class ActivityLogReader(
                     Enum.Parse<PlanActivityType>(name)) == category).ToArray()
             : KnownActivityTypes;
         using var scope = scopes.CreateScope();
-        // The device build registers its own source; every other build reads through EF.
-        var source = scope.ServiceProvider.GetService<IActivityLogSource>()
-            ?? new EfActivityLogSource(scope.ServiceProvider);
+        // The device build's source, or the EF build's (AddEfNativeSliceData).
+        var source = scope.ServiceProvider.GetRequiredService<IActivityLogSource>();
         var read = await source.ReadAsync(
             userId, fromDate, toDate, eligibleTypes, cancellationToken);
         var completions = read.Completions;

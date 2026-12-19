@@ -12,9 +12,8 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Native.Device.Library;
 
 /// <summary>
-/// The learner's lookup history on the device database. It is the shared repository's own
-/// surface (the Reading and Writing activities and the Recent lookups screen already call it),
-/// so registering it in place of the EF one moves every caller at once. A lookup is one row per
+/// The learner's lookup history on the device database, in place of the EF repository behind
+/// <see cref="INativeLookupStore"/>. A lookup is one row per
 /// text, language and direction under <see cref="SyncIds.VocabularyLookup"/>, queued as a
 /// <c>row.upsert</c> of <c>VocabularyLookup</c>; the server keeps the earlier FirstLookedUpAt.
 /// Every read and write acts for the active owner and only when that is the owner the caller expects.
@@ -24,7 +23,7 @@ public sealed class DeviceVocabularyLookupRepository(
     IUserScopeProvider scope,
     DeviceResourceStore resources,
     ILogger<VocabularyLookupRepository> logger,
-    TimeProvider? clock = null) : VocabularyLookupRepository(null!, logger, null, clock)
+    TimeProvider? clock = null) : INativeLookupStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -42,7 +41,7 @@ public sealed class DeviceVocabularyLookupRepository(
         return active;
     }
 
-    public override async Task<VocabularyLookupRecordStatus> RecordAsync(
+    public async Task<VocabularyLookupRecordStatus> RecordAsync(
         string expectedOwner, VocabularyLookupEntry entry, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -72,7 +71,7 @@ public sealed class DeviceVocabularyLookupRepository(
                 "SELECT \"TargetLanguage\", \"NativeLanguage\" FROM \"UserProfile\" WHERE \"Id\" = @owner",
                 r => (Target: r.StrOrNull("TargetLanguage"), Native: r.StrOrNull("NativeLanguage")), cancellationToken,
                 ("@owner", owner)).ConfigureAwait(false);
-            if (DirectionFor(entry.Origin, profile.Native, text, translation) is not { } direction)
+            if (VocabularyLookupRepository.DirectionFor(entry.Origin, profile.Native, text, translation) is not { } direction)
             {
                 logger.LogWarning("A lookup was not recorded: its direction is unknown ({Origin}).", entry.Origin);
                 return VocabularyLookupRecordStatus.DirectionUnknown;
@@ -122,12 +121,12 @@ public sealed class DeviceVocabularyLookupRepository(
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    public override async Task<VocabularyLookupPage> GetRecentAsync(
-        string expectedOwner, int limit = DefaultLimit, CancellationToken cancellationToken = default)
+    public async Task<VocabularyLookupPage> GetRecentAsync(
+        string expectedOwner, int limit = VocabularyLookupRepository.DefaultLimit, CancellationToken cancellationToken = default)
     {
         if (Owner(expectedOwner, nameof(GetRecentAsync)) is not { } owner)
             return VocabularyLookupPage.Empty;
-        var take = Math.Clamp(limit, 1, MaxLimit);
+        var take = Math.Clamp(limit, 1, VocabularyLookupRepository.MaxLimit);
         var database = await databases.ForOwnerAsync(owner, cancellationToken).ConfigureAwait(false);
         await using var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false);
         var lookups = await connection.QueryAsync(
@@ -147,7 +146,7 @@ public sealed class DeviceVocabularyLookupRepository(
                 .Select(row => new VocabularyLookupDestination(row.Id, row.Title ?? string.Empty, row.Language)).ToArray());
     }
 
-    public override async Task<ResourceVocabularyWriteStatus> AddToVocabularyAsync(
+    public async Task<ResourceVocabularyWriteStatus> AddToVocabularyAsync(
         string expectedOwner, string lookupId, string resourceId, CancellationToken cancellationToken = default)
     {
         if (Owner(expectedOwner, nameof(AddToVocabularyAsync)) is not { } owner)
@@ -166,7 +165,7 @@ public sealed class DeviceVocabularyLookupRepository(
             logger.LogWarning("Add to vocabulary refused a lookup or resource that is not the learner's.");
             return ResourceVocabularyWriteStatus.NotFoundOrForbidden;
         }
-        if (!LanguagesMatch(lookup.Language, resource.Language))
+        if (!VocabularyLookupRepository.LanguagesMatch(lookup.Language, resource.Language))
             return ResourceVocabularyWriteStatus.Invalid;
         var added = await resources.CreateVocabularyAsync(owner, resourceId,
             new NativeResourceVocabularyRow(string.Empty, lookup.TargetTerm, lookup.NativeTerm),

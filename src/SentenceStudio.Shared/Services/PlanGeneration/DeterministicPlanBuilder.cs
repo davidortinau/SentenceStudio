@@ -46,12 +46,30 @@ public class DeterministicPlanBuilder
         IVocabularyProgressStore vocabProgressRepo,
         IServiceProvider serviceProvider,
         ILogger<DeterministicPlanBuilder> logger)
+        : this(userProfileRepo, resourceRepo, skillRepo, vocabProgressRepo,
+            serviceProvider.GetService<IPlanBuildQueries>() ?? new EfPlanBuildQueries(serviceProvider),
+            serviceProvider, logger)
+    {
+    }
+
+    /// <summary>
+    /// With the queries given: the native device build constructs the builder this way, so the EF
+    /// queries above are not compiled into its NativeAOT app.
+    /// </summary>
+    public DeterministicPlanBuilder(
+        IUserProfileStore userProfileRepo,
+        ILearningResourceStore resourceRepo,
+        ISkillProfileStore skillRepo,
+        IVocabularyProgressStore vocabProgressRepo,
+        IPlanBuildQueries queries,
+        IServiceProvider serviceProvider,
+        ILogger<DeterministicPlanBuilder> logger)
     {
         _userProfileRepo = userProfileRepo;
         _resourceRepo = resourceRepo;
         _skillRepo = skillRepo;
         _vocabProgressRepo = vocabProgressRepo;
-        _queries = serviceProvider.GetService<IPlanBuildQueries>() ?? new EfPlanBuildQueries(serviceProvider);
+        _queries = queries;
         _serviceProvider = serviceProvider;
         _logger = logger;
     }

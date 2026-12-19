@@ -18,7 +18,50 @@ namespace SentenceStudio.Native;
 /// </summary>
 public static class NativeSliceRegistration
 {
-    public static IServiceCollection AddSentenceStudioNativeSlice(this IServiceCollection services)
+    /// <summary>The presentation slice and the EF data defaults: the heads' EF build and the tests.</summary>
+    public static IServiceCollection AddSentenceStudioNativeSlice(this IServiceCollection services) =>
+        services.AddSentenceStudioNativeSliceCore().AddEfNativeSliceData();
+
+    /// <summary>
+    /// The EF Core implementations of the slice's data ports. The device data layer
+    /// (<c>-p:NativeDataLayer=Device</c>) leaves these out, so NativeAOT never compiles EF.
+    /// </summary>
+    public static IServiceCollection AddEfNativeSliceData(this IServiceCollection services)
+    {
+        services.TryAddScoped<ExampleSentenceRepository>();
+        services.TryAddSingleton<INativeQuizQueries, EfNativeQuizQueries>();
+        services.TryAddSingleton<VocabularyLookupRepository>();
+        services.TryAddSingleton<INativeLookupStore, EfNativeLookupStore>();
+        // The activities' answer record, owned-word, lookup, round and gallery storage (EF here; the
+        // device data layer replaces them in AddDeviceActivityStores).
+        services.AddEfNativeActivityStores();
+        services.TryAddScoped<SentenceStudio.Services.Numbers.NumberContentSeeder>();
+        services.TryAddScoped<SentenceStudio.Services.Numbers.NumberSessionService>();
+        services.AddTransient<NativeDiaryStore>();
+        // Video Watching: the shared YouTube id extraction the source page uses
+        // (transient: it resolves the scoped repositories of the activity scope).
+        services.TryAddTransient<VideoWatchingService>();
+        services.AddTransient<NativeMinimalPairStore>();
+        services.AddNativeActivityTableDefaults();
+        services.AddEfNativeStudyQueries();
+        services.TryAddTransient<INativeConversationScenarios, NativeConversationScenarios>();
+        services.TryAddTransient<SentenceStudio.Native.Features.ActivityLog.IActivityLogSource>(sp =>
+            new SentenceStudio.Native.Features.ActivityLog.EfActivityLogSource(sp));
+        services.TryAddTransient<ILibraryCountSource>(sp => new EfLibraryCountSource(sp));
+        services.TryAddSingleton<EfPlanLeaseSource>();
+        services.TryAddTransient<INativeQuizLearnerWrites, EfNativeQuizLearnerWrites>();
+        services.TryAddSingleton<INativeResourceStore, NativeResourceStore>();
+        // A Learning Resource's study history (issue #219): the shared owner-scoped read.
+        services.TryAddSingleton<SentenceStudio.Services.Progress.ResourceStudySummaryService>();
+        services.TryAddSingleton<INativeResourceStudySummaries, EfNativeResourceStudySummaries>();
+        // Import Content: the shared ContentImportService for the verified owner.
+        services.TryAddSingleton<SentenceStudio.Native.Features.Import.INativeContentImport,
+            NativeContentImport>();
+        return services;
+    }
+
+    /// <summary>The presentation slice without any data implementation.</summary>
+    public static IServiceCollection AddSentenceStudioNativeSliceCore(this IServiceCollection services)
     {
         services.TryAddSingleton<INativeSyncReadiness>(sp =>
             new UnconfirmedNativeSyncReadiness(
@@ -55,12 +98,6 @@ public static class NativeSliceRegistration
         services.TryAddSingleton<INativeQuizSentenceGrader, UnavailableNativeQuizSentenceGrader>();
         services.TryAddSingleton<INativeQuizSentenceCommitter, UnavailableNativeQuizSentenceCommitter>();
         services.TryAddSingleton<INativeQuizMedia, UnavailableNativeQuizMedia>();
-        services.TryAddScoped<ExampleSentenceRepository>();
-        services.TryAddSingleton<INativeQuizQueries, EfNativeQuizQueries>();
-        services.TryAddSingleton<VocabularyLookupRepository>();
-        // The activities' answer record, owned-word, lookup, round and gallery storage (EF here; the
-        // device data layer replaces them in AddDeviceActivityStores).
-        services.AddEfNativeActivityStores();
         services.TryAddSingleton<NativeQuizSettings>();
         services.AddTransient<NativeQuizLaunchService>();
         services.TryAddSingleton<NativeActivityOwner>();
@@ -80,8 +117,6 @@ public static class NativeSliceRegistration
             SentenceStudio.Services.Numbers.KoreanNumberItemGenerator>();
         services.TryAddSingleton<SentenceStudio.Services.Numbers.INumberAnswerGrader,
             SentenceStudio.Services.Numbers.KoreanNumberAnswerGrader>();
-        services.TryAddScoped<SentenceStudio.Services.Numbers.NumberContentSeeder>();
-        services.TryAddScoped<SentenceStudio.Services.Numbers.NumberSessionService>();
         services.AddTransient<NativeNumberDrillPresenter>();
         services.TryAddSingleton<INativeWritingAi, NativeWritingAi>();
         services.AddTransient<NativeWritingPresenter>();
@@ -98,22 +133,15 @@ public static class NativeSliceRegistration
         services.AddTransient<NativeWordAssociationScores>();
         services.AddTransient<NativeWordAssociationPresenter>();
         services.TryAddSingleton<INativeConversationAi, NativeConversationAi>();
-        services.TryAddTransient<INativeConversationScenarios, NativeConversationScenarios>();
         services.AddTransient<NativeConversationPresenter>();
         services.TryAddSingleton<INativeDiaryAi, NativeDiaryAi>();
-        services.AddTransient<NativeDiaryStore>();
         services.AddTransient<NativeDiaryPresenter>();
-        // Video Watching: the shared YouTube id extraction the source page uses
-        // (transient: it resolves the scoped repositories of the activity scope).
-        services.TryAddTransient<VideoWatchingService>();
         services.AddTransient<NativeVideoWatchingPresenter>();
         services.AddTransient<NativeFlashcardPresenter>();
         services.TryAddSingleton<INativeSceneAi, NativeSceneAi>();
         services.TryAddSingleton<INativeSceneImageStore, NativeSceneImageStore>();
         services.AddTransient<NativeScenePresenter>();
-        services.AddTransient<NativeMinimalPairStore>();
         services.AddTransient<NativeMinimalPairsPresenter>();
-        services.AddNativeActivityTableDefaults();
         services.TryAddScoped<IPlanCopyProvider, EnglishPlanCopyProvider>();
         services.AddSingleton<NativePlanLeaseFactory>();
         services.TryAddSingleton<INativeProfileRemoteStore>(sp =>
@@ -124,18 +152,10 @@ public static class NativeSliceRegistration
                 : new UnavailableNativeProfileRemoteStore());
         services.TryAddSingleton<INativeOnboardingNames, NativeOnboardingNames>();
         services.AddTransient<NativeAuthPresenter>();
-        services.AddEfNativeStudyQueries();
         services.AddTransient<NativeDashboardPresenter>();
-        services.TryAddTransient<INativeQuizLearnerWrites, EfNativeQuizLearnerWrites>();
         services.AddTransient<NativeQuizPresenter>();
-        services.TryAddSingleton<INativeResourceStore, NativeResourceStore>();
         services.AddTransient<NativeResourcePresenter>();
-        // A Learning Resource's study history (issue #219): the shared owner-scoped read.
-        services.TryAddSingleton<SentenceStudio.Services.Progress.ResourceStudySummaryService>();
         services.AddTransient<NativeResourceStudyHistory>();
-        // Import Content: the shared ContentImportService for the verified owner.
-        services.TryAddSingleton<SentenceStudio.Native.Features.Import.INativeContentImport,
-            NativeContentImport>();
         // The shared AiService through the owner-bound API gateways (no key on the device), and
         // the YouTube services the source Media Import page runs on the device.
         services.AddNativeSharedAi();

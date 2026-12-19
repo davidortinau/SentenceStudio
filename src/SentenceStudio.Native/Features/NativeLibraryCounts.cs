@@ -23,9 +23,8 @@ public sealed class NativeLibraryCounts(IServiceScopeFactory scopes)
         if (string.IsNullOrWhiteSpace(owner))
             return null;
         using var scope = scopes.CreateScope();
-        // The device build registers its own source; every other build reads through EF.
-        var source = scope.ServiceProvider.GetService<ILibraryCountSource>()
-            ?? new EfLibraryCountSource(scope.ServiceProvider);
+        // The device build's source, or the EF build's (AddEfNativeSliceData).
+        var source = scope.ServiceProvider.GetRequiredService<ILibraryCountSource>();
         return await source.CountAsync(owner, cancellationToken);
     }
 }

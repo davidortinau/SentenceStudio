@@ -20,7 +20,7 @@ public sealed class AndroidAuthCompositionTests
         Assert.Contains("services.AddSyncServices(databasePath, apiUri, downloadOnlyProfile: true);", source);
         Assert.DoesNotContain("services.AddApiClients(apiUri);", source);
         var normalOnly = source.IndexOf(
-            "if (!preview)\n        {\n            if (!deviceData)\n            {\n                services.AddSyncServices(databasePath, apiUri, downloadOnlyProfile: true);",
+            "if (!preview)\n        {\n#if !DEVICE_ONLY\n            if (!deviceData)\n            {\n                services.AddSyncServices(databasePath, apiUri, downloadOnlyProfile: true);",
             StringComparison.Ordinal);
         Assert.True(normalOnly >= 0,
             "Owner-bound CoreSync must be normal-only, and never on the device data layer.");
@@ -44,8 +44,10 @@ public sealed class AndroidAuthCompositionTests
         Assert.Contains("services.Replace(ServiceDescriptor.Singleton<INativeQuizMedia>(sp =>",
             source);
         Assert.Contains("sp.GetRequiredService<AndroidQuizMedia>()", source);
-        Assert.Contains("if (!preview)\n        {\n            services.AddSentenceStudioNativeProductionAdapters();",
+        Assert.Contains("if (!preview)\n        {\n#if DEVICE_ONLY\n            services.AddSentenceStudioNativeQuizAdapters();\n#else\n            services.AddSentenceStudioNativeProductionAdapters();",
             source);
+        // The Release device build compiles no EF slice data (NativeAOT keeps none of EF).
+        Assert.Contains("#if DEVICE_ONLY\n        services.AddSentenceStudioNativeSliceCore();\n#else\n        services.AddSentenceStudioNativeSlice();", source);
     }
 
     [Fact]

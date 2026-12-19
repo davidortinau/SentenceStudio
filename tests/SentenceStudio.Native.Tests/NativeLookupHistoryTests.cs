@@ -319,7 +319,7 @@ public sealed class NativeLookupHistoryTests
     }
 
     private static RecentLookupsCoordinator Coordinator(NativeSliceFixture fixture) =>
-        new(fixture.Provider.GetRequiredService<VocabularyLookupRepository>(), fixture.UserScope,
+        new(new EfNativeLookupStore(fixture.Provider.GetRequiredService<VocabularyLookupRepository>()), fixture.UserScope,
             fixture.Provider.GetRequiredService<NativePendingWrites>(),
             NullLogger<RecentLookupsCoordinator>.Instance);
 

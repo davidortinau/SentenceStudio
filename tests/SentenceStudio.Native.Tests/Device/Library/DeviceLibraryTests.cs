@@ -347,7 +347,7 @@ public sealed class DeviceLibraryTests : IDisposable
     public async Task Resource_study_summary_reads_the_owners_resource_and_refuses_another()
     {
         await _db.SeedLearnerAsync(A, "LearnerLed", "w1", "w2");
-        var summaries = new DeviceResourceStudySummaryService(_db.Databases, _db.Scope, null!,
+        var summaries = new DeviceResourceStudySummaryService(_db.Databases, _db.Scope,
             NullLogger<SentenceStudio.Services.Progress.ResourceStudySummaryService>.Instance);
         var summary = await summaries.GetAsync(A, "resource-" + A[..8], default);
         Assert.NotNull(summary);

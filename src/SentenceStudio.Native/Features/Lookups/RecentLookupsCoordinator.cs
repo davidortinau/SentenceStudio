@@ -50,7 +50,7 @@ internal static class RecentLookupsAccess
 internal sealed class RecentLookupsCoordinator : IDisposable
 {
     private readonly object _gate = new();
-    private readonly VocabularyLookupRepository _lookups;
+    private readonly INativeLookupStore _lookups;
     private readonly DeviceUserScopeProvider _userScope;
     private readonly NativePendingWrites _pendingWrites;
     private readonly ILogger<RecentLookupsCoordinator> _logger;
@@ -63,7 +63,7 @@ internal sealed class RecentLookupsCoordinator : IDisposable
     private bool _disposed;
 
     internal RecentLookupsCoordinator(
-        VocabularyLookupRepository lookups, DeviceUserScopeProvider userScope,
+        INativeLookupStore lookups, DeviceUserScopeProvider userScope,
         NativePendingWrites pendingWrites, ILogger<RecentLookupsCoordinator> logger)
     {
         _lookups = lookups;

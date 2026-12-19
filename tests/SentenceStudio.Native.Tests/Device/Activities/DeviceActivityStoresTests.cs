@@ -32,7 +32,7 @@ public sealed class DeviceActivityStoresTests
         new(db.Databases, db.Scope, Library(db), NullLogger<DeviceActivityVocabulary>.Instance);
 
     // The activities record lookups through the shared repository; on the device it is batch B's.
-    private static VocabularyLookupRepository Lookups(DeviceTestDatabase db, TimeProvider? clock = null) =>
+    private static INativeLookupStore Lookups(DeviceTestDatabase db, TimeProvider? clock = null) =>
         new DeviceVocabularyLookupRepository(db.Databases, db.Scope, Library(db),
             NullLogger<VocabularyLookupRepository>.Instance, clock);
 

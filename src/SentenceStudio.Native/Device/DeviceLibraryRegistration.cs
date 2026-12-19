@@ -25,16 +25,16 @@ public static class DeviceLibraryRegistration
         services.RemoveAll<INativeResourceStore>();
         services.AddSingleton<INativeResourceStore>(sp => sp.GetRequiredService<DeviceResourceStore>());
 
-        // The shared lookup repository's own surface, on the device database: the Recent lookups screen and
-        // the activities that record lookups call it unchanged.
-        services.RemoveAll<VocabularyLookupRepository>();
-        services.AddSingleton<VocabularyLookupRepository>(sp => new DeviceVocabularyLookupRepository(
+        // The lookup history on the device database: the Recent lookups screen and the activities
+        // that record lookups.
+        services.RemoveAll<INativeLookupStore>();
+        services.AddSingleton<INativeLookupStore>(sp => new DeviceVocabularyLookupRepository(
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
             sp.GetRequiredService<DeviceResourceStore>(), sp.GetRequiredService<ILogger<VocabularyLookupRepository>>()));
 
-        services.RemoveAll<ResourceStudySummaryService>();
-        services.AddSingleton<ResourceStudySummaryService>(sp => new DeviceResourceStudySummaryService(
-            sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(), sp,
+        services.RemoveAll<INativeResourceStudySummaries>();
+        services.AddSingleton<INativeResourceStudySummaries>(sp => new DeviceResourceStudySummaryService(
+            sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
             sp.GetRequiredService<ILogger<ResourceStudySummaryService>>()));
 
         services.RemoveAll<INativeContentImport>();

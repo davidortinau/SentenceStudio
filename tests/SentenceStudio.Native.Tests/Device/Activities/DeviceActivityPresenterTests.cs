@@ -64,7 +64,8 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         services.AddTransient<IPlanDateContext>(_ => new PlanDateContext(TimeZoneInfo.Utc));
         services.AddSingleton<IOwnerBoundNativeAiGateway>(_translator);
         services.AddSingleton(_db.Databases);
-        services.AddSentenceStudioNativeSlice();
+        // The device build registers the slice without its EF data defaults (NativeServices.cs).
+        services.AddSentenceStudioNativeSliceCore();
         // The device build's registrations, in the head's order (NativeServices.cs under DEVICE_DATA).
         services.AddDeviceSliceStores();
         services.AddDeviceStudyStores();
