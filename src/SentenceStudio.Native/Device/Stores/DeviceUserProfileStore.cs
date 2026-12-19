@@ -14,9 +14,9 @@ namespace SentenceStudio.Native.Device.Stores;
 /// <see cref="IUserProfileStore"/> in plain SQL on the owner's device database. Writes queue their
 /// rows in the outbox in the same transaction; they do not start a sync, the head's sync trigger does.
 /// </summary>
-public sealed class DeviceUserProfileStore(
+public sealed partial class DeviceUserProfileStore(
     DeviceDatabases databases, IUserScopeProvider scope, ILogger<DeviceUserProfileStore> logger)
-    : IUserProfileStore
+    : IUserProfileWriteStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
 

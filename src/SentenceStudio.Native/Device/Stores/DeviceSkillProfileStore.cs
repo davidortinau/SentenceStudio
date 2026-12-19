@@ -7,9 +7,9 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Native.Device.Stores;
 
 /// <summary><see cref="ISkillProfileStore"/> in plain SQL on the owner's device database.</summary>
-public sealed class DeviceSkillProfileStore(
+public sealed partial class DeviceSkillProfileStore(
     DeviceDatabases databases, IUserScopeProvider scope, ILogger<DeviceSkillProfileStore> logger)
-    : ISkillProfileStore
+    : ISkillProfileEditStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
 
