@@ -86,3 +86,19 @@ public interface ISceneImageStore
     /// <summary>The rows removed (0 when the image is not the learner's), or -1 on an error.</summary>
     Task<int> DeleteAsync(SceneImage item);
 }
+
+/// <summary>The learner's conversation history, for the conversation service. The web answers it
+/// with <see cref="ConversationRepository"/>; on a device it stays on that device.</summary>
+public interface IConversationStore
+{
+    Task<List<Conversation>> GetAllConversationsAsync();
+    Task<Conversation?> GetMostRecentConversationAsync();
+    Task<Conversation?> GetConversationAsync(string id);
+    Task<List<ConversationChunk>> GetConversationChunksAsync(string conversationId);
+
+    /// <summary>The conversation's ID, or null when refused or failed.</summary>
+    Task<string?> SaveConversationAsync(Conversation conversation);
+
+    Task<bool> SaveConversationChunkAsync(ConversationChunk chunk);
+    Task<bool> DeleteConversationAsync(string conversationId);
+}
