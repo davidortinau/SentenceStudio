@@ -154,6 +154,14 @@ merge again: `VocabularyProgressRepository.ApplyLearnerActionAsync(..., madeAt)`
 mark is later and the push refuses a mark that changed nothing; `ApplyAttemptAsync` re-applies a
 reset made after the answer. All 67 simulation tests pass.
 
+The code review then found two gaps, both fixed with a regression test that fails without the
+fix: re-applying the reset also wiped practice done after it (now an older answer counts but the
+score, streak and schedule stay as the reset and later answers left them, also once the word grew
+back to Known), and a mark naming several words, some marked again later, was answered Applied,
+so the client kept its stale mark on those (now it is refused with kept writes and every named
+word's progress comes back). The apps queue one word per mark, so only the first could happen on
+them. 69 simulation tests pass.
+
 ### 3. The admin sync pages read sync v2's records
 
 `/admin/sync-health` and `/admin/sync-health/{ProfileId}` said devices and change records were not

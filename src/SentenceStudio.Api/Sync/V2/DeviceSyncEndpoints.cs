@@ -587,15 +587,21 @@ public static partial class DeviceSyncEndpoints
             progress = VocabularyProgressRules.CreateNewProgress(owner, answer.VocabularyWordId, learnedAt);
             db.VocabularyProgresses.Add(progress);
         }
-        if (VocabularyKnownMarks.ResetOf(progress) is { } reset && Utc(reset.At) > learnedAt)
+        if (VocabularyKnownMarks.ScoreSetFromScratchAt(progress) is { } setAt && Utc(setAt) > learnedAt)
         {
-            // Answered before a Practice again or Start over made elsewhere: it counts, and the
-            // reset after it still sets the score, as a replay of the history in time order does.
-            var lastPracticed = progress.LastPracticedAt;
+            // Answered before a Practice again or Start over made elsewhere (or before the practice
+            // that grew the word back from one): it counts, but the score, streak and schedule stay
+            // as the reset and the answers after it set them.
+            var kept = (progress.MasteryScore, progress.CurrentStreak, progress.ProductionInStreak,
+                progress.ReviewInterval, progress.EaseFactor, progress.NextReviewDate, progress.MasteredAt,
+                progress.LastPracticedAt);
             VocabularyProgressRules.ReplayAttemptScoring(progress, attempt, learnedAt);
-            VocabularyKnownMarks.ApplyReset(progress, reset);
-            if (Utc(lastPracticed) > learnedAt)
-                progress.LastPracticedAt = lastPracticed;
+            (progress.MasteryScore, progress.CurrentStreak, progress.ProductionInStreak, progress.ReviewInterval,
+                progress.EaseFactor, progress.NextReviewDate, progress.MasteredAt) =
+                (kept.MasteryScore, kept.CurrentStreak, kept.ProductionInStreak, kept.ReviewInterval,
+                    kept.EaseFactor, kept.NextReviewDate, kept.MasteredAt);
+            if (Utc(kept.LastPracticedAt) > learnedAt)
+                progress.LastPracticedAt = kept.LastPracticedAt;
         }
         else
         {

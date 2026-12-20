@@ -1,5 +1,8 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Api.Sync.V2;
+using SentenceStudio.Contracts.Sync;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -11,8 +14,9 @@ namespace SentenceStudio.Sync.Simulation.Tests;
 /// elsewhere, through sync v2: the outcomes CoreSync's progress merge kept
 /// (VocabularyProgressConcurrentMerge and its tests, removed with CoreSync). A miss cannot undo a
 /// mark; a stale Known copy cannot undo Practice again; an answer made before a Practice again
-/// elsewhere counts but does not raise the reopened score; between two marks the later one stands,
-/// whichever arrives last, from a device or from the web.
+/// elsewhere counts but moves neither the reopened score nor the practice after it; between two
+/// marks the later one stands, whichever arrives last, from a device or from the web, also when a
+/// mark names several words and only some were marked again later.
 /// </summary>
 public sealed class KnownWordMarkSyncTests(SyncSimulationTests.Server server) : IClassFixture<SyncSimulationTests.Server>
 {
@@ -131,6 +135,79 @@ public sealed class KnownWordMarkSyncTests(SyncSimulationTests.Server server) : 
         {
             Cleanup(folder);
         }
+    }
+
+    [SimulationFact]
+    public async Task An_answer_made_before_a_practice_again_does_not_undo_the_practice_after_it()
+    {
+        var (owner, word, folder) = await SeedAsync();
+        using var phone = server.Device("phone", owner, folder);
+        using var tablet = server.Device("tablet", owner, folder);
+        try
+        {
+            await phone.SyncAsync();
+            Assert.Null((await phone.Progress.SetLearnerMarkAsync([word], VocabularyLearnerAction.MarkKnown, owner)).RefusalKey);
+            await phone.SyncAsync();
+            await tablet.SyncAsync();
+
+            // The tablet misses the word offline; the phone then reopens it and practises it twice.
+            tablet.Online = false;
+            await AnswerAsync(tablet, owner, word, correct: false);
+            await Task.Delay(5);
+            Assert.Null((await phone.Progress.SetLearnerMarkAsync([word], VocabularyLearnerAction.PracticeAgain, owner)).RefusalKey);
+            await Task.Delay(5);
+            await AnswerAsync(phone, owner, word, correct: true);
+            await AnswerAsync(phone, owner, word, correct: true);
+            await phone.SyncAsync();
+            var practised = await ServerProgressAsync(owner, word);
+            Assert.True(practised.MasteryScore > VocabularyKnownMarks.PracticeAgainMastery);
+
+            tablet.Online = true;
+            await tablet.SyncAsync();
+
+            var stored = await ServerProgressAsync(owner, word);
+            Assert.Equal(practised.MasteryScore, stored.MasteryScore);
+            Assert.Equal(practised.CurrentStreak, stored.CurrentStreak);
+            Assert.Equal(practised.ReviewInterval, stored.ReviewInterval);
+            Assert.Equal(practised.NextReviewDate, stored.NextReviewDate);
+            Assert.Equal(practised.VerificationState, stored.VerificationState);
+            Assert.Equal(3, stored.TotalAttempts);
+            Assert.Equal(2, stored.CorrectAttempts);
+        }
+        finally
+        {
+            Cleanup(folder);
+        }
+    }
+
+    [SimulationFact]
+    public async Task A_mark_on_several_words_keeps_a_later_mark_on_some_and_sends_their_rows_back()
+    {
+        // The apps queue one word per mark; the contract takes several, so a client may send them.
+        var owner = Guid.NewGuid().ToString();
+        var words = await server.SeedLearnerAsync(owner, 3);
+        var (first, second) = (words[0], words[1]);
+        await WebMarkAsync(owner, first, VocabularyLearnerAction.MarkKnown);
+        await WebMarkAsync(owner, second, VocabularyLearnerAction.MarkKnown);
+        var reopenedAt = DateTime.UtcNow;
+        await Task.Delay(5);
+        await WebMarkAsync(owner, first, VocabularyLearnerAction.MarkKnown);
+
+        var reopen = new SyncPushedChange(Guid.NewGuid().ToString(), SyncChangeKinds.VocabularyMark,
+            JsonSerializer.SerializeToElement(new SyncVocabularyMark([first, second], SyncVocabularyMarks.PracticeAgain),
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            reopenedAt);
+        await using var db = server.Harness.NewContext();
+        var response = await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest("tablet", [reopen]),
+            NullLogger.Instance, CancellationToken.None);
+
+        // Refused so the client takes the server's rows for both words; the second's reopening stays.
+        var result = Assert.Single(response.Results);
+        Assert.Equal(SyncPushStatus.Refused, result.Status);
+        Assert.NotNull(result.Rows);
+        Assert.Equal(2, result.Rows!.Count(row => row.Row is not null));
+        Assert.Equal(VerificationStatus.Confirmed, (await ServerProgressAsync(owner, first)).VerificationState);
+        Assert.Equal(VerificationStatus.Reopened, (await ServerProgressAsync(owner, second)).VerificationState);
     }
 
     [SimulationFact]

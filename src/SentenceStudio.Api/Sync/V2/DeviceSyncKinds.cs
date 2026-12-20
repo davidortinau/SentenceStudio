@@ -195,10 +195,14 @@ public static partial class DeviceSyncEndpoints
             owner, logger, cancellationToken, madeAt: at);
         if (result.RefusalKey is { } key)
             return new Refusal(key);
-        if (result.Changed == 0)
-            return new Refusal("A later mark on these words stands.");
         await db.SaveChangesAsync(cancellationToken);
-        return null;
+        // Words with a later mark keep it. The refusal brings the server's rows for every word
+        // the mark named back to the device, which would otherwise keep its stale mark on them;
+        // the words it did change stay changed.
+        return result.Superseded > 0
+            ? new Refusal($"{result.Superseded} of these words were marked again after this change; the later mark stands.",
+                KeepWrites: true)
+            : null;
     }
 
     // Resources

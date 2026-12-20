@@ -136,11 +136,11 @@ public partial class VocabularyProgressRepository
                 }
             }
         }
-        if (changed == 0 && superseded > 0)
+        if (superseded > 0)
         {
             logger.LogInformation("{Action} made before a later mark on {Count} words; the later mark stands.",
                 action, superseded);
-            return new VocabularyMarkResult(0);
+            return new VocabularyMarkResult(changed, Superseded: superseded);
         }
         if (changed == 0)
         {
